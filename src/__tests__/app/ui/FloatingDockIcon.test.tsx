@@ -1,6 +1,6 @@
 import { FloatingDockIcon } from '@app/ui/BottomBar/FloatingDockIcon'
 import { TooltipProvider } from '@shared/ui/components/primitives'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -77,6 +77,24 @@ describe('FloatingDockIcon', () => {
     fireEvent.keyDown(button, { key: 'Enter' })
     fireEvent.click(button)
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  // The disabled title is the reason itself ("Open a PDF to use focus"); hiding
+  // the bubble with the action left the user with a dimmed icon and no answer.
+  it('still explains a disabled action on hover', async () => {
+    renderIcon(
+      <FloatingDockIcon title="Open a PDF to use focus" disabled onClick={vi.fn()}>
+        <span />
+      </FloatingDockIcon>
+    )
+    const button = screen.getByRole('button', { name: 'Open a PDF to use focus' })
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.pointerEnter(button)
+
+    await waitFor(() =>
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Open a PDF to use focus')
+    )
   })
 
   it('appends the spoken status without duplicating it', () => {

@@ -66,6 +66,17 @@ function AiVisibleTabButton({
   )
   const handleClose = useCallback(() => onClose(tabId), [onClose, tabId])
 
+  // The corner dot is decorative and colour-only; a sleeping or streaming tab
+  // has to say so in its accessible name too. Mirrors the dock icons' spoken
+  // status, and skips the suffix when the label already contains it.
+  const spokenStatus = isSleeping
+    ? tr('dock_status_sleeping', 'Sleeping')
+    : isStreaming
+      ? tr('dock_status_generating', 'Generating')
+      : null
+  const accessibleLabel =
+    spokenStatus && !label.includes(spokenStatus) ? `${label}, ${spokenStatus}` : label
+
   // The close control is a sibling of the tab, not a child: a button nested in
   // `role="tab"` is invalid interactive nesting and screen readers cannot reach
   // it reliably. The wrapper keeps the drag identity and the insertion marker;
@@ -103,7 +114,7 @@ function AiVisibleTabButton({
             // Roving tabindex: the active pill is the strip's single tab stop.
             // `AiTabStrip` moves focus with Arrow/Home/End.
             tabIndex={isActive ? 0 : -1}
-            aria-label={label}
+            aria-label={accessibleLabel}
             // The dot is decorative; an in-progress session is announced through
             // the tab's own busy state, not through a colour.
             aria-busy={isStreaming || undefined}
@@ -136,9 +147,7 @@ function AiVisibleTabButton({
             </TabPillLabel>
           </TabPillContainer>
         </TooltipTrigger>
-        <TooltipContent side="top" avoidCollisions={false}>
-          {label}
-        </TooltipContent>
+        <TooltipContent side="top">{label}</TooltipContent>
       </Tooltip>
 
       <div className="absolute top-1/2 right-1 z-10 flex -translate-y-1/2 items-center gap-1">
@@ -159,9 +168,7 @@ function AiVisibleTabButton({
               <X className="h-3.5 w-3.5" />
             </IconButton>
           </TooltipTrigger>
-          <TooltipContent side="top" avoidCollisions={false}>
-            {tr('tab_close', 'Close')}
-          </TooltipContent>
+          <TooltipContent side="top">{tr('tab_close', 'Close')}</TooltipContent>
         </Tooltip>
       </div>
     </div>

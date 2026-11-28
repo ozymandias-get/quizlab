@@ -72,7 +72,11 @@ export const FloatingDockIcon = memo(function FloatingDockIcon({
   )
 
   return (
-    <Tooltip disabled={disabled}>
+    // The tooltip stays enabled on a disabled control on purpose: the title is
+    // the only place that explains *why* the action is unavailable (e.g. "Open
+    // a PDF to use focus"). Hiding it left the user with a dimmed icon and no
+    // reason.
+    <Tooltip>
       <TooltipTrigger asChild>
         <DockIcon
           id={id}

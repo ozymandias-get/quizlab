@@ -96,9 +96,7 @@ function PdfTabItem({
             </TabPillLabel>
           </TabPill>
         </TooltipTrigger>
-        <TooltipContent side="top" avoidCollisions={false}>
-          {label}
-        </TooltipContent>
+        <TooltipContent side="top">{label}</TooltipContent>
       </Tooltip>
 
       {/* Not hover-only: the pill's `pr-10` (40px) reserves 4px inset + this
@@ -122,9 +120,7 @@ function PdfTabItem({
             <X className="h-3.5 w-3.5" />
           </IconButton>
         </TooltipTrigger>
-        <TooltipContent side="top" avoidCollisions={false}>
-          {tr('tab_close', 'Close')}
-        </TooltipContent>
+        <TooltipContent side="top">{tr('tab_close', 'Close')}</TooltipContent>
       </Tooltip>
     </div>
   )

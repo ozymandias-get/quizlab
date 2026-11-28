@@ -148,6 +148,15 @@ describe('AiVisibleTabButton', () => {
     const dot = document.querySelector('[data-ai-tab-status="generating"]')
     expect(dot?.className).toContain('animate-pulse')
     expect(dot?.className).toContain('bg-warning')
-    expect(screen.getByLabelText('Original')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByLabelText('Original, Generating')).toHaveAttribute('aria-busy', 'true')
+  })
+
+  // The corner dot is colour-only and aria-hidden; a sleeping tab used to carry
+  // no status at all for assistive technology.
+  it('names the sleeping state instead of relying on the dot colour', () => {
+    renderTab({ isActive: false, isSleeping: true })
+
+    expect(screen.getByLabelText('Original, Sleeping')).toBeInTheDocument()
+    expect(document.querySelector('[data-ai-tab-status="sleeping"]')).not.toBeNull()
   })
 })

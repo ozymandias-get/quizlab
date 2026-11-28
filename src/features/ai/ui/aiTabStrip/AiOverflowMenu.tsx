@@ -102,7 +102,6 @@ function AiOverflowMenu({
         icon={MoreHorizontal}
         tooltip={tr('tab_more', 'More tabs')}
         tooltipSide="top"
-        tooltipAvoidCollisions={false}
         isActive={isOverflowOpen}
         onClick={onToggleOpen}
       />
@@ -163,9 +162,7 @@ function AiOverflowMenu({
                         <X className="h-3 w-3" />
                       </IconButton>
                     </TooltipTrigger>
-                    <TooltipContent side="top" avoidCollisions={false}>
-                      {tr('tab_close', 'Close tab')}
-                    </TooltipContent>
+                    <TooltipContent side="top">{tr('tab_close', 'Close tab')}</TooltipContent>
                   </Tooltip>
                 </div>
               )
