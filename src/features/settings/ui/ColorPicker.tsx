@@ -52,7 +52,7 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
               onClick={() => onChange(preset)}
               style={{ backgroundColor: preset }}
               className={cn(
-                'focus-visible:ring-focus/70 focus-visible:ring-offset-background relative flex size-7 shrink-0 items-center justify-center rounded-full transition-[transform,box-shadow] duration-150 outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-offset-2',
+                'focus-visible:ring-focus/70 focus-visible:ring-offset-background motion-normal relative flex size-7 shrink-0 items-center justify-center rounded-full transition-[transform,box-shadow] outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-offset-2',
                 isSelected
                   ? 'ring-focus ring-offset-background ring-2 ring-offset-2'
                   : 'ring-border/60 ring-1'

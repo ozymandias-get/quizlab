@@ -132,4 +132,22 @@ describe('AiVisibleTabButton', () => {
     expect(tab.querySelector('button')).toBeNull()
     expect(screen.getByLabelText('Close').closest('[role="tab"]')).toBeNull()
   })
+
+  it('does not run a permanent pulse on an idle active tab', () => {
+    renderTab({ isActive: true })
+
+    const dot = document.querySelector('[data-ai-tab-status="active"]')
+    expect(dot).not.toBeNull()
+    expect(dot?.className).toContain('bg-success')
+    expect(dot?.className).not.toContain('animate-pulse')
+  })
+
+  it('keeps the pulse for a streaming session and announces it as busy', () => {
+    renderTab({ isActive: true, isStreaming: true })
+
+    const dot = document.querySelector('[data-ai-tab-status="generating"]')
+    expect(dot?.className).toContain('animate-pulse')
+    expect(dot?.className).toContain('bg-warning')
+    expect(screen.getByLabelText('Original')).toHaveAttribute('aria-busy', 'true')
+  })
 })

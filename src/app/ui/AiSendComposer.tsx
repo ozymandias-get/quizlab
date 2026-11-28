@@ -212,11 +212,11 @@ function AiSendComposer({
   /**
    * Tıklama-dışı kapatma.
    *
-   * `pointerdown` + `capture` seçilir: Radix'in kendi "dışarı tıklandı"
+   * `pointerdown` + `capture` seçilir: HeroUI'nin kendi "dışarı tıklandı"
    * işleyicileri de yakalama fazında çalışır ve bu sıralama iki yüzeyin de
    * aynı tıklamayı doğru okumasını sağlar.
    *
-   * Kritik ayrım: **portaldaki yüzeyler dock'un parçası sayılır.** Radix
+   * Kritik ayrım: **portaldaki yüzeyler dock'un parçası sayılır.** HeroUI
    * seçim listesi, araç ipucu ve onay diyaloğu dock'un DOM'unun dışında,
    * `<body>` altında render edilir. Bunlar `contains()` dışında kalırdı;
    * sayılmadıkları için "hızlı işlem" listesinden bir komut seçerken dock

@@ -104,6 +104,9 @@ function AiVisibleTabButton({
             // `AiTabStrip` moves focus with Arrow/Home/End.
             tabIndex={isActive ? 0 : -1}
             aria-label={label}
+            // The dot is decorative; an in-progress session is announced through
+            // the tab's own busy state, not through a colour.
+            aria-busy={isStreaming || undefined}
           >
             <span className="relative flex shrink-0 items-center justify-center">
               <TabPillIcon>
@@ -119,10 +122,10 @@ function AiVisibleTabButton({
                   }
                   className={`ring-border absolute -right-1 -bottom-1 size-1.5 rounded-full ring-2 ${
                     isStreaming
-                      ? 'animate-pulse bg-amber-400'
+                      ? 'bg-warning motion-safe:animate-pulse'
                       : isSleeping
                         ? 'bg-border-tertiary'
-                        : 'animate-pulse bg-emerald-400'
+                        : 'bg-success'
                   }`}
                 />
               )}

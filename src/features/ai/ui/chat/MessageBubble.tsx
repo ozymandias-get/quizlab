@@ -181,7 +181,7 @@ const MessageBubble = memo(function MessageBubble({
   }
 
   return (
-    <BlurFade className="group" duration={0.3} offset={8} blur="4px">
+    <BlurFade className="group" duration={0.3}>
       <div
         data-message-error={isError ? 'true' : undefined}
         className={`motion-normal relative rounded-2xl border px-4 py-3 transition-colors ${

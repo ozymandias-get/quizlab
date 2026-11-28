@@ -81,13 +81,13 @@ const DockIcon = React.forwardRef<HTMLDivElement, DockIconProps>(function DockIc
       style={{ width: size, height: size }}
       className={cn(
         'group relative flex shrink-0 cursor-pointer items-center justify-center rounded-lg',
-        'transition-[background-color,color,box-shadow] duration-150 ease-out',
+        'motion-normal transition-[background-color,color,box-shadow] ease-out',
         className
       )}
       {...props}
     >
       <span
-        className="pointer-events-none flex size-full items-center justify-center transition-transform duration-150 ease-out group-hover:scale-105 group-active:scale-95"
+        className="motion-normal pointer-events-none flex size-full items-center justify-center transition-transform ease-out group-hover:scale-105 group-active:scale-95"
         style={{
           // Only the glyph grows, never the hit box.
           transformOrigin: 'center center',

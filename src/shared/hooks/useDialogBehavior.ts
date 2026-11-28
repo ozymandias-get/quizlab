@@ -11,7 +11,7 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
 
 /**
- * Marks a transient layer that consumes Escape itself (Radix select content,
+ * Marks a transient layer that consumes Escape itself (HeroUI Select content,
  * the shared menu surface, inline selectors). It is deliberately opt-in: a
  * plain `role="menu"`/`role="listbox"` without this marker, or one hidden
  * behind another layer, must not swallow the dialog's Escape.

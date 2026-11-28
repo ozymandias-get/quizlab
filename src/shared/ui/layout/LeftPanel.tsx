@@ -105,7 +105,7 @@ function LeftPanel({
       <div
         ref={containerRef}
         {...dragHandlers}
-        className="relative flex h-full w-full flex-col overflow-hidden transition-[opacity,background-color,border-color] duration-200 ease-out"
+        className="motion-slow relative flex h-full w-full flex-col overflow-hidden transition-[opacity,background-color,border-color] ease-out"
         style={PANEL_STYLE}
       >
         <DropOverlay isVisible={isDragOver} t={t} />

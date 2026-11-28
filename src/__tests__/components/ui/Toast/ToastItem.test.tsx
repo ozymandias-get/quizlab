@@ -326,6 +326,32 @@ describe('ToastItem', () => {
       })
       expect(mockOnRemove).toHaveBeenCalledWith('123')
     })
+
+    it('hides the decorative lifetime bar under reduced motion', () => {
+      render(<ToastItem toast={mockToast} onRemove={mockOnRemove} />)
+
+      // The CSS animation collapses to 0.01ms under reduced motion, so leaving
+      // the bar visible would show an empty counter for the toast's whole life.
+      expect(progressBar().parentElement).toHaveClass('motion-reduce:hidden')
+    })
+  })
+
+  describe('status colours', () => {
+    it('uses semantic success tokens instead of fixed emerald utilities', () => {
+      const { container } = render(<ToastItem toast={mockToast} onRemove={mockOnRemove} />)
+
+      expect(container.querySelector('.bg-success-soft')).not.toBeNull()
+      expect(container.querySelector('.bg-emerald-500')).toBeNull()
+    })
+
+    it('uses semantic warning tokens instead of fixed amber utilities', () => {
+      const { container } = render(
+        <ToastItem toast={{ ...mockToast, type: 'warning' }} onRemove={mockOnRemove} />
+      )
+
+      expect(container.querySelector('.bg-warning-soft')).not.toBeNull()
+      expect(container.querySelector('.bg-amber-500')).toBeNull()
+    })
   })
 
   describe('message rendering', () => {

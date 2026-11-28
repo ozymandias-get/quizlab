@@ -182,6 +182,43 @@ describe('Button', () => {
     expect(button).not.toHaveAttribute('aria-current')
   })
 
+  it('keeps the tabindex React Aria derives when the caller sets none', () => {
+    render(<Button>Plain</Button>)
+
+    // React Aria always renders a tab stop for an enabled button. Removing the
+    // attribute on every render (the old wrapper behaviour) took that ownership
+    // away from the library.
+    expect(screen.getByRole('button', { name: 'Plain' })).toHaveAttribute('tabindex', '0')
+  })
+
+  it('keeps a disabled button out of the tab order', () => {
+    render(<Button disabled>Disabled</Button>)
+
+    const button = screen.getByRole('button', { name: 'Disabled' })
+    expect(button).toBeDisabled()
+    expect(button).not.toHaveAttribute('tabindex')
+  })
+
+  it('keeps a pending button focusable so it can announce its state', () => {
+    render(<Button isPending>Pending</Button>)
+
+    const button = screen.getByRole('button', { name: 'Pending' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAttribute('tabindex', '0')
+  })
+
+  it('uses React Aria roving tab order for an explicit -1 and restores it when dropped', () => {
+    const { rerender } = render(<Button tabIndex={-1}>Pill</Button>)
+    const button = screen.getByRole('button', { name: 'Pill' })
+    expect(button).toHaveAttribute('tabindex', '-1')
+
+    rerender(<Button>Pill</Button>)
+
+    // React Aria's own focusability decision returns; the wrapper does not
+    // leave a removed override behind.
+    expect(button).toHaveAttribute('tabindex', '0')
+  })
+
   it('forwards a ref to the underlying button', () => {
     const ref = React.createRef<HTMLButtonElement>()
     render(<Button ref={ref}>Ref</Button>)

@@ -43,13 +43,7 @@
 }
 
 .animate-app-enter {
-  animation: appEnter 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-app-enter {
-    animation-duration: 0.001s;
-  }
+  animation: appEnter var(--duration-slower) var(--ease-standard) forwards;
 }
 
 /* Accordion body reveal: a short opacity+offset pair. Height is animated by the
@@ -113,14 +107,20 @@
 }
 
 /* Global courtesy pass: CSS animations, shimmer and decorative transitions
-   collapse for users who explicitly asked the OS for less motion. */
+   collapse for users who explicitly asked the OS for less motion. Delays are
+   zeroed too: a stagger that only moves the start time still reads as motion,
+   and a decorative reveal must not start late after the rule said "less".
+   Functional timers (toast lifetime, tooltip open delay) live in JavaScript
+   and are not affected. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }

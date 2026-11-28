@@ -75,7 +75,7 @@ function PdfPlaceholder({
               <div className="group motion-normal border-border bg-surface hover:border-border hover:bg-surface relative flex min-h-[260px] w-full flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-6 py-8 text-center transition-colors">
                 <span
                   aria-hidden
-                  className="relative flex size-14 items-center justify-center rounded-2xl border shadow-xs transition-transform duration-200 group-hover:-translate-y-0.5"
+                  className="motion-slow relative flex size-14 items-center justify-center rounded-2xl border shadow-xs transition-transform group-hover:-translate-y-0.5"
                   style={{
                     color: 'var(--selection-color-source, var(--accent))',
                     backgroundColor:

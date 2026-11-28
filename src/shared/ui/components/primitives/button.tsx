@@ -116,6 +116,13 @@ function Button({
 }: ButtonProps) {
   const resolvedDisabled = isDisabled ?? disabled
   const iconOnly = isIconOnly ?? isIconSize(size)
+  // React Aria computes `tabIndex` from focusability and never reads the prop
+  // through `filterDOMProps`, so writing the attribute by hand used to be the
+  // only way to keep a roving tab stop at -1. Its own `excludeFromTabOrder`
+  // option is that same behaviour, owned by React Aria: -1 while the button is
+  // focusable, absent while it is disabled, and restored on the next render.
+  // Plain `tabIndex={0}` needs nothing because that is already the default.
+  const excludeFromTabOrder = tabIndex !== undefined && tabIndex < 0
 
   const innerRef = React.useRef<HTMLButtonElement | null>(null)
   const appliedAriaRef = React.useRef<Set<string>>(new Set())
@@ -141,9 +148,10 @@ function Button({
       else node.setAttribute(name, value === true ? 'true' : String(value))
     }
     // React Aria derives `tabIndex` from focusability rather than reading the
-    // prop, so a roving tab stop (-1) would silently become 0.
-    if (tabIndex === undefined) node.removeAttribute('tabindex')
-    else node.setAttribute('tabindex', String(tabIndex))
+    // prop, so a roving tab stop (-1) would silently become 0. The wrapper
+    // therefore forwards `tabIndex < 0` as React Aria's own
+    // `excludeFromTabOrder`, which lets the library keep ownership of the
+    // attribute. `tabIndex >= 0` is already the default.
     for (const name of applied) {
       if (!next.has(name)) node.removeAttribute(name)
     }
@@ -176,6 +184,7 @@ function Button({
       size={HERO_SIZE[size]}
       isIconOnly={iconOnly}
       isDisabled={resolvedDisabled}
+      excludeFromTabOrder={excludeFromTabOrder || undefined}
       className={classes}
       onClick={handleClick}
     >

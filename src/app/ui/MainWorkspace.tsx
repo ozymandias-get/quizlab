@@ -79,7 +79,7 @@ function MainWorkspace({
     >
       <div
         ref={leftPanelRef}
-        className={`h-full min-w-0 ${isPanelResizing ? '' : 'transition-[width] duration-150 ease-out'}`}
+        className={`h-full min-w-0 ${isPanelResizing ? '' : 'motion-normal transition-[width] ease-out'}`}
         style={{
           width: `${leftPanelWidth}%`,
           flexShrink: 0

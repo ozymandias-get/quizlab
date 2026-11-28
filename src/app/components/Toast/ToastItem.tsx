@@ -36,25 +36,28 @@ const STYLES: Record<ToastType, string> = {
   info: TOAST_SURFACE
 }
 
+// Status colours come from the HeroUI semantic status tokens (defined once in
+// `_theme.css`), so the accent rail, icon tile and lifetime bar all follow the
+// same success/warning/danger values in both themes.
 const ACCENT_COLORS: Record<ToastType, string> = {
-  success: 'bg-emerald-500',
+  success: 'bg-success',
   error: 'bg-danger',
-  warning: 'bg-amber-500',
-  info: 'bg-default'
+  warning: 'bg-warning',
+  info: 'bg-accent'
 }
 
 const ICON_BG: Record<ToastType, string> = {
-  success: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20',
-  error: 'bg-danger/10 text-danger border border-danger/20',
-  warning: 'bg-amber-500/10 text-amber-400 border border-amber-500/20',
+  success: 'bg-success-soft text-success-soft-foreground border border-success/20',
+  error: 'bg-danger-soft text-danger-soft-foreground border border-danger/20',
+  warning: 'bg-warning-soft text-warning-soft-foreground border border-warning/20',
   info: 'bg-default text-accent border border-accent/20'
 }
 
 const PROGRESS_COLORS: Record<ToastType, string> = {
-  success: 'bg-emerald-500/70',
+  success: 'bg-success/70',
   error: 'bg-danger/70',
-  warning: 'bg-amber-500/70',
-  info: 'bg-default-hover'
+  warning: 'bg-warning/70',
+  info: 'bg-accent/70'
 }
 
 /**
@@ -278,12 +281,14 @@ const ToastItem = memo(
           'group animate-surface-in relative',
           'mb-2 w-full overflow-hidden rounded-xl',
           'flex items-start gap-0',
-          // The card's own transform belongs to the entrance/exit motion above;
-          // a utility `scale-*` here would never reach the compositor because
-          // Motion owns the inline transform. Shadow is the hover cue instead.
-          'motion-slow transition-[color,background-color,box-shadow] ease-out',
-          isHovered && 'shadow-[0_12px_40px_-12px_rgba(0,0,0,0.5)]',
-          STYLES[toast.type] || STYLES.info
+          // The entrance keyframe owns the card's transform, so a utility
+          // `scale-*` here would fight it. The hover cue is a border step and
+          // the theme's single overlay elevation token, not a custom RGBA
+          // shadow.
+          'motion-slow transition-[color,background-color,border-color] ease-out',
+          STYLES[toast.type] || STYLES.info,
+          // After the surface class so tailwind-merge keeps the hover border.
+          isHovered && 'border-border-secondary'
         )}
       >
         <div
@@ -347,7 +352,12 @@ const ToastItem = memo(
         </div>
 
         {!isPersistent && (
-          <div className="bg-default absolute right-0 bottom-0 left-0 h-[2px]">
+          // The bar is a pure visual countdown and the dismissal is driven by
+          // the JavaScript timeout. Reduced-motion collapses the CSS animation
+          // to 0.01ms (see `_animations.css`), which would show a permanently
+          // empty bar for the toast's whole lifetime, so the decorative track
+          // is hidden for those users instead of animating a wrong value.
+          <div className="bg-default absolute right-0 bottom-0 left-0 h-[2px] motion-reduce:hidden">
             <div
               key={animationKey}
               data-testid="toast-progress"

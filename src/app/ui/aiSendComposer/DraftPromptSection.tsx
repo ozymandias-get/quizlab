@@ -16,7 +16,7 @@ interface DraftPromptSectionProps {
   disabled?: boolean
 }
 
-/** Radix `Select` boş string değerini "seçim yok" sayar; ayrı bir sentinel kullanılır. */
+/** Listbox option keys must be non-empty, so "no selection" gets its own sentinel. */
 const NONE_VALUE = '__none__'
 
 /**

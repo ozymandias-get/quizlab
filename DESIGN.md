@@ -163,8 +163,16 @@ Never combine more than one shadow on a surface. Never use glow/coloured shadows
 ## 6. Motion
 
 Durations: `--duration-fast` 90ms, `--duration-normal` 150ms, `--duration-slow`
-200ms, `--duration-slower` 260ms. Easing: `--ease-standard`
-(`cubic-bezier(0.2, 0.8, 0.2, 1)`).
+200ms, `--duration-slower` 260ms, `--duration-deliberate` 360ms. Easing:
+`--ease-standard` (`cubic-bezier(0.2, 0.8, 0.2, 1)`). CSS consumers use the
+`motion-fast`/`-normal`/`-slow`/`-slower`/`-deliberate` utilities instead of
+`duration-*` literals.
+
+JavaScript-driven presentation (WAAPI) cannot read CSS variables, so
+`src/shared/lib/motion.ts` mirrors these same values as `DURATION` and
+`EASING`. It is a mirror, not a second scale: update both together. Functional
+waits (focus defers, toast lifetimes) stay in `timingConstants.ts` and are not
+animation durations.
 
 Approved animations:
 
@@ -181,9 +189,16 @@ Rules:
 - Never animate `filter: blur()` on large surfaces.
 - Never put a transform on an ancestor of a native view host placeholder.
 - All CSS animations collapse under `prefers-reduced-motion` (global rule in
-  `_animations.css`). A flow must not wait for an animation before doing its
-  real work: unmount, focus restore and native-view visibility change
-  immediately, and transitions only decorate that state change.
+  `_animations.css`): duration, iteration count, delay and scroll behaviour.
+  A decorative stagger must not survive as a late start. Functional JavaScript
+  timers (tooltip delay, toast lifetime) are unaffected.
+- A continuous pulse is reserved for work in progress (`isStreaming`,
+  `isPending`). An idle active/selected state uses a static semantic colour.
+  A decorative progress bar that cannot tell the truth under reduced motion is
+  hidden instead of finishing instantly.
+- A flow must not wait for an animation before doing its real work: unmount,
+  focus restore and native-view visibility change immediately, and transitions
+  only decorate that state change.
 - Exiting content unmounts immediately. If a flow depends on an exit callback,
   convert it to an explicit state change, not a CSS delay.
 
@@ -204,13 +219,15 @@ wiring, overlay placement, portalling.
 
 Wrappers exist only where QuizLab needs behaviour HeroUI does not provide:
 
-| Wrapper                        | Why                                                                   |
-| ------------------------------ | --------------------------------------------------------------------- |
-| `primitives/button.tsx`        | Maps historical variant/size names to HeroUI, pins desktop density    |
-| `primitives/tooltip.tsx`       | Global dismissal for native-view pointer loss; keeps the compound API |
-| `app/components/ui/dialog.tsx` | Native-view dialog registry + Electron focus rules                    |
-| `app/components/ui/menu.tsx`   | Shared menu surface used by portalled context menus                   |
-| `app/components/ui/dock.tsx`   | Vertical rail geometry tied to the resizer                            |
+| Wrapper                            | Why                                                                                            |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `primitives/button.tsx`            | Maps historical variant/size names to HeroUI, pins desktop density                             |
+| `primitives/tooltip.tsx`           | Global dismissal for native-view pointer loss; keeps the compound API                          |
+| `app/components/ui/dialog.tsx`     | Native-view dialog registry + Electron focus rules                                             |
+| `app/components/ui/menu.tsx`       | Shared menu surface used by portalled context menus                                            |
+| `app/components/ui/dock.tsx`       | Vertical rail geometry tied to the resizer                                                     |
+| `app/components/ui/magic-card.tsx` | Plain token-driven card surface; HeroUI Card's slot padding would change existing row geometry |
+| `app/components/ui/blur-fade.tsx`  | Mount reveal + stagger. Historical name; there is no blur or Motion                            |
 
 Everything else must call HeroUI directly.
 
@@ -221,13 +238,17 @@ Everything else must call HeroUI directly.
   Never add a second DOM `click` listener, synthesise React events, or replace a
   caller's `onPress`. React Aria forwards only labelling ARIA props, so the
   wrapper mirrors state props (`aria-expanded`, `aria-busy`, `aria-current`, …)
-  onto the node and removes them when the prop disappears; `tabIndex` is applied
-  the same way. Handlers that need the native event use the real DOM props
+  onto the node and removes them when the prop disappears. A negative
+  `tabIndex` maps to React Aria's `excludeFromTabOrder`, which keeps the library
+  as the owner of the attribute; the wrapper never strips a `tabindex` React
+  Aria produced. Handlers that need the native event use the real DOM props
   (`onContextMenu`, `onPointerDown`), not the click event.
 - **Tooltips.** The trigger renders HeroUI's `Tooltip.Trigger` with `render`, so
   React Aria registers the anchor and the hover/focus handlers while the DOM
   node stays the real button (no wrapper div, no nested interactive element).
-  The wrapper keeps the global dismissal net for native-view pointer loss.
+  Both trigger branches (`asChild` and the bare span) merge React Aria's anchor
+  ref with the caller's ref. The wrapper keeps the global dismissal net for
+  native-view pointer loss.
 - **Reorderable lists.** Pointer drag uses the shared `useGridDragReorder`
   (`src/shared/hooks`) with a keyboard alternative (Move up/down buttons or the
   hook's `moveItem`). Both paths write the same persisted order. Do not make

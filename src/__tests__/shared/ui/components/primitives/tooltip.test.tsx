@@ -17,6 +17,7 @@ import {
 } from '@shared/ui/components/primitives'
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 function renderOpenTooltip() {
@@ -174,5 +175,62 @@ describe('Tooltip', () => {
     // React Aria reports the resolved axis; the `end` alignment lives in the
     // computed position because it cannot be represented as an attribute.
     expect(hint).toHaveAttribute('data-placement', 'top')
+  })
+
+  it('forwards a caller ref to the asChild trigger element', () => {
+    const ref = React.createRef<HTMLElement>()
+    render(
+      <Tooltip defaultOpen>
+        <TooltipTrigger asChild ref={ref}>
+          <Button>Ref trigger</Button>
+        </TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+
+    expect(ref.current).toBe(screen.getByRole('button', { name: 'Ref trigger' }))
+  })
+
+  it('forwards a caller ref to the non-asChild span trigger', () => {
+    const ref = React.createRef<HTMLElement>()
+    render(
+      <Tooltip defaultOpen>
+        <TooltipTrigger ref={ref}>Span trigger</TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+
+    expect(ref.current).toBe(screen.getByText('Span trigger'))
+  })
+
+  it('clears the trigger ref on unmount', () => {
+    const ref = React.createRef<HTMLElement>()
+    const { unmount } = render(
+      <Tooltip defaultOpen>
+        <TooltipTrigger ref={ref}>Span trigger</TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+
+    expect(ref.current).not.toBeNull()
+
+    unmount()
+
+    expect(ref.current).toBeNull()
+  })
+
+  it('opens on hover for the non-asChild span trigger', async () => {
+    render(
+      <Tooltip delayDuration={0}>
+        <TooltipTrigger>Span trigger</TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+    const trigger = screen.getByText('Span trigger')
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.pointerEnter(trigger)
+
+    await waitFor(() => expect(screen.getByRole('tooltip')).toBeInTheDocument())
   })
 })

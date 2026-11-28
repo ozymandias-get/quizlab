@@ -136,7 +136,7 @@ function PdfSelectionMenu({
         width: DEFAULT_SELECTION_MENU_SIZE.width,
         transform: nudge ? `translate(${nudge.x}px, ${nudge.y}px)` : undefined
       }}
-      className={`z-tooltip motion-normal border-border bg-surface text-foreground fixed rounded-xl border p-1.5 shadow-[var(--overlay-shadow)] transition-opacity duration-150 ${
+      className={`z-tooltip motion-normal border-border bg-surface text-foreground fixed rounded-xl border p-1.5 shadow-[var(--overlay-shadow)] transition-opacity ${
         isScrolling ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
       onMouseDown={(e) => {

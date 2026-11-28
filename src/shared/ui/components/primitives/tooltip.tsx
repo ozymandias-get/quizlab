@@ -122,8 +122,9 @@ interface TooltipTriggerProps extends React.HTMLAttributes<HTMLElement> {
 
 /**
  * Marks the tooltip trigger. With `asChild` the single child stays the trigger
- * element (React Aria clones its handlers onto it); otherwise a focusable span
- * is used so a bare text trigger still works.
+ * element (React Aria clones its handlers onto it); otherwise the trigger is
+ * HeroUI's own span, so a bare-text trigger keeps the compound API working.
+ * Either branch merges React Aria's anchor ref with the caller's ref.
  */
 const TooltipTrigger = React.forwardRef<HTMLElement, TooltipTriggerProps>(function TooltipTrigger(
   { asChild = false, className, children, ...props },
@@ -161,7 +162,9 @@ const TooltipTrigger = React.forwardRef<HTMLElement, TooltipTriggerProps>(functi
     <HeroTooltip.Trigger
       className={cn('inline-flex', className)}
       {...props}
-      render={(domProps) => <span {...domProps} data-app-tooltip-trigger="" />}
+      render={(domProps) => (
+        <span {...mergeProps(domProps, ref ? { ref } : undefined)} data-app-tooltip-trigger="" />
+      )}
     >
       {children}
     </HeroTooltip.Trigger>

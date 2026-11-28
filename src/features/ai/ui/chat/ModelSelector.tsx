@@ -183,7 +183,7 @@ const ModelSelector = memo(function ModelSelector({
             >
               {currentDisplayName}
             </span>
-            <ChevronDown className="text-muted h-3 w-3 shrink-0 opacity-60 transition-transform duration-200 group-data-[state=open]/btn:rotate-180" />
+            <ChevronDown className="text-muted motion-slow h-3 w-3 shrink-0 opacity-60 transition-transform group-data-[state=open]/btn:rotate-180" />
           </button>
         }
       >

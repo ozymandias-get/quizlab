@@ -115,9 +115,9 @@ export const FloatingDockIcon = memo(function FloatingDockIcon({
               data-dock-status={status}
               className={cn(
                 'ring-border absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ring-2',
-                status === 'generating' && 'animate-pulse bg-amber-400',
-                status === 'attention' && 'animate-pulse bg-amber-400',
-                status === 'active' && 'animate-pulse bg-emerald-400',
+                status === 'generating' && 'bg-warning motion-safe:animate-pulse',
+                status === 'attention' && 'bg-warning motion-safe:animate-pulse',
+                status === 'active' && 'bg-success',
                 status === 'sleeping' && 'bg-border-tertiary'
               )}
             />
