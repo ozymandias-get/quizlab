@@ -56,11 +56,6 @@ export type SelectorField = 'input' | 'button'
 /** Transfer payload field kind: a single locator or a joint guided pair. */
 export type SelectorTransferField = SelectorField | 'pair'
 
-/** Whether a value is a targetable locator field. */
-export function isSelectorField(value: unknown): value is SelectorField {
-  return value === 'input' || value === 'button'
-}
-
 /** Whether a value is a valid selector transfer field (`input`, `button`, or `pair`). */
 export function isSelectorTransferField(value: unknown): value is SelectorTransferField {
   return value === 'input' || value === 'button' || value === 'pair'
@@ -85,7 +80,7 @@ export interface SelectorLocatorBundle {
 }
 
 /** The payload one picked element travels in. */
-export interface SelectorSingleTransferPayload extends SelectorLocatorBundle {
+interface SelectorSingleTransferPayload extends SelectorLocatorBundle {
   version: typeof SELECTOR_TRANSFER_VERSION
   /** Idempotency key of this pick; also the header value. */
   requestId: string
@@ -100,7 +95,7 @@ export interface SelectorSingleTransferPayload extends SelectorLocatorBundle {
 }
 
 /** The payload for a guided two-locator setup (`input` + `button` saved atomically). */
-export interface SelectorPairTransferPayload {
+interface SelectorPairTransferPayload {
   version: typeof SELECTOR_TRANSFER_VERSION
   /** Idempotency key of this transfer; also the header value. */
   requestId: string

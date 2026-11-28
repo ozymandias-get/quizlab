@@ -10,7 +10,7 @@ export {
   TrashIcon,
   XIcon
 } from './icons/IconsAction'
-export { GithubIcon, UpdateIcon } from './icons/IconsAI'
+export { GithubIcon } from './icons/IconsAI'
 export {
   ChevronRightIcon,
   EyeIcon,

@@ -155,7 +155,7 @@ const EXCLUDED_SELECTOR_PATHS =
   /^\/(?:auth|login|signin|sign-in|signup|sign-up|register|account|accounts|oauth|sso|session)(?:\/|$)/i
 
 /** Whether a page path belongs to a site entry. */
-export function pathBelongsToSelectorSite(
+function pathBelongsToSelectorSite(
   pathname: string | undefined,
   site: SelectorSiteTarget
 ): boolean {
