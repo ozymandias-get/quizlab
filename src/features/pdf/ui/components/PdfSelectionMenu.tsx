@@ -136,7 +136,7 @@ function PdfSelectionMenu({
         width: DEFAULT_SELECTION_MENU_SIZE.width,
         transform: nudge ? `translate(${nudge.x}px, ${nudge.y}px)` : undefined
       }}
-      className={`z-tooltip motion-normal border-border bg-surface text-foreground fixed rounded-xl border p-1.5 shadow-[var(--overlay-shadow)] transition-opacity ${
+      className={`z-tooltip motion-normal border-border bg-overlay text-foreground fixed rounded-xl border p-1.5 shadow-[var(--overlay-shadow)] transition-opacity ${
         isScrolling ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
       onMouseDown={(e) => {
@@ -150,7 +150,7 @@ function PdfSelectionMenu({
           <img
             src={previewSrc}
             alt=""
-            className="border-border h-12 w-auto max-w-[5.5rem] shrink-0 rounded-md border object-contain shadow-2xs"
+            className="border-border h-12 w-auto max-w-[5.5rem] shrink-0 rounded-md border object-contain shadow-[var(--surface-shadow)]"
           />
           {previewLabel && (
             <span className="text-ql-11 text-muted min-w-0 truncate font-medium">
@@ -184,7 +184,7 @@ function PdfSelectionMenu({
                 backgroundColor: 'var(--selection-color-source, var(--accent))',
                 color: 'var(--selection-color-ink, var(--accent-foreground))'
               }}
-              className="focus-visible:ring-focus/70 group text-ql-12 relative flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-xl px-2.5 font-semibold whitespace-nowrap shadow-2xs transition-[filter,transform] hover:brightness-105 focus-visible:ring-2 focus-visible:outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+              className="focus-visible:ring-focus group text-ql-12 relative flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-xl px-2.5 font-semibold whitespace-nowrap shadow-[var(--surface-shadow)] transition-[filter,transform] hover:brightness-105 focus-visible:ring-2 focus-visible:outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
             >
               <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
                 {feedback === 'working' ? (
@@ -202,7 +202,7 @@ function PdfSelectionMenu({
               data-testid="pdf-selection-draft"
               disabled={isBusy}
               onClick={onAddToDraft}
-              className="focus-visible:ring-focus/70 group text-ql-12 text-foreground hover:bg-default focus-visible:bg-default flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+              className="focus-visible:ring-focus group text-ql-12 text-foreground hover:bg-default focus-visible:bg-default flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
             >
               <span
                 style={{ color: 'var(--selection-color-source, var(--accent))' }}

@@ -202,7 +202,7 @@ const MessageBubble = memo(function MessageBubble({
                 key={i}
                 type="button"
                 onClick={() => openPreview(img)}
-                className="focus-visible:ring-focus/70 border-border cursor-zoom-in overflow-hidden rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
+                className="focus-visible:ring-focus border-border cursor-zoom-in overflow-hidden rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
                 aria-label={t('api_chat_open_image')}
               >
                 <img src={img} alt="" className="max-h-[200px] max-w-[200px] object-cover" />
@@ -303,14 +303,14 @@ const MessageBubble = memo(function MessageBubble({
                 <button
                   type="button"
                   onClick={() => setPreviewZoom(1)}
-                  className="text-ql-11 focus-visible:ring-focus/70 hover:bg-default rounded-full px-2.5 py-1 font-medium text-white/80 transition-colors hover:text-white focus-visible:ring-2 focus-visible:outline-none"
+                  className="text-ql-11 focus-visible:ring-focus hover:bg-default rounded-full px-2.5 py-1 font-medium text-white/80 transition-colors hover:text-white focus-visible:ring-2 focus-visible:outline-none"
                 >
                   {t('fit_to_screen')}
                 </button>
                 <button
                   type="button"
                   onClick={showActualSize}
-                  className="text-ql-11 focus-visible:ring-focus/70 hover:bg-default flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-white/80 transition-colors hover:text-white focus-visible:ring-2 focus-visible:outline-none"
+                  className="text-ql-11 focus-visible:ring-focus hover:bg-default flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-white/80 transition-colors hover:text-white focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <Maximize2 className="size-3" aria-hidden />
                   100%

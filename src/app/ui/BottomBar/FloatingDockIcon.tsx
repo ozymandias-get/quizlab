@@ -92,7 +92,7 @@ export const FloatingDockIcon = memo(function FloatingDockIcon({
           // local to the hovered icon and its immediate neighbours.
           distance={56}
           className={cn(
-            'group focus-visible:ring-focus/70 motion-normal relative shrink-0 rounded-lg ring-1 transition-colors focus-visible:ring-2 focus-visible:outline-none',
+            'group focus-visible:ring-focus motion-normal relative shrink-0 rounded-lg ring-1 transition-colors focus-visible:ring-2 focus-visible:outline-none',
             disabled
               ? 'text-muted cursor-not-allowed opacity-50 ring-transparent'
               : isActive

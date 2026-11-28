@@ -38,20 +38,50 @@ component language. Copy the qualities, not the layouts.
 
 Colors are HeroUI semantic variables declared once in `_theme.css`:
 
-| Token                                  | Use                                             |
-| -------------------------------------- | ----------------------------------------------- |
-| `--background`                         | Window canvas                                   |
-| `--surface`                            | Structural panels, cards, rail                  |
-| `--surface-secondary`                  | Nested/secondary panel                          |
-| `--surface-tertiary`                   | Raised control fill                             |
-| `--overlay`                            | Popovers, menus, modals, toasts                 |
-| `--foreground`                         | Primary text                                    |
-| `--muted`                              | Secondary text, placeholders, idle icons        |
-| `--default`                            | Neutral control fill (buttons, chips, rows)     |
-| `--border` / `--separator`             | Hairlines                                       |
-| `--accent`                             | Brand / primary action                          |
-| `--focus`                              | Focus ring; follows the user's selection colour |
-| `--success` / `--warning` / `--danger` | Status                                          |
+| Token                                  | Use                                                            |
+| -------------------------------------- | -------------------------------------------------------------- |
+| `--background`                         | Window canvas                                                  |
+| `--surface`                            | Structural panels, cards, rail                                 |
+| `--surface-secondary`                  | Nested/secondary panel, active list row                        |
+| `--surface-tertiary`                   | Raised control fill                                            |
+| `--overlay`                            | Menus, popovers, modals, toasts, tooltips                      |
+| `--foreground`                         | Primary text                                                   |
+| `--muted`                              | Secondary text, placeholders, idle icons                       |
+| `--default`                            | Neutral control fill (buttons, chips, rows)                    |
+| `--default-hover`                      | Hover/pressed for a `--default` surface                        |
+| `--border` / `--separator`             | Hairlines                                                      |
+| `--accent`                             | Brand / primary action                                         |
+| `--focus`                              | Focus ring; selection colour blended 40% toward `--foreground` |
+| `--success` / `--warning` / `--danger` | Status fills and icons                                         |
+| `--*-soft` / `--*-soft-foreground`     | Tinted status panels; text on a soft tint                      |
+
+### Surface matrix
+
+Every visual layer has exactly one fill owner. Do not stack a second background
+on top of an existing surface to "lift" it.
+
+| Layer                                      | Fill                              | Edge / elevation         |
+| ------------------------------------------ | --------------------------------- | ------------------------ |
+| Window canvas                              | `bg-background`                   | none                     |
+| Workspace / panel / rail                   | `bg-surface`                      | `border-border`, level 1 |
+| Nested panel, active list row              | `bg-surface-secondary`            | `border-border`          |
+| Raised control, chip, row                  | `bg-default`                      | `border-border`          |
+| Hover / pressed on a neutral row or button | `bg-default-hover`                | no extra shadow          |
+| Selected / active segment                  | `bg-segment` or `bg-default-soft` | `border-accent/35`       |
+| Field (input, textarea, select)            | `bg-field`                        | `border-field-border`    |
+| Menu, popover, dropdown, tooltip           | `bg-overlay`                      | `border-border`, level 2 |
+| Modal, dialog, confirm dialog              | `bg-overlay`                      | `border-border`, level 2 |
+| Toast                                      | `bg-overlay`                      | `border-border`, level 2 |
+
+A false "depth" cue is a bug: a modal is not a `bg-surface` panel, and a row
+inside a card is not a third card. Use `bg-default` for rows and `bg-overlay`
+for anything portalled. Large cards and rows follow the hover table in
+§7 "Surface ownership"; small controls own the `default` fill.
+
+Status text on a `bg-*-soft` tint uses the matching `text-*-soft-foreground`
+token; the full status hue is a fill colour and is too light for small text in
+the light theme. `--success` light and `--warning` light were lowered so an icon
+also clears the 3:1 non-text floor.
 
 ### Obsidian Dark palette
 
@@ -84,9 +114,18 @@ Why three values differ from the initial reference:
   against their own fill. The one-step lift keeps hairlines thin but visible on
   OLED/low-brightness displays.
 
-Measured contrast (WCAG): foreground on background 18.4:1, foreground on surface
-17.8:1, muted on background 7.9:1, muted on surface 7.6:1, muted on overlay
-6.9:1, accent foreground on accent 6.6:1. All body/secondary text passes 4.5:1.
+Measured contrast (WCAG, dark): foreground on background 18.4:1, foreground on
+surface 17.8:1, muted on background 7.9:1, muted on surface 7.6:1, muted on
+overlay 6.9:1, accent foreground on accent 6.6:1, danger foreground on danger
+5.8:1. All body/secondary text passes 4.5:1.
+
+Measured contrast (WCAG, light): foreground on background 15.9:1, muted on
+background 5.5:1, accent foreground on accent 5.0:1, danger foreground on danger
+5.0:1, success foreground on success 5.1:1, `text-success` on canvas 4.7:1,
+`text-accent` on canvas 4.8:1. The focus ring measures 4.0:1 on the light canvas
+and 13.1:1 on the dark canvas (3:1 required). `--warning` is a fill/icon colour:
+an icon is 3.5:1 on the light canvas and dark text on the fill is 4.9:1; small
+warning text uses `--warning-soft-foreground`.
 
 Rules:
 
@@ -97,12 +136,44 @@ Rules:
 - No glass/blur stacks. One flat fill plus one hairline. Elevation is for
   floating layers only.
 - Status is never colour-only: pair it with an icon or a label.
+- Status UI uses `success`/`warning`/`danger`/`accent` and their soft variants.
+  Do not write `emerald-*`, `amber-*`, `sky-*`, `rose-*` for status chrome.
+- Fixed colours are allowed only where the colour is data, not theme: the PDF
+  page and its highlight/annotation/search layers, the screenshot overlay tool,
+  the user's selection colour, storage/cache data-visualisation series, AI
+  provider brand marks, and the native Electron window chrome mapping.
 
 ### Theme modes
 
 `appearanceStore.themeMode` is `dark | light | system`, persisted and synced to
 the main process. `dark` is the default so existing users see no change. The mode
 is applied to `<html>` as `class="dark|light"` and `data-theme`.
+
+`--focus` derives from the user's selection colour but is mixed 40% toward
+`--foreground`. This keeps the chosen hue while moving the ring away from the
+canvas in both modes: the default `#EAB308` used to measure 1.8:1 on the light
+canvas and now measures 4.2:1. The selection highlight itself
+(`--selection-color-*`) is not altered.
+
+### CSS cascade contract
+
+`src/shared/styles/index.css` imports, in this order:
+
+1. `tailwindcss` and `@heroui/styles` (HeroUI declares `theme, base, components,
+utilities`),
+2. app modules assigned to `layer(base)` or `layer(components)`.
+
+| Layer        | Owner                                                                 |
+| ------------ | --------------------------------------------------------------------- |
+| `theme`      | HeroUI token defaults and `@theme`/`@theme inline` mappings           |
+| `base`       | Resets, `_theme.css` colour/radius/shadow overrides, element defaults |
+| `components` | HeroUI component CSS, then QuizLab structural modules                 |
+| `utilities`  | Tailwind utilities; they must always beat component styling           |
+
+Never import a module unlayered. An unlayered rule beats _every_ layer, which
+silently disables utilities such as `motion-reduce:animate-none` and lets app
+chrome override HeroUI focus/disabled/pressed states. Animation classes live in
+`components`, not `utilities`, so a caller's `animate-none` can still win.
 
 ---
 
@@ -133,30 +204,44 @@ Avoid all-caps titles and website-sized headings.
 
 - Base spacing: Tailwind's 4px scale. Panel padding: 16px (`p-4`). Dense rows:
   12px (`p-3`). Control gaps: 6–8px.
-- Radius: `--radius: 0.5rem` (8px).
-  - compact control → `rounded-md` (6px)
-  - default control → `rounded-lg` (8px)
-  - card/popover → `rounded-xl` (12px)
-  - structural panel → `rounded-2xl` (16px)
-  - circular action → `rounded-full`
+- Radius: one scale from `--radius: 0.5rem`. HeroUI derives `rounded-sm/md/lg/
+xl/2xl` from it in rem, so the rendered values scale with the root font size
+  (15px by default: ~3.75/5.6/7.5/11.25/15px; the px values below are the
+  16px-root equivalents). Do not replace the rem scale with per-component px.
+  Pick by category, not by taste:
+  - compact control, badge, icon tile → `rounded-md` (6px)
+  - default button, list row → `rounded-lg` (8px)
+  - HeroUI field → `rounded-field` (8px); never a literal radius on an `Input`
+  - menu, popover, card, toast → `rounded-xl` (12px)
+  - modal, structural panel, section card → `rounded-2xl` (16px)
+  - pill/circle (dock, tab, status dot, avatar) → `rounded-full`
+  - Arbitrary values such as `rounded-[5px]` are not allowed; geometric
+    exceptions (`rounded-[inherit]`) need a comment.
 - Control heights: xs 24px, sm 28px, default 34px, lg 36px, icon 32px.
-  Buttons and fields share the defaults so adjacent edges align.
+  Buttons and fields share the defaults so adjacent edges align. Menu rows use
+  `min-h-8` (32px); the toolbar is 48px with 32px controls.
 - Icon sizes: 14px inline, 16px toolbar, 18px nav, 20px hero. Lucide stroke is
   globally `1.75`.
 - Minimum supported window: 1000×600 (`APP_CONFIG.WINDOW.MIN_*`). Test Turkish
   and English long strings at that size.
+- Root font size: 15px, stepping to 14/13/12px below 1280/1024/768px. HeroUI
+  control heights and radii are rem-based, so they follow that scale. Do not
+  change it without measuring the controls; CSS px are already DPI-independent,
+  so Windows 125%/150% scaling does not change these layout values.
 
 ---
 
 ## 5. Elevation
 
-| Level | Token              | Use                             |
-| ----- | ------------------ | ------------------------------- |
-| 0     | none               | Panels, rows, tab strips        |
-| 1     | `--surface-shadow` | Rail, floating dock             |
-| 2     | `--overlay-shadow` | Menus, popovers, modals, toasts |
+| Level | Token              | Use                                                  |
+| ----- | ------------------ | ---------------------------------------------------- |
+| 0     | none               | Panels, rows, tab strips, inline chat cards          |
+| 1     | `--surface-shadow` | Rail, floating dock, panel chrome, icon tiles        |
+| 2     | `--overlay-shadow` | Menus, popovers, dropdowns, modals, toasts, tooltips |
 
-Never combine more than one shadow on a surface. Never use glow/coloured shadows.
+Never combine more than one shadow on a surface. Never use glow or coloured
+shadows. Tailwind's `shadow-xs`/`sm`/`2xs` are not part of this ladder; a surface
+uses the level-1 token, an overlay uses level 2.
 
 ---
 
@@ -421,7 +506,17 @@ is themed. Do not add transforms, filters or `contain` to the viewer container.
   the switch/checkbox as the control.
 - Reordering is available from the keyboard: explicit move up/down buttons, not
   drag-only.
-- Colour contrast: body text ≥ 4.5:1, large text ≥ 3:1 in both themes.
+- Colour contrast: body text ≥ 4.5:1, large text ≥ 3:1, control boundaries and
+  focus indicators ≥ 3:1 in both themes. Decorative hairlines (`--border`,
+  `--field-border`) are intentionally quieter; they are not the only cue that a
+  control exists.
+- Focus: use HeroUI's ring (`focus-visible:ring-2 ring-focus`) or the global
+  fallback for native elements. Never remove an outline without supplying a
+  visible replacement, never reduce a focus ring's opacity, and never animate
+  ring width/offset (no layout shift).
+- Large surfaces (cards, panels, modals) do not use the small-control hover fill
+  (`--default-hover`). They step the border or move to `--surface-secondary`;
+  reserve `--default-hover` for buttons, rows and chips.
 - Respect `prefers-reduced-motion`; never remove focus behaviour with animations.
 
 ---

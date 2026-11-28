@@ -32,7 +32,7 @@ const SelectionColorSettings = memo(
         <div className="border-border bg-surface flex items-center gap-3 rounded-xl border p-4">
           <div
             aria-hidden
-            className="border-border h-6 w-10 shrink-0 rounded-lg border shadow-xs"
+            className="border-border h-6 w-10 shrink-0 rounded-lg border shadow-[var(--surface-shadow)]"
             style={previewStyle}
           />
           <span className="text-ql-12 text-muted truncate">

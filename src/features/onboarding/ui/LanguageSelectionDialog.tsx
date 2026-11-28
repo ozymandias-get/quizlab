@@ -46,7 +46,7 @@ export function LanguageSelectionDialog() {
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className="animate-surface-in border-border bg-surface text-foreground mx-4 w-full max-w-md rounded-2xl border p-6 text-center shadow-[var(--overlay-shadow)] outline-none"
+            className="animate-surface-in border-border bg-overlay text-foreground mx-4 w-full max-w-md rounded-2xl border p-6 text-center shadow-[var(--overlay-shadow)] outline-none"
           >
             <h2 id={titleId} className="text-ql-20 text-foreground font-semibold">
               {t('onboarding_language_title', { lng: 'en' })}
@@ -70,7 +70,7 @@ export function LanguageSelectionDialog() {
                         role="radio"
                         aria-checked={isSelected}
                         onClick={() => setSelectedLang(lang.code)}
-                        className={`focus-visible:inset-ring-focus/70 motion-normal group relative flex w-full items-center gap-3.5 overflow-hidden rounded-xl p-3 text-left transition-[background-color,box-shadow] focus-visible:inset-ring-2 focus-visible:outline-none ${
+                        className={`focus-visible:inset-ring-focus motion-normal group relative flex w-full items-center gap-3.5 overflow-hidden rounded-xl p-3 text-left transition-[background-color,box-shadow] focus-visible:inset-ring-2 focus-visible:outline-none ${
                           isSelected ? 'bg-default ring-focus/50 ring-1' : 'bg-transparent'
                         } `}
                       >

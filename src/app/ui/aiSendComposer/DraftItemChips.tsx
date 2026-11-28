@@ -231,7 +231,7 @@ function DraftItemChip({
           aria-label={`${previewLabel} — ${accessibleName}`}
           aria-expanded={isPreviewOpen}
           aria-controls={isPreviewOpen ? previewControlsId : undefined}
-          className="focus-visible:ring-focus/70 flex h-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-1 text-left focus-visible:ring-1 focus-visible:outline-none"
+          className="focus-visible:ring-focus flex h-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-1 text-left focus-visible:ring-1 focus-visible:outline-none"
         >
           <span
             className="text-muted text-ql-10 bg-surface flex size-4 shrink-0 items-center justify-center rounded-md font-semibold tabular-nums"

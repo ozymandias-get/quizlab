@@ -94,7 +94,7 @@ function renderToastMessage(text: string, openExternal: (url: string) => void): 
             event.stopPropagation()
             openExternal(value)
           }}
-          className="text-accent focus-visible:ring-focus/70 inline-flex items-center gap-0.5 break-all underline underline-offset-2 hover:opacity-80 focus-visible:rounded focus-visible:ring-2 focus-visible:outline-none"
+          className="text-accent focus-visible:ring-focus inline-flex items-center gap-0.5 break-all underline underline-offset-2 hover:opacity-80 focus-visible:rounded focus-visible:ring-2 focus-visible:outline-none"
         >
           {value}
           <ExternalLink className="size-3 shrink-0" aria-hidden />

@@ -79,7 +79,7 @@ export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHeal
       </div>
       <Disclosure>
         <Disclosure.Heading className="m-0">
-          <Disclosure.Trigger className="text-ql-11 text-muted hover:text-foreground focus-visible:ring-focus/70 flex cursor-pointer items-center gap-1.5 self-start rounded-md py-0.5 select-none focus-visible:ring-2 focus-visible:outline-none">
+          <Disclosure.Trigger className="text-ql-11 text-muted hover:text-foreground focus-visible:ring-focus flex cursor-pointer items-center gap-1.5 self-start rounded-md py-0.5 select-none focus-visible:ring-2 focus-visible:outline-none">
             <Disclosure.Indicator className="ms-0 size-3.5 shrink-0" />
             {t('selectors_technical_details')}
           </Disclosure.Trigger>

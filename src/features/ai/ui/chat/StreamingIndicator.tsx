@@ -3,7 +3,7 @@ import { memo } from 'react'
 const StreamingIndicator = memo(function StreamingIndicator() {
   return (
     <div className="flex justify-start">
-      <div className="border-border bg-surface relative rounded-xl border px-4 py-3 shadow-[var(--overlay-shadow)]">
+      <div className="border-border bg-surface relative rounded-xl border px-4 py-3 shadow-[var(--surface-shadow)]">
         <div className="flex items-center gap-1.5">
           <span
             className="bg-muted/70 h-1.5 w-1.5 animate-bounce rounded-full"

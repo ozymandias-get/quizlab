@@ -47,8 +47,9 @@
  *
  * `pdf-space-pan-active` is the same surface for the temporary Space-held pan;
  * `pdf-pan-mode-dragging` is separate because the hand closes while dragging.
- * These rules are unlayered and load with the shared sheet, so `!important` is
- * what makes them beat the per-layer cursor declarations that load later. */
+ * PDF.js loads its page/text/annotation CSS later from the viewer chunk, so the
+ * `!important` is what makes these mode cursors beat the per-layer cursor
+ * declarations regardless of the module's layer position. */
 
 .pdf-viewer-container:is(.pdf-pan-mode-active, .pdf-space-pan-active),
 .pdf-viewer-container:is(.pdf-pan-mode-active, .pdf-space-pan-active) * {

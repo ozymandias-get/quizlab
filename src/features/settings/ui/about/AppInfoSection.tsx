@@ -41,7 +41,7 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
             disabled={!appVersion}
             title={t('copy_version')}
             aria-label={t('copy_version')}
-            className="text-ql-12 focus-visible:ring-focus/70 border-border bg-surface-tertiary text-foreground hover:bg-default-hover inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            className="text-ql-12 focus-visible:ring-focus border-border bg-surface-tertiary text-foreground hover:bg-default-hover inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
           >
             {appVersion}
             {isCopied && <Check className="size-3 text-emerald-500" aria-hidden />}

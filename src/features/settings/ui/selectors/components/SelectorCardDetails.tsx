@@ -89,7 +89,7 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
                 onClick={() =>
                   selectorEntry && onSubmitModeChange(selectorEntry.hostname, option.value)
                 }
-                className={`focus-visible:ring-focus/70 rounded-lg border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`focus-visible:ring-focus rounded-lg border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
                   isActive
                     ? 'border-border bg-default'
                     : 'text-muted hover:text-foreground hover:bg-default border-transparent'

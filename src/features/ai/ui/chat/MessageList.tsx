@@ -172,10 +172,7 @@ const MessageList = memo(function MessageList({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div
-        ref={containerRef}
-        className="custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_rgba(245,158,11,0.03)_0%,_transparent_60%)]"
-      >
+      <div ref={containerRef} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div className="relative min-h-full px-4 py-4 sm:px-6 lg:px-8">
           {topPad > 0 && <div aria-hidden="true" style={{ height: topPad }} />}
           {rows.slice(start, end).map(renderRow)}

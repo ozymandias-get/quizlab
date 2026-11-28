@@ -32,7 +32,7 @@ const AiHomeSection = memo(function AiHomeSection({
     <section className="border-border bg-surface overflow-hidden rounded-2xl border border-solid transition-colors">
       <Accordion.Item id={id}>
         <Accordion.Heading className="m-0">
-          <Accordion.Trigger className="focus-visible:inset-ring-focus/70 motion-normal ease-standard hover:bg-surface-secondary flex w-full cursor-pointer items-center gap-2.5 rounded-[inherit] px-4 py-3.5 text-left transition-colors select-none focus-visible:inset-ring-2 focus-visible:outline-none">
+          <Accordion.Trigger className="focus-visible:inset-ring-focus motion-normal ease-standard hover:bg-surface-secondary flex w-full cursor-pointer items-center gap-2.5 rounded-[inherit] px-4 py-3.5 text-left transition-colors select-none focus-visible:inset-ring-2 focus-visible:outline-none">
             <div className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border">
               {icon}
             </div>

@@ -79,7 +79,7 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
       <HeroColorPicker value={color} onChange={handleColorChange}>
         <HeroColorPicker.Trigger
           className={cn(
-            'focus-visible:ring-focus/70 flex w-full cursor-pointer items-center gap-3 rounded-lg border p-1.5 transition-colors outline-none focus-visible:ring-2',
+            'focus-visible:ring-focus flex w-full cursor-pointer items-center gap-3 rounded-lg border p-1.5 transition-colors outline-none focus-visible:ring-2',
             'border-border bg-default hover:bg-default-hover'
           )}
         >

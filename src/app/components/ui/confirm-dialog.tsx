@@ -28,7 +28,7 @@ export function ConfirmDialog({
       role="alertdialog"
       ariaLabelledBy={titleId}
       ariaDescribedBy={description ? descriptionId : undefined}
-      panelClassName="border-border bg-surface px-6 py-5 shadow-[var(--overlay-shadow)]"
+      panelClassName="px-6 py-5"
     >
       <DialogTitle id={titleId}>{title}</DialogTitle>
       {description && <DialogDescription id={descriptionId}>{description}</DialogDescription>}
@@ -37,14 +37,9 @@ export function ConfirmDialog({
           {resolvedCancelLabel}
         </Button>
         <Button
-          variant={variant === 'destructive' ? 'ghost' : 'default'}
+          variant={variant === 'destructive' ? 'destructive-outline' : 'default'}
           size="sm"
           onClick={onConfirm}
-          className={
-            variant === 'destructive'
-              ? 'border border-red-500/30 bg-red-500/15 text-red-400 hover:bg-red-500/25'
-              : undefined
-          }
         >
           {resolvedConfirmLabel}
         </Button>

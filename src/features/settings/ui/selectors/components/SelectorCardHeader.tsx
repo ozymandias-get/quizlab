@@ -38,7 +38,7 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Disclosure.Heading level={4} className="flex min-w-0 flex-1">
-        <Disclosure.Trigger className="focus-visible:ring-focus/70 flex w-full min-w-0 items-center gap-3 rounded-lg text-left transition-colors focus-visible:ring-2 focus-visible:outline-none">
+        <Disclosure.Trigger className="focus-visible:ring-focus flex w-full min-w-0 items-center gap-3 rounded-lg text-left transition-colors focus-visible:ring-2 focus-visible:outline-none">
           <div className="relative shrink-0">
             <div
               className={`flex size-8 items-center justify-center rounded-lg border transition-colors ${tone.icon} `}

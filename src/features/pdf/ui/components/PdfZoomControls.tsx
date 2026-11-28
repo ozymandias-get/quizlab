@@ -84,7 +84,7 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
             return (
               <Popover>
                 <Popover.Trigger
-                  className="text-ql-12 text-foreground @max-[430px]:text-ql-10 focus-visible:ring-focus/70 border-border bg-surface hover:border-border-secondary hover:bg-default inline-flex h-7 min-w-[42px] cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-0.5 text-center font-medium tabular-nums transition-colors outline-none select-none focus-visible:ring-2"
+                  className="text-ql-12 text-foreground @max-[430px]:text-ql-10 focus-visible:ring-focus border-border bg-surface hover:border-border-secondary hover:bg-default inline-flex h-7 min-w-[42px] cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-0.5 text-center font-medium tabular-nums transition-colors outline-none select-none focus-visible:ring-2"
                   aria-label={t('zoom_presets')}
                   title={label}
                 >
@@ -99,7 +99,7 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
                         onClick={() => props.zoomTo?.(preset / 100)}
                         disabled={!props.zoomTo}
                         className={cn(
-                          'text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus/70 hover:bg-default flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                          'text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus hover:bg-default flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
                           pct === preset && 'text-accent bg-default font-semibold'
                         )}
                       >
@@ -111,7 +111,7 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
                       type="button"
                       onClick={() => props.fitWidth?.()}
                       disabled={!props.fitWidth}
-                      className="text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus/70 hover:bg-default flex w-full items-center rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                      className="text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus hover:bg-default flex w-full items-center rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
                     >
                       {t('fit_width')}
                     </button>
@@ -119,7 +119,7 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
                       type="button"
                       onClick={() => props.fitPage?.()}
                       disabled={!props.fitPage}
-                      className="text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus/70 hover:bg-default flex w-full items-center rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                      className="text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus hover:bg-default flex w-full items-center rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
                     >
                       {t('fit_page')}
                     </button>

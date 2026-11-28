@@ -27,7 +27,7 @@ const SettingsNavItem = memo(function SettingsNavItem({
       type="button"
       aria-current={isActive ? 'page' : undefined}
       onClick={() => onSelect(tabId)}
-      className={`group focus-visible:ring-focus/70 motion-normal ease-standard relative flex min-h-9 w-full items-center rounded-lg border border-transparent py-2 text-left transition-colors outline-none focus-visible:ring-2 ${
+      className={`group focus-visible:ring-focus motion-normal ease-standard relative flex min-h-9 w-full items-center rounded-lg border border-transparent py-2 text-left transition-colors outline-none focus-visible:ring-2 ${
         compact ? 'justify-center px-0' : 'gap-2.5 px-3'
       } ${
         isActive
@@ -47,7 +47,7 @@ const SettingsNavItem = memo(function SettingsNavItem({
           source as the tab-intro chip and the sliders — while the fill and
           label weight stay quiet. */}
       <div
-        className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] transition-colors"
+        className="flex size-[18px] shrink-0 items-center justify-center rounded-md transition-colors"
         style={isActive ? { color: 'var(--selection-color-source, var(--accent))' } : undefined}
       >
         <Icon

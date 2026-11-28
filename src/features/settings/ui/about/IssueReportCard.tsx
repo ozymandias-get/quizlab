@@ -143,7 +143,7 @@ const IssueReportCard = memo(({ t, appVersion }: IssueReportCardProps) => {
       <div className="border-border bg-surface mt-2 rounded-xl border">
         <Disclosure isExpanded={isPreviewOpen} onExpandedChange={setIsPreviewOpen}>
           <Disclosure.Heading className="m-0">
-            <Disclosure.Trigger className="text-ql-11 text-muted hover:text-foreground focus-visible:ring-focus/70 flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left font-medium select-none focus-visible:ring-2 focus-visible:outline-none">
+            <Disclosure.Trigger className="text-ql-11 text-muted hover:text-foreground focus-visible:ring-focus flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left font-medium select-none focus-visible:ring-2 focus-visible:outline-none">
               {t('preview_report_data')}
               <Disclosure.Indicator className="ms-0 size-3.5 shrink-0" />
             </Disclosure.Trigger>

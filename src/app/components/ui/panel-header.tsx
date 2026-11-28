@@ -24,7 +24,7 @@ export function PanelHeaderIcon({
   return (
     <div
       className={cn(
-        'border-accent/20 bg-default text-accent flex h-8 w-8 items-center justify-center rounded-lg border shadow-xs',
+        'border-accent/20 bg-default text-accent flex h-8 w-8 items-center justify-center rounded-lg border shadow-[var(--surface-shadow)]',
         className
       )}
     >

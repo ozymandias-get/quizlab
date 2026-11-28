@@ -205,7 +205,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
           onClick={() => onSelect(session.id)}
           aria-label={session.title}
           aria-current={isActive || undefined}
-          className="focus-visible:ring-focus/70 flex min-w-0 flex-1 items-center gap-3 rounded-md pr-20 text-left focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-focus flex min-w-0 flex-1 items-center gap-3 rounded-md pr-20 text-left focus-visible:ring-2 focus-visible:outline-none"
         >
           {icon}
 

@@ -78,7 +78,7 @@ function GoogleDrivePanel({
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <div className="border-border bg-surface relative flex items-center justify-between gap-4 border-b px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="text-foreground border-border bg-default flex h-9 w-9 items-center justify-center rounded-lg border shadow-xs">
+          <div className="text-foreground border-border bg-default flex h-9 w-9 items-center justify-center rounded-lg border shadow-[var(--surface-shadow)]">
             {getAiIcon('gdrive')}
           </div>
           <div className="min-w-0">

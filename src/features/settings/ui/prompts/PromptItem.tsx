@@ -75,7 +75,7 @@ export const PromptItem = memo(function PromptItem({
         type="button"
         aria-pressed={isSelected}
         onClick={() => onSelect(prompt.id)}
-        className={`focus-visible:ring-focus/70 flex w-full min-w-0 cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:outline-none ${
+        className={`focus-visible:ring-focus flex w-full min-w-0 cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:outline-none ${
           onMoveUp || onMoveDown ? 'pr-28' : 'pr-16'
         }`}
       >

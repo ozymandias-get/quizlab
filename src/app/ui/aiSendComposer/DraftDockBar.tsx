@@ -105,7 +105,7 @@ function DraftDockBar({
         aria-label={isOpen ? t('ai_draft_close') : t('ai_draft_open')}
         aria-describedby={instructionLabel ? instructionsId : undefined}
         data-testid="ai-draft-badge"
-        className="group focus-visible:ring-focus/70 hover:bg-default flex h-full min-w-0 flex-1 items-center gap-2 rounded-full pr-2.5 pl-1 text-left transition-colors focus-visible:ring-1 focus-visible:outline-none"
+        className="group focus-visible:ring-focus hover:bg-default flex h-full min-w-0 flex-1 items-center gap-2 rounded-full pr-2.5 pl-1 text-left transition-colors focus-visible:ring-1 focus-visible:outline-none"
       >
         <span
           style={
@@ -217,7 +217,7 @@ function DraftDockBar({
             className={cn(
               'text-ql-11 h-8 shrink-0 gap-1.5 rounded-full px-3.5 font-semibold transition-[background-color,color,box-shadow]',
               canSend
-                ? 'bg-foreground text-background hover:bg-foreground/90 shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:shadow-[0_0_24px_rgba(255,255,255,0.18)]'
+                ? 'bg-foreground text-background hover:bg-foreground/90'
                 : 'bg-surface-tertiary text-muted hover:bg-surface-tertiary border-0 opacity-100 shadow-none'
             )}
           >

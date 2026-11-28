@@ -75,7 +75,7 @@ function PdfPlaceholder({
               <div className="group motion-normal ease-standard border-border hover:border-border-secondary relative flex min-h-[260px] w-full flex-col items-center justify-center gap-4 rounded-2xl border border-dashed bg-transparent px-6 py-8 text-center transition-colors">
                 <span
                   aria-hidden
-                  className="motion-slow relative flex size-14 items-center justify-center rounded-2xl border shadow-xs transition-transform group-hover:-translate-y-0.5"
+                  className="motion-slow relative flex size-14 items-center justify-center rounded-2xl border shadow-[var(--surface-shadow)] transition-transform group-hover:-translate-y-0.5"
                   style={{
                     color: 'var(--selection-color-source, var(--accent))',
                     backgroundColor:
@@ -102,7 +102,7 @@ function PdfPlaceholder({
                   size="lg"
                   onClick={onSelectPdf}
                   data-pdf-empty-cta=""
-                  className="pdf-placeholder-cta focus-visible:ring-focus/70 border-border bg-surface text-foreground hover:border-border hover:bg-surface-tertiary h-9 cursor-pointer gap-2 rounded-xl border px-4 shadow-sm"
+                  className="pdf-placeholder-cta focus-visible:ring-focus border-border bg-surface text-foreground hover:border-border hover:bg-surface-tertiary h-9 cursor-pointer gap-2 rounded-xl border px-4 shadow-[var(--surface-shadow)]"
                   aria-label={t('select_pdf')}
                 >
                   <FileText className="h-3.5 w-3.5" />

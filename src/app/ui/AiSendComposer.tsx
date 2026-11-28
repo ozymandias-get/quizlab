@@ -531,7 +531,7 @@ function AiSendComposer({
                   yerine geçmez. */}
               <div
                 data-testid="ai-draft-composer"
-                className="bg-default @container relative mx-3 my-2 overflow-hidden rounded-xl border border-transparent transition-[background-color,border-color,box-shadow] focus-within:ring-2 focus-within:ring-[color-mix(in_srgb,var(--selection-color-source,var(--focus))_60%,transparent)]"
+                className="bg-default focus-within:ring-focus @container relative mx-3 my-2 overflow-hidden rounded-xl border border-transparent transition-[background-color,border-color,box-shadow] focus-within:ring-2"
               >
                 <DraftNoteField
                   value={noteText}

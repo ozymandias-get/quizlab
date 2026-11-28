@@ -229,7 +229,7 @@ function AiProvider({ children }: { children: ReactNode }) {
                                     </p>
                                     <button
                                       type="button"
-                                      className="text-foreground focus-visible:ring-focus/70 text-ql-14 border-border bg-surface hover:bg-default rounded-lg border px-4 py-2 font-medium focus-visible:ring-2 focus-visible:outline-none"
+                                      className="text-foreground focus-visible:ring-focus text-ql-14 border-border bg-surface hover:bg-default rounded-lg border px-4 py-2 font-medium focus-visible:ring-2 focus-visible:outline-none"
                                       onClick={() => void refetch()}
                                     >
                                       {t('try_again')}

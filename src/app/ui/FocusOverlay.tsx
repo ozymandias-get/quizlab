@@ -200,7 +200,7 @@ function FocusOverlay({
       {showEscHint && (
         <div
           key="esc-hint"
-          className="animate-surface-in text-foreground text-ql-11 border-border bg-surface pointer-events-none absolute top-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1.5 font-medium shadow-[var(--overlay-shadow)]"
+          className="animate-surface-in text-foreground text-ql-11 border-border bg-overlay pointer-events-none absolute top-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1.5 font-medium shadow-[var(--overlay-shadow)]"
         >
           <Kbd size="xs">ESC</Kbd>
           <span>{t('focus_esc_hint')}</span>

@@ -16,7 +16,7 @@ const PANEL_STYLE = {
   border: '1px solid var(--border)',
   borderRadius: 'var(--radius-2xl)',
   backgroundColor: 'var(--surface)',
-  boxShadow: 'var(--app-panel-shadow)'
+  boxShadow: 'var(--surface-shadow)'
 } as const
 
 interface AiViewSurfaceProps {

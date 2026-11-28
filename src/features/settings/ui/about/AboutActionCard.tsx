@@ -54,7 +54,7 @@ const AboutActionCard = memo(function AboutActionCard({
         href={href}
         target={target}
         rel={rel}
-        className="focus-visible:ring-focus/70 block rounded-2xl focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-focus block rounded-2xl focus-visible:ring-2 focus-visible:outline-none"
       >
         {card}
       </a>

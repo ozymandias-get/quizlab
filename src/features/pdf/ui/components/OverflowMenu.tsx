@@ -163,7 +163,7 @@ function OverflowMenu({
                     <TooltipTrigger asChild>
                       <button
                         type="button"
-                        className="focus-visible:ring-focus/70 text-foreground flex min-w-0 flex-1 items-center gap-2 rounded-md text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        className="focus-visible:ring-focus text-foreground flex min-w-0 flex-1 items-center gap-2 rounded-md text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
                         onClick={() => {
                           onSetActiveTab(tab.id)
                           setIsOpen(false)

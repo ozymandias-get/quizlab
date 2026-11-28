@@ -1,15 +1,29 @@
 @import 'tailwindcss';
 @import '@heroui/styles';
-@import './modules/_fonts.css';
+@import './modules/_fonts.css' layer(base);
 @import './modules/_theme.css';
-@import './modules/_base.css';
-@import './modules/_pdf-viewer.css';
-@import './modules/_pdf-placeholder.css';
-@import './modules/_resizer.css';
-@import './modules/_animations.css';
-@import './modules/_error-boundary.css';
-@import './modules/_screenshot.css';
-@import './modules/_utilities.css';
+@import './modules/_base.css' layer(base);
+@import './modules/_pdf-viewer.css' layer(components);
+@import './modules/_pdf-placeholder.css' layer(components);
+@import './modules/_resizer.css' layer(components);
+@import './modules/_animations.css' layer(components);
+@import './modules/_error-boundary.css' layer(components);
+@import './modules/_screenshot.css' layer(components);
+@import './modules/_utilities.css' layer(components);
+
+/*
+ * Cascade contract (matches HeroUI's own declaration):
+ *
+ *   theme      → HeroUI token defaults, generated from `@theme`/`@theme inline`
+ *   base       → resets, theme variable overrides, element defaults
+ *   components → HeroUI component styles, then QuizLab structural modules
+ *   utilities  → Tailwind utilities, which must beat component styling
+ *
+ * `_theme.css` declares its own `@layer base` block, so it is imported without
+ * a wrapper. Every other app module is assigned to a layer on purpose: an
+ * unlayered rule wins over *all* layers, which silently disabled utilities such
+ * as `motion-reduce:animate-none` and let app chrome beat HeroUI states.
+ */
 
 /*
  * QuizLab application theme layer.
@@ -70,33 +84,33 @@
   --duration-deliberate: 360ms;
 
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-glass: var(--ease-standard);
 
   --radius-full: 9999px;
 }
 
+/* Read the ladder above instead of repeating its numbers. */
 @utility z-dropdown {
-  z-index: 100;
+  z-index: var(--z-dropdown);
 }
 
 @utility z-overlay {
-  z-index: 200;
+  z-index: var(--z-overlay);
 }
 
 @utility z-modal {
-  z-index: 300;
+  z-index: var(--z-modal);
 }
 
 @utility z-toast {
-  z-index: 400;
+  z-index: var(--z-toast);
 }
 
 @utility z-tooltip {
-  z-index: 500;
+  z-index: var(--z-tooltip);
 }
 
 @utility z-resizer-hub {
-  z-index: 40;
+  z-index: var(--z-resizer-hub);
 }
 
 @utility motion-fast {
@@ -124,19 +138,22 @@
 }
 
 @layer base {
-  * {
-    border-color: var(--border);
-    outline: 2px solid transparent;
-    outline-offset: 2px;
-  }
-
-  body {
-    @apply bg-background text-foreground antialiased;
-    font-family: var(--font-sans);
-  }
+  /* HeroUI's base sheet already sets `border-color: var(--border)` on `*`,
+     `::before`, `::after` and `::backdrop`; repeating it here only created a
+     second owner for the same property. The body defaults live in `_base.css`
+     together with the font-smoothing decision (`_fonts.css`). */
 
   html {
     @apply font-sans;
+  }
+
+  /* Native fallback for anything that is not a HeroUI control. HeroUI owns the
+     focus treatment of its own components (ring-based, `outline-none`), so this
+     rule never competes with them; plain anchors and native fields keep a
+     themed, visible ring instead of the removed transparent outline reset. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 
   /* The theme class is the single switch. `color-scheme` lets native form

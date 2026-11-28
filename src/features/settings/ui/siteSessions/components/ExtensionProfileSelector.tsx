@@ -36,10 +36,10 @@ function profileStateKey(profile: NativeMessagingExtensionProfile): string {
  */
 function profileLampTone(profile: NativeMessagingExtensionProfile): string {
   if (profile.connected && profile.paired) {
-    return 'bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.16),0_0_10px_rgba(16,185,129,0.65)]'
+    return 'bg-success ring-2 ring-success/25'
   }
   if (profile.connected) {
-    return 'bg-amber-500 shadow-[0_0_0_3px_rgba(245,158,11,0.16),0_0_10px_rgba(245,158,11,0.55)]'
+    return 'bg-warning ring-2 ring-warning/25'
   }
   return 'bg-default-hover'
 }

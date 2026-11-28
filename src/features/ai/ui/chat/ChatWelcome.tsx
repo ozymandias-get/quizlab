@@ -52,7 +52,7 @@ const ChatWelcome = memo(function ChatWelcome({
               variant="outline"
               className="border-border bg-default max-w-full min-w-0 gap-2 px-3 py-1 shadow-none"
             >
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+              <span className="bg-success h-1.5 w-1.5 shrink-0 rounded-full" />
               <span className="text-ql-11 text-foreground/90 mx-0 max-w-none truncate font-semibold">
                 {activeProviderName}
                 {activeModelName && (
@@ -64,7 +64,7 @@ const ChatWelcome = memo(function ChatWelcome({
         )}
 
         {/* Main Logo/Icon */}
-        <div className="border-border bg-surface mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl border shadow-[0_0_32px_-8px_rgba(255,255,255,0.15)]">
+        <div className="border-border bg-surface mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl border shadow-[var(--surface-shadow)]">
           <AiIcon modelKey="api-chat" className="h-7 w-7" />
         </div>
 
@@ -93,7 +93,7 @@ const ChatWelcome = memo(function ChatWelcome({
                     type="button"
                     onClick={() => onSuggestionClick(s.prompt)}
                     title={s.desc}
-                    className="group focus-visible:inset-ring-focus/70 motion-normal flex h-full w-full cursor-pointer items-start gap-2.5 rounded-xl border border-transparent bg-transparent p-3.5 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
+                    className="group focus-visible:inset-ring-focus motion-normal flex h-full w-full cursor-pointer items-start gap-2.5 rounded-xl border border-transparent bg-transparent p-3.5 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
                   >
                     <span className="text-muted group-hover:text-foreground border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors">
                       {s.Icon && <s.Icon className="h-4 w-4" />}
@@ -115,7 +115,7 @@ const ChatWelcome = memo(function ChatWelcome({
 
         {!hasProvider && (
           <div className="border-border bg-surface mt-4 flex max-w-sm items-center gap-2.5 rounded-xl border p-3.5 text-left">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+            <AlertTriangle className="text-warning h-4 w-4 shrink-0" />
             <p className="text-ql-12 text-muted leading-normal">{t('api_chat_no_provider')}</p>
           </div>
         )}

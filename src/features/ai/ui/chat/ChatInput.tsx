@@ -117,7 +117,7 @@ const ChatInput = memo(function ChatInput({
       <div className="group relative mx-auto w-full max-w-4xl">
         {/* Floating glass composer — the single surface owns the fill and the
             one focus ring, so the textarea and toolbar read as one capsule. */}
-        <div className="motion-normal bg-default @container relative w-full overflow-hidden rounded-3xl border border-transparent transition-[background-color,border-color,box-shadow] focus-within:ring-2 focus-within:ring-[color-mix(in_srgb,var(--selection-color-source,var(--focus))_60%,transparent)]">
+        <div className="motion-normal bg-default focus-within:ring-focus @container relative w-full overflow-hidden rounded-3xl border border-transparent transition-[background-color,border-color,box-shadow] focus-within:ring-2">
           {attachments.length > 0 && (
             <div className="border-border flex flex-wrap gap-2.5 border-b px-4 pt-3 pb-2">
               {attachments.map((data, i) => {
@@ -127,7 +127,7 @@ const ChatInput = memo(function ChatInput({
                   // eslint-disable-next-line react/no-array-index-key -- Static bottom tool buttons, stable order
                   <div key={i} className="group/attach animate-app-enter relative">
                     <div
-                      className="border-border relative h-14 w-14 transform overflow-hidden rounded-lg border shadow-2xs"
+                      className="border-border relative h-14 w-14 transform overflow-hidden rounded-lg border shadow-[var(--surface-shadow)]"
                       title={`${meta.type} · ${formatBytes(meta.bytes)}`}
                     >
                       <img src={data} alt="" className="h-full w-full object-cover" />
@@ -135,7 +135,7 @@ const ChatInput = memo(function ChatInput({
                         <span className="text-ql-10 block truncate leading-tight font-semibold">
                           {formatBytes(meta.bytes)}
                         </span>
-                        <span className="block truncate text-[9px] leading-tight font-medium tracking-wide opacity-90">
+                        <span className="text-ql-10 block truncate leading-tight font-medium tracking-wide opacity-90">
                           {meta.type}
                         </span>
                       </div>
@@ -144,7 +144,7 @@ const ChatInput = memo(function ChatInput({
                       type="button"
                       size="compact"
                       onClick={() => onRemoveAttachment(i)}
-                      className="text-ql-10 text-muted hover:border-danger/40 hover:bg-danger hover:text-danger-foreground border-border bg-surface absolute top-1 right-1 rounded-full border shadow-2xs"
+                      className="text-ql-10 text-muted hover:border-danger/40 hover:bg-danger hover:text-danger-foreground border-border bg-surface absolute top-1 right-1 rounded-full border shadow-[var(--surface-shadow)]"
                       aria-label={t('api_chat_remove_attachment')}
                     >
                       <X className="h-3 w-3" />
@@ -273,7 +273,7 @@ const ChatInput = memo(function ChatInput({
                     disabled={!canSend}
                     className={
                       canSend
-                        ? 'bg-foreground text-background hover:text-background hover:bg-foreground/90 shadow-[0_0_20px_rgba(255,255,255,0.12)] disabled:opacity-100'
+                        ? 'bg-foreground text-background hover:text-background hover:bg-foreground/90 disabled:opacity-100'
                         : 'bg-surface-tertiary text-muted hover:bg-surface-tertiary border-0 opacity-100'
                     }
                     aria-label={t('api_chat_send')}

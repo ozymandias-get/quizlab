@@ -98,7 +98,7 @@ const PromptsTab = memo(() => {
           className="border-border bg-surface overflow-hidden rounded-2xl border border-solid"
         >
           <Accordion.Heading className="m-0">
-            <Accordion.Trigger className="focus-visible:ring-focus/70 motion-normal ease-standard hover:bg-surface-secondary flex w-full items-center gap-2.5 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none">
+            <Accordion.Trigger className="focus-visible:ring-focus motion-normal ease-standard hover:bg-surface-secondary flex w-full items-center gap-2.5 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none">
               <span
                 aria-hidden
                 className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
@@ -135,7 +135,7 @@ const PromptsTab = memo(() => {
           className="border-border bg-surface overflow-hidden rounded-2xl border border-solid"
         >
           <Accordion.Heading className="m-0">
-            <Accordion.Trigger className="focus-visible:ring-focus/70 motion-normal ease-standard hover:bg-surface-secondary flex w-full items-center gap-2.5 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none">
+            <Accordion.Trigger className="focus-visible:ring-focus motion-normal ease-standard hover:bg-surface-secondary flex w-full items-center gap-2.5 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none">
               <span
                 aria-hidden
                 className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"

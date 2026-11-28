@@ -129,7 +129,7 @@ function DraftSendControls({
         <button
           type="button"
           onClick={onRetry}
-          className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus/70 text-ql-11 flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 transition-colors focus-visible:ring-1 focus-visible:outline-none"
+          className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus text-ql-11 flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 transition-colors focus-visible:ring-1 focus-visible:outline-none"
         >
           <RotateCcw className="size-3 shrink-0" aria-hidden />
           {t('ai_send_retry')}
@@ -142,7 +142,7 @@ function DraftSendControls({
         <button
           type="button"
           onClick={onDismiss}
-          className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus/70 text-ql-11 shrink-0 rounded-full px-2 py-0.5 transition-colors focus-visible:ring-1 focus-visible:outline-none"
+          className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus text-ql-11 shrink-0 rounded-full px-2 py-0.5 transition-colors focus-visible:ring-1 focus-visible:outline-none"
         >
           {t('ai_send_dismiss')}
         </button>
@@ -241,7 +241,7 @@ export function DraftSendButton({
           'text-ql-11 h-7 min-w-[120px] shrink-0 justify-center gap-1.5 rounded-full px-3 font-semibold transition-[background-color,color,box-shadow] @max-[330px]:min-w-0 @max-[330px]:px-2.5',
           isDisabled
             ? 'bg-surface-tertiary text-muted hover:bg-surface-tertiary border-0 opacity-100 shadow-none'
-            : 'bg-foreground text-background hover:bg-foreground/90 shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:shadow-[0_0_24px_rgba(255,255,255,0.18)]'
+            : 'bg-foreground text-background hover:bg-foreground/90'
         )}
       >
         <SendIcon className={cn('size-3.5', intent === 'sending' && 'animate-spin')} aria-hidden />

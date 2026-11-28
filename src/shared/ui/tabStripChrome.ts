@@ -13,7 +13,8 @@ export const TAB_STRIP_ROW_CLASS = 'flex h-full min-w-0 items-center gap-1.5 px-
 export const TAB_STRIP_DIVIDER_CLASS = 'h-4 w-px shrink-0 bg-default'
 
 /** Active tab: a readable dark slab with a hairline edge. */
-export const TAB_ACTIVE_CLASS = 'border-border bg-surface-tertiary text-foreground shadow-sm'
+export const TAB_ACTIVE_CLASS =
+  'border-border bg-surface-tertiary text-foreground shadow-[var(--surface-shadow)]'
 
 /** Idle tab: low-contrast text that only gains a surface on hover. */
 export const TAB_IDLE_CLASS = 'border-transparent text-muted hover:bg-default hover:text-foreground'

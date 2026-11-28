@@ -3,7 +3,7 @@ import { cn } from '@shared/lib/uiUtils'
 import * as React from 'react'
 
 const TAB_PILL_BASE =
-  'group/tab focus-visible:ring-focus/60 motion-normal relative flex h-8 max-w-[220px] min-w-0 items-center gap-2 rounded-lg border px-2.5 transition-[color,background-color,border-color] outline-none select-none focus-visible:ring-2'
+  'group/tab focus-visible:ring-focus motion-normal relative flex h-8 max-w-[220px] min-w-0 items-center gap-2 rounded-lg border px-2.5 transition-[color,background-color,border-color] outline-none select-none focus-visible:ring-2'
 
 const TAB_PILL_ACTIVE = 'border-border bg-surface text-foreground'
 const TAB_PILL_INACTIVE =

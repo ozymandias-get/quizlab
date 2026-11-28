@@ -434,9 +434,9 @@ const HistoryModal = memo(function HistoryModal({ isOpen, onClose, tabId }: Hist
           role="dialog"
           aria-modal="true"
           aria-labelledby="history-modal-title"
-          className="animate-surface-in border-border bg-surface text-foreground relative flex h-[540px] max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-[var(--overlay-shadow)]"
+          className="animate-surface-in border-border bg-overlay text-foreground relative flex h-[540px] max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-[var(--overlay-shadow)]"
         >
-          <PanelHeader className="border-border bg-surface px-4 py-3">
+          <PanelHeader className="border-border px-4 py-3">
             <div className="flex items-center gap-3">
               <PanelHeaderIcon>
                 <Clock className="h-4 w-4 shrink-0" />

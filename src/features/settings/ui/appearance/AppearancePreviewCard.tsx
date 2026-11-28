@@ -59,7 +59,7 @@ const AppearancePreviewCard = memo(function AppearancePreviewCard({
       {/* Dock preview */}
       <div className="mt-2 flex justify-center">
         <div
-          className="border-border bg-surface flex origin-bottom items-center gap-1 rounded-full border px-2 py-1 shadow-sm"
+          className="border-border bg-surface flex origin-bottom items-center gap-1 rounded-full border px-2 py-1 shadow-[var(--surface-shadow)]"
           style={{ opacity: bottomBarOpacity, transform: `scale(${bottomBarScale})` }}
         >
           {[0, 1, 2, 3].map((index) => (

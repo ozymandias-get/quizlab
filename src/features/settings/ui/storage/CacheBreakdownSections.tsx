@@ -37,7 +37,7 @@ const PartitionGroup = memo(function PartitionGroup({
   return (
     <Disclosure>
       <Disclosure.Heading className="m-0">
-        <Disclosure.Trigger className="focus-visible:ring-focus/70 motion-normal ease-standard hover:bg-surface-secondary flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors select-none focus-visible:ring-2 focus-visible:outline-none">
+        <Disclosure.Trigger className="focus-visible:ring-focus motion-normal ease-standard hover:bg-surface-secondary flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors select-none focus-visible:ring-2 focus-visible:outline-none">
           <Disclosure.Indicator className="text-muted ms-0 h-4 w-4 shrink-0" />
           <span className="text-ql-12 text-foreground min-w-0 flex-1 truncate font-medium">
             {group.label}

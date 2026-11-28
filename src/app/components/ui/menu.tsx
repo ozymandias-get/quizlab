@@ -46,7 +46,7 @@ function MenuItem({ className, danger, icon, shortcut, children, ...props }: Men
       data-slot="menu-item"
       className={cn(
         'text-ql-12 flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium transition-colors',
-        'hover:bg-default focus-visible:ring-focus/60 focus-visible:ring-2 focus-visible:outline-none',
+        'hover:bg-default focus-visible:ring-focus focus-visible:ring-2 focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-50',
         danger ? 'text-danger hover:bg-danger-soft' : 'text-foreground',
         className

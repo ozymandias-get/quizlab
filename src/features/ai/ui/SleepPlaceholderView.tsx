@@ -20,7 +20,7 @@ function SleepPlaceholderViewImpl({ onWakeUp, t }: SleepPlaceholderViewProps) {
           onWakeUp()
         }
       }}
-      className="group focus-visible:ring-focus/70 bg-surface flex flex-1 cursor-pointer flex-col items-center justify-center select-none focus-visible:ring-2 focus-visible:outline-none"
+      className="group focus-visible:ring-focus bg-surface flex flex-1 cursor-pointer flex-col items-center justify-center select-none focus-visible:ring-2 focus-visible:outline-none"
     >
       <BlurFade duration={0.35}>
         <div className="border-border bg-surface group-hover:border-border-secondary flex max-w-sm flex-col items-center rounded-2xl border px-8 py-7 text-center shadow-[var(--overlay-shadow)] transition-colors">

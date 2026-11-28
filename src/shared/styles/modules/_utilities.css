@@ -86,15 +86,28 @@ html[data-platform='darwin'] [data-window-edge='left'] {
   display: none;
 }
 
-/* ── App surfaces ────────────────────────────────────────────────────────── */
+/* ── ColorPicker (react-colorful) overrides ─────────────────────────────── */
 
-/* The one structural panel surface used by the workspace, focus shell and AI
-   pane. A flat fill plus a single hairline; elevation is reserved for floating
-   layers (popovers, modals, toasts). */
+.custom-color-picker .react-colorful {
+  width: var(--color-picker-width, 200px);
+  height: var(--color-picker-height, 180px);
+  border-radius: var(--radius-xl);
+}
 
-.app-panel {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-2xl);
-  background-color: var(--surface);
-  box-shadow: var(--app-panel-shadow);
+.custom-color-picker .react-colorful__saturation {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  border-bottom: 2px solid oklch(0 0 0 / 0.3);
+}
+
+.custom-color-picker .react-colorful__hue {
+  height: var(--color-picker-hue-height, 12px);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  margin-top: 10px;
+}
+
+.custom-color-picker .react-colorful__pointer {
+  width: var(--color-picker-pointer-size, 16px);
+  height: var(--color-picker-pointer-size, 16px);
+  border: 2px solid oklch(1 0 0);
+  box-shadow: 0 4px 12px oklch(0 0 0 / 0.5);
 }

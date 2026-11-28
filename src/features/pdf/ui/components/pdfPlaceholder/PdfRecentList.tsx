@@ -73,7 +73,7 @@ function PdfRecentList({
               <button
                 type="button"
                 onClick={onClearSearch}
-                className="text-ql-12 text-accent focus-visible:ring-focus/70 rounded-md px-2 py-1 font-medium underline-offset-4 transition-colors hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                className="text-ql-12 text-accent focus-visible:ring-focus rounded-md px-2 py-1 font-medium underline-offset-4 transition-colors hover:underline focus-visible:ring-2 focus-visible:outline-none"
               >
                 {t('clear_search')}
               </button>

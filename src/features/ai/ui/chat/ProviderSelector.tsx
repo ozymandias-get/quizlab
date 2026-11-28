@@ -27,7 +27,7 @@ const ProviderSelector = memo(function ProviderSelector({
       onSelectionChange={(key) => onSelectProvider(String(key))}
       aria-label={t('api_chat_select_provider')}
     >
-      <Select.Trigger className="text-ql-12 border-border bg-default hover:border-border hover:bg-default-hover focus-visible:ring-focus/70 flex h-7 max-w-[220px] min-w-0 items-center gap-1.5 rounded-lg border px-2.5 font-medium shadow-2xs transition-colors outline-none focus-visible:ring-2">
+      <Select.Trigger className="text-ql-12 border-border bg-default hover:border-border hover:bg-default-hover focus-visible:ring-focus flex h-7 max-w-[220px] min-w-0 items-center gap-1.5 rounded-lg border px-2.5 font-medium shadow-[var(--surface-shadow)] transition-colors outline-none focus-visible:ring-2">
         <Database className="text-muted/80 size-3.5 shrink-0" />
         <Select.Value className="text-foreground min-w-0 truncate" />
         <Select.Indicator className="text-muted size-3 opacity-60" />

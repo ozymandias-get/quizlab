@@ -52,10 +52,16 @@
     --field-hover: oklch(0.225 0.008 265 / 0.06);
     --field-focus: oklch(0.225 0.008 265 / 0.035);
 
-    /* Status */
-    --success: oklch(0.56 0.15 152);
+    /* Status. The light success fill sits at L 0.52 so both uses clear 4.5:1:
+       white text on the fill is 5.1:1 and `text-success` on the canvas is 4.7:1.
+       At the previous 0.56 those measured 4.2:1 and 4.0:1. */
+    --success: oklch(0.52 0.15 152);
     --success-foreground: oklch(0.99 0 0);
-    --warning: oklch(0.68 0.15 74);
+    /* Warning is used both as a fill (toast rail, soft tint) and as an icon
+       colour. L 0.62 keeps the icon above the 3:1 non-text floor (3.4:1 on the
+       canvas) and dark text on the fill above 4.5:1. The previous 0.68 measured
+       2.8:1 as ink on the light canvas. */
+    --warning: oklch(0.62 0.15 74);
     --warning-foreground: oklch(0.2 0.02 74);
     --danger: oklch(0.56 0.2 26);
     --danger-foreground: oklch(0.99 0 0);
@@ -71,8 +77,17 @@
     --segment-foreground: var(--foreground);
     --backdrop: oklch(0.2 0.01 265 / 0.32);
 
-    /* Focus follows the user's selection colour. */
-    --focus: var(--selection-color-source, var(--accent));
+    /* Focus follows the user's selection colour, pulled 40% toward the text
+       colour. The ring keeps the chosen hue while moving away from the canvas
+       in both modes: the default #EAB308 measured 1.8:1 on the light canvas
+       (invisible) and now measures 4.2:1; a dark choice is lifted on the dark
+       canvas. The selection highlight itself still uses `--selection-color-*`
+       untouched. */
+    --focus: color-mix(
+      in oklab,
+      var(--selection-color-source, var(--accent)) 60%,
+      var(--foreground)
+    );
 
     /* Radius + control rhythm */
     --radius: 0.5rem;
@@ -86,11 +101,10 @@
     --overlay-shadow: 0 1px 2px oklch(0.2 0.01 265 / 0.06), 0 8px 24px oklch(0.2 0.01 265 / 0.12);
     --field-shadow: none;
 
-    /* App aliases */
-    --app-panel-shadow: 0 1px 2px oklch(0.2 0.01 265 / 0.05);
+    /* App-specific aliases. Elevation is HeroUI's `--surface-shadow`; only the
+       scrollbar density is ours (the HeroUI thumb is tuned for its own rail). */
     --app-scrollbar-thumb: oklch(0.225 0.008 265 / 0.18);
     --app-scrollbar-thumb-hover: oklch(0.225 0.008 265 / 0.3);
-    --app-grid-line: oklch(0.225 0.008 265 / 0.05);
 
     --skeleton-animation: shimmer;
     --tooltip-delay: 300ms;
@@ -179,7 +193,11 @@
     --segment-foreground: var(--foreground);
     --backdrop: oklch(0.08 0.004 285.8 / 0.62);
 
-    --focus: var(--selection-color-source, var(--accent));
+    --focus: color-mix(
+      in oklab,
+      var(--selection-color-source, var(--accent)) 60%,
+      var(--foreground)
+    );
 
     /* A deeper canvas needs a slightly stronger overlay separation, but the
        panel itself stays flat: one hairline, no glow. */
@@ -187,10 +205,8 @@
     --overlay-shadow: 0 2px 4px oklch(0 0 0 / 0.45), 0 12px 32px oklch(0 0 0 / 0.55);
     --field-shadow: none;
 
-    --app-panel-shadow: 0 1px 2px oklch(0 0 0 / 0.4);
     --app-scrollbar-thumb: oklch(1 0 0 / 0.18);
     --app-scrollbar-thumb-hover: oklch(1 0 0 / 0.32);
-    --app-grid-line: oklch(1 0 0 / 0.04);
 
     --skeleton-animation: shimmer;
     --tooltip-delay: 300ms;

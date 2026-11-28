@@ -132,7 +132,7 @@ function AiOverflowMenu({
                 >
                   <button
                     type="button"
-                    className="text-overlay-foreground focus-visible:ring-focus/70 flex min-w-0 flex-1 items-center gap-2 rounded-md text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    className="text-overlay-foreground focus-visible:ring-focus flex min-w-0 flex-1 items-center gap-2 rounded-md text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
                     onClick={() => onSelectTab(tab.id)}
                     aria-label={label}
                   >

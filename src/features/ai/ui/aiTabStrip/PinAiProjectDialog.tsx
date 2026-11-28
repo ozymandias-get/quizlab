@@ -110,7 +110,7 @@ const PinAiProjectDialog = function PinAiProjectDialog({
       size="sm"
       ariaLabelledBy={titleId}
       ariaDescribedBy={descriptionId}
-      panelClassName="border-border bg-surface px-6 py-5 shadow-[var(--overlay-shadow)]"
+      panelClassName="px-6 py-5"
     >
       <DialogTitle id={titleId}>{t('ai_home.pin_dialog_title')}</DialogTitle>
       <DialogDescription id={descriptionId}>
@@ -131,7 +131,7 @@ const PinAiProjectDialog = function PinAiProjectDialog({
                 type="button"
                 onClick={() => setSelectedTabId(tab.id)}
                 aria-pressed={isSelected}
-                className={`motion-normal ease-standard focus-visible:ring-focus/70 flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+                className={`motion-normal ease-standard focus-visible:ring-focus flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
                   isSelected
                     ? 'border-border bg-default'
                     : 'hover:bg-surface-secondary border-transparent'
