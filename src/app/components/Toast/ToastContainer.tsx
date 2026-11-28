@@ -1,87 +1,95 @@
-import { useToastList } from '@app/providers'
+import { type Toast as ToastData, useToastList } from '@app/providers'
+import { TOAST_DURATION } from '@shared/constants/appConstants'
 
-import { memo } from 'react'
-import { createPortal } from 'react-dom'
+import { Toast, ToastQueue } from '@heroui/react'
+import { memo, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 
-import ToastItem from './ToastItem'
+import ToastItem, { toastVariant } from './ToastItem'
+
+interface HeroToastPayload {
+  toast: ToastData
+}
 
 const ToastContainer = memo(function ToastContainer() {
+  const { t } = useTranslation()
   const { toasts, removeToast } = useToastList()
-
-  const container = typeof document !== 'undefined' ? document.body : null
-
-  if (!container) return null
-
-  const errorToasts = toasts.filter((toast) => toast.type === 'error')
-  const otherToasts = toasts.filter((toast) => toast.type !== 'error')
+  const queueRef = useRef<ToastQueue<HeroToastPayload> | null>(null)
+  if (!queueRef.current) {
+    queueRef.current = new ToastQueue<HeroToastPayload>({
+      maxVisibleToasts: 3,
+      exitDuration: 200
+    })
+  }
+  const queue = queueRef.current
+  const queueKeysRef = useRef(new Map<string, string>())
 
   /**
-   * Deck layout: the newest card sits in front and older cards peek out from
-   * behind, scaled and lifted slightly. Only three are kept on screen, so a
-   * burst of warnings can never cover half of the workspace.
+   * The store remains the public service contract (`showError`, `addToast`,
+   * dedupe, max three, action-toast eviction). HeroUI's queue owns everything
+   * that happens after a toast is admitted: timers, hover/focus pause, stack
+   * order, enter/exit animation and the live-region wiring.
    *
-   * A background card is clipped to the 8px strip it lifts above the front
-   * card. Without the clip the grid cell is as tall as the tallest card in the
-   * deck, so a long background toast painted its body — and its action button
-   * — below a shorter front card, looking like a second toast that could not
-   * be clicked.
+   * This effect is only the one-way bridge. It adds new store rows once,
+   * mirrors store evictions into queue closes, and lets the queue's onClose
+   * remove the row on timeout or explicit dismissal. No second timer exists.
    */
-  const renderStack = (list: typeof toasts) => (
-    <div className="grid w-full">
-      {list.slice(-3).map((toast, index, visible) => {
-        const depth = visible.length - 1 - index
-        return (
-          <div
-            key={toast.id}
-            style={{
-              gridArea: '1 / 1',
-              zIndex: 30 - depth,
-              transformOrigin: 'top center',
-              transform: `translateY(${depth * -8}px) scale(${1 - depth * 0.04})`,
-              opacity: depth === 0 ? 1 : 0.85 - depth * 0.12,
-              // The peek is 8px tall; the front card keeps its natural height.
-              height: depth === 0 ? undefined : 8,
-              pointerEvents: depth === 0 ? 'auto' : 'none',
-              // Only the peek is clipped: the front card keeps its own shadow,
-              // which an overflow clip on its wrapper would cut.
-              overflow: depth === 0 ? undefined : 'hidden',
-              transition:
-                'transform var(--duration-slow) var(--ease-standard), opacity var(--duration-slow) var(--ease-standard)'
-            }}
-          >
-            <ToastItem toast={toast} onRemove={removeToast} paused={depth > 0} />
-          </div>
-        )
-      })}
-    </div>
-  )
+  useEffect(() => {
+    const activeIds = new Set(toasts.map((toast) => toast.id))
 
-  return createPortal(
-    // Errors live in their own assertive region: sharing the polite status
-    // region meant a critical failure waited behind informational messages.
-    <div
-      id="toast-root"
-      className="z-toast pointer-events-none fixed top-4 left-1/2 flex w-[calc(100vw-2rem)] max-w-[420px] -translate-x-1/2 flex-col items-center"
+    for (const [id, key] of queueKeysRef.current) {
+      if (activeIds.has(id)) continue
+      queue.close(key)
+      queueKeysRef.current.delete(id)
+    }
+
+    for (const toast of toasts) {
+      if (queueKeysRef.current.has(toast.id)) continue
+      const key = queue.add({ toast } satisfies HeroToastPayload, {
+        timeout: toast.duration ?? TOAST_DURATION.DEFAULT,
+        onClose: () => {
+          queueKeysRef.current.delete(toast.id)
+          removeToast(toast.id)
+        }
+      })
+      queueKeysRef.current.set(toast.id, key)
+    }
+  }, [queue, removeToast, toasts])
+
+  // Release pending queue timers when the app shell unmounts. The store is
+  // untouched: this is UI teardown, not a user "clear notifications" action.
+  useEffect(() => () => queue.destroy(), [queue])
+
+  return (
+    <Toast.Provider
+      aria-label={t('notifications')}
+      placement="top"
+      width={420}
+      gap={8}
+      maxVisibleToasts={3}
+      // The old renderer had no global toast hotkey; do not add a new one.
+      hotkey={[]}
+      queue={queue}
     >
-      <div
-        className="flex w-full flex-col items-center"
-        aria-live="assertive"
-        role="alert"
-        data-testid="toast-region-error"
-      >
-        {renderStack(errorToasts)}
-      </div>
-
-      <div
-        className="flex w-full flex-col items-center"
-        aria-live="polite"
-        role="status"
-        data-testid="toast-region-polite"
-      >
-        {renderStack(otherToasts)}
-      </div>
-    </div>,
-    container
+      {({ toast: queuedToast }) => {
+        const payload = queuedToast.content
+        return (
+          <Toast
+            toast={queuedToast}
+            variant={toastVariant(payload.toast.type)}
+            data-testid="toast-item"
+            className="border-border bg-surface text-foreground border shadow-[var(--overlay-shadow)]"
+          >
+            <ToastItem
+              toast={payload.toast}
+              onRemove={() => {
+                queue.close(queuedToast.key)
+              }}
+            />
+          </Toast>
+        )
+      }}
+    </Toast.Provider>
   )
 })
 
