@@ -80,7 +80,6 @@ function AiVisibleTabButton({
 
   return (
     <div
-      data-ai-tab=""
       data-tab-id={tab.id}
       draggable
       className={`group relative cursor-grab active:cursor-grabbing ${
@@ -91,6 +90,7 @@ function AiVisibleTabButton({
         <TooltipTrigger asChild>
           <TabPillContainer
             isActive={isActive}
+            data-ai-tab=""
             className={isActive ? TAB_ACTIVE_CLASS : TAB_IDLE_CLASS}
             onClick={handleClick}
             onContextMenu={handleContextMenu}
