@@ -1,7 +1,8 @@
 import { Button } from '@shared/ui/components/primitives'
-import { CheckIcon, ChevronRightIcon, ExternalLinkIcon, GlobeIcon } from '@ui/components/Icons'
+import { CheckIcon, ExternalLinkIcon, GlobeIcon } from '@ui/components/Icons'
 
 import { Disclosure } from '@heroui/react'
+import { ChevronRight } from 'lucide-react'
 import { memo } from 'react'
 
 import { getAiPlatformIcon, getAiPlatformLabel } from '../../shared/aiPlatformPresentation'
@@ -45,7 +46,7 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
             </div>
 
             {hasSelectors && selectorHealth === 'ready' && (
-              <div className="border-background absolute -top-1 -right-1 rounded-full border-2 bg-emerald-500 p-[1px]">
+              <div className="border-surface-secondary absolute -top-1 -right-1 rounded-full border-2 bg-emerald-500 p-[1px]">
                 <CheckIcon className="h-2.5 w-2.5 text-black" strokeWidth={4} />
               </div>
             )}
@@ -85,8 +86,8 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
           aria-label={isExpanded ? t('ai_send_collapse') : t('ai_send_expand')}
           className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus/70 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
-          <Disclosure.Indicator className="ms-0 size-3.5 shrink-0 data-[expanded=true]:rotate-90">
-            <ChevronRightIcon />
+          <Disclosure.Indicator className="ms-0 size-4 shrink-0 data-[expanded=true]:rotate-90">
+            <ChevronRight className="size-4" />
           </Disclosure.Indicator>
         </Disclosure.Trigger>
       </div>
