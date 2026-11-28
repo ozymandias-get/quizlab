@@ -56,14 +56,9 @@ function PdfTabItem({
 
   const handleActivate = useCallback(() => onSetActiveTab(tab.id), [onSetActiveTab, tab.id])
 
-  const handleClose = useCallback(
-    (event: ReactMouseEvent) => {
-      event.preventDefault()
-      event.stopPropagation()
-      onCloseTab(tab.id)
-    },
-    [onCloseTab, tab.id]
-  )
+  const handleClose = useCallback(() => {
+    onCloseTab(tab.id)
+  }, [onCloseTab, tab.id])
 
   // Long file names shrink within the measured capacity instead of pushing the
   // add/overflow controls out of the row.

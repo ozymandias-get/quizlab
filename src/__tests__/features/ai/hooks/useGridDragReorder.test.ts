@@ -7,7 +7,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { DragEvent as ReactDragEvent } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { useGridDragReorder } from '../../../../features/ai/hooks/useGridDragReorder'
+import { useGridDragReorder } from '../../../../shared/hooks/useGridDragReorder'
 
 // Build a minimal React synthetic DragEvent-like object. The hook only
 // touches `preventDefault()` and `dataTransfer.dropEffect`, so a partial

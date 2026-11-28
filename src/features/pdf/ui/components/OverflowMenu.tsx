@@ -72,10 +72,13 @@ function OverflowMenu({
     surface?.querySelector<HTMLElement>('button:not([disabled])')?.focus()
 
     document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
+    // Escape is captured on `window` so it runs before React Aria's global
+    // tooltip handler, which stops keydown propagation at `document` while a
+    // tooltip is open (the focused tab button is itself a tooltip trigger).
+    window.addEventListener('keydown', handleKeyDown, true)
     return () => {
       document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [isOpen, closeAndRestoreFocus])
 

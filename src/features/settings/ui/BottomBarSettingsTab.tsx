@@ -8,6 +8,8 @@ import {
 import { useAppearance } from '@app/providers'
 import { useAiModelActions, useAiModelsCatalog } from '@app/providers/ai-context'
 import { APP_CONSTANTS } from '@shared/constants/appConstants'
+import { useGridDragReorder } from '@shared/hooks/useGridDragReorder'
+import { cn } from '@shared/lib/uiUtils'
 import {
   IconButton,
   SettingsSection,
@@ -140,6 +142,19 @@ const BottomBarSettingsTab = memo(() => {
     [enabledModels, setEnabledModels]
   )
 
+  // Pointer reorder is the master behaviour the design refactor dropped; the
+  // arrow buttons stay as the keyboard/assistive alternative over the same
+  // `enabledModels` order and the same persisted setter.
+  const {
+    draggingId,
+    dragOverId,
+    handleDragStart,
+    handleDragOver,
+    handleDragLeave,
+    handleDrop,
+    handleDragEnd
+  } = useGridDragReorder(enabledModels, setEnabledModels)
+
   const visibleToolCount = useMemo(
     () => visibleToolsFiltered.filter((tool) => visibleTools[tool.id] !== false).length,
     [visibleToolsFiltered, visibleTools]
@@ -260,7 +275,18 @@ const BottomBarSettingsTab = memo(() => {
               <div
                 key={modelId}
                 role="listitem"
-                className="group flex items-center gap-1"
+                draggable
+                onDragStart={() => handleDragStart(modelId)}
+                onDragOver={(event) => handleDragOver(event, modelId)}
+                onDragLeave={(event) => handleDragLeave(event, modelId)}
+                onDrop={handleDrop}
+                onDragEnd={handleDragEnd}
+                aria-roledescription="sortable"
+                className={cn(
+                  'group flex cursor-grab items-center gap-1 active:cursor-grabbing',
+                  draggingId === modelId && 'opacity-45',
+                  dragOverId === modelId && 'ring-focus/60 rounded-xl ring-2'
+                )}
                 aria-label={t('model_sort_label', { name: displayName })}
               >
                 <BottomBarModelRow

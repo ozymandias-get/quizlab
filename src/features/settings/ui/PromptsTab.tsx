@@ -3,6 +3,7 @@ import { usePrompts } from '@features/ai'
 import { Label } from '@app/components/ui/label'
 import { Textarea } from '@app/components/ui/textarea'
 import { useToastActions } from '@app/providers'
+import { useGridDragReorder } from '@shared/hooks/useGridDragReorder'
 import {
   Button,
   CollapsiblePanel,
@@ -12,7 +13,7 @@ import {
 } from '@shared/ui/components/primitives'
 
 import { ChevronDown, Library, Plus, WandSparkles, Zap } from 'lucide-react'
-import { type FormEvent, memo, type MouseEvent, useCallback, useState } from 'react'
+import { type FormEvent, memo, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PromptItem } from './prompts/PromptItem'
@@ -60,8 +61,7 @@ const PromptsTab = memo(() => {
   )
 
   const handleDeletePrompt = useCallback(
-    (e: MouseEvent, id: string) => {
-      e.stopPropagation()
+    (id: string) => {
       deletePrompt(id)
       showSuccess(t('prompt_deleted'))
     },
@@ -72,6 +72,21 @@ const PromptsTab = memo(() => {
   const defaultPrompts = allPrompts.filter((p) => p.isDefault)
   const [isQuickOpen, setIsQuickOpen] = useState(false)
   const [isLibraryOpen, setIsLibraryOpen] = useState(false)
+
+  // Master reordered custom prompts by pointer drag. The arrow buttons remain
+  // as the keyboard/assistive path; both end in the same persisted order.
+  const {
+    draggingId: draggingPromptId,
+    dragOverId: dragOverPromptId,
+    handleDragStart: handlePromptDragStart,
+    handleDragOver: handlePromptDragOver,
+    handleDragLeave: handlePromptDragLeave,
+    handleDrop: handlePromptDrop,
+    handleDragEnd: handlePromptDragEnd
+  } = useGridDragReorder(
+    customPrompts.map((prompt) => prompt.id),
+    reorderPrompts
+  )
 
   const promptGroups = [
     { title: t('custom_prompts'), items: customPrompts },
@@ -239,6 +254,14 @@ const PromptsTab = memo(() => {
                           }}
                           canMoveUp={index > 0}
                           canMoveDown={index < customPrompts.length - 1}
+                          draggable
+                          isDragging={draggingPromptId === prompt.id}
+                          isDragOver={dragOverPromptId === prompt.id}
+                          onDragStart={() => handlePromptDragStart(prompt.id)}
+                          onDragOver={(event) => handlePromptDragOver(event, prompt.id)}
+                          onDragLeave={(event) => handlePromptDragLeave(event, prompt.id)}
+                          onDrop={handlePromptDrop}
+                          onDragEnd={handlePromptDragEnd}
                           t={t}
                         />
                       ))}

@@ -242,38 +242,32 @@ function PdfSearchBar({
       ) : (
         <div className="flex w-full max-w-[380px] min-w-0 items-center gap-1.5">
           <Button
-            asChild
             type="button"
             variant="outline"
+            aria-label={fileName || t('pdf_document')}
+            onClick={onToggle}
             className="group motion-normal border-border bg-surface hover:bg-default @container h-auto min-w-0 flex-1 cursor-pointer justify-start gap-2.5 overflow-hidden rounded-full border px-2.5 py-1 text-left transition-colors"
           >
-            <button
-              type="button"
-              aria-label={fileName || t('pdf_document')}
+            <div className="text-muted border-border bg-default flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors">
+              <FileText className="h-3.5 w-3.5" />
+            </div>
 
-              onClick={onToggle}
-            >
-              <div className="text-muted border-border bg-default flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors">
-                <FileText className="h-3.5 w-3.5" />
+            <div className="flex min-w-0 flex-1 flex-col justify-center @max-[80px]:hidden">
+              <span className="text-ql-10 text-muted tracking-ql-label hidden truncate leading-none font-semibold uppercase sm:block">
+                {t('reading_now') === 'reading_now' ? 'READING' : t('reading_now')}
+              </span>
+              <span className="text-ql-12 text-foreground block w-full truncate leading-tight font-medium">
+                {fileName || t('pdf_document')}
+              </span>
+            </div>
+
+            <div className="bg-default h-4 w-px shrink-0 @max-[190px]:hidden" />
+
+            <div className="flex items-center gap-1.5 @max-[190px]:hidden">
+              <div className="text-muted group-hover:text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors">
+                <Search className="h-3.5 w-3.5" />
               </div>
-
-              <div className="flex min-w-0 flex-1 flex-col justify-center @max-[80px]:hidden">
-                <span className="text-ql-10 text-muted tracking-ql-label hidden truncate leading-none font-semibold uppercase sm:block">
-                  {t('reading_now') === 'reading_now' ? 'READING' : t('reading_now')}
-                </span>
-                <span className="text-ql-12 text-foreground block w-full truncate leading-tight font-medium">
-                  {fileName || t('pdf_document')}
-                </span>
-              </div>
-
-              <div className="bg-default h-4 w-px shrink-0 @max-[190px]:hidden" />
-
-              <div className="flex items-center gap-1.5 @max-[190px]:hidden">
-                <div className="text-muted group-hover:text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors">
-                  <Search className="h-3.5 w-3.5" />
-                </div>
-              </div>
-            </button>
+            </div>
           </Button>
         </div>
       )}

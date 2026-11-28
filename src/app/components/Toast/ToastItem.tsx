@@ -9,7 +9,6 @@ import {
   type FocusEvent,
   forwardRef,
   memo,
-  type MouseEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -248,27 +247,19 @@ const ToastItem = memo(
       }
     }, [])
 
-    const handleClose = useCallback(
-      (e: MouseEvent) => {
-        e.stopPropagation()
+    const handleClose = useCallback(() => {
+      toast.onDismiss?.()
+      onRemove(toast.id)
+    }, [onRemove, toast])
+
+    const handleAction = useCallback(() => {
+      try {
+        toast.onAction?.()
+      } finally {
         toast.onDismiss?.()
         onRemove(toast.id)
-      },
-      [onRemove, toast]
-    )
-
-    const handleAction = useCallback(
-      (e: MouseEvent) => {
-        e.stopPropagation()
-        try {
-          toast.onAction?.()
-        } finally {
-          toast.onDismiss?.()
-          onRemove(toast.id)
-        }
-      },
-      [onRemove, toast]
-    )
+      }
+    }, [onRemove, toast])
 
     return (
       <div

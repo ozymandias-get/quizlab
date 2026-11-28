@@ -1,18 +1,27 @@
+import { cn } from '@shared/lib/uiUtils'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
 import { ArrowDown, ArrowUp, Check, GripVertical, Pin, Trash2 } from 'lucide-react'
-import { memo, type MouseEvent } from 'react'
+import { type DragEvent, memo } from 'react'
 
 interface PromptItemProps {
   prompt: { id: string; text: string; isDefault?: boolean }
   isSelected: boolean
   onSelect: (id: string) => void
-  onDelete: (e: MouseEvent, id: string) => void
+  onDelete: (id: string) => void
   /** Moves this custom prompt to the top of the list. */
   onPin?: (id: string) => void
-  /** Shows the drag grip used by the reorderable list. */
+  /** Enables pointer drag reordering and shows the grip. */
   draggable?: boolean
-  /** Explicit ordering controls (keyboard + mouse), replacing drag reordering. */
+  /** Pointer drag handlers owned by the parent list. */
+  onDragStart?: () => void
+  onDragOver?: (event: DragEvent<HTMLDivElement>) => void
+  onDragLeave?: (event: DragEvent<HTMLDivElement>) => void
+  onDrop?: (event: DragEvent<HTMLDivElement>) => void
+  onDragEnd?: () => void
+  isDragging?: boolean
+  isDragOver?: boolean
+  /** Explicit ordering controls (keyboard + assistive) kept alongside drag. */
   onMoveUp?: () => void
   onMoveDown?: () => void
   canMoveUp?: boolean
@@ -27,6 +36,13 @@ export const PromptItem = memo(function PromptItem({
   onDelete,
   onPin,
   draggable = false,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragEnd,
+  isDragging = false,
+  isDragOver = false,
   onMoveUp,
   onMoveDown,
   canMoveUp = false,
@@ -34,10 +50,24 @@ export const PromptItem = memo(function PromptItem({
   t
 }: PromptItemProps) {
   return (
+    // The container only carries pointer drag; selection, pin, delete and the
+    // Move up/down buttons remain the keyboard and assistive paths.
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
-      className={`group relative flex w-full items-start rounded-lg border transition-colors ${
-        isSelected ? 'border-border bg-default' : 'border-border hover:bg-default bg-transparent'
-      }`}
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
+      aria-roledescription={draggable ? 'sortable' : undefined}
+      className={cn(
+        'group relative flex w-full items-start rounded-lg border transition-colors',
+        isSelected ? 'border-border bg-default' : 'border-border hover:bg-default bg-transparent',
+        draggable && 'cursor-grab active:cursor-grabbing',
+        isDragging && 'opacity-45',
+        isDragOver && 'ring-focus/60 ring-2'
+      )}
     >
       <button
         type="button"
@@ -87,10 +117,7 @@ export const PromptItem = memo(function PromptItem({
                 size="compact"
                 variant="ghost"
                 disabled={!canMoveUp}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onMoveUp?.()
-                }}
+                onClick={() => onMoveUp?.()}
                 className="text-muted hover:text-foreground -mt-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
                 aria-label={t('move_up')}
               >
@@ -103,10 +130,7 @@ export const PromptItem = memo(function PromptItem({
                 size="compact"
                 variant="ghost"
                 disabled={!canMoveDown}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onMoveDown?.()
-                }}
+                onClick={() => onMoveDown?.()}
                 className="text-muted hover:text-foreground -mt-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
                 aria-label={t('move_down')}
               >
@@ -122,10 +146,7 @@ export const PromptItem = memo(function PromptItem({
               type="button"
               size="compact"
               variant="ghost"
-              onClick={(e) => {
-                e.stopPropagation()
-                onPin(prompt.id)
-              }}
+              onClick={() => onPin(prompt.id)}
               className="text-muted hover:text-accent -mt-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
               aria-label={t('pin_to_top')}
             >
@@ -140,10 +161,7 @@ export const PromptItem = memo(function PromptItem({
               type="button"
               size="compact"
               variant="ghost"
-              onClick={(e) => {
-                e.stopPropagation()
-                onDelete(e as unknown as MouseEvent, prompt.id)
-              }}
+              onClick={() => onDelete(prompt.id)}
               className="text-muted hover:bg-danger/10 hover:text-danger -mt-0.5 -mr-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
               aria-label={t('delete')}
             >

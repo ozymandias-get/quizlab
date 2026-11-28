@@ -9,8 +9,14 @@ import * as React from 'react'
  * HeroUI owns the interaction model (React Aria press/focus/disabled) and the
  * colour system. This wrapper only maps the app's historical variant/size names
  * onto HeroUI's and pins the compact control heights the desktop layout needs.
- * Anything HeroUI already does — focus ring, disabled semantics, pending state,
- * icon sizing — is deliberately not re-implemented here.
+ * Focus ring, disabled semantics, pending state and icon sizing stay HeroUI's.
+ *
+ * Legacy `onClick` handlers are forwarded to HeroUI's button unchanged: React
+ * Aria pipes `onClick` through the same press pipeline as `onPress`, so
+ * pointer, Enter/Space and assistive-technology activation all resolve to
+ * exactly one call and the handler still receives a React mouse event. Handlers
+ * that need the raw DOM node keep using `onContextMenu`, `onPointerDown`, etc.,
+ * which are forwarded untouched.
  */
 
 type ButtonVariant =
@@ -63,141 +69,56 @@ const HERO_SIZE: Record<ButtonSize, HeroSize> = {
   'icon-lg': 'md'
 }
 
+type HeroButtonProps = React.ComponentProps<typeof HeroButton>
+
 interface ButtonOwnProps {
   variant?: ButtonVariant
   size?: ButtonSize
-  /** Render the single child element instead of a <button>. */
-  asChild?: boolean
-  /** Passed straight through; kept for call sites that already use it. */
-  type?: 'button' | 'submit' | 'reset'
 }
-
-type HeroButtonProps = React.ComponentProps<typeof HeroButton>
 
 /** Native button attributes the desktop chrome relies on (disabled, tabIndex, title...). */
 type NativeButtonProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'color' | 'children'>
 
 type ButtonProps = Omit<HeroButtonProps, 'variant' | 'size' | 'onClick'> &
-  Omit<NativeButtonProps, 'onClick'> &
-  ButtonOwnProps & {
-    onClick?: React.MouseEventHandler<HTMLButtonElement>
-  }
+  Omit<NativeButtonProps, 'color' | 'children'> &
+  ButtonOwnProps
 
 function isIconSize(size: ButtonSize): boolean {
   return size.startsWith('icon')
 }
 
+/**
+ * React Aria forwards only the labelling ARIA props to the DOM; state props
+ * (`aria-busy`, `aria-current`, `aria-expanded`, `aria-controls`, ...) are
+ * filtered out. The app sets those on real buttons, so the wrapper mirrors them
+ * onto the node and removes any it no longer receives. Labelling props are left
+ * to React, which already applies and clears them.
+ */
+const REACT_ARIA_PROPS = new Set([
+  'aria-label',
+  'aria-labelledby',
+  'aria-describedby',
+  'aria-details'
+])
+
 function Button({
   className,
   variant = 'default',
   size = 'default',
-  asChild = false,
   disabled,
   isDisabled,
-  as: _ignoredAs,
   isIconOnly,
   onClick,
+  tabIndex,
   ref: forwardedRef,
   children,
   ...props
-}: ButtonProps & { as?: React.ElementType }) {
+}: ButtonProps) {
   const resolvedDisabled = isDisabled ?? disabled
   const iconOnly = isIconOnly ?? isIconSize(size)
+
   const innerRef = React.useRef<HTMLButtonElement | null>(null)
-
-  /**
-   * React Aria's button intentionally deletes the DOM `onClick` prop and only
-   * exposes `onPress` (its press pipeline already covers pointer, keyboard and
-   * assistive tech). The app was written against native `onClick` handlers that
-   * call `stopPropagation`, inspect `currentTarget` and annotate their event as
-   * `React.MouseEvent<HTMLButtonElement>`, so the natural click is forwarded
-   * from the real DOM node instead of being rewritten into a synthetic object.
-   */
-  const runOnClick = React.useCallback(
-    (event: MouseEvent) => {
-      if (!onClick) return
-      // Handlers were written against React's synthetic event: they call
-      // `e.nativeEvent.stopImmediatePropagation()` and `e.persist()`. Every
-      // other read (target, clientX, button, ...) is delegated to the real
-      // event, and real methods are bound to it so jsdom's brand checks pass.
-      const synthetic = new Proxy(
-        {
-          nativeEvent: event,
-          persist: () => {},
-          isPropagationStopped: () => false
-        } as Record<string | symbol, unknown>,
-        {
-          get(target, property) {
-            if (property in target) return target[property]
-            const value = (event as unknown as Record<string | symbol, unknown>)[property]
-            return typeof value === 'function' ? value.bind(event) : value
-          }
-        }
-      )
-      onClick(synthetic as unknown as React.MouseEvent<HTMLButtonElement>)
-    },
-    [onClick]
-  )
-
-  React.useEffect(() => {
-    const node = innerRef.current
-    if (!node || !onClick) return
-    // Mouse, touch and assistive-technology activation all dispatch a click.
-    const listener = (event: MouseEvent) => runOnClick(event)
-    node.addEventListener('click', listener)
-    return () => node.removeEventListener('click', listener)
-  }, [onClick, runOnClick])
-
-  /**
-   * Keyboard activation (Enter/Space) never dispatches a DOM click: React Aria
-   * reports it through `onPress` with `pointerType: 'keyboard'`. Bridge only
-   * that case so the native click path above cannot double-fire.
-   */
-  const handlePress = React.useCallback(
-    (event: { pointerType?: string; target?: Element }) => {
-      if (!onClick) return
-      if (event.pointerType !== 'keyboard') return
-      const target = event.target ?? innerRef.current
-      if (!target) return
-      const fake = {
-        target,
-        currentTarget: target,
-        button: 0,
-        pointerType: 'keyboard',
-        preventDefault: () => {},
-        stopPropagation: () => {},
-        stopImmediatePropagation: () => {},
-        nativeEvent: {
-          stopImmediatePropagation: () => {},
-          stopPropagation: () => {},
-          preventDefault: () => {}
-        },
-        persist: () => {},
-        isPropagationStopped: () => false,
-        defaultPrevented: false
-      }
-      onClick(fake as unknown as React.MouseEvent<HTMLButtonElement>)
-    },
-    [onClick]
-  )
-
-  /**
-   * React Aria only forwards a small subset of ARIA attributes
-   * (`aria-label`, `-labelledby`, `-describedby`, `-details`). Call sites use
-   * `aria-busy`, `aria-current`, `aria-pressed`, ... on buttons, so those are
-   * applied to the real DOM node in an effect.
-   */
-  React.useEffect(() => {
-    const node = innerRef.current
-    if (!node) return
-    for (const [name, value] of Object.entries(props)) {
-      if (!name.startsWith('aria-')) continue
-      // ARIA booleans are strings: `aria-pressed={false}` must serialise as
-      // "false", not disappear (unknown is `undefined`).
-      if (value === undefined || value === null) node.removeAttribute(name)
-      else node.setAttribute(name, value === true ? 'true' : String(value))
-    }
-  })
+  const appliedAriaRef = React.useRef<Set<string>>(new Set())
 
   const setRefs = React.useCallback(
     (node: HTMLButtonElement | null) => {
@@ -207,6 +128,27 @@ function Button({
     },
     [forwardedRef]
   )
+
+  React.useLayoutEffect(() => {
+    const node = innerRef.current
+    if (!node) return
+    const applied = appliedAriaRef.current
+    const next = new Set<string>()
+    for (const [name, value] of Object.entries(props)) {
+      if (!name.startsWith('aria-') || REACT_ARIA_PROPS.has(name)) continue
+      next.add(name)
+      if (value === undefined || value === null) node.removeAttribute(name)
+      else node.setAttribute(name, value === true ? 'true' : String(value))
+    }
+    // React Aria derives `tabIndex` from focusability rather than reading the
+    // prop, so a roving tab stop (-1) would silently become 0.
+    if (tabIndex === undefined) node.removeAttribute('tabindex')
+    else node.setAttribute('tabindex', String(tabIndex))
+    for (const name of applied) {
+      if (!next.has(name)) node.removeAttribute(name)
+    }
+    appliedAriaRef.current = next
+  })
 
   const classes = cn(
     // Density + radius. tailwind-merge removes HeroUI's rounded-3xl/h-10.
@@ -218,30 +160,25 @@ function Button({
     className
   )
 
-  const shared = {
-    variant: VARIANT_MAP[variant],
-    size: HERO_SIZE[size],
-    isIconOnly: iconOnly,
-    isDisabled: resolvedDisabled,
-    className: classes
-  }
-
-  if (asChild && React.isValidElement(children)) {
-    const child = children as React.ReactElement<Record<string, unknown>>
-    // The child is a real DOM element here, not a HeroUI button: keep its own
-    // props (including onClick) and only add the shared styling/disabled state.
-    const childProps = child.props as Record<string, unknown>
-    return React.cloneElement(child, {
-      ...childProps,
-      ...props,
-      onClick: onClick ?? (childProps.onClick as React.MouseEventHandler<HTMLButtonElement>),
-      disabled: resolvedDisabled,
-      className: cn(classes, childProps.className as string | undefined)
-    })
-  }
+  // React Aria types `onClick` against its generic FocusableElement because the
+  // same press pipeline serves links and other roles. A button click always
+  // targets the DOM button, so the narrower handler type the call sites use is
+  // accurate; this is the one boundary where the two views meet.
+  const handleClick: React.ComponentProps<typeof HeroButton>['onClick'] = onClick
+    ? (event) => onClick(event as unknown as React.MouseEvent<HTMLButtonElement>)
+    : undefined
 
   return (
-    <HeroButton ref={setRefs} {...shared} {...props} onPress={handlePress}>
+    <HeroButton
+      {...props}
+      ref={setRefs}
+      variant={VARIANT_MAP[variant]}
+      size={HERO_SIZE[size]}
+      isIconOnly={iconOnly}
+      isDisabled={resolvedDisabled}
+      className={classes}
+      onClick={handleClick}
+    >
       {children}
     </HeroButton>
   )

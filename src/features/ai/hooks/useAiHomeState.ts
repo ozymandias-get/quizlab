@@ -3,12 +3,12 @@ import {
   useAiModelsCatalog,
   useAiTabsSliceState
 } from '@app/providers/ai-context'
+import { useGridDragReorder } from '@shared/hooks/useGridDragReorder'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { getEnabledAiIdsByType, mergeOrderedIds } from '../model/home'
 import { useAiHomeLayout } from './useAiHomeLayout'
-import { useGridDragReorder } from './useGridDragReorder'
 
 export function useAiHomeState() {
   const { tabs, activeTabId } = useAiTabsSliceState()

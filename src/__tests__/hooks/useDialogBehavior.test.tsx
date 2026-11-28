@@ -298,6 +298,38 @@ describe('useIsAnyDialogOpen', () => {
     expect(close).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves Tab to a focused portalled popup', () => {
+    const close = vi.fn()
+    function DialogWithPortalledPopup() {
+      const ref = useRef<HTMLDivElement>(null)
+      useDialogBehavior({ isOpen: true, onClose: close, dialogRef: ref })
+      return (
+        <>
+          <div ref={ref} role="dialog" aria-label="with-portal">
+            <button type="button">dialog-first</button>
+          </div>
+          {/* Stands in for a HeroUI Select popover portalled to body: it is
+              outside the panel, so the dialog trap must not treat its focus as
+              "escaped". */}
+          <div role="listbox" aria-label="portal options" data-escape-owned="">
+            <button role="option" aria-selected={false}>
+              portal-option
+            </button>
+          </div>
+        </>
+      )
+    }
+
+    render(<DialogWithPortalledPopup />)
+
+    const option = screen.getByRole('option', { name: 'portal-option' })
+    option.focus()
+    const notPrevented = fireEvent.keyDown(option, { key: 'Tab' })
+
+    expect(notPrevented).toBe(true)
+    expect(option).toHaveFocus()
+  })
+
   it('does not let a plain listbox without Escape ownership hold the dialog', () => {
     const close = vi.fn()
     function DialogWithStaticList() {

@@ -1,7 +1,6 @@
-import type { GridDragReorderState } from '@features/ai/hooks/useGridDragReorder'
-
 import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
+import type { GridDragReorderState } from '@shared/hooks/useGridDragReorder'
 import { getAiIcon } from '@ui/components/Icons'
 
 import { ArrowUpRight } from 'lucide-react'

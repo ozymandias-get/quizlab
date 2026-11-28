@@ -22,6 +22,7 @@ let mockViews: SiteSessionView[] = []
 let mockEnabledModels: string[] = []
 let mockVisibility: Record<string, boolean> = {}
 const mockSetVisibleModel = vi.fn()
+const mockSetEnabledModels = vi.fn()
 
 vi.mock('@platform/electron/api/useSiteSessionApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@platform/electron/api/useSiteSessionApi')>()
@@ -52,7 +53,7 @@ vi.mock('@app/providers', () => ({
 
 vi.mock('@app/providers/ai-context', () => ({
   useAiModelsCatalog: () => ({ enabledModels: mockEnabledModels, aiSites: WEB_AI_REGISTRY }),
-  useAiModelActions: () => ({ setEnabledModels: vi.fn() })
+  useAiModelActions: () => ({ setEnabledModels: mockSetEnabledModels })
 }))
 
 describe('BottomBarSettingsTab', () => {
@@ -61,6 +62,7 @@ describe('BottomBarSettingsTab', () => {
     mockEnabledModels = []
     mockVisibility = {}
     mockSetVisibleModel.mockClear()
+    mockSetEnabledModels.mockClear()
   })
 
   it('hides the site session tool while no site imports a session', () => {
@@ -98,5 +100,26 @@ describe('BottomBarSettingsTab', () => {
     expect(screen.getByRole('switch', { name: 'Poe' })).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(screen.getByRole('switch', { name: 'Poe' }))
     expect(mockSetVisibleModel).toHaveBeenLastCalledWith('poe', false)
+  })
+
+  it('reorders models by pointer drag, not only with the arrow buttons', () => {
+    mockEnabledModels = ['chatgpt', 'poe', 'claude']
+    render(<BottomBarSettingsTab />)
+
+    const rows = screen.getAllByRole('listitem')
+    fireEvent.dragStart(rows[0])
+    fireEvent.dragOver(rows[2])
+    fireEvent.drop(rows[2])
+
+    expect(mockSetEnabledModels).toHaveBeenCalledWith(['poe', 'claude', 'chatgpt'])
+  })
+
+  it('still reorders models with the arrow buttons', () => {
+    mockEnabledModels = ['chatgpt', 'poe']
+    render(<BottomBarSettingsTab />)
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'move_down' })[0])
+
+    expect(mockSetEnabledModels).toHaveBeenCalledWith(['poe', 'chatgpt'])
   })
 })

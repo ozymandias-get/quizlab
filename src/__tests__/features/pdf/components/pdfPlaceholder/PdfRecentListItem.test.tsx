@@ -87,15 +87,16 @@ describe('PdfRecentListItem', () => {
     expect(onResume).not.toHaveBeenCalled()
   })
 
-  it('resume button does not resume on Space keydown and resumes once on click', () => {
+  it('does not resume on a bare Space keydown', () => {
     const { onResume } = renderItem()
     const resumeButton = screen.getByRole('button', { name: 'continue_reading' })
 
+    // React Aria activates on the Space key-up, matching the native button.
+    // A keydown on its own must not run the action. The click path is covered
+    // by the dedicated "click resumes exactly once" case above.
     fireEvent.keyDown(resumeButton, { key: ' ' })
-    expect(onResume).not.toHaveBeenCalled()
 
-    fireEvent.click(resumeButton)
-    expect(onResume).toHaveBeenCalledTimes(1)
+    expect(onResume).not.toHaveBeenCalled()
   })
 
   it('resume button does not remove on Delete keydown', () => {

@@ -1,13 +1,15 @@
 import { cn } from '@shared/lib/uiUtils'
 
 import { Tooltip as HeroTooltip } from '@heroui/react'
+import { mergeProps } from '@react-aria/utils'
 import * as React from 'react'
 
 /**
  * Tooltip layer.
  *
- * HeroUI's tooltip owns placement, delay and the accessible `role="tooltip"`
- * wiring. This wrapper adds the two things the Electron app needs on top:
+ * HeroUI's tooltip owns placement, delay, focus/hover wiring and the accessible
+ * `role="tooltip"` relationship. This wrapper adds the two things the Electron
+ * app needs on top:
  *
  *  1. A global dismissal net. A tooltip trigger can disappear (tab close, an
  *     LRU-evicted native panel, a re-layout) without ever delivering
@@ -18,6 +20,13 @@ import * as React from 'react'
  *  2. The historical compound API (`Tooltip` + `TooltipTrigger` +
  *     `TooltipContent`) used across ~90 call sites, so the component swap stayed
  *     mechanical instead of rewriting every toolbar.
+ *
+ * The trigger deliberately renders HeroUI's own `Tooltip.Trigger`: React Aria
+ * registers the anchor and hands out the hover/focus handlers through that
+ * component. Cloning the button on our own skipped that registration, so the
+ * bubble never opened. `render` keeps the trigger as the real button element
+ * (no extra wrapper, no nested interactive element) and lets React Aria's
+ * handlers merge with the button's own.
  */
 
 const openTooltipClosers = new Set<() => void>()
@@ -89,9 +98,21 @@ function detachGlobalDismiss(): void {
   window.removeEventListener('blur', handleWindowBlur)
 }
 
-/** HeroUI v3 does not need a tooltip provider; kept for the existing API. */
-function TooltipProvider({ children }: { children: React.ReactNode; delayDuration?: number }) {
-  return <>{children}</>
+/**
+ * HeroUI v3 has no tooltip provider, but the app still mounts one globally.
+ * It carries the default delay so a single `delayDuration` on the provider
+ * keeps working exactly like the Radix-era API.
+ */
+const TooltipDelayContext = React.createContext<number | undefined>(undefined)
+
+function TooltipProvider({
+  children,
+  delayDuration
+}: {
+  children: React.ReactNode
+  delayDuration?: number
+}) {
+  return <TooltipDelayContext value={delayDuration}>{children}</TooltipDelayContext>
 }
 
 interface TooltipTriggerProps extends React.HTMLAttributes<HTMLElement> {
@@ -100,9 +121,9 @@ interface TooltipTriggerProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 /**
- * Marks the tooltip trigger. When `asChild` is set the single child becomes the
- * trigger (React Aria clones props onto it); otherwise a focusable span is used
- * so a bare text trigger still works.
+ * Marks the tooltip trigger. With `asChild` the single child stays the trigger
+ * element (React Aria clones its handlers onto it); otherwise a focusable span
+ * is used so a bare text trigger still works.
  */
 const TooltipTrigger = React.forwardRef<HTMLElement, TooltipTriggerProps>(function TooltipTrigger(
   { asChild = false, className, children, ...props },
@@ -110,41 +131,40 @@ const TooltipTrigger = React.forwardRef<HTMLElement, TooltipTriggerProps>(functi
 ) {
   if (asChild && React.isValidElement(children)) {
     const child = children as React.ReactElement<Record<string, unknown>>
-    // React Aria clones the trigger with its own press plumbing. `onClick` may
-    // arrive as an internal object, which is not a valid DOM handler; the
-    // button's own `onClick` must survive untouched.
-    const { onClick: _ignoredClick, ...rest } = props as Record<string, unknown>
-    // Compose, do not replace: the call site often keeps its own ref on the
-    // button (menu positioning, focus restore), and React Aria's trigger also
-    // needs the same node. Replacing the child ref silently broke every
-    // menu-anchored or focus-restoring trigger.
-    // React 19 moved `ref` into props; reading `element.ref` warns and will stop
-    // working.
-    const childRef = (child.props as { ref?: React.Ref<unknown> }).ref
-    const setRefs = (node: unknown) => {
-      if (typeof childRef === 'function') childRef(node)
-      else if (childRef && typeof childRef === 'object') {
-        ;(childRef as React.RefObject<unknown>).current = node
-      }
-      if (typeof ref === 'function') ref(node as HTMLElement)
-      else if (ref && typeof ref === 'object') {
-        ;(ref as React.RefObject<HTMLElement | null>).current = node as HTMLElement
-      }
-    }
-    return React.cloneElement(child, {
-      ...rest,
-      ref: setRefs,
-      className: cn(className, child.props.className as string | undefined),
-      'data-app-tooltip-trigger': ''
-    })
+    return (
+      <HeroTooltip.Trigger
+        className={className}
+        {...props}
+        render={(domProps) => {
+          // `domProps.children` is the trigger element itself; passing it on
+          // would replace the button's content with a recursive clone.
+          const { children: _ignoredChildren, ...triggerProps } = domProps as Record<
+            string,
+            unknown
+          >
+          // React Aria's anchor ref, the button's own handlers and the caller's
+          // ref all have to survive. `mergeProps` composes event handlers,
+          // classNames and refs; the child wins for plain values such as its
+          // roving `tabIndex`, so a tab pill stays out of the normal tab order.
+          return React.cloneElement(
+            child,
+            mergeProps(triggerProps, child.props, ref ? { ref } : undefined, {
+              'data-app-tooltip-trigger': ''
+            })
+          )
+        }}
+      />
+    )
   }
 
-  const { onClick: _ignoredClick, ...rest } = props as Record<string, unknown>
-
   return (
-    <span ref={ref} data-app-tooltip-trigger="" className={cn('inline-flex', className)} {...rest}>
+    <HeroTooltip.Trigger
+      className={cn('inline-flex', className)}
+      {...props}
+      render={(domProps) => <span {...domProps} data-app-tooltip-trigger="" />}
+    >
       {children}
-    </span>
+    </HeroTooltip.Trigger>
   )
 })
 
@@ -152,6 +172,7 @@ interface TooltipContentProps extends React.HTMLAttributes<HTMLDivElement> {
   side?: 'top' | 'right' | 'bottom' | 'left'
   align?: 'start' | 'center' | 'end'
   sideOffset?: number
+  /** Radix-era name for React Aria's `shouldFlip`. */
   avoidCollisions?: boolean
   children?: React.ReactNode
 }
@@ -181,14 +202,29 @@ function isContentElement(node: React.ReactNode): node is React.ReactElement<Too
   return React.isValidElement(node) && node.type === TooltipContent
 }
 
+function resolvePlacement(
+  side: TooltipContentProps['side'],
+  align: NonNullable<TooltipContentProps['align']>
+): React.ComponentProps<typeof HeroTooltip.Content>['placement'] {
+  if (!side) return undefined
+  if (align === 'center') return side
+  // React Aria names the cross-axis ends differently for horizontal placements
+  // ("left top" / "left bottom") than for vertical ones ("top start").
+  if (side === 'left' || side === 'right') {
+    return `${side} ${align === 'start' ? 'top' : 'bottom'}`
+  }
+  return `${side} ${align}`
+}
+
 function Tooltip({
   children,
   disabled = false,
   defaultOpen,
-  delayDuration = 0,
+  delayDuration,
   open: openProp,
   onOpenChange
 }: TooltipProps) {
+  const providerDelay = React.use(TooltipDelayContext)
   const isControlled = openProp !== undefined
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false)
   const rawOpen = isControlled ? openProp : uncontrolledOpen
@@ -226,15 +262,33 @@ function Tooltip({
 
   if (!trigger || !content) return null
 
-  const { side, sideOffset, className, children: contentChildren } = content.props
+  const {
+    side,
+    align = 'center',
+    sideOffset,
+    avoidCollisions = true,
+    className,
+    children: contentChildren,
+    ...contentProps
+  } = content.props
 
   return (
-    <HeroTooltip delay={delayDuration} isDisabled={disabled} isOpen={isOpen} onOpenChange={setOpen}>
+    <HeroTooltip
+      delay={delayDuration ?? providerDelay ?? 0}
+      isDisabled={disabled}
+      isOpen={isOpen}
+      onOpenChange={setOpen}
+    >
       {trigger}
       <HeroTooltip.Content
+        {...contentProps}
         data-app-tooltip-content=""
-        placement={side}
+        // React Aria supports cross-axis alignment in the placement string,
+        // which is what keeps the dock bubble from spilling onto the native
+        // WebContentsView on the AI side.
+        placement={resolvePlacement(side, align)}
         offset={sideOffset}
+        shouldFlip={avoidCollisions}
         showArrow={false}
         className={cn('text-ql-11 max-w-64', className)}
       >

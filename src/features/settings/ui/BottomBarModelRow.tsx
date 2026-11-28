@@ -2,6 +2,7 @@ import type { AiPlatform } from '@shared-core/types'
 
 import { getAiIcon } from '@ui/components/Icons'
 
+import { GripVertical } from 'lucide-react'
 import { memo } from 'react'
 
 import SettingsToggleSwitch from './shared/SettingsToggleSwitch'
@@ -23,8 +24,9 @@ interface BottomBarModelRowProps {
  * One model row inside the bottom-bar order list.
  *
  * The row is memoised and receives a stable `onToggle`, so flipping one switch
- * does not re-render every other switch in the list. Ordering is handled by the
- * parent's move buttons, not by the row.
+ * does not re-render every other switch in the list. The parent owns ordering:
+ * pointer drag on the row and the arrow buttons both write the same persisted
+ * model order, so the grip is an affordance, not a second reorder path.
  */
 const BottomBarModelRow = memo(function BottomBarModelRow({
   modelId,
@@ -40,6 +42,10 @@ const BottomBarModelRow = memo(function BottomBarModelRow({
       className={`${ROW_BASE} ${isVisible ? ROW_ACTIVE : ROW_IDLE}`}
     >
       <div className="flex min-w-0 items-center gap-2">
+        <GripVertical
+          aria-hidden
+          className="text-muted group-hover:text-foreground/70 h-4 w-4 shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:opacity-100"
+        />
         <div className="flex size-5 shrink-0 items-center justify-center">
           {getAiIcon(site.icon || modelId) || (
             <span className="text-muted text-ql-12 font-semibold">{displayName.charAt(0)}</span>
