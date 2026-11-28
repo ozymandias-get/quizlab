@@ -78,13 +78,13 @@
     --segment-foreground: var(--foreground);
     --backdrop: oklch(0.2 0.01 265 / 0.32);
 
-    /* Focus follows the user's selection colour, pulled 55% toward the text
-       colour so even pure #ffffff on light surface (4.4:1) and #000000 on
-       dark overlay (3.7:1) clear the 3:1 WCAG non-text contrast floor. The
-       selection highlight itself still uses `--selection-color-*` untouched. */
+    /* Focus follows the user's selection colour, pulled slightly toward the text
+       colour on light surfaces so bright choices (e.g. yellow) remain legible
+       without washing out vivid hues. The selection highlight itself still uses
+       `--selection-color-*` untouched. */
     --focus: color-mix(
       in oklab,
-      var(--selection-color-source, var(--accent)) 45%,
+      var(--selection-color-source, var(--accent)) 65%,
       var(--foreground)
     );
 
@@ -188,7 +188,7 @@
 
     --focus: color-mix(
       in oklab,
-      var(--selection-color-source, var(--accent)) 45%,
+      var(--selection-color-source, var(--accent)) 85%,
       var(--foreground)
     );
 
