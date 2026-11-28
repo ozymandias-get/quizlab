@@ -1,4 +1,3 @@
-import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
 import type { GridDragReorderState } from '@shared/hooks/useGridDragReorder'
 import { getAiIcon } from '@ui/components/Icons'
@@ -98,7 +97,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
       <div className="grid gap-2.5 contain-content" style={gridStyle}>
         {tone === 'model' && showApiChat && (
           <div role="presentation">
-            <BlurFade className="h-full">
+            <div className="h-full">
               <MagicCard
                 className={`h-full rounded-xl ${isApiChatActive ? 'ring-focus/40 ring-1' : ''}`}
               >
@@ -150,7 +149,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
                   </div>
                 </button>
               </MagicCard>
-            </BlurFade>
+            </div>
           </div>
         )}
 

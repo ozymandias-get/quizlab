@@ -1,4 +1,3 @@
-import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
 import { getAiIcon } from '@ui/components/Icons'
 
@@ -113,7 +112,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
       onDragEnd={onDragEnd}
       style={{ opacity: isDragging ? 0.4 : 1 }}
     >
-      <BlurFade className="h-full">
+      <div className="h-full">
         <MagicCard
           className={`h-full rounded-xl ${
             isDropTarget ? 'ring-focus/70 ring-2' : isActive ? 'ring-focus/40 ring-1' : ''
@@ -172,7 +171,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
             </div>
           </button>
         </MagicCard>
-      </BlurFade>
+      </div>
     </div>
   )
 })

@@ -1,4 +1,3 @@
-import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
 import { getAiIcon } from '@ui/components/Icons'
 
@@ -78,7 +77,7 @@ const AiHomePinnedProjects = memo(function AiHomePinnedProjects({
 
         return (
           <div key={project.id} className="group relative rounded-xl">
-            <BlurFade delay={Math.min(index, 4) * 0.04} className="h-full">
+            <div className="h-full">
               <MagicCard className="h-full rounded-xl">
                 <div className="relative">
                   <button
@@ -136,7 +135,7 @@ const AiHomePinnedProjects = memo(function AiHomePinnedProjects({
                   </button>
                 </div>
               </MagicCard>
-            </BlurFade>
+            </div>
           </div>
         )
       })}
