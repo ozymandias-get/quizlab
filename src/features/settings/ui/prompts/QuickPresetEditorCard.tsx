@@ -49,22 +49,22 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3',
-        preset.isCustomized && 'border-white/[0.09] bg-white/[0.04]'
+        'border-border bg-surface-secondary flex flex-col gap-3 rounded-xl border px-4 py-3',
+        preset.isCustomized && 'border-border-secondary bg-surface-secondary'
       )}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden
-            className="text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04]"
+            className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
           >
             <Icon className="h-4 w-4" />
           </span>
           <span className="text-ql-13 text-foreground truncate font-semibold">
             {preset.label || preset.defaultLabel}
           </span>
-          <span className="text-ql-10 text-muted-foreground hidden shrink-0 sm:inline">
+          <span className="text-ql-10 text-muted hidden shrink-0 sm:inline">
             · {preset.isPrimary ? t('preset_primary_short') : t('preset_menu_short')}
           </span>
         </div>
@@ -78,7 +78,7 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
               className="shrink-0 gap-1 px-1.5"
             >
               <RotateCcw className="h-3 w-3" />
-              <span className="text-ql-10 text-muted-foreground">{t('reset')}</span>
+              <span className="text-ql-10 text-muted">{t('reset')}</span>
             </Button>
           )}
           <Button
@@ -97,7 +97,7 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
 
       {!isEditing && (
         <p
-          className="text-ql-11 text-muted-foreground line-clamp-2 leading-relaxed"
+          className="text-ql-11 text-muted line-clamp-2 leading-relaxed"
           title={preset.value || preset.defaultValue}
         >
           {preset.value || preset.defaultValue}
@@ -107,7 +107,7 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
       {isEditing && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[140px_1fr]">
           <div className="text-ql-12 space-y-1">
-            <Label className="text-ql-10 text-muted-foreground">{t('prompt_label')}</Label>
+            <Label className="text-ql-10 text-muted">{t('prompt_label')}</Label>
             <Input
               value={preset.label}
               onChange={handleLabelChange}
@@ -117,13 +117,13 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
               aria-invalid={!!labelError}
             />
             {labelError && (
-              <span role="alert" className="text-destructive text-ql-11 px-1">
+              <span role="alert" className="text-danger text-ql-11 px-1">
                 {t(labelError)}
               </span>
             )}
           </div>
           <div className="text-ql-12 space-y-1">
-            <Label className="text-ql-10 text-muted-foreground">{t('prompt_prompt')}</Label>
+            <Label className="text-ql-10 text-muted">{t('prompt_prompt')}</Label>
             <Textarea
               value={preset.value}
               onChange={handleValueChange}

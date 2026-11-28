@@ -5,7 +5,6 @@ import { useAiSurfaceMount, usePanelResize } from '@shared/hooks'
 import { useCallback, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
-import { useAppAnimations } from './useAppAnimations'
 import { useOnlineStatus } from './useOnlineStatus'
 
 export function useAppShellState() {
@@ -30,7 +29,6 @@ export function useAppShellState() {
     isReversed: isLayoutSwapped
   })
 
-  const animations = useAppAnimations(isLayoutSwapped)
   const isAiSurfaceMounted = useAiSurfaceMount()
 
   const closeUpdateNotice = useCallback(() => setIsUpdateNoticeVisible(false), [])
@@ -58,7 +56,6 @@ export function useAppShellState() {
       updateAvailable,
       updateInfo,
       isLayoutSwapped,
-      animations,
       isAiSurfaceMounted,
       panelResize,
       updateNotice,
@@ -68,7 +65,6 @@ export function useAppShellState() {
       updateAvailable,
       updateInfo,
       isLayoutSwapped,
-      animations,
       isAiSurfaceMounted,
       panelResize,
       updateNotice,

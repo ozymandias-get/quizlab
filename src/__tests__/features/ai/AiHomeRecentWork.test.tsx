@@ -96,15 +96,34 @@ describe('AI Home recent work', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     const toggle = screen.getByRole('button', { name: /ai_home.recent_title/ })
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).not.toHaveAttribute('aria-controls')
-
-    fireEvent.click(toggle)
-
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     const panelId = toggle.getAttribute('aria-controls')
     expect(panelId).not.toBeNull()
-    expect(document.getElementById(panelId!)).toBeInTheDocument()
+    expect(document.getElementById(panelId!)).toBeVisible()
+
+    fireEvent.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // HeroUI keeps the collapsed panel mounted but hidden, so the trigger can
+    // always name the region it controls and closed content leaves the a11y tree.
+    expect(document.getElementById(panelId!)).not.toBeVisible()
+  })
+
+  it('removes a closed section from the accessibility tree', () => {
+    const entry = createRecentAiWorkEntry('chatgpt', 'https://chatgpt.com/c/abc', Date.now())
+    if (!entry) throw new Error('entry expected')
+    recordRecentAiWork(entry)
+
+    render(<AiHomePage onOpenModel={vi.fn()} />)
+    const toggle = screen.getByRole('button', { name: /ai_home.recent_title/ })
+
+    expect(screen.getByRole('button', { name: /ai_home.recent_open/ })).toBeInTheDocument()
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // The body stays mounted for state, but HeroUI hides it so its buttons are
+    // no longer in the accessibility tree or the tab order.
+    expect(screen.queryByRole('button', { name: /ai_home.recent_open/ })).not.toBeInTheDocument()
   })
 
   it('shows one card when several chats were used with the same document', () => {

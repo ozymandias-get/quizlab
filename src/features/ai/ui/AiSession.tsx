@@ -266,7 +266,7 @@ const AiSession = memo(
           )}
 
           {isLoading && isActive && !isSleeping && !isApiChat && (
-            <BlurFade duration={0.3} offset={4} blur="3px" className="absolute inset-0 z-10">
+            <BlurFade duration={0.3} className="absolute inset-0 z-10">
               <AiSiteLoader modelId={tab.modelId} iconKey={siteConfig?.icon} />
             </BlurFade>
           )}

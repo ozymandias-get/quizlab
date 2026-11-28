@@ -12,16 +12,6 @@ vi.mock('@app/providers', () => ({
   useToastActions: () => ({ showError: vi.fn() })
 }))
 
-vi.mock('motion/react', () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useReducedMotion: () => false,
-  motion: {
-    div: ({ children, ...props }: Record<string, unknown>) => (
-      <div {...props}>{children as React.ReactNode}</div>
-    )
-  }
-}))
-
 function DirtyProbe() {
   return <span data-testid="dirty">{String(useHasDirtySettings())}</span>
 }
@@ -56,5 +46,25 @@ describe('AddAiModelForm unsaved state', () => {
     // Undoing the edit is not a dirty draft.
     fireEvent.change(name!, { target: { value: '' } })
     expect(screen.getByTestId('dirty')).toHaveTextContent('false')
+  })
+
+  it('keeps a typed draft when the panel is hidden and shown again', () => {
+    const props = {
+      setShowAddForm: vi.fn(),
+      onSuccess: vi.fn(),
+      t: (key: string) => key
+    }
+    const { rerender } = render(<AddAiModelForm showAddForm {...props} />)
+
+    fireEvent.change(screen.getAllByRole('textbox')[0]!, {
+      target: { value: 'Draft model' }
+    })
+
+    // Hidden by HeroUI (kept mounted, out of the a11y tree).
+    rerender(<AddAiModelForm showAddForm={false} {...props} />)
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+
+    rerender(<AddAiModelForm showAddForm {...props} />)
+    expect(screen.getAllByRole('textbox')[0]).toHaveValue('Draft model')
   })
 })

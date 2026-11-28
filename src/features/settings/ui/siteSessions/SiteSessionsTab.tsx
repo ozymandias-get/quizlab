@@ -57,7 +57,7 @@ const SiteSessionsTab = memo(() => {
 
       <SiteSessionRiskNotice t={t} riskItems={riskItems} mitigationItems={mitigationItems} />
 
-      <p className="text-ql-12 text-muted-foreground leading-relaxed">{t('ws_toggle_hint')}</p>
+      <p className="text-ql-12 text-muted leading-relaxed">{t('ws_toggle_hint')}</p>
 
       <SiteSessionList
         views={views}
@@ -89,14 +89,14 @@ const SiteSessionsTab = memo(() => {
           </Button>
         </div>
 
-        <p className="text-ql-11 text-muted-foreground leading-relaxed">{t('ws_clear_all_hint')}</p>
+        <p className="text-ql-11 text-muted leading-relaxed">{t('ws_clear_all_hint')}</p>
 
         {failedClearSites.length > 0 && (
           <div
             role="status"
-            className="border-destructive/30 bg-destructive/5 mt-2 flex flex-col gap-2 rounded-lg border p-3"
+            className="border-danger/30 bg-danger/5 mt-2 flex flex-col gap-2 rounded-lg border p-3"
           >
-            <p className="text-ql-12 text-destructive leading-relaxed">
+            <p className="text-ql-12 text-danger leading-relaxed">
               {t('ws_clear_all_failed_notice', {
                 count: String(failedClearSites.length),
                 sites: failedClearSites.map((view) => t(view.labelKey)).join(', ')

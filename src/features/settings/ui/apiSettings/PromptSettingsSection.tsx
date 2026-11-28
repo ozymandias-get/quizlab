@@ -27,7 +27,7 @@ const PromptSettingsSection = memo(function PromptSettingsSection({
   const { t } = useTranslation()
 
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-white/[0.07] bg-zinc-950/70 p-4">
+    <section className="border-border bg-surface flex flex-col gap-4 rounded-2xl border p-4">
       <div className="text-ql-12 flex flex-col gap-2">
         <div className="flex items-start gap-3">
           <SettingsRowIcon>
@@ -37,7 +37,7 @@ const PromptSettingsSection = memo(function PromptSettingsSection({
             <h3 className="text-ql-13 text-foreground font-semibold">
               {t('api_chat_memory_title')}
             </h3>
-            <p className="text-ql-12 text-muted-foreground mt-0.5">{t('api_chat_memory_desc')}</p>
+            <p className="text-ql-12 text-muted mt-0.5">{t('api_chat_memory_desc')}</p>
           </div>
         </div>
         <Textarea
@@ -58,9 +58,7 @@ const PromptSettingsSection = memo(function PromptSettingsSection({
             <h3 className="text-ql-13 text-foreground font-semibold">
               {t('api_chat_character_title')}
             </h3>
-            <p className="text-ql-12 text-muted-foreground mt-0.5">
-              {t('api_chat_character_desc')}
-            </p>
+            <p className="text-ql-12 text-muted mt-0.5">{t('api_chat_character_desc')}</p>
           </div>
         </div>
         <Textarea
@@ -81,9 +79,7 @@ const PromptSettingsSection = memo(function PromptSettingsSection({
             <h3 className="text-ql-13 text-foreground font-semibold">
               {t('api_chat_system_prompt_title')}
             </h3>
-            <p className="text-ql-12 text-muted-foreground mt-0.5">
-              {t('api_chat_system_prompt_desc')}
-            </p>
+            <p className="text-ql-12 text-muted mt-0.5">{t('api_chat_system_prompt_desc')}</p>
           </div>
         </div>
         <Textarea

@@ -12,28 +12,6 @@ function renderWithTooltip(ui: ReactNode) {
   return render(<TooltipProvider>{ui}</TooltipProvider>)
 }
 
-vi.mock('motion/react', () => ({
-  AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
-  motion: {
-    div: ({ children, layout: _layout, ...props }: any) => <div {...props}>{children}</div>
-  }
-}))
-
-vi.mock('@headlessui/react', () => ({
-  Field: ({ children, ...props }: any) => <div {...props}>{children}</div>,
-  Label: ({ children, ...props }: any) => <label {...props}>{children}</label>,
-  Description: ({ children, ...props }: any) => <p {...props}>{children}</p>,
-  Switch: ({ checked, onChange, disabled, ...props }: any) => (
-    <button
-      type="button"
-      aria-pressed={checked}
-      disabled={disabled}
-      onClick={() => onChange?.(!checked)}
-      {...props}
-    />
-  )
-}))
-
 vi.mock('@ui/components/Icons', () => ({
   GridIcon: ({ className }: { className?: string }) => <span className={className}>GridIcon</span>,
   TrashIcon: ({ className }: { className?: string }) => (
@@ -139,7 +117,7 @@ describe('AiModelList', () => {
     })
     renderWithTooltip(<AiModelList {...props} />)
     expect(screen.getAllByRole('switch')).toHaveLength(50)
-    const search = screen.getByRole('textbox', { name: 'search_ai_placeholder' })
+    const search = screen.getByRole('searchbox', { name: 'search_ai_placeholder' })
     fireEvent.change(search, { target: { value: 'POE.COM' } })
     expect(screen.getAllByRole('switch')).toHaveLength(1)
     expect(screen.getByRole('switch', { name: 'Poe' })).toHaveAttribute('aria-checked', 'false')

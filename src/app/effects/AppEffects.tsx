@@ -1,6 +1,8 @@
 import { removeStorageItem } from '@shared/hooks/localStorageUtils'
+import { getElectronApi } from '@shared/lib/electronApi'
+import { applyThemeMode, watchSystemTheme } from '@shared/lib/theme'
 import { hexToRgba } from '@shared/lib/uiUtils'
-import { useAppearance } from '@shared/stores/appearanceStore'
+import { resolveThemeMode, useAppearance } from '@shared/stores/appearanceStore'
 import { DEFAULT_LANGUAGE, LANGUAGES, useLanguage } from '@shared/stores/languageStore'
 
 import i18next from 'i18next'
@@ -23,12 +25,22 @@ function applySelectionColorTheme(color: string) {
 function AppEffects() {
   const language = useLanguage((state) => state.language)
   const selectionColor = useAppearance((state) => state.selectionColor)
+  const themeMode = useAppearance((state) => state.themeMode)
 
   useEffect(() => {
-    // Dark is the only theme now. The class stays so existing `dark:` utility
-    // variants keep applying; there is no theme switch to remove it.
-    document.documentElement.classList.add('dark')
-  }, [])
+    const mode = themeMode ?? 'dark'
+    const apply = () => {
+      applyThemeMode(mode)
+      // Native window surface + caption glyphs follow the resolved theme. The
+      // main process keeps `nativeTheme.themeSource = 'system'` so external AI
+      // sites are not forced into a different `prefers-color-scheme`.
+      void getElectronApi()?.setWindowTheme?.(resolveThemeMode(mode))
+    }
+    apply()
+    // `system` is a live preference: follow the OS without remounting the app.
+    if (mode !== 'system') return
+    return watchSystemTheme(apply)
+  }, [themeMode])
 
   useEffect(() => {
     function applyLang(lng: string) {

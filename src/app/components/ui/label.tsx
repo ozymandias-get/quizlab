@@ -1,14 +1,13 @@
 import { cn } from '@shared/lib/uiUtils'
 
-import * as LabelPrimitive from '@radix-ui/react-label'
+import { Label as HeroLabel } from '@heroui/react'
 import * as React from 'react'
 
-function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>) {
+function Label({ className, ...props }: React.ComponentProps<typeof HeroLabel>) {
   return (
-    <LabelPrimitive.Root
-      data-slot="label"
+    <HeroLabel
       className={cn(
-        'text-ql-13 flex items-center gap-2 leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50',
+        'text-ql-13 flex items-center gap-2 leading-none font-medium select-none',
         className
       )}
       {...props}

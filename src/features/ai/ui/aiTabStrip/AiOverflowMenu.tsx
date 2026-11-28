@@ -1,6 +1,5 @@
 import { MenuSurface } from '@app/components/ui/menu'
 import type { Tab } from '@app/providers/ai-context'
-import { DURATION } from '@shared/lib/motion'
 import {
   IconButton,
   ToolbarButton,
@@ -11,7 +10,6 @@ import {
 import { getAiIcon } from '@ui/components/Icons'
 
 import { MoreHorizontal, X } from 'lucide-react'
-import { motion } from 'motion/react'
 import {
   memo,
   type MouseEvent as ReactMouseEvent,
@@ -110,11 +108,7 @@ function AiOverflowMenu({
       />
 
       {isOverflowOpen && (
-        <motion.div
-          initial={{ opacity: 0, y: 4, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 4, scale: 0.98 }}
-          transition={{ duration: DURATION.normal }}
+        <div
           className={`z-dropdown absolute right-0 ${
             menuPlacement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
           }`}
@@ -133,16 +127,16 @@ function AiOverflowMenu({
                   key={tab.id}
                   role="group"
                   aria-label={label}
-                  className="group flex min-h-8 w-full items-center gap-2 rounded-md px-2.5 py-1.5 transition-colors hover:bg-white/10"
+                  className="group hover:bg-default flex min-h-8 w-full items-center gap-2 rounded-md px-2.5 py-1.5 transition-colors"
                   onContextMenu={(event) => onContextMenu(event, tab.id)}
                 >
                   <button
                     type="button"
-                    className="text-popover-foreground focus-visible:ring-ring/70 flex min-w-0 flex-1 items-center gap-2 rounded-md text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    className="text-overlay-foreground focus-visible:ring-focus flex min-w-0 flex-1 items-center gap-2 rounded-md text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
                     onClick={() => onSelectTab(tab.id)}
                     aria-label={label}
                   >
-                    <span className="text-muted-foreground shrink-0">
+                    <span className="text-muted shrink-0">
                       {getAiIcon(getIconKey(tab)) || (
                         <span className="text-ql-10 font-bold uppercase">{label.charAt(0)}</span>
                       )}
@@ -158,7 +152,7 @@ function AiOverflowMenu({
                         size="compact"
                         variant="ghost"
                         aria-label={tr('tab_close', 'Close tab')}
-                        className="text-muted-foreground hover:text-foreground transition-opacity"
+                        className="text-muted hover:text-foreground transition-opacity"
                         onClick={(event) => {
                           event.preventDefault()
                           event.stopPropagation()
@@ -177,7 +171,7 @@ function AiOverflowMenu({
               )
             })}
           </MenuSurface>
-        </motion.div>
+        </div>
       )}
     </div>
   )

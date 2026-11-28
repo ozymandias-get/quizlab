@@ -32,7 +32,7 @@ const AboutActionCard = memo(function AboutActionCard({
         {leading}
         <div className="min-w-0">
           <h4 className="text-ql-13 text-foreground truncate font-semibold">{title}</h4>
-          <p className="text-ql-12 text-muted-foreground mt-0.5">{description}</p>
+          <p className="text-ql-12 text-muted mt-0.5">{description}</p>
         </div>
       </div>
 
@@ -42,13 +42,7 @@ const AboutActionCard = memo(function AboutActionCard({
 
   const card = (
     <MagicCard
-      className={cn(
-        'rounded-2xl border-white/[0.07]',
-        interactive && 'transition-colors hover:bg-white/[0.02]',
-        className
-      )}
-      gradientFrom="#27272a"
-      gradientTo="#18181b"
+      className={cn('border-border rounded-2xl', interactive && 'cursor-pointer', className)}
     >
       {content}
     </MagicCard>
@@ -60,7 +54,7 @@ const AboutActionCard = memo(function AboutActionCard({
         href={href}
         target={target}
         rel={rel}
-        className="focus-visible:ring-ring/70 block rounded-2xl focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-focus block rounded-2xl focus-visible:ring-2 focus-visible:outline-none"
       >
         {card}
       </a>

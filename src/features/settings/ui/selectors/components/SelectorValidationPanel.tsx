@@ -28,18 +28,18 @@ const SelectorDiagnosticTile = memo(function SelectorDiagnosticTile({
   t
 }: SelectorDiagnosticTileProps) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
-      <p className="text-muted-foreground text-ql-10 tracking-ql-label font-semibold uppercase">
+    <div className="border-border bg-surface-secondary flex flex-col gap-1 rounded-xl border p-4">
+      <p className="text-muted text-ql-10 tracking-ql-label font-semibold uppercase">
         {t(labelKey)}
       </p>
       <p className="text-ql-13 text-foreground font-semibold">
         {diagnostics?.strategy || t('selectors_no_match')}
       </p>
-      <p className="text-ql-12 text-muted-foreground break-all">
+      <p className="text-ql-12 text-muted break-all">
         {diagnostics?.matchedSelector || diagnostics?.requestedSelector || t('selectors_no_match')}
       </p>
       {diagnostics && (
-        <p className="text-ql-11 text-muted-foreground">
+        <p className="text-ql-11 text-muted">
           {t(
             diagnostics.recovered ? 'selectors_resolution_recovered' : 'selectors_resolution_direct'
           )}
@@ -67,12 +67,12 @@ const SelectorValidationPanel = memo(function SelectorValidationPanel({
         validation.status === 'success'
           ? 'border-emerald-500/30 bg-emerald-500/10'
           : validation.status === 'loading'
-            ? 'border-primary/30 bg-primary/10'
-            : 'border-destructive/30 bg-destructive/10'
+            ? 'border-accent/30 bg-default'
+            : 'border-danger/30 bg-danger/10'
       } `}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-ql-11 text-muted-foreground font-medium">
+        <span className="text-ql-11 text-muted font-medium">
           {t('selectors_test_result_label')}
         </span>
         <span
@@ -80,8 +80,8 @@ const SelectorValidationPanel = memo(function SelectorValidationPanel({
             validation.status === 'success'
               ? 'text-emerald-400'
               : validation.status === 'loading'
-                ? 'text-primary'
-                : 'text-destructive'
+                ? 'text-accent'
+                : 'text-danger'
           }`}
         >
           {validation.status === 'success'

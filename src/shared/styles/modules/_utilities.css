@@ -1,4 +1,4 @@
-/* ── Electron window chrome ─────────────────────────────────────────── */
+/* ── Electron window chrome ─────────────────────────────────────────────── */
 
 .app-drag-region {
   -webkit-app-region: drag;
@@ -48,7 +48,7 @@ html[data-platform='darwin'] [data-window-edge='left'] {
      behaviour shifted the whole column by the scrollbar width each time. */
   scrollbar-gutter: stable;
   scrollbar-width: thin;
-  scrollbar-color: var(--color-scrollbar-thumb) transparent;
+  scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -62,13 +62,13 @@ html[data-platform='darwin'] [data-window-edge='left'] {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--color-scrollbar-thumb);
+  background: var(--app-scrollbar-thumb);
   border-radius: 3px;
   transition: background var(--duration-slow) ease;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: var(--color-scrollbar-thumb-hover);
+  background: var(--app-scrollbar-thumb-hover);
 }
 
 .custom-scrollbar::-webkit-scrollbar-corner {
@@ -84,30 +84,4 @@ html[data-platform='darwin'] [data-window-edge='left'] {
   width: 0;
   height: 0;
   display: none;
-}
-
-/* ColorPicker (react-colorful) overrides */
-
-.custom-color-picker .react-colorful {
-  width: var(--color-picker-width, 200px);
-  height: var(--color-picker-height, 180px);
-  border-radius: var(--radius-xl);
-}
-
-.custom-color-picker .react-colorful__saturation {
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  border-bottom: 2px solid oklch(0 0 0 / 0.3);
-}
-
-.custom-color-picker .react-colorful__hue {
-  height: var(--color-picker-hue-height, 12px);
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  margin-top: 10px;
-}
-
-.custom-color-picker .react-colorful__pointer {
-  width: var(--color-picker-pointer-size, 16px);
-  height: var(--color-picker-pointer-size, 16px);
-  border: 2px solid oklch(1 0 0);
-  box-shadow: 0 4px 12px oklch(0 0 0 / 0.5);
 }

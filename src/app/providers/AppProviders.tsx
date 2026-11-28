@@ -1,7 +1,6 @@
 import AppEffects from '@app/effects/AppEffects'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
-import { MotionConfig } from 'motion/react'
 import type { ReactNode } from 'react'
 
 import { AiProvider } from './ai-context'
@@ -16,13 +15,10 @@ function AppProviders({ children }: { children: ReactNode }) {
         <AppEffects />
         <AiProvider>
           <AppToolProvider>
-            {/* The stylesheet already collapses CSS keyframes and transitions
-                for reduced motion. Motion's JS animations are separate, so the
-                same preference is applied here once for every motion component:
-                transform/layout animations are dropped, opacity still fades. */}
-            <MotionConfig reducedMotion="user">
-              <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
-            </MotionConfig>
+            {/* Every animation in the app is CSS keyframes/transitions now, so the
+                global `prefers-reduced-motion` rule in `_animations.css` is the
+                single place that collapses them. */}
+            <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
           </AppToolProvider>
         </AiProvider>
       </UpdateProvider>

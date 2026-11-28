@@ -13,9 +13,9 @@
  *     here rather than showing up as a janky page in a 400-page textbook.
  *  3. **Reduced motion and a host without WAAPI both decline to animate**, and declining
  *     is not throwing.
- *  4. **The timing is the project's timing.** 140 ms, the project's
- *     `--duration-normal`, and the shared glass easing — asserted where it is
- *     actually used, at the `playNativePdfPageTransition` call site below, rather
+ *  4. **The timing is the project's timing.** 150 ms, the project's
+ *     `--duration-normal`, and the shared `--ease-standard` easing — asserted where it
+ *     is actually used, at the `playNativePdfPageTransition` call site below, rather
  *     than as a constant compared against itself.
  *
  * ## What jsdom cannot tell us
@@ -176,8 +176,8 @@ describe('playing a page turn', () => {
     // `fill: 'none'` is load-bearing: the last keyframe is the resting style, so nothing
     // may be left behind on the element after the animation ends.
     expect(animateCalls[0].options).toEqual({
-      duration: 140,
-      easing: 'cubic-bezier(0.2, 0.9, 0.22, 1)',
+      duration: 150,
+      easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       fill: 'none'
     })
   })

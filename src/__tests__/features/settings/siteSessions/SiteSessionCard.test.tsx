@@ -34,7 +34,7 @@ const t = (key: string, params?: Record<string, string>) =>
 
 /** The id of the switch a card rendered. */
 const switchIdOf = (container: HTMLElement): string | null | undefined =>
-  container.querySelector('button[role="switch"]')?.getAttribute('id')
+  container.querySelector('[role="switch"]')?.getAttribute('id')
 
 const renderCard = (ui: ReactElement) =>
   rtlRender(<TooltipProvider delayDuration={0}>{ui}</TooltipProvider>)

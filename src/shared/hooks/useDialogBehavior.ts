@@ -11,7 +11,7 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
 
 /**
- * Marks a transient layer that consumes Escape itself (Radix select content,
+ * Marks a transient layer that consumes Escape itself (HeroUI Select content,
  * the shared menu surface, inline selectors). It is deliberately opt-in: a
  * plain `role="menu"`/`role="listbox"` without this marker, or one hidden
  * behind another layer, must not swallow the dialog's Escape.
@@ -23,28 +23,35 @@ const FOCUSABLE_SELECTOR =
 const ESCAPE_OWNED_SELECTOR = '[data-escape-owned]'
 
 /**
- * True when the focused element belongs to a visible, non-inert popup layer
- * that has opted into owning Escape. Focus containment is what makes this the
- * *active* layer: a hidden popup cannot hold focus, and a popup behind the
- * topmost dialog does not either.
+ * Returns the focused, visible popup layer that owns Escape itself, if any.
+ *
+ * Popup layers are portaled to `document.body`, so a keydown still reaches the
+ * dialog's window-capture listener first. Without this contract the dialog
+ * would close before the popup ever saw the key. Focus containment is what
+ * makes this the *active* layer: a hidden popup cannot hold focus, and a popup
+ * behind the topmost dialog does not either.
  */
-function focusedEscapeLayerOwnsKey(): boolean {
+function getFocusedEscapeLayer(): HTMLElement | null {
   const active = document.activeElement
-  if (!(active instanceof Element)) return false
+  if (!(active instanceof Element)) return null
 
   const layer = active.closest<HTMLElement>(ESCAPE_OWNED_SELECTOR)
-  if (!layer) return false
-  if (layer.getAttribute('data-state') === 'closed') return false
-  if (layer.closest('[inert], [hidden], [aria-hidden="true"]')) return false
-  if (layer.hidden) return false
+  if (!layer) return null
+  if (layer.getAttribute('data-state') === 'closed') return null
+  if (layer.closest('[inert], [hidden], [aria-hidden="true"]')) return null
+  if (layer.hidden) return null
 
   const style = window.getComputedStyle(layer)
-  if (style.display === 'none' || style.visibility === 'hidden') return false
+  if (style.display === 'none' || style.visibility === 'hidden') return null
 
   // jsdom has no layout, so the zero-rect check only applies when the document
   // actually lays out (same rule as the focusable-element filter below).
   const documentHasLayout = document.documentElement.getClientRects().length > 0
-  return !documentHasLayout || layer.getClientRects().length > 0
+  return !documentHasLayout || layer.getClientRects().length > 0 ? layer : null
+}
+
+function focusedEscapeLayerOwnsKey(): boolean {
+  return getFocusedEscapeLayer() !== null
 }
 
 /**
@@ -146,6 +153,11 @@ export function useDialogBehavior({
       }
       // Focus trap: keep Tab/Shift+Tab cycling inside the dialog panel.
       if (e.key !== 'Tab') return
+      // A portalled popup (HeroUI Select, listbox, menu) renders outside the
+      // dialog panel. While it holds focus, its own focus scope owns Tab;
+      // pulling focus back to the dialog's first control would make the
+      // popup's keyboard navigation unusable.
+      if (getFocusedEscapeLayer()) return
       const dialogEl = dialogRef.current
       if (!dialogEl) return
       const focusable = getFocusableElements(dialogEl)

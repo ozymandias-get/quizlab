@@ -9,6 +9,3 @@ export const FOCUS_DEFER_MS = 50
 
 /** Defer before moving focus into an overlay that is still animating in. */
 export const OVERLAY_FOCUS_TRANSFER_MS = 80
-
-/** Defer before focusing a search input revealed by a toggle. */
-export const SEARCH_INPUT_FOCUS_MS = 100

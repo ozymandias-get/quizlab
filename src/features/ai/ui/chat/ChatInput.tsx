@@ -113,13 +113,13 @@ const ChatInput = memo(function ChatInput({
   const attachmentMetadata = useMemo(() => attachments.map(attachmentMeta), [attachments])
 
   return (
-    <div className="shrink-0 bg-gradient-to-t from-zinc-950 via-zinc-950/80 to-transparent px-4 pt-2 pb-4">
+    <div className="from-surface via-surface/80 shrink-0 bg-gradient-to-t to-transparent px-4 pt-2 pb-4">
       <div className="group relative mx-auto w-full max-w-4xl">
         {/* Floating glass composer — the single surface owns the fill and the
             one focus ring, so the textarea and toolbar read as one capsule. */}
-        <div className="motion-normal @container relative w-full overflow-hidden rounded-3xl border border-transparent bg-white/[0.05] transition-[background-color,border-color,box-shadow] focus-within:ring-2 focus-within:ring-[color-mix(in_srgb,var(--selection-color-source,oklch(var(--ring)))_60%,transparent)]">
+        <div className="motion-normal bg-default focus-within:ring-focus @container relative w-full overflow-hidden rounded-3xl border border-transparent transition-[background-color,border-color,box-shadow] focus-within:ring-2">
           {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-2.5 border-b border-white/[0.07] px-4 pt-3 pb-2">
+            <div className="border-border flex flex-wrap gap-2.5 border-b px-4 pt-3 pb-2">
               {attachments.map((data, i) => {
                 const meta = attachmentMetadata[i] ?? attachmentMeta(data)
                 return (
@@ -127,7 +127,7 @@ const ChatInput = memo(function ChatInput({
                   // eslint-disable-next-line react/no-array-index-key -- Static bottom tool buttons, stable order
                   <div key={i} className="group/attach animate-app-enter relative">
                     <div
-                      className="relative h-14 w-14 transform overflow-hidden rounded-lg border border-white/[0.07] shadow-2xs"
+                      className="border-border relative h-14 w-14 transform overflow-hidden rounded-lg border shadow-[var(--surface-shadow)]"
                       title={`${meta.type} · ${formatBytes(meta.bytes)}`}
                     >
                       <img src={data} alt="" className="h-full w-full object-cover" />
@@ -135,7 +135,7 @@ const ChatInput = memo(function ChatInput({
                         <span className="text-ql-10 block truncate leading-tight font-semibold">
                           {formatBytes(meta.bytes)}
                         </span>
-                        <span className="block truncate text-[9px] leading-tight font-medium tracking-wide opacity-90">
+                        <span className="text-ql-10 block truncate leading-tight font-medium tracking-wide opacity-90">
                           {meta.type}
                         </span>
                       </div>
@@ -144,7 +144,7 @@ const ChatInput = memo(function ChatInput({
                       type="button"
                       size="compact"
                       onClick={() => onRemoveAttachment(i)}
-                      className="text-ql-10 text-muted-foreground hover:border-destructive/40 hover:bg-destructive hover:text-destructive-foreground absolute top-1 right-1 rounded-full border border-white/[0.07] bg-zinc-900/70 shadow-2xs"
+                      className="text-ql-10 text-muted hover:border-danger/40 hover:bg-danger hover:text-danger-foreground border-border bg-surface absolute top-1 right-1 rounded-full border shadow-[var(--surface-shadow)]"
                       aria-label={t('api_chat_remove_attachment')}
                     >
                       <X className="h-3 w-3" />
@@ -162,14 +162,14 @@ const ChatInput = memo(function ChatInput({
               onChange={handleInputChange}
               onKeyDown={onKeyDown}
               rows={1}
-              className="text-ql-13 text-foreground placeholder:text-muted-foreground max-h-[240px] min-h-0 resize-none border-none bg-transparent px-3 py-2 leading-relaxed shadow-none focus-visible:ring-0"
+              className="text-ql-13 text-foreground placeholder:text-muted max-h-[240px] min-h-0 resize-none border-none bg-transparent px-3 py-2 leading-relaxed shadow-none focus-visible:ring-0"
               placeholder={t('api_chat_input_placeholder')}
               aria-label={t('api_chat_input_placeholder')}
             />
           </div>
 
           {/* Clean Sub-divider */}
-          <div className="mx-3 h-px bg-white/5" />
+          <div className="bg-default mx-3 h-px" />
 
           {/* Bottom action row: a single fixed-height toolbar. It never wraps
               into the textarea, so a long prompt grows upward while the
@@ -228,7 +228,7 @@ const ChatInput = memo(function ChatInput({
                 </Badge>
               )}
 
-              <span className="text-ql-10 text-muted-foreground/85 hidden items-center gap-1 @min-[520px]:flex">
+              <span className="text-ql-10 text-muted/85 hidden items-center gap-1 @min-[520px]:flex">
                 <Kbd size="xs">Enter</Kbd>
                 <span>{t('api_chat_send_hint')}</span>
                 <span aria-hidden>·</span>
@@ -243,7 +243,7 @@ const ChatInput = memo(function ChatInput({
                     variant="outline"
                     size="compact"
                     onClick={onClearChat}
-                    className="hover:bg-destructive/10 hover:border-destructive/30 hover:text-destructive"
+                    className="hover:bg-danger/10 hover:border-danger/30 hover:text-danger"
                     aria-label={t('api_chat_clear')}
                   >
                     <Trash2 />
@@ -273,8 +273,8 @@ const ChatInput = memo(function ChatInput({
                     disabled={!canSend}
                     className={
                       canSend
-                        ? 'bg-zinc-100 text-zinc-950 shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:bg-white hover:text-zinc-950 disabled:opacity-100'
-                        : 'border-0 bg-zinc-800 text-zinc-500 opacity-100 hover:bg-zinc-800'
+                        ? 'bg-foreground text-background hover:text-background hover:bg-foreground/90 disabled:opacity-100'
+                        : 'bg-surface-tertiary text-muted hover:bg-surface-tertiary border-0 opacity-100'
                     }
                     aria-label={t('api_chat_send')}
                   >

@@ -1,8 +1,6 @@
-import { useAppAnimations } from '@app/hooks/useAppAnimations'
 import MainWorkspace from '@app/ui/MainWorkspace'
 
-import { render, screen, waitFor } from '@testing-library/react'
-import { AnimatePresence } from 'motion/react'
+import { render, screen } from '@testing-library/react'
 import { createRef, type RefObject } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -36,10 +34,6 @@ function workspaceProps(
     leftPanelWidth: 50,
     leftPanelRef,
     resizerRef,
-    containerVariants: {},
-    leftPanelVariants: {},
-    rightPanelVariants: {},
-    resizerVariants: {},
     handlePointerDown: vi.fn(),
     handlePointerMove: vi.fn(),
     handlePointerUp: vi.fn(),
@@ -67,28 +61,6 @@ function renderWorkspace(props?: Partial<React.ComponentProps<typeof MainWorkspa
   return render(<MainWorkspace {...workspaceProps(props)} />)
 }
 
-/** The shell's focus handoff: the workspace is the exiting child of an `AnimatePresence`. */
-function WorkspaceHandoff({ isWorkspaceVisible }: { isWorkspaceVisible: boolean }) {
-  const animations = useAppAnimations()
-
-  return (
-    <AnimatePresence initial={false}>
-      {isWorkspaceVisible && (
-        <div key="workspace">
-          <MainWorkspace
-            {...workspaceProps({
-              containerVariants: animations.containerVariants,
-              leftPanelVariants: animations.leftPanelVariants,
-              rightPanelVariants: animations.rightPanelVariants,
-              resizerVariants: animations.resizerVariants
-            })}
-          />
-        </div>
-      )}
-    </AnimatePresence>
-  )
-}
-
 describe('MainWorkspace', () => {
   it('lays panels out left-to-right by default, reversed when swapped', () => {
     const normal = renderWorkspace()
@@ -108,18 +80,18 @@ describe('MainWorkspace', () => {
     expect(screen.queryByTestId('ai-content')).not.toBeInTheDocument()
   })
 
-  it('exits on focus handoff and unmounts instead of being stranded under the overlay', async () => {
+  it('unmounts immediately on focus handoff instead of being stranded under the overlay', () => {
+    function WorkspaceHandoff({ isWorkspaceVisible }: { isWorkspaceVisible: boolean }) {
+      return isWorkspaceVisible ? <MainWorkspace {...workspaceProps()} /> : null
+    }
+
     const { rerender } = render(<WorkspaceHandoff isWorkspaceVisible />)
+    expect(screen.getByTestId('left-panel')).toBeInTheDocument()
 
     rerender(<WorkspaceHandoff isWorkspaceVisible={false} />)
 
-    // The panels are kept for the exit animation ...
-    expect(screen.getByTestId('left-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('ai-content')).toBeInTheDocument()
-
-    // ... and then released, so focus mode never runs with two live surfaces.
-    await waitFor(() => {
-      expect(screen.queryByTestId('left-panel')).not.toBeInTheDocument()
-    })
+    // Focus mode never runs with two live surfaces.
+    expect(screen.queryByTestId('left-panel')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('ai-content')).not.toBeInTheDocument()
   })
 })

@@ -1,45 +1,92 @@
 import { cn } from '@shared/lib/uiUtils'
 
-import * as SwitchPrimitive from '@radix-ui/react-switch'
+import { Switch as HeroSwitch } from '@heroui/react'
 import * as React from 'react'
 
-function Switch({
-  className,
-  size = 'default',
-  ...props
-}: React.ComponentProps<typeof SwitchPrimitive.Root> & {
+type HeroSwitchProps = React.ComponentProps<typeof HeroSwitch>
+
+interface SwitchProps extends Omit<
+  HeroSwitchProps,
+  'size' | 'isSelected' | 'defaultSelected' | 'onChange'
+> {
+  checked?: boolean
+  defaultChecked?: boolean
+  onCheckedChange?: (checked: boolean) => void
   size?: 'sm' | 'default'
-}) {
+  disabled?: boolean
+}
+
+/**
+ * Boolean toggle. HeroUI's switch provides the accessible checkbox semantics,
+ * the thumb transition and the keyboard behaviour; this wrapper maps the app's
+ * Radix-era prop names (`checked` / `onCheckedChange` / `disabled`).
+ *
+ * `id` and the checked state are mirrored onto the real hidden input so a
+ * `<label htmlFor>` still points at the switch after the migration.
+ */
+const Switch = React.forwardRef<HTMLDivElement, SwitchProps>(function Switch(
+  {
+    className,
+    checked,
+    defaultChecked,
+    onCheckedChange,
+    size = 'default',
+    disabled,
+    isDisabled,
+    id,
+    ...props
+  },
+  forwardedRef
+) {
+  const rootRef = React.useRef<HTMLDivElement | null>(null)
+
+  const setRefs = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      rootRef.current = node
+      if (typeof forwardedRef === 'function') forwardedRef(node)
+      else if (forwardedRef) forwardedRef.current = node
+    },
+    [forwardedRef]
+  )
+
+  const isChecked = checked ?? defaultChecked ?? false
+  const isInteractionDisabled = isDisabled ?? disabled ?? false
+
+  const handleChange = React.useCallback(
+    (next: boolean) => {
+      if (isInteractionDisabled) return
+      onCheckedChange?.(next)
+    },
+    [isInteractionDisabled, onCheckedChange]
+  )
+
+  React.useEffect(() => {
+    const input = rootRef.current?.querySelector<HTMLInputElement>('input[role="switch"], input')
+    if (!input) return
+    if (id) input.id = id
+    input.setAttribute('aria-checked', String(isChecked))
+    input.setAttribute('data-state', isChecked ? 'checked' : 'unchecked')
+  }, [id, isChecked])
+
   return (
-    <SwitchPrimitive.Root
-      data-slot="switch"
-      data-size={size}
-      className={cn(
-        'peer group/switch aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-primary data-[state=checked]:bg-primary focus-visible:ring-ring/70 relative inline-flex shrink-0 items-center rounded-full border-2 transition-[background-color,border-color,box-shadow] outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-2 aria-invalid:ring-2 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-[size=default]:h-5 data-[size=default]:w-8 data-[size=sm]:h-4 data-[size=sm]:w-6 data-[state=unchecked]:border-transparent data-[state=unchecked]:bg-white/10',
-        className
-      )}
+    <HeroSwitch
+      ref={setRefs}
+      data-state={isChecked ? 'checked' : 'unchecked'}
+      isSelected={checked}
+      defaultSelected={defaultChecked}
+      onChange={handleChange}
+      isDisabled={isInteractionDisabled}
+      size={size === 'sm' ? 'sm' : 'md'}
+      className={cn('shrink-0', className)}
       {...props}
     >
-      {/* Non-colour state cue: "I" reads on the filled track, "O" on the
-          empty one. The thumb paints above both glyphs. */}
-      <span
-        aria-hidden
-        className="text-primary-foreground/80 pointer-events-none absolute top-1/2 left-1 -translate-y-1/2 text-[7px] leading-none font-bold opacity-0 transition-opacity group-data-[state=checked]/switch:opacity-100"
-      >
-        I
-      </span>
-      <span
-        aria-hidden
-        className="text-muted-foreground pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 text-[7px] leading-none font-bold opacity-0 transition-opacity group-data-[state=unchecked]/switch:opacity-100"
-      >
-        O
-      </span>
-      <SwitchPrimitive.Thumb
-        data-slot="switch-thumb"
-        className="bg-foreground data-[state=checked]:bg-primary-foreground pointer-events-none block rounded-full shadow-sm ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 data-[state=checked]:translate-x-[calc(100%-4px)] data-[state=unchecked]:translate-x-0"
-      />
-    </SwitchPrimitive.Root>
+      <HeroSwitch.Content>
+        <HeroSwitch.Control>
+          <HeroSwitch.Thumb />
+        </HeroSwitch.Control>
+      </HeroSwitch.Content>
+    </HeroSwitch>
   )
-}
+})
 
 export { Switch }

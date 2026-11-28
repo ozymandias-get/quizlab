@@ -199,6 +199,7 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
 
     getAppSettings: stubReturn(null),
     saveAppSetting: stubReturn(true),
+    setWindowTheme: stubReturn(false),
 
     // Chrome session sharing needs the extension bridge, which the browser dev
     // server has no equivalent for: the list is empty and every action fails.

@@ -1,15 +1,9 @@
 import type { QuickPresetKey } from '@features/ai'
 import { usePrompts, useQuickAiPresets } from '@features/ai'
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@app/components/ui/select'
 import { cn } from '@shared/lib/uiUtils'
 
+import { ListBox, Select } from '@heroui/react'
 import { Check, FileText, Zap } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -22,7 +16,7 @@ interface DraftPromptSectionProps {
   disabled?: boolean
 }
 
-/** Radix `Select` boş string değerini "seçim yok" sayar; ayrı bir sentinel kullanılır. */
+/** Listbox option keys must be non-empty, so "no selection" gets its own sentinel. */
 const NONE_VALUE = '__none__'
 
 /**
@@ -39,7 +33,7 @@ const NONE_VALUE = '__none__'
  * rozetindeki chevron görünmüyordu). Esneme, metni `line-clamp-1` ile kısaltır.
  */
 const TRIGGER_CLASS =
-  'h-7 min-w-0 max-w-full shrink gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.04] px-2.5 text-ql-11 font-medium shadow-none transition-colors hover:border-white/20 hover:bg-white/[0.08]'
+  'h-7 min-h-7 min-w-0 max-w-full shrink items-center gap-1.5 rounded-full border border-border bg-surface-secondary py-0 ps-2.5 pe-7 text-ql-11 font-medium shadow-none transition-colors hover:border-border-secondary hover:bg-surface-tertiary'
 
 /**
  * Kayıtlı prompt için kısa, güvenli bir görüntüleme etiketi.
@@ -105,131 +99,149 @@ function DraftPromptSection({
   return (
     <div className="flex min-w-0 shrink items-center gap-1.5">
       <Select
-        value={quickActionKey ?? NONE_VALUE}
-        disabled={disabled}
-        onValueChange={(value) =>
-          onQuickActionChange(value === NONE_VALUE ? null : (value as QuickPresetKey))
+        selectedKey={quickActionKey ?? NONE_VALUE}
+        isDisabled={disabled}
+        onSelectionChange={(key) =>
+          onQuickActionChange(key === NONE_VALUE ? null : (key as QuickPresetKey))
         }
+        aria-label={t('ai_draft_quick_action_label')}
       >
-        <SelectTrigger
+        <Select.Trigger
           id="ai-draft-quick-action"
-          aria-label={t('ai_draft_quick_action_label')}
-          size="sm"
           style={
             quickActionKey
               ? {
                   borderColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 40%, transparent)',
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 40%, transparent)',
                   backgroundColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 10%, transparent)'
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 10%, transparent)'
                 }
               : undefined
           }
           className={cn(
             TRIGGER_CLASS,
             'max-w-[10.5rem]',
-            quickActionKey ? 'text-foreground font-semibold' : 'text-muted-foreground'
+            quickActionKey ? 'text-foreground font-semibold' : 'text-muted'
           )}
         >
           {selectedPreset ? (
             <selectedPreset.icon
-              style={{ color: 'var(--selection-color-source, oklch(var(--primary)))' }}
-              className="text-primary size-3.5 shrink-0"
+              style={{ color: 'var(--selection-color-source, var(--accent))' }}
+              className="text-accent size-3.5 shrink-0"
               aria-hidden
             />
           ) : (
             <Zap className="size-3.5 shrink-0" aria-hidden />
           )}
-          <SelectValue placeholder={t('ai_draft_quick_action_placeholder')} />
-        </SelectTrigger>
-        <SelectContent
-          position="popper"
-          align="start"
-          sideOffset={4}
-          // Radix bu yüzeyi <body> altına portal eder. `data-draft-portal`
-          // dock'a ait olduğunu işaretler: dock'un tıklama-dışı kapatma
-          // denetimi bu yüzeyi "dışarı" saymaz, listeden komut seçerken dock
-          // kendi altından kapanmaz.
+          <Select.Value>
+            {selectedPreset ? selectedPreset.label : t('ai_draft_quick_action_placeholder')}
+          </Select.Value>
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover
+          data-escape-owned=""
+          placement="bottom start"
+          offset={4}
+          // HeroUI portals the list. `data-draft-portal` tells the dock's
+          // outside-click guard that this surface belongs to the composer.
           data-draft-portal="quick-action"
           className="max-w-[min(18rem,90vw)] min-w-[11rem]"
         >
-          <SelectItem value={NONE_VALUE} className="text-ql-12 text-muted-foreground">
-            {t('ai_draft_quick_action_none')}
-          </SelectItem>
-          {presets.map((preset) => (
-            <SelectItem key={preset.key} value={preset.key} className="text-ql-12">
-              <span className="flex items-center gap-1.5">
-                <preset.icon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{preset.label}</span>
-                {preset.isCustomized && (
-                  <Check className="text-primary size-3 shrink-0" aria-hidden />
-                )}
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
+          <ListBox>
+            <ListBox.Item id={NONE_VALUE} textValue={t('ai_draft_quick_action_none')}>
+              <span className="text-ql-12 text-muted">{t('ai_draft_quick_action_none')}</span>
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+            {presets.map((preset) => (
+              <ListBox.Item
+                key={preset.key}
+                id={preset.key}
+                textValue={preset.label}
+                className="text-ql-12"
+              >
+                <span className="flex items-center gap-1.5">
+                  <preset.icon className="text-muted size-3.5 shrink-0" aria-hidden />
+                  <span className="truncate">{preset.label}</span>
+                  {preset.isCustomized && (
+                    <Check className="text-accent size-3 shrink-0" aria-hidden />
+                  )}
+                </span>
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            ))}
+          </ListBox>
+        </Select.Popover>
       </Select>
 
       <Select
-        value={selectedPromptId ?? NONE_VALUE}
-        disabled={disabled}
-        onValueChange={handlePromptChange}
+        selectedKey={selectedPromptId ?? NONE_VALUE}
+        isDisabled={disabled}
+        onSelectionChange={(key) => handlePromptChange(String(key))}
+        aria-label={t('ai_draft_prompt_label')}
       >
-        <SelectTrigger
+        <Select.Trigger
           id="ai-draft-prompt"
-          aria-label={t('ai_draft_prompt_label')}
-          size="sm"
           style={
             selectedPromptId
               ? {
                   borderColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 40%, transparent)',
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 40%, transparent)',
                   backgroundColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 10%, transparent)'
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 10%, transparent)'
                 }
               : undefined
           }
           className={cn(
             TRIGGER_CLASS,
             'max-w-[16rem]',
-            selectedPromptId ? 'text-foreground font-semibold' : 'text-muted-foreground'
+            selectedPromptId ? 'text-foreground font-semibold' : 'text-muted'
           )}
         >
           <FileText
             style={
               selectedPromptId
-                ? { color: 'var(--selection-color-source, oklch(var(--primary)))' }
+                ? { color: 'var(--selection-color-source, var(--accent))' }
                 : undefined
             }
-            className="text-muted-foreground size-3.5 shrink-0"
+            className="text-muted size-3.5 shrink-0"
             aria-hidden
           />
           {/* Tetikleyici yalnızca kısa etiketi taşır; tam prompt menüde okunur. */}
           <span className="text-ql-11 min-w-0 truncate">{promptLabel}</span>
-        </SelectTrigger>
-        <SelectContent
-          position="popper"
-          align="start"
-          sideOffset={4}
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover
+          data-escape-owned=""
+          placement="bottom start"
+          offset={4}
           data-draft-portal="prompt"
           className="max-h-[min(18rem,60vh)] w-[21rem] max-w-[min(24rem,92vw)]"
         >
-          <SelectItem value={NONE_VALUE} className="text-ql-12 text-muted-foreground">
-            {t('ai_draft_no_prompt')}
-          </SelectItem>
-          {allPrompts.map((prompt) => (
-            <SelectItem key={prompt.id} value={prompt.id} className="text-ql-12">
-              {/* Menüde kısa etiket + tam metin; dar dropdown'da iki satırlık
-                  kırpılmış prompt gösterilmez. */}
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="truncate font-medium">{toPromptLabel(prompt.text)}</span>
-                <span className="text-ql-10 text-muted-foreground line-clamp-2 break-words whitespace-normal">
-                  {prompt.text}
+          <ListBox>
+            <ListBox.Item id={NONE_VALUE} textValue={t('ai_draft_no_prompt')}>
+              <span className="text-ql-12 text-muted">{t('ai_draft_no_prompt')}</span>
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+            {allPrompts.map((prompt) => (
+              <ListBox.Item
+                key={prompt.id}
+                id={prompt.id}
+                textValue={toPromptLabel(prompt.text)}
+                className="text-ql-12"
+              >
+                {/* Menüde kısa etiket + tam metin; dar dropdown'da iki satırlık
+                    kırpılmış prompt gösterilmez. */}
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate font-medium">{toPromptLabel(prompt.text)}</span>
+                  <span className="text-ql-10 text-muted line-clamp-2 break-words whitespace-normal">
+                    {prompt.text}
+                  </span>
                 </span>
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            ))}
+          </ListBox>
+        </Select.Popover>
       </Select>
     </div>
   )

@@ -160,9 +160,9 @@ const NotificationsTab = memo(() => {
         </div>
 
         {/* One grouped preview surface instead of four loose debug buttons. */}
-        <div className="mt-3 rounded-xl border border-white/[0.07] bg-zinc-950/40 p-3.5">
+        <div className="border-border bg-surface mt-3 rounded-xl border p-3.5">
           <div className="mb-2.5 flex items-center gap-2">
-            <span className="text-ql-10 text-muted-foreground tracking-ql-label font-semibold uppercase">
+            <span className="text-ql-10 text-muted tracking-ql-label font-semibold uppercase">
               {t('notification_preview_title')}
             </span>
             <span aria-hidden className="bg-border h-px flex-1" />
@@ -183,7 +183,7 @@ const NotificationsTab = memo(() => {
                     config.type === 'success'
                       ? 'bg-emerald-500'
                       : config.type === 'error'
-                        ? 'bg-destructive'
+                        ? 'bg-danger'
                         : config.type === 'warning'
                           ? 'bg-amber-500'
                           : 'bg-sky-500'

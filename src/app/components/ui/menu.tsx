@@ -24,10 +24,7 @@ const MenuSurface = React.forwardRef<HTMLDivElement, MenuSurfaceProps>(function 
       data-slot="menu-surface"
       data-escape-owned=""
       className={cn(
-        // Near-opaque surface: a 95% fill underneath `backdrop-blur-xl` made the
-        // blur invisible while still paying for a composited layer. Crisp fill,
-        // design-system elevation instead of `shadow-2xl`.
-        'z-dropdown shadow-ambient-lg rounded-xl border border-white/12 bg-zinc-950 p-1 text-zinc-100',
+        'z-dropdown animate-surface-in border-border bg-overlay text-overlay-foreground rounded-xl border p-1 shadow-[var(--overlay-shadow)]',
         className
       )}
       {...props}
@@ -48,18 +45,20 @@ function MenuItem({ className, danger, icon, shortcut, children, ...props }: Men
       type="button"
       data-slot="menu-item"
       className={cn(
-        'text-ql-12 focus-visible:ring-ring/70 flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium text-zinc-200 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50',
-        danger && 'text-red-400 hover:bg-red-500/10',
+        'text-ql-12 flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium transition-colors',
+        'hover:bg-default focus-visible:ring-focus focus-visible:ring-2 focus-visible:outline-none',
+        'disabled:cursor-not-allowed disabled:opacity-50',
+        danger ? 'text-danger hover:bg-danger-soft' : 'text-foreground',
         className
       )}
       {...props}
     >
       {icon && (
-        <span className="shrink-0 [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0">{icon}</span>
+        <span className="text-muted shrink-0 [&>svg]:size-3.5 [&>svg]:shrink-0">{icon}</span>
       )}
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {shortcut && (
-        <kbd className="text-ql-10 shrink-0 rounded border border-white/[0.07] bg-white/[0.06] px-1.5 py-0.5 font-mono text-zinc-400">
+        <kbd className="text-ql-10 border-border bg-default text-muted shrink-0 rounded border px-1.5 py-0.5 font-mono">
           {shortcut}
         </kbd>
       )}
@@ -68,9 +67,7 @@ function MenuItem({ className, danger, icon, shortcut, children, ...props }: Men
 }
 
 function MenuSeparator({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div role="separator" className={cn('mx-1.5 my-1 h-px bg-white/10', className)} {...props} />
-  )
+  return <div role="separator" className={cn('bg-border mx-1.5 my-1 h-px', className)} {...props} />
 }
 
 export { MenuItem, MenuSeparator, MenuSurface }

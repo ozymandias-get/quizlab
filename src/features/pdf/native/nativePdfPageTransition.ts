@@ -10,7 +10,7 @@
  *
  * ## Deliberately small
  *
- * Eight pixels, 5 % of opacity and 140 ms. The bar was "the page change feels more
+ * Eight pixels, 5 % of opacity and 150 ms. The bar was "the page change feels more
  * considered", not "the page change is an event", because this is a working PDF reader: a
  * reader who is on page 400 of a textbook is turning pages faster than any transition can
  * be appreciated, and anything slower taxes the render that is happening at the same time.
@@ -26,7 +26,7 @@
  *
  * Those are the two properties a compositor can animate without asking layout for a new
  * box, so a turn costs no reflow. `top`, `left`, `width`, `height`, `margin`, `padding`,
- * `filter` and `box-shadow` would each turn a 140 ms decoration into a layout or paint
+ * `filter` and `box-shadow` would each turn a 150 ms decoration into a layout or paint
  * pass over the largest element in the window.
  *
  * No `will-change` is declared. Chromium promotes an element for the lifetime of an
@@ -47,12 +47,11 @@
  * `Element.animate()` is the platform's own "present this element now": it attaches a new
  * animation to the *existing* node, replays deterministically on every call, and the
  * browser keeps it off the main thread. The cost is that WAAPI timing options are not
- * CSS property values, so `var(--ease-glass)` cannot be substituted into them — the two
- * constants below are therefore hand-mirrored from the tokens in
- * `src/shared/styles/index.css`, and the duration uses `DURATION` from
- * `@shared/lib/motion`, which is the sanctioned JS mirror of the `--duration-*` scale.
+ * CSS property values, so `var(--ease-standard)` cannot be substituted into them — the
+ * duration and easing below therefore come from `@shared/lib/motion`, the sanctioned JS
+ * mirror of the `--duration-*` / `--ease-*` tokens in `src/shared/styles/index.css`.
  */
-import { DURATION } from '@shared/lib/motion'
+import { DURATION, EASING } from '@shared/lib/motion'
 
 /**
  * Which way the reader turned.
@@ -99,20 +98,20 @@ export const NATIVE_PAGE_TRANSITION_OFFSET_PX = 8
 export const NATIVE_PAGE_TRANSITION_START_OPACITY = 0.95
 
 /**
- * `--duration-normal`, the same 140 ms the dialogs, menus and search bar use.
+ * `--duration-normal`, the 150 ms the dialogs, menus and search bar use.
  *
- * Rounded because `DURATION.normal * 1000` is not exactly 140 in binary floating point,
- * and a duration that reads as `140.00000000000003` in a test is a smell.
+ * Rounded because `DURATION.normal * 1000` is not exactly 150 in binary floating point,
+ * and a duration that reads as `150.00000000000003` in a test is a smell.
  */
 const NATIVE_PAGE_TRANSITION_DURATION_MS = Math.round(DURATION.normal * 1000)
 
 /**
- * `--ease-glass`, the project's single easing token, in the form WAAPI accepts.
+ * `--ease-standard`, the project's single easing token, in the form WAAPI accepts.
  *
  * Front-loaded: the page is most of the way home in the first third of the ramp, which is
- * what makes 140 ms read as "settling" instead of "slow".
+ * what makes 150 ms read as "settling" instead of "slow".
  */
-const NATIVE_PAGE_TRANSITION_EASING = 'cubic-bezier(0.2, 0.9, 0.22, 1)'
+const NATIVE_PAGE_TRANSITION_EASING = EASING.standard
 
 /**
  * The direction a turn went, or `null` when the page did not actually change.

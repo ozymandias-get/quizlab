@@ -1,14 +1,13 @@
 import { cn } from '@shared/lib/uiUtils'
 
-import { motion } from 'motion/react'
 import * as React from 'react'
 
 const TAB_PILL_BASE =
-  'focus-visible:ring-ring/70 motion-normal relative flex h-8 max-w-[240px] min-w-0 items-center gap-2 rounded-lg border px-3 transition-[color,background-color,border-color,box-shadow,transform] outline-none select-none focus-visible:ring-2 active:scale-[0.98]'
+  'group/tab focus-visible:ring-focus motion-normal relative flex h-8 max-w-[220px] min-w-0 items-center gap-2 rounded-lg border px-2.5 transition-[color,background-color,border-color] outline-none select-none focus-visible:ring-2'
 
-const TAB_PILL_ACTIVE = 'border-white/[0.07] bg-zinc-950/80 text-foreground shadow-2xs'
+const TAB_PILL_ACTIVE = 'border-border bg-surface text-foreground'
 const TAB_PILL_INACTIVE =
-  'text-muted-foreground border-transparent bg-zinc-900/45 hover:border-white/[0.07] hover:bg-zinc-900/50 hover:text-foreground'
+  'text-muted border-transparent bg-transparent hover:bg-default hover:text-foreground'
 
 interface TabPillProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onDrag'> {
   isActive?: boolean
@@ -20,18 +19,12 @@ export const TabPill = React.forwardRef<HTMLButtonElement, TabPillProps>(functio
   { className, isActive, withControls, children, ...props },
   ref
 ) {
-  // motion drag props conflict with native onDrag — cast through any to keep HTML button attrs
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const motionProps: any = {
-    whileTap: { scale: 0.99 }
-  }
   return (
-    <motion.button
+    <button
       ref={ref}
       type="button"
       role="tab"
       aria-selected={isActive}
-      {...motionProps}
       className={cn(
         TAB_PILL_BASE,
         isActive ? TAB_PILL_ACTIVE : TAB_PILL_INACTIVE,
@@ -41,13 +34,14 @@ export const TabPill = React.forwardRef<HTMLButtonElement, TabPillProps>(functio
       {...props}
     >
       {isActive && (
-        <div
-          className="pointer-events-none absolute -bottom-px left-1/2 h-0.5 w-1/2 -translate-x-1/2 rounded-full"
-          style={{ backgroundColor: 'var(--selection-color-source, oklch(var(--ring)))' }}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full"
+          style={{ backgroundColor: 'var(--selection-color-source, var(--accent))' }}
         />
       )}
       {children}
-    </motion.button>
+    </button>
   )
 })
 
@@ -61,7 +55,7 @@ export function TabPillIcon({
   return (
     <span
       className={cn(
-        'text-muted-foreground group-hover:text-foreground flex shrink-0 items-center transition-colors [&>svg]:h-3.5 [&>svg]:w-3.5',
+        'text-muted group-hover/tab:text-foreground flex shrink-0 items-center transition-colors [&>svg]:h-3.5 [&>svg]:w-3.5',
         className
       )}
     >
@@ -79,7 +73,7 @@ export const TabPillLabel = React.forwardRef<
       ref={ref}
       className={cn(
         'text-ql-12 min-w-0 truncate font-medium',
-        isActive ? 'text-foreground' : 'text-muted-foreground',
+        isActive ? 'text-foreground' : 'text-muted',
         className
       )}
       {...props}
@@ -108,9 +102,10 @@ export function TabPillContainer({
       {...props}
     >
       {isActive && (
-        <div
-          className="pointer-events-none absolute -bottom-px left-1/2 h-0.5 w-1/2 -translate-x-1/2 rounded-full"
-          style={{ backgroundColor: 'var(--selection-color-source, oklch(var(--ring)))' }}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full"
+          style={{ backgroundColor: 'var(--selection-color-source, var(--accent))' }}
         />
       )}
       {children}

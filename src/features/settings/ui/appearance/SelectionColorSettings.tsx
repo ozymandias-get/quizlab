@@ -29,13 +29,13 @@ const SelectionColorSettings = memo(
           color={selectionColor}
           onChange={setSelectionColor}
         />
-        <div className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-zinc-950/40 p-4">
+        <div className="border-border bg-surface flex items-center gap-3 rounded-xl border p-4">
           <div
             aria-hidden
-            className="h-6 w-10 shrink-0 rounded-lg border border-white/15 shadow-xs"
+            className="border-border h-6 w-10 shrink-0 rounded-lg border shadow-[var(--surface-shadow)]"
             style={previewStyle}
           />
-          <span className="text-ql-12 text-muted-foreground truncate">
+          <span className="text-ql-12 text-muted truncate">
             {t('selection_color_preview_hint')}
           </span>
         </div>

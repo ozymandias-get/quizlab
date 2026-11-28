@@ -24,11 +24,9 @@ export function usePdfTabStripDerived(tabs: PdfTab[], activeTabId: string) {
 
   const getTabIcon = useCallback((tab: PdfTab) => {
     if (tab.kind === 'drive') {
-      return (
-        getAiIcon('gdrive') || <FileText className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
-      )
+      return getAiIcon('gdrive') || <FileText className="text-muted h-3.5 w-3.5 shrink-0" />
     }
-    return <FileText className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+    return <FileText className="text-muted h-3.5 w-3.5 shrink-0" />
   }, [])
 
   const pdfHomeTabId = useMemo(() => {

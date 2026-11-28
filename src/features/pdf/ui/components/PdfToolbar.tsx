@@ -4,8 +4,9 @@ import { PDF_ZOOM_MAX_SCALE, PDF_ZOOM_MIN_SCALE } from '@features/pdf/constants/
 
 import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { cn } from '@shared/lib/uiUtils'
-import { IconButton, ToolbarGroup, WithTooltip } from '@shared/ui/components/primitives'
+import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
+import { ToggleButton, Toolbar } from '@heroui/react'
 import {
   Hand,
   MoreHorizontal,
@@ -16,7 +17,6 @@ import {
   ZoomIn as ZoomInIcon,
   ZoomOut as ZoomOutIcon
 } from 'lucide-react'
-import { motion } from 'motion/react'
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
@@ -33,10 +33,9 @@ import PdfPageNav from './PdfPageNav'
 import PdfSearchBar from './PdfSearchBar'
 import PdfZoomControls, { type CurrentScaleComponent, type ZoomComponent } from './PdfZoomControls'
 
-/* Toggle states for the pan button. */
-const TOGGLE_ACTIVE = 'border-ring/50 bg-accent/30 text-foreground'
+/* Idle treatment for one-shot viewer actions (reload, more tools). */
 const TOGGLE_IDLE =
-  'border border-transparent text-muted-foreground hover:border-ring/30 hover:bg-accent/20 hover:text-foreground'
+  'border border-transparent text-muted hover:border-focus/30 hover:bg-default-hover hover:text-foreground'
 
 type MenuVertical = 'top' | 'bottom'
 type MenuHorizontal = 'left' | 'right'
@@ -180,7 +179,6 @@ function PdfToolbar({
       const spaceToRight = window.innerWidth - triggerRect.left
       const overflowsRight = menuRect.width > 0 && spaceToRight < menuRect.width + MENU_GAP
       const canFlipLeft = triggerRect.right - menuRect.width - MENU_GAP >= 0
-
       setCompactMenuVertical(nextVertical)
       setCompactMenuHorizontal(overflowsRight && canFlipLeft ? 'right' : 'left')
     }
@@ -327,16 +325,15 @@ function PdfToolbar({
   )
 
   return (
-    <motion.div
+    <div
       ref={toolbarRef}
-      initial={{ y: 10, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
+
       // AI dock artık görüntüleme alanının üzerine binen yüzen bir kart; bu
       // satır onun altında kendi bandı olarak kalır. Yüzey yine de kendi daha
-      // açık tonunu (`bg-card/60`) korur: iki yüzey bitişik olduğunda bile tek
+      // açık tonunu (`bg-surface`) korur: iki yüzey bitişik olduğunda bile tek
       // kart gibi okunmamalı, aralarında kalan hava ikisini ayırır. Araç çubuğunun
       // içindeki kontrollerin görünümü değişmemiştir.
-      className="@container relative flex w-full shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-zinc-950/80 px-2 py-2 select-none sm:gap-3 sm:px-4"
+      className="border-border bg-surface @container relative flex w-full shrink-0 items-center justify-between gap-2 border-b px-2 py-2 select-none sm:gap-3 sm:px-4"
     >
       {/* Secondary controls yield first on narrow toolbars; page navigation,
           zoom and search stay reachable. Container queries follow the viewer
@@ -350,36 +347,36 @@ function PdfToolbar({
           isSearchOpen && isNarrowToolbar && 'hidden'
         )}
       >
-        <ToolbarGroup className="@max-[560px]:hidden">
+        <Toolbar
+          aria-label={t('pdf_toolbar_label')}
+          className="border-border bg-surface-secondary flex min-w-0 items-center gap-0.5 rounded-lg border p-0.5 @max-[560px]:hidden"
+        >
           {onToggleThumbnailRail && (
             <WithTooltip label={t('pdf_thumbnails')}>
-              <IconButton
-                type="button"
-                variant={thumbnailRailOpen ? 'secondary' : 'ghost'}
-                size="compact"
-                onClick={onToggleThumbnailRail}
+              <ToggleButton
+                isIconOnly
+                size="sm"
+                variant={thumbnailRailOpen ? 'default' : 'ghost'}
+                isSelected={thumbnailRailOpen}
+                onChange={() => onToggleThumbnailRail()}
                 aria-label={t('pdf_thumbnails')}
-                aria-pressed={thumbnailRailOpen}
-                className={cn(
-                  'motion-normal transition-colors',
-                  thumbnailRailOpen ? TOGGLE_ACTIVE : TOGGLE_IDLE
-                )}
+                className="text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0"
                 data-testid="pdf-thumbnails-toggle"
               >
                 <PanelLeft className="size-3.5" aria-hidden="true" />
-              </IconButton>
+              </ToggleButton>
             </WithTooltip>
           )}
           {onToggleWheelPageTurn && (
             <WithTooltip label={wheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}>
-              <IconButton
-                type="button"
+              <ToggleButton
+                isIconOnly
+                size="sm"
                 variant="ghost"
-                size="compact"
-                onClick={onToggleWheelPageTurn}
+                isSelected={wheelPageTurnEnabled}
+                onChange={() => onToggleWheelPageTurn()}
                 aria-label={wheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}
-                aria-pressed={wheelPageTurnEnabled}
-                className={cn(TOGGLE_IDLE, 'motion-normal transition-colors')}
+                className="text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0"
                 data-testid="pdf-wheel-mode-toggle"
               >
                 {wheelPageTurnEnabled ? (
@@ -387,25 +384,22 @@ function PdfToolbar({
                 ) : (
                   <Rows3 className="size-3.5" aria-hidden="true" />
                 )}
-              </IconButton>
+              </ToggleButton>
             </WithTooltip>
           )}
           <WithTooltip label={t('pdf_pan_mode')}>
-            <IconButton
-              type="button"
-              variant={panMode ? 'secondary' : 'ghost'}
-              size="compact"
-              onClick={onTogglePanMode}
+            <ToggleButton
+              isIconOnly
+              size="sm"
+              variant={panMode ? 'default' : 'ghost'}
+              isSelected={panMode}
+              onChange={() => onTogglePanMode()}
               aria-label={t('pdf_pan_mode')}
-              aria-pressed={panMode}
-              className={cn(
-                'motion-normal transition-colors',
-                panMode ? TOGGLE_ACTIVE : TOGGLE_IDLE
-              )}
+              className="text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0"
               data-testid="pan-mode-button"
             >
               <Hand className="size-3.5" aria-hidden="true" />
-            </IconButton>
+            </ToggleButton>
           </WithTooltip>
           {onReload && (
             <WithTooltip label={t('ctx_reload')}>
@@ -422,7 +416,7 @@ function PdfToolbar({
               </IconButton>
             </WithTooltip>
           )}
-        </ToolbarGroup>
+        </Toolbar>
 
         {/* Narrow viewers keep the secondary tools in a menu instead of
             dropping them: page navigation, zoom and search remain inline. */}
@@ -547,7 +541,7 @@ function PdfToolbar({
                 <CurrentScale>
                   {(scaleProps) => (
                     <>
-                      <div role="separator" className="mx-1.5 my-1 h-px bg-white/10" />
+                      <div role="separator" className="bg-default mx-1.5 my-1 h-px" />
                       {[50, 100, 150].map((preset) => (
                         <MenuItem
                           key={preset}
@@ -584,7 +578,7 @@ function PdfToolbar({
         </div>
       </div>
 
-      <div aria-hidden className="mx-0.5 hidden h-5 w-px shrink-0 bg-white/10 sm:block" />
+      <div aria-hidden className="bg-default mx-0.5 hidden h-5 w-px shrink-0 sm:block" />
 
       <div className="mx-1 flex min-w-0 flex-1 items-center justify-center sm:mx-2">
         <PdfSearchBar
@@ -603,7 +597,7 @@ function PdfToolbar({
         />
       </div>
 
-      <div aria-hidden className="mx-0.5 hidden h-5 w-px shrink-0 bg-white/10 sm:block" />
+      <div aria-hidden className="bg-default mx-0.5 hidden h-5 w-px shrink-0 sm:block" />
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         {!(isSearchOpen && isNarrowToolbar) && (
@@ -626,7 +620,7 @@ function PdfToolbar({
               const label = t('zoom_level', { value: pct }) || `${pct}%`
               return (
                 <span
-                  className="text-ql-10 text-foreground min-w-[36px] rounded-full border border-white/[0.07] bg-zinc-950/80 px-1.5 py-0.5 text-center font-medium tabular-nums select-none"
+                  className="text-ql-10 text-foreground border-border bg-surface min-w-[36px] rounded-full border px-1.5 py-0.5 text-center font-medium tabular-nums select-none"
                   aria-label={label}
                 >
                   {pct}%
@@ -638,7 +632,7 @@ function PdfToolbar({
           <PdfZoomControls ZoomIn={ZoomIn} ZoomOut={ZoomOut} CurrentScale={CurrentScale} />
         )}
       </div>
-    </motion.div>
+    </div>
   )
 }
 

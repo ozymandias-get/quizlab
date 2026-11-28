@@ -2,7 +2,7 @@ import type { AiPlatform, AiSelectorConfig } from '@shared-core/types'
 
 import SelectorsTab from '@features/settings/ui/SelectorsTab'
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The harness is only ever reached lazily from the `vi.mock` factories below, so
@@ -99,7 +99,6 @@ vi.mock(
   '@ui/components/Icons',
   async () => (await import('./selectorsTabHarness')).selectorsTabIconStubs
 )
-vi.mock('motion/react', async () => (await import('./selectorsTabHarness')).selectorsTabMotionStubs)
 vi.mock('react-i18next', async () =>
   (await import('./selectorsTabHarness')).selectorsTabI18nStubs()
 )
@@ -161,10 +160,15 @@ describe('SelectorsTab', () => {
   it('renders advanced selector controls and validates the current tab', async () => {
     render(<SelectorsTab />)
 
-    fireEvent.click(screen.getByRole('button', { name: /chatgpt/i }))
+    const trigger = screen.getByRole('button', { name: /chatgpt/i })
+    fireEvent.click(trigger)
 
-    expect(screen.getByText('selectors_saved_host_label')).toBeInTheDocument()
-    expect(screen.getByText('selectors_saved_host')).toBeInTheDocument()
+    // HeroUI keeps every disclosure panel mounted (hidden) so form state
+    // survives a close. Scope the query to the opened card instead of the
+    // whole page, where the other cards' hidden panels also match.
+    const card = within(trigger.closest('[data-slot="disclosure"]') as HTMLElement)
+    expect(card.getByText('selectors_saved_host_label')).toBeInTheDocument()
+    expect(card.getByText('selectors_saved_host')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'selectors_submit_mode_enter_key' }))
 

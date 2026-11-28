@@ -15,6 +15,7 @@ import { registerAppSettingsHandlers } from '../features/settings/appSettingsHan
 import { registerShellOpenHandlers } from '../features/shell-open/shellOpenHandlers.js'
 import { registerSiteSessionHandlers } from '../features/web-session/siteSessionHandlers.js'
 import { setSiteSessionViewRefresher } from '../features/web-session/siteSessionViews.js'
+import { registerWindowThemeHandlers } from '../features/window/windowThemeHandlers.js'
 
 let handlersRegistered = false
 
@@ -38,6 +39,7 @@ export function registerGeneralHandlers() {
   // and only when the imported cookies changed the identities of its session.
   setSiteSessionViewRefresher(reloadManagedViewsInPartition)
   registerAppSettingsHandlers()
+  registerWindowThemeHandlers()
   registerNativeMessagingHandlers()
   registerAiViewHandlers()
 }

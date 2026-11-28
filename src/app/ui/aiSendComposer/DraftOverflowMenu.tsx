@@ -170,7 +170,7 @@ function DraftOverflowMenu({
         aria-expanded={isOpen}
         aria-label={t('ai_send_more_actions')}
         data-testid="ai-draft-overflow"
-        className="text-muted-foreground hover:text-foreground hover:bg-white/10"
+        className="text-muted hover:text-foreground hover:bg-default"
       >
         <MoreHorizontal className="size-4" aria-hidden />
       </IconButton>
@@ -183,7 +183,7 @@ function DraftOverflowMenu({
           onKeyDown={handleMenuKeyDown}
           // Below the trigger by default. Cards do not clip overflow, but near
           // the bottom edge the menu flips upward so it stays on screen.
-          className={`animate-in fade-in zoom-in-95 motion-fast absolute right-0 w-52 ${
+          className={`motion-fast absolute right-0 w-52 ${
             placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'
           }`}
         >

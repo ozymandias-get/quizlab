@@ -1,10 +1,8 @@
 import { MenuItem, MenuSeparator, MenuSurface } from '@app/components/ui/menu'
 import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
 import { fitMenuElementToViewport } from '@shared/lib/menuPosition'
-import { DURATION } from '@shared/lib/motion'
 
 import type { LucideIcon } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -72,69 +70,58 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   }, [x, y])
 
   return createPortal(
-    <AnimatePresence>
-      <motion.div
-        ref={setMenuRef}
-        initial={{ opacity: 0, scale: 0.95, y: -5 }}
-        animate={isReady ? { opacity: 1, scale: 1, y: 0 } : { opacity: 0, scale: 0.95, y: -5 }}
-        exit={{ opacity: 0, scale: 0.95, y: -5 }}
-        transition={{ duration: DURATION.fast, ease: 'easeOut' }}
-        className="z-dropdown fixed origin-top-left"
-        style={{
-          top: adjustedPosition.y,
-          left: adjustedPosition.x,
-          opacity: isReady ? undefined : 0
-        }}
-      >
-        {/*
-                  Visual styling wrapper separated from motion.div to prevent
-                  framer-motion backdrop-blur animation artifacts.
-                */}
-        <MenuSurface className="min-w-[200px] overflow-hidden">
-          {items.map((item, index) => {
-            if (item.separator) {
+    <div
+      ref={setMenuRef}
+      className={`z-dropdown fixed origin-top-left ${isReady ? '' : 'opacity-0'}`}
+      style={{
+        top: adjustedPosition.y,
+        left: adjustedPosition.x
+      }}
+    >
+      <MenuSurface className="min-w-[200px] overflow-hidden">
+        {items.map((item, index) => {
+          if (item.separator) {
+            // eslint-disable-next-line react/no-array-index-key -- Static menu items, stable order
+            return <MenuSeparator key={index} />
+          }
+
+          const Icon = item.icon
+
+          return (
+            <MenuItem
               // eslint-disable-next-line react/no-array-index-key -- Static menu items, stable order
-              return <MenuSeparator key={index} />
-            }
-
-            const Icon = item.icon
-
-            return (
-              <MenuItem
-                // eslint-disable-next-line react/no-array-index-key -- Static menu items, stable order
-                key={index}
-                danger={item.danger}
-                disabled={item.disabled}
-                shortcut={item.shortcut}
-                icon={
-                  Icon && (
-                    <Icon
-                      strokeWidth={2}
-                      className={`motion-normal transition-colors ${
-                        item.disabled
-                          ? 'text-muted-foreground'
-                          : item.danger
-                            ? 'text-destructive'
-                            : 'text-muted-foreground group-hover:text-foreground'
-                      }`}
-                    />
-                  )
-                }
-                onClick={(e) => {
-                  if (item.disabled) return
-                  e.stopPropagation()
-                  item.onClick()
-                  onClose()
-                }}
-                className="group"
-              >
-                {item.label}
-              </MenuItem>
-            )
-          })}
-        </MenuSurface>
-      </motion.div>
-    </AnimatePresence>,
+              key={index}
+              danger={item.danger}
+              disabled={item.disabled}
+              shortcut={item.shortcut}
+              icon={
+                Icon && (
+                  <Icon
+                    strokeWidth={2}
+                    className={`motion-normal transition-colors ${
+                      item.disabled
+                        ? 'text-muted'
+                        : item.danger
+                          ? 'text-danger'
+                          : 'text-muted group-hover:text-foreground'
+                    }`}
+                  />
+                )
+              }
+              onClick={(e) => {
+                if (item.disabled) return
+                e.stopPropagation()
+                item.onClick()
+                onClose()
+              }}
+              className="group"
+            >
+              {item.label}
+            </MenuItem>
+          )
+        })}
+      </MenuSurface>
+    </div>,
     document.body
   )
 }

@@ -9,6 +9,39 @@ const getAppPath = (...parts: string[]) => {
   return path.join(app.getAppPath(), ...parts)
 }
 
+/**
+ * Native window colours per resolved renderer theme.
+ *
+ * The renderer owns the visual theme, so the main process must follow it.
+ * `nativeTheme.themeSource` is deliberately left at `system`: changing it would
+ * also change `prefers-color-scheme` inside the external AI sites, overriding
+ * the theme the user picked on those sites. Only the window surface and the
+ * Windows caption glyphs are touched here.
+ *
+ * The light symbol colour is a dark neutral so the caption buttons keep a
+ * legible contrast over the light title bar (the dark-theme grey sits around
+ * 2.4:1 on `--background`, below the 3:1 non-text minimum).
+ */
+const WINDOW_CHROME = {
+  dark: { background: '#060608', symbolColor: '#a1a1aa' },
+  light: { background: '#f7f7f8', symbolColor: '#3f3f46' }
+} as const
+
+const TITLEBAR_OVERLAY_HEIGHT = 44
+
+export function applyWindowChromeTheme(win: BrowserWindow, theme: 'dark' | 'light'): void {
+  if (win.isDestroyed()) return
+  const chrome = WINDOW_CHROME[theme]
+  win.setBackgroundColor(chrome.background)
+  if (process.platform === 'win32') {
+    win.setTitleBarOverlay({
+      color: '#00000000',
+      symbolColor: chrome.symbolColor,
+      height: TITLEBAR_OVERLAY_HEIGHT
+    })
+  }
+}
+
 export function resolveIconPath() {
   const extension = process.platform === 'win32' ? 'ico' : 'png'
   const iconName = `icon.${extension}`
@@ -42,11 +75,11 @@ export function createMainBrowserWindow(windowState: WindowState): BrowserWindow
     minHeight: APP_CONFIG.WINDOW.MIN_HEIGHT,
     icon: resolveIconPath(),
     autoHideMenuBar: true,
-    backgroundColor: '#060608',
+    backgroundColor: WINDOW_CHROME.dark.background,
     paintWhenInitiallyHidden: true,
     show: false,
     skipTaskbar: true,
-    // The app draws its own chrome so the zinc surface reaches the window edge.
+    // The app draws its own chrome so the panel surface reaches the window edge.
     // Linux keeps the native frame: a hidden bar without overlay controls would
     // leave the window unclosable there.
     ...(isWindows || isMac ? { titleBarStyle: 'hidden' as const } : {}),
@@ -60,8 +93,8 @@ export function createMainBrowserWindow(windowState: WindowState): BrowserWindow
           // keeps the native hover/close states working on top of it.
           titleBarOverlay: {
             color: '#00000000',
-            symbolColor: '#a1a1aa',
-            height: 44
+            symbolColor: WINDOW_CHROME.dark.symbolColor,
+            height: TITLEBAR_OVERLAY_HEIGHT
           }
         }
       : {}),

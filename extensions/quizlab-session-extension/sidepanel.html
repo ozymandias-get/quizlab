@@ -12,24 +12,24 @@
           'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-        /* QuizLab Obsidian/Zinc Dark Palette (default) */
-        --background: #09090b;
-        --surface: #111113;
-        --card: #18181b;
-        --card-foreground: #f4f4f5;
-        --foreground: #f4f4f5;
-        --primary: #fafafa;
-        --primary-foreground: #18181b;
-        --secondary: #27272a;
-        --secondary-foreground: #f4f4f5;
-        --muted: #27272a;
-        --muted-foreground: #a1a1aa;
-        --accent: #3f3f46;
-        --accent-foreground: #fafafa;
+        /* QuizLab UI 2.0 Dark Palette (mirrors the desktop theme tokens) */
+        --background: #101114;
+        --surface: #17181c;
+        --card: #1c1d22;
+        --card-foreground: #f3f3f5;
+        --foreground: #f3f3f5;
+        --primary: #8f8bf0;
+        --primary-foreground: #14151a;
+        --secondary: #26272e;
+        --secondary-foreground: #f3f3f5;
+        --muted: #26272e;
+        --muted-foreground: #9fa0aa;
+        --accent: rgba(255, 255, 255, 0.06);
+        --accent-foreground: #f3f3f5;
         --border: rgba(255, 255, 255, 0.1);
-        --border-hover: rgba(255, 255, 255, 0.22);
-        --input: rgba(255, 255, 255, 0.08);
-        --ring: rgba(255, 255, 255, 0.4);
+        --border-hover: rgba(255, 255, 255, 0.2);
+        --input: rgba(255, 255, 255, 0.045);
+        --ring: rgba(143, 139, 240, 0.55);
 
         /* Semantic Status Tokens */
         --granted-bg: rgba(16, 185, 129, 0.12);
@@ -62,23 +62,23 @@
 
       @media (prefers-color-scheme: light) {
         :root {
-          --background: #fafafa;
-          --surface: #f4f4f5;
-          --card: #ffffff;
-          --card-foreground: #18181b;
-          --foreground: #18181b;
-          --primary: #18181b;
-          --primary-foreground: #fafafa;
-          --secondary: #f4f4f5;
-          --secondary-foreground: #18181b;
-          --muted: #f4f4f5;
-          --muted-foreground: #52525b;
-          --accent: #e4e4e7;
-          --accent-foreground: #18181b;
-          --border: rgba(24, 24, 27, 0.1);
-          --border-hover: rgba(24, 24, 27, 0.22);
-          --input: rgba(24, 24, 27, 0.06);
-          --ring: rgba(24, 24, 27, 0.35);
+          --background: #f7f7f9;
+          --surface: #ffffff;
+          --card: #f2f2f5;
+          --card-foreground: #23242a;
+          --foreground: #23242a;
+          --primary: #5b57d1;
+          --primary-foreground: #ffffff;
+          --secondary: #ededf1;
+          --secondary-foreground: #23242a;
+          --muted: #ededf1;
+          --muted-foreground: #5b5c66;
+          --accent: rgba(35, 36, 42, 0.06);
+          --accent-foreground: #23242a;
+          --border: rgba(35, 36, 42, 0.12);
+          --border-hover: rgba(35, 36, 42, 0.22);
+          --input: rgba(35, 36, 42, 0.045);
+          --ring: rgba(91, 87, 209, 0.5);
 
           --granted-bg: rgba(16, 185, 129, 0.12);
           --granted-border: rgba(5, 150, 105, 0.28);

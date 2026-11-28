@@ -84,7 +84,7 @@ describe('ConfirmDialog', () => {
     expect(dialog.parentElement?.parentElement).toBe(document.body)
   })
 
-  it('holds the shared dialog registration until the exit animation ends', async () => {
+  it('releases the shared dialog registration as soon as it closes', async () => {
     const props = {
       onConfirm: vi.fn(),
       onCancel: vi.fn(),
@@ -96,9 +96,8 @@ describe('ConfirmDialog', () => {
     expect(document.body.style.overflow).toBe('hidden')
 
     rerender(<ConfirmDialog isOpen={false} {...props} />)
-    // The panel is still animating out, so the registry must not release yet.
-    expect(document.body.style.overflow).toBe('hidden')
-
+    // The dialog unmounts immediately, so the native-view gate and scroll lock
+    // are released in the same commit.
     await waitFor(() => expect(document.body.style.overflow).toBe(''))
   })
 })

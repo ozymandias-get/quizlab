@@ -2,7 +2,7 @@
  * Tests for src/app/hooks/useAppShellState.ts
  *
  * Top-level shell state hook composing appearance, panel resize,
- * focus mode, animations, and content mount.  All deps are mocked.
+ * focus mode and content mount. All deps are mocked.
  */
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -34,15 +34,6 @@ vi.mock('@shared/hooks', () => ({
     stopResizing: vi.fn()
   }),
   useAiSurfaceMount: () => true
-}))
-
-vi.mock('@app/hooks/useAppAnimations', () => ({
-  useAppAnimations: () => ({
-    showLeftPanel: true,
-    leftPanelVariant: 'visible',
-    showBottomBar: true,
-    bottomBarVariant: 'visible'
-  })
 }))
 
 vi.mock('@app/hooks/useOnlineStatus', () => ({

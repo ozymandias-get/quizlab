@@ -1,5 +1,6 @@
 import { cn } from '@shared/lib/uiUtils'
 
+import { Spinner } from '@heroui/react'
 import { useTranslation } from 'react-i18next'
 
 interface InlineSpinnerProps {
@@ -19,14 +20,10 @@ const SPINNER_SIZES = {
 function InlineSpinner({ size = 'sm', className, 'aria-label': ariaLabel }: InlineSpinnerProps) {
   const { t } = useTranslation()
   return (
-    <div
+    <Spinner
       role="status"
       aria-label={ariaLabel ?? t('loading')}
-      className={cn(
-        'animate-spin rounded-full border-2 border-current border-t-transparent',
-        SPINNER_SIZES[size],
-        className
-      )}
+      className={cn('text-current', SPINNER_SIZES[size], className)}
     />
   )
 }

@@ -92,18 +92,18 @@ export const FloatingDockIcon = memo(function FloatingDockIcon({
           // local to the hovered icon and its immediate neighbours.
           distance={56}
           className={cn(
-            'group focus-visible:ring-ring/70 motion-normal relative shrink-0 rounded-lg ring-1 transition-colors focus-visible:ring-2 focus-visible:outline-none',
+            'group focus-visible:ring-focus motion-normal relative shrink-0 rounded-lg ring-1 transition-colors focus-visible:ring-2 focus-visible:outline-none',
             disabled
-              ? 'cursor-not-allowed text-zinc-500 opacity-50 ring-transparent'
+              ? 'text-muted cursor-not-allowed opacity-50 ring-transparent'
               : isActive
-                ? 'bg-white/10 text-zinc-100 ring-white/20 hover:bg-white/15'
-                : 'text-zinc-400 ring-transparent hover:bg-white/5 hover:text-zinc-200 hover:ring-white/10'
+                ? 'bg-default text-foreground ring-border hover:bg-default'
+                : 'text-muted hover:bg-default hover:text-foreground hover:ring-border ring-transparent'
           )}
         >
           <div
             className={cn(
               'flex items-center justify-center rounded-md transition-colors',
-              isActive ? 'bg-white/[0.04] text-zinc-100' : 'text-zinc-400 group-hover:text-zinc-200'
+              isActive ? 'bg-default text-foreground' : 'text-muted group-hover:text-foreground'
             )}
             style={ICON_CONTAINER_STYLE}
           >
@@ -114,11 +114,11 @@ export const FloatingDockIcon = memo(function FloatingDockIcon({
               aria-hidden
               data-dock-status={status}
               className={cn(
-                'absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ring-2 ring-zinc-900',
-                status === 'generating' && 'animate-pulse bg-amber-400',
-                status === 'attention' && 'animate-pulse bg-amber-400',
-                status === 'active' && 'animate-pulse bg-emerald-400',
-                status === 'sleeping' && 'bg-zinc-500'
+                'ring-border absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full ring-2',
+                status === 'generating' && 'bg-warning motion-safe:animate-pulse',
+                status === 'attention' && 'bg-warning motion-safe:animate-pulse',
+                status === 'active' && 'bg-success',
+                status === 'sleeping' && 'bg-border-tertiary'
               )}
             />
           )}

@@ -15,20 +15,18 @@ describe('cn (className utility)', () => {
   })
 
   // The app's typography scale is `text-ql-*`. tailwind-merge did not know it,
-  // so it treated `text-ql-12` and `text-muted-foreground` as rivals and kept
+  // so it treated `text-ql-12` and `text-muted` as rivals and kept
   // only the last one - silently, in both orders. That is how a `default`
-  // Button ended up with `bg-primary` and no `text-primary-foreground`: white
+  // Button ended up with `bg-default` and no `text-accent-foreground`: white
   // text on a white button, in every theme.
   it('keeps a ql text size alongside a text color', () => {
-    expect(cn('text-ql-12 text-muted-foreground')).toBe('text-ql-12 text-muted-foreground')
-    expect(cn('text-primary-foreground text-ql-12')).toBe('text-primary-foreground text-ql-12')
-    expect(cn('text-ql-11 text-destructive')).toBe('text-ql-11 text-destructive')
+    expect(cn('text-ql-12 text-muted')).toBe('text-ql-12 text-muted')
+    expect(cn('text-accent-foreground text-ql-12')).toBe('text-accent-foreground text-ql-12')
+    expect(cn('text-ql-11 text-danger')).toBe('text-ql-11 text-danger')
   })
 
   it('still resolves two text colors against each other', () => {
-    expect(cn('text-ql-12 text-muted-foreground', 'text-foreground')).toBe(
-      'text-ql-12 text-foreground'
-    )
+    expect(cn('text-ql-12 text-muted', 'text-foreground')).toBe('text-ql-12 text-foreground')
   })
 
   it('still resolves two ql text sizes against each other (later wins)', () => {

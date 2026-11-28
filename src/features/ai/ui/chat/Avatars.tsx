@@ -8,8 +8,8 @@ import { formatTime } from './chatUtils'
 export const AiAvatar = memo(function AiAvatar() {
   return (
     <div className="relative shrink-0">
-      <Avatar className="border-primary/20 bg-primary/10 size-7.5 rounded-lg border select-none [&>span]:rounded-lg">
-        <AvatarFallback className="text-primary rounded-lg bg-transparent">
+      <Avatar className="border-accent/20 bg-default size-7.5 rounded-lg border select-none [&>span]:rounded-lg">
+        <AvatarFallback className="text-accent rounded-lg bg-transparent">
           <Bot className="size-4" />
         </AvatarFallback>
       </Avatar>
@@ -23,8 +23,8 @@ export const AiAvatar = memo(function AiAvatar() {
 export const UserAvatar = memo(function UserAvatar() {
   return (
     <div className="relative shrink-0">
-      <Avatar className="size-7.5 rounded-lg border border-white/[0.07] bg-zinc-900 select-none [&>span]:rounded-lg">
-        <AvatarFallback className="text-muted-foreground rounded-lg bg-transparent">
+      <Avatar className="border-border bg-surface size-7.5 rounded-lg border select-none [&>span]:rounded-lg">
+        <AvatarFallback className="text-muted rounded-lg bg-transparent">
           <User className="size-3.5" />
         </AvatarFallback>
       </Avatar>
@@ -34,7 +34,7 @@ export const UserAvatar = memo(function UserAvatar() {
 
 export const Timestamp = memo(function Timestamp({ ts }: { ts: number }) {
   return (
-    <span className="text-ql-10 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors select-none">
+    <span className="text-ql-10 text-muted/40 group-hover:text-muted transition-colors select-none">
       {formatTime(ts)}
     </span>
   )

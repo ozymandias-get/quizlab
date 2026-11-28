@@ -1,7 +1,8 @@
 import { EmptyState } from '@shared/ui/components/primitives'
 
+import { ScrollShadow } from '@heroui/react'
 import { CircleOff, Loader2 } from 'lucide-react'
-import type { RefObject, UIEvent } from 'react'
+import type { CSSProperties, RefObject, UIEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ChatSession } from '../../store/apiChatSessionUtils'
@@ -95,7 +96,7 @@ function HistorySessionList({
           absoluteTop === undefined ? 'mb-2' : 'absolute right-0 left-0 z-10 mb-2'
         } ${
           keyboardIndex === index
-            ? 'border-primary/60 border-l-2 bg-white/[0.06]'
+            ? 'border-accent/60 bg-default border-l-2'
             : 'border-l-2 border-transparent'
         }`}
         style={
@@ -126,9 +127,10 @@ function HistorySessionList({
 
   // Sessions List
   return (
-    <div
+    <ScrollShadow
       ref={listRef}
       role="presentation"
+      size={24}
       onScroll={onListScroll}
       onKeyDown={(event) =>
         handleHistoryListArrowKey({
@@ -143,7 +145,8 @@ function HistorySessionList({
         })
       }
       aria-busy={isSearchPending || undefined}
-      className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-2.5"
+      className="custom-scrollbar min-h-0 flex-1 p-2.5"
+      style={{ '--scroll-shadow-scrollbar-size': '5px' } as CSSProperties}
     >
       {sessions.length > 0 ? (
         <div className="relative">
@@ -177,7 +180,7 @@ function HistorySessionList({
         <div
           role="status"
           aria-live="polite"
-          className="text-muted-foreground flex h-full items-center justify-center gap-2"
+          className="text-muted flex h-full items-center justify-center gap-2"
         >
           <Loader2 className="h-4 w-4 animate-spin" />
           <span className="text-ql-13">{t('api_chat_searching')}</span>
@@ -192,7 +195,7 @@ function HistorySessionList({
           className="h-full"
         />
       )}
-    </div>
+    </ScrollShadow>
   )
 }
 

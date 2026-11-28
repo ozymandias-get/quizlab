@@ -1,0 +1,211 @@
+/*
+ * QuizLab UI 2.0 — central theme.
+ *
+ * This is the single source of truth for colour, elevation, radius and focus.
+ * It overrides HeroUI's semantic variables rather than adding a parallel color
+ * system: every `bg-surface`, `text-muted`, `border-border`, `bg-default`,
+ * `bg-danger-soft` utility and every HeroUI component reads these values.
+ *
+ * Rules for future work:
+ *  - never hardcode `zinc-*` / `white/x` surfaces in components; use semantic
+ *    tokens (`bg-surface`, `border-border`, `bg-default`, `text-muted`)
+ *  - the user's selection colour is the focus/accent source, so personalisation
+ *    flows through the same tokens
+ *  - light values first, dark values second: both selectors match <html>, and
+ *    the later declaration wins at equal specificity.
+ */
+
+@layer base {
+  :root,
+  .light,
+  [data-theme='light'] {
+    color-scheme: light;
+
+    /* Brand */
+    --accent: oklch(0.545 0.185 268);
+    --accent-foreground: oklch(0.99 0 0);
+    --link: var(--accent);
+
+    /* Canvas + surfaces */
+    --background: oklch(0.965 0.002 265);
+    --background-secondary: oklch(0.982 0.002 265);
+    --foreground: oklch(0.225 0.008 265);
+    --surface: oklch(1 0 0);
+    --surface-foreground: var(--foreground);
+    --surface-secondary: oklch(0.963 0.003 265);
+    --surface-secondary-foreground: var(--foreground);
+    --surface-tertiary: oklch(0.938 0.005 265);
+    --surface-tertiary-foreground: var(--foreground);
+    --overlay: oklch(1 0 0);
+    --overlay-foreground: var(--foreground);
+    --muted: oklch(0.505 0.012 265);
+
+    /* Neutral control fill */
+    --default: oklch(0.225 0.008 265 / 0.06);
+    --default-foreground: var(--foreground);
+    --default-hover: oklch(0.225 0.008 265 / 0.1);
+
+    /* Fields */
+    --field-background: oklch(0.225 0.008 265 / 0.035);
+    --field-foreground: var(--foreground);
+    --field-placeholder: var(--muted);
+    --field-border: oklch(0.225 0.008 265 / 0.08);
+    --field-hover: oklch(0.225 0.008 265 / 0.06);
+    --field-focus: oklch(0.225 0.008 265 / 0.035);
+
+    /* Status. The light success fill sits at L 0.52 so both uses clear 4.5:1:
+       white text on the fill is 5.1:1 and `text-success` on the canvas is 4.7:1.
+       At the previous 0.56 those measured 4.2:1 and 4.0:1. */
+    --success: oklch(0.52 0.15 152);
+    --success-foreground: oklch(0.99 0 0);
+    /* Warning is used both as a fill (toast rail, soft tint) and as an icon
+       colour. L 0.62 keeps the icon above the 3:1 non-text floor (3.4:1 on the
+       canvas) and dark text on the fill above 4.5:1. The previous 0.68 measured
+       2.8:1 as ink on the light canvas. */
+    --warning: oklch(0.62 0.15 74);
+    --warning-foreground: oklch(0.2 0.02 74);
+    --danger: oklch(0.56 0.2 26);
+    --danger-foreground: oklch(0.99 0 0);
+
+    /* Lines */
+    --border: oklch(0.225 0.008 265 / 0.12);
+    --border-secondary: oklch(0.225 0.008 265 / 0.18);
+    --border-tertiary: oklch(0.225 0.008 265 / 0.26);
+    --separator: oklch(0.225 0.008 265 / 0.09);
+    --separator-secondary: oklch(0.225 0.008 265 / 0.14);
+    --separator-tertiary: oklch(0.225 0.008 265 / 0.2);
+    --segment: oklch(0.225 0.008 265 / 0.07);
+    --segment-foreground: var(--foreground);
+    --backdrop: oklch(0.2 0.01 265 / 0.32);
+
+    /* Focus follows the user's selection colour, pulled slightly toward the text
+       colour on light surfaces so bright choices (e.g. yellow) remain legible
+       without washing out vivid hues. The selection highlight itself still uses
+       `--selection-color-*` untouched. */
+    --focus: color-mix(
+      in oklab,
+      var(--selection-color-source, var(--accent)) 65%,
+      var(--foreground)
+    );
+
+    /* Radius + control rhythm */
+    --radius: 0.5rem;
+    --field-radius: 0.5rem;
+    --border-width: 1px;
+    --field-border-width: 1px;
+    --ring-offset-width: 2px;
+
+    /* Elevation: soft and neutral, never glowing. */
+    --surface-shadow: 0 1px 2px oklch(0.2 0.01 265 / 0.05);
+    --overlay-shadow: 0 1px 2px oklch(0.2 0.01 265 / 0.06), 0 8px 24px oklch(0.2 0.01 265 / 0.12);
+    --field-shadow: none;
+
+    /* App-specific aliases. Elevation is HeroUI's `--surface-shadow`; only the
+       scrollbar density is ours (the HeroUI thumb is tuned for its own rail). */
+    --app-scrollbar-thumb: oklch(0.225 0.008 265 / 0.18);
+    --app-scrollbar-thumb-hover: oklch(0.225 0.008 265 / 0.3);
+
+    --skeleton-animation: shimmer;
+    --tooltip-delay: 300ms;
+    --tooltip-close-delay: 100ms;
+    --cursor-interactive: pointer;
+    --cursor-disabled: not-allowed;
+    --disabled-opacity: 0.45;
+  }
+
+  /*
+   * QuizLab Obsidian Dark.
+   *
+   * Deeper than HeroUI's default dark theme: near-black canvas, neutral
+   * graphite surfaces, and solid hairlines instead of translucent white. The
+   * hex reference values are kept in the comments so the palette can be audited
+   * against the design document without reverse-engineering OKLCH.
+   *
+   *   background #060608 · surface #0C0C0E · secondary #141416 · tertiary #1C1C20
+   *   overlay #18181C · default #232328 · hover #2C2C33 · field #111114
+   *   border #2A2A30 · field border #303038 · foreground #F4F4F5 · muted #A1A1AA
+   *
+   * Three values sit one step above the initial reference because measurement
+   * or HeroUI's own component contract required it: `default`/`default-hover`
+   * must stay above `overlay` (listbox/menu hover is painted with `bg-default`)
+   * and the two hairlines measured below 1.3:1 against their own fill.
+   */
+  .dark,
+  [data-theme='dark'] {
+    color-scheme: dark;
+
+    --accent: oklch(0.68 0.15 268);
+    --accent-foreground: oklch(0.16 0.01 268);
+    --link: oklch(0.78 0.12 268);
+
+    /* Canvas and surfaces: true pitch-black (OLED) dark hierarchy */
+    --background: oklch(0 0 0);
+    --background-secondary: oklch(0.075 0.002 285.8);
+    --foreground: oklch(0.9674 0.0013 286.38);
+    --surface: oklch(0.13 0.003 285.8);
+    --surface-foreground: var(--foreground);
+    --surface-secondary: oklch(0.178 0.004 285.8);
+    --surface-secondary-foreground: var(--foreground);
+    --surface-tertiary: oklch(0.21 0.005 285.8);
+    --surface-tertiary-foreground: var(--foreground);
+    --overlay: oklch(0.165 0.004 285.8);
+    --overlay-foreground: var(--foreground);
+    --muted: oklch(0.69 0.012 286.07);
+
+    /*
+     * Neutral control fill. Kept one step above `overlay` so listbox/menu
+     * hover painted with `bg-default` stays visible on pure black.
+     */
+    --default: oklch(0.215 0.005 285.8);
+    --default-foreground: var(--foreground);
+    --default-hover: oklch(0.25 0.006 285.8);
+
+    /* Fields */
+    --field-background: oklch(0.132 0.003 285.8);
+    --field-foreground: var(--foreground);
+    --field-placeholder: var(--muted);
+    --field-border: oklch(0.275 0.008 285.8);
+    --field-hover: oklch(0.172 0.004 285.8);
+    --field-focus: oklch(0.132 0.003 285.8);
+
+    --success: oklch(0.72 0.16 152);
+    --success-foreground: oklch(0.17 0.02 152);
+    --warning: oklch(0.8 0.14 78);
+    --warning-foreground: oklch(0.2 0.03 78);
+    --danger: oklch(0.66 0.19 25);
+    --danger-foreground: oklch(0.15 0.02 25);
+
+    /* Crisp dark hairlines for pitch-black surfaces */
+    --border: oklch(0.24 0.006 285.8);
+    --border-secondary: oklch(0.295 0.008 285.8);
+    --border-tertiary: oklch(0.345 0.009 285.8);
+    --separator: oklch(0.21 0.005 285.8);
+    --separator-secondary: oklch(0.245 0.006 285.8);
+    --separator-tertiary: oklch(0.28 0.007 285.8);
+    --segment: oklch(0.25 0.006 285.8);
+    --segment-foreground: var(--foreground);
+    --backdrop: oklch(0.08 0.004 285.8 / 0.62);
+
+    --focus: color-mix(
+      in oklab,
+      var(--selection-color-source, var(--accent)) 85%,
+      var(--foreground)
+    );
+
+    /* A deeper canvas needs a slightly stronger overlay separation, but the
+       panel itself stays flat: one hairline, no glow. */
+    --surface-shadow: 0 1px 2px oklch(0 0 0 / 0.4);
+    --overlay-shadow: 0 2px 4px oklch(0 0 0 / 0.45), 0 12px 32px oklch(0 0 0 / 0.55);
+    --field-shadow: none;
+
+    --app-scrollbar-thumb: oklch(1 0 0 / 0.18);
+    --app-scrollbar-thumb-hover: oklch(1 0 0 / 0.32);
+
+    --skeleton-animation: shimmer;
+    --tooltip-delay: 300ms;
+    --tooltip-close-delay: 100ms;
+    --cursor-interactive: pointer;
+    --cursor-disabled: not-allowed;
+    --disabled-opacity: 0.45;
+  }
+}

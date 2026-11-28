@@ -10,11 +10,10 @@ import {
   SettingsRowTitle,
   SettingsSection,
   SettingsTabIcon,
-  SettingsTabIntro,
-  TabPill,
-  TabPillLabel
+  SettingsTabIntro
 } from '@shared/ui/components/primitives'
 
+import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
 import {
   ArrowRight,
   ClipboardPaste,
@@ -76,16 +75,14 @@ function FlowStep({
       className={cn(
         'flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-1.5',
         active
-          ? 'border-primary/30 bg-primary/10 text-primary'
-          : 'text-foreground border-white/[0.07] bg-white/[0.04]'
+          ? 'border-accent/30 bg-default text-accent'
+          : 'text-foreground border-border bg-default'
       )}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden />
       <span className="min-w-0">
         <span className="text-ql-11 block truncate font-medium">{label}</span>
-        {caption && (
-          <span className="text-ql-10 text-muted-foreground block truncate">{caption}</span>
-        )}
+        {caption && <span className="text-ql-10 text-muted block truncate">{caption}</span>}
       </span>
     </span>
   )
@@ -140,10 +137,10 @@ const TextInputModeTab = memo(() => {
                   aria-checked={isActive}
                   onClick={() => handleSelect(option.value)}
                   className={cn(
-                    'focus-visible:ring-ring/70 flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                    'motion-normal ease-standard focus-visible:ring-focus flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
                     isActive
-                      ? 'border-white/[0.09] bg-white/[0.03]'
-                      : 'border-white/[0.07] bg-transparent hover:bg-white/[0.03]'
+                      ? 'border-border bg-default'
+                      : 'border-border hover:bg-surface-secondary bg-transparent'
                   )}
                 >
                   <SettingsRowIcon>
@@ -157,7 +154,7 @@ const TextInputModeTab = memo(() => {
                     aria-hidden
                     className={cn(
                       'mt-1 size-4 shrink-0 rounded-full border-2 transition-colors',
-                      isActive ? 'border-primary bg-primary' : 'border-white/20 bg-transparent'
+                      isActive ? 'border-accent bg-default' : 'border-border bg-transparent'
                     )}
                   />
                 </button>
@@ -168,24 +165,24 @@ const TextInputModeTab = memo(() => {
 
         {/* Two-step working model: the selected mode decides whether a PDF
             selection lands in the draft strip first or goes straight to chat. */}
-        <div className="rounded-xl border border-white/[0.07] bg-zinc-950/40 p-3">
+        <div className="border-border bg-surface rounded-xl border p-3">
           <div className="flex flex-wrap items-center justify-center gap-2">
             <FlowStep icon={FileText} label={t('pdf_document')} />
-            <ArrowRight className="text-muted-foreground/50 size-3.5 shrink-0" aria-hidden />
+            <ArrowRight className="text-muted/50 size-3.5 shrink-0" aria-hidden />
             <FlowStep
               icon={ActiveModeIcon}
               label={t(activeMode.labelKey)}
               active
               caption={t('text_input_mode')}
             />
-            <ArrowRight className="text-muted-foreground/50 size-3.5 shrink-0" aria-hidden />
+            <ArrowRight className="text-muted/50 size-3.5 shrink-0" aria-hidden />
             <FlowStep
               icon={MessageSquare}
               label={t('api_chat_title')}
               caption={t('text_input_flow_chat')}
             />
           </div>
-          <p className="text-ql-11 text-muted-foreground mt-2 text-center leading-relaxed">
+          <p className="text-ql-11 text-muted mt-2 text-center leading-relaxed">
             {t('text_input_flow_hint')}
           </p>
         </div>
@@ -195,35 +192,35 @@ const TextInputModeTab = memo(() => {
           title={t('typing_speed')}
           detail={t('typing_speed_description')}
           action={
-            <span className="text-muted-foreground text-ql-12 shrink-0 font-medium tabular-nums">
+            <span className="text-muted text-ql-12 shrink-0 font-medium tabular-nums">
               {typingSpeed}ms
             </span>
           }
         >
           <div className="@container">
-            <div
-              className="grid grid-cols-2 gap-2 @min-[560px]:grid-cols-4"
-              role="tablist"
+            <ToggleButtonGroup
+              fullWidth
+              selectionMode="single"
+              disallowEmptySelection
+              selectedKeys={[String(typingSpeed)]}
+              onSelectionChange={(keys) => {
+                const next = [...keys][0]
+                if (next !== undefined) handleSpeedChange(Number(next))
+              }}
+              className="grid w-full grid-cols-2 gap-2 @min-[560px]:grid-cols-4"
               aria-label={t('typing_speed')}
             >
-              {TYPING_SPEED_OPTIONS.map((option) => {
-                const isActive = typingSpeed === option.value
-
-                return (
-                  <TabPill
-                    key={option.value}
-                    isActive={isActive}
-                    onClick={() => handleSpeedChange(option.value)}
-                    aria-label={t(option.labelKey)}
-                    className="justify-center rounded-lg py-2.5"
-                  >
-                    <TabPillLabel isActive={isActive} className="text-center">
-                      {t(option.labelKey)}
-                    </TabPillLabel>
-                  </TabPill>
-                )
-              })}
-            </div>
+              {TYPING_SPEED_OPTIONS.map((option) => (
+                <ToggleButton
+                  key={option.value}
+                  id={String(option.value)}
+                  aria-label={t(option.labelKey)}
+                  className="text-ql-12 h-auto w-full justify-center rounded-lg py-2.5 font-medium"
+                >
+                  <span className="text-center">{t(option.labelKey)}</span>
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
           </div>
         </SettingsSection>
       </div>

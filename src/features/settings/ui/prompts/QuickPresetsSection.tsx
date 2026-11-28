@@ -30,7 +30,7 @@ export const QuickPresetsSection = memo(function QuickPresetsSection() {
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="text-muted-foreground flex items-center gap-2">
+      <div className="text-muted flex items-center gap-2">
         <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
           {t('quick_presets_section_title')}
         </span>
@@ -49,9 +49,7 @@ export const QuickPresetsSection = memo(function QuickPresetsSection() {
         <span aria-hidden className="bg-border h-px flex-1" />
       </div>
 
-      <p className="text-ql-12 text-muted-foreground leading-relaxed">
-        {t('quick_presets_section_desc')}
-      </p>
+      <p className="text-ql-12 text-muted leading-relaxed">{t('quick_presets_section_desc')}</p>
 
       <div className="space-y-3">
         {presets.map((preset) => (

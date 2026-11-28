@@ -179,7 +179,7 @@ function NativePdfViewer({
     return (
       <div
         data-native-pdf-error
-        className="flex h-full items-center justify-center bg-zinc-950/90 p-8 text-center text-red-400"
+        className="bg-surface flex h-full items-center justify-center p-8 text-center text-red-400"
       >
         <p>
           {t('pdf_load_error')}: {errorMessage || t('error_unknown_error')}
@@ -192,7 +192,7 @@ function NativePdfViewer({
     return (
       <div
         data-native-pdf-loading
-        className="flex h-full min-h-[12rem] w-full items-center justify-center bg-zinc-950"
+        className="bg-surface flex h-full min-h-[12rem] w-full items-center justify-center"
       >
         <InlineSpinner
           size="xl"
@@ -206,7 +206,7 @@ function NativePdfViewer({
   return (
     <div
       data-native-pdf-scroll
-      className="pdf-canvas-container flex items-start overflow-auto bg-zinc-950"
+      className="pdf-canvas-container bg-surface flex items-start overflow-auto"
     >
       {/*
         `m-auto` is the whole centering contract, and it lives on the page wrapper
@@ -218,10 +218,14 @@ function NativePdfViewer({
       */}
       <div
         data-native-pdf-page={currentPage}
-        className="m-auto shadow-2xl ring-1 ring-white/10"
+        className="ring-border m-auto shadow-[var(--overlay-shadow)] ring-1"
         style={totalScaleFactorStyle(scale, pageUserUnit)}
       >
-        <canvas ref={canvasRef} data-native-pdf-canvas className="block shadow-2xl" />
+        <canvas
+          ref={canvasRef}
+          data-native-pdf-canvas
+          className="block shadow-[var(--overlay-shadow)]"
+        />
         <div
           ref={textLayerRef}
           data-native-pdf-text-layer

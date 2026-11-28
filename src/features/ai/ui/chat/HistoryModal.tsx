@@ -7,12 +7,10 @@ import {
   PanelHeaderTitle
 } from '@app/components/ui/panel-header'
 import { useConfirmDialog, useDebouncedValue, useDialogBehavior } from '@shared/hooks'
-import { DURATION } from '@shared/lib/motion'
 import { useToastActions } from '@shared/stores/toastStore'
 import { Button, IconButton } from '@shared/ui/components/primitives'
 
 import { Clock, Trash2, X } from 'lucide-react'
-import { motion } from 'motion/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -426,20 +424,19 @@ const HistoryModal = memo(function HistoryModal({ isOpen, onClose, tabId }: Hist
   // not match what was visually covered.
   return createPortal(
     <>
-      <DialogBackdrop onClick={onClose} className="bg-zinc-950/85 backdrop-blur-md">
-        <motion.div
+      <DialogBackdrop
+        onClick={(event) => {
+          if (event.target === event.currentTarget) onClose()
+        }}
+      >
+        <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="history-modal-title"
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.96 }}
-          transition={{ duration: DURATION.normal }}
-          className="shadow-ambient-xl relative flex h-[540px] max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/12 bg-zinc-950/95 text-zinc-100 backdrop-blur-xl"
-          onClick={(e) => e.stopPropagation()}
+          className="animate-surface-in border-border bg-overlay text-foreground relative flex h-[540px] max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-[var(--overlay-shadow)]"
         >
-          <PanelHeader className="border-white/[0.07] bg-zinc-950/40 px-4 py-3">
+          <PanelHeader className="border-border px-4 py-3">
             <div className="flex items-center gap-3">
               <PanelHeaderIcon>
                 <Clock className="h-4 w-4 shrink-0" />
@@ -472,7 +469,7 @@ const HistoryModal = memo(function HistoryModal({ isOpen, onClose, tabId }: Hist
                 variant="outline"
                 size="compact"
                 onClick={onClose}
-                className="text-muted-foreground"
+                className="text-muted"
                 aria-label={t('tab_close')}
               >
                 <X />
@@ -494,7 +491,7 @@ const HistoryModal = memo(function HistoryModal({ isOpen, onClose, tabId }: Hist
           {editingSessionIsFilteredOut && (
             <div
               role="status"
-              className="text-muted-foreground flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-white/[0.03] px-4 py-2"
+              className="text-muted border-border bg-default flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2"
             >
               <span className="text-ql-11">{t('api_chat_edit_hidden_by_search')}</span>
               <Button
@@ -537,7 +534,7 @@ const HistoryModal = memo(function HistoryModal({ isOpen, onClose, tabId }: Hist
             onCancelEdit={handleCancelEdit}
             onConfirmEdit={handleConfirmEdit}
           />
-        </motion.div>
+        </div>
       </DialogBackdrop>
       <ConfirmDialog {...confirmProps} />
     </>,

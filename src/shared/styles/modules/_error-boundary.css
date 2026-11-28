@@ -1,6 +1,7 @@
 /* ── Aesthetic ErrorBoundary ─────────────────────────────────────────── */
-/* Re-uses the glass tier system, but the palette is shifted to a warm    */
-/* range so an error screen reads as "something is wrong" at a glance.   */
+/* Standalone screen with its own warm palette so an error reads as      */
+/* "something is wrong" at a glance. It intentionally does not inherit   */
+/* the app's surface stack; only the type scale comes from the theme.    */
 
 .aesthetic-error-boundary {
   position: relative;

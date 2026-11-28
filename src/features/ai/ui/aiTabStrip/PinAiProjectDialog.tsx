@@ -110,7 +110,7 @@ const PinAiProjectDialog = function PinAiProjectDialog({
       size="sm"
       ariaLabelledBy={titleId}
       ariaDescribedBy={descriptionId}
-      panelClassName="border-white/12 bg-zinc-950/95 px-6 py-5 shadow-2xl backdrop-blur-xl"
+      panelClassName="px-6 py-5"
     >
       <DialogTitle id={titleId}>{t('ai_home.pin_dialog_title')}</DialogTitle>
       <DialogDescription id={descriptionId}>
@@ -131,15 +131,15 @@ const PinAiProjectDialog = function PinAiProjectDialog({
                 type="button"
                 onClick={() => setSelectedTabId(tab.id)}
                 aria-pressed={isSelected}
-                className={`motion-normal focus-visible:ring-ring/70 flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+                className={`motion-normal ease-standard focus-visible:ring-focus flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
                   isSelected
-                    ? 'border-white/15 bg-white/[0.07]'
-                    : 'border-transparent hover:bg-white/5'
+                    ? 'border-border bg-default'
+                    : 'hover:bg-surface-secondary border-transparent'
                 }`}
               >
-                <div className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04]">
+                <div className="border-border bg-default flex size-7 shrink-0 items-center justify-center rounded-lg border">
                   {icon ?? (
-                    <span className="text-primary text-ql-12 font-bold uppercase" aria-hidden>
+                    <span className="text-accent text-ql-12 font-bold uppercase" aria-hidden>
                       {label.charAt(0)}
                     </span>
                   )}
@@ -147,12 +147,12 @@ const PinAiProjectDialog = function PinAiProjectDialog({
                 <div className="min-w-0 flex-1">
                   <div className="text-ql-13 text-foreground truncate font-medium">{label}</div>
                   {tabUrl && (
-                    <div className="text-ql-10 text-muted-foreground mt-0.5 truncate">
+                    <div className="text-ql-10 text-muted mt-0.5 truncate">
                       {tabUrl.replace(/^https?:\/\//, '')}
                     </div>
                   )}
                 </div>
-                {isSelected && <Pin aria-hidden className="text-primary h-3.5 w-3.5 shrink-0" />}
+                {isSelected && <Pin aria-hidden className="text-accent h-3.5 w-3.5 shrink-0" />}
               </button>
             )
           })}
@@ -180,12 +180,12 @@ const PinAiProjectDialog = function PinAiProjectDialog({
             }}
           />
           {selectedTab && (
-            <div className="text-ql-11 text-muted-foreground mt-2 flex items-center gap-1.5">
+            <div className="text-ql-11 text-muted mt-2 flex items-center gap-1.5">
               <Pin aria-hidden className="h-3 w-3" />
               {getTabLabel(selectedTab, aiSites)}
             </div>
           )}
-          {error && <p className="text-ql-11 text-destructive mt-2">{error}</p>}
+          {error && <p className="text-ql-11 text-danger mt-2">{error}</p>}
         </div>
       )}
 

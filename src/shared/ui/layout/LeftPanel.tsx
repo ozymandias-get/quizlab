@@ -9,7 +9,6 @@ import type {
 } from '@features/pdf/types'
 
 import { useSharedDragDrop } from '@shared/hooks/useSharedDragDrop'
-import { BorderBeam } from '@shared/ui/components/BorderBeam'
 import { InlineSpinner } from '@shared/ui/components/primitives'
 import ErrorBoundary from '@ui/components/ErrorBoundary'
 import { ImportIcon } from '@ui/components/Icons'
@@ -22,9 +21,11 @@ const PdfTabStrip = lazy(() =>
   import('@features/pdf/viewer').then((m) => ({ default: m.PdfTabStrip }))
 )
 
-const GPU_STYLE = {
-  border: '1px solid oklch(var(--border) / 0.7)',
-  borderRadius: 'var(--radius-2xl)'
+const PANEL_STYLE = {
+  border: '1px solid var(--border)',
+  borderRadius: 'var(--radius-2xl)',
+  backgroundColor: 'var(--background-secondary)',
+  boxShadow: 'var(--surface-shadow)'
 }
 
 interface LeftPanelProps {
@@ -54,23 +55,16 @@ interface LeftPanelProps {
 const DropOverlay = ({ isVisible, t }: { isVisible: boolean; t: (key: string) => string }) => {
   if (!isVisible) return null
   return (
-    <div className="z-overlay animate-in fade-in motion-normal absolute inset-0 flex items-center justify-center bg-zinc-950/85 p-6 backdrop-blur-xl">
-      <div className="relative flex w-full max-w-xs flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed border-white/25 bg-zinc-950/80 p-6 text-center shadow-2xl backdrop-blur-xl">
-        <BorderBeam
-          size={100}
-          duration={10}
-          borderWidth={1}
-          colorFrom="#a1a1aa"
-          colorTo="#3f3f46"
-        />
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.07] bg-white/[0.04] text-zinc-200">
+    <div className="z-overlay animate-surface-in motion-normal bg-background/80 absolute inset-0 flex items-center justify-center p-6">
+      <div className="border-border bg-surface relative flex w-full max-w-xs flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed p-6 text-center shadow-[var(--overlay-shadow)]">
+        <div className="border-border bg-default text-foreground flex h-12 w-12 items-center justify-center rounded-xl border">
           <ImportIcon className="h-6 w-6" />
         </div>
         <div>
-          <h3 className="text-ql-13 font-semibold tracking-tight text-zinc-100">
+          <h3 className="text-ql-13 text-foreground font-semibold tracking-tight">
             {t('drop_pdf_title')}
           </h3>
-          <p className="text-ql-11 mt-0.5 text-zinc-400">{t('drop_pdf_desc')}</p>
+          <p className="text-ql-11 text-muted mt-0.5">{t('drop_pdf_desc')}</p>
         </div>
       </div>
     </div>
@@ -111,8 +105,8 @@ function LeftPanel({
       <div
         ref={containerRef}
         {...dragHandlers}
-        className="glass-tier-1 panel-3d-left relative flex h-full w-full flex-col overflow-hidden transition-[opacity,background-color,border-color] duration-200 ease-out"
-        style={GPU_STYLE}
+        className="motion-slow relative flex h-full w-full flex-col overflow-hidden transition-[opacity,background-color,border-color] ease-out"
+        style={PANEL_STYLE}
       >
         <DropOverlay isVisible={isDragOver} t={t} />
 
@@ -136,11 +130,11 @@ function LeftPanel({
               <Suspense
                 fallback={
                   <div className="flex h-full items-center justify-center">
-                    <InlineSpinner size="xl" className="border-border border-t-primary/60" />
+                    <InlineSpinner size="xl" className="text-accent" />
                   </div>
                 }
               >
-                <div className="animate-in fade-in motion-slower absolute inset-0 h-full w-full">
+                <div className="animate-surface-in motion-slower absolute inset-0 h-full w-full">
                   <ErrorBoundary title={t('error_pdf_viewer')}>
                     <PdfViewer
                       pdfFile={pdfFile}

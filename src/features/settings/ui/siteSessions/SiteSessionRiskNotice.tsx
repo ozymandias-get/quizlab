@@ -14,13 +14,13 @@ function SiteSessionRiskNotice({ t, riskItems, mitigationItems }: SiteSessionRis
       title={t('ws_warning_title')}
       detail={t('ws_warning_intro')}
     >
-      <div className="flex flex-col gap-5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
+      <div className="border-border bg-surface-secondary flex flex-col gap-5 rounded-xl border p-4">
         <div className="flex flex-col gap-2.5">
-          <div className="text-muted-foreground flex items-center gap-2">
+          <div className="text-muted flex items-center gap-2">
             <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold text-amber-400 uppercase">
               {t('ws_risk_list_title')}
             </span>
-            <span aria-hidden className="h-px flex-1 bg-white/[0.07]" />
+            <span aria-hidden className="bg-border h-px flex-1" />
           </div>
 
           <ol className="flex flex-col gap-2">
@@ -32,18 +32,18 @@ function SiteSessionRiskNotice({ t, riskItems, mitigationItems }: SiteSessionRis
                 >
                   {index + 1}
                 </span>
-                <span className="text-ql-12 text-muted-foreground leading-relaxed">{item}</span>
+                <span className="text-ql-12 text-muted leading-relaxed">{item}</span>
               </li>
             ))}
           </ol>
         </div>
 
         <div className="flex flex-col gap-2.5">
-          <div className="text-muted-foreground flex items-center gap-2">
+          <div className="text-muted flex items-center gap-2">
             <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold text-emerald-400 uppercase">
               {t('ws_mitigation_title')}
             </span>
-            <span aria-hidden className="h-px flex-1 bg-white/[0.07]" />
+            <span aria-hidden className="bg-border h-px flex-1" />
           </div>
 
           <ul className="flex flex-col gap-2">
@@ -55,13 +55,13 @@ function SiteSessionRiskNotice({ t, riskItems, mitigationItems }: SiteSessionRis
                 >
                   <CheckIcon className="h-3 w-3" />
                 </span>
-                <span className="text-ql-12 text-muted-foreground leading-relaxed">{item}</span>
+                <span className="text-ql-12 text-muted leading-relaxed">{item}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="text-ql-12 text-muted-foreground leading-relaxed">
+        <p className="text-ql-12 text-muted leading-relaxed">
           <span className="text-foreground font-semibold">{t('gcli_note')}</span>{' '}
           {t('ws_official_warning')}
         </p>

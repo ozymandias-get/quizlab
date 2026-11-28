@@ -83,7 +83,6 @@ vi.mock(
   '@ui/components/Icons',
   async () => (await import('./selectorsTabHarness')).selectorsTabIconStubs
 )
-vi.mock('motion/react', async () => (await import('./selectorsTabHarness')).selectorsTabMotionStubs)
 vi.mock('react-i18next', async () =>
   (await import('./selectorsTabHarness')).selectorsTabI18nStubs({ renderParams: true })
 )

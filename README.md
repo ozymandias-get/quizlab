@@ -157,10 +157,10 @@ Appearance — hub opacity and scale, and the selection colour:
 | Language         | TypeScript 6                                                                       |
 | Build            | Vite 8 (renderer), `tsc` + esbuild (main/preload), electron-builder (packaging)    |
 | PDF engine       | `pdfjs-dist@6.5.438` with QuizLab's own native viewer, worker `pdf.worker.min.mjs` |
-| Styling          | Tailwind CSS 4 (`@theme` tokens), plus a small number of CSS modules               |
+| Styling          | Tailwind CSS 4 with HeroUI semantic tokens, plus a small number of CSS modules     |
 | State            | Zustand 5 for cross-component state, TanStack React Query 5 for IPC-backed reads   |
-| UI primitives    | Radix UI, Headless UI, shadcn/ui, Lucide icons                                     |
-| Motion / effects | Motion, Inter Variable (Fontsource), custom canvas particle effects                |
+| UI primitives    | HeroUI v3 (React Aria), Lucide icons                                               |
+| Motion / effects | CSS transitions and keyframes, HeroUI built-ins, Inter Variable (Fontsource)       |
 | i18n             | i18next + react-i18next                                                            |
 | Tests            | Vitest 5 + Testing Library                                                         |
 | Lint / format    | ESLint 10, Prettier, Stylelint, cspell, dependency-cruiser                         |

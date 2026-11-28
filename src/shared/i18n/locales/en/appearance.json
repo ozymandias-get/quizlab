@@ -6,5 +6,10 @@
   "selection_color_preview_hint": "Preview (Check by selecting text)",
   "selection_color_settings": "Selector Color",
   "ai_error_title": "Error: {name}",
-  "custom_prompts": "Custom Prompts"
+  "custom_prompts": "Custom Prompts",
+  "theme_mode": "Theme",
+  "theme_mode_desc": "Choose the interface palette. System follows your operating system setting.",
+  "theme_dark": "Dark",
+  "theme_light": "Light",
+  "theme_system": "System"
 }

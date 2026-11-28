@@ -46,7 +46,7 @@ describe('ExtensionStatusCard', () => {
     )
 
     expect(getByText('ws_extension_status_error')).toBeInTheDocument()
-    expect(container.querySelector('.bg-destructive')).toBeInTheDocument()
+    expect(container.querySelector('.bg-danger')).toBeInTheDocument()
   })
 
   it('announces connection status changes through a polite live region', () => {

@@ -29,18 +29,6 @@ vi.mock('@shared/ui/components/primitives/tooltip', () => ({
   WithTooltip: ({ children }: { children: ReactNode }) => <>{children}</>
 }))
 
-vi.mock('motion/react', () => ({
-  AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
-  motion: {
-    div: ({ children, initial, animate, exit, transition, ...props }: any) => (
-      <div {...props}>{children}</div>
-    ),
-    span: ({ children, initial, animate, exit, transition, ...props }: any) => (
-      <span {...props}>{children}</span>
-    )
-  }
-}))
-
 describe('UpdatesCard', () => {
   const createProps = (overrides: Partial<ComponentProps<typeof UpdatesCard>> = {}) => ({
     updateStatus: 'idle' as const,

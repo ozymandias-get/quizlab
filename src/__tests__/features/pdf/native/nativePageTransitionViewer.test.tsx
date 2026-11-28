@@ -350,8 +350,8 @@ describe('native page transition — the whole page stack moves as one', () => {
     expect(scroll?.children.length).toBe(1)
     // And the timing it asked for is the project's own, not a private number.
     expect(turns[0].options).toEqual({
-      duration: 140,
-      easing: 'cubic-bezier(0.2, 0.9, 0.22, 1)',
+      duration: 150,
+      easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       fill: 'none'
     })
   })
@@ -559,7 +559,7 @@ describe('native page transition — a burst of turns', () => {
       await settle()
     })
 
-    // Four turns, faster than any 140 ms presentation could finish.
+    // Four turns, faster than any 150 ms presentation could finish.
     act(() => {
       control.current?.goToNextPage()
       control.current?.goToNextPage()

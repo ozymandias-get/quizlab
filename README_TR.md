@@ -160,10 +160,10 @@ Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
 | Dil                     | TypeScript 6                                                                              |
 | Derleme                 | Vite 8 (renderer), `tsc` + esbuild (main/preload), electron-builder (paketleme)           |
 | PDF motoru              | `pdfjs-dist@6.5.438` + uygulamaya ait native görüntüleyici, worker `pdf.worker.min.mjs`   |
-| Stil                    | Tailwind CSS 4 (`@theme` token'ları) ve az sayıda CSS modülü                              |
+| Stil                    | HeroUI semantik token'ları ile Tailwind CSS 4 ve az sayıda CSS modülü                     |
 | Durum                   | Bileşenler arası durum için Zustand 5, IPC üzerinden okumalar için TanStack React Query 5 |
-| Arayüz primitifleri     | Radix UI, Headless UI, shadcn/ui, Lucide ikonlar                                          |
-| Animasyon / efekt       | Motion, Inter Variable (Fontsource), özel canvas parçacık efektleri                       |
+| Arayüz primitifleri     | HeroUI v3 (React Aria), Lucide ikonlar                                                    |
+| Animasyon / efekt       | CSS geçişleri ve keyframe'ler, HeroUI yerleşik animasyonları, Inter Variable (Fontsource) |
 | i18n                    | i18next + react-i18next                                                                   |
 | Test                    | Vitest 5 + Testing Library                                                                |
 | Lint / biçimlendirme    | ESLint 10, Prettier, Stylelint, cspell, dependency-cruiser                                |

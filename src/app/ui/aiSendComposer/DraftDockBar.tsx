@@ -88,15 +88,15 @@ function DraftDockBar({
 
   const toneClasses =
     statusTone === 'error'
-      ? 'border border-destructive/30 bg-destructive/12 text-destructive'
+      ? 'border border-danger/30 bg-danger/12 text-danger'
       : statusTone === 'warning'
         ? 'border border-amber-500/30 bg-amber-500/12 text-amber-400'
-        : 'bg-primary/10 text-primary'
+        : 'bg-default text-accent'
 
   return (
     <div
       data-testid="ai-draft-dock-bar"
-      className="motion-normal mx-auto flex h-10 max-w-full items-center gap-1 rounded-full border border-white/[0.09] bg-zinc-950/95 p-1 shadow-xl backdrop-blur-xl transition-colors hover:border-white/20"
+      className="motion-normal border-border bg-surface hover:border-border mx-auto flex h-10 max-w-full items-center gap-1 rounded-full border p-1 shadow-[var(--overlay-shadow)] transition-colors"
     >
       <button
         type="button"
@@ -105,15 +105,15 @@ function DraftDockBar({
         aria-label={isOpen ? t('ai_draft_close') : t('ai_draft_open')}
         aria-describedby={instructionLabel ? instructionsId : undefined}
         data-testid="ai-draft-badge"
-        className="group focus-visible:ring-ring/70 flex h-full min-w-0 flex-1 items-center gap-2 rounded-full pr-2.5 pl-1 text-left transition-colors hover:bg-white/10 focus-visible:ring-1 focus-visible:outline-none"
+        className="group focus-visible:ring-focus hover:bg-default flex h-full min-w-0 flex-1 items-center gap-2 rounded-full pr-2.5 pl-1 text-left transition-colors focus-visible:ring-1 focus-visible:outline-none"
       >
         <span
           style={
             statusTone === 'neutral'
               ? {
-                  color: 'var(--selection-color-source, oklch(var(--primary)))',
+                  color: 'var(--selection-color-source, var(--accent))',
                   backgroundColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 15%, transparent)'
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 15%, transparent)'
                 }
               : undefined
           }
@@ -141,15 +141,15 @@ function DraftDockBar({
           style={
             itemCount > 0
               ? {
-                  color: 'var(--selection-color-source, oklch(var(--primary)))',
+                  color: 'var(--selection-color-source, var(--accent))',
                   backgroundColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 14%, transparent)'
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 14%, transparent)'
                 }
               : undefined
           }
           className={cn(
             'text-ql-10 shrink-0 rounded-full px-2 py-0.5 font-semibold tabular-nums transition-colors @max-[15rem]:hidden',
-            itemCount > 0 ? 'text-primary bg-primary/10' : 'text-muted-foreground bg-white/10'
+            itemCount > 0 ? 'text-accent bg-default' : 'text-muted bg-default'
           )}
         >
           {t('ai_draft_content_count', { count: itemCount })}
@@ -160,7 +160,7 @@ function DraftDockBar({
             id={instructionsId}
             title={instructionLabel}
             data-testid="ai-draft-instruction-hint"
-            className="text-muted-foreground/70 flex size-4 shrink-0 items-center justify-center @max-[22rem]:hidden"
+            className="text-muted/70 flex size-4 shrink-0 items-center justify-center @max-[22rem]:hidden"
           >
             <FileText className="size-3" aria-hidden />
             <span className="sr-only">{instructionLabel}</span>
@@ -179,17 +179,17 @@ function DraftDockBar({
               className={cn(
                 'size-3.5 shrink-0 @min-[24rem]:hidden',
                 statusTone === 'neutral' && isSending && 'animate-spin',
-                statusTone === 'error' && 'text-destructive',
+                statusTone === 'error' && 'text-danger',
                 statusTone === 'warning' && 'text-amber-400',
-                statusTone === 'neutral' && 'text-muted-foreground'
+                statusTone === 'neutral' && 'text-muted'
               )}
             />
             <span
               className={cn(
                 'text-ql-11 max-w-[12rem] truncate font-medium @max-[24rem]:sr-only',
-                statusTone === 'error' && 'text-destructive',
+                statusTone === 'error' && 'text-danger',
                 statusTone === 'warning' && 'text-amber-400',
-                statusTone === 'neutral' && 'text-muted-foreground'
+                statusTone === 'neutral' && 'text-muted'
               )}
             >
               {statusLabel}
@@ -198,7 +198,7 @@ function DraftDockBar({
         )}
 
         <ChevronUp
-          className="text-muted-foreground/70 group-hover:text-foreground ml-0.5 size-3.5 shrink-0 transition-transform group-hover:-translate-y-px"
+          className="text-muted/70 group-hover:text-foreground ml-0.5 size-3.5 shrink-0 transition-transform group-hover:-translate-y-px"
           aria-hidden
         />
       </button>
@@ -217,8 +217,8 @@ function DraftDockBar({
             className={cn(
               'text-ql-11 h-8 shrink-0 gap-1.5 rounded-full px-3.5 font-semibold transition-[background-color,color,box-shadow]',
               canSend
-                ? 'bg-zinc-100 text-zinc-950 shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:bg-white hover:shadow-[0_0_24px_rgba(255,255,255,0.18)]'
-                : 'border-0 bg-zinc-800 text-zinc-400 opacity-100 shadow-none hover:bg-zinc-800'
+                ? 'bg-foreground text-background hover:bg-foreground/90'
+                : 'bg-surface-tertiary text-muted hover:bg-surface-tertiary border-0 opacity-100 shadow-none'
             )}
           >
             <SendIcon

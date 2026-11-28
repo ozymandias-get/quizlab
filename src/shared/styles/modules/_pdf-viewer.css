@@ -1,7 +1,5 @@
 .pdf-viewer-container {
-  /* The letterbox around a fitted page is a desktop surface, not the app's
-     page background: a neutral muted tone softens the white-document step. */
-  background: oklch(var(--muted) / 0.3);
+  background: var(--background-secondary);
   position: relative;
   overflow: hidden;
   height: 100%;
@@ -20,22 +18,27 @@
   height: 100%;
 }
 
+.pdf-viewer-container [data-native-pdf-scroll] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-scrollbar-thumb) transparent;
+}
+
 .pdf-viewer-container ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 .pdf-viewer-container ::-webkit-scrollbar-track {
-  background: oklch(0.15 0.01 60);
+  background: transparent;
 }
 
 .pdf-viewer-container ::-webkit-scrollbar-thumb {
-  background: oklch(0.4 0.01 60 / 0.5);
+  background: var(--app-scrollbar-thumb);
   border-radius: 4px;
 }
 
 .pdf-viewer-container ::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.5 0.01 60 / 0.6);
+  background: var(--app-scrollbar-thumb-hover);
 }
 
 /* ── Pan mode owns the pointer ────────────────────────────────────────
@@ -47,8 +50,9 @@
  *
  * `pdf-space-pan-active` is the same surface for the temporary Space-held pan;
  * `pdf-pan-mode-dragging` is separate because the hand closes while dragging.
- * These rules are unlayered and load with the shared sheet, so `!important` is
- * what makes them beat the per-layer cursor declarations that load later. */
+ * PDF.js loads its page/text/annotation CSS later from the viewer chunk, so the
+ * `!important` is what makes these mode cursors beat the per-layer cursor
+ * declarations regardless of the module's layer position. */
 
 .pdf-viewer-container:is(.pdf-pan-mode-active, .pdf-space-pan-active),
 .pdf-viewer-container:is(.pdf-pan-mode-active, .pdf-space-pan-active) * {

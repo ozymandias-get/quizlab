@@ -21,7 +21,7 @@
   box-shadow: 0 10px 30px -12px oklch(0 0 0 / 0.7);
   backdrop-filter: blur(16px);
   pointer-events: none;
-  animation: fadeInUp 0.2s ease-out;
+  animation: fadeInUp var(--duration-slow) var(--ease-standard);
 }
 
 /* One SVG mask paints the dim layer, so no seams can appear between the four

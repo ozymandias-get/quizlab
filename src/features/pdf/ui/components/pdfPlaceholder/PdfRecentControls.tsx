@@ -1,13 +1,6 @@
-import { Input } from '@app/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@app/components/ui/select'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
+import { ListBox, SearchField, Select } from '@heroui/react'
 import type { TFunction } from 'i18next'
 import { ArrowUpDown, History, Search, Trash2 } from 'lucide-react'
 import { memo, useCallback } from 'react'
@@ -41,10 +34,6 @@ function PdfRecentControls({
   onToggleMobileSearch,
   onClearAll
 }: PdfRecentControlsProps) {
-  const handleSearchChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => onSearchQueryChange(event.target.value),
-    [onSearchQueryChange]
-  )
   const handleSortChange = useCallback(
     (sortValue: string) => onSortModeChange(sortValue as SortMode),
     [onSortModeChange]
@@ -53,14 +42,16 @@ function PdfRecentControls({
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <History className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="border-border/80 bg-default/70 text-muted flex size-7 shrink-0 items-center justify-center rounded-lg border">
+            <History className="h-3.5 w-3.5" />
+          </span>
           <h3 className="text-ql-13 text-foreground truncate font-semibold">
             {t('resume_reading')}
           </h3>
           {recentCount > 0 && (
             <span
-              className="text-ql-11 inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.04] px-1.5 text-zinc-400 tabular-nums"
+              className="text-ql-11 border-border/80 bg-default/70 text-muted inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1.5 font-medium tabular-nums"
               aria-label={t('recent_count_aria', { count: recentCount })}
             >
               {recentCount}
@@ -74,7 +65,7 @@ function PdfRecentControls({
               variant="ghost"
               size="compact"
               onClick={onClearAll}
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/20"
+              className="text-muted hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/20"
               aria-label={t('clear_recent')}
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -93,7 +84,7 @@ function PdfRecentControls({
             variant="outline"
             size="compact"
             onClick={onToggleMobileSearch}
-            className="text-muted-foreground @min-[440px]:hidden"
+            className="text-muted @min-[440px]:hidden"
             aria-label={t('search_recent')}
           >
             <Search className="h-3.5 w-3.5" />
@@ -102,34 +93,49 @@ function PdfRecentControls({
           <div
             className={`${isMobileSearchOpen ? 'flex' : 'hidden'} text-ql-12 min-w-0 flex-1 @max-[440px]:order-last @max-[440px]:basis-full @min-[440px]:flex`}
           >
-            <div className="relative w-full">
-              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-              <Input
-                value={searchQuery}
-                onChange={handleSearchChange}
-                placeholder={t('search_recent_placeholder')}
-                size="sm"
-                className="pl-7"
-                aria-label={t('search_recent')}
-              />
-            </div>
+            <SearchField
+              fullWidth
+              value={searchQuery}
+              onChange={onSearchQueryChange}
+              aria-label={t('search_recent')}
+            >
+              <SearchField.Group className="border-border/80 bg-default/40 focus-within:border-focus/60 focus-within:bg-default/60 h-8 w-full rounded-lg transition-colors">
+                <SearchField.SearchIcon className="text-muted ms-2.5 size-3.5" />
+                <SearchField.Input
+                  placeholder={t('search_recent_placeholder')}
+                  className="text-ql-12 min-w-0 px-1.5"
+                />
+              </SearchField.Group>
+            </SearchField>
           </div>
 
-          <Select value={sortMode} onValueChange={handleSortChange}>
-            <SelectTrigger
-              size="sm"
-              className="text-foreground shrink-0 gap-1.5 pr-2 [&_svg]:h-3.5 [&_svg]:w-3.5"
-              aria-label={t('sort_recent_list')}
+          <Select
+            selectedKey={sortMode}
+            onSelectionChange={(key) => handleSortChange(String(key))}
+            aria-label={t('sort_recent_list')}
+          >
+            <Select.Trigger className="border-border/80 bg-default/40 hover:bg-default/70 hover:border-border-secondary text-foreground text-ql-12 h-8 min-h-8 shrink-0 items-center gap-1.5 rounded-lg border py-0 ps-2.5 pe-7 transition-colors [&_svg]:size-3.5">
+              <ArrowUpDown className="text-muted pointer-events-none shrink-0" />
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover
+              data-escape-owned=""
+              placement="bottom start"
+              offset={4}
+              className="min-w-[9rem]"
             >
-              <ArrowUpDown className="text-muted-foreground pointer-events-none shrink-0" />
-              <span className="text-ql-12">
-                <SelectValue />
-              </span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="recent">{t('sort_recent')}</SelectItem>
-              <SelectItem value="name">{t('sort_name')}</SelectItem>
-            </SelectContent>
+              <ListBox>
+                <ListBox.Item id="recent" textValue={t('sort_recent')}>
+                  {t('sort_recent')}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+                <ListBox.Item id="name" textValue={t('sort_name')}>
+                  {t('sort_name')}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              </ListBox>
+            </Select.Popover>
           </Select>
         </div>
       )}

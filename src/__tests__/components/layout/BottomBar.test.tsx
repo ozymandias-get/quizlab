@@ -70,44 +70,6 @@ vi.mock('@ui/components/Icons', () => ({
   getAiIcon: () => null
 }))
 
-vi.mock('@app/components/ui/sparkles', () => ({
-  SparklesCore: () => <div data-testid="sparkles-core" />,
-  default: () => <div data-testid="sparkles-core" />
-}))
-
-vi.mock('motion/react', () => {
-  const filterProps = (props: any) => {
-    const {
-      whileHover,
-      whileTap,
-      initial,
-      animate,
-      exit,
-      transition,
-      variants,
-      custom,
-      mode,
-      layout,
-      ...rest
-    } = props
-    return rest
-  }
-
-  return {
-    motion: {
-      div: ({ children, ...props }: any) => <div {...filterProps(props)}>{children}</div>,
-      button: ({ children, ...props }: any) => <button {...filterProps(props)}>{children}</button>,
-      span: ({ children, ...props }: any) => <span {...filterProps(props)}>{children}</span>
-    },
-    AnimatePresence: ({ children }: any) => <>{children}</>,
-    useAnimation: () => ({ start: vi.fn(), stop: vi.fn(), set: vi.fn() }),
-    useMotionValue: (initial: any) => ({ get: () => initial, set: vi.fn(), onChange: vi.fn() }),
-    useReducedMotion: () => false,
-    useSpring: (val: any) => val,
-    useTransform: () => ({ get: () => 1, set: vi.fn() })
-  }
-})
-
 const renderBar = (props: Record<string, unknown> = {}) =>
   render(
     <TooltipProvider delayDuration={0}>
@@ -120,7 +82,7 @@ describe('BottomBar', () => {
     vi.clearAllMocks()
   })
 
-  it('renders the resizer hub with two drag areas, two pills and one sparkles canvas', async () => {
+  it('renders the resizer hub with two drag areas and two handle pills', () => {
     const { container } = renderBar()
 
     expect(container.querySelector('.resizer-hub-container')).toBeInTheDocument()
@@ -129,11 +91,6 @@ describe('BottomBar', () => {
     expect(container.querySelectorAll('.resizer-drag-area')).toHaveLength(2)
     expect(container.querySelectorAll('.resizer-handle')).toHaveLength(2)
     expect(container.querySelectorAll('[class*="lucide-grip-vertical"]')).toHaveLength(2)
-
-    // SparklesCore is React.lazy, so it only lands after the dynamic import
-    // resolves. Single shared canvas covering the hub (perf: 1 canvas vs 2).
-    const sparkles = await screen.findAllByTestId('sparkles-core')
-    expect(sparkles).toHaveLength(1)
   })
 
   it('opens and closes the settings modal from the dock', () => {

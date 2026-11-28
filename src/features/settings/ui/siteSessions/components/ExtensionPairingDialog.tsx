@@ -73,9 +73,7 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
         <h3 id={titleId} className="text-ql-16 text-foreground font-semibold">
           {t('ws_extension_pairing_title')}
         </h3>
-        <p className="text-ql-13 text-muted-foreground leading-relaxed">
-          {t('ws_extension_pairing_desc')}
-        </p>
+        <p className="text-ql-13 text-muted leading-relaxed">{t('ws_extension_pairing_desc')}</p>
 
         <div className="flex flex-col gap-2">
           <Button
@@ -110,7 +108,7 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
               </span>
               <div className="flex items-center justify-between gap-2">
                 <code
-                  className="text-ql-10 text-muted-foreground min-w-0 flex-1 truncate font-mono select-all"
+                  className="text-ql-10 text-muted min-w-0 flex-1 truncate font-mono select-all"
                   title={installed.path}
                 >
                   {installed.path}
@@ -130,9 +128,7 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
                   </span>
                 </Button>
               </div>
-              <p className="text-ql-11 text-muted-foreground leading-relaxed">
-                {t(installStatusKey)}
-              </p>
+              <p className="text-ql-11 text-muted leading-relaxed">{t(installStatusKey)}</p>
               {installed.refreshed && installedLoaded && (
                 <p className="text-ql-11 leading-relaxed text-amber-400">
                   {t('ws_extension_install_reload_hint')}
@@ -142,23 +138,23 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
           )}
 
           {installFailed && (
-            <p role="alert" className="text-ql-11 text-destructive">
+            <p role="alert" className="text-ql-11 text-danger">
               {t('ws_extension_install_error')}
             </p>
           )}
         </div>
 
         <ol className="flex flex-col gap-2">
-          <li className="text-ql-12 text-muted-foreground leading-relaxed">
+          <li className="text-ql-12 text-muted leading-relaxed">
             {t('ws_extension_pairing_step1')}
           </li>
-          <li className="text-ql-12 text-muted-foreground leading-relaxed">
+          <li className="text-ql-12 text-muted leading-relaxed">
             {t('ws_extension_pairing_step2')}
           </li>
-          <li className="text-ql-12 text-muted-foreground leading-relaxed">
+          <li className="text-ql-12 text-muted leading-relaxed">
             {t('ws_extension_pairing_step3')}
           </li>
-          <li className="text-ql-12 text-muted-foreground leading-relaxed">
+          <li className="text-ql-12 text-muted leading-relaxed">
             {t('ws_extension_pairing_step4')}
           </li>
         </ol>
@@ -167,8 +163,8 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
           <span className="text-ql-12 text-foreground font-semibold">
             {t('ws_extension_pairing_code_label')}
           </span>
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-zinc-950/80 p-2">
-            <span className="text-ql-12 text-muted-foreground min-w-0 flex-1 truncate font-mono select-all">
+          <div className="border-border bg-surface flex items-center justify-between gap-2 rounded-lg border p-2">
+            <span className="text-ql-12 text-muted min-w-0 flex-1 truncate font-mono select-all">
               {isLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
@@ -198,12 +194,12 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
               )}
             </Button>
           </div>
-          <p className="text-ql-11 text-muted-foreground leading-relaxed">
+          <p className="text-ql-11 text-muted leading-relaxed">
             {t('ws_extension_pairing_code_hint')}
           </p>
         </div>
 
-        <p role="status" className="text-ql-12 text-muted-foreground">
+        <p role="status" className="text-ql-12 text-muted">
           {isPaired
             ? t('ws_extension_pairing_status_paired')
             : isConnected
@@ -211,7 +207,7 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
               : t('ws_extension_pairing_status_waiting')}
         </p>
 
-        <Button type="button" onClick={onClose} className="mt-1 w-full">
+        <Button type="button" variant="secondary" onClick={onClose} className="mt-1 w-full">
           <span className="text-ql-12">{t('ws_extension_pairing_done_btn')}</span>
         </Button>
       </div>

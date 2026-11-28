@@ -177,15 +177,15 @@ const ModelsTab = memo(() => {
           </SettingsSection>
         }
         footer={
-          <div className="space-y-1 border-t border-white/[0.07] px-1 pt-4">
-            <p className="text-ql-12 text-muted-foreground">
+          <div className="border-border space-y-1 border-t px-1 pt-4">
+            <p className="text-ql-12 text-muted">
               {t('active_models')}:{' '}
               <span className="text-foreground tabular-nums">
                 {enabledModelsCount} / {modelsList.length}
               </span>{' '}
               {t('models_count')}
             </p>
-            <p className="text-ql-12 text-muted-foreground">{t('ai_catalog_hint')}</p>
+            <p className="text-ql-12 text-muted">{t('ai_catalog_hint')}</p>
           </div>
         }
       />

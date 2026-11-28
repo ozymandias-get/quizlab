@@ -5,13 +5,10 @@ import { GripVertical } from 'lucide-react'
 import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
-  lazy,
   memo,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
-  Suspense,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -23,8 +20,6 @@ import FloatingDockInner from './FloatingDockInner'
 import SettingsModalPortal from './SettingsModalPortal'
 import type { BottomBarProps } from './types'
 import { useBottomBarStyles } from './useBottomBarStyles'
-
-const SparklesCore = lazy(() => import('@app/components/ui/sparkles'))
 
 /** Fixed pixel step for keyboard-driven resizing (ArrowLeft/ArrowRight). */
 const RESIZE_KEY_STEP_PX = 32
@@ -54,38 +49,18 @@ const HANDLE_CLASS =
  */
 const handlebarAboveDock = (
   <div className={`${HANDLE_CLASS} resizer-handle--above`}>
-    <GripVertical className="text-muted-foreground h-3.5 w-3.5" />
+    <GripVertical className="text-muted h-3.5 w-3.5" />
   </div>
 )
 
 const handlebarBelowDock = (
   <div className={`${HANDLE_CLASS} resizer-handle--below`}>
-    <GripVertical className="text-muted-foreground h-3.5 w-3.5" />
+    <GripVertical className="text-muted h-3.5 w-3.5" />
   </div>
 )
 
 /** Vertical room a handle needs outside the visual dock: 40px pill + 6px gap + padding. */
 const DOCK_HANDLE_CLEARANCE = 48
-
-/** Single shared particles node — lightweight micro-canvas.
- *  Stays mounted across a resize and pauses in place,
- *  so the animation loop does not consume CPU cycles during drag.
- *  It is not rendered at all under `prefers-reduced-motion`. */
-const SparklesNode = memo(function SparklesNode({ paused = false }: { paused?: boolean }) {
-  return (
-    <Suspense fallback={null}>
-      <SparklesCore
-        background="transparent"
-        minSize={0.4}
-        maxSize={0.9}
-        particleDensity={5}
-        paused={paused}
-        className="motion-normal pointer-events-none absolute inset-0 h-full w-full opacity-20"
-        particleColor="#d4d4d8"
-      />
-    </Suspense>
-  )
-})
 
 function BottomBar({
   onHoverChange,
@@ -107,18 +82,6 @@ function BottomBar({
   )
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [settingsInitialTab, setSettingsInitialTab] = useState<string | undefined>()
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setPrefersReducedMotion(mediaQuery.matches)
-
-    const handleMediaQuery = (e: MediaQueryListEvent) => {
-      setPrefersReducedMotion(e.matches)
-    }
-    mediaQuery.addEventListener('change', handleMediaQuery)
-    return () => mediaQuery.removeEventListener('change', handleMediaQuery)
-  }, [])
 
   const { shellStyle, stackStyle, clampedScale } = useBottomBarStyles(
     bottomBarOpacity,
@@ -257,11 +220,6 @@ function BottomBar({
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >
-        {!prefersReducedMotion && (
-          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-            <SparklesNode paused={isResizing} />
-          </div>
-        )}
         <div
           role="separator"
           aria-orientation="vertical"

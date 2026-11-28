@@ -76,14 +76,14 @@ function GoogleDrivePanel({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="relative flex items-center justify-between gap-4 border-b border-white/[0.07] bg-zinc-950/80 px-4 py-2.5">
+      <div className="border-border bg-surface relative flex items-center justify-between gap-4 border-b px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="text-foreground flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04] shadow-xs">
+          <div className="text-foreground border-border bg-default flex h-9 w-9 items-center justify-center rounded-lg border shadow-[var(--surface-shadow)]">
             {getAiIcon('gdrive')}
           </div>
           <div className="min-w-0">
             <div className="text-ql-13 text-foreground truncate font-semibold">{title}</div>
-            <div className="text-ql-12 text-muted-foreground truncate">{description}</div>
+            <div className="text-ql-12 text-muted truncate">{description}</div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -95,7 +95,7 @@ function GoogleDrivePanel({
         {/* Soft inner edge between the themed chrome and the embedded page. */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-b from-zinc-950/70 to-transparent"
+          className="from-surface/70 pointer-events-none absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-b to-transparent"
         />
       </div>
 
@@ -112,27 +112,27 @@ function GoogleDrivePanel({
             role="status"
             aria-busy="true"
             aria-live="polite"
-            className="pointer-events-none absolute inset-0 z-10 flex flex-col gap-5 bg-zinc-950/80 p-5"
+            className="bg-surface pointer-events-none absolute inset-0 z-10 flex flex-col gap-5 p-5"
           >
             <span className="sr-only">{t('loading')}</span>
             <div className="flex items-center gap-3">
-              <div className="h-9 w-9 shrink-0 rounded-lg bg-zinc-900/60 motion-safe:animate-pulse" />
+              <div className="bg-surface h-9 w-9 shrink-0 rounded-lg motion-safe:animate-pulse" />
               <div className="min-w-0 flex-1 space-y-2">
-                <div className="h-3 w-40 max-w-full rounded-full bg-zinc-900/60 motion-safe:animate-pulse" />
-                <div className="h-2.5 w-64 max-w-full rounded-full bg-zinc-900/60 motion-safe:animate-pulse" />
+                <div className="bg-surface h-3 w-40 max-w-full rounded-full motion-safe:animate-pulse" />
+                <div className="bg-surface h-2.5 w-64 max-w-full rounded-full motion-safe:animate-pulse" />
               </div>
             </div>
-            <div className="h-9 w-full rounded-lg bg-zinc-900/60 motion-safe:animate-pulse" />
+            <div className="bg-surface h-9 w-full rounded-lg motion-safe:animate-pulse" />
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {SKELETON_ROWS.map((row) => (
                 <div
                   key={row}
-                  className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-zinc-900/60 p-3"
+                  className="border-border bg-surface flex items-center gap-3 rounded-xl border p-3"
                 >
-                  <div className="h-10 w-10 shrink-0 rounded-lg bg-zinc-900/60 motion-safe:animate-pulse" />
+                  <div className="bg-surface h-10 w-10 shrink-0 rounded-lg motion-safe:animate-pulse" />
                   <div className="min-w-0 flex-1 space-y-2">
-                    <div className="h-2.5 w-4/5 rounded-full bg-zinc-900/60 motion-safe:animate-pulse" />
-                    <div className="h-2 w-1/2 rounded-full bg-zinc-900/60 motion-safe:animate-pulse" />
+                    <div className="bg-surface h-2.5 w-4/5 rounded-full motion-safe:animate-pulse" />
+                    <div className="bg-surface h-2 w-1/2 rounded-full motion-safe:animate-pulse" />
                   </div>
                 </div>
               ))}
@@ -141,9 +141,9 @@ function GoogleDrivePanel({
         )}
 
         {error && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-zinc-950/85 p-6 text-center backdrop-blur-xl">
+          <div className="bg-surface absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 p-6 text-center">
             <AlertTriangle className="h-5 w-5 text-amber-500" aria-hidden />
-            <p className="text-ql-12 text-muted-foreground max-w-sm break-words">{error}</p>
+            <p className="text-ql-12 text-muted max-w-sm break-words">{error}</p>
             {handleRetry && (
               <Button type="button" variant="outline" size="sm" onClick={handleRetry}>
                 <RefreshCw className="h-3.5 w-3.5" />

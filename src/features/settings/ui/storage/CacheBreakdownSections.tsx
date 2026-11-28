@@ -4,25 +4,26 @@
  */
 import { formatBytes } from '@shared/lib/formatUtils'
 import { cn } from '@shared/lib/uiUtils'
-import { CollapsiblePanel, SettingsSection } from '@shared/ui/components/primitives'
+import { SettingsSection } from '@shared/ui/components/primitives'
 
+import { Disclosure } from '@heroui/react'
 import type { TFunction } from 'i18next'
-import { ChevronDown, FolderTree, Layers } from 'lucide-react'
-import { memo, useId, useState } from 'react'
+import { FolderTree, Layers } from 'lucide-react'
+import { memo } from 'react'
 
 import type { PartitionCacheRow } from './cacheUsageSummary'
 import { groupPartitionCacheRows } from './cacheUsageSummary'
 import { PartitionRow, RootCacheRow } from './StorageComponents'
 
-/** Nested list surface: recessed inside a section card, so it never uses `bg-card`. */
-const INSET_LIST = 'border-white/[0.07] bg-zinc-950/40 rounded-xl border'
+/** Nested list surface: recessed inside a section card, so it never uses `bg-surface`. */
+const INSET_LIST = 'border-border bg-surface rounded-xl border'
 
 type PartitionGroupModel = ReturnType<typeof groupPartitionCacheRows>[number]
 
 /**
- * A multi-profile partition group. Kept as a disclosure (not a native
- * `<details>`) so the body can use the shared accordion motion: the native
- * element hides its content before an exit transition can run.
+ * A multi-profile partition group. HeroUI's disclosure owns the height,
+ * opacity and indicator rotation, and keeps the rows mounted (hidden) while
+ * closed so the storage probes can still read them without opening the group.
  */
 const PartitionGroup = memo(function PartitionGroup({
   group,
@@ -33,37 +34,25 @@ const PartitionGroup = memo(function PartitionGroup({
   onClearPartition: (partitionKey: string) => void
   t: TFunction
 }) {
-  const [isOpen, setIsOpen] = useState(false)
-  const panelId = useId()
-
   return (
-    <div>
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-        onClick={() => setIsOpen((open) => !open)}
-        className="focus-visible:ring-ring/70 flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors select-none hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <ChevronDown
-          aria-hidden
-          className={`motion-slow h-4 w-4 shrink-0 transition-transform ease-in-out motion-reduce:transition-none ${
-            isOpen ? 'rotate-180' : ''
-          }`}
-        />
-        <span className="text-ql-12 text-foreground min-w-0 flex-1 truncate font-medium">
-          {group.label}
-        </span>
-        <span className="text-ql-11 text-muted-foreground">
-          {t('storage_profiles_count', { count: group.rows.length })}
-        </span>
-        <span className="text-ql-12 text-muted-foreground font-mono tabular-nums">
-          {formatBytes(group.size)}
-        </span>
-      </button>
+    <Disclosure>
+      <Disclosure.Heading className="m-0">
+        <Disclosure.Trigger className="focus-visible:ring-focus motion-normal ease-standard hover:bg-surface-secondary flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors select-none focus-visible:ring-2 focus-visible:outline-none">
+          <Disclosure.Indicator className="text-muted ms-0 h-4 w-4 shrink-0" />
+          <span className="text-ql-12 text-foreground min-w-0 flex-1 truncate font-medium">
+            {group.label}
+          </span>
+          <span className="text-ql-11 text-muted">
+            {t('storage_profiles_count', { count: group.rows.length })}
+          </span>
+          <span className="text-ql-12 text-muted font-mono tabular-nums">
+            {formatBytes(group.size)}
+          </span>
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
 
-      <CollapsiblePanel isOpen={isOpen}>
-        <div id={panelId} className="divide-y divide-white/5 border-t border-white/[0.07] pl-4">
+      <Disclosure.Content>
+        <div className="divide-border border-border divide-y border-t pl-4">
           {group.rows.map((row) => (
             <PartitionRow
               key={row.key}
@@ -76,8 +65,8 @@ const PartitionGroup = memo(function PartitionGroup({
             />
           ))}
         </div>
-      </CollapsiblePanel>
-    </div>
+      </Disclosure.Content>
+    </Disclosure>
   )
 })
 
@@ -121,7 +110,7 @@ export const PartitionCacheSection = memo(function PartitionCacheSection({
       icon={<Layers className="h-4 w-4" />}
       title={t('storage_services_count', { count: groups.length })}
     >
-      <div className={cn(INSET_LIST, 'divide-y divide-white/5 overflow-hidden')}>
+      <div className={cn(INSET_LIST, 'divide-border divide-y overflow-hidden')}>
         {groups.map((group) =>
           group.rows.length === 1 ? (
             <PartitionRow
@@ -143,7 +132,7 @@ export const PartitionCacheSection = memo(function PartitionCacheSection({
           )
         )}
       </div>
-      <p className="text-ql-11 text-muted-foreground">
+      <p className="text-ql-11 text-muted">
         {t('storage_partition_summary', {
           smart: t('smart_cache_desc'),
           cold: rows.filter((row) => row.category === 'cold').length,

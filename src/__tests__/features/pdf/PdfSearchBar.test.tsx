@@ -4,6 +4,10 @@ import { TooltipProvider } from '@shared/ui/components/primitives'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
+}))
+
 const renderWithTooltip = (ui: React.ReactNode) => render(<TooltipProvider>{ui}</TooltipProvider>)
 
 describe('PdfSearchBar', () => {
@@ -50,10 +54,66 @@ describe('PdfSearchBar', () => {
     expect(onKeywordChange).toHaveBeenCalledWith('neurology')
 
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(onSearch).toHaveBeenCalled()
+    expect(onSearch).toHaveBeenCalledTimes(1)
 
     fireEvent.keyDown(input, { key: 'Escape' })
-    expect(onClear).toHaveBeenCalled()
+    expect(onClear).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not trigger search on Enter during IME composition', () => {
+    const onSearch = vi.fn()
+    renderWithTooltip(
+      <PdfSearchBar
+        isOpen
+        onToggle={vi.fn()}
+        keyword="nihon"
+        onKeywordChange={vi.fn()}
+        onSearch={onSearch}
+        onClear={vi.fn()}
+      />
+    )
+
+    const input = screen.getByDisplayValue('nihon')
+    fireEvent.compositionStart(input)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onSearch).not.toHaveBeenCalled()
+
+    fireEvent.compositionEnd(input)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onSearch).toHaveBeenCalledTimes(1)
+  })
+
+  it('supports case-sensitive, whole-word, search button and clear button controls', () => {
+    const onSearch = vi.fn()
+    const onKeywordChange = vi.fn()
+    const onToggleCaseSensitive = vi.fn()
+    const onToggleWholeWord = vi.fn()
+    renderWithTooltip(
+      <PdfSearchBar
+        isOpen
+        onToggle={vi.fn()}
+        keyword="cell"
+        onKeywordChange={onKeywordChange}
+        onSearch={onSearch}
+        onClear={vi.fn()}
+        caseSensitive={false}
+        wholeWord={false}
+        onToggleCaseSensitive={onToggleCaseSensitive}
+        onToggleWholeWord={onToggleWholeWord}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'search' }))
+    expect(onSearch).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'search_match_case' }))
+    expect(onToggleCaseSensitive).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'search_whole_word' }))
+    expect(onToggleWholeWord).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear' }))
+    expect(onKeywordChange).toHaveBeenCalledWith('')
   })
 
   it('shows the total match count without a fictional current match', () => {
@@ -104,6 +164,6 @@ describe('PdfSearchBar', () => {
     )
 
     expect(screen.getByTestId('pdf-search-match-count')).toHaveTextContent('0')
-    expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('searchbox')).not.toHaveAttribute('aria-invalid', 'true')
   })
 })

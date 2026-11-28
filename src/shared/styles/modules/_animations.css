@@ -43,13 +43,39 @@
 }
 
 .animate-app-enter {
-  animation: appEnter 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation: appEnter var(--duration-slower) var(--ease-standard) forwards;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-app-enter {
-    animation-duration: 0.001s;
+/* Generic surface enter used by overlays, toasts and list items. Kept separate
+   from `appEnter` so the window fade and a panel reveal can be tuned apart. */
+@keyframes surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.995);
   }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-surface-in {
+  animation: surface-in var(--duration-normal) var(--ease-standard) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in var(--duration-normal) var(--ease-standard) both;
 }
 
 @keyframes toast-progress-shrink {
@@ -63,14 +89,20 @@
 }
 
 /* Global courtesy pass: CSS animations, shimmer and decorative transitions
-   collapse for users who explicitly asked the OS for less motion. */
+   collapse for users who explicitly asked the OS for less motion. Delays are
+   zeroed too: a stagger that only moves the start time still reads as motion,
+   and a decorative reveal must not start late after the rule said "less".
+   Functional timers (toast lifetime, tooltip open delay) live in JavaScript
+   and are not affected. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }

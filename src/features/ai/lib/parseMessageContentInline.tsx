@@ -17,7 +17,7 @@ export function formatInline(text: string): ReactNode[] {
       parts.push(
         <code
           key={`c-${match.index}`}
-          className="text-ql-12 rounded-md border border-white/[0.07] bg-zinc-950 px-1.5 py-0.5 font-mono text-zinc-200"
+          className="text-ql-12 border-border bg-surface text-foreground rounded-md border px-1.5 py-0.5 font-mono"
         >
           {match[1].slice(1, -1)}
         </code>
@@ -36,7 +36,7 @@ export function formatInline(text: string): ReactNode[] {
       )
     } else if (match[4]) {
       parts.push(
-        <span key={`s-${match.index}`} className="text-muted-foreground line-through">
+        <span key={`s-${match.index}`} className="text-muted line-through">
           {match[4].slice(2, -2)}
         </span>
       )
@@ -53,7 +53,7 @@ export function formatInline(text: string): ReactNode[] {
               href={url}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary decoration-primary/30 hover:decoration-primary/60 underline underline-offset-2 transition-colors"
+              className="text-accent decoration-primary/30 hover:decoration-primary/60 underline underline-offset-2 transition-colors"
             >
               {url}
             </a>
@@ -72,7 +72,7 @@ export function formatInline(text: string): ReactNode[] {
               href={linkUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary decoration-primary/30 hover:decoration-primary/60 underline underline-offset-2 transition-colors"
+              className="text-accent decoration-primary/30 hover:decoration-primary/60 underline underline-offset-2 transition-colors"
             >
               {linkText}
             </a>

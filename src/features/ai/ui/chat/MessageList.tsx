@@ -172,10 +172,7 @@ const MessageList = memo(function MessageList({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div
-        ref={containerRef}
-        className="custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_rgba(245,158,11,0.03)_0%,_transparent_60%)]"
-      >
+      <div ref={containerRef} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div className="relative min-h-full px-4 py-4 sm:px-6 lg:px-8">
           {topPad > 0 && <div aria-hidden="true" style={{ height: topPad }} />}
           {rows.slice(start, end).map(renderRow)}
@@ -201,7 +198,7 @@ const MessageList = memo(function MessageList({
           onClick={scrollToTop}
           aria-label={t('api_chat_scroll_to_top')}
           title={t('api_chat_scroll_to_top')}
-          className="text-ql-11 shadow-ambient-md absolute right-4 bottom-16 z-10 gap-1 rounded-full border border-white/12 bg-zinc-950/90 text-zinc-300 backdrop-blur-xl hover:bg-white/5 hover:text-zinc-100"
+          className="text-ql-11 border-border bg-surface text-foreground hover:bg-default hover:text-foreground absolute right-4 bottom-16 z-10 gap-1 rounded-full border shadow-[var(--surface-shadow)]"
         >
           <ChevronUp className="h-3.5 w-3.5" />
           <span className="max-sm:sr-only">{t('api_chat_scroll_to_top')}</span>

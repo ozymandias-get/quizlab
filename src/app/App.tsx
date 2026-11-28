@@ -2,7 +2,6 @@ import ToastContainer from '@app/components/Toast/ToastContainer'
 import MainWorkspace from '@app/ui/MainWorkspace'
 import { useLanguage } from '@shared/stores/languageStore'
 
-import { AnimatePresence, LayoutGroup } from 'motion/react'
 import type { RefObject } from 'react'
 import { lazy, memo, Suspense, useCallback, useMemo } from 'react'
 
@@ -43,7 +42,6 @@ function App() {
     updateAvailable,
     updateInfo,
     isLayoutSwapped,
-    animations,
     isAiSurfaceMounted,
     panelResize,
     updateNotice,
@@ -118,87 +116,78 @@ function App() {
   })
 
   return (
-    <LayoutGroup>
+    <div
+      className="animate-app-enter bg-background relative h-screen w-screen overflow-hidden"
+      {...rootDragHandlers}
+    >
+      <ToastContainer />
+
+      {/* The workspace pads its top edge, but that gutter was not part of any
+          drag region: only the tab strips were draggable. This invisible strip
+          covers exactly that empty padding (h-2…h-4 matches pt-2…pt-4) so the
+          window can be grabbed from the top edge without overlaying tabs. */}
       <div
-        className="animate-app-enter relative h-screen w-screen overflow-hidden"
-        {...rootDragHandlers}
-      >
-        <ToastContainer />
+        aria-hidden
+        className="app-drag-gutter absolute inset-x-0 top-0 z-10 h-2 sm:h-3 md:h-4"
+      />
 
-        {/* The workspace pads its top edge, but that gutter was not part of any
-            drag region: only the tab strips were draggable. This invisible strip
-            covers exactly that empty padding (h-3…h-6 matches py-3…py-6) so the
-            window can be grabbed from the top edge without overlaying tabs. */}
-        <div
-          aria-hidden
-          className="app-drag-gutter absolute inset-x-0 top-0 z-10 h-3 sm:h-4 md:h-5 lg:h-6"
+      {/* Only one workspace surface exists at a time. Focus mode replaces the
+          split view instead of stacking a second full set of native view hosts
+          underneath it. */}
+      {!isFocusActive && (
+        <MainWorkspace
+          isLayoutSwapped={isLayoutSwapped}
+          leftPanelWidth={leftPanelWidth}
+          leftPanelRef={leftPanelRef as RefObject<HTMLDivElement>}
+          resizerRef={resizerRef as RefObject<HTMLDivElement>}
+          handlePointerDown={handlePointerDown}
+          handlePointerMove={handlePointerMove}
+          handlePointerUp={handlePointerUp}
+          handleLostPointerCapture={handleLostPointerCapture}
+          handleResizerDoubleClick={handleResizerDoubleClick}
+          onKeyboardResize={nudgeLeftPanelWidth}
+          isResizeReversed={isLayoutSwapped}
+          isAiSurfaceMounted={isAiSurfaceMounted}
+          isResizing={isResizing}
+          leftPanelProps={combinedLeftPanelProps}
+          isInteractionBlocked={isInteractionBlocked}
+          isPanelResizing={isPanelResizing}
+          isAiSurfaceActive={!isAiFocusSurface}
+          isBehindFocusShell={false}
+          aiViewSurfaceState={aiViewSurfaceState}
         />
+      )}
 
-        <AnimatePresence initial={false}>
-          {!isFocusActive && (
-            <div key="workspace">
-              <MainWorkspace
-                isLayoutSwapped={isLayoutSwapped}
-                leftPanelWidth={leftPanelWidth}
-                leftPanelRef={leftPanelRef as RefObject<HTMLDivElement>}
-                resizerRef={resizerRef as RefObject<HTMLDivElement>}
-                containerVariants={animations.containerVariants}
-                leftPanelVariants={animations.leftPanelVariants}
-                rightPanelVariants={animations.rightPanelVariants}
-                resizerVariants={animations.resizerVariants}
-                handlePointerDown={handlePointerDown}
-                handlePointerMove={handlePointerMove}
-                handlePointerUp={handlePointerUp}
-                handleLostPointerCapture={handleLostPointerCapture}
-                handleResizerDoubleClick={handleResizerDoubleClick}
-                onKeyboardResize={nudgeLeftPanelWidth}
-                isResizeReversed={isLayoutSwapped}
-                isAiSurfaceMounted={isAiSurfaceMounted}
-                isResizing={isResizing}
-                leftPanelProps={combinedLeftPanelProps}
-                isInteractionBlocked={isInteractionBlocked}
-                isPanelResizing={isPanelResizing}
-                isAiSurfaceActive={!isAiFocusSurface}
-                isBehindFocusShell={isFocusActive}
-                aiViewSurfaceState={aiViewSurfaceState}
-              />
-            </div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {focus.mode !== null && (
-            <Suspense fallback={null}>
-              <FocusOverlay
-                key="focus-overlay"
-                mode={focus.mode}
-                onClose={focus.close}
-                isAiSurfaceMounted={isAiSurfaceMounted}
-                isResizing={false}
-                isAiSurfaceActive={isAiFocusSurface}
-                aiViewSurfaceState={aiViewSurfaceState}
-              />
-            </Suspense>
-          )}
-        </AnimatePresence>
-
+      {focus.mode !== null && (
         <Suspense fallback={null}>
-          <PendingAiSendLayer />
+          <FocusOverlay
+            key="focus-overlay"
+            mode={focus.mode}
+            onClose={focus.close}
+            isAiSurfaceMounted={isAiSurfaceMounted}
+            isResizing={false}
+            isAiSurfaceActive={isAiFocusSurface}
+            aiViewSurfaceState={aiViewSurfaceState}
+          />
         </Suspense>
+      )}
 
+      <Suspense fallback={null}>
+        <PendingAiSendLayer />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <CaptureChoiceMenu />
+      </Suspense>
+
+      <ScreenshotToolLayer />
+
+      {!isOnboardingDone && (
         <Suspense fallback={null}>
-          <CaptureChoiceMenu />
+          <LanguageSelectionDialog />
         </Suspense>
-
-        <ScreenshotToolLayer />
-
-        {!isOnboardingDone && (
-          <Suspense fallback={null}>
-            <LanguageSelectionDialog />
-          </Suspense>
-        )}
-      </div>
-    </LayoutGroup>
+      )}
+    </div>
   )
 }
 

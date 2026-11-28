@@ -43,17 +43,33 @@ describe('AI Home favorites', () => {
     mockSetEnabled.mockClear()
   })
 
-  it('starts with every catalogue section collapsed to keep the home page compact', () => {
+  it('opens personal sections by default while keeping full catalogues collapsed', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     for (const name of [
       /ai_home.favorites_title/,
-      /ai_home.models_title/,
-      /ai_home.sites_title/,
       /ai_home.recent_title/,
       /ai_home.pinned_title/
     ]) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'true')
+    }
+    for (const name of [/ai_home.models_title/, /ai_home.sites_title/]) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false')
     }
+  })
+
+  it('filters models via the search bar and clears with Escape', () => {
+    const open = vi.fn()
+    render(<AiHomePage onOpenModel={open} />)
+    const searchInput = screen.getByRole('searchbox', { name: 'ai_home.search_placeholder' })
+    fireEvent.change(searchInput, { target: { value: 'grok' } })
+
+    const grokButton = screen.getByRole('button', { name: 'Grok' })
+    expect(grokButton).toBeInTheDocument()
+    fireEvent.click(grokButton)
+    expect(open).toHaveBeenCalledWith('grok')
+
+    fireEvent.keyDown(searchInput, { key: 'Escape' })
+    expect(searchInput).toHaveValue('')
   })
 
   it('lists every service even when only three are enabled, with API Chat kept as a separate card', () => {

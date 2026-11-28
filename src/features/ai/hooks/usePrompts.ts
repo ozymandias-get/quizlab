@@ -17,7 +17,7 @@ interface UsePromptsReturn {
   deletePrompt: (id: string) => void
   selectPrompt: (id: string) => void
   clearSelection: () => void
-  /** Reorders custom prompts to match the given id order (drag/drop). */
+  /** Reorders custom prompts to match the given id order (drag or Move buttons). */
   reorderPrompts: (orderedIds: string[]) => void
   /** Moves one custom prompt to the front of the list. */
   pinPrompt: (id: string) => void

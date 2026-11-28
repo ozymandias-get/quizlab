@@ -2,12 +2,12 @@ import { useAddCustomAi } from '@platform/electron/api/useSettingsAiApi'
 
 import { Input } from '@app/components/ui/input'
 import { Label } from '@app/components/ui/label'
-import { ShimmerButton } from '@app/components/ui/shimmer-button'
 import { useToastActions } from '@app/providers'
 import { Logger } from '@shared/lib/logger'
 import { parseHttpUrl, validateHttpUrl } from '@shared/lib/urlUtils'
-import { Button, CollapsiblePanel, SettingsSection } from '@shared/ui/components/primitives'
+import { Button, SettingsSection } from '@shared/ui/components/primitives'
 
+import { Disclosure } from '@heroui/react'
 import { Loader2, Plus } from 'lucide-react'
 import { type FormEvent, memo, useState } from 'react'
 
@@ -95,69 +95,72 @@ const AddAiModelForm = memo(function AddAiModelForm({
     }
   }
 
-  // The add form is deliberately compact: each control opts into the 12px
-  // scale explicitly, so it no longer depends on an inherited wrapper size.
+  // The form is shown by the surrounding models/sites toolbar, not by a
+  // disclosure trigger of its own. A bare HeroUI `Disclosure` still owns the
+  // height/opacity transition and keeps the form mounted (hidden) while closed,
+  // so a half-typed draft survives hiding the panel.
   return (
-    <CollapsiblePanel isOpen={showAddForm} className="rounded-2xl">
-      <SettingsSection
-        icon={<Plus className="h-4 w-4" />}
-        title={isSite ? t('add_site') : t('add_custom_ai')}
-      >
-        <form onSubmit={handleAddAi} className="flex flex-col gap-4">
-          <div className="@container">
-            <div className="grid grid-cols-1 gap-4 @min-[520px]:grid-cols-2">
-              <div className="text-ql-12 space-y-1.5">
-                <Label className="text-ql-11 text-muted-foreground font-medium">{t('name')}</Label>
-                <Input
-                  value={newAiName}
-                  onChange={(e) => {
-                    setNewAiName(e.target.value)
-                    if (nameError) setNameError(validateName(e.target.value))
-                  }}
-                  onBlur={() => setNameError(validateName(newAiName))}
-                  placeholder={isSite ? t('placeholder_site_name') : t('placeholder_ai_name')}
-                  aria-invalid={!!nameError}
-                  className="text-ql-12"
-                />
-                {/* Reserved slot: validation never pushes the form down. */}
-                <span
-                  role="alert"
-                  aria-live="polite"
-                  className="text-destructive text-ql-11 block min-h-[1.25rem] px-1"
-                >
-                  {nameError}
-                </span>
-              </div>
-              <div className="text-ql-12 space-y-1.5">
-                <Label className="text-ql-11 text-muted-foreground font-medium">{t('url')}</Label>
-                <Input
-                  value={newAiUrl}
-                  onChange={(e) => {
-                    setNewAiUrl(e.target.value)
-                    if (urlError) setUrlError(validateUrl(e.target.value))
-                  }}
-                  onBlur={() => setUrlError(validateUrl(newAiUrl))}
-                  placeholder="https://..."
-                  aria-invalid={!!urlError}
-                  className="text-ql-12"
-                />
-                <span
-                  role="alert"
-                  aria-live="polite"
-                  className="text-destructive text-ql-11 block min-h-[1.25rem] px-1"
-                >
-                  {urlError}
-                </span>
+    <Disclosure isExpanded={showAddForm}>
+      <Disclosure.Content>
+        <SettingsSection
+          icon={<Plus className="h-4 w-4" />}
+          title={isSite ? t('add_site') : t('add_custom_ai')}
+        >
+          <form onSubmit={handleAddAi} className="flex flex-col gap-4">
+            <div className="@container">
+              <div className="grid grid-cols-1 gap-4 @min-[520px]:grid-cols-2">
+                <div className="text-ql-12 space-y-1.5">
+                  <Label className="text-ql-11 text-muted font-medium">{t('name')}</Label>
+                  <Input
+                    value={newAiName}
+                    onChange={(e) => {
+                      setNewAiName(e.target.value)
+                      if (nameError) setNameError(validateName(e.target.value))
+                    }}
+                    onBlur={() => setNameError(validateName(newAiName))}
+                    placeholder={isSite ? t('placeholder_site_name') : t('placeholder_ai_name')}
+                    aria-invalid={!!nameError}
+                    className="text-ql-12"
+                  />
+                  {/* Reserved slot: validation never pushes the form down. */}
+                  <span
+                    role="alert"
+                    aria-live="polite"
+                    className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
+                  >
+                    {nameError}
+                  </span>
+                </div>
+                <div className="text-ql-12 space-y-1.5">
+                  <Label className="text-ql-11 text-muted font-medium">{t('url')}</Label>
+                  <Input
+                    value={newAiUrl}
+                    onChange={(e) => {
+                      setNewAiUrl(e.target.value)
+                      if (urlError) setUrlError(validateUrl(e.target.value))
+                    }}
+                    onBlur={() => setUrlError(validateUrl(newAiUrl))}
+                    placeholder="https://..."
+                    aria-invalid={!!urlError}
+                    className="text-ql-12"
+                  />
+                  <span
+                    role="alert"
+                    aria-live="polite"
+                    className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
+                  >
+                    {urlError}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-          <div className="text-ql-12 flex justify-end">
-            {isAdding || !newAiName.trim() || !newAiUrl.trim() ? (
+            <div className="text-ql-12 flex justify-end">
               <Button
                 type="submit"
-                disabled
+                variant="secondary"
+                disabled={isAdding || !newAiName.trim() || !newAiUrl.trim()}
                 size="sm"
-                className="gap-1.5 border-0 bg-zinc-800 text-zinc-500 opacity-100 hover:bg-zinc-800"
+                className="border-border-secondary bg-surface-tertiary text-foreground hover:bg-default-hover gap-1.5 border"
               >
                 {isAdding ? (
                   <>
@@ -168,21 +171,11 @@ const AddAiModelForm = memo(function AddAiModelForm({
                   <span>{t('save_platform')}</span>
                 )}
               </Button>
-            ) : (
-              <ShimmerButton
-                type="submit"
-                borderRadius="12px"
-                shimmerDuration="4s"
-                background="linear-gradient(180deg, #fafafa, #d4d4d8)"
-                className="text-ql-12 h-8 gap-1.5 px-3.5 font-semibold text-zinc-950 shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:brightness-105"
-              >
-                <span>{t('save_platform')}</span>
-              </ShimmerButton>
-            )}
-          </div>
-        </form>
-      </SettingsSection>
-    </CollapsiblePanel>
+            </div>
+          </form>
+        </SettingsSection>
+      </Disclosure.Content>
+    </Disclosure>
   )
 })
 

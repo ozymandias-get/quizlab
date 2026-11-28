@@ -5,9 +5,7 @@ import type { ComposerPayload } from '@app/ui/aiSendComposer/types'
 import AiSendComposer from '@app/ui/AiSendComposer'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
-const motionState = vi.hoisted(() => ({ reducedMotion: true }))
 /** 150 ms animasyon + pay: zamanlayıcının kesin olarak tamamlanması için. */
-const CLOSE_WAIT_MS = 400
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -45,27 +43,6 @@ vi.mock('@features/ai', async (importOriginal) => {
     useQuickAiPresets: () => ({ presets: [], primaryPresets: [], secondaryPresets: [] })
   }
 })
-
-vi.mock('motion/react', () => ({
-  useReducedMotion: () => motionState.reducedMotion,
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  motion: {
-    aside: ({ children, ...props }: Record<string, unknown>) => {
-      const { children: _c, ...rest } = { children, ...props }
-      return (
-        <aside {...(rest as React.HTMLAttributes<HTMLElement>)}>
-          {children as React.ReactNode}
-        </aside>
-      )
-    },
-    div: ({ children, ...props }: Record<string, unknown>) => {
-      const { children: _c, ...rest } = { children, ...props }
-      return (
-        <div {...(rest as React.HTMLAttributes<HTMLElement>)}>{children as React.ReactNode}</div>
-      )
-    }
-  }
-}))
 
 function textItem(id: string, text: string) {
   return { id, type: 'text' as const, text }
@@ -515,9 +492,7 @@ describe('AiSendComposer (compact draft)', () => {
   })
 
   describe('close lifecycle', () => {
-    it('runs the exit animation before unmounting the panel', () => {
-      motionState.reducedMotion = false
-      vi.useFakeTimers()
+    it('unmounts the panel synchronously on close', () => {
       try {
         renderComposer(
           <AiSendComposer
@@ -530,63 +505,45 @@ describe('AiSendComposer (compact draft)', () => {
         fireEvent.click(screen.getByTestId('ai-draft-badge'))
         fireEvent.click(screen.getByRole('button', { name: 'ai_draft_close' }))
 
-        const panel = screen.getByTestId('ai-draft-panel')
-        // Çıkış süresi gerçek animasyon süresiyle aynı (150 ms).
-        expect(panel).toHaveClass('animate-out')
-        expect(panel).toHaveClass('duration-150')
-
-        act(() => {
-          vi.advanceTimersByTime(CLOSE_WAIT_MS)
-        })
         expect(screen.queryByTestId('ai-draft-panel')).not.toBeInTheDocument()
+        expect(screen.getByTestId('ai-draft-badge')).toBeInTheDocument()
       } finally {
         vi.useRealTimers()
-        motionState.reducedMotion = true
       }
     })
 
-    it('cancels a pending close when a failed send reopens the panel', async () => {
-      motionState.reducedMotion = false
-      vi.useFakeTimers()
-      try {
-        let reject!: (error: unknown) => void
-        const onSend = vi.fn(
-          () =>
-            new Promise<unknown>((_resolve, rejectSend) => {
-              reject = rejectSend
-            })
-        )
-        renderComposer(
-          <AiSendComposer
-            items={[textItem('t1', 'hello')]}
-            onClearAll={vi.fn()}
-            onSend={onSend}
-            autoSend
-          />
-        )
-        fireEvent.click(screen.getByTestId('ai-draft-badge'))
-        act(() => {
-          fireEvent.click(screen.getByTestId('ai-draft-send'))
-        })
-        // Gönderim sürerken kullanıcı paneli kapatır.
-        fireEvent.click(screen.getByRole('button', { name: 'ai_draft_close' }))
-        expect(screen.getByTestId('ai-draft-panel')).toBeInTheDocument()
+    it('reopens the panel after a failed send that happened while it was closed', async () => {
+      let reject!: (error: unknown) => void
+      const onSend = vi.fn(
+        () =>
+          new Promise<unknown>((_resolve, rejectSend) => {
+            reject = rejectSend
+          })
+      )
+      renderComposer(
+        <AiSendComposer
+          items={[textItem('t1', 'hello')]}
+          onClearAll={vi.fn()}
+          onSend={onSend}
+          autoSend
+        />
+      )
+      fireEvent.click(screen.getByTestId('ai-draft-badge'))
+      act(() => {
+        fireEvent.click(screen.getByTestId('ai-draft-send'))
+      })
+      // Gönderim sürerken kullanıcı paneli kapatır.
+      fireEvent.click(screen.getByRole('button', { name: 'ai_draft_close' }))
+      expect(screen.queryByTestId('ai-draft-panel')).not.toBeInTheDocument()
 
-        // Hata gelir: panel yeniden açılır ve bekleyen kapanış iptal edilir.
-        await act(async () => {
-          reject(new Error('boom'))
-          await Promise.resolve()
-        })
-        act(() => {
-          vi.advanceTimersByTime(CLOSE_WAIT_MS + 200)
-        })
+      // Hata gelir: panel geri açılır ve hatayı gösterir.
+      await act(async () => {
+        reject(new Error('boom'))
+        await Promise.resolve()
+      })
 
-        expect(screen.getByTestId('ai-draft-panel')).toBeInTheDocument()
-        expect(screen.getByRole('alert')).toHaveTextContent('unknown_error')
-      } finally {
-        vi.useRealTimers()
-        motionState.reducedMotion = true
-      }
+      expect(screen.getByTestId('ai-draft-panel')).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent('unknown_error')
     })
 
     it('does not close the dock from a pointerdown inside its open confirmation', async () => {

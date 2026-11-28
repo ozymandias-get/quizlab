@@ -1,9 +1,7 @@
 import { normalizeSubmitMode } from '@shared-core/selectorConfig'
 import type { AiSelectorConfig, SubmitMode } from '@shared-core/types'
 
-import { DURATION } from '@shared/lib/motion'
-
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { Disclosure } from '@heroui/react'
 import { memo } from 'react'
 
 import { getHealthTone } from '../selectorMappings'
@@ -39,7 +37,6 @@ interface SelectorCardProps {
 }
 
 /** Same easing as the home accordions (`AiHomeSection`, prompt disclosures). */
-const ACCORDION_EASE = [0.4, 0, 0.2, 1] as const
 
 export default memo(function SelectorCard({
   aiEntry,
@@ -61,7 +58,6 @@ export default memo(function SelectorCard({
   t
 }: SelectorCardProps) {
   const { key, ai } = aiEntry
-  const prefersReducedMotion = useReducedMotion()
   const selectorEntry = findSelectorEntry(ai, selectors)
   const selectorConfig = selectorEntry?.config || null
   const hasSelectors = hasSelectorLocator(selectorConfig)
@@ -82,91 +78,70 @@ export default memo(function SelectorCard({
     ? validation
     : ({ status: 'idle' } as const)
 
-  const panelTransition = {
-    duration: prefersReducedMotion ? 0 : DURATION.slow,
-    ease: ACCORDION_EASE
-  }
-
   return (
     /* No `layout` here: Framer's projection scaled the whole card (header and
        text included) while the body mounted, which is what made the accordion
-       look squashed. The body's own height animation moves the siblings. */
+       look squashed. HeroUI's disclosure moves the body and the siblings below
+       it with a height transition. */
     <div
       className={`group relative overflow-hidden rounded-xl border p-4 transition-colors ${tone.border} `}
     >
-      <SelectorCardHeader
-        aiEntry={aiEntry}
-        cardId={cardId}
-        hasSelectors={hasSelectors}
-        savedHost={savedHost}
-        selectorHealth={selectorHealth}
-        tone={tone}
+      <Disclosure
         isExpanded={isExpanded}
-        onToggleExpanded={onToggleExpanded}
-        onOpenSite={onOpenSite}
-        t={t}
-      />
+        onExpandedChange={(next) => {
+          if (next !== isExpanded) onToggleExpanded(cardId)
+        }}
+      >
+        <SelectorCardHeader
+          aiEntry={aiEntry}
+          cardId={cardId}
+          hasSelectors={hasSelectors}
+          savedHost={savedHost}
+          selectorHealth={selectorHealth}
+          tone={tone}
+          isExpanded={isExpanded}
+          onOpenSite={onOpenSite}
+          t={t}
+        />
 
-      <AnimatePresence initial={false}>
-        {isExpanded && (
-          <motion.div
-            key="selector-details"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={panelTransition}
-            className="overflow-hidden will-change-[height,opacity]"
-          >
-            <div className="mt-4 flex flex-col border-t border-white/[0.07] pt-4">
-              <SelectorCardDetails
-                savedHost={savedHost}
-                existingTab={existingTab}
-                selectorHealth={selectorHealth}
-                canTestOnCurrentTab={canTestOnCurrentTab}
-                submitMode={submitMode}
-                hasSelectors={hasSelectors}
-                isSaving={isSaving}
-                selectorConfig={selectorConfig}
-                selectorEntry={selectorEntry}
-                onSubmitModeChange={onSubmitModeChange}
-                t={t}
-              />
+        <Disclosure.Content>
+          <div className="border-border mt-4 flex flex-col border-t pt-4">
+            <SelectorCardDetails
+              savedHost={savedHost}
+              existingTab={existingTab}
+              selectorHealth={selectorHealth}
+              canTestOnCurrentTab={canTestOnCurrentTab}
+              submitMode={submitMode}
+              hasSelectors={hasSelectors}
+              isSaving={isSaving}
+              selectorConfig={selectorConfig}
+              selectorEntry={selectorEntry}
+              onSubmitModeChange={onSubmitModeChange}
+              t={t}
+            />
 
-              {/* A test result can appear while the card is already open. It
-                  gets its own height+margin transition so the action bar slides
-                  instead of jumping; `initial={false}` keeps a card that is
-                  reopened with a stored result from re-animating. */}
-              <AnimatePresence initial={false}>
-                {currentValidation.status !== 'idle' && (
-                  <motion.div
-                    key="validation"
-                    initial={{ height: 0, opacity: 0, marginTop: 0 }}
-                    animate={{ height: 'auto', opacity: 1, marginTop: 16 }}
-                    exit={{ height: 0, opacity: 0, marginTop: 0 }}
-                    transition={panelTransition}
-                    className="overflow-hidden"
-                  >
-                    <SelectorValidationPanel validation={currentValidation} t={t} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
+            {/* A test result can appear while the card is already open. */}
+            {currentValidation.status !== 'idle' && (
+              <div className="mt-4">
+                <SelectorValidationPanel validation={currentValidation} t={t} />
+              </div>
+            )}
 
-              <SelectorActionBar
-                hasSelectors={hasSelectors}
-                canTestOnCurrentTab={canTestOnCurrentTab}
-                isTesting={isTesting}
-                validation={currentValidation}
-                selectorEntry={selectorEntry}
-                isDeleting={isDeleting}
-                onTestSelectors={() => onTestSelectors(key, selectorEntry, cardId)}
-                onDeleteSelectors={onDeleteSelectors}
-                t={t}
-                className="mt-4"
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <SelectorActionBar
+              hasSelectors={hasSelectors}
+              canTestOnCurrentTab={canTestOnCurrentTab}
+              isTesting={isTesting}
+              validation={currentValidation}
+              selectorEntry={selectorEntry}
+              isDeleting={isDeleting}
+              onTestSelectors={() => onTestSelectors(key, selectorEntry, cardId)}
+              onDeleteSelectors={onDeleteSelectors}
+              t={t}
+              className="mt-4"
+            />
+          </div>
+        </Disclosure.Content>
+      </Disclosure>
     </div>
   )
 })

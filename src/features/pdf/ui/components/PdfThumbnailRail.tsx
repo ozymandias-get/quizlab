@@ -2,8 +2,9 @@ import type { NativePdfController } from '@features/pdf/native/useNativePdfContr
 
 import { cn } from '@shared/lib/uiUtils'
 
+import { ScrollShadow } from '@heroui/react'
 import { FileText } from 'lucide-react'
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, memo, useCallback, useEffect, useRef, useState } from 'react'
 
 /** Logical width the page is rasterised at; CSS scales it down to the rail. */
 const THUMBNAIL_RENDER_WIDTH = 144
@@ -86,23 +87,26 @@ const PdfThumbnail = memo(function PdfThumbnail({
       data-testid={`pdf-thumbnail-${pageNumber}`}
       data-active={isActive ? 'true' : undefined}
       className={cn(
-        'group focus-visible:ring-ring/70 motion-normal flex w-full shrink-0 flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none',
+        'group focus-visible:ring-focus motion-normal flex w-full shrink-0 flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none',
         isActive
-          ? 'border-primary/50 bg-primary/10'
-          : 'border-transparent hover:border-white/12 hover:bg-white/[0.04]'
+          ? 'border-accent/50 bg-default'
+          : 'hover:border-border hover:bg-default border-transparent'
       )}
     >
       <span
         className={cn(
-          'relative flex w-full items-center justify-center overflow-hidden rounded-sm bg-zinc-900/60 shadow-xs',
+          'bg-surface relative flex w-full items-center justify-center overflow-hidden rounded-sm shadow-[var(--surface-shadow)]',
           !hasRendered && 'min-h-[5.5rem]'
         )}
       >
         {!hasRendered && !hasFailed && (
-          <span className="absolute inset-0 bg-zinc-800/60 motion-safe:animate-pulse" aria-hidden />
+          <span
+            className="bg-surface-tertiary absolute inset-0 motion-safe:animate-pulse"
+            aria-hidden
+          />
         )}
         {hasFailed ? (
-          <FileText className="text-muted-foreground/60 my-6 size-5" aria-hidden />
+          <FileText className="text-muted/60 my-6 size-5" aria-hidden />
         ) : (
           <canvas ref={canvasRef} className="block h-auto w-full" aria-hidden />
         )}
@@ -110,7 +114,7 @@ const PdfThumbnail = memo(function PdfThumbnail({
       <span
         className={cn(
           'text-ql-10 tabular-nums transition-colors',
-          isActive ? 'text-primary font-semibold' : 'text-muted-foreground'
+          isActive ? 'text-accent font-semibold' : 'text-muted'
         )}
       >
         {pageNumber}
@@ -135,11 +139,13 @@ const PdfThumbnailRail = memo(function PdfThumbnailRail({ controller, t }: PdfTh
     <aside
       aria-label={t('pdf_thumbnails')}
       data-testid="pdf-thumbnail-rail"
-      className="shadow-ambient-md absolute inset-y-0 left-0 z-20 flex w-[9.75rem] flex-col overflow-hidden border-r border-white/[0.07] bg-zinc-950/95"
+      className="border-border bg-surface absolute inset-y-0 left-0 z-20 flex w-[9.75rem] flex-col overflow-hidden border-r shadow-[var(--surface-shadow)]"
     >
-      <div
+      <ScrollShadow
         ref={listRef}
-        className="custom-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-2"
+        size={20}
+        className="custom-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 p-2"
+        style={{ '--scroll-shadow-scrollbar-size': '5px' } as CSSProperties}
       >
         {Array.from({ length: totalPages }, (_, index) => {
           const pageNumber = index + 1
@@ -154,7 +160,7 @@ const PdfThumbnailRail = memo(function PdfThumbnailRail({ controller, t }: PdfTh
             />
           )
         })}
-      </div>
+      </ScrollShadow>
     </aside>
   )
 })

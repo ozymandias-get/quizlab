@@ -1,4 +1,3 @@
-import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
 import { getAiIcon } from '@ui/components/Icons'
 
@@ -75,7 +74,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
   const letterFallback = (
     <span
       aria-hidden
-      className="border-primary/20 from-primary/20 to-primary/5 text-primary text-ql-13 flex size-full items-center justify-center rounded-[inherit] border bg-gradient-to-br font-bold uppercase"
+      className="border-accent/20 from-accent/20 to-accent/5 text-accent text-ql-13 flex size-full items-center justify-center rounded-[inherit] border bg-gradient-to-br font-bold uppercase"
     >
       {displayName.charAt(0)}
     </span>
@@ -113,13 +112,11 @@ const GridCard = memo<GridCardProps>(function GridCard({
       onDragEnd={onDragEnd}
       style={{ opacity: isDragging ? 0.4 : 1 }}
     >
-      <BlurFade className="h-full">
+      <div className="h-full">
         <MagicCard
           className={`h-full rounded-xl ${
-            isDropTarget ? 'ring-primary/70 ring-2' : isActive ? 'ring-ring/40 ring-1' : ''
+            isDropTarget ? 'ring-focus/70 ring-2' : isActive ? 'ring-focus/40 ring-1' : ''
           }`}
-          gradientFrom="#27272a"
-          gradientTo="#18181b"
         >
           <button
             ref={buttonRef}
@@ -130,21 +127,31 @@ const GridCard = memo<GridCardProps>(function GridCard({
               onMove ? 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown' : undefined
             }
             style={AI_HOME_GRID_CARD_MIN_HEIGHT}
-            className={`group motion-normal focus-visible:inset-ring-ring/70 relative flex w-full cursor-pointer items-center rounded-xl border p-3 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none ${
+            className={`group motion-normal focus-visible:inset-ring-focus relative flex w-full cursor-pointer items-center overflow-hidden rounded-xl border p-3 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none ${
               isDropTarget
-                ? 'border-primary/40 bg-white/[0.04]'
+                ? 'border-accent/40 bg-default'
                 : isActive
-                  ? 'border-ring/50 bg-accent/30'
-                  : 'border-transparent bg-transparent hover:bg-white/[0.03]'
+                  ? 'border-focus/50 bg-default-hover'
+                  : 'border-transparent bg-transparent'
             }`}
           >
-            <div className="flex w-full items-center gap-3">
+            <span
+              aria-hidden
+              className="motion-normal pointer-events-none absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:hidden"
+              style={{
+                background: `radial-gradient(140px circle at 18% 50%, color-mix(in srgb, ${accent} 10%, transparent), transparent 72%)`
+              }}
+            />
+            <div className="relative flex w-full items-center gap-3">
               <div
-                className="motion-normal flex size-8 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105 motion-reduce:scale-100"
-                style={{
-                  color: accent,
-                  backgroundColor: `color-mix(in srgb, ${accent} 13%, transparent)`
-                }}
+                className="motion-normal flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 transition-transform ring-inset group-hover:scale-105 motion-reduce:scale-100"
+                style={
+                  {
+                    color: accent,
+                    backgroundColor: `color-mix(in srgb, ${accent} 13%, transparent)`,
+                    '--tw-ring-color': `color-mix(in srgb, ${accent} 24%, transparent)`
+                  } as CSSProperties
+                }
               >
                 {icon ? <Suspense fallback={letterFallback}>{icon}</Suspense> : letterFallback}
               </div>
@@ -156,7 +163,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
                   {displayName}
                 </h3>
                 {subtitle && (
-                  <p className="text-ql-11 text-muted-foreground mt-0.5 truncate" title={subtitle}>
+                  <p className="text-ql-11 text-muted mt-0.5 truncate" title={subtitle}>
                     {subtitle}
                   </p>
                 )}
@@ -165,16 +172,22 @@ const GridCard = memo<GridCardProps>(function GridCard({
                   changes the text width or shifts the arrow. */}
               <span className="flex size-2 shrink-0 items-center justify-center">
                 {isActive && (
-                  <span className="size-2 rounded-full" style={{ background: accent }} />
+                  <span
+                    className="size-2 rounded-full"
+                    style={{
+                      background: accent,
+                      boxShadow: `0 0 8px color-mix(in srgb, ${accent} 65%, transparent)`
+                    }}
+                  />
                 )}
               </span>
-              <div className="text-muted-foreground/60 group-hover:text-foreground shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100">
+              <div className="text-muted/60 group-hover:text-foreground shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100">
                 <ArrowUpRight className="motion-normal h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none" />
               </div>
             </div>
           </button>
         </MagicCard>
-      </BlurFade>
+      </div>
     </div>
   )
 })

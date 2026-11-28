@@ -1,21 +1,24 @@
 /**
  * Tests for src/shared/ui/components/primitives/tooltip.tsx
  *
- * Radix closes tooltips from the trigger's pointer events. If the trigger is
- * replaced while hovered (or a native view swallows the pointer), that event
- * never arrives and the bubble stays frozen on screen. The primitive adds
- * shared document listeners so any real interaction dismisses it — these tests
- * pin that safety net.
+ * HeroUI/React Aria wires hover and focus on the registered trigger. In a
+ * desktop shell the trigger can still disappear while hovered (tab close, an
+ * LRU-evicted native panel, a re-layout) or a native `WebContentsView` can
+ * swallow the pointer, so the primitive adds shared document listeners that
+ * dismiss the bubble on the next real interaction — these tests pin that safety
+ * net and the trigger wiring that makes the bubble open at all.
  */
 import {
+  Button,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger
 } from '@shared/ui/components/primitives'
 
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import * as React from 'react'
+import { describe, expect, it, vi } from 'vitest'
 
 function renderOpenTooltip() {
   return render(
@@ -100,5 +103,134 @@ describe('Tooltip', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
 
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('opens on pointer hover of an asChild button', async () => {
+    render(
+      <Tooltip delayDuration={0}>
+        <TooltipTrigger asChild>
+          <Button>Hover me</Button>
+        </TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+    const button = screen.getByRole('button', { name: 'Hover me' })
+
+    // Put React Aria's modality tracker into pointer mode, then hover.
+    fireEvent.pointerDown(document.body)
+    fireEvent.pointerEnter(button)
+
+    await waitFor(() => expect(screen.getByRole('tooltip')).toBeInTheDocument())
+    expect(button).toHaveAttribute('aria-describedby', screen.getByRole('tooltip').id)
+  })
+
+  it('opens on keyboard focus', async () => {
+    render(
+      <Tooltip delayDuration={0}>
+        <TooltipTrigger asChild>
+          <Button>Focus me</Button>
+        </TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+    const button = screen.getByRole('button', { name: 'Focus me' })
+
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    button.focus()
+
+    await waitFor(() => expect(screen.getByRole('tooltip')).toBeInTheDocument())
+  })
+
+  it('keeps the trigger button interactive and its roving tabIndex intact', () => {
+    const onClick = vi.fn()
+    render(
+      <Tooltip delayDuration={0}>
+        <TooltipTrigger asChild>
+          <Button tabIndex={-1} onClick={onClick}>
+            Tab pill
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+    const button = screen.getByRole('button', { name: 'Tab pill' })
+
+    expect(button).toHaveAttribute('tabindex', '-1')
+    fireEvent.click(button)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('forwards extra content attributes to the rendered tooltip', () => {
+    render(
+      <Tooltip defaultOpen>
+        <TooltipTrigger>Trigger</TooltipTrigger>
+        <TooltipContent side="top" align="end" data-testid="hint">
+          Hint
+        </TooltipContent>
+      </Tooltip>
+    )
+
+    const hint = screen.getByTestId('hint')
+    expect(hint).toBe(screen.getByRole('tooltip'))
+    // React Aria reports the resolved axis; the `end` alignment lives in the
+    // computed position because it cannot be represented as an attribute.
+    expect(hint).toHaveAttribute('data-placement', 'top')
+  })
+
+  it('forwards a caller ref to the asChild trigger element', () => {
+    const ref = React.createRef<HTMLElement>()
+    render(
+      <Tooltip defaultOpen>
+        <TooltipTrigger asChild ref={ref}>
+          <Button>Ref trigger</Button>
+        </TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+
+    expect(ref.current).toBe(screen.getByRole('button', { name: 'Ref trigger' }))
+  })
+
+  it('forwards a caller ref to the non-asChild span trigger', () => {
+    const ref = React.createRef<HTMLElement>()
+    render(
+      <Tooltip defaultOpen>
+        <TooltipTrigger ref={ref}>Span trigger</TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+
+    expect(ref.current).toBe(screen.getByText('Span trigger'))
+  })
+
+  it('clears the trigger ref on unmount', () => {
+    const ref = React.createRef<HTMLElement>()
+    const { unmount } = render(
+      <Tooltip defaultOpen>
+        <TooltipTrigger ref={ref}>Span trigger</TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+
+    expect(ref.current).not.toBeNull()
+
+    unmount()
+
+    expect(ref.current).toBeNull()
+  })
+
+  it('opens on hover for the non-asChild span trigger', async () => {
+    render(
+      <Tooltip delayDuration={0}>
+        <TooltipTrigger>Span trigger</TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+    const trigger = screen.getByText('Span trigger')
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.pointerEnter(trigger)
+
+    await waitFor(() => expect(screen.getByRole('tooltip')).toBeInTheDocument())
   })
 })

@@ -2,6 +2,7 @@ import { formatBytes } from '@shared/lib/formatUtils'
 import { cn } from '@shared/lib/uiUtils'
 import { WithTooltip } from '@shared/ui/components/primitives'
 
+import { Meter } from '@heroui/react'
 import type { TFunction } from 'i18next'
 import i18next from 'i18next'
 import { AlertTriangle, Lightbulb } from 'lucide-react'
@@ -31,23 +32,34 @@ function appLocale(): 'tr-TR' | 'en-US' {
   return i18next.language === 'tr' ? 'tr-TR' : 'en-US'
 }
 
-export const ProgressBar = memo(function ProgressBar({
+/**
+ * HeroUI owns the value/percentage contract, the ARIA progressbar role and the
+ * fill animation. The call site still supplies the pressure colour class so
+ * the five-level cache scale (moderate/high are distinct in this product) is
+ * not collapsed into the four semantic status tokens.
+ */
+export const CapacityMeter = memo(function CapacityMeter({
   value,
   max,
-  color
+  color,
+  label
 }: {
   value: number
   max: number
   color: string
+  label: string
 }) {
-  const pct = Math.min((value / Math.max(max, 1)) * 100, 100)
   return (
-    <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
-      <div
-        className={cn('motion-deliberate h-full rounded-full transition-transform', color)}
-        style={{ transform: `scaleX(${pct / 100})`, transformOrigin: 'left' }}
-      />
-    </div>
+    <Meter
+      aria-label={label}
+      value={Math.min(value, max)}
+      maxValue={Math.max(max, 1)}
+      className="w-full"
+    >
+      <Meter.Track className="bg-default h-1 rounded-full">
+        <Meter.Fill className={cn('motion-deliberate rounded-full', color)} />
+      </Meter.Track>
+    </Meter>
   )
 })
 
@@ -61,7 +73,7 @@ export const RootCacheRow = memo(function RootCacheRow({
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-ql-12 text-foreground min-w-0 truncate">{label}</span>
-      <span className="text-ql-12 text-muted-foreground shrink-0 font-mono tabular-nums">
+      <span className="text-ql-12 text-muted shrink-0 font-mono tabular-nums">
         {formatBytes(size)}
       </span>
     </div>
@@ -84,11 +96,7 @@ export const PartitionRow = memo(function PartitionRow({
   t: TFunction
 }) {
   const dotColor =
-    category === 'active'
-      ? 'bg-emerald-500'
-      : category === 'passive'
-        ? 'bg-amber-500'
-        : 'bg-slate-400'
+    category === 'active' ? 'bg-emerald-500' : category === 'passive' ? 'bg-amber-500' : 'bg-muted'
   const categoryLabel =
     category === 'active'
       ? t('storage_category_active')
@@ -102,10 +110,7 @@ export const PartitionRow = memo(function PartitionRow({
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span
           aria-hidden
-          className={cn(
-            'h-2 w-2 shrink-0 rounded-full',
-            category ? dotColor : 'bg-muted-foreground'
-          )}
+          className={cn('h-2 w-2 shrink-0 rounded-full', category ? dotColor : 'bg-default')}
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -118,7 +123,7 @@ export const PartitionRow = memo(function PartitionRow({
                     ? 'bg-emerald-500/10 text-emerald-400'
                     : category === 'passive'
                       ? 'bg-amber-500/10 text-amber-400'
-                      : 'text-muted-foreground bg-white/[0.04]'
+                      : 'text-muted bg-default'
                 )}
               >
                 {categoryLabel}
@@ -126,7 +131,7 @@ export const PartitionRow = memo(function PartitionRow({
             )}
           </div>
           {lastActive && (
-            <span className="text-ql-11 text-muted-foreground block truncate">
+            <span className="text-ql-11 text-muted block truncate">
               {t('storage_last_active', {
                 date: new Date(lastActive).toLocaleDateString(appLocale())
               })}
@@ -135,15 +140,13 @@ export const PartitionRow = memo(function PartitionRow({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <span className="text-ql-12 text-muted-foreground font-mono tabular-nums">
-          {formatBytes(size)}
-        </span>
+        <span className="text-ql-12 text-muted font-mono tabular-nums">{formatBytes(size)}</span>
         {onClear && (
           <WithTooltip label={t('partition_clear_title')}>
             <button
               type="button"
               onClick={onClear}
-              className="group/clear text-muted-foreground hover:text-foreground focus-visible:text-foreground rounded-lg p-1.5 transition-colors hover:bg-white/5 focus-visible:bg-white/5"
+              className="group/clear text-muted hover:text-foreground focus-visible:text-foreground hover:bg-default focus-visible:bg-default rounded-lg p-1.5 transition-colors"
               aria-label={t('partition_clear_aria', { name: label })}
             >
               <svg
@@ -192,7 +195,7 @@ export const SmartRecommendationBanner = memo(function SmartRecommendationBanner
           <div className="flex items-start gap-3">
             <span
               aria-hidden
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.04]"
+              className="bg-default flex size-8 shrink-0 items-center justify-center rounded-lg"
             >
               <AlertTriangle className="h-4 w-4" />
             </span>
@@ -203,7 +206,7 @@ export const SmartRecommendationBanner = memo(function SmartRecommendationBanner
                   percent: pressurePercentage.toFixed(0)
                 })}
               </p>
-              <p className="text-ql-12 text-muted-foreground mt-1">{t('storage_cleanup_hint')}</p>
+              <p className="text-ql-12 text-muted mt-1">{t('storage_cleanup_hint')}</p>
             </div>
           </div>
         </div>
@@ -220,7 +223,7 @@ export const SmartRecommendationBanner = memo(function SmartRecommendationBanner
       <div className="flex items-start gap-3">
         <span
           aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.04]"
+          className="bg-default flex size-8 shrink-0 items-center justify-center rounded-lg"
         >
           <Glyph className="h-4 w-4" />
         </span>
@@ -231,7 +234,7 @@ export const SmartRecommendationBanner = memo(function SmartRecommendationBanner
               size: formatBytes(recommendation.estimatedFreeBytes)
             })}
           </p>
-          <p className="text-ql-12 text-muted-foreground mt-1 truncate">
+          <p className="text-ql-12 text-muted mt-1 truncate">
             {t('storage_reclaim_target', {
               targets: recommendation.targetPartitions.slice(0, 3).join(', ')
             })}
@@ -245,7 +248,7 @@ export const SmartRecommendationBanner = memo(function SmartRecommendationBanner
             type="button"
             onClick={() => onAction(recommendation.action)}
             className={cn(
-              'text-ql-12 focus-visible:ring-ring/70 shrink-0 rounded-lg border px-3 py-1.5 font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
+              'text-ql-12 focus-visible:ring-focus shrink-0 rounded-lg border px-3 py-1.5 font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
               isCold
                 ? 'border-sky-600 bg-sky-600 text-white hover:bg-sky-700'
                 : 'border-amber-600 bg-amber-600 text-white hover:bg-amber-700'

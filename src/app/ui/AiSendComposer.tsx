@@ -5,7 +5,6 @@ import { cn } from '@shared/lib/uiUtils'
 import { IconButton } from '@shared/ui/components/primitives'
 
 import { ChevronDown, Loader2, Sparkles } from 'lucide-react'
-import { useReducedMotion } from 'motion/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -21,8 +20,6 @@ import { useAiSendComposerState } from './aiSendComposer/useAiSendComposerState'
 import { useComposerSendAction } from './aiSendComposer/useComposerSendAction'
 
 const DRAFT_OPEN_PREF_KEY = 'aiDraftOpen'
-/** Panel çıkış animasyonu ile aynı süre (duration-150 + küçük pay). */
-const CLOSE_ANIM_MS = 160
 
 /**
  * Dock'a ait, DOM'u dock'un dışında render edilen yüzeyler.
@@ -99,45 +96,32 @@ function AiSendComposer({
   const onClearAllRef = useRef(onClearAll)
   onClearAllRef.current = onClearAll
 
-  const prefersReducedMotion = useReducedMotion()
   /**
-   * Kapanışta panel hemen kaybolmaz: kısa bir çıkış animasyonu tamamlanır.
-   * Açılma isteği (**hata sonrası otomatik yeniden açma dahil**) bekleyen
-   * kapanışı geçersiz kılar; aksi halde eski zamanlayıcı hata panelini
-   * kullanıcı görmeden kapatırdı.
+   * Closing is synchronous: the panel unmounts on the same tick. The previous
+   * implementation waited for a Motion exit animation, which meant a failed
+   * send could race the timer and the panel could stay interactive after the
+   * user dismissed it.
    */
-  const [isClosing, setIsClosing] = useState(false)
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const restoreFocusOnCloseRef = useRef(false)
   const focusNoteOnOpenRef = useRef(false)
 
-  const clearCloseTimer = useCallback(() => {
-    if (!closeTimerRef.current) return
-    clearTimeout(closeTimerRef.current)
-    closeTimerRef.current = null
-  }, [])
-
   const finishClose = useCallback(
     (restoreFocus: boolean) => {
-      clearCloseTimer()
       restoreFocusOnCloseRef.current = restoreFocus
       focusNoteOnOpenRef.current = false
       setIsOpen(false)
       setStoredOpen(false)
-      setIsClosing(false)
     },
-    [clearCloseTimer, setStoredOpen]
+    [setStoredOpen]
   )
 
   const requestOpen = useCallback(
     (focusNote: boolean) => {
-      clearCloseTimer()
-      setIsClosing(false)
       setIsOpen(true)
       setStoredOpen(true)
       focusNoteOnOpenRef.current = focusNote
     },
-    [clearCloseTimer, setStoredOpen]
+    [setStoredOpen]
   )
 
   // Odak, DOM güncellemesinden sonra taşınır: açılan panelde not alanı, kapanan
@@ -154,28 +138,18 @@ function AiSendComposer({
     document.querySelector<HTMLElement>('[data-testid="ai-draft-badge"]')?.focus()
   }, [isOpen])
 
-  useEffect(() => () => clearCloseTimer(), [clearCloseTimer])
-
   /**
    * Kapatma — **yalnızca görünümü** kapatır.
    *
    * Kuyruk, ek not ve hızlı işlem seçimi dokunulmadan kalır; taslak bir defter
    * notu gibi kapatılıp yeniden açılabilir bir şeydir. Tıklama-dışı davranışı
-   * da aynı yolu izler (aşağıdaki efekt), böylece "dışarı tıkladım" ile "ok
-   * okuna bastım" aynı sonucu verir ve `isOpen` ile kayıtlı tercih ayrışmaz.
-   * Reduced-motion'da bekleme yoktur.
+   * da aynı yolu izler (aşağıdaki efekt).
    */
   const handleClose = useCallback(
     (restoreFocus = true) => {
-      if (isClosing) return
-      if (prefersReducedMotion) {
-        finishClose(restoreFocus)
-        return
-      }
-      setIsClosing(true)
-      closeTimerRef.current = setTimeout(() => finishClose(restoreFocus), CLOSE_ANIM_MS)
+      finishClose(restoreFocus)
     },
-    [finishClose, isClosing, prefersReducedMotion]
+    [finishClose]
   )
 
   const { textCount, imageCount } = useMemo(() => {
@@ -238,11 +212,11 @@ function AiSendComposer({
   /**
    * Tıklama-dışı kapatma.
    *
-   * `pointerdown` + `capture` seçilir: Radix'in kendi "dışarı tıklandı"
+   * `pointerdown` + `capture` seçilir: HeroUI'nin kendi "dışarı tıklandı"
    * işleyicileri de yakalama fazında çalışır ve bu sıralama iki yüzeyin de
    * aynı tıklamayı doğru okumasını sağlar.
    *
-   * Kritik ayrım: **portaldaki yüzeyler dock'un parçası sayılır.** Radix
+   * Kritik ayrım: **portaldaki yüzeyler dock'un parçası sayılır.** HeroUI
    * seçim listesi, araç ipucu ve onay diyaloğu dock'un DOM'unun dışında,
    * `<body>` altında render edilir. Bunlar `contains()` dışında kalırdı;
    * sayılmadıkları için "hızlı işlem" listesinden bir komut seçerken dock
@@ -449,33 +423,30 @@ function AiSendComposer({
             // geniş bir PDF alanında içeriği gösterir hem de kısa pencerede
             // küçülür.
             className={cn(
-              'flex max-h-[min(26rem,calc(100dvh-8rem))] min-h-0 flex-col rounded-2xl border border-white/[0.09] bg-zinc-950/95 shadow-2xl backdrop-blur-xl motion-reduce:animate-none',
-              isClosing
-                ? 'animate-out fade-out slide-out-to-bottom-1 duration-150'
-                : 'animate-in fade-in slide-in-from-bottom-2 duration-150'
+              'border-border bg-surface animate-surface-in flex max-h-[min(26rem,calc(100dvh-8rem))] min-h-0 flex-col rounded-2xl border shadow-[var(--overlay-shadow)] motion-reduce:animate-none'
             )}
           >
             {/* A — Başlık: ikon rozeti + ad + sayı rozeti tek hizada okunur.
                 `relative z-[2]` açılan taşma menüsünü, alttaki kaydırılabilir
                 gövdenin üstünde tutar. */}
-            <header className="relative z-[2] flex h-10 shrink-0 items-center gap-2 rounded-t-2xl border-b border-white/[0.07] px-3.5">
+            <header className="border-border relative z-[2] flex h-10 shrink-0 items-center gap-2 rounded-t-2xl border-b px-3.5">
               <span
                 style={
                   sendFeedback !== 'error' && sendFeedback !== 'incomplete'
                     ? {
-                        color: 'var(--selection-color-source, oklch(var(--primary)))',
+                        color: 'var(--selection-color-source, var(--accent))',
                         backgroundColor:
-                          'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 15%, transparent)'
+                          'color-mix(in oklch, var(--selection-color-source, var(--accent)) 15%, transparent)'
                       }
                     : undefined
                 }
                 className={cn(
                   'flex size-6 shrink-0 items-center justify-center rounded-full transition-colors',
                   sendFeedback === 'error'
-                    ? 'border-destructive/30 bg-destructive/12 text-destructive border'
+                    ? 'border-danger/30 bg-danger/12 text-danger border'
                     : sendFeedback === 'incomplete'
                       ? 'border border-amber-500/30 bg-amber-500/12 text-amber-400'
-                      : 'bg-primary/10 text-primary'
+                      : 'bg-default text-accent'
                 )}
                 aria-hidden
               >
@@ -492,17 +463,15 @@ function AiSendComposer({
                 style={
                   totalItems > 0
                     ? {
-                        color: 'var(--selection-color-source, oklch(var(--primary)))',
+                        color: 'var(--selection-color-source, var(--accent))',
                         backgroundColor:
-                          'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 14%, transparent)'
+                          'color-mix(in oklch, var(--selection-color-source, var(--accent)) 14%, transparent)'
                       }
                     : undefined
                 }
                 className={cn(
                   'text-ql-10 shrink-0 rounded-full px-2 py-0.5 font-semibold tabular-nums transition-colors',
-                  totalItems > 0
-                    ? 'bg-primary/10 text-primary'
-                    : 'text-muted-foreground bg-zinc-900/60'
+                  totalItems > 0 ? 'bg-default text-accent' : 'text-muted bg-surface'
                 )}
               >
                 {t('ai_draft_content_count', { count: totalItems })}
@@ -522,7 +491,7 @@ function AiSendComposer({
                 aria-label={t('ai_draft_close')}
                 aria-expanded
                 aria-controls="ai-draft-dock-body"
-                className="text-muted-foreground hover:text-foreground"
+                className="text-muted hover:text-foreground"
               >
                 <ChevronDown className="size-3.5" aria-hidden />
               </IconButton>
@@ -542,13 +511,13 @@ function AiSendComposer({
                       'mx-3 mb-2 rounded-xl border px-3 py-2',
                       sendFeedback === 'incomplete'
                         ? 'border-amber-500/25 bg-amber-500/10'
-                        : 'border-destructive/25 bg-destructive/10'
+                        : 'border-danger/25 bg-danger/10'
                     )}
                   >
                     <p
                       className={cn(
                         'text-ql-11 leading-snug font-medium',
-                        sendFeedback === 'incomplete' ? 'text-amber-400' : 'text-destructive'
+                        sendFeedback === 'incomplete' ? 'text-amber-400' : 'text-danger'
                       )}
                     >
                       {lastError}
@@ -562,7 +531,7 @@ function AiSendComposer({
                   yerine geçmez. */}
               <div
                 data-testid="ai-draft-composer"
-                className="@container relative mx-3 my-2 overflow-hidden rounded-xl border border-transparent bg-white/[0.05] transition-[background-color,border-color,box-shadow] focus-within:ring-2 focus-within:ring-[color-mix(in_srgb,var(--selection-color-source,oklch(var(--ring)))_60%,transparent)]"
+                className="bg-surface-secondary border-border focus-within:border-border-secondary focus-within:ring-focus @container relative mx-3 my-2 overflow-hidden rounded-xl border transition-[background-color,border-color,box-shadow] focus-within:ring-2"
               >
                 <DraftNoteField
                   value={noteText}

@@ -116,7 +116,7 @@ function DraftItemChips({ items, onRemoveItem, disabled = false }: DraftItemChip
   if (items.length === 0) {
     return (
       <p
-        className="text-ql-11 text-muted-foreground mx-3 mt-2.5 mb-0.5 truncate rounded-lg border border-dashed border-white/[0.07] bg-white/[0.03] px-3 py-1.5 text-center"
+        className="text-ql-11 text-muted border-border bg-surface-secondary mx-3 mt-2.5 mb-0.5 truncate rounded-lg border border-dashed px-3 py-1.5 text-center"
         data-testid="ai-draft-empty"
       >
         {t('ai_draft_empty_hint')}
@@ -155,14 +155,14 @@ function DraftItemChips({ items, onRemoveItem, disabled = false }: DraftItemChip
           <span
             aria-hidden
             data-testid="ai-draft-scroll-left"
-            className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-zinc-950 to-transparent"
+            className="from-surface pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r to-transparent"
           />
         )}
         {scrollEdges.right && (
           <span
             aria-hidden
             data-testid="ai-draft-scroll-right"
-            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-zinc-950 to-transparent"
+            className="from-surface pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l to-transparent"
           />
         )}
       </div>
@@ -219,8 +219,8 @@ function DraftItemChip({
         className={cn(
           'group motion-normal flex h-8 shrink-0 items-center gap-1 rounded-lg border pr-0.5 pl-1 transition-[background-color,border-color]',
           isPreviewOpen
-            ? 'border-white/20 bg-white/[0.07]'
-            : 'border-white/[0.07] bg-white/[0.04] hover:border-white/20 hover:bg-white/[0.06]'
+            ? 'border-border-secondary bg-surface-secondary'
+            : 'border-border bg-surface-secondary hover:border-border-secondary hover:bg-surface-tertiary'
         )}
         data-testid="ai-draft-item"
       >
@@ -231,17 +231,17 @@ function DraftItemChip({
           aria-label={`${previewLabel} — ${accessibleName}`}
           aria-expanded={isPreviewOpen}
           aria-controls={isPreviewOpen ? previewControlsId : undefined}
-          className="focus-visible:ring-ring/70 flex h-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-1 text-left focus-visible:ring-1 focus-visible:outline-none"
+          className="focus-visible:ring-focus flex h-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-1 text-left focus-visible:ring-1 focus-visible:outline-none"
         >
           <span
-            className="text-muted-foreground text-ql-10 flex size-4 shrink-0 items-center justify-center rounded-md bg-zinc-950/80 font-semibold tabular-nums"
+            className="text-muted text-ql-10 bg-surface flex size-4 shrink-0 items-center justify-center rounded-md font-semibold tabular-nums"
             aria-hidden
           >
             {order}
           </span>
           <span
-            style={{ color: 'var(--selection-color-source, oklch(var(--primary)))' }}
-            className="text-primary flex size-3.5 shrink-0 items-center justify-center"
+            style={{ color: 'var(--selection-color-source, var(--accent))' }}
+            className="text-accent flex size-3.5 shrink-0 items-center justify-center"
             aria-hidden
           >
             {item.type === 'text' ? (
@@ -252,7 +252,7 @@ function DraftItemChip({
           </span>
           <span className="text-ql-11 text-foreground shrink-0 font-medium">{kindLabel}</span>
           {pageLabel && (
-            <span className="text-muted-foreground text-ql-10 shrink-0 font-mono tabular-nums">
+            <span className="text-muted text-ql-10 shrink-0 font-mono tabular-nums">
               · {pageLabel}
             </span>
           )}
@@ -269,7 +269,7 @@ function DraftItemChip({
               // Görsel kutu 24px kalır (chip yüksekliği büyümez), ancak görünmez
               // `after` alanı dikeyde 32px'e ve sağa doğru genişletir: dokunmatik
               // hedef büyür, yanlışlıkla önizleme açma riski artmaz.
-              'text-muted-foreground/70 hover:bg-destructive/12 hover:text-destructive relative size-6 shrink-0 rounded-md p-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 after:absolute after:-inset-y-1 after:right-0 after:left-0 after:content-[""] focus-visible:opacity-100 motion-reduce:opacity-100 pointer-coarse:opacity-100'
+              'text-muted/70 hover:bg-danger/12 hover:text-danger relative size-6 shrink-0 rounded-md p-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 after:absolute after:-inset-y-1 after:right-0 after:left-0 after:content-[""] focus-visible:opacity-100 motion-reduce:opacity-100 pointer-coarse:opacity-100'
             )}
           >
             <X className="size-3" aria-hidden />
@@ -307,21 +307,19 @@ function DraftItemPreview({ id, item }: { id: string; item: AiDraftItem }) {
     <div
       id={id}
       data-testid="ai-draft-preview"
-      className="mx-3 mt-1 mb-1 flex flex-col gap-2 rounded-xl border border-white/[0.07] bg-zinc-950/40 p-3"
+      className="border-border bg-surface mx-3 mt-1 mb-1 flex flex-col gap-2 rounded-xl border p-3"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span className="text-ql-10 text-muted-foreground tracking-ql-label shrink-0 font-semibold uppercase">
+        <span className="text-ql-10 text-muted tracking-ql-label shrink-0 font-semibold uppercase">
           {item.type === 'text' ? t('ai_draft_item_text') : t('ai_draft_item_image')}
         </span>
         {pageLabel && (
-          <span className="text-ql-10 text-muted-foreground shrink-0 font-mono tabular-nums">
+          <span className="text-ql-10 text-muted shrink-0 font-mono tabular-nums">
             · {pageLabel}
           </span>
         )}
         {docName && (
-          <span className="text-ql-10 text-muted-foreground ml-auto max-w-[60%] truncate">
-            {docName}
-          </span>
+          <span className="text-ql-10 text-muted ml-auto max-w-[60%] truncate">{docName}</span>
         )}
       </div>
 
@@ -332,13 +330,13 @@ function DraftItemPreview({ id, item }: { id: string; item: AiDraftItem }) {
       ) : (
         <>
           {imageState === 'loading' && (
-            <p className="text-ql-11 text-muted-foreground flex items-center gap-1.5">
+            <p className="text-ql-11 text-muted flex items-center gap-1.5">
               <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
               {t('ai_draft_preview_preparing')}
             </p>
           )}
           {imageState === 'failed' && (
-            <p className="text-ql-11 text-muted-foreground">{t('ai_draft_preview_unavailable')}</p>
+            <p className="text-ql-11 text-muted">{t('ai_draft_preview_unavailable')}</p>
           )}
           {imageSrc && (
             <img
@@ -347,7 +345,7 @@ function DraftItemPreview({ id, item }: { id: string; item: AiDraftItem }) {
               onLoad={() => setImageStatus({ src: imageSrc, status: 'ready' })}
               onError={() => setImageStatus({ src: imageSrc, status: 'failed' })}
               className={cn(
-                'max-h-[min(10rem,28dvh)] w-fit max-w-full rounded-lg border border-white/[0.07] object-contain',
+                'border-border max-h-[min(10rem,28dvh)] w-fit max-w-full rounded-lg border object-contain',
                 imageState !== 'ready' && 'hidden'
               )}
             />

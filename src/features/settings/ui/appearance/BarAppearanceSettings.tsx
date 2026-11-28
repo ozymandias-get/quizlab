@@ -35,7 +35,7 @@ const BarAppearanceSettings = memo(
         detail={t('opacity_scale')}
       >
         <div className="flex flex-col gap-2">
-          <div className="text-ql-12 text-muted-foreground flex items-center justify-between">
+          <div className="text-ql-12 text-muted flex items-center justify-between">
             <span>{t('opacity')}</span>
             <span className="text-foreground tabular-nums">
               {Math.round(bottomBarOpacity * 100)}%
@@ -52,7 +52,7 @@ const BarAppearanceSettings = memo(
         </div>
 
         <div className="flex flex-col gap-2">
-          <div className="text-ql-12 text-muted-foreground flex items-center justify-between">
+          <div className="text-ql-12 text-muted flex items-center justify-between">
             <span>{t('scale')}</span>
             <span className="text-foreground tabular-nums">x{bottomBarScale.toFixed(2)}</span>
           </div>

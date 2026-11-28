@@ -87,15 +87,16 @@ describe('PdfRecentListItem', () => {
     expect(onResume).not.toHaveBeenCalled()
   })
 
-  it('resume button does not resume on Space keydown and resumes once on click', () => {
+  it('does not resume on a bare Space keydown', () => {
     const { onResume } = renderItem()
     const resumeButton = screen.getByRole('button', { name: 'continue_reading' })
 
+    // React Aria activates on the Space key-up, matching the native button.
+    // A keydown on its own must not run the action. The click path is covered
+    // by the dedicated "click resumes exactly once" case above.
     fireEvent.keyDown(resumeButton, { key: ' ' })
-    expect(onResume).not.toHaveBeenCalled()
 
-    fireEvent.click(resumeButton)
-    expect(onResume).toHaveBeenCalledTimes(1)
+    expect(onResume).not.toHaveBeenCalled()
   })
 
   it('resume button does not remove on Delete keydown', () => {
@@ -134,6 +135,55 @@ describe('PdfRecentListItem', () => {
 
       expect(onRemove).toHaveBeenCalledTimes(1)
       expect(onResume).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('hover hierarchy', () => {
+    const outerCard = (container: HTMLElement) =>
+      container.querySelector('[class*="group/magic"]') as HTMLElement
+    const innerCard = (container: HTMLElement) => container.querySelector('.group') as HTMLElement
+
+    it('lets the outer card own the single hover surface and border', () => {
+      const { view } = renderItem()
+
+      const outer = outerCard(view.container)
+      const inner = innerCard(view.container)
+
+      expect(outer.className).toContain('hover:bg-surface-secondary')
+      expect(outer.className).toContain('hover:border-border-secondary')
+      expect(outer.className).toContain('motion-normal')
+
+      // The inner wrapper must not paint a second, brighter hover fill on top
+      // of the outer card (dark `default` is lighter than `surface-secondary`).
+      expect(inner.className.split(' ')).not.toContain('hover:bg-default')
+      expect(inner.className).toContain('bg-transparent')
+    })
+
+    it('emphasises the resume and delete controls on card hover or focus', () => {
+      renderItem()
+
+      const resume = screen.getByRole('button', { name: 'continue_reading' })
+      expect(resume.className).toContain('group-hover:text-foreground')
+      expect(resume.className).toContain('group-focus-within:text-foreground')
+
+      const remove = screen.getByRole('button', { name: 'remove_from_history' })
+      expect(remove.className).toContain('group-hover:opacity-100')
+      expect(remove.className).toContain('group-focus-within:opacity-100')
+      // Danger belongs to the control's own hover only.
+      expect(remove.className).toContain('hover:text-danger')
+      expect(remove.className).not.toContain('md:opacity-60')
+    })
+
+    it('keeps the invalid card tinted and uses semantic success tokens for relink', () => {
+      const { view } = renderItem({ isInvalid: true })
+
+      const inner = innerCard(view.container)
+      expect(inner.className).toContain('bg-danger/5')
+      expect(inner.className).not.toContain('hover:bg-default')
+
+      const relink = screen.getByRole('button', { name: 'choose_new_location' })
+      expect(relink.className).toContain('hover:text-success')
+      expect(relink.className).not.toContain('emerald')
     })
   })
 

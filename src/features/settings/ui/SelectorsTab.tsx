@@ -43,7 +43,7 @@ const SelectorsTab = memo(({ onCloseSettings }: SelectorsTabProps) => {
     <div className="space-y-4 pb-4">
       <SettingsTabIntro icon={SELECTORS_ICON} description={t('selectors_description_simple')} />
 
-      <div className="border-border bg-muted/40 text-muted-foreground text-ql-12 rounded-xl border px-3 py-2.5 leading-relaxed">
+      <div className="border-border bg-surface text-muted text-ql-12 rounded-xl border px-3 py-2.5 leading-relaxed">
         {t('selectors_chrome_hint')}
       </div>
 

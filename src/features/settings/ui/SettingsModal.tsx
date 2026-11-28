@@ -2,11 +2,9 @@ import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
 import { DialogBackdrop } from '@app/components/ui/dialog'
 import { Separator } from '@app/components/ui/separator'
 import { useConfirmDialog, useDialogBehavior } from '@shared/hooks'
-import { DURATION } from '@shared/lib/motion'
 import { Button } from '@shared/ui/components/primitives'
 import { CloseIcon, SettingsIcon } from '@ui/components/Icons'
 
-import { motion, useReducedMotion } from 'motion/react'
 import { memo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -69,7 +67,6 @@ const SettingsModal = memo(function SettingsModal({
   })
 
   const { sidebarWidth, handleSidebarResize, containerRef, isCompact } = useResizableColumns()
-  const prefersReducedMotion = useReducedMotion()
 
   if (!isOpen) {
     return null
@@ -88,17 +85,12 @@ const SettingsModal = memo(function SettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-dialog-title"
-        className="shadow-ambient-xl flex h-[85vh] max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-zinc-950/95 backdrop-blur-xl"
+        className="animate-surface-in border-border flex h-[85vh] max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border bg-[var(--background-secondary)] shadow-[var(--overlay-shadow)]"
       >
-        <motion.div
-          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: prefersReducedMotion ? 0 : DURATION.normal }}
-          className="flex h-full min-h-0 flex-col"
-        >
+        <div className="flex h-full min-h-0 flex-col">
           <header className="flex shrink-0 items-center justify-between px-4 py-3">
             <div className="flex items-center gap-3">
-              <div className="text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04]">
+              <div className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border">
                 <SettingsIcon className="h-4 w-4" />
               </div>
               <div className="space-y-0.5">
@@ -108,7 +100,7 @@ const SettingsModal = memo(function SettingsModal({
                 >
                   {t('settings_title')}
                 </h1>
-                <p className="text-muted-foreground text-ql-12 hidden sm:block">
+                <p className="text-muted text-ql-12 hidden sm:block">
                   {t('settings_header_description')}
                 </p>
               </div>
@@ -119,7 +111,7 @@ const SettingsModal = memo(function SettingsModal({
               size="icon"
               onClick={handleRequestClose}
               aria-label={t('tab_close')}
-              className="text-muted-foreground hover:bg-accent hover:text-foreground rounded-lg"
+              className="text-muted hover:bg-default hover:text-foreground rounded-lg"
             >
               <CloseIcon className="h-3.5 w-3.5" />
             </Button>
@@ -153,7 +145,7 @@ const SettingsModal = memo(function SettingsModal({
               setActiveTab={setActiveTab}
             />
           </div>
-        </motion.div>
+        </div>
       </div>
 
       <ConfirmDialog {...confirmProps} />

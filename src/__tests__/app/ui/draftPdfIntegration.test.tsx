@@ -40,15 +40,6 @@ vi.mock('@features/ai', async (importOriginal) => {
   }
 })
 
-vi.mock('motion/react', () => ({
-  useReducedMotion: () => true,
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  motion: {
-    aside: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    div: ({ children }: { children: React.ReactNode }) => <>{children}</>
-  }
-}))
-
 function textItem(id: string): AiDraftItem {
   return {
     id,

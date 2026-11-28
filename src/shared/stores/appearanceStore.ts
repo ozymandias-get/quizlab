@@ -5,6 +5,25 @@ import { createDebouncedStorageAdapter } from './storeUtils'
 
 type FocusMode = 'pdf' | 'ai' | null
 
+/** Product theme. `system` follows the OS through `prefers-color-scheme`. */
+export type ThemeMode = 'dark' | 'light' | 'system'
+
+export const THEME_MODES: readonly ThemeMode[] = ['dark', 'light', 'system']
+
+/** Runtime guard for values that reached the store from disk or localStorage. */
+function isThemeMode(value: unknown): value is ThemeMode {
+  return value === 'dark' || value === 'light' || value === 'system'
+}
+
+export function resolveThemeMode(mode: ThemeMode | unknown): 'dark' | 'light' {
+  // TypeScript unions do not survive a persisted JSON payload: a hand-edited or
+  // corrupt value must not remove both theme classes and leave the app in the
+  // light palette without a theme attribute.
+  if (mode !== 'system') return mode === 'light' ? 'light' : 'dark'
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'dark'
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+}
+
 const DEFAULT_VISIBLE_TOOLS: Record<string, boolean> = {
   'tour-target-tool-settings': true,
   'tool-gemini-web': true,
@@ -18,6 +37,10 @@ function mergeVisibleTools(saved?: Record<string, boolean>): Record<string, bool
 }
 
 interface AppearanceState {
+  /** Colour theme. Persisted; defaults to the product's dark theme. */
+  themeMode: ThemeMode
+  setThemeMode: (mode: ThemeMode) => void
+
   bottomBarOpacity: number
   setBottomBarOpacity: (value: number) => void
   bottomBarScale: number
@@ -48,6 +71,9 @@ interface AppearanceState {
 export const useAppearance = create<AppearanceState>()(
   persist<AppearanceState, [], [], Partial<AppearanceState>>(
     (set) => ({
+      themeMode: 'dark',
+      setThemeMode: (mode) => set({ themeMode: mode }),
+
       bottomBarOpacity: 0.7,
       setBottomBarOpacity: (value) => set({ bottomBarOpacity: value }),
       bottomBarScale: 1.0,
@@ -83,6 +109,7 @@ export const useAppearance = create<AppearanceState>()(
       name: 'appearance-storage',
       storage: createDebouncedStorageAdapter<Partial<AppearanceState>>(300),
       partialize: (state) => ({
+        themeMode: state.themeMode,
         bottomBarOpacity: state.bottomBarOpacity,
         bottomBarScale: state.bottomBarScale,
         bottomBarMaxIcons: state.bottomBarMaxIcons,
@@ -100,11 +127,15 @@ export const useAppearance = create<AppearanceState>()(
        * blurred, blend-mode background starved the composited `WebContentsView`
        * AI panels; leaving them reachable here would keep a removed feature
        * alive in memory on every install that had ever saved them. `theme` is
-       * the same story: the app is dark-only now, so an old persisted theme key
-       * must not become part of the live store again.
+       * the pre-HeroUI key (a single dark/light string): it is discarded so it
+       * cannot shadow `themeMode`, which is the field the renderer reads now.
        *
-       * The keys stay on disk. Rewriting the entry would need `version` +
-       * `migrate`, and `migrate` marking the state dirty makes the persist
+       * `themeMode` is validated because the payload comes from disk: an
+       * unknown value falls back to dark instead of leaving <html> with no
+       * valid theme class.
+       *
+       * The removed keys stay on disk. Rewriting the entry would need `version`
+       * + `migrate`, and `migrate` marking the state dirty makes the persist
        * middleware write back — including after `settingsSync` restores state
        * from the main process, which is a restore that must not re-persist.
        * Ignoring them achieves the same result without a write.
@@ -124,6 +155,7 @@ export const useAppearance = create<AppearanceState>()(
         return {
           ...currentState,
           ...stillOwned,
+          themeMode: isThemeMode(stillOwned.themeMode) ? stillOwned.themeMode : 'dark',
           visibleTools: mergeVisibleTools(
             (stillOwned.visibleTools as Record<string, boolean>) ?? undefined
           )

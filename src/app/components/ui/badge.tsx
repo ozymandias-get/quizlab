@@ -4,22 +4,22 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import * as React from 'react'
 
 const badgeVariants = cva(
-  'inline-flex items-center justify-center rounded-md border px-2 py-0.5 text-ql-11 font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1 [&>svg]:pointer-events-none transition-colors select-none',
+  'inline-flex w-fit shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-0.5 text-ql-11 font-medium whitespace-nowrap transition-colors select-none [&>svg]:pointer-events-none [&>svg]:size-3',
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground',
-        secondary: 'border-transparent bg-secondary text-secondary-foreground',
-        destructive: 'border-destructive/20 bg-destructive/20 text-destructive',
-        outline: 'border-white/[0.07] bg-white/[0.04] text-foreground',
-        success: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400',
-        accent: 'border-transparent bg-accent text-accent-foreground',
-        muted: 'border-white/[0.07] bg-white/[0.04] text-muted-foreground'
+        default: 'border-transparent bg-default text-accent-foreground',
+        secondary: 'border-transparent bg-default text-foreground',
+        destructive: 'border-danger/25 bg-danger-soft text-danger-soft-foreground',
+        outline: 'border-border bg-transparent text-foreground',
+        success: 'border-success/25 bg-success-soft text-success-soft-foreground',
+        accent: 'border-accent/25 bg-default-soft text-accent',
+        muted: 'border-border bg-default text-muted'
       },
       size: {
         default: 'h-5 px-2 text-ql-11',
-        sm: 'h-4 px-1.5 text-ql-10 rounded-xs',
-        lg: 'h-6 px-2.5 text-ql-12'
+        sm: 'text-ql-10 h-4 rounded-sm px-1.5',
+        lg: 'text-ql-12 h-6 px-2.5'
       }
     },
     defaultVariants: {

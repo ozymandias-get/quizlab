@@ -5,10 +5,10 @@
  *
  * `prefers-reduced-motion` is not a single switch in this codebase: the search
  * overlay reads it once per query, the shared stylesheet answers it in its own
- * media queries, and the `motion` components read it through
- * `useReducedMotion()`. The native viewer needed a fourth reader, and duplicating a
- * media query behind a feature flag four times is how four answers to one question
- * drift apart.
+ * media queries, and the CSS-only mount reveals answer it through the same
+ * global rule. The native viewer needed its own reader, and duplicating a media
+ * query behind a feature flag is how several answers to one question drift
+ * apart.
  *
  * ## Read at the moment it is needed, never cached
  *
