@@ -142,7 +142,9 @@ export function usePdfViewerState(props: PdfViewerDocumentProps): UsePdfViewerSt
     pdfFile,
     currentPage,
     totalPages: nativeViewer.totalPages,
-    zoomToken: nativeViewer.scale
+    zoomToken: nativeViewer.scale,
+    // Pan (hand tool veya Space) metin seçimini kapatır; açık menü de kapanır.
+    isPanActive: isPanEngaged
   })
 
   const { handleFullPageScreenshot, handleAreaScreenshot } = usePdfCaptureActions({

@@ -212,6 +212,33 @@ describe('usePdfSelectionMenu — positioning', () => {
     expect(result.current.menu).toBeNull()
   })
 
+  // Regression: turning on the hand tool (or holding Space) disables text
+  // selection, but an already-open bubble used to stay pinned over the page
+  // while the user dragged it away.
+  it('closes an open menu when pan mode engages', () => {
+    const { result, rerender } = renderHook(
+      ({ isPanActive }: { isPanActive: boolean }) =>
+        usePdfSelectionMenu({
+          containerRef: { current: container },
+          pdfFile: { path: 'a.pdf', name: 'a.pdf', streamUrl: 'local://a', size: 100 },
+          currentPage: 11,
+          totalPages: 59,
+          isPanActive
+        }),
+      { initialProps: { isPanActive: false } }
+    )
+
+    act(() => {
+      result.current.handleSelection('selected words', position)
+    })
+    expect(result.current.menu).not.toBeNull()
+
+    act(() => {
+      rerender({ isPanActive: true })
+    })
+    expect(result.current.menu).toBeNull()
+  })
+
   it('follows the live selection on scroll instead of drifting', async () => {
     const scrolledRect = { top: 120, bottom: 140, left: 200, right: 420 }
     const span = document.createElement('span')

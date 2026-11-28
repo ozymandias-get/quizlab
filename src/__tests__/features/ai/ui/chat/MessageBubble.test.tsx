@@ -97,4 +97,22 @@ describe('MessageBubble', () => {
 
     expect(container.querySelector('[data-message-error="true"]')).not.toBeNull()
   })
+
+  // A long unbroken token (URL, hash, minified code) used to paint past the
+  // bubble edge because the transcript only scrolls vertically.
+  it('wraps long unbroken prose instead of overflowing the bubble', () => {
+    const longToken = `https://example.com/${'a'.repeat(400)}`
+    render(
+      <MessageBubble
+        message={{ ...createMessage(), images: [], content: longToken }}
+        isUser={false}
+        onDelete={vi.fn()}
+      />
+    )
+
+    const prose = screen.getByText(longToken).parentElement
+    expect(prose).not.toBeNull()
+    expect(prose?.className).toContain('break-words')
+    expect(prose?.className).toContain('[overflow-wrap:anywhere]')
+  })
 })

@@ -35,6 +35,12 @@ interface UsePdfSelectionMenuOptions {
    * seçim geometrisi geçersizlenir; menü yanlış yerde kalmaz, kapanır.
    */
   zoomToken?: number | string
+  /**
+   * El aracı ya da basılı tutulan Space ile pan etkin. Pan, işaretçiyi sahiplenir:
+   * metin seçimi kapalıdır ve açık kalan bir seçim menüsü sayfanın üzerinde
+   * asılı kalmamalıdır.
+   */
+  isPanActive?: boolean
 }
 
 /**
@@ -64,7 +70,8 @@ export function usePdfSelectionMenu({
   pdfFile,
   currentPage,
   totalPages,
-  zoomToken
+  zoomToken,
+  isPanActive = false
 }: UsePdfSelectionMenuOptions) {
   const { queueTextForAi, sendTextDirectToAi } = useAppToolActions()
   const [menu, setMenu] = useState<TextSelectionSnapshot | null>(null)
@@ -357,6 +364,15 @@ export function usePdfSelectionMenu({
     if (menuRef.current) closeMenu()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoomToken])
+
+  // Pan etkinleştiğinde (el aracı veya Space) metin seçimi kapanır. Önceden
+  // açılmış bir menü kapatılmazsa sayfanın üzerinde asılı kalır ve sürükleyen
+  // kullanıcının yolunu keser. Seçimin kendisi silinmez: kullanıcı pan bittikten
+  // sonra seçimini kopyalayabilir.
+  useEffect(() => {
+    if (!isPanActive) return
+    if (menuRef.current) closeMenu()
+  }, [isPanActive, closeMenu])
 
   // PDF değiştiğinde eski metadata yanlış dosyaya bağlanmasın.
   const docKey = pdfFile ? `${pdfFile.path}::${pdfFile.streamUrl}::${pdfFile.name}` : 'none'

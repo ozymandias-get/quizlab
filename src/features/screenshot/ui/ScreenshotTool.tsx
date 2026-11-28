@@ -3,10 +3,20 @@ import { useCaptureScreen } from '@platform/electron/api/useSystemApi'
 import { useToastActions } from '@app/providers'
 import { Logger } from '@shared/lib/logger'
 
-import { type MouseEvent, useEffect, useId, useRef, useState } from 'react'
+import {
+  type MouseEvent as ReactMouseEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 const MIN_SELECTION_SIZE = 20
+
+/** Stable zero point: a fresh object here would re-render for nothing. */
+const SELECTION_ORIGIN: Point = { x: 0, y: 0 }
 
 interface SelectionRect {
   left: number
@@ -39,45 +49,155 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
   const { t } = useTranslation()
   const { showError } = useToastActions()
   const [isSelecting, setIsSelecting] = useState(false)
-  const [startPos, setStartPos] = useState<Point>({ x: 0, y: 0 })
-  const [endPos, setEndPos] = useState<Point>({ x: 0, y: 0 })
+  const [startPos, setStartPos] = useState<Point>(SELECTION_ORIGIN)
+  const [endPos, setEndPos] = useState<Point>(SELECTION_ORIGIN)
   const overlayRef = useRef<HTMLDivElement>(null)
+  // Drag state mirrored into refs: the window-level listeners below run outside
+  // React's render closure and must see the pointer position of the current
+  // event, not the one from the render that attached them.
+  const isSelectingRef = useRef(false)
+  const startPosRef = useRef<Point>(SELECTION_ORIGIN)
+  const endPosRef = useRef<Point>(SELECTION_ORIGIN)
   // useId can contain characters that are awkward inside `url(#…)`; keep the
   // fragment identifier to a safe alphabet.
   const maskId = `shot-mask-${useId().replaceAll(/[^a-zA-Z0-9_-]/g, '')}`
   const { mutateAsync: captureScreenMutation } = useCaptureScreen()
 
-  const handleMouseDown = (e: MouseEvent) => {
-    if (e.button !== 0) return
-    setIsSelecting(true)
-    setStartPos({ x: e.clientX, y: e.clientY })
-    setEndPos({ x: e.clientX, y: e.clientY })
-  }
-
-  const handleMouseMove = (e: MouseEvent) => {
-    if (!isSelecting) return
-    setEndPos({ x: e.clientX, y: e.clientY })
-  }
-
-  const handleMouseUp = async () => {
-    if (!isSelecting) return
+  const resetSelection = useCallback(() => {
+    isSelectingRef.current = false
+    startPosRef.current = SELECTION_ORIGIN
+    endPosRef.current = SELECTION_ORIGIN
     setIsSelecting(false)
+    setStartPos(SELECTION_ORIGIN)
+    setEndPos(SELECTION_ORIGIN)
+  }, [])
 
-    const rect = getSelectionRect(startPos, endPos)
+  const handleMouseDown = (e: ReactMouseEvent) => {
+    if (e.button !== 0) return
+    const point = { x: e.clientX, y: e.clientY }
+    isSelectingRef.current = true
+    startPosRef.current = point
+    endPosRef.current = point
+    setIsSelecting(true)
+    setStartPos(point)
+    setEndPos(point)
+  }
 
-    if (rect.width < MIN_SELECTION_SIZE || rect.height < MIN_SELECTION_SIZE) {
-      onClose()
-      return
+  const handleMouseMove = (e: ReactMouseEvent) => {
+    if (!isSelectingRef.current) return
+    const point = { x: e.clientX, y: e.clientY }
+    endPosRef.current = point
+    setEndPos(point)
+  }
+
+  const performCapture = useCallback(
+    async (rect: SelectionRect) => {
+      if (overlayRef.current) {
+        overlayRef.current.style.display = 'none'
+      }
+
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => {
+          requestAnimationFrame(resolve)
+        })
+      )
+
+      try {
+        const croppedImage = await captureScreenMutation({
+          x: Math.round(rect.left),
+          y: Math.round(rect.top),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height)
+        })
+
+        if (croppedImage) {
+          try {
+            await onCapture(croppedImage, rect)
+          } catch (innerError) {
+            Logger.error('[ScreenshotTool] onCapture error:', innerError)
+            showError('toast_capture_failed')
+          }
+        } else {
+          Logger.warn('[ScreenshotTool] Empty capture result')
+        }
+        onClose()
+      } catch (error) {
+        Logger.error('[ScreenshotTool] Capture error:', error)
+        showError('toast_capture_failed')
+        onClose()
+      }
+    },
+    [captureScreenMutation, onCapture, onClose, showError]
+  )
+
+  /**
+   * The drag ends on the window, not on the overlay.
+   *
+   * `mouseup` is only delivered to the element under the pointer; releasing the
+   * button outside the window (or a system `pointercancel`) never reached the
+   * overlay, so the half-drawn rectangle stayed on screen and the tool could not
+   * be used again. Both end events are bound here for the duration of the drag;
+   * the first one wins, the second is a no-op.
+   */
+  useEffect(() => {
+    if (!isSelecting) return
+
+    const finishSelection = (point?: Point) => {
+      if (!isSelectingRef.current) return
+      if (point) {
+        endPosRef.current = point
+        setEndPos(point)
+      }
+      isSelectingRef.current = false
+      setIsSelecting(false)
+
+      const rect = getSelectionRect(startPosRef.current, endPosRef.current)
+      if (rect.width < MIN_SELECTION_SIZE || rect.height < MIN_SELECTION_SIZE) {
+        resetSelection()
+        onClose()
+        return
+      }
+
+      void performCapture(rect)
     }
 
-    await performCapture(rect)
-  }
+    const handlePointerUp = (event: PointerEvent) => {
+      finishSelection({ x: event.clientX, y: event.clientY })
+    }
+    const handleMouseUp = (event: MouseEvent) => {
+      finishSelection({ x: event.clientX, y: event.clientY })
+    }
+    // Pointer capture lost (window blur, OS gesture): discard the rect instead
+    // of leaving a frozen selection on the screen.
+    const handleCancel = () => resetSelection()
+
+    window.addEventListener('pointerup', handlePointerUp)
+    window.addEventListener('mouseup', handleMouseUp)
+    window.addEventListener('pointercancel', handleCancel)
+    window.addEventListener('blur', handleCancel)
+
+    return () => {
+      window.removeEventListener('pointerup', handlePointerUp)
+      window.removeEventListener('mouseup', handleMouseUp)
+      window.removeEventListener('pointercancel', handleCancel)
+      window.removeEventListener('blur', handleCancel)
+    }
+  }, [isSelecting, onClose, performCapture, resetSelection])
+
+  // Closing the tool discards an in-progress rectangle; otherwise the next
+  // activation paints the previous drag for one frame.
+  useEffect(() => {
+    if (isActive) return
+    resetSelection()
+  }, [isActive, resetSelection])
 
   useEffect(() => {
     if (!isActive) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Escape') return
+      resetSelection()
+      onClose()
     }
 
     document.addEventListener('keydown', handleKeyDown)
@@ -85,44 +205,7 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isActive, onClose])
-
-  const performCapture = async (rect: SelectionRect) => {
-    if (overlayRef.current) {
-      overlayRef.current.style.display = 'none'
-    }
-
-    await new Promise((resolve) =>
-      requestAnimationFrame(() => {
-        requestAnimationFrame(resolve)
-      })
-    )
-
-    try {
-      const croppedImage = await captureScreenMutation({
-        x: Math.round(rect.left),
-        y: Math.round(rect.top),
-        width: Math.round(rect.width),
-        height: Math.round(rect.height)
-      })
-
-      if (croppedImage) {
-        try {
-          await onCapture(croppedImage, rect)
-        } catch (innerError) {
-          Logger.error('[ScreenshotTool] onCapture error:', innerError)
-          showError('toast_capture_failed')
-        }
-      } else {
-        Logger.warn('[ScreenshotTool] Empty capture result')
-      }
-      onClose()
-    } catch (error) {
-      Logger.error('[ScreenshotTool] Capture error:', error)
-      showError('toast_capture_failed')
-      onClose()
-    }
-  }
+  }, [isActive, onClose, resetSelection])
 
   if (!isActive) return null
 
@@ -136,7 +219,6 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
       className="screenshot-overlay"
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
     >
       {hasSelection && (
         <>

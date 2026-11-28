@@ -381,7 +381,7 @@ const MessageBubble = memo(function MessageBubble({
           <div
             className={`relative ${isUser ? 'text-ql-13 leading-relaxed' : 'text-ql-14 leading-7'} ${
               isError ? 'text-danger' : 'text-foreground'
-            }`}
+            } min-w-0 [overflow-wrap:anywhere] break-words`}
           >
             <MessageContent content={message.content} />
           </div>
