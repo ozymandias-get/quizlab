@@ -1,12 +1,10 @@
 import type { Toast } from '@app/providers'
 import { TOAST_DURATION } from '@shared/constants/appConstants'
 import { getElectronApi } from '@shared/lib/electronApi'
-import { DURATION } from '@shared/lib/motion'
 import { cn } from '@shared/lib/uiUtils'
 import { Button, IconButton } from '@shared/ui/components/primitives'
 
 import { AlertTriangle, Check, ExternalLink, Info, X, XCircle } from 'lucide-react'
-import { motion } from 'motion/react'
 import {
   type FocusEvent,
   forwardRef,
@@ -29,7 +27,8 @@ const ICONS: Record<ToastType, ReactNode> = {
   info: <Info className="h-4 w-4" />
 }
 
-const TOAST_SURFACE = 'border border-border bg-surface text-foreground shadow-xl backdrop-blur-xl'
+const TOAST_SURFACE =
+  'border border-border bg-surface text-foreground shadow-[var(--overlay-shadow)]'
 
 const STYLES: Record<ToastType, string> = {
   success: TOAST_SURFACE,
@@ -49,14 +48,14 @@ const ICON_BG: Record<ToastType, string> = {
   success: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20',
   error: 'bg-danger/10 text-danger border border-danger/20',
   warning: 'bg-amber-500/10 text-amber-400 border border-amber-500/20',
-  info: 'bg-default/10 text-accent border border-accent/20'
+  info: 'bg-default text-accent border border-accent/20'
 }
 
 const PROGRESS_COLORS: Record<ToastType, string> = {
   success: 'bg-emerald-500/70',
   error: 'bg-danger/70',
   warning: 'bg-amber-500/70',
-  info: 'bg-default/70'
+  info: 'bg-default-hover'
 }
 
 /**
@@ -272,18 +271,9 @@ const ToastItem = memo(
     )
 
     return (
-      <motion.div
+      <div
         ref={ref}
-        layout
-        initial={{ opacity: 0, y: -20, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{
-          opacity: 0,
-          y: -12,
-          scale: 0.95,
-          transition: { duration: DURATION.slow, ease: 'easeOut' }
-        }}
-        transition={{ type: 'spring', stiffness: 450, damping: 32, mass: 0.7 }}
+        data-testid="toast-item"
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         onFocusCapture={handleFocusCapture}
@@ -294,7 +284,7 @@ const ToastItem = memo(
         inert={isBackgrounded ? true : undefined}
         aria-hidden={isBackgrounded ? true : undefined}
         className={cn(
-          'group relative',
+          'group animate-surface-in relative',
           'mb-2 w-full overflow-hidden rounded-xl',
           'flex items-start gap-0',
           // The card's own transform belongs to the entrance/exit motion above;
@@ -387,7 +377,7 @@ const ToastItem = memo(
             />
           </div>
         )}
-      </motion.div>
+      </div>
     )
   })
 )

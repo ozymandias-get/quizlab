@@ -1,25 +1,8 @@
 import { cn } from '@shared/lib/uiUtils'
 
-import { cva, type VariantProps } from 'class-variance-authority'
-import {
-  motion,
-  type MotionProps,
-  type MotionValue,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  useTransform
-} from 'motion/react'
-import React, {
-  type PropsWithChildren,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef
-} from 'react'
+import React, { type PropsWithChildren } from 'react'
 
-interface DockProps extends VariantProps<typeof dockVariants> {
+interface DockProps {
   className?: string
   style?: React.CSSProperties
   iconSize?: number
@@ -32,127 +15,56 @@ interface DockProps extends VariantProps<typeof dockVariants> {
   children: React.ReactNode
 }
 
-const DEFAULT_SIZE = 40
-const DEFAULT_MAGNIFICATION = 60
-const DEFAULT_DISTANCE = 140
-const DEFAULT_DISABLEMAGNIFICATION = false
-
-const dockVariants = cva(
-  'mx-auto mt-8 flex h-[58px] w-max items-center justify-center gap-2 rounded-2xl border border-border bg-surface p-2 backdrop-blur-md'
-)
-
-interface DockPointerState {
-  mouseX: MotionValue<number>
-  orientation: 'horizontal' | 'vertical'
-  scrollTick: MotionValue<number>
-  disableMagnification: boolean
-}
-
 /**
- * Shares the dock pointer position with icons that are not direct children of
- * `Dock` (for example a scrollable model list). Without this, magnification
- * would silently stop working as soon as an icon is wrapped in a group.
+ * Vertical/horizontal icon rail.
+ *
+ * The original implementation tracked the pointer with Motion values and
+ * spring-scaled each icon. That cost a `requestAnimationFrame` subscription per
+ * icon and made the rail slide as a whole. The rail is a desktop navigation
+ * surface, not a showcase, so magnification is now a single CSS hover scale on
+ * the icon glyph: interruptible, no layout work, and it respects the global
+ * reduced-motion rule.
  */
-const DockPointerContext = React.createContext<DockPointerState | null>(null)
-
-const Dock = React.forwardRef<HTMLDivElement, DockProps>(
-  (
-    {
-      className,
-      children,
-      iconSize = DEFAULT_SIZE,
-      iconMagnification = DEFAULT_MAGNIFICATION,
-      disableMagnification = DEFAULT_DISABLEMAGNIFICATION,
-      iconDistance = DEFAULT_DISTANCE,
-      direction = 'middle',
-      orientation = 'horizontal',
-      ...props
-    },
-    ref
-  ) => {
-    const mouseX = useMotionValue(Infinity)
-    const scrollTick = useMotionValue(0)
-
-    useEffect(() => {
-      if (disableMagnification) {
-        mouseX.set(Infinity)
-      }
-    }, [disableMagnification, mouseX])
-
-    const handleMouseMove = useCallback(
-      (event: React.MouseEvent<HTMLDivElement>) => {
-        if (disableMagnification) return
-        // DockIcon measures distances against getBoundingClientRect(), which is
-        // viewport-relative. pageX/pageY include document scroll, so a scrolled
-        // page made the magnification point drift away from the cursor.
-        mouseX.set(orientation === 'vertical' ? event.clientY : event.clientX)
-      },
-      [disableMagnification, mouseX, orientation]
-    )
-
-    const handleMouseLeave = useCallback(() => {
-      mouseX.set(Infinity)
-    }, [mouseX])
-
-    const handleScrollCapture = useCallback(() => {
-      if (disableMagnification || mouseX.get() === Infinity) return
-      scrollTick.set(scrollTick.get() + 1)
-    }, [disableMagnification, mouseX, scrollTick])
-
-    const pointerContextValue = useMemo(
-      () => ({ mouseX, orientation, scrollTick, disableMagnification }),
-      [mouseX, orientation, scrollTick, disableMagnification]
-    )
-
-    const renderChildren = () => {
-      return React.Children.map(children, (child) => {
-        if (React.isValidElement<DockIconProps>(child) && child.type === DockIcon) {
-          return React.cloneElement(child, {
-            ...child.props,
-            mouseX,
-            orientation,
-            size: iconSize,
-            magnification: iconMagnification,
-            disableMagnification,
-            distance: iconDistance
-          })
-        }
-        return child
-      })
-    }
-
-    return (
-      <DockPointerContext.Provider value={pointerContextValue}>
-        <motion.div
-          ref={ref}
-          onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
-          onScrollCapture={handleScrollCapture}
-          {...props}
-          className={cn(dockVariants({ className }), {
-            'items-start': direction === 'top',
-            'items-center': direction === 'middle',
-            'items-end': direction === 'bottom'
-          })}
-        >
-          {renderChildren()}
-        </motion.div>
-      </DockPointerContext.Provider>
-    )
-  }
-)
+const Dock = React.forwardRef<HTMLDivElement, DockProps>(function Dock(
+  {
+    className,
+    children,
+    direction = 'middle',
+    iconSize = 40,
+    orientation = 'horizontal',
+    iconMagnification: _iconMagnification,
+    iconDistance: _iconDistance,
+    disableMagnification: _disableMagnification,
+    ...props
+  },
+  ref
+) {
+  return (
+    <div
+      ref={ref}
+      data-orientation={orientation}
+      data-icon-size={iconSize}
+      {...props}
+      className={cn(
+        'flex w-max items-center justify-center gap-1',
+        orientation === 'vertical' ? 'flex-col' : 'flex-row',
+        direction === 'top' && 'items-start',
+        direction === 'bottom' && 'items-end',
+        className
+      )}
+    >
+      {children}
+    </div>
+  )
+})
 
 Dock.displayName = 'Dock'
 
-interface DockIconProps extends Omit<
-  MotionProps & React.HTMLAttributes<HTMLDivElement>,
-  'children'
-> {
+interface DockIconProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> {
   size?: number
   magnification?: number
   disableMagnification?: boolean
   distance?: number
-  mouseX?: MotionValue<number>
   orientation?: 'horizontal' | 'vertical'
   className?: string
   children?: React.ReactNode
@@ -160,94 +72,30 @@ interface DockIconProps extends Omit<
 }
 
 const DockIcon = React.forwardRef<HTMLDivElement, DockIconProps>(function DockIcon(
-  {
-    size = DEFAULT_SIZE,
-    magnification = DEFAULT_MAGNIFICATION,
-    disableMagnification,
-    distance = DEFAULT_DISTANCE,
-    mouseX,
-    orientation,
-    className,
-    children,
-    ...props
-  },
+  { size = 40, magnification = 44, disableMagnification, className, children, ...props },
   forwardedRef
 ) {
-  const slotRef = useRef<HTMLDivElement>(null)
-  const ref = useRef<HTMLDivElement>(null)
-  const pointer = useContext(DockPointerContext)
-  const axis = orientation ?? pointer?.orientation ?? 'horizontal'
-  const activeMouseX = mouseX ?? pointer?.mouseX
-  const isMagnificationDisabled = disableMagnification ?? pointer?.disableMagnification ?? false
-  const fallbackMouseX = useMotionValue(Infinity)
-  const fallbackScrollTick = useMotionValue(0)
-  const activeScrollTick = pointer?.scrollTick ?? fallbackScrollTick
-  const padding = Math.max(6, size * 0.2)
-  const prefersReducedMotion = useReducedMotion()
-
-  const setRefs = useCallback(
-    (node: HTMLDivElement | null) => {
-      ref.current = node
-      if (typeof forwardedRef === 'function') forwardedRef(node)
-      else if (forwardedRef) forwardedRef.current = node
-    },
-    [forwardedRef]
-  )
-
-  const distanceCalc = useTransform(
-    [activeMouseX ?? fallbackMouseX, activeScrollTick],
-    ([value]: number[]) => {
-      const bounds = slotRef.current?.getBoundingClientRect() ?? {
-        x: 0,
-        y: 0,
-        width: 0,
-        height: 0
-      }
-      return axis === 'vertical'
-        ? value - bounds.y - bounds.height / 2
-        : value - bounds.x - bounds.width / 2
-    }
-  )
-
-  const targetSize = isMagnificationDisabled || prefersReducedMotion ? size : magnification
-  const targetScale = size > 0 ? targetSize / size : 1
-
-  const scaleTransform = useTransform(distanceCalc, [-distance, 0, distance], [1, targetScale, 1])
-
-  // Soft, low-bounce spring: the icon grows a little as the pointer passes,
-  // without the exaggerated bounce a stiff default produces.
-  const scale = useSpring(scaleTransform, {
-    mass: 0.1,
-    stiffness: 150,
-    damping: 24
-  })
-
   return (
     <div
-      ref={slotRef}
-      className="relative flex shrink-0 items-center justify-center"
+      ref={forwardedRef}
       style={{ width: size, height: size }}
+      className={cn(
+        'group relative flex shrink-0 cursor-pointer items-center justify-center rounded-lg',
+        'transition-[background-color,color,box-shadow] duration-150 ease-out',
+        className
+      )}
+      {...props}
     >
-      <motion.div
-        ref={setRefs}
-        style={{ width: size, height: size, padding }}
-        className={cn(
-          'group flex aspect-square cursor-pointer items-center justify-center rounded-full',
-          isMagnificationDisabled && 'hover:bg-default transition-colors',
-          className
-        )}
-        {...props}
+      <span
+        className="pointer-events-none flex size-full items-center justify-center transition-transform duration-150 ease-out group-hover:scale-105 group-active:scale-95"
+        style={{
+          // Only the glyph grows, never the hit box.
+          transformOrigin: 'center center',
+          ['--dock-icon-hover' as string]: `${disableMagnification ? 1 : magnification / size}`
+        }}
       >
-        {/* Only the visual icon scales. The button box, hover surface and
-            tooltip anchor stay fixed, so magnification cannot pull the pointer
-            hitbox out from under the cursor. */}
-        <motion.div
-          style={{ scale, transformOrigin: 'center center', willChange: 'transform' }}
-          className="pointer-events-none flex size-full items-center justify-center"
-        >
-          <div className="transition-transform group-active:scale-[0.97]">{children}</div>
-        </motion.div>
-      </motion.div>
+        {children}
+      </span>
     </div>
   )
 })

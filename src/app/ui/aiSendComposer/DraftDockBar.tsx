@@ -91,12 +91,12 @@ function DraftDockBar({
       ? 'border border-danger/30 bg-danger/12 text-danger'
       : statusTone === 'warning'
         ? 'border border-amber-500/30 bg-amber-500/12 text-amber-400'
-        : 'bg-default/10 text-accent'
+        : 'bg-default text-accent'
 
   return (
     <div
       data-testid="ai-draft-dock-bar"
-      className="motion-normal border-border bg-surface hover:border-border mx-auto flex h-10 max-w-full items-center gap-1 rounded-full border p-1 shadow-xl backdrop-blur-xl transition-colors"
+      className="motion-normal border-border bg-surface hover:border-border mx-auto flex h-10 max-w-full items-center gap-1 rounded-full border p-1 shadow-[var(--overlay-shadow)] transition-colors"
     >
       <button
         type="button"
@@ -149,7 +149,7 @@ function DraftDockBar({
           }
           className={cn(
             'text-ql-10 shrink-0 rounded-full px-2 py-0.5 font-semibold tabular-nums transition-colors @max-[15rem]:hidden',
-            itemCount > 0 ? 'text-accent bg-default/10' : 'text-muted bg-default'
+            itemCount > 0 ? 'text-accent bg-default' : 'text-muted bg-default'
           )}
         >
           {t('ai_draft_content_count', { count: itemCount })}

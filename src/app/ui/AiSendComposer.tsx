@@ -5,7 +5,6 @@ import { cn } from '@shared/lib/uiUtils'
 import { IconButton } from '@shared/ui/components/primitives'
 
 import { ChevronDown, Loader2, Sparkles } from 'lucide-react'
-import { useReducedMotion } from 'motion/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -21,8 +20,6 @@ import { useAiSendComposerState } from './aiSendComposer/useAiSendComposerState'
 import { useComposerSendAction } from './aiSendComposer/useComposerSendAction'
 
 const DRAFT_OPEN_PREF_KEY = 'aiDraftOpen'
-/** Panel çıkış animasyonu ile aynı süre (duration-150 + küçük pay). */
-const CLOSE_ANIM_MS = 160
 
 /**
  * Dock'a ait, DOM'u dock'un dışında render edilen yüzeyler.
@@ -99,45 +96,32 @@ function AiSendComposer({
   const onClearAllRef = useRef(onClearAll)
   onClearAllRef.current = onClearAll
 
-  const prefersReducedMotion = useReducedMotion()
   /**
-   * Kapanışta panel hemen kaybolmaz: kısa bir çıkış animasyonu tamamlanır.
-   * Açılma isteği (**hata sonrası otomatik yeniden açma dahil**) bekleyen
-   * kapanışı geçersiz kılar; aksi halde eski zamanlayıcı hata panelini
-   * kullanıcı görmeden kapatırdı.
+   * Closing is synchronous: the panel unmounts on the same tick. The previous
+   * implementation waited for a Motion exit animation, which meant a failed
+   * send could race the timer and the panel could stay interactive after the
+   * user dismissed it.
    */
-  const [isClosing, setIsClosing] = useState(false)
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const restoreFocusOnCloseRef = useRef(false)
   const focusNoteOnOpenRef = useRef(false)
 
-  const clearCloseTimer = useCallback(() => {
-    if (!closeTimerRef.current) return
-    clearTimeout(closeTimerRef.current)
-    closeTimerRef.current = null
-  }, [])
-
   const finishClose = useCallback(
     (restoreFocus: boolean) => {
-      clearCloseTimer()
       restoreFocusOnCloseRef.current = restoreFocus
       focusNoteOnOpenRef.current = false
       setIsOpen(false)
       setStoredOpen(false)
-      setIsClosing(false)
     },
-    [clearCloseTimer, setStoredOpen]
+    [setStoredOpen]
   )
 
   const requestOpen = useCallback(
     (focusNote: boolean) => {
-      clearCloseTimer()
-      setIsClosing(false)
       setIsOpen(true)
       setStoredOpen(true)
       focusNoteOnOpenRef.current = focusNote
     },
-    [clearCloseTimer, setStoredOpen]
+    [setStoredOpen]
   )
 
   // Odak, DOM güncellemesinden sonra taşınır: açılan panelde not alanı, kapanan
@@ -154,28 +138,18 @@ function AiSendComposer({
     document.querySelector<HTMLElement>('[data-testid="ai-draft-badge"]')?.focus()
   }, [isOpen])
 
-  useEffect(() => () => clearCloseTimer(), [clearCloseTimer])
-
   /**
    * Kapatma — **yalnızca görünümü** kapatır.
    *
    * Kuyruk, ek not ve hızlı işlem seçimi dokunulmadan kalır; taslak bir defter
    * notu gibi kapatılıp yeniden açılabilir bir şeydir. Tıklama-dışı davranışı
-   * da aynı yolu izler (aşağıdaki efekt), böylece "dışarı tıkladım" ile "ok
-   * okuna bastım" aynı sonucu verir ve `isOpen` ile kayıtlı tercih ayrışmaz.
-   * Reduced-motion'da bekleme yoktur.
+   * da aynı yolu izler (aşağıdaki efekt).
    */
   const handleClose = useCallback(
     (restoreFocus = true) => {
-      if (isClosing) return
-      if (prefersReducedMotion) {
-        finishClose(restoreFocus)
-        return
-      }
-      setIsClosing(true)
-      closeTimerRef.current = setTimeout(() => finishClose(restoreFocus), CLOSE_ANIM_MS)
+      finishClose(restoreFocus)
     },
-    [finishClose, isClosing, prefersReducedMotion]
+    [finishClose]
   )
 
   const { textCount, imageCount } = useMemo(() => {
@@ -449,10 +423,7 @@ function AiSendComposer({
             // geniş bir PDF alanında içeriği gösterir hem de kısa pencerede
             // küçülür.
             className={cn(
-              'border-border bg-surface flex max-h-[min(26rem,calc(100dvh-8rem))] min-h-0 flex-col rounded-2xl border shadow-2xl backdrop-blur-xl motion-reduce:animate-none',
-              isClosing
-                ? 'animate-out fade-out slide-out-to-bottom-1 duration-150'
-                : 'animate-in fade-in slide-in-from-bottom-2 duration-150'
+              'border-border bg-surface animate-surface-in flex max-h-[min(26rem,calc(100dvh-8rem))] min-h-0 flex-col rounded-2xl border shadow-[var(--overlay-shadow)] motion-reduce:animate-none'
             )}
           >
             {/* A — Başlık: ikon rozeti + ad + sayı rozeti tek hizada okunur.
@@ -475,7 +446,7 @@ function AiSendComposer({
                     ? 'border-danger/30 bg-danger/12 text-danger border'
                     : sendFeedback === 'incomplete'
                       ? 'border border-amber-500/30 bg-amber-500/12 text-amber-400'
-                      : 'bg-default/10 text-accent'
+                      : 'bg-default text-accent'
                 )}
                 aria-hidden
               >
@@ -500,7 +471,7 @@ function AiSendComposer({
                 }
                 className={cn(
                   'text-ql-10 shrink-0 rounded-full px-2 py-0.5 font-semibold tabular-nums transition-colors',
-                  totalItems > 0 ? 'bg-default/10 text-accent' : 'text-muted bg-surface'
+                  totalItems > 0 ? 'bg-default text-accent' : 'text-muted bg-surface'
                 )}
               >
                 {t('ai_draft_content_count', { count: totalItems })}

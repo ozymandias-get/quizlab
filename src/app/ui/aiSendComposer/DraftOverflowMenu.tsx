@@ -183,7 +183,7 @@ function DraftOverflowMenu({
           onKeyDown={handleMenuKeyDown}
           // Below the trigger by default. Cards do not clip overflow, but near
           // the bottom edge the menu flips upward so it stays on screen.
-          className={`animate-in fade-in zoom-in-95 motion-fast absolute right-0 w-52 ${
+          className={`animate-surface-in motion-fast absolute right-0 w-52 ${
             placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'
           }`}
         >

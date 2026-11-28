@@ -118,7 +118,7 @@ function DraftSendControls({
           }
           className={cn(
             'text-ql-10 shrink-0 rounded-full px-1.5 py-0.5 font-semibold transition-colors @max-[24rem]:hidden',
-            autoSend ? 'bg-default/10 text-accent' : 'text-muted bg-surface'
+            autoSend ? 'bg-default text-accent' : 'text-muted bg-surface'
           )}
         >
           {autoSend ? t('ai_send_auto_on') : t('ai_send_auto_off')}

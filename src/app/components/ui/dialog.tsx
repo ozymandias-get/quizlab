@@ -77,7 +77,13 @@ export function Dialog({
   if (!isOpen) return null
 
   return createPortal(
-    <DialogBackdrop onClick={onClose}>
+    <DialogBackdrop
+      onClick={(event) => {
+        // Only a click on the backdrop itself dismisses; clicks inside the panel
+        // bubble up here and must not close it.
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
       <div
         ref={dialogRef}
         role={role}
@@ -91,7 +97,6 @@ export function Dialog({
           size !== 'fullscreen' && 'max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl',
           panelClassName
         )}
-        onClick={(e) => e.stopPropagation()}
       >
         {children}
       </div>

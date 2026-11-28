@@ -110,16 +110,39 @@ const TooltipTrigger = React.forwardRef<HTMLElement, TooltipTriggerProps>(functi
 ) {
   if (asChild && React.isValidElement(children)) {
     const child = children as React.ReactElement<Record<string, unknown>>
+    // React Aria clones the trigger with its own press plumbing. `onClick` may
+    // arrive as an internal object, which is not a valid DOM handler; the
+    // button's own `onClick` must survive untouched.
+    const { onClick: _ignoredClick, ...rest } = props as Record<string, unknown>
+    // Compose, do not replace: the call site often keeps its own ref on the
+    // button (menu positioning, focus restore), and React Aria's trigger also
+    // needs the same node. Replacing the child ref silently broke every
+    // menu-anchored or focus-restoring trigger.
+    // React 19 moved `ref` into props; reading `element.ref` warns and will stop
+    // working.
+    const childRef = (child.props as { ref?: React.Ref<unknown> }).ref
+    const setRefs = (node: unknown) => {
+      if (typeof childRef === 'function') childRef(node)
+      else if (childRef && typeof childRef === 'object') {
+        ;(childRef as React.RefObject<unknown>).current = node
+      }
+      if (typeof ref === 'function') ref(node as HTMLElement)
+      else if (ref && typeof ref === 'object') {
+        ;(ref as React.RefObject<HTMLElement | null>).current = node as HTMLElement
+      }
+    }
     return React.cloneElement(child, {
-      ...props,
-      ref,
+      ...rest,
+      ref: setRefs,
       className: cn(className, child.props.className as string | undefined),
       'data-app-tooltip-trigger': ''
     })
   }
 
+  const { onClick: _ignoredClick, ...rest } = props as Record<string, unknown>
+
   return (
-    <span ref={ref} data-app-tooltip-trigger="" className={cn('inline-flex', className)} {...props}>
+    <span ref={ref} data-app-tooltip-trigger="" className={cn('inline-flex', className)} {...rest}>
       {children}
     </span>
   )

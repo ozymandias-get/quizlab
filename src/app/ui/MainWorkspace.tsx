@@ -4,7 +4,6 @@ import BottomBar from '@app/ui/BottomBar'
 import PanelLoadingPlaceholder from '@ui/components/PanelLoadingPlaceholder'
 import LeftPanel from '@ui/layout/LeftPanel'
 
-import { motion, type Variants } from 'motion/react'
 import {
   type ComponentProps,
   lazy,
@@ -23,10 +22,6 @@ interface MainWorkspaceProps {
   leftPanelWidth: number
   leftPanelRef: RefObject<HTMLDivElement>
   resizerRef: RefObject<HTMLDivElement>
-  containerVariants: Variants
-  leftPanelVariants: Variants
-  rightPanelVariants: Variants
-  resizerVariants: Variants
   handlePointerDown: (e: ReactPointerEvent) => void
   handlePointerMove: (e: ReactPointerEvent) => void
   handlePointerUp: (e: ReactPointerEvent) => void
@@ -41,20 +36,24 @@ interface MainWorkspaceProps {
   isPanelResizing?: boolean
   /** Which AI surface this workspace represents; only the active one positions native views. */
   isAiSurfaceActive: boolean
-  /** True while a focus shell is above this workspace (it may still be animating out). */
+  /** True while a focus shell is above this workspace. */
   isBehindFocusShell?: boolean
   aiViewSurfaceState: AiViewSurfaceState
 }
 
+/**
+ * Two-pane reading workspace.
+ *
+ * The panels are plain DOM; the native `WebContentsView` children are positioned
+ * by the AI surface, not by a CSS transform here. Keeping the shell free of
+ * transforms is what lets the native bounds stay in sync with the DOM boxes
+ * (see `_animations.css`, `appEnter`).
+ */
 function MainWorkspace({
   isLayoutSwapped,
   leftPanelWidth,
   leftPanelRef,
   resizerRef,
-  containerVariants,
-  leftPanelVariants,
-  rightPanelVariants,
-  resizerVariants,
   handlePointerDown,
   handlePointerMove,
   handlePointerUp,
@@ -72,22 +71,16 @@ function MainWorkspace({
   aiViewSurfaceState
 }: MainWorkspaceProps) {
   return (
-    <motion.main
+    <main
       key="main-panels"
-      initial={false}
-      animate="visible"
-      exit="hidden"
-      variants={containerVariants}
-      className={`relative flex h-screen w-screen px-2 py-3 sm:px-3 sm:py-4 md:px-4 md:py-5 lg:px-5 lg:py-6 ${isLayoutSwapped ? 'flex-row-reverse' : 'flex-row'}`}
+      className={`relative flex h-screen w-screen gap-0 px-2 pt-2 pb-2 sm:px-3 sm:pt-3 md:px-4 md:pt-4 ${
+        isLayoutSwapped ? 'flex-row-reverse' : 'flex-row'
+      }`}
     >
-      <motion.div
+      <div
         ref={leftPanelRef}
-        variants={leftPanelVariants}
-        className={`h-full will-change-transform ${
-          isPanelResizing ? '' : 'transition-[width,opacity] duration-200 ease-out'
-        }`}
+        className={`h-full min-w-0 ${isPanelResizing ? '' : 'transition-[width] duration-150 ease-out'}`}
         style={{
-          transform: 'translateZ(0)',
           width: `${leftPanelWidth}%`,
           flexShrink: 0
         }}
@@ -98,13 +91,9 @@ function MainWorkspace({
           isPanelResizing={isPanelResizing}
           isBehindFocusShell={isBehindFocusShell}
         />
-      </motion.div>
+      </div>
 
-      <motion.div
-        ref={resizerRef}
-        variants={resizerVariants}
-        className="z-resizer-hub relative h-full shrink-0"
-      >
+      <div ref={resizerRef} className="z-resizer-hub relative h-full shrink-0">
         <BottomBar
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -115,13 +104,9 @@ function MainWorkspace({
           isResizeReversed={isResizeReversed}
           isResizing={isResizing}
         />
-      </motion.div>
+      </div>
 
-      <motion.div
-        variants={rightPanelVariants}
-        className="relative flex min-w-[280px] flex-1 flex-col will-change-transform sm:min-w-[320px] lg:min-w-[350px]"
-        style={{ transform: 'translateZ(0)' }}
-      >
+      <div className="relative flex min-w-[280px] flex-1 flex-col sm:min-w-[320px] lg:min-w-[350px]">
         <Suspense fallback={<PanelLoadingPlaceholder />}>
           {isAiSurfaceMounted ? (
             <AiViewSurface
@@ -134,8 +119,8 @@ function MainWorkspace({
             <PanelLoadingPlaceholder />
           )}
         </Suspense>
-      </motion.div>
-    </motion.main>
+      </div>
+    </main>
   )
 }
 

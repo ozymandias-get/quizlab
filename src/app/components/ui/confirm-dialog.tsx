@@ -28,7 +28,7 @@ export function ConfirmDialog({
       role="alertdialog"
       ariaLabelledBy={titleId}
       ariaDescribedBy={description ? descriptionId : undefined}
-      panelClassName="border-border bg-surface px-6 py-5 shadow-2xl backdrop-blur-xl"
+      panelClassName="border-border bg-surface px-6 py-5 shadow-[var(--overlay-shadow)]"
     >
       <DialogTitle id={titleId}>{title}</DialogTitle>
       {description && <DialogDescription id={descriptionId}>{description}</DialogDescription>}

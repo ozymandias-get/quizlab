@@ -97,11 +97,116 @@ function Button({
   as: _ignoredAs,
   isIconOnly,
   onClick,
+  ref: forwardedRef,
   children,
   ...props
 }: ButtonProps & { as?: React.ElementType }) {
   const resolvedDisabled = isDisabled ?? disabled
   const iconOnly = isIconOnly ?? isIconSize(size)
+  const innerRef = React.useRef<HTMLButtonElement | null>(null)
+
+  /**
+   * React Aria's button intentionally deletes the DOM `onClick` prop and only
+   * exposes `onPress` (its press pipeline already covers pointer, keyboard and
+   * assistive tech). The app was written against native `onClick` handlers that
+   * call `stopPropagation`, inspect `currentTarget` and annotate their event as
+   * `React.MouseEvent<HTMLButtonElement>`, so the natural click is forwarded
+   * from the real DOM node instead of being rewritten into a synthetic object.
+   */
+  const runOnClick = React.useCallback(
+    (event: MouseEvent) => {
+      if (!onClick) return
+      // Handlers were written against React's synthetic event: they call
+      // `e.nativeEvent.stopImmediatePropagation()` and `e.persist()`. Every
+      // other read (target, clientX, button, ...) is delegated to the real
+      // event, and real methods are bound to it so jsdom's brand checks pass.
+      const synthetic = new Proxy(
+        {
+          nativeEvent: event,
+          persist: () => {},
+          isPropagationStopped: () => false
+        } as Record<string | symbol, unknown>,
+        {
+          get(target, property) {
+            if (property in target) return target[property]
+            const value = (event as unknown as Record<string | symbol, unknown>)[property]
+            return typeof value === 'function' ? value.bind(event) : value
+          }
+        }
+      )
+      onClick(synthetic as unknown as React.MouseEvent<HTMLButtonElement>)
+    },
+    [onClick]
+  )
+
+  React.useEffect(() => {
+    const node = innerRef.current
+    if (!node || !onClick) return
+    // Mouse, touch and assistive-technology activation all dispatch a click.
+    const listener = (event: MouseEvent) => runOnClick(event)
+    node.addEventListener('click', listener)
+    return () => node.removeEventListener('click', listener)
+  }, [onClick, runOnClick])
+
+  /**
+   * Keyboard activation (Enter/Space) never dispatches a DOM click: React Aria
+   * reports it through `onPress` with `pointerType: 'keyboard'`. Bridge only
+   * that case so the native click path above cannot double-fire.
+   */
+  const handlePress = React.useCallback(
+    (event: { pointerType?: string; target?: Element }) => {
+      if (!onClick) return
+      if (event.pointerType !== 'keyboard') return
+      const target = event.target ?? innerRef.current
+      if (!target) return
+      const fake = {
+        target,
+        currentTarget: target,
+        button: 0,
+        pointerType: 'keyboard',
+        preventDefault: () => {},
+        stopPropagation: () => {},
+        stopImmediatePropagation: () => {},
+        nativeEvent: {
+          stopImmediatePropagation: () => {},
+          stopPropagation: () => {},
+          preventDefault: () => {}
+        },
+        persist: () => {},
+        isPropagationStopped: () => false,
+        defaultPrevented: false
+      }
+      onClick(fake as unknown as React.MouseEvent<HTMLButtonElement>)
+    },
+    [onClick]
+  )
+
+  /**
+   * React Aria only forwards a small subset of ARIA attributes
+   * (`aria-label`, `-labelledby`, `-describedby`, `-details`). Call sites use
+   * `aria-busy`, `aria-current`, `aria-pressed`, ... on buttons, so those are
+   * applied to the real DOM node in an effect.
+   */
+  React.useEffect(() => {
+    const node = innerRef.current
+    if (!node) return
+    for (const [name, value] of Object.entries(props)) {
+      if (!name.startsWith('aria-')) continue
+      // ARIA booleans are strings: `aria-pressed={false}` must serialise as
+      // "false", not disappear (unknown is `undefined`).
+      if (value === undefined || value === null) node.removeAttribute(name)
+      else node.setAttribute(name, value === true ? 'true' : String(value))
+    }
+  })
+
+  const setRefs = React.useCallback(
+    (node: HTMLButtonElement | null) => {
+      innerRef.current = node
+      if (typeof forwardedRef === 'function') forwardedRef(node)
+      else if (forwardedRef) forwardedRef.current = node
+    },
+    [forwardedRef]
+  )
 
   const classes = cn(
     // Density + radius. tailwind-merge removes HeroUI's rounded-3xl/h-10.
@@ -118,23 +223,25 @@ function Button({
     size: HERO_SIZE[size],
     isIconOnly: iconOnly,
     isDisabled: resolvedDisabled,
-    className: classes,
-    // React Aria types the handler against its FocusableElement union; the DOM
-    // node is always the real <button>, which is what call sites annotate.
-    onClick: onClick as unknown as React.ComponentProps<typeof HeroButton>['onClick']
+    className: classes
   }
 
   if (asChild && React.isValidElement(children)) {
     const child = children as React.ReactElement<Record<string, unknown>>
+    // The child is a real DOM element here, not a HeroUI button: keep its own
+    // props (including onClick) and only add the shared styling/disabled state.
+    const childProps = child.props as Record<string, unknown>
     return React.cloneElement(child, {
-      ...shared,
+      ...childProps,
       ...props,
-      className: cn(classes, child.props.className as string | undefined)
+      onClick: onClick ?? (childProps.onClick as React.MouseEventHandler<HTMLButtonElement>),
+      disabled: resolvedDisabled,
+      className: cn(classes, childProps.className as string | undefined)
     })
   }
 
   return (
-    <HeroButton {...shared} {...props}>
+    <HeroButton ref={setRefs} {...shared} {...props} onPress={handlePress}>
       {children}
     </HeroButton>
   )
