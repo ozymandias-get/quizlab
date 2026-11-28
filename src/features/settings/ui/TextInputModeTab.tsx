@@ -10,11 +10,10 @@ import {
   SettingsRowTitle,
   SettingsSection,
   SettingsTabIcon,
-  SettingsTabIntro,
-  TabPill,
-  TabPillLabel
+  SettingsTabIntro
 } from '@shared/ui/components/primitives'
 
+import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
 import {
   ArrowRight,
   ClipboardPaste,
@@ -199,29 +198,28 @@ const TextInputModeTab = memo(() => {
           }
         >
           <div className="@container">
-            <div
+            <ToggleButtonGroup
+              selectionMode="single"
+              disallowEmptySelection
+              selectedKeys={[String(typingSpeed)]}
+              onSelectionChange={(keys) => {
+                const next = [...keys][0]
+                if (next !== undefined) handleSpeedChange(Number(next))
+              }}
               className="grid grid-cols-2 gap-2 @min-[560px]:grid-cols-4"
-              role="tablist"
               aria-label={t('typing_speed')}
             >
-              {TYPING_SPEED_OPTIONS.map((option) => {
-                const isActive = typingSpeed === option.value
-
-                return (
-                  <TabPill
-                    key={option.value}
-                    isActive={isActive}
-                    onClick={() => handleSpeedChange(option.value)}
-                    aria-label={t(option.labelKey)}
-                    className="justify-center rounded-lg py-2.5"
-                  >
-                    <TabPillLabel isActive={isActive} className="text-center">
-                      {t(option.labelKey)}
-                    </TabPillLabel>
-                  </TabPill>
-                )
-              })}
-            </div>
+              {TYPING_SPEED_OPTIONS.map((option) => (
+                <ToggleButton
+                  key={option.value}
+                  id={String(option.value)}
+                  aria-label={t(option.labelKey)}
+                  className="text-ql-12 h-auto justify-center rounded-lg py-2.5 font-medium"
+                >
+                  <span className="text-center">{t(option.labelKey)}</span>
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
           </div>
         </SettingsSection>
       </div>

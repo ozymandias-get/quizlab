@@ -4,8 +4,9 @@ import { PDF_ZOOM_MAX_SCALE, PDF_ZOOM_MIN_SCALE } from '@features/pdf/constants/
 
 import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { cn } from '@shared/lib/uiUtils'
-import { IconButton, ToolbarGroup, WithTooltip } from '@shared/ui/components/primitives'
+import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
+import { ToggleButton, Toolbar } from '@heroui/react'
 import {
   Hand,
   MoreHorizontal,
@@ -32,8 +33,7 @@ import PdfPageNav from './PdfPageNav'
 import PdfSearchBar from './PdfSearchBar'
 import PdfZoomControls, { type CurrentScaleComponent, type ZoomComponent } from './PdfZoomControls'
 
-/* Toggle states for the pan button. */
-const TOGGLE_ACTIVE = 'border-focus/50 bg-default-hover text-foreground'
+/* Idle treatment for one-shot viewer actions (reload, more tools). */
 const TOGGLE_IDLE =
   'border border-transparent text-muted hover:border-focus/30 hover:bg-default-hover hover:text-foreground'
 
@@ -347,36 +347,36 @@ function PdfToolbar({
           isSearchOpen && isNarrowToolbar && 'hidden'
         )}
       >
-        <ToolbarGroup className="@max-[560px]:hidden">
+        <Toolbar
+          aria-label={t('pdf_toolbar_label')}
+          className="border-border bg-default flex min-w-0 items-center gap-0.5 rounded-lg border p-0.5 @max-[560px]:hidden"
+        >
           {onToggleThumbnailRail && (
             <WithTooltip label={t('pdf_thumbnails')}>
-              <IconButton
-                type="button"
-                variant={thumbnailRailOpen ? 'secondary' : 'ghost'}
-                size="compact"
-                onClick={onToggleThumbnailRail}
+              <ToggleButton
+                isIconOnly
+                size="sm"
+                variant={thumbnailRailOpen ? 'default' : 'ghost'}
+                isSelected={thumbnailRailOpen}
+                onChange={() => onToggleThumbnailRail()}
                 aria-label={t('pdf_thumbnails')}
-                aria-pressed={thumbnailRailOpen}
-                className={cn(
-                  'motion-normal transition-colors',
-                  thumbnailRailOpen ? TOGGLE_ACTIVE : TOGGLE_IDLE
-                )}
+                className="text-muted hover:text-foreground size-7 rounded-md md:size-7"
                 data-testid="pdf-thumbnails-toggle"
               >
                 <PanelLeft className="size-3.5" aria-hidden="true" />
-              </IconButton>
+              </ToggleButton>
             </WithTooltip>
           )}
           {onToggleWheelPageTurn && (
             <WithTooltip label={wheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}>
-              <IconButton
-                type="button"
+              <ToggleButton
+                isIconOnly
+                size="sm"
                 variant="ghost"
-                size="compact"
-                onClick={onToggleWheelPageTurn}
+                isSelected={wheelPageTurnEnabled}
+                onChange={() => onToggleWheelPageTurn()}
                 aria-label={wheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}
-                aria-pressed={wheelPageTurnEnabled}
-                className={cn(TOGGLE_IDLE, 'motion-normal transition-colors')}
+                className="text-muted hover:text-foreground size-7 rounded-md md:size-7"
                 data-testid="pdf-wheel-mode-toggle"
               >
                 {wheelPageTurnEnabled ? (
@@ -384,25 +384,22 @@ function PdfToolbar({
                 ) : (
                   <Rows3 className="size-3.5" aria-hidden="true" />
                 )}
-              </IconButton>
+              </ToggleButton>
             </WithTooltip>
           )}
           <WithTooltip label={t('pdf_pan_mode')}>
-            <IconButton
-              type="button"
-              variant={panMode ? 'secondary' : 'ghost'}
-              size="compact"
-              onClick={onTogglePanMode}
+            <ToggleButton
+              isIconOnly
+              size="sm"
+              variant={panMode ? 'default' : 'ghost'}
+              isSelected={panMode}
+              onChange={() => onTogglePanMode()}
               aria-label={t('pdf_pan_mode')}
-              aria-pressed={panMode}
-              className={cn(
-                'motion-normal transition-colors',
-                panMode ? TOGGLE_ACTIVE : TOGGLE_IDLE
-              )}
+              className="text-muted hover:text-foreground size-7 rounded-md md:size-7"
               data-testid="pan-mode-button"
             >
               <Hand className="size-3.5" aria-hidden="true" />
-            </IconButton>
+            </ToggleButton>
           </WithTooltip>
           {onReload && (
             <WithTooltip label={t('ctx_reload')}>
@@ -419,7 +416,7 @@ function PdfToolbar({
               </IconButton>
             </WithTooltip>
           )}
-        </ToolbarGroup>
+        </Toolbar>
 
         {/* Narrow viewers keep the secondary tools in a menu instead of
             dropping them: page navigation, zoom and search remain inline. */}

@@ -13,7 +13,7 @@ import { memo } from 'react'
 
 import type { CachePressureLevel } from './cacheUsageSummary'
 import { MAX_TOTAL_CACHE_BYTES } from './cacheUsageSummary'
-import { ProgressBar } from './StorageComponents'
+import { CapacityMeter } from './StorageComponents'
 import { pressureLabel } from './storageUtils'
 
 /** Pill surface for the pressure badge. Kept semantic: it encodes cache health. */
@@ -137,7 +137,12 @@ export const TotalCacheSection = memo(function TotalCacheSection({
     >
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <ProgressBar value={totalCache} max={MAX_TOTAL_CACHE_BYTES} color={barColor} />
+          <CapacityMeter
+            value={totalCache}
+            max={MAX_TOTAL_CACHE_BYTES}
+            color={barColor}
+            label={t('total_cache')}
+          />
         </div>
         <span
           className={cn(

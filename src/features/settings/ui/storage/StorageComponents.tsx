@@ -2,6 +2,7 @@ import { formatBytes } from '@shared/lib/formatUtils'
 import { cn } from '@shared/lib/uiUtils'
 import { WithTooltip } from '@shared/ui/components/primitives'
 
+import { Meter } from '@heroui/react'
 import type { TFunction } from 'i18next'
 import i18next from 'i18next'
 import { AlertTriangle, Lightbulb } from 'lucide-react'
@@ -31,23 +32,34 @@ function appLocale(): 'tr-TR' | 'en-US' {
   return i18next.language === 'tr' ? 'tr-TR' : 'en-US'
 }
 
-export const ProgressBar = memo(function ProgressBar({
+/**
+ * HeroUI owns the value/percentage contract, the ARIA progressbar role and the
+ * fill animation. The call site still supplies the pressure colour class so
+ * the five-level cache scale (moderate/high are distinct in this product) is
+ * not collapsed into the four semantic status tokens.
+ */
+export const CapacityMeter = memo(function CapacityMeter({
   value,
   max,
-  color
+  color,
+  label
 }: {
   value: number
   max: number
   color: string
+  label: string
 }) {
-  const pct = Math.min((value / Math.max(max, 1)) * 100, 100)
   return (
-    <div className="bg-default h-1 w-full overflow-hidden rounded-full">
-      <div
-        className={cn('motion-deliberate h-full rounded-full transition-transform', color)}
-        style={{ transform: `scaleX(${pct / 100})`, transformOrigin: 'left' }}
-      />
-    </div>
+    <Meter
+      aria-label={label}
+      value={Math.min(value, max)}
+      maxValue={Math.max(max, 1)}
+      className="w-full"
+    >
+      <Meter.Track className="bg-default h-1 rounded-full">
+        <Meter.Fill className={cn('motion-deliberate rounded-full', color)} />
+      </Meter.Track>
+    </Meter>
   )
 })
 

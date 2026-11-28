@@ -2,8 +2,9 @@ import type { NativePdfController } from '@features/pdf/native/useNativePdfContr
 
 import { cn } from '@shared/lib/uiUtils'
 
+import { ScrollShadow } from '@heroui/react'
 import { FileText } from 'lucide-react'
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, memo, useCallback, useEffect, useRef, useState } from 'react'
 
 /** Logical width the page is rasterised at; CSS scales it down to the rail. */
 const THUMBNAIL_RENDER_WIDTH = 144
@@ -140,9 +141,11 @@ const PdfThumbnailRail = memo(function PdfThumbnailRail({ controller, t }: PdfTh
       data-testid="pdf-thumbnail-rail"
       className="border-border bg-surface absolute inset-y-0 left-0 z-20 flex w-[9.75rem] flex-col overflow-hidden border-r shadow-[var(--surface-shadow)]"
     >
-      <div
+      <ScrollShadow
         ref={listRef}
-        className="custom-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-2"
+        size={20}
+        className="custom-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 p-2"
+        style={{ '--scroll-shadow-scrollbar-size': '5px' } as CSSProperties}
       >
         {Array.from({ length: totalPages }, (_, index) => {
           const pageNumber = index + 1
@@ -157,7 +160,7 @@ const PdfThumbnailRail = memo(function PdfThumbnailRail({ controller, t }: PdfTh
             />
           )
         })}
-      </div>
+      </ScrollShadow>
     </aside>
   )
 })

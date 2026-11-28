@@ -11,11 +11,11 @@ import { AiIcon } from '@shared/ui/components/icons/AiIcon'
 import {
   SettingsSection,
   SettingsTabIcon,
-  SettingsTabIntro,
-  TabPill
+  SettingsTabIntro
 } from '@shared/ui/components/primitives'
 import Slider from '@ui/components/Slider'
 
+import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
 import { Layers, Moon, Timer } from 'lucide-react'
 import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -131,19 +131,28 @@ const AiLifecycleTab = memo(() => {
           </span>
         }
       >
-        <div className="grid grid-cols-3 gap-2" role="tablist" aria-label={t('sleep_timeout')}>
+        <ToggleButtonGroup
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={[String(sleepTimeoutMs)]}
+          onSelectionChange={(keys) => {
+            const next = [...keys][0]
+            if (next !== undefined) setSleepTimeoutMs(Number(next))
+          }}
+          className="grid grid-cols-3 gap-2"
+          aria-label={t('sleep_timeout')}
+        >
           {SLEEP_TIMEOUT_OPTIONS.map((option) => (
-            <TabPill
+            <ToggleButton
               key={option.value}
-              isActive={sleepTimeoutMs === option.value}
-              onClick={() => setSleepTimeoutMs(option.value)}
+              id={String(option.value)}
               aria-label={t(option.labelKey)}
-              className="w-full justify-center rounded-lg"
+              className="h-8 w-full justify-center rounded-lg"
             >
               <span className="text-ql-12 font-medium">{t(option.labelKey)}</span>
-            </TabPill>
+            </ToggleButton>
           ))}
-        </div>
+        </ToggleButtonGroup>
       </SettingsSection>
 
       {/* Never Sleep Sites */}

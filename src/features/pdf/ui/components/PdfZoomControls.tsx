@@ -3,14 +3,13 @@ import { PDF_ZOOM_MAX_SCALE, PDF_ZOOM_MIN_SCALE } from '@features/pdf/constants/
 import { cn } from '@shared/lib/uiUtils'
 import {
   IconButton,
-  ToolbarGroup,
   ToolbarSeparator,
   Tooltip,
   TooltipContent,
   TooltipTrigger
 } from '@shared/ui/components/primitives'
 
-import { Popover } from '@heroui/react'
+import { Popover, Toolbar } from '@heroui/react'
 import { ZoomIn as ZoomInIcon, ZoomOut as ZoomOutIcon } from 'lucide-react'
 import { type ComponentType, memo, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -44,7 +43,10 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
   const { t } = useTranslation()
 
   return (
-    <ToolbarGroup>
+    <Toolbar
+      aria-label={t('zoom_presets')}
+      className="border-border bg-default flex items-center gap-0.5 rounded-lg border p-0.5"
+    >
       <ZoomOut>
         {(props: RenderChildProps) => {
           const atMin = typeof props.scale === 'number' && props.scale <= PDF_ZOOM_MIN_SCALE + 1e-6
@@ -156,7 +158,7 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
           )
         }}
       </ZoomIn>
-    </ToolbarGroup>
+    </Toolbar>
   )
 }
 
