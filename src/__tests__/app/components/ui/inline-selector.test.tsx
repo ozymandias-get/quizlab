@@ -251,13 +251,13 @@ describe('InlineSelector keyboard', () => {
     )
 
     const trigger = screen.getByRole('button', { name: 'Trigger' })
-    trigger.focus()
+    // Let the dialog's deferred initial-focus frame land before opening the
+    // popup. Otherwise that frame later steals focus from the option, and the
+    // popup now (correctly) closes when focus leaves it.
+    await waitFor(() => expect(trigger).toHaveFocus())
     fireEvent.click(trigger)
 
     const first = await screen.findByRole('option', { name: 'One' })
-    // The dialog's initial-focus frame can land after this test renders; focus
-    // the option and press Escape in the same tick, as a user with the popup
-    // already open would.
     first.focus()
     expect(first).toHaveFocus()
 
@@ -271,5 +271,43 @@ describe('InlineSelector keyboard', () => {
 
     fireEvent.keyDown(trigger, { key: 'Escape' })
     expect(onDialogClose).toHaveBeenCalledTimes(1)
+  })
+
+  // Tabbing past the popup leaves the surface (and its full-screen backdrop)
+  // mounted with focus elsewhere; the next click would only dismiss it.
+  it('closes when focus moves outside the popup', async () => {
+    const onClose = vi.fn()
+    render(<KeyboardHarness onClose={onClose} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger' }))
+
+    const first = await screen.findByRole('option', { name: 'One' })
+    await waitFor(() => expect(first).toHaveFocus())
+
+    const outside = document.createElement('button')
+    outside.type = 'button'
+    document.body.appendChild(outside)
+
+    fireEvent.focusOut(first, { relatedTarget: outside })
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(screen.queryByRole('option', { name: 'One' })).not.toBeInTheDocument()
+    )
+    outside.remove()
+  })
+
+  it('stays open while focus moves between its own controls', async () => {
+    const onClose = vi.fn()
+    render(<KeyboardHarness onClose={onClose} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger' }))
+
+    const first = await screen.findByRole('option', { name: 'One' })
+    const second = screen.getByRole('option', { name: 'Two' })
+    await waitFor(() => expect(first).toHaveFocus())
+
+    fireEvent.focusOut(first, { relatedTarget: second })
+
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('option', { name: 'Two' })).toBeInTheDocument()
   })
 })

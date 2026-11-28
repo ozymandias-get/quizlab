@@ -92,6 +92,30 @@ function InlineSelector({
     }
   }, [open, restoreTriggerFocus])
 
+  /**
+   * A popup that loses focus has to close.
+   *
+   * Tabbing past the last option used to leave the surface — and its
+   * full-screen backdrop — mounted while focus moved on in the app behind it,
+   * so the next click only dismissed the menu. Moving focus between the popup's
+   * own controls (search field ↔ option) must not close it, hence the
+   * containment check on `relatedTarget`.
+   */
+  React.useEffect(() => {
+    if (!open) return
+    const menu = menuRef.current
+    if (!menu) return
+
+    const handleFocusOut = (event: FocusEvent) => {
+      const next = event.relatedTarget
+      if (next instanceof Node && menu.contains(next)) return
+      onClose()
+    }
+
+    menu.addEventListener('focusout', handleFocusOut)
+    return () => menu.removeEventListener('focusout', handleFocusOut)
+  }, [open, onClose])
+
   const handleMenuKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       // The ModelSelector search field owns Arrow/Enter/Escape while it is
