@@ -176,6 +176,11 @@ export interface ElectronApi {
   getAppSettings: () => Promise<Record<string, string> | null>
   /** Persist a single synced setting in the main process store. */
   saveAppSetting: (key: string, value: string) => Promise<boolean>
+  /**
+   * Keep the native window surface in step with the renderer theme: window
+   * background (pre-paint/resize gaps) and the Windows caption glyph colour.
+   */
+  setWindowTheme: (theme: 'dark' | 'light') => Promise<boolean>
   getApiChatConfig: () => Promise<ApiConfig | null>
   saveApiChatConfig: (config: ApiConfig) => Promise<boolean>
   /** Abort one in-flight chat request by id, or every active request when omitted. */

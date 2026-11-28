@@ -22,6 +22,8 @@ export const IPC_CHANNELS = {
   TRIGGER_SCREENSHOT: 'trigger-screenshot',
   CHECK_FOR_UPDATES: 'check-for-updates',
   GET_APP_VERSION: 'get-app-version',
+  /** Renderer -> main: sync the native window chrome with the resolved theme. */
+  SET_WINDOW_THEME: 'set-window-theme',
   SAVE_AI_CONFIG: 'save-ai-config',
   GET_AI_CONFIG: 'get-ai-config',
   DELETE_AI_CONFIG: 'delete-ai-config',

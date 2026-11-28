@@ -4,14 +4,15 @@
  * Zustand store with persist middleware. Controls UI appearance:
  * bottom bar, selection colour, focus mode, tool/model visibility.
  */
-import { useAppearance } from '@shared/stores/appearanceStore'
+import { resolveThemeMode, useAppearance } from '@shared/stores/appearanceStore'
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 beforeEach(() => {
   window.localStorage.clear()
   useAppearance.persist.clearStorage()
   useAppearance.setState({
+    themeMode: 'dark',
     bottomBarOpacity: 0.7,
     bottomBarScale: 1.0,
     bottomBarMaxIcons: 5,
@@ -97,6 +98,85 @@ describe('appearanceStore', () => {
       expect(state.bottomBarScale).toBe(1.2)
       expect(state.selectionColor).toBe('#ff0000')
       expect(state.isLayoutSwapped).toBe(true)
+    })
+  })
+
+  describe('theme mode', () => {
+    /**
+     * Starts each case from a settled adapter and a known fixture. Any earlier
+     * `setState` leaves a debounced pending write that `getItem` prefers over
+     * disk, so rehydrate once, then `clearStorage` (which also drops the pending
+     * entry) before writing the payload the case wants to load.
+     */
+    const rehydrateWith = async (state: Record<string, unknown>) => {
+      await useAppearance.persist.rehydrate()
+      window.localStorage.clear()
+      useAppearance.persist.clearStorage()
+      window.localStorage.setItem('appearance-storage', JSON.stringify({ state, version: 0 }))
+      await useAppearance.persist.rehydrate()
+    }
+
+    it('defaults to dark on a clean install', async () => {
+      await rehydrateWith({})
+      expect(useAppearance.getState().themeMode).toBe('dark')
+    })
+
+    it('re-hydrates each supported theme mode', async () => {
+      for (const mode of ['dark', 'light', 'system'] as const) {
+        await rehydrateWith({ themeMode: mode })
+        expect(useAppearance.getState().themeMode).toBe(mode)
+      }
+    })
+
+    it('falls back to dark for an invalid persisted value', async () => {
+      await rehydrateWith({ themeMode: 'solarized' })
+      expect(useAppearance.getState().themeMode).toBe('dark')
+    })
+
+    it('falls back to dark when the persisted value is missing or null', async () => {
+      await rehydrateWith({ themeMode: null })
+      expect(useAppearance.getState().themeMode).toBe('dark')
+
+      await rehydrateWith({ bottomBarOpacity: 0.4 })
+      expect(useAppearance.getState().themeMode).toBe('dark')
+    })
+
+    it('writes the user choice to storage on a clean unload', async () => {
+      useAppearance.getState().setThemeMode('light')
+      // The adapter debounces writes and flushes on beforeunload.
+      window.dispatchEvent(new Event('beforeunload'))
+
+      const raw = JSON.parse(window.localStorage.getItem('appearance-storage') ?? '{}')
+      expect(raw.state.themeMode).toBe('light')
+    })
+
+    it('resolves only the three supported modes', () => {
+      expect(resolveThemeMode('dark')).toBe('dark')
+      expect(resolveThemeMode('light')).toBe('light')
+      expect(resolveThemeMode('system')).toBe('dark')
+      // Invalid persisted values must not drop both theme classes.
+      expect(resolveThemeMode('solarized')).toBe('dark')
+      expect(resolveThemeMode(null)).toBe('dark')
+      expect(resolveThemeMode(42)).toBe('dark')
+    })
+
+    it('resolves system from the OS preference', () => {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query: string) =>
+          ({
+            matches: query.includes('light'),
+            media: query,
+            onchange: null,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            dispatchEvent: vi.fn()
+          }) as unknown as MediaQueryList
+      )
+
+      expect(resolveThemeMode('system')).toBe('light')
+      vi.restoreAllMocks()
     })
   })
 

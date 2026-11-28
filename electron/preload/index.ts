@@ -111,6 +111,7 @@ const electronApi: ElectronApi = {
   getAppSettings: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.GET_APP_SETTINGS)),
   saveAppSetting: (key, value) =>
     unwrapIpcResult(typedInvoke(IPC_CHANNELS.SAVE_APP_SETTINGS, key, value)),
+  setWindowTheme: (theme) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.SET_WINDOW_THEME, theme)),
 
   getApiChatConfig: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.GET_API_CHAT_CONFIG)),
   saveApiChatConfig: (config) =>

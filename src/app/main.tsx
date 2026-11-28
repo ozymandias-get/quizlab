@@ -17,9 +17,9 @@ import { hydrateSettingsFromMain, installSettingsSync } from '@app/lib/settingsS
 import { AppProviders } from '@app/providers'
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { getStorageItem } from '@shared/hooks/localStorageUtils'
-import { hasElectronApi } from '@shared/lib/electronApi'
+import { getElectronApi, hasElectronApi } from '@shared/lib/electronApi'
 import { applyThemeMode } from '@shared/lib/theme'
-import { useAppearance } from '@shared/stores/appearanceStore'
+import { resolveThemeMode, useAppearance } from '@shared/stores/appearanceStore'
 import { hydratePreferenceStores } from '@shared/stores/hydratePreferenceStores'
 import { useLanguageInit } from '@shared/stores/languageStore'
 import ErrorBoundary from '@ui/components/ErrorBoundary'
@@ -77,7 +77,11 @@ async function bootstrap() {
 
   // The persisted preference is already hydrated at this point, so the first
   // paint uses the right theme instead of flashing the dark default.
-  applyThemeMode(useAppearance.getState().themeMode ?? 'dark')
+  const initialThemeMode = useAppearance.getState().themeMode ?? 'dark'
+  applyThemeMode(initialThemeMode)
+  // Match the native window surface before React mounts. AppEffects re-sends
+  // this on every later change and on OS changes in `system` mode.
+  void getElectronApi()?.setWindowTheme?.(resolveThemeMode(initialThemeMode))
 
   const savedLang = getStorageItem(STORAGE_KEYS.APP_LANGUAGE)
 

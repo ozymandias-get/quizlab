@@ -205,6 +205,12 @@ export interface IpcInvokeRequestMap {
     result: IpcResult<string>
   }
 
+  /** Native window colours (background + Windows caption glyphs) follow the UI theme. */
+  [IPC_CHANNELS.SET_WINDOW_THEME]: {
+    args: [theme: 'dark' | 'light']
+    result: IpcResult<boolean>
+  }
+
   // AI config / registry
   [IPC_CHANNELS.GET_AI_REGISTRY]: {
     args: [forceRefresh?: boolean]
