@@ -67,4 +67,18 @@ describe('AddAiModelForm unsaved state', () => {
     rerender(<AddAiModelForm showAddForm {...props} />)
     expect(screen.getAllByRole('textbox')[0]).toHaveValue('Draft model')
   })
+
+  it('binds each label to its field and its validation message', () => {
+    renderForm()
+
+    const name = screen.getByLabelText('name')
+    expect(name.tagName).toBe('INPUT')
+    const url = screen.getByLabelText('url')
+    expect(url.tagName).toBe('INPUT')
+
+    fireEvent.blur(name)
+    const describedBy = name.getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    expect(document.getElementById(describedBy as string)).toHaveTextContent('error_name_required')
+  })
 })

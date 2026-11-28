@@ -29,6 +29,14 @@ const profiles: NativeMessagingExtensionProfile[] = [
     paired: false,
     protocolVersion: 3,
     selected: false
+  },
+  {
+    id: 'profile-d-1234',
+    name: 'Eski Chrome',
+    connected: true,
+    paired: true,
+    protocolVersion: 2,
+    selected: false
   }
 ]
 
@@ -122,6 +130,18 @@ describe('ExtensionProfileSelector', () => {
     expect(row).not.toBeNull()
     expect(within(row as HTMLElement).getByText('ws_profile_pairing')).toBeInTheDocument()
     expect(within(row as HTMLElement).queryByText('ws_profile_connected')).not.toBeInTheDocument()
+  })
+
+  // Regression: the text checked the protocol version but the lamp only checked
+  // connected+paired, so an outdated extension was described correctly and still
+  // painted green.
+  it('does not paint an outdated extension as ready', () => {
+    render(<ExtensionProfileSelector t={(key) => key} />)
+
+    const row = screen.getByText('Eski Chrome').closest('[role="listitem"]') as HTMLElement
+    expect(within(row).getByText('ws_profile_outdated')).toBeInTheDocument()
+    expect(row.querySelector('.bg-success')).toBeNull()
+    expect(row.querySelector('.bg-warning')).not.toBeNull()
   })
 
   it('does not present a partial clear as a restored session', async () => {

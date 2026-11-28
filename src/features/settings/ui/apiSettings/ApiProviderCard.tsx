@@ -51,6 +51,8 @@ function ApiProviderCard({
   const defaultModelId = useId()
   const localNetworkId = useId()
   const localNetworkDescId = useId()
+  const nameErrorId = useId()
+  const baseUrlErrorId = useId()
 
   const filteredModels = (provider.models || []).filter((m) =>
     search ? m.toLowerCase().includes(search.toLowerCase()) : true
@@ -106,11 +108,13 @@ function ApiProviderCard({
             onBlur={() => setNameError(validateName(provider.name))}
             placeholder={t('api_chat_placeholder_provider')}
             aria-invalid={!!nameError}
+            aria-describedby={nameError ? nameErrorId : undefined}
             className={FIELD_INPUT_CLASS}
           />
           {/* Reserved slot: a validation message mutates this line, never the
               card's height, so the controls underneath stay put. */}
           <span
+            id={nameErrorId}
             role="alert"
             aria-live="polite"
             className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
@@ -133,10 +137,12 @@ function ApiProviderCard({
               onBlur={() => setBaseUrlError(validateBaseUrl(provider.baseUrl))}
               placeholder="https://api.openai.com/v1"
               aria-invalid={!!baseUrlError}
+              aria-describedby={baseUrlError ? baseUrlErrorId : undefined}
               className="text-ql-12"
             />
           </div>
           <span
+            id={baseUrlErrorId}
             role="alert"
             aria-live="polite"
             className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
@@ -165,7 +171,6 @@ function ApiProviderCard({
                 type="button"
                 size="compact"
                 variant="ghost"
-                tabIndex={-1}
                 onClick={() => setShowApiKey((prev) => !prev)}
                 className="text-muted hover:text-foreground"
                 aria-label={showApiKey ? t('api_chat_hide_api_key') : t('api_chat_show_api_key')}

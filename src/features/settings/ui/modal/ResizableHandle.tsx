@@ -93,7 +93,7 @@ const ResizableHandle = memo(function ResizableHandle({
       aria-valuemax={max}
       aria-label={label}
       tabIndex={0}
-      className="group relative w-3 shrink-0 cursor-col-resize outline-none select-none"
+      className="group focus-visible:ring-focus relative w-3 shrink-0 cursor-col-resize outline-none select-none focus-visible:ring-2"
       onMouseDown={(e) => {
         if (e.button !== 0) return
         e.preventDefault()
@@ -125,7 +125,7 @@ const ResizableHandle = memo(function ResizableHandle({
           isDragActive ? 'bg-default-hover' : 'bg-default'
         }`}
       />
-      <div className="group-hover:bg-focus/10 absolute inset-y-0 left-1/2 w-3 -translate-x-1/2 rounded-sm transition-colors" />
+      <div className="group-hover:bg-focus/10 group-focus-visible:bg-focus/10 absolute inset-y-0 left-1/2 w-3 -translate-x-1/2 rounded-sm transition-colors" />
       {/* Grip dots: the divider's position stays legible even on low-contrast
           displays, and the accent guide line confirms an active drag. */}
       <div className="pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-0.5 rounded-full p-0.5 opacity-50 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">

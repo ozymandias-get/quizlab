@@ -9,7 +9,7 @@ import { Button, SettingsSection } from '@shared/ui/components/primitives'
 
 import { Disclosure } from '@heroui/react'
 import { Loader2, Plus } from 'lucide-react'
-import { type FormEvent, memo, useState } from 'react'
+import { type FormEvent, memo, useId, useState } from 'react'
 
 import { useSettingsDirty } from '../modal/settingsDirtyGuard'
 
@@ -34,6 +34,10 @@ const AddAiModelForm = memo(function AddAiModelForm({
   const [newAiUrl, setNewAiUrl] = useState('')
   const [nameError, setNameError] = useState('')
   const [urlError, setUrlError] = useState('')
+  const nameId = useId()
+  const urlId = useId()
+  const nameErrorId = useId()
+  const urlErrorId = useId()
 
   // Only a visible form with typed content can lose data. Opening the form and
   // closing it again must not make the modal ask for confirmation.
@@ -110,8 +114,11 @@ const AddAiModelForm = memo(function AddAiModelForm({
             <div className="@container">
               <div className="grid grid-cols-1 gap-4 @min-[520px]:grid-cols-2">
                 <div className="text-ql-12 space-y-1.5">
-                  <Label className="text-ql-11 text-muted font-medium">{t('name')}</Label>
+                  <Label htmlFor={nameId} className="text-ql-11 text-muted font-medium">
+                    {t('name')}
+                  </Label>
                   <Input
+                    id={nameId}
                     value={newAiName}
                     onChange={(e) => {
                       setNewAiName(e.target.value)
@@ -120,10 +127,12 @@ const AddAiModelForm = memo(function AddAiModelForm({
                     onBlur={() => setNameError(validateName(newAiName))}
                     placeholder={isSite ? t('placeholder_site_name') : t('placeholder_ai_name')}
                     aria-invalid={!!nameError}
+                    aria-describedby={nameError ? nameErrorId : undefined}
                     className="text-ql-12"
                   />
                   {/* Reserved slot: validation never pushes the form down. */}
                   <span
+                    id={nameErrorId}
                     role="alert"
                     aria-live="polite"
                     className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
@@ -132,8 +141,11 @@ const AddAiModelForm = memo(function AddAiModelForm({
                   </span>
                 </div>
                 <div className="text-ql-12 space-y-1.5">
-                  <Label className="text-ql-11 text-muted font-medium">{t('url')}</Label>
+                  <Label htmlFor={urlId} className="text-ql-11 text-muted font-medium">
+                    {t('url')}
+                  </Label>
                   <Input
+                    id={urlId}
                     value={newAiUrl}
                     onChange={(e) => {
                       setNewAiUrl(e.target.value)
@@ -142,9 +154,11 @@ const AddAiModelForm = memo(function AddAiModelForm({
                     onBlur={() => setUrlError(validateUrl(newAiUrl))}
                     placeholder="https://..."
                     aria-invalid={!!urlError}
+                    aria-describedby={urlError ? urlErrorId : undefined}
                     className="text-ql-12"
                   />
                   <span
+                    id={urlErrorId}
                     role="alert"
                     aria-live="polite"
                     className="text-danger text-ql-11 block min-h-[1.25rem] px-1"

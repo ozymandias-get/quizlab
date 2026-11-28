@@ -164,9 +164,19 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
             {t('ws_extension_pairing_code_label')}
           </span>
           <div className="border-border bg-surface flex items-center justify-between gap-2 rounded-lg border p-2">
-            <span className="text-ql-12 text-muted min-w-0 flex-1 truncate font-mono select-all">
+            <span
+              data-testid="pairing-code"
+              // The code arrives asynchronously and can fail; the live region is
+              // what tells a screen reader which of those happened.
+              aria-live="polite"
+              aria-busy={isLoading || undefined}
+              className="text-ql-12 text-muted min-w-0 flex-1 truncate font-mono select-all"
+            >
               {isLoading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  <span className="sr-only">{t('loading')}</span>
+                </>
               ) : (
                 (pairingCode ?? t('ws_extension_pairing_error'))
               )}
@@ -193,6 +203,9 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
                 </span>
               )}
             </Button>
+            <span role="status" data-testid="pairing-copy-status" className="sr-only">
+              {isCopied ? t('ws_extension_pairing_copied') : ''}
+            </span>
           </div>
           <p className="text-ql-11 text-muted leading-relaxed">
             {t('ws_extension_pairing_code_hint')}

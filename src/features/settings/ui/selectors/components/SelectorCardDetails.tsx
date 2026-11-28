@@ -33,8 +33,12 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
   onSubmitModeChange,
   t
 }: SelectorCardDetailsProps) {
+  // The summary grid follows the panel's own width, not the window: the settings
+  // column is capped at max-w-3xl and narrows with the sidebar, so `md:` could
+  // force two columns inside a narrow panel. `SettingsModalContent` declares the
+  // container that these queries resolve against.
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid gap-3 @min-[640px]:grid-cols-2">
       <div className="border-border bg-surface-secondary flex flex-col gap-2 rounded-xl border p-4">
         <div className="text-muted flex items-center gap-2">
           <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
@@ -44,7 +48,10 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <span className="text-ql-13 text-foreground truncate font-semibold">
+          <span
+            className="text-ql-13 text-foreground truncate font-semibold"
+            title={savedHost ?? undefined}
+          >
             {savedHost || t('selectors_host_unavailable')}
           </span>
           {existingTab && (
@@ -69,7 +76,7 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
 
       <SelectorLocatorHealth config={selectorConfig} t={t} />
 
-      <div className="border-border bg-surface-secondary flex flex-col gap-2 rounded-xl border p-4 md:col-span-2">
+      <div className="border-border bg-surface-secondary flex flex-col gap-2 rounded-xl border p-4 @min-[640px]:col-span-2">
         <div className="text-muted flex items-center gap-2">
           <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
             {t('selectors_submit_mode_label')}

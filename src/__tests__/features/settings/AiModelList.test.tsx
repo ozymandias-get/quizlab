@@ -128,6 +128,26 @@ describe('AiModelList', () => {
     expect(screen.getByRole('status')).toHaveTextContent('ai_catalog_no_results')
   })
 
+  it('highlights a match without shifting the label width', () => {
+    const props = createProps({
+      aiSites: WEB_AI_REGISTRY,
+      modelsList: Object.values(WEB_AI_REGISTRY)
+        .filter((p) => !p.isSite && p.url)
+        .map((p) => p.id)
+    })
+    renderWithTooltip(<AiModelList {...props} />)
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'search_ai_placeholder' }), {
+      target: { value: 'poe' }
+    })
+
+    const mark = document.querySelector('mark')
+    expect(mark).not.toBeNull()
+    // Horizontal padding on the inline mark widened the highlighted text and
+    // truncated the label earlier than the unhighlighted one.
+    expect(mark?.className).not.toContain('px-0.5')
+  })
+
   it('sets the default model without toggling the row', () => {
     const props = createProps()
 

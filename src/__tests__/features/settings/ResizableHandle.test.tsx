@@ -76,4 +76,14 @@ describe('ResizableHandle drag lifecycle', () => {
     fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowLeft' })
     expect(onResize).toHaveBeenLastCalledWith(-10)
   })
+
+  it('shows a visible focus ring for keyboard resizing', () => {
+    render(<ResizableHandle onResize={vi.fn()} />)
+    const handle = screen.getByRole('separator')
+
+    handle.focus()
+
+    expect(handle).toHaveFocus()
+    expect(handle.className).toContain('focus-visible:ring-2')
+  })
 })

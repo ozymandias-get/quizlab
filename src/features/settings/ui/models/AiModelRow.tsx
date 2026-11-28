@@ -37,7 +37,7 @@ function highlightMatch(text: string, query: string): ReactNode {
   while (index !== -1) {
     if (index > cursor) parts.push(text.slice(cursor, index))
     parts.push(
-      <mark key={key} className="text-foreground rounded-sm bg-amber-400/30 px-0.5">
+      <mark key={key} className="text-foreground rounded-sm bg-amber-400/30">
         {text.slice(index, index + target.length)}
       </mark>
     )

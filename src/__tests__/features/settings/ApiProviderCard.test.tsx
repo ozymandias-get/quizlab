@@ -67,3 +67,31 @@ describe('ApiProviderCard local-network consent', () => {
     expect(document.getElementById(describedBy as string)).toHaveTextContent(/does not need it/i)
   })
 })
+
+describe('ApiProviderCard form accessibility', () => {
+  it('keeps the API key visibility control in the keyboard order', () => {
+    renderCard({ apiKey: 'sk-test' })
+    const toggle = screen.getByRole('button', { name: 'Show API key' })
+
+    // HeroUI renders buttons with tabindex="0"; the regression was an explicit
+    // -1 that removed the control from Tab navigation.
+    expect(toggle).not.toHaveAttribute('tabindex', '-1')
+    toggle.focus()
+    expect(toggle).toHaveFocus()
+
+    fireEvent.click(toggle)
+    expect(screen.getByLabelText(/^api key$/i)).toHaveAttribute('type', 'text')
+  })
+
+  it('links a validation message to the field it belongs to', () => {
+    renderCard({ name: '' })
+    const name = screen.getByLabelText('Name')
+
+    fireEvent.blur(name)
+
+    const describedBy = name.getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    expect(document.getElementById(describedBy as string)).toHaveTextContent(/name is required/i)
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+  })
+})

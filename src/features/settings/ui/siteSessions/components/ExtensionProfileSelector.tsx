@@ -20,11 +20,22 @@ interface ExtensionProfileSelectorProps {
   t: (key: string) => string
 }
 
+function isProfileOutdated(profile: NativeMessagingExtensionProfile): boolean {
+  return profile.protocolVersion !== null && profile.protocolVersion < SITE_SESSION_PROTOCOL_VERSION
+}
+
+/**
+ * The single readiness predicate. Text and lamp both derive from it, so an
+ * outdated extension can never be described as "update required" while the dot
+ * paints green.
+ */
+function isProfileReady(profile: NativeMessagingExtensionProfile): boolean {
+  return profile.connected && profile.paired && !isProfileOutdated(profile)
+}
+
 function profileStateKey(profile: NativeMessagingExtensionProfile): string {
   if (!profile.connected) return 'ws_profile_disconnected'
-  if (profile.protocolVersion !== null && profile.protocolVersion < SITE_SESSION_PROTOCOL_VERSION) {
-    return 'ws_profile_outdated'
-  }
+  if (isProfileOutdated(profile)) return 'ws_profile_outdated'
   if (!profile.paired) return 'ws_profile_pairing'
   return 'ws_profile_connected'
 }
@@ -35,7 +46,7 @@ function profileStateKey(profile: NativeMessagingExtensionProfile): string {
  * extension), grey means no bridge at all.
  */
 function profileLampTone(profile: NativeMessagingExtensionProfile): string {
-  if (profile.connected && profile.paired) {
+  if (isProfileReady(profile)) {
     return 'bg-success ring-2 ring-success/25'
   }
   if (profile.connected) {

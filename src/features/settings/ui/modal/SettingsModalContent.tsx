@@ -145,7 +145,7 @@ export default memo(function SettingsModalContent({
             // A single stable key: keying by tab would remount the whole
             // container and throw away the state we just kept mounted.
             key="tabs"
-            className="mx-auto w-full max-w-3xl 2xl:max-w-4xl"
+            className="@container mx-auto w-full max-w-3xl 2xl:max-w-4xl"
           >
             {visitedTabsList.map((tabId) => (
               <TabPanel
