@@ -1,8 +1,17 @@
-import { ScrollArea } from '@app/components/ui/scroll-area'
 import { SettingsTabIcon } from '@shared/ui/components/primitives'
 import { SettingsIcon } from '@ui/components/Icons'
 
-import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ScrollShadow, Skeleton } from '@heroui/react'
+import {
+  type CSSProperties,
+  memo,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SETTINGS_TAB_COMPONENTS } from './settingsTabComponents'
@@ -26,21 +35,21 @@ interface SettingsModalContentProps {
  */
 function SettingsTabSkeleton() {
   return (
-    <div aria-busy="true" className="space-y-4 pb-4 motion-safe:animate-pulse">
+    <div aria-busy="true" className="space-y-4 pb-4">
       <div className="flex items-center gap-3">
-        <div className="bg-surface h-10 w-10 shrink-0 rounded-xl" />
+        <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
         <div className="min-w-0 flex-1 space-y-2">
-          <div className="bg-surface h-3.5 w-40 max-w-full rounded-full" />
-          <div className="bg-surface h-2.5 w-72 max-w-full rounded-full" />
+          <Skeleton className="h-3.5 w-40 max-w-full rounded-full" />
+          <Skeleton className="h-2.5 w-72 max-w-full rounded-full" />
         </div>
       </div>
       {[0, 1, 2].map((row) => (
         <div key={row} className="border-border bg-surface space-y-4 rounded-2xl border p-4">
-          <div className="bg-surface h-3 w-32 max-w-full rounded-full" />
-          <div className="bg-surface h-8 w-full rounded-lg" />
+          <Skeleton className="h-3 w-32 max-w-full rounded-full" />
+          <Skeleton className="h-8 w-full rounded-lg" />
           <div className="flex gap-3">
-            <div className="bg-surface h-8 flex-1 rounded-lg" />
-            <div className="bg-surface h-8 w-24 shrink-0 rounded-lg" />
+            <Skeleton className="h-8 flex-1 rounded-lg" />
+            <Skeleton className="h-8 w-24 shrink-0 rounded-lg" />
           </div>
         </div>
       ))}
@@ -91,9 +100,7 @@ export default memo(function SettingsModalContent({
   // title and first controls above the viewport.
   useLayoutEffect(() => {
     if (!activeTab) return
-    const viewport = mainRef.current?.querySelector<HTMLElement>(
-      '[data-slot="scroll-area-viewport"]'
-    )
+    const viewport = mainRef.current?.querySelector<HTMLElement>('[data-slot="scroll-shadow"]')
     if (viewport) viewport.scrollTop = 0
   }, [activeTab])
 
@@ -115,7 +122,11 @@ export default memo(function SettingsModalContent({
       id={SETTINGS_MODAL_MAIN_PANEL_ID}
       className="flex min-w-0 flex-1 flex-col overflow-hidden"
     >
-      <ScrollArea className="min-h-0 flex-1 px-4 py-4 sm:px-6 sm:py-5 md:px-7 md:py-5 lg:px-8">
+      <ScrollShadow
+        className="custom-scrollbar min-h-0 flex-1 overflow-x-hidden px-4 py-4 sm:px-6 sm:py-5 md:px-7 md:py-5 lg:px-8"
+        size={32}
+        style={{ '--scroll-shadow-scrollbar-size': '5px' } as CSSProperties}
+      >
         {visitedTabsList.length === 0 || !activeTabMeta ? (
           <div
             key="empty"
@@ -148,7 +159,7 @@ export default memo(function SettingsModalContent({
             ))}
           </div>
         )}
-      </ScrollArea>
+      </ScrollShadow>
     </main>
   )
 })

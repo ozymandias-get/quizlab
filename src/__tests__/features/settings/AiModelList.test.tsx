@@ -117,7 +117,7 @@ describe('AiModelList', () => {
     })
     renderWithTooltip(<AiModelList {...props} />)
     expect(screen.getAllByRole('switch')).toHaveLength(50)
-    const search = screen.getByRole('textbox', { name: 'search_ai_placeholder' })
+    const search = screen.getByRole('searchbox', { name: 'search_ai_placeholder' })
     fireEvent.change(search, { target: { value: 'POE.COM' } })
     expect(screen.getAllByRole('switch')).toHaveLength(1)
     expect(screen.getByRole('switch', { name: 'Poe' })).toHaveAttribute('aria-checked', 'false')

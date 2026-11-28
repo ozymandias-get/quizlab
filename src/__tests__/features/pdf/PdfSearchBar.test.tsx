@@ -104,6 +104,6 @@ describe('PdfSearchBar', () => {
     )
 
     expect(screen.getByTestId('pdf-search-match-count')).toHaveTextContent('0')
-    expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('searchbox')).not.toHaveAttribute('aria-invalid', 'true')
   })
 })

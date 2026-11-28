@@ -5,7 +5,8 @@ import { Logger } from '@shared/lib/logger'
 import { useToastActions } from '@shared/stores/toastStore'
 import { EmptyState } from '@shared/ui/components/primitives'
 
-import { Globe, Search } from 'lucide-react'
+import { SearchField } from '@heroui/react'
+import { Globe } from 'lucide-react'
 import { memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
 
 import AiModelRow from './AiModelRow'
@@ -176,17 +177,21 @@ const AiModelList = memo(function AiModelList({
   return (
     <div className="flex flex-col gap-2">
       {modelsList.length > 5 && (
-        <div className="relative mb-1">
-          <Search className="text-muted absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('search_ai_placeholder')}
-            aria-label={t('search_ai_placeholder')}
-            className="text-foreground placeholder:text-muted text-ql-12 bg-default h-8.5 w-full rounded-lg border border-transparent pr-3 pl-9 transition-colors focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--selection-color-source,var(--focus))_60%,transparent)] focus-visible:outline-none"
-          />
-        </div>
+        <SearchField
+          fullWidth
+          value={searchQuery}
+          onChange={setSearchQuery}
+          aria-label={t('search_ai_placeholder')}
+          className="text-ql-12 mb-1"
+        >
+          <SearchField.Group className="border-field-border bg-field h-8.5 w-full rounded-lg">
+            <SearchField.SearchIcon className="text-muted ms-2.5 size-3.5" />
+            <SearchField.Input
+              placeholder={t('search_ai_placeholder')}
+              className="text-ql-12 min-w-0 px-2"
+            />
+          </SearchField.Group>
+        </SearchField>
       )}
       {filteredModelsList.length === 0 && (
         <p role="status" className="text-muted text-ql-12 py-4 text-center">

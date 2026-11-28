@@ -2,11 +2,11 @@ import type { ApiProviderConfig } from '@shared-core/types'
 
 import { Badge } from '@app/components/ui/badge'
 import { Input } from '@app/components/ui/input'
-import { InputGroup, InputGroupAddon } from '@app/components/ui/input-group'
 import { Label } from '@app/components/ui/label'
 import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
-import { Eye, EyeOff, KeyRound, Search, Sparkles, Trash2 } from 'lucide-react'
+import { InputGroup, SearchField } from '@heroui/react'
+import { Eye, EyeOff, KeyRound, Sparkles, Trash2 } from 'lucide-react'
 import { memo, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -148,45 +148,46 @@ function ApiProviderCard({
           <Label htmlFor={apiKeyId} className="text-ql-11 text-muted font-medium">
             {t('api_chat_api_key')}
           </Label>
-          <InputGroup className="text-ql-12 font-mono">
-            <InputGroupAddon align="inline-start">
-              <KeyRound className="text-muted h-3.5 w-3.5" />
-            </InputGroupAddon>
-            <Input
+          <InputGroup variant="secondary" className="text-ql-12 h-8.5 rounded-lg font-mono">
+            <InputGroup.Prefix className="ps-2.5 pe-0">
+              <KeyRound className="text-muted size-3.5" />
+            </InputGroup.Prefix>
+            <InputGroup.Input
               id={apiKeyId}
               type={showApiKey ? 'text' : 'password'}
               value={provider.apiKey}
               onChange={(e) => onUpdate(provider.id, { apiKey: e.target.value })}
               placeholder={placeholders.apiKey}
-              size="sm"
-              className={`${FIELD_INPUT_CLASS} pr-8 pl-8`}
+              className="text-ql-12 h-full px-2"
             />
-            <IconButton
-              type="button"
-              size="compact"
-              variant="ghost"
-              tabIndex={-1}
-              onClick={() => setShowApiKey((prev) => !prev)}
-              className="text-muted hover:text-foreground absolute right-1.5"
-              aria-label={showApiKey ? t('api_chat_hide_api_key') : t('api_chat_show_api_key')}
-            >
-              {showApiKey ? <EyeOff /> : <Eye />}
-            </IconButton>
+            <InputGroup.Suffix className="pe-1">
+              <IconButton
+                type="button"
+                size="compact"
+                variant="ghost"
+                tabIndex={-1}
+                onClick={() => setShowApiKey((prev) => !prev)}
+                className="text-muted hover:text-foreground"
+                aria-label={showApiKey ? t('api_chat_hide_api_key') : t('api_chat_show_api_key')}
+              >
+                {showApiKey ? <EyeOff /> : <Eye />}
+              </IconButton>
+            </InputGroup.Suffix>
           </InputGroup>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={defaultModelId} className="text-ql-11 text-muted font-medium">
             {t('api_chat_default_model')}
           </Label>
-          <InputGroup className="text-ql-12 font-mono">
-            <InputGroupAddon align="inline-start">
-              <Sparkles className="text-muted h-3.5 w-3.5" />
-            </InputGroupAddon>
-            <Input
+          <InputGroup variant="secondary" className="text-ql-12 h-8.5 rounded-lg font-mono">
+            <InputGroup.Prefix className="ps-2.5 pe-0">
+              <Sparkles className="text-muted size-3.5" />
+            </InputGroup.Prefix>
+            <InputGroup.Input
               id={defaultModelId}
               value={provider.defaultModel}
               onChange={(e) => onUpdate(provider.id, { defaultModel: e.target.value })}
-              className={`${FIELD_INPUT_CLASS} pl-8`}
+              className="text-ql-12 h-full px-2"
               placeholder={placeholders.model}
             />
           </InputGroup>
@@ -252,18 +253,21 @@ function ApiProviderCard({
             <label className="text-ql-11 text-muted shrink-0 font-medium tabular-nums">
               {t('api_chat_models_count')} ({provider.models.length})
             </label>
-            <InputGroup className="text-ql-12 flex-1">
-              <InputGroupAddon align="inline-start">
-                <Search className="text-muted h-3 w-3" />
-              </InputGroupAddon>
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                size="sm"
-                className={`${FIELD_INPUT_CLASS} pl-7`}
-                placeholder={t('api_chat_search_models')}
-              />
-            </InputGroup>
+            <SearchField
+              fullWidth
+              value={search}
+              onChange={setSearch}
+              aria-label={t('api_chat_search_models')}
+              className="text-ql-12 min-w-0 flex-1"
+            >
+              <SearchField.Group className="border-field-border bg-field h-8 w-full rounded-lg">
+                <SearchField.SearchIcon className="text-muted ms-2 size-3" />
+                <SearchField.Input
+                  placeholder={t('api_chat_search_models')}
+                  className="text-ql-12 min-w-0 px-1.5"
+                />
+              </SearchField.Group>
+            </SearchField>
           </div>
           <div className="custom-scrollbar border-border bg-surface max-h-[140px] overflow-y-auto rounded-lg border p-1">
             {filteredModels.length === 0 ? (

@@ -1,7 +1,6 @@
-import { Input } from '@app/components/ui/input'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
-import { ListBox, Select } from '@heroui/react'
+import { ListBox, SearchField, Select } from '@heroui/react'
 import type { TFunction } from 'i18next'
 import { ArrowUpDown, History, Search, Trash2 } from 'lucide-react'
 import { memo, useCallback } from 'react'
@@ -35,10 +34,6 @@ function PdfRecentControls({
   onToggleMobileSearch,
   onClearAll
 }: PdfRecentControlsProps) {
-  const handleSearchChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => onSearchQueryChange(event.target.value),
-    [onSearchQueryChange]
-  )
   const handleSortChange = useCallback(
     (sortValue: string) => onSortModeChange(sortValue as SortMode),
     [onSortModeChange]
@@ -96,17 +91,20 @@ function PdfRecentControls({
           <div
             className={`${isMobileSearchOpen ? 'flex' : 'hidden'} text-ql-12 min-w-0 flex-1 @max-[440px]:order-last @max-[440px]:basis-full @min-[440px]:flex`}
           >
-            <div className="relative w-full">
-              <Search className="text-muted pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-              <Input
-                value={searchQuery}
-                onChange={handleSearchChange}
-                placeholder={t('search_recent_placeholder')}
-                size="sm"
-                className="pl-7"
-                aria-label={t('search_recent')}
-              />
-            </div>
+            <SearchField
+              fullWidth
+              value={searchQuery}
+              onChange={onSearchQueryChange}
+              aria-label={t('search_recent')}
+            >
+              <SearchField.Group className="border-field-border bg-field h-7 w-full rounded-md">
+                <SearchField.SearchIcon className="text-muted ms-2 size-3.5" />
+                <SearchField.Input
+                  placeholder={t('search_recent_placeholder')}
+                  className="text-ql-12 min-w-0 px-1.5"
+                />
+              </SearchField.Group>
+            </SearchField>
           </div>
 
           <Select

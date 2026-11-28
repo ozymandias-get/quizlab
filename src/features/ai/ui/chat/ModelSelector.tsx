@@ -1,11 +1,11 @@
 import type { ApiConfig } from '@shared-core/types'
 
 import { InlineSelector } from '@app/components/ui/inline-selector'
-import { Input } from '@app/components/ui/input'
-import { InputGroup, InputGroupAddon } from '@app/components/ui/input-group'
 
+import { InputGroup, ScrollShadow, TextField } from '@heroui/react'
 import { Check, ChevronDown, Search, Sparkles } from 'lucide-react'
 import {
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
   useCallback,
@@ -188,34 +188,37 @@ const ModelSelector = memo(function ModelSelector({
         }
       >
         <div className="border-border relative mb-1 border-b pb-1.5">
-          <InputGroup>
-            <InputGroupAddon align="inline-start">
-              <Search className="text-muted/60 h-3 w-3" />
-            </InputGroupAddon>
-            <Input
-              // eslint-disable-next-line jsx-a11y/no-autofocus -- focus search input when popover opens
-              autoFocus
-              role="combobox"
-              aria-expanded
-              aria-controls={listboxId}
-              aria-autocomplete="list"
-              aria-activedescendant={activeDescendantId}
-              aria-label={t('api_chat_search_models')}
-              value={modelSearch}
-              onChange={(e) => setModelSearch(e.target.value)}
-              onKeyDown={handleSearchKeyDown}
-              placeholder={t('api_chat_search_models')}
-              onClick={(e) => e.stopPropagation()}
-              size="sm"
-              className="pl-7"
-            />
-          </InputGroup>
+          <TextField aria-label={t('api_chat_search_models')} className="w-full">
+            <InputGroup variant="secondary" className="h-8 rounded-lg">
+              <InputGroup.Prefix className="ps-2 pe-0">
+                <Search className="text-muted/60 size-3" />
+              </InputGroup.Prefix>
+              <InputGroup.Input
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- focus search input when popover opens
+                autoFocus
+                role="combobox"
+                aria-expanded
+                aria-controls={listboxId}
+                aria-autocomplete="list"
+                aria-activedescendant={activeDescendantId}
+                aria-label={t('api_chat_search_models')}
+                value={modelSearch}
+                onChange={(e) => setModelSearch(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder={t('api_chat_search_models')}
+                onClick={(e) => e.stopPropagation()}
+                className="h-full px-1.5"
+              />
+            </InputGroup>
+          </TextField>
         </div>
-        <div
+        <ScrollShadow
           ref={listRef}
           id={listboxId}
           role="listbox"
-          className="custom-scrollbar max-h-[200px] min-h-0 flex-1 space-y-0.5 overflow-y-auto p-0.5"
+          size={24}
+          className="custom-scrollbar max-h-[200px] min-h-0 flex-1 space-y-0.5 p-0.5"
+          style={{ '--scroll-shadow-scrollbar-size': '5px' } as CSSProperties}
         >
           {allModels.length === 0 ? (
             <div className="text-ql-11 text-muted px-3 py-3 text-center leading-normal">
@@ -257,7 +260,7 @@ const ModelSelector = memo(function ModelSelector({
               {t('api_chat_no_models_found')}
             </div>
           )}
-        </div>
+        </ScrollShadow>
       </InlineSelector>
     </div>
   )

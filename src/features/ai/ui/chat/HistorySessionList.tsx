@@ -1,7 +1,8 @@
 import { EmptyState } from '@shared/ui/components/primitives'
 
+import { ScrollShadow } from '@heroui/react'
 import { CircleOff, Loader2 } from 'lucide-react'
-import type { RefObject, UIEvent } from 'react'
+import type { CSSProperties, RefObject, UIEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ChatSession } from '../../store/apiChatSessionUtils'
@@ -126,9 +127,10 @@ function HistorySessionList({
 
   // Sessions List
   return (
-    <div
+    <ScrollShadow
       ref={listRef}
       role="presentation"
+      size={24}
       onScroll={onListScroll}
       onKeyDown={(event) =>
         handleHistoryListArrowKey({
@@ -143,7 +145,8 @@ function HistorySessionList({
         })
       }
       aria-busy={isSearchPending || undefined}
-      className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-2.5"
+      className="custom-scrollbar min-h-0 flex-1 p-2.5"
+      style={{ '--scroll-shadow-scrollbar-size': '5px' } as CSSProperties}
     >
       {sessions.length > 0 ? (
         <div className="relative">
@@ -192,7 +195,7 @@ function HistorySessionList({
           className="h-full"
         />
       )}
-    </div>
+    </ScrollShadow>
   )
 }
 
