@@ -132,6 +132,7 @@ const AiLifecycleTab = memo(() => {
         }
       >
         <ToggleButtonGroup
+          fullWidth
           selectionMode="single"
           disallowEmptySelection
           selectedKeys={[String(sleepTimeoutMs)]}
@@ -139,7 +140,7 @@ const AiLifecycleTab = memo(() => {
             const next = [...keys][0]
             if (next !== undefined) setSleepTimeoutMs(Number(next))
           }}
-          className="grid grid-cols-3 gap-2"
+          className="grid w-full grid-cols-3 gap-2"
           aria-label={t('sleep_timeout')}
         >
           {SLEEP_TIMEOUT_OPTIONS.map((option) => (
