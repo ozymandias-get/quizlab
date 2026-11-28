@@ -37,7 +37,7 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Disclosure.Heading className="flex min-w-0 flex-1">
+      <Disclosure.Heading level={4} className="flex min-w-0 flex-1">
         <Disclosure.Trigger className="focus-visible:ring-focus/70 flex w-full min-w-0 items-center gap-3 rounded-lg text-left transition-colors focus-visible:ring-2 focus-visible:outline-none">
           <div className="relative shrink-0">
             <div
@@ -55,9 +55,9 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h4 className="text-ql-13 text-foreground truncate font-semibold">
+              <span className="text-ql-13 text-foreground truncate font-semibold">
                 {getAiPlatformLabel(ai, key)}
-              </h4>
+              </span>
               <span
                 className={`text-ql-10 rounded-full border px-2 py-0.5 font-medium ${tone.badge}`}
               >

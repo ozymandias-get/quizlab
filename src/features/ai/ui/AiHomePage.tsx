@@ -1,5 +1,4 @@
 import { Accordion } from '@heroui/react'
-
 import { Globe, History, Pin, Sparkles, Star } from 'lucide-react'
 import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'

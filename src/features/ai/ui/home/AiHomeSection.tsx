@@ -1,5 +1,4 @@
 import { Accordion } from '@heroui/react'
-
 import { ChevronDown } from 'lucide-react'
 import { memo, type ReactNode } from 'react'
 

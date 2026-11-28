@@ -80,8 +80,9 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
   const { t, i18n } = useTranslation()
   const language = i18n?.language ?? 'en'
   const gridRef = useRef<HTMLDivElement>(null)
-  // The body only exists while the section is open, so this timer never runs
-  // for a collapsed section. One tick per minute is enough for "5 min ago".
+  // HeroUI keeps this panel mounted while collapsed, so the clock ticks for the
+  // whole home page instead of only while the section is open. One tick per
+  // minute is cheap enough, and it keeps "5 min ago" honest on the next open.
   const [now, setNow] = useState(Date.now)
 
   useEffect(() => {

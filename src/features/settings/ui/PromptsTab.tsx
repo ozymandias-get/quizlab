@@ -144,9 +144,9 @@ const PromptsTab = memo(() => {
               </span>
               <div className="min-w-0 flex-1 text-left">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-ql-13 text-foreground truncate font-semibold">
+                  <span className="text-ql-13 text-foreground truncate font-semibold">
                     {t('prompts_title')}
-                  </h3>
+                  </span>
                   <span className="text-muted text-ql-10 border-border bg-default rounded-full border px-2 py-0.5 font-medium">
                     {allPrompts.length}
                   </span>

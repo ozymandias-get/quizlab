@@ -109,6 +109,24 @@ describe('AI Home recent work', () => {
     expect(document.getElementById(panelId!)).toBeVisible()
   })
 
+  it('removes a closed section from the accessibility tree', () => {
+    const entry = createRecentAiWorkEntry('chatgpt', 'https://chatgpt.com/c/abc', Date.now())
+    if (!entry) throw new Error('entry expected')
+    recordRecentAiWork(entry)
+
+    render(<AiHomePage onOpenModel={vi.fn()} />)
+    const toggle = screen.getByRole('button', { name: /ai_home.recent_title/ })
+
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: /ai_home.recent_open/ })).toBeInTheDocument()
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // The body stays mounted for state, but HeroUI hides it so its buttons are
+    // no longer in the accessibility tree or the tab order.
+    expect(screen.queryByRole('button', { name: /ai_home.recent_open/ })).not.toBeInTheDocument()
+  })
+
   it('shows one card when several chats were used with the same document', () => {
     const entries = [
       createRecentAiWorkEntry('chatgpt', 'https://chatgpt.com/c/old', 10, '10.Şok.pdf'),

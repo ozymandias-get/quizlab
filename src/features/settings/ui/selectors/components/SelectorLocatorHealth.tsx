@@ -108,9 +108,7 @@ export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHeal
                     <span className="text-ql-11 text-muted">
                       {t('selectors_repair_summary', {
                         confidence: t(`selectors_confidence_${row.confidenceLevel ?? 'high'}`),
-                        date: row.repairedAt
-                          ? new Date(row.repairedAt).toLocaleDateString()
-                          : '—'
+                        date: row.repairedAt ? new Date(row.repairedAt).toLocaleDateString() : '—'
                       })}
                     </span>
                   )}

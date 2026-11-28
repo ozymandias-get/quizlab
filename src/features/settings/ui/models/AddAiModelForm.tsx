@@ -103,76 +103,76 @@ const AddAiModelForm = memo(function AddAiModelForm({
     <Disclosure isExpanded={showAddForm}>
       <Disclosure.Content>
         <SettingsSection
-        icon={<Plus className="h-4 w-4" />}
-        title={isSite ? t('add_site') : t('add_custom_ai')}
-      >
-        <form onSubmit={handleAddAi} className="flex flex-col gap-4">
-          <div className="@container">
-            <div className="grid grid-cols-1 gap-4 @min-[520px]:grid-cols-2">
-              <div className="text-ql-12 space-y-1.5">
-                <Label className="text-ql-11 text-muted font-medium">{t('name')}</Label>
-                <Input
-                  value={newAiName}
-                  onChange={(e) => {
-                    setNewAiName(e.target.value)
-                    if (nameError) setNameError(validateName(e.target.value))
-                  }}
-                  onBlur={() => setNameError(validateName(newAiName))}
-                  placeholder={isSite ? t('placeholder_site_name') : t('placeholder_ai_name')}
-                  aria-invalid={!!nameError}
-                  className="text-ql-12"
-                />
-                {/* Reserved slot: validation never pushes the form down. */}
-                <span
-                  role="alert"
-                  aria-live="polite"
-                  className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
-                >
-                  {nameError}
-                </span>
-              </div>
-              <div className="text-ql-12 space-y-1.5">
-                <Label className="text-ql-11 text-muted font-medium">{t('url')}</Label>
-                <Input
-                  value={newAiUrl}
-                  onChange={(e) => {
-                    setNewAiUrl(e.target.value)
-                    if (urlError) setUrlError(validateUrl(e.target.value))
-                  }}
-                  onBlur={() => setUrlError(validateUrl(newAiUrl))}
-                  placeholder="https://..."
-                  aria-invalid={!!urlError}
-                  className="text-ql-12"
-                />
-                <span
-                  role="alert"
-                  aria-live="polite"
-                  className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
-                >
-                  {urlError}
-                </span>
+          icon={<Plus className="h-4 w-4" />}
+          title={isSite ? t('add_site') : t('add_custom_ai')}
+        >
+          <form onSubmit={handleAddAi} className="flex flex-col gap-4">
+            <div className="@container">
+              <div className="grid grid-cols-1 gap-4 @min-[520px]:grid-cols-2">
+                <div className="text-ql-12 space-y-1.5">
+                  <Label className="text-ql-11 text-muted font-medium">{t('name')}</Label>
+                  <Input
+                    value={newAiName}
+                    onChange={(e) => {
+                      setNewAiName(e.target.value)
+                      if (nameError) setNameError(validateName(e.target.value))
+                    }}
+                    onBlur={() => setNameError(validateName(newAiName))}
+                    placeholder={isSite ? t('placeholder_site_name') : t('placeholder_ai_name')}
+                    aria-invalid={!!nameError}
+                    className="text-ql-12"
+                  />
+                  {/* Reserved slot: validation never pushes the form down. */}
+                  <span
+                    role="alert"
+                    aria-live="polite"
+                    className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
+                  >
+                    {nameError}
+                  </span>
+                </div>
+                <div className="text-ql-12 space-y-1.5">
+                  <Label className="text-ql-11 text-muted font-medium">{t('url')}</Label>
+                  <Input
+                    value={newAiUrl}
+                    onChange={(e) => {
+                      setNewAiUrl(e.target.value)
+                      if (urlError) setUrlError(validateUrl(e.target.value))
+                    }}
+                    onBlur={() => setUrlError(validateUrl(newAiUrl))}
+                    placeholder="https://..."
+                    aria-invalid={!!urlError}
+                    className="text-ql-12"
+                  />
+                  <span
+                    role="alert"
+                    aria-live="polite"
+                    className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
+                  >
+                    {urlError}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-          <div className="text-ql-12 flex justify-end">
-            <Button
-              type="submit"
-              disabled={isAdding || !newAiName.trim() || !newAiUrl.trim()}
-              size="sm"
-              className="gap-1.5"
-            >
-              {isAdding ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>{t('adding')}</span>
-                </>
-              ) : (
-                <span>{t('save_platform')}</span>
-              )}
-            </Button>
-          </div>
-        </form>
-      </SettingsSection>
+            <div className="text-ql-12 flex justify-end">
+              <Button
+                type="submit"
+                disabled={isAdding || !newAiName.trim() || !newAiUrl.trim()}
+                size="sm"
+                className="gap-1.5"
+              >
+                {isAdding ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>{t('adding')}</span>
+                  </>
+                ) : (
+                  <span>{t('save_platform')}</span>
+                )}
+              </Button>
+            </div>
+          </form>
+        </SettingsSection>
       </Disclosure.Content>
     </Disclosure>
   )
