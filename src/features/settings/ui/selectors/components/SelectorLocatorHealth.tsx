@@ -44,7 +44,7 @@ function resolveRow(config: AiSelectorConfig | null, kind: SelectorRepairKind): 
 
   return {
     kind,
-    labelKey: kind === 'input' ? 'input_label' : 'picker_el_submit',
+    labelKey: kind === 'input' ? 'input_label' : 'button_label',
     hasLocator,
     repaired,
     confidenceLevel: repaired ? (staged?.confidenceLevel ?? 'high') : null,

@@ -101,7 +101,7 @@ const SelectorValidationPanel = memo(function SelectorValidationPanel({
           />
 
           <SelectorDiagnosticTile
-            labelKey="picker_el_submit"
+            labelKey="button_label"
             diagnostics={validation.diagnostics.button}
             t={t}
           />
