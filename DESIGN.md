@@ -166,7 +166,8 @@ Durations: `--duration-fast` 90ms, `--duration-normal` 150ms, `--duration-slow`
 200ms, `--duration-slower` 260ms, `--duration-deliberate` 360ms. Easing:
 `--ease-standard` (`cubic-bezier(0.2, 0.8, 0.2, 1)`). CSS consumers use the
 `motion-fast`/`-normal`/`-slow`/`-slower`/`-deliberate` utilities instead of
-`duration-*` literals.
+`duration-*` literals, and `ease-standard` instead of `ease-[var(--ease-standard)]`
+or a bare `ease-out` when the transition is QuizLab's own.
 
 JavaScript-driven presentation (WAAPI) cannot read CSS variables, so
 `src/shared/lib/motion.ts` mirrors these same values as `DURATION` and
@@ -232,6 +233,44 @@ Wrappers exist only where QuizLab needs behaviour HeroUI does not provide:
 Everything else must call HeroUI directly.
 
 ### Interaction contracts
+
+#### Surface ownership
+
+Every card, row or other interactive surface has exactly **one** hover owner.
+A nested wrapper (MagicCard inside a row, ListItemCard inside MagicCard, a
+HeroUI Card around a clickable body) stays `bg-transparent`; it may own its
+focus ring but never a second background. Two fills fighting produce either a
+washed-out card (`bg-default` on top of `surface-secondary`) or a transition
+that visibly restarts at the edge.
+
+| Surface                                          | Rest                           | Hover                                                                      | Active / selected                                                              |
+| ------------------------------------------------ | ------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Large card (MagicCard)                           | `bg-surface` + `border-border` | `bg-surface-secondary` + `border-border-secondary`                         | persistent ring or `bg-default` on the inner state layer                       |
+| Large list row / disclosure header               | transparent on the panel       | `bg-surface-secondary`                                                     | `bg-default` (or `default-hover` only when the row already rests on `default`) |
+| Small control (Button, IconButton, toolbar, tab) | HeroUI variant                 | HeroUI hover (`default`/`default-hover`) or the control's own surface step | HeroUI pressed/selected                                                        |
+| Menu / ListBox item                              | HeroUI                         | HeroUI `default` fill on hover/focus                                       | HeroUI selected                                                                |
+| Destructive action                               | muted                          | danger background + danger text on its **own** hover/focus only            | —                                                                              |
+| Disabled / invalid                               | muted or status tint           | none                                                                       | error tint survives; no generic hover overrides it                             |
+
+Rules:
+
+- `bg-default` is the **small-control** fill. Do not use it as the hover of a
+  large card or row; in Obsidian Dark it is two steps above `surface`.
+- Hover is transient, selected/active is persistent. An unselected row must
+  never look like the selected row on hover: idle hover is
+  `surface-secondary`, selected stays `bg-default`.
+- Hover must not change geometry: no scale, translate, border-width or padding
+  change on a card or row. Dock glyph magnification is the documented
+  exception.
+- Animate only `background-color`, `border-color`, `color` and `opacity` with
+  `motion-normal ease-standard`. Never `transition-all`.
+- HeroUI owns its own button, menu, select and popover transitions; do not
+  re-time or repaint them with manual hover classes unless the manual class is
+  replacing a fixed colour with a semantic token.
+- Icon actions inside a card rest secondary, gain `group-hover`/`group-focus-within`
+  emphasis (colour or opacity only) and use danger only on their own hover.
+
+#### Contracts
 
 - **Buttons.** `onClick` is forwarded to HeroUI, whose React Aria press pipeline
   already covers pointer, Enter/Space and assistive activation exactly once.

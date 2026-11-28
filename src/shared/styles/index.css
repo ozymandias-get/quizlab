@@ -119,6 +119,10 @@
   transition-duration: var(--duration-deliberate);
 }
 
+@utility ease-standard {
+  transition-timing-function: var(--ease-standard);
+}
+
 @layer base {
   * {
     border-color: var(--border);

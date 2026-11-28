@@ -23,7 +23,7 @@ function SleepPlaceholderViewImpl({ onWakeUp, t }: SleepPlaceholderViewProps) {
       className="group focus-visible:ring-focus/70 bg-surface flex flex-1 cursor-pointer flex-col items-center justify-center select-none focus-visible:ring-2 focus-visible:outline-none"
     >
       <BlurFade duration={0.35}>
-        <div className="border-border bg-surface group-hover:border-border group-hover:bg-surface flex max-w-sm flex-col items-center rounded-2xl border px-8 py-7 text-center shadow-[var(--overlay-shadow)] transition-colors">
+        <div className="border-border bg-surface group-hover:border-border-secondary flex max-w-sm flex-col items-center rounded-2xl border px-8 py-7 text-center shadow-[var(--overlay-shadow)] transition-colors">
           <div className="border-border bg-default relative mb-4 flex size-14 items-center justify-center rounded-full border">
             <span
               aria-hidden
@@ -35,7 +35,7 @@ function SleepPlaceholderViewImpl({ onWakeUp, t }: SleepPlaceholderViewProps) {
           <p className="text-ql-12 text-muted mt-1 max-w-xs leading-relaxed">
             {t('ai_session.sleep_description')}
           </p>
-          <span className="text-ql-12 motion-normal border-border bg-default text-foreground group-hover:bg-default mt-4 inline-flex items-center rounded-full border px-4 py-1.5 font-semibold transition-colors">
+          <span className="text-ql-12 motion-normal border-border bg-default text-foreground group-hover:bg-default-hover mt-4 inline-flex items-center rounded-full border px-4 py-1.5 font-semibold transition-colors">
             {t('ai_session.wake_action')}
           </span>
         </div>

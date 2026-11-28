@@ -1,6 +1,7 @@
 import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
 import { Logger } from '@shared/lib/logger'
+import { cn } from '@shared/lib/uiUtils'
 import {
   Button,
   IconBadge,
@@ -136,11 +137,18 @@ function PdfRecentListItem({
   return (
     <BlurFade className="@container w-full">
       <MagicCard
-        className={`border-border w-full rounded-xl ${isActive ? 'ring-focus/30 ring-1' : ''}`}
+        className={cn('border-border w-full rounded-xl', isActive && 'ring-focus/30 ring-1')}
       >
         <ListItemCard
           active={isActive}
-          className={`group hover:bg-default relative rounded-xl border border-transparent bg-transparent p-0 shadow-none ${isInvalid ? 'text-foreground border-danger/30 bg-danger/5' : ''}`}
+          className={cn(
+            // The outer MagicCard owns the hover surface and border. The inner
+            // card stays transparent so a second background cannot be lighter
+            // than the outer one (dark `default` is brighter than
+            // `surface-secondary`) and the transition does not restart.
+            'group relative rounded-xl border border-transparent bg-transparent p-0 shadow-none',
+            isInvalid && 'text-foreground border-danger/30 bg-danger/5'
+          )}
           interactive={false}
         >
           {isActive && (
@@ -166,7 +174,15 @@ function PdfRecentListItem({
                 icon={FileText}
                 variant={isInvalid ? 'danger' : isActive ? 'primary' : 'ghost'}
                 size="md"
-                className="shrink-0"
+                className={cn(
+                  'motion-normal ease-standard shrink-0 transition-[color,background-color,border-color]',
+                  // Neutral/active cards get a slightly stronger file glyph on
+                  // hover or keyboard focus. Invalid and active variants already
+                  // carry status colour and must not be repainted.
+                  !isInvalid &&
+                    !isActive &&
+                    'group-hover:border-border-secondary group-hover:text-foreground group-focus-within:text-foreground'
+                )}
               />
 
               <div className="min-w-0 flex-1">
@@ -218,7 +234,7 @@ function PdfRecentListItem({
                     onClick={handleRelinkButtonClick}
                     onPointerDown={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.stopPropagation()}
-                    className="text-foreground hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-400"
+                    className="text-foreground motion-normal hover:border-success/40 hover:bg-success-soft hover:text-success ease-standard transition-colors"
                     aria-label={t('choose_new_location')}
                     title={t('choose_new_location')}
                   >
@@ -236,7 +252,7 @@ function PdfRecentListItem({
                   onClick={handleResumeButtonClick}
                   onPointerDown={(e) => e.stopPropagation()}
                   onMouseDown={(e) => e.stopPropagation()}
-                  className="text-muted hover:bg-default hover:text-foreground size-8 shrink-0 p-0"
+                  className="text-muted motion-normal group-hover:text-foreground group-focus-within:text-foreground hover:bg-default hover:text-foreground ease-standard size-8 shrink-0 p-0 transition-[color,background-color]"
                   aria-label={t('continue_reading')}
                   title={t('continue_reading')}
                 >
@@ -253,7 +269,7 @@ function PdfRecentListItem({
                     onClick={handleRemove}
                     onPointerDown={handleRemovePointerDown}
                     onMouseDown={(e: React.MouseEvent<HTMLButtonElement>) => e.stopPropagation()}
-                    className="text-muted/60 hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/20 opacity-60 transition-[opacity,background-color,color] hover:opacity-100 focus-visible:opacity-100 md:opacity-60 md:group-hover:hover:opacity-100"
+                    className="text-muted/70 motion-normal hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/20 ease-standard opacity-70 transition-[opacity,background-color,color] group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
                     aria-label={t('remove_from_history')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />

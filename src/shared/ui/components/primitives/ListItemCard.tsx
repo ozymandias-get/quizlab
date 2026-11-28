@@ -16,7 +16,7 @@ const SurfaceCard = forwardRef<HTMLDivElement, SurfaceCardProps>(
     }
 
     const interactiveClasses = interactive
-      ? 'cursor-pointer transition-[color,background-color,border-color] motion-normal hover:border-border-secondary hover:bg-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60'
+      ? 'cursor-pointer motion-normal ease-standard transition-[color,background-color,border-color] hover:border-border-secondary hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60'
       : ''
 
     return (

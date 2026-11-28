@@ -62,8 +62,10 @@ export const PromptItem = memo(function PromptItem({
       onDragEnd={onDragEnd}
       aria-roledescription={draggable ? 'sortable' : undefined}
       className={cn(
-        'group relative flex w-full items-start rounded-lg border transition-colors',
-        isSelected ? 'border-border bg-default' : 'border-border hover:bg-default bg-transparent',
+        'group motion-normal ease-standard relative flex w-full items-start rounded-lg border transition-colors',
+        isSelected
+          ? 'border-border bg-default'
+          : 'border-border hover:bg-surface-secondary bg-transparent',
         draggable && 'cursor-grab active:cursor-grabbing',
         isDragging && 'opacity-45',
         isDragOver && 'ring-focus/60 ring-2'

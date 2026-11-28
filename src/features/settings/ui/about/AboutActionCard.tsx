@@ -42,11 +42,7 @@ const AboutActionCard = memo(function AboutActionCard({
 
   const card = (
     <MagicCard
-      className={cn(
-        'border-border rounded-2xl',
-        interactive && 'hover:bg-default transition-colors',
-        className
-      )}
+      className={cn('border-border rounded-2xl', interactive && 'cursor-pointer', className)}
     >
       {content}
     </MagicCard>

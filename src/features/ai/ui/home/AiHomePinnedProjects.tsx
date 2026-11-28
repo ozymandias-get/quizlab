@@ -86,7 +86,7 @@ const AiHomePinnedProjects = memo(function AiHomePinnedProjects({
                     data-pinned-open=""
                     onClick={() => handleOpen(project)}
                     aria-label={t('ai_home.pinned_open', { name: project.name })}
-                    className="focus-visible:inset-ring-focus/70 motion-normal hover:bg-default flex w-full cursor-pointer items-center gap-3 rounded-xl border border-transparent bg-transparent p-3 pr-12 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
+                    className="focus-visible:inset-ring-focus/70 motion-normal flex w-full cursor-pointer items-center gap-3 rounded-xl border border-transparent bg-transparent p-3 pr-12 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
                   >
                     <div
                       className="motion-normal flex size-8 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105 motion-reduce:scale-100"

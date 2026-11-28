@@ -20,7 +20,7 @@ const RepositoryLink = memo(({ t }: RepositoryLinkProps) => {
       target="_blank"
       rel="noopener noreferrer"
       interactive
-      className="group border-border bg-surface hover:bg-default"
+      className="group"
       leading={
         <SettingsRowIcon>
           <GithubIcon className="h-4 w-4" />

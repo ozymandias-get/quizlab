@@ -131,8 +131,10 @@ const PinAiProjectDialog = function PinAiProjectDialog({
                 type="button"
                 onClick={() => setSelectedTabId(tab.id)}
                 aria-pressed={isSelected}
-                className={`motion-normal focus-visible:ring-focus/70 flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
-                  isSelected ? 'border-border bg-default' : 'hover:bg-default border-transparent'
+                className={`motion-normal ease-standard focus-visible:ring-focus/70 flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+                  isSelected
+                    ? 'border-border bg-default'
+                    : 'hover:bg-surface-secondary border-transparent'
                 }`}
               >
                 <div className="border-border bg-default flex size-7 shrink-0 items-center justify-center rounded-lg border">

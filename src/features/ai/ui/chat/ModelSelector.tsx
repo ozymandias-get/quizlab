@@ -169,7 +169,7 @@ const ModelSelector = memo(function ModelSelector({
               setIsOpen(!isOpen)
               setModelSearch('')
             }}
-            className="group/btn text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus/70 border-border bg-default hover:border-border hover:bg-default flex h-7 max-w-[220px] min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 font-medium shadow-2xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="group/btn text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus/70 border-border bg-default hover:border-border hover:bg-default-hover flex h-7 max-w-[220px] min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 font-medium shadow-2xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
             aria-haspopup="listbox"
             aria-expanded={isOpen}
             aria-controls={listboxId}

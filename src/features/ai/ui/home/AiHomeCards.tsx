@@ -109,7 +109,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
                   className={`group motion-normal focus-visible:inset-ring-focus/70 relative flex w-full cursor-pointer items-center rounded-xl border p-3 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none ${
                     isApiChatActive
                       ? 'border-focus/50 bg-default-hover'
-                      : 'hover:bg-default border-transparent bg-transparent'
+                      : 'border-transparent bg-transparent'
                   }`}
                 >
                   <div className="flex w-full items-center gap-3">

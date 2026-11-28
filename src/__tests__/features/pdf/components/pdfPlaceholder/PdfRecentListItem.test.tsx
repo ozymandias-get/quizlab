@@ -138,6 +138,55 @@ describe('PdfRecentListItem', () => {
     })
   })
 
+  describe('hover hierarchy', () => {
+    const outerCard = (container: HTMLElement) =>
+      container.querySelector('[class*="group/magic"]') as HTMLElement
+    const innerCard = (container: HTMLElement) => container.querySelector('.group') as HTMLElement
+
+    it('lets the outer card own the single hover surface and border', () => {
+      const { view } = renderItem()
+
+      const outer = outerCard(view.container)
+      const inner = innerCard(view.container)
+
+      expect(outer.className).toContain('hover:bg-surface-secondary')
+      expect(outer.className).toContain('hover:border-border-secondary')
+      expect(outer.className).toContain('motion-normal')
+
+      // The inner wrapper must not paint a second, brighter hover fill on top
+      // of the outer card (dark `default` is lighter than `surface-secondary`).
+      expect(inner.className.split(' ')).not.toContain('hover:bg-default')
+      expect(inner.className).toContain('bg-transparent')
+    })
+
+    it('emphasises the resume and delete controls on card hover or focus', () => {
+      renderItem()
+
+      const resume = screen.getByRole('button', { name: 'continue_reading' })
+      expect(resume.className).toContain('group-hover:text-foreground')
+      expect(resume.className).toContain('group-focus-within:text-foreground')
+
+      const remove = screen.getByRole('button', { name: 'remove_from_history' })
+      expect(remove.className).toContain('group-hover:opacity-100')
+      expect(remove.className).toContain('group-focus-within:opacity-100')
+      // Danger belongs to the control's own hover only.
+      expect(remove.className).toContain('hover:text-danger')
+      expect(remove.className).not.toContain('md:opacity-60')
+    })
+
+    it('keeps the invalid card tinted and uses semantic success tokens for relink', () => {
+      const { view } = renderItem({ isInvalid: true })
+
+      const inner = innerCard(view.container)
+      expect(inner.className).toContain('bg-danger/5')
+      expect(inner.className).not.toContain('hover:bg-default')
+
+      const relink = screen.getByRole('button', { name: 'choose_new_location' })
+      expect(relink.className).toContain('hover:text-success')
+      expect(relink.className).not.toContain('emerald')
+    })
+  })
+
   describe('invalid item interaction', () => {
     it('card is not a button and not keyboard focusable', () => {
       const { view } = renderItem({ isInvalid: true })

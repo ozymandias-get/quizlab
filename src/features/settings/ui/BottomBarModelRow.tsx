@@ -8,9 +8,10 @@ import { memo } from 'react'
 import SettingsToggleSwitch from './shared/SettingsToggleSwitch'
 
 const ROW_BASE =
-  'motion-normal flex flex-1 cursor-pointer items-center justify-between rounded-xl border p-3 transition-colors'
+  'motion-normal ease-standard flex flex-1 cursor-pointer items-center justify-between rounded-xl border p-3 transition-colors'
 const ROW_ACTIVE = 'border-border bg-default'
-const ROW_IDLE = 'border-border bg-transparent hover:bg-default'
+const ROW_IDLE =
+  'border-border bg-transparent hover:bg-surface-secondary hover:border-border-secondary'
 
 interface BottomBarModelRowProps {
   modelId: string

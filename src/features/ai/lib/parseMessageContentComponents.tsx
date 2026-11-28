@@ -27,7 +27,7 @@ export function CodeBlock({ code, lang }: { code: string; lang: string }) {
           size="xs"
           onClick={handleCopy}
           aria-label={t('copy_code')}
-          className={`text-ql-11 border-border bg-default hover:bg-default shrink-0 gap-1 rounded-md border ${
+          className={`text-ql-11 border-border bg-default hover:bg-default-hover shrink-0 gap-1 rounded-md border ${
             isCopied ? 'text-emerald-400' : 'text-foreground'
           }`}
         >

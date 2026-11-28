@@ -71,9 +71,7 @@ export function LanguageSelectionDialog() {
                         aria-checked={isSelected}
                         onClick={() => setSelectedLang(lang.code)}
                         className={`focus-visible:inset-ring-focus/70 motion-normal group relative flex w-full items-center gap-3.5 overflow-hidden rounded-xl p-3 text-left transition-[background-color,box-shadow] focus-visible:inset-ring-2 focus-visible:outline-none ${
-                          isSelected
-                            ? 'bg-default ring-focus/50 ring-1'
-                            : 'hover:bg-default bg-transparent'
+                          isSelected ? 'bg-default ring-focus/50 ring-1' : 'bg-transparent'
                         } `}
                       >
                         <span className="text-ql-20 border-border bg-default flex h-10 w-10 items-center justify-center rounded-lg border transition-transform group-hover:scale-105">

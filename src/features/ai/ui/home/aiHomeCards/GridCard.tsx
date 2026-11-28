@@ -133,7 +133,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
                 ? 'border-accent/40 bg-default'
                 : isActive
                   ? 'border-focus/50 bg-default-hover'
-                  : 'hover:bg-default border-transparent bg-transparent'
+                  : 'border-transparent bg-transparent'
             }`}
           >
             <div className="flex w-full items-center gap-3">

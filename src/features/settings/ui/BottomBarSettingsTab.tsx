@@ -47,11 +47,12 @@ const TOOL_LIST: ToolItem[] = [
 
 /** Shared row shell: dense toggle row, motion-safe, colour transitions only. */
 const ROW_BASE =
-  'motion-normal flex cursor-pointer items-center justify-between rounded-xl border p-3 transition-colors'
+  'motion-normal ease-standard flex cursor-pointer items-center justify-between rounded-xl border p-3 transition-colors'
 
 /** Enabled row lifts off the flat section card; idle rows keep only a hairline. */
 const ROW_ACTIVE = 'border-border bg-default'
-const ROW_IDLE = 'border-border bg-transparent hover:bg-default'
+const ROW_IDLE =
+  'border-border bg-transparent hover:bg-surface-secondary hover:border-border-secondary'
 
 const BOTTOM_BAR_ICON = (
   <SettingsTabIcon>

@@ -47,7 +47,7 @@ const ProviderSelector = memo(function ProviderSelector({
             size="sm"
             data-state={showProviderSelector ? 'open' : 'closed'}
             onClick={() => setShowProviderSelector(!showProviderSelector)}
-            className="text-ql-12 border-border bg-default hover:border-border hover:bg-default h-7 max-w-[220px] min-w-0 gap-1.5 rounded-lg px-2.5 font-medium shadow-2xs focus-visible:ring-offset-0"
+            className="text-ql-12 border-border bg-default hover:border-border hover:bg-default-hover h-7 max-w-[220px] min-w-0 gap-1.5 rounded-lg px-2.5 font-medium shadow-2xs focus-visible:ring-offset-0"
             aria-haspopup="listbox"
             aria-expanded={showProviderSelector}
           >

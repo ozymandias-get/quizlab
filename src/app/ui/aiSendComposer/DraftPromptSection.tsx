@@ -33,7 +33,7 @@ const NONE_VALUE = '__none__'
  * rozetindeki chevron görünmüyordu). Esneme, metni `line-clamp-1` ile kısaltır.
  */
 const TRIGGER_CLASS =
-  'h-7 min-w-0 max-w-full shrink gap-1.5 rounded-full border border-border bg-default px-2.5 text-ql-11 font-medium shadow-none transition-colors hover:border-border hover:bg-default'
+  'h-7 min-w-0 max-w-full shrink gap-1.5 rounded-full border border-border bg-default px-2.5 text-ql-11 font-medium shadow-none transition-colors hover:border-border hover:bg-default-hover'
 
 /**
  * Kayıtlı prompt için kısa, güvenli bir görüntüleme etiketi.

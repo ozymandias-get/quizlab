@@ -27,12 +27,12 @@ const SettingsNavItem = memo(function SettingsNavItem({
       type="button"
       aria-current={isActive ? 'page' : undefined}
       onClick={() => onSelect(tabId)}
-      className={`group focus-visible:ring-focus/70 motion-normal relative flex min-h-9 w-full items-center rounded-lg border border-transparent py-2 text-left transition-colors outline-none focus-visible:ring-2 ${
+      className={`group focus-visible:ring-focus/70 motion-normal ease-standard relative flex min-h-9 w-full items-center rounded-lg border border-transparent py-2 text-left transition-colors outline-none focus-visible:ring-2 ${
         compact ? 'justify-center px-0' : 'gap-2.5 px-3'
       } ${
         isActive
           ? 'bg-default text-foreground'
-          : 'text-muted hover:text-foreground hover:bg-default'
+          : 'text-muted hover:text-foreground hover:bg-surface-secondary'
       }`}
     >
       {isActive && (

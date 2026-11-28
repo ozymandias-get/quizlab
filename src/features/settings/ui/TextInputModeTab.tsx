@@ -138,10 +138,10 @@ const TextInputModeTab = memo(() => {
                   aria-checked={isActive}
                   onClick={() => handleSelect(option.value)}
                   className={cn(
-                    'focus-visible:ring-focus/70 flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                    'motion-normal ease-standard focus-visible:ring-focus/70 flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
                     isActive
                       ? 'border-border bg-default'
-                      : 'border-border hover:bg-default bg-transparent'
+                      : 'border-border hover:bg-surface-secondary bg-transparent'
                   )}
                 >
                   <SettingsRowIcon>

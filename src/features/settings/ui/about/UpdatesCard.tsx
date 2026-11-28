@@ -43,7 +43,7 @@ function UpdatesActionButton({
       disabled={disabled}
       variant={UPDATE_ACTION_BUTTON_VARIANTS[tone]}
       size="sm"
-      className="border-border bg-default text-foreground hover:border-border hover:bg-default w-full gap-2 sm:flex-1"
+      className="w-full gap-2 sm:flex-1"
     >
       {icon}
       <span className="text-ql-12 inline-flex items-center gap-1.5 font-medium">{children}</span>
