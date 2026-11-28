@@ -9,9 +9,9 @@ import {
 import { useConfirmDialog, useDebouncedValue, useDialogBehavior } from '@shared/hooks'
 import { DURATION } from '@shared/lib/motion'
 import { useToastActions } from '@shared/stores/toastStore'
-import { Button, EmptyState, IconButton } from '@shared/ui/components/primitives'
+import { Button, IconButton } from '@shared/ui/components/primitives'
 
-import { CircleOff, Clock, Loader2, Trash2, X } from 'lucide-react'
+import { Clock, Trash2, X } from 'lucide-react'
 import { motion } from 'motion/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -25,10 +25,9 @@ import {
 } from '../../queries/useSessionsQuery'
 import type { ChatSession } from '../../store/apiChatSessionUtils'
 import { useChatUiStore } from '../../store/chatUiStore'
-import { handleHistoryListArrowKey } from './historyListArrowNavigation'
-import { buildRowLayout, LIST_ROW_GAP, LIST_ROW_HEIGHT } from './historyListVirtualization'
+import { buildRowLayout, LIST_ROW_HEIGHT } from './historyListVirtualization'
 import HistorySearchField from './HistorySearchField'
-import HistorySessionItem from './HistorySessionItem'
+import HistorySessionList from './HistorySessionList'
 import { useHistoryListKeyboard } from './useHistoryListKeyboard'
 import { useHistorySearchIndex } from './useHistorySearchIndex'
 import { useHistoryVirtualWindow } from './useHistoryVirtualWindow'
@@ -405,57 +404,7 @@ const HistoryModal = memo(function HistoryModal({ isOpen, onClose, tabId }: Hist
     }
   }, [clearAllSessions, confirm, onClose, showError, t])
 
-  const renderSessionRow = (
-    session: (typeof filteredSessions)[number],
-    index: number,
-    absoluteTop?: number
-  ) => {
-    const isEditing = session.id === editingId
-    return (
-      <div
-        key={session.id}
-        role="presentation"
-        ref={isEditing ? measureEditingRow : undefined}
-        data-history-row=""
-        data-history-editing={isEditing ? '' : undefined}
-        data-history-row-index={index}
-        data-history-session-id={session.id}
-        className={`rounded-xl transition-colors ${
-          absoluteTop === undefined ? 'mb-2' : 'absolute right-0 left-0 z-10 mb-2'
-        } ${
-          keyboardIndex === index
-            ? 'border-primary/60 border-l-2 bg-white/[0.06]'
-            : 'border-l-2 border-transparent'
-        }`}
-        style={
-          absoluteTop === undefined
-            ? isEditing
-              ? { minHeight: Math.max(baseRowHeight, editingRowHeight) }
-              : { minHeight: baseRowHeight }
-            : { top: absoluteTop }
-        }
-      >
-        <HistorySessionItem
-          session={session}
-          isActive={session.id === activeSessionId}
-          isDeleting={deletingIds.has(session.id)}
-          editingId={editingId}
-          editTitle={session.id === editingId ? editTitle : ''}
-          isSavingEdit={renamingId === session.id}
-          onSelect={handleSelect}
-          onDelete={handleDelete}
-          onStartEdit={handleStartEdit}
-          onEditTitleChange={setEditTitle}
-          onCancelEdit={handleCancelEdit}
-          onConfirmEdit={handleConfirmEdit}
-        />
-      </div>
-    )
-  }
-
   const isSearchPending = modalSearch !== debouncedSearch || isIndexBuilding
-  const editingSession =
-    rowLayout.editingIndex >= 0 ? filteredSessions[rowLayout.editingIndex] : undefined
 
   useHistoryListKeyboard({
     isOpen,
@@ -561,84 +510,33 @@ const HistoryModal = memo(function HistoryModal({ isOpen, onClose, tabId }: Hist
           )}
 
           {/* Sessions List */}
-          <div
-            ref={listRef}
-            role="presentation"
-            onScroll={handleListScroll}
-            onKeyDown={(event) =>
-              handleHistoryListArrowKey({
-                event,
-                list: listRef.current,
-                total: filteredSessions.length,
-                keyboardIndex,
-                offsets: rowLayout.offsets,
-                baseRowHeight,
-                onKeyboardIndexChange: setKeyboardIndex,
-                onScrollTopChange: commitScrollTop
-              })
-            }
-            aria-busy={isSearchPending || undefined}
-            className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-2.5"
-          >
-            {filteredSessions.length > 0 ? (
-              <div className="relative">
-                {virtualRows.top > 0 && (
-                  <div aria-hidden="true" style={{ height: virtualRows.top }} />
-                )}
-                {filteredSessions
-                  .slice(virtualRows.start, virtualRows.end)
-                  .map((session, sliceIndex) => {
-                    const index = virtualRows.start + sliceIndex
-                    if (session.id === editingId) {
-                      // Reserve the editor's layout slot here; the real row is
-                      // rendered once below so scrolling cannot remount it.
-                      return (
-                        <div
-                          key={`editing-slot-${session.id}`}
-                          aria-hidden="true"
-                          style={{
-                            height: Math.max(baseRowHeight, editingRowHeight) + LIST_ROW_GAP
-                          }}
-                        />
-                      )
-                    }
-                    return renderSessionRow(session, index)
-                  })}
-                {virtualRows.bottom > 0 && (
-                  <div aria-hidden="true" style={{ height: virtualRows.bottom }} />
-                )}
-                {/* The row being edited always lives outside the virtual slice.
-                    It stays mounted while scrolling (keeping draft, focus and
-                    validation state) and is positioned over its reserved slot. */}
-                {editingSession &&
-                  renderSessionRow(
-                    editingSession,
-                    rowLayout.editingIndex,
-                    rowLayout.offsets[rowLayout.editingIndex]
-                  )}
-              </div>
-            ) : isSearchPending ? (
-              <div
-                role="status"
-                aria-live="polite"
-                className="text-muted-foreground flex h-full items-center justify-center gap-2"
-              >
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="text-ql-13">{t('api_chat_searching')}</span>
-              </div>
-            ) : (
-              <EmptyState
-                icon={CircleOff}
-                title={t('api_chat_no_results_title')}
-                description={
-                  debouncedSearch.trim()
-                    ? t('api_chat_no_search_results')
-                    : t('api_chat_no_history_yet')
-                }
-                className="h-full"
-              />
-            )}
-          </div>
+          <HistorySessionList
+            listRef={listRef}
+            sessions={filteredSessions}
+            isSearchActive={isSearchActive}
+            isSearchPending={isSearchPending}
+            virtualRows={virtualRows}
+            offsets={rowLayout.offsets}
+            editingIndex={rowLayout.editingIndex}
+            editingId={editingId}
+            editTitle={editTitle}
+            renamingId={renamingId}
+            deletingIds={deletingIds}
+            baseRowHeight={baseRowHeight}
+            editingRowHeight={editingRowHeight}
+            keyboardIndex={keyboardIndex}
+            activeSessionId={activeSessionId}
+            onListScroll={handleListScroll}
+            onKeyboardIndexChange={setKeyboardIndex}
+            onScrollTopChange={commitScrollTop}
+            onMeasureEditingRow={measureEditingRow}
+            onSelect={handleSelect}
+            onDelete={handleDelete}
+            onStartEdit={handleStartEdit}
+            onEditTitleChange={setEditTitle}
+            onCancelEdit={handleCancelEdit}
+            onConfirmEdit={handleConfirmEdit}
+          />
         </motion.div>
       </DialogBackdrop>
       <ConfirmDialog {...confirmProps} />
