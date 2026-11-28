@@ -100,23 +100,31 @@ function DraftItemChips({ items, onRemoveItem, disabled = false }: DraftItemChip
 
   // Escape — odak chip şeridinin içindeyken önizlemeyi kapatır ve odağı
   // açan chip'e geri verir. Odak not alanındaysa tetiklenmez.
+  //
+  // Capture fazı ve `stopPropagation`: önizleme açıkken Escape **en içteki
+  // katmana** aittir. Aksi halde aynı tuş Focus Mode / AI Sender gibi üst
+  // katmanların belge dinleyicilerine de ulaşıp iki katmanı birden kapatırdı.
   useEffect(() => {
     if (!previewId) return
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       if (!rootRef.current?.contains(document.activeElement)) return
+      event.preventDefault()
+      event.stopPropagation()
       const id = previewId
       setPreviewId(null)
       triggersRef.current.get(id)?.focus()
     }
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
+    document.addEventListener('keydown', handleEscape, true)
+    return () => document.removeEventListener('keydown', handleEscape, true)
   }, [previewId])
 
   if (items.length === 0) {
     return (
       <p
-        className="text-ql-11 text-muted border-border bg-surface-secondary mx-3 mt-2.5 mb-0.5 truncate rounded-lg border border-dashed px-3 py-1.5 text-center"
+        // Dar panelde tek satıra sığmayan açıklama `truncate` ile kesiliyordu;
+        // boş taslakta bu satır tek yönlendirme olduğu için tamamı okunmalı.
+        className="text-ql-11 text-muted border-border bg-surface-secondary mx-3 mt-2.5 mb-0.5 rounded-lg border border-dashed px-3 py-1.5 text-center leading-relaxed"
         data-testid="ai-draft-empty"
       >
         {t('ai_draft_empty_hint')}

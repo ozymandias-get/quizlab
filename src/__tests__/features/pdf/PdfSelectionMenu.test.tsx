@@ -1,6 +1,6 @@
 import PdfSelectionMenu from '@features/pdf/ui/components/PdfSelectionMenu'
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({
@@ -168,5 +168,83 @@ describe('PdfSelectionMenu', () => {
 
     expect(screen.getByTestId('pdf-selection-menu').className).toContain('z-tooltip')
     expect(screen.getByTestId('pdf-selection-menu').className).not.toContain('z-dropdown')
+  })
+
+  it('moves focus between the actions with arrow keys', () => {
+    render(<PdfSelectionMenu top={100} left={100} onSendToAi={vi.fn()} onAddToDraft={vi.fn()} />)
+    const send = screen.getByTestId('pdf-selection-send')
+    const draft = screen.getByTestId('pdf-selection-draft')
+
+    send.focus()
+    fireEvent.keyDown(send, { key: 'ArrowRight' })
+    expect(draft).toHaveFocus()
+
+    fireEvent.keyDown(draft, { key: 'ArrowLeft' })
+    expect(send).toHaveFocus()
+
+    fireEvent.keyDown(send, { key: 'End' })
+    expect(draft).toHaveFocus()
+
+    fireEvent.keyDown(draft, { key: 'Home' })
+    expect(send).toHaveFocus()
+  })
+
+  // While the page scrolls the surface is invisible (opacity-0) and
+  // pointer-events-none; neither removes its buttons from the keyboard tab
+  // order, so it has to be inert for the duration.
+  it('is inert while the page scrolls under it', () => {
+    const { rerender } = render(
+      <PdfSelectionMenu top={100} left={100} onSendToAi={vi.fn()} onAddToDraft={vi.fn()} />
+    )
+    expect(screen.getByTestId('pdf-selection-menu')).not.toHaveAttribute('inert')
+
+    rerender(
+      <PdfSelectionMenu
+        top={100}
+        left={100}
+        isScrolling
+        onSendToAi={vi.fn()}
+        onAddToDraft={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('pdf-selection-menu')).toHaveAttribute('inert')
+  })
+
+  /**
+   * The measured rect already includes the correction that is currently
+   * applied. Re-clamping (window resize) must subtract it first, or the next
+   * correction would be computed from a shifted box and the menu would jump.
+   */
+  it('re-clamps on resize without applying the previous correction twice', async () => {
+    const base = { top: 100, bottom: 144, left: 900, right: 1196, width: 296, height: 44 }
+    const rectSpy = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        const correction = translateOf((this as HTMLElement).style?.transform ?? '')
+        const dx = correction?.x ?? 0
+        const dy = correction?.y ?? 0
+        return {
+          ...base,
+          top: base.top + dy,
+          bottom: base.bottom + dy,
+          left: base.left + dx,
+          right: base.right + dx,
+          x: base.left + dx,
+          y: base.top + dy,
+          toJSON: () => ({})
+        } as DOMRect
+      })
+
+    try {
+      render(<PdfSelectionMenu top={100} left={900} onSendToAi={vi.fn()} onAddToDraft={vi.fn()} />)
+      const menu = screen.getByTestId('pdf-selection-menu')
+      expect(translateOf(menu.style.transform)).toEqual({ x: -180, y: 0 })
+
+      fireEvent(window, new Event('resize'))
+
+      await waitFor(() => expect(translateOf(menu.style.transform)).toEqual({ x: -180, y: 0 }))
+    } finally {
+      rectSpy.mockRestore()
+    }
   })
 })

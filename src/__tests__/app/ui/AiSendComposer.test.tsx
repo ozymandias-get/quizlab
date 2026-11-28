@@ -1561,10 +1561,27 @@ describe('AiSendComposer (compact draft)', () => {
       fireEvent.click(toggle)
       expect(screen.getByTestId('ai-draft-preview')).toBeInTheDocument()
 
+      // The innermost layer owns Escape: a parent listener (Focus Mode, the AI
+      // sender) must not receive the same key and close as well.
+      const outerEscape = vi.fn()
+      document.addEventListener('keydown', outerEscape)
+
       fireEvent.keyDown(toggle, { key: 'Escape' })
 
+      document.removeEventListener('keydown', outerEscape)
+
+      expect(outerEscape).not.toHaveBeenCalled()
       expect(screen.queryByTestId('ai-draft-preview')).not.toBeInTheDocument()
       expect(toggle).toHaveFocus()
+    })
+
+    it('shows the empty-draft hint in full instead of truncating it', () => {
+      renderComposer(<AiSendComposer items={[]} onClearAll={vi.fn()} onSend={vi.fn()} />)
+      fireEvent.click(screen.getByTestId('ai-draft-badge'))
+
+      const hint = screen.getByTestId('ai-draft-empty')
+      expect(hint.className).not.toContain('truncate')
+      expect(hint).toHaveTextContent('ai_draft_empty_hint')
     })
 
     it('closes the preview when its item is removed and focuses the next chip', () => {

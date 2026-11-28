@@ -445,7 +445,7 @@ function AiSendComposer({
                   sendFeedback === 'error'
                     ? 'border-danger/30 bg-danger/12 text-danger border'
                     : sendFeedback === 'incomplete'
-                      ? 'border border-amber-500/30 bg-amber-500/12 text-amber-400'
+                      ? 'border-warning/30 bg-warning/12 text-warning border'
                       : 'bg-default text-accent'
                 )}
                 aria-hidden
@@ -510,14 +510,14 @@ function AiSendComposer({
                     className={cn(
                       'mx-3 mb-2 rounded-xl border px-3 py-2',
                       sendFeedback === 'incomplete'
-                        ? 'border-amber-500/25 bg-amber-500/10'
+                        ? 'border-warning/25 bg-warning/10'
                         : 'border-danger/25 bg-danger/10'
                     )}
                   >
                     <p
                       className={cn(
                         'text-ql-11 leading-snug font-medium',
-                        sendFeedback === 'incomplete' ? 'text-amber-400' : 'text-danger'
+                        sendFeedback === 'incomplete' ? 'text-warning' : 'text-danger'
                       )}
                     >
                       {lastError}

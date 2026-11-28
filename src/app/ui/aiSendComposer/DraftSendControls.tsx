@@ -79,7 +79,7 @@ function DraftSendControls({
   const StatusIcon = feedback === 'sending' ? Loader2 : isIncomplete ? TriangleAlert : AlertCircle
 
   const statusTone = isIncomplete
-    ? 'text-amber-400'
+    ? 'text-warning'
     : feedback === 'error'
       ? 'text-danger'
       : feedback === 'sending'

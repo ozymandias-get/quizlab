@@ -90,7 +90,7 @@ function DraftDockBar({
     statusTone === 'error'
       ? 'border border-danger/30 bg-danger/12 text-danger'
       : statusTone === 'warning'
-        ? 'border border-amber-500/30 bg-amber-500/12 text-amber-400'
+        ? 'border border-warning/30 bg-warning/12 text-warning'
         : 'bg-default text-accent'
 
   return (
@@ -180,7 +180,7 @@ function DraftDockBar({
                 'size-3.5 shrink-0 @min-[24rem]:hidden',
                 statusTone === 'neutral' && isSending && 'animate-spin',
                 statusTone === 'error' && 'text-danger',
-                statusTone === 'warning' && 'text-amber-400',
+                statusTone === 'warning' && 'text-warning',
                 statusTone === 'neutral' && 'text-muted'
               )}
             />
@@ -188,7 +188,7 @@ function DraftDockBar({
               className={cn(
                 'text-ql-11 max-w-[12rem] truncate font-medium @max-[24rem]:sr-only',
                 statusTone === 'error' && 'text-danger',
-                statusTone === 'warning' && 'text-amber-400',
+                statusTone === 'warning' && 'text-warning',
                 statusTone === 'neutral' && 'text-muted'
               )}
             >

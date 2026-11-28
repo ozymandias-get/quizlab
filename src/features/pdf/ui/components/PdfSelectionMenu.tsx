@@ -1,7 +1,7 @@
 import { BlurFade } from '@app/components/ui/blur-fade'
 
 import { BookmarkPlus, Info, Loader2, Send } from 'lucide-react'
-import { memo, useLayoutEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DEFAULT_SELECTION_MENU_SIZE } from '../../text/selectionPage'
@@ -33,7 +33,7 @@ interface PdfSelectionMenuProps {
   onAddToDraft: () => void
 }
 
-/** Viewport kenarına karşı tek seferlik DOM ölçümlü kelepçe (mount/konum değişimi). */
+/** Viewport kenarına karşı pay (px): kelepçe ve ölçüm aynı değeri kullanır. */
 const EDGE_MARGIN = 8
 
 /**
@@ -49,9 +49,10 @@ const EDGE_MARGIN = 8
  * - Geri bildirim (eklendi / gönderildi / hazırlandı / hata) aynı yüzeyde
  * satır içinde gösterilir; menü konumundan kaymaz.
  *
- * Ölçüler sabittir (`DEFAULT_SELECTION_MENU_SIZE`) ve konumlandırma bu
- * ölçüyü kullanır; buna karşılık ilk yerleşimde gerçek DOM yüzeyi ölçülüp
- * viewport taşmasına karşı tek kez düzeltme uygulanır (zamanlayıcı yok).
+ * Ölçüler sabittir (`DEFAULT_SELECTION_MENU_SIZE`) ve ilk konumlandırma bu
+ * ölçüyü kullanır; gerçek DOM yüzeyi ayrıca ölçülür ve viewport taşmasına karşı
+ * düzeltilir. Yüzeyin kendi boyutu (önizleme/hata satırı) veya pencere değişirse
+ * düzeltme yeniden hesaplanır; önceki `transform` ölçümden düşülür.
  */
 function PdfSelectionMenu({
   top,
@@ -67,26 +68,88 @@ function PdfSelectionMenu({
   const { t } = useTranslation()
   const isBusy = feedback === 'working' || disabled
   const surfaceRef = useRef<HTMLDivElement>(null)
+  const nudgeRef = useRef<{ x: number; y: number } | null>(null)
   const [nudge, setNudge] = useState<{ x: number; y: number } | null>(null)
 
-  // Gerçek DOM ölçüsü → tek konum düzeltmesi (her konum değişiminde bir kez).
+  // Gerçek DOM ölçüsü → viewport'a kelepçe. Ölçüm, uygulanmış `transform`'dan
+  // arındırılır; aksi halde ikinci ölçüm eski kaymayı bir kez daha uygulardı.
+  // Yüzeyin kendi boyutu (önizleme/hata satırı) veya pencere değiştiğinde
+  // kelepçe yeniden hesaplanır.
   useLayoutEffect(() => {
     const el = surfaceRef.current
     if (!el) return
-    setNudge(null)
-    const rect = el.getBoundingClientRect()
-    let dx = 0
-    let dy = 0
-    if (rect.right > window.innerWidth - EDGE_MARGIN) {
-      dx = window.innerWidth - EDGE_MARGIN - rect.right
+
+    let frame: number | null = null
+
+    const clampToViewport = () => {
+      frame = null
+      const measured = el.getBoundingClientRect()
+      const previous = nudgeRef.current
+      const top = measured.top - (previous?.y ?? 0)
+      const bottom = measured.bottom - (previous?.y ?? 0)
+      const left = measured.left - (previous?.x ?? 0)
+      const right = measured.right - (previous?.x ?? 0)
+
+      let dx = 0
+      let dy = 0
+      if (right > window.innerWidth - EDGE_MARGIN) dx = window.innerWidth - EDGE_MARGIN - right
+      if (left < EDGE_MARGIN) dx = EDGE_MARGIN - left
+      if (bottom > window.innerHeight - EDGE_MARGIN) {
+        dy = window.innerHeight - EDGE_MARGIN - bottom
+      }
+      if (top < EDGE_MARGIN) dy = EDGE_MARGIN - top
+
+      const next = dx !== 0 || dy !== 0 ? { x: dx, y: dy } : null
+      if (next?.x === previous?.x && next?.y === previous?.y) return
+      nudgeRef.current = next
+      setNudge(next)
     }
-    if (rect.left < EDGE_MARGIN) dx = EDGE_MARGIN - rect.left
-    if (rect.bottom > window.innerHeight - EDGE_MARGIN) {
-      dy = window.innerHeight - EDGE_MARGIN - rect.bottom
+
+    const scheduleClamp = () => {
+      if (frame !== null) return
+      frame = requestAnimationFrame(clampToViewport)
     }
-    if (rect.top < EDGE_MARGIN) dy = EDGE_MARGIN - rect.top
-    if (dx !== 0 || dy !== 0) setNudge({ x: dx, y: dy })
+
+    clampToViewport()
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleClamp) : null
+    observer?.observe(el)
+    window.addEventListener('resize', scheduleClamp)
+
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', scheduleClamp)
+      if (frame !== null) cancelAnimationFrame(frame)
+    }
   }, [top, left])
+
+  /**
+   * `role="menu"` bir klavye sözleşmesi taşır: oklar/Home/End menü öğeleri
+   * arasında gezinmeli. Sekmeyle iki düğme arasında dolaşmak menü semantiğiyle
+   * uyuşmuyordu.
+   */
+  const handleMenuKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
+    const navigationKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']
+    if (!navigationKeys.includes(event.key)) return
+    const items = [
+      ...(surfaceRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ??
+        [])
+    ]
+    if (items.length === 0) return
+    event.preventDefault()
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement)
+    let nextIndex: number
+    if (event.key === 'Home') {
+      nextIndex = 0
+    } else if (event.key === 'End') {
+      nextIndex = items.length - 1
+    } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length
+    } else {
+      nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1
+    }
+    items[nextIndex]?.focus()
+  }, [])
 
   const feedbackNode = (): {
     key: string
@@ -129,6 +192,9 @@ function PdfSelectionMenu({
       role="menu"
       aria-label={t('pdf_selection_menu_label', { defaultValue: 'Seçim işlemleri' })}
       aria-busy={feedback === 'working'}
+      // Kaydırma sırasında yüzey görünmez ve tıklanamaz; klavye odağı da
+      // girmemeli. `opacity-0` tek başına bunu sağlamıyordu.
+      inert={isScrolling || undefined}
       data-testid="pdf-selection-menu"
       style={{
         top,
@@ -139,6 +205,7 @@ function PdfSelectionMenu({
       className={`z-tooltip motion-normal border-border bg-overlay text-foreground fixed rounded-xl border p-1.5 shadow-[var(--overlay-shadow)] transition-opacity ${
         isScrolling ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
+      onKeyDown={handleMenuKeyDown}
       onMouseDown={(e) => {
         // Menüye tıklanınca metin seçimi kaybolmasın: içerik zaten snapshot'ta,
         // ama seçim kaybı yeni bir selectionchange tetikleyip menüyü kapatırdı.

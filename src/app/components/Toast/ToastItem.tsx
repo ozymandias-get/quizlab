@@ -189,9 +189,10 @@ const ToastItem = memo(({ toast, onRemove, onOpenExternal }: ToastItemProps) => 
           data-testid="toast-message"
           className={cn(
             'text-ql-12 text-muted leading-relaxed break-words',
-            // Errors are diagnostic: clamping them can hide the part the user
-            // needs. Other toast types keep the compact two-line preview.
-            !isError && 'line-clamp-2'
+            // Warnings and info carry diagnostics and actionable links that
+            // cannot be reached anywhere else, so only the short success
+            // confirmation keeps the compact two-line preview.
+            toast.type === 'success' && 'line-clamp-2'
           )}
         >
           {renderToastMessage(message, handleOpenExternal)}

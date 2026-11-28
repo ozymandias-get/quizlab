@@ -27,6 +27,15 @@ const SUCCESS_TOAST: Toast = {
   createdAt: 2
 }
 
+const WARNING_TOAST: Toast = {
+  id: 'w1',
+  type: 'warning',
+  message: 'warning_message',
+  title: 'toast.warning.title',
+  duration: 60000,
+  createdAt: 3
+}
+
 function setStoreToasts(...toasts: Toast[]) {
   act(() => {
     useToastStore.setState({ toasts })
@@ -339,12 +348,17 @@ describe('ToastContainer', () => {
     })
   })
 
-  it('does not clamp long error messages while clamping non-error messages', async () => {
-    setStoreToasts(ERROR_TOAST, SUCCESS_TOAST)
+  it('keeps diagnostic toasts unclamped and clamps only the success preview', async () => {
+    setStoreToasts(ERROR_TOAST, SUCCESS_TOAST, WARNING_TOAST)
     render(<ToastContainer />)
 
     const errorMsg = await screen.findByText('error_message')
     expect(errorMsg.closest('[data-testid="toast-message"]')).not.toHaveClass('line-clamp-2')
+
+    // A warning can carry a diagnostic path or link; clamping it hides content
+    // the user cannot reach anywhere else.
+    const warningMsg = screen.getByText('warning_message')
+    expect(warningMsg.closest('[data-testid="toast-message"]')).not.toHaveClass('line-clamp-2')
 
     const successMsg = screen.getByText('success_message')
     expect(successMsg.closest('[data-testid="toast-message"]')).toHaveClass('line-clamp-2')
