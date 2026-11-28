@@ -231,24 +231,69 @@ Button, icon button, input, textarea, select, checkbox, switch, slider, tabs,
 tooltip, popover, dropdown, modal, card, avatar, chip, spinner, progress,
 skeleton, accordion/disclosure, separator, toast, form controls.
 
+The same rule applies to the newer v3 surfaces:
+
+- **Colour:** `ColorPicker`, `ColorArea`, `ColorSlider`, `ColorField`,
+  `ColorSwatchPicker`. The persisted value stays a lowercase `#rrggbb`
+  string; conversion happens only at the HeroUI boundary.
+- **Search:** `SearchField` + `SearchField.Group/Input/SearchIcon/ClearButton`.
+  Do not measure the trailing controls or write `padding-right` by hand; the
+  group lays the suffix out.
+- **Grouped fields:** `InputGroup.Prefix/Suffix/Input` (inside `TextField`
+  when field semantics such as description/error are needed).
+- **Toolbars and toggles:** `Toolbar`, `ToggleButton`, `ToggleButtonGroup`,
+  `ButtonGroup`, `Separator`. Use `ToggleButton` only for a real on/off
+  state; one-shot actions stay `Button`.
+- **Scroll edges:** `ScrollShadow` for every long scroll surface. No local
+  scroll listeners, overflow state or gradient overlays.
+- **Notifications:** HeroUI `Toast.Provider`/`ToastQueue`. The store remains
+  the public API; the queue owns timers, stacking, pause-on-hover/focus and
+  enter/exit animation.
+- **Progress and loading:** `ProgressBar` for completion, `Meter` for a
+  capacity measurement, `Spinner` for indeterminate work, `Skeleton` only
+  for a real async placeholder.
+
 HeroUI owns: focus ring, disabled/pressed states, keyboard behaviour, ARIA
-wiring, overlay placement, portalling.
+wiring, overlay placement, portalling, timers and enter/exit transitions.
 
 ### Allowed wrappers
 
 Wrappers exist only where QuizLab needs behaviour HeroUI does not provide:
 
-| Wrapper                            | Why                                                                                            |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `primitives/button.tsx`            | Maps historical variant/size names to HeroUI, pins desktop density                             |
-| `primitives/tooltip.tsx`           | Global dismissal for native-view pointer loss; keeps the compound API                          |
-| `app/components/ui/dialog.tsx`     | Native-view dialog registry + Electron focus rules; unmounts on close (see §8)                 |
-| `app/components/ui/menu.tsx`       | Shared menu surface used by portalled context menus                                            |
-| `app/components/ui/dock.tsx`       | Vertical rail geometry tied to the resizer                                                     |
-| `app/components/ui/magic-card.tsx` | Plain token-driven card surface; HeroUI Card's slot padding would change existing row geometry |
-| `app/components/ui/blur-fade.tsx`  | Mount reveal + stagger. Historical name; there is no blur or Motion                            |
+| Wrapper                                   | Why                                                                                            |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `primitives/button.tsx`                   | Maps historical variant/size names to HeroUI, pins desktop density                             |
+| `primitives/tooltip.tsx`                  | Global dismissal for native-view pointer loss; keeps the compound API                          |
+| `app/components/ui/dialog.tsx`            | Native-view dialog registry + Electron focus rules; unmounts on close (see §8)                 |
+| `app/components/ui/menu.tsx`              | Shared menu surface used by portalled context menus                                            |
+| `app/components/ui/dock.tsx`              | Vertical rail geometry tied to the resizer                                                     |
+| `app/components/ui/magic-card.tsx`        | Plain token-driven card surface; HeroUI Card's slot padding would change existing row geometry |
+| `app/components/ui/blur-fade.tsx`         | Mount reveal + stagger. Historical name; there is no blur or Motion                            |
+| `app/components/Toast/ToastContainer.tsx` | Store ↔ `ToastQueue` bridge. HeroUI owns the queue, timers, stack and animation                |
+| `primitives/ToolbarButton.tsx`            | Density + tooltip. Renders `ToggleButton` only when a real `isActive` contract exists          |
 
 Everything else must call HeroUI directly.
+
+### Kept custom implementations
+
+These are deliberate, not missed migrations:
+
+- **`app/components/ui/dialog.tsx` / `confirm-dialog`.** The native-view
+  registry releases on close; HeroUI Modal's exit transition would keep DOM
+  above a native `WebContentsView` that is already visible again. See
+  §8.
+- **`app/components/ui/menu.tsx` and inline selectors.** They own
+  `data-escape-owned` layer semantics, roving focus and destructive confirm
+  flows used by Electron focus handoff.
+- **PDF and AI browser tab strips.** Drag-and-drop, close/pin/context menus,
+  sleeping/streaming state and native `WebContentsView` ownership are not a
+  Tabs contract. `Tabs` is used for ordinary content/option panels only.
+- **`PdfPageNav`.** Click-to-edit, commit-on-blur, revert notice and
+  ArrowUp/ArrowDown stepping are a stricter contract than `NumberField`;
+  no other numeric input needs NumberField today.
+- **`ModelSelector`.** A dense inline searchable model picker inside the send
+  composer. Its active-descendant keyboard model and trigger geometry are
+  preserved; data sections still use HeroUI `Select`.
 
 ### Interaction contracts
 
