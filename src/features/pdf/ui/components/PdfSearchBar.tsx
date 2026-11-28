@@ -9,7 +9,7 @@ import {
 
 import { SearchField, ToggleButton } from '@heroui/react'
 import { FileText, Search, X } from 'lucide-react'
-import { type KeyboardEvent, memo, useRef } from 'react'
+import { type KeyboardEvent, memo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface PdfSearchBarProps {
@@ -48,7 +48,24 @@ function PdfSearchBar({
 
   const hasQuery = keyword.trim().length > 0
   const hasNoMatches = hasQuery && matchCount === 0
+  // The renderer resets its count when the query empties, but the toolbar must
+  // not depend on that timing: an empty field has no matches by definition, so
+  // a stale parent value (document switch, one-frame lag after clear) can never
+  // paint a number next to an empty query.
+  const displayedMatchCount = hasQuery ? matchCount : 0
   const isComposingRef = useRef(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  // `autoFocus` focuses the field on mount, but it does not select an existing
+  // query. Selecting it here means reopening the bar (or opening the focus-mode
+  // copy with the shared query) lets the user type a replacement immediately.
+  useEffect(() => {
+    if (!isOpen) return
+    const input = searchInputRef.current
+    if (!input) return
+    input.focus()
+    input.select()
+  }, [isOpen])
 
   // SearchField owns Enter and the clear button. Escape still belongs to the
   // viewer (it closes the whole search band), so it is intercepted before the
@@ -125,6 +142,7 @@ function PdfSearchBar({
               <SearchField.Group className="border-field-border bg-field h-8.5 w-full rounded-lg pe-1.5">
                 <SearchField.SearchIcon className="text-muted ms-2.5 size-3.5" />
                 <SearchField.Input
+                  ref={searchInputRef}
                   onKeyDown={handleKeyDown}
                   onCompositionStart={() => {
                     isComposingRef.current = true
@@ -173,7 +191,7 @@ function PdfSearchBar({
                     hasNoMatches ? 'text-danger font-semibold' : 'text-muted'
                   }`}
                 >
-                  {matchCount}
+                  {displayedMatchCount}
                 </span>
 
                 {keyword ? (

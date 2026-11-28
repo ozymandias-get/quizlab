@@ -166,4 +166,42 @@ describe('PdfSearchBar', () => {
     expect(screen.getByTestId('pdf-search-match-count')).toHaveTextContent('0')
     expect(screen.getByRole('searchbox')).not.toHaveAttribute('aria-invalid', 'true')
   })
+
+  // `autoFocus` focuses the field but does not select an existing query. After
+  // reopening the bar the user should be able to type a replacement directly.
+  it('focuses and selects an existing query when the bar opens', () => {
+    renderWithTooltip(
+      <PdfSearchBar
+        isOpen
+        onToggle={vi.fn()}
+        keyword="cardiology"
+        onKeywordChange={vi.fn()}
+        onSearch={vi.fn()}
+        onClear={vi.fn()}
+      />
+    )
+
+    const input = screen.getByDisplayValue('cardiology') as HTMLInputElement
+    expect(input).toHaveFocus()
+    expect(input.selectionStart).toBe(0)
+    expect(input.selectionEnd).toBe('cardiology'.length)
+  })
+
+  // An empty field has no matches by definition. The parent resets its own
+  // count, but a stale value must never paint next to an empty query.
+  it('shows zero matches for an empty query even when the parent reports a stale count', () => {
+    renderWithTooltip(
+      <PdfSearchBar
+        isOpen
+        onToggle={vi.fn()}
+        keyword="   "
+        onKeywordChange={vi.fn()}
+        onSearch={vi.fn()}
+        onClear={vi.fn()}
+        matchCount={7}
+      />
+    )
+
+    expect(screen.getByTestId('pdf-search-match-count')).toHaveTextContent('0')
+  })
 })
