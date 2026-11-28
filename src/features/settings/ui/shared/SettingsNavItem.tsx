@@ -1,7 +1,6 @@
 import { cn } from '@shared/lib/uiUtils'
 import { WithTooltip } from '@shared/ui/components/primitives'
 
-import { motion, useReducedMotion } from 'motion/react'
 import { memo } from 'react'
 
 interface SettingsNavItemProps {
@@ -23,8 +22,6 @@ const SettingsNavItem = memo(function SettingsNavItem({
   onSelect,
   compact = false
 }: SettingsNavItemProps) {
-  const prefersReducedMotion = useReducedMotion()
-
   const item = (
     <button
       type="button"
@@ -39,13 +36,10 @@ const SettingsNavItem = memo(function SettingsNavItem({
       }`}
     >
       {isActive && (
-        <motion.div
-          layoutId="active-sidebar-indicator"
+        <span
+          aria-hidden
           style={{ backgroundColor: 'var(--selection-color-source, var(--focus))' }}
           className="bg-focus pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full"
-          transition={
-            prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 35 }
-          }
         />
       )}
       {/* One icon contract for the whole rail: same 18px box, same 1.75

@@ -8,7 +8,7 @@ import { formatTime } from './chatUtils'
 export const AiAvatar = memo(function AiAvatar() {
   return (
     <div className="relative shrink-0">
-      <Avatar className="border-accent/20 bg-default/10 size-7.5 rounded-lg border select-none [&>span]:rounded-lg">
+      <Avatar className="border-accent/20 bg-default size-7.5 rounded-lg border select-none [&>span]:rounded-lg">
         <AvatarFallback className="text-accent rounded-lg bg-transparent">
           <Bot className="size-4" />
         </AvatarFallback>

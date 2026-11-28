@@ -16,7 +16,6 @@ import {
   ZoomIn as ZoomInIcon,
   ZoomOut as ZoomOutIcon
 } from 'lucide-react'
-import { motion } from 'motion/react'
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
@@ -34,9 +33,9 @@ import PdfSearchBar from './PdfSearchBar'
 import PdfZoomControls, { type CurrentScaleComponent, type ZoomComponent } from './PdfZoomControls'
 
 /* Toggle states for the pan button. */
-const TOGGLE_ACTIVE = 'border-focus/50 bg-default/30 text-foreground'
+const TOGGLE_ACTIVE = 'border-focus/50 bg-default-hover text-foreground'
 const TOGGLE_IDLE =
-  'border border-transparent text-muted hover:border-focus/30 hover:bg-default/20 hover:text-foreground'
+  'border border-transparent text-muted hover:border-focus/30 hover:bg-default-hover hover:text-foreground'
 
 type MenuVertical = 'top' | 'bottom'
 type MenuHorizontal = 'left' | 'right'
@@ -180,7 +179,6 @@ function PdfToolbar({
       const spaceToRight = window.innerWidth - triggerRect.left
       const overflowsRight = menuRect.width > 0 && spaceToRight < menuRect.width + MENU_GAP
       const canFlipLeft = triggerRect.right - menuRect.width - MENU_GAP >= 0
-
       setCompactMenuVertical(nextVertical)
       setCompactMenuHorizontal(overflowsRight && canFlipLeft ? 'right' : 'left')
     }
@@ -327,13 +325,12 @@ function PdfToolbar({
   )
 
   return (
-    <motion.div
+    <div
       ref={toolbarRef}
-      initial={{ y: 10, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
+
       // AI dock artık görüntüleme alanının üzerine binen yüzen bir kart; bu
       // satır onun altında kendi bandı olarak kalır. Yüzey yine de kendi daha
-      // açık tonunu (`bg-surface/60`) korur: iki yüzey bitişik olduğunda bile tek
+      // açık tonunu (`bg-surface`) korur: iki yüzey bitişik olduğunda bile tek
       // kart gibi okunmamalı, aralarında kalan hava ikisini ayırır. Araç çubuğunun
       // içindeki kontrollerin görünümü değişmemiştir.
       className="border-border bg-surface @container relative flex w-full shrink-0 items-center justify-between gap-2 border-b px-2 py-2 select-none sm:gap-3 sm:px-4"
@@ -638,7 +635,7 @@ function PdfToolbar({
           <PdfZoomControls ZoomIn={ZoomIn} ZoomOut={ZoomOut} CurrentScale={CurrentScale} />
         )}
       </div>
-    </motion.div>
+    </div>
   )
 }
 

@@ -2,7 +2,6 @@ import { useAddCustomAi } from '@platform/electron/api/useSettingsAiApi'
 
 import { Input } from '@app/components/ui/input'
 import { Label } from '@app/components/ui/label'
-import { ShimmerButton } from '@app/components/ui/shimmer-button'
 import { useToastActions } from '@app/providers'
 import { Logger } from '@shared/lib/logger'
 import { parseHttpUrl, validateHttpUrl } from '@shared/lib/urlUtils'
@@ -152,33 +151,21 @@ const AddAiModelForm = memo(function AddAiModelForm({
             </div>
           </div>
           <div className="text-ql-12 flex justify-end">
-            {isAdding || !newAiName.trim() || !newAiUrl.trim() ? (
-              <Button
-                type="submit"
-                disabled
-                size="sm"
-                className="bg-surface-tertiary text-muted hover:bg-surface-tertiary gap-1.5 border-0 opacity-100"
-              >
-                {isAdding ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>{t('adding')}</span>
-                  </>
-                ) : (
-                  <span>{t('save_platform')}</span>
-                )}
-              </Button>
-            ) : (
-              <ShimmerButton
-                type="submit"
-                borderRadius="12px"
-                shimmerDuration="4s"
-                background="linear-gradient(180deg, #fafafa, #d4d4d8)"
-                className="text-ql-12 text-background h-8 gap-1.5 px-3.5 font-semibold shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:brightness-105"
-              >
+            <Button
+              type="submit"
+              disabled={isAdding || !newAiName.trim() || !newAiUrl.trim()}
+              size="sm"
+              className="gap-1.5"
+            >
+              {isAdding ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{t('adding')}</span>
+                </>
+              ) : (
                 <span>{t('save_platform')}</span>
-              </ShimmerButton>
-            )}
+              )}
+            </Button>
           </div>
         </form>
       </SettingsSection>

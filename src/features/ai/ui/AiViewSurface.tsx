@@ -3,9 +3,7 @@ import { isViewlessAiTabModel } from '@features/ai/hooks/useAiViewSurfaceState'
 
 import { useAiTabActions, useAiTabsSliceState } from '@app/providers/ai-context'
 import { useIsAnyDialogOpen } from '@shared/hooks'
-import { DURATION } from '@shared/lib/motion'
 
-import { AnimatePresence, motion } from 'motion/react'
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { createRecentAiWorkEntry, recordRecentAiWork } from '../lib/recentWork'
@@ -16,7 +14,9 @@ const AiHomePage = lazy(() => import('./AiHomePage'))
 
 const PANEL_STYLE = {
   border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-2xl)'
+  borderRadius: 'var(--radius-2xl)',
+  backgroundColor: 'var(--surface)',
+  boxShadow: 'var(--app-panel-shadow)'
 } as const
 
 interface AiViewSurfaceProps {
@@ -203,9 +203,10 @@ function AiViewSurface({
   )
 
   return (
-    <div className="panel-3d-wrapper flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div
-        className="glass-tier-1 panel-3d-right relative flex min-h-0 flex-1 flex-col overflow-hidden"
+        data-testid="ai-view-panel"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
         style={panelStyle}
       >
         <AiTabStrip
@@ -217,50 +218,35 @@ function AiViewSurface({
         />
 
         <div className="relative min-h-0 flex-1">
-          <AnimatePresence>
-            {showHome && (
-              <motion.div
-                key="home"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: DURATION.slow }}
-                className="absolute inset-0 z-10"
-              >
-                <Suspense fallback={null}>
-                  <AiHomePage
-                    onOpenModel={openAiWorkspace}
-                    onOpenTab={openHomeTab}
-                    onOpenRecent={openRecentWork}
-                    onOpenPinned={openSavedUrl}
-                  />
-                </Suspense>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {showHome && (
+            <div key="home" className="animate-surface-in absolute inset-0 z-10">
+              <Suspense fallback={null}>
+                <AiHomePage
+                  onOpenModel={openAiWorkspace}
+                  onOpenTab={openHomeTab}
+                  onOpenRecent={openRecentWork}
+                  onOpenPinned={openSavedUrl}
+                />
+              </Suspense>
+            </div>
+          )}
 
           {renderedSessions}
 
-          <AnimatePresence>
-            {switchingTab && (
-              <motion.div
-                key={`switching-${switchingTab.id}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: DURATION.fast }}
-                aria-hidden
-                data-testid="ai-view-switching-veil"
-                // The veil only has to hide the outgoing native frame; a brand
-                // mark here duplicated the incoming site's loader icon and the
-                // two painted on top of each other. No `backdrop-filter` either:
-                // a `WebContentsView` is not part of the DOM's backdrop, so the
-                // blur could only soften the panel's own empty shell while
-                // costing a full-panel filter pass on every tab switch.
-                className="bg-surface pointer-events-none absolute inset-0 z-20"
-              />
-            )}
-          </AnimatePresence>
+          {switchingTab && (
+            <div
+              key={`switching-${switchingTab.id}`}
+              aria-hidden
+              data-testid="ai-view-switching-veil"
+              // The veil only has to hide the outgoing native frame; a brand
+              // mark here duplicated the incoming site's loader icon and the
+              // two painted on top of each other. No `backdrop-filter` either:
+              // a `WebContentsView` is not part of the DOM's backdrop, so the
+              // blur could only soften the panel's own empty shell while
+              // costing a full-panel filter pass on every tab switch.
+              className="bg-surface pointer-events-none absolute inset-0 z-20"
+            />
+          )}
         </div>
       </div>
     </div>

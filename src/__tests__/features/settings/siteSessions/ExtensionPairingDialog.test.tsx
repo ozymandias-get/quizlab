@@ -25,19 +25,6 @@ vi.mock('@shared/lib/electronApi', () => ({
   getElectronApi: () => ({ openExternal: vi.fn() })
 }))
 
-vi.mock('motion/react', () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  motion: {
-    div: ({ children, initial, animate, exit, transition, ...props }: any) => {
-      void initial
-      void animate
-      void exit
-      void transition
-      return <div {...props}>{children}</div>
-    }
-  }
-}))
-
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key })
 }))

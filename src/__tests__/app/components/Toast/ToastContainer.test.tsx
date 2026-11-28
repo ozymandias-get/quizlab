@@ -41,15 +41,6 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
 }))
 
-vi.mock('motion/react', () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  motion: {
-    div: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-      <div {...props}>{children}</div>
-    )
-  }
-}))
-
 vi.mock('@app/components/Toast/ToastItem', () => ({
   default: ({ toast, paused }: { toast: { message: string }; paused?: boolean }) => (
     <div data-testid={`toast-card-${toast.message}`} data-paused={paused ? 'true' : 'false'}>

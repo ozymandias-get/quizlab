@@ -141,7 +141,7 @@ function GoogleDrivePanel({
         )}
 
         {error && (
-          <div className="bg-surface absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 p-6 text-center backdrop-blur-xl">
+          <div className="bg-surface absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 p-6 text-center">
             <AlertTriangle className="h-5 w-5 text-amber-500" aria-hidden />
             <p className="text-ql-12 text-muted max-w-sm break-words">{error}</p>
             {handleRetry && (

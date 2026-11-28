@@ -216,13 +216,13 @@ let quitAfterCleanup = false
 async function initializeApp() {
   initLogger({ userDataPath: app.getPath('userData'), logToDisk: true })
 
-  // The app has one appearance: dark (`color-scheme: dark` in index.css, and the
-  // Windows title-bar symbols are already light). Leaving the source on `system`
-  // made every embedded page follow Windows instead — ChatGPT, Claude and the
-  // PDF surfaces opened light on a light desktop while the app around them
-  // stayed dark. Fixing the source also fixes the native menus and scrollbars to
-  // the same appearance.
-  nativeTheme.themeSource = 'dark'
+  // QuizLab UI 2.0 supports dark, light and system themes in the renderer. The
+  // native source follows the OS so `prefers-color-scheme` (used by the
+  // `system` option) is truthful, and so native menus/scrollbars match the
+  // desktop. The app chrome itself is driven by the renderer's theme class, and
+  // an embedded AI site may follow the OS independently — that is expected: it
+  // is a website, not app chrome.
+  nativeTheme.themeSource = 'system'
 
   registerGeneralHandlers()
 

@@ -26,23 +26,6 @@ vi.mock('@features/settings/ui/modal/settingsTabComponents', () => ({
   }
 }))
 
-vi.mock('motion/react', () => {
-  const createMotionComponent =
-    (Component: keyof HTMLElementTagNameMap) =>
-    ({ children, initial, animate, exit, transition, ...props }: any) => {
-      void initial
-      void animate
-      void exit
-      void transition
-      return <Component {...props}>{children}</Component>
-    }
-
-  return {
-    motion: { div: createMotionComponent('div') },
-    AnimatePresence: ({ children }: any) => <>{children}</>
-  }
-})
-
 const PROMPTS_META = { id: 'prompts' } as any
 const MODELS_META = { id: 'models' } as any
 

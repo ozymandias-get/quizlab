@@ -1,6 +1,5 @@
 import { MenuSurface } from '@app/components/ui/menu'
 import type { Tab } from '@app/providers/ai-context'
-import { DURATION } from '@shared/lib/motion'
 import {
   IconButton,
   ToolbarButton,
@@ -11,7 +10,6 @@ import {
 import { getAiIcon } from '@ui/components/Icons'
 
 import { MoreHorizontal, X } from 'lucide-react'
-import { motion } from 'motion/react'
 import {
   memo,
   type MouseEvent as ReactMouseEvent,
@@ -110,11 +108,7 @@ function AiOverflowMenu({
       />
 
       {isOverflowOpen && (
-        <motion.div
-          initial={{ opacity: 0, y: 4, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 4, scale: 0.98 }}
-          transition={{ duration: DURATION.normal }}
+        <div
           className={`z-dropdown absolute right-0 ${
             menuPlacement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
           }`}
@@ -177,7 +171,7 @@ function AiOverflowMenu({
               )
             })}
           </MenuSurface>
-        </motion.div>
+        </div>
       )}
     </div>
   )

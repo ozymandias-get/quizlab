@@ -1,9 +1,7 @@
 import { ScrollArea } from '@app/components/ui/scroll-area'
-import { DURATION } from '@shared/lib/motion'
 import { SettingsTabIcon } from '@shared/ui/components/primitives'
 import { SettingsIcon } from '@ui/components/Icons'
 
-import { AnimatePresence, motion } from 'motion/react'
 import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -118,49 +116,38 @@ export default memo(function SettingsModalContent({
       className="flex min-w-0 flex-1 flex-col overflow-hidden"
     >
       <ScrollArea className="min-h-0 flex-1 px-4 py-4 sm:px-6 sm:py-5 md:px-7 md:py-5 lg:px-8">
-        <AnimatePresence mode="wait">
-          {visitedTabsList.length === 0 || !activeTabMeta ? (
-            <motion.div
-              key="empty"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: DURATION.normal }}
-              className="flex h-full min-h-[300px] items-center justify-center"
-            >
-              <div className="border-border bg-surface relative flex w-full max-w-sm flex-col items-center gap-3.5 rounded-2xl border px-6 py-7 text-center">
-                <div className="motion-slow bg-default pointer-events-none absolute top-2 h-20 w-32 rounded-full blur-2xl" />
-                <SettingsTabIcon>
-                  <SettingsIcon className="h-5 w-5" />
-                </SettingsTabIcon>
-                <p className="text-ql-13 text-foreground font-semibold">
-                  {t('select_setting_from_list')}
-                </p>
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              // A single stable key: keying by tab would remount the whole
-              // container and throw away the state we just kept mounted.
-              key="tabs"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: DURATION.normal }}
-              className="mx-auto w-full max-w-3xl 2xl:max-w-4xl"
-            >
-              {visitedTabsList.map((tabId) => (
-                <TabPanel
-                  key={tabId}
-                  tabId={tabId}
-                  isActive={activeTab === tabId}
-                  onClose={onClose}
-                  setActiveTab={setActiveTab}
-                />
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {visitedTabsList.length === 0 || !activeTabMeta ? (
+          <div
+            key="empty"
+            className="animate-surface-in flex h-full min-h-[300px] items-center justify-center"
+          >
+            <div className="border-border bg-surface relative flex w-full max-w-sm flex-col items-center gap-3.5 rounded-2xl border px-6 py-7 text-center">
+              <SettingsTabIcon>
+                <SettingsIcon className="h-5 w-5" />
+              </SettingsTabIcon>
+              <p className="text-ql-13 text-foreground font-semibold">
+                {t('select_setting_from_list')}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div
+            // A single stable key: keying by tab would remount the whole
+            // container and throw away the state we just kept mounted.
+            key="tabs"
+            className="mx-auto w-full max-w-3xl 2xl:max-w-4xl"
+          >
+            {visitedTabsList.map((tabId) => (
+              <TabPanel
+                key={tabId}
+                tabId={tabId}
+                isActive={activeTab === tabId}
+                onClose={onClose}
+                setActiveTab={setActiveTab}
+              />
+            ))}
+          </div>
+        )}
       </ScrollArea>
     </main>
   )

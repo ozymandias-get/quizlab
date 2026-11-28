@@ -10,9 +10,9 @@ import {
   TooltipTrigger
 } from '@shared/ui/components/primitives'
 
-import { Popover, PopoverButton, PopoverPanel, Transition } from '@headlessui/react'
+import { Popover } from '@heroui/react'
 import { ZoomIn as ZoomInIcon, ZoomOut as ZoomOutIcon } from 'lucide-react'
-import { type ComponentType, Fragment, memo, type ReactElement } from 'react'
+import { type ComponentType, memo, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface RenderChildProps {
@@ -80,24 +80,16 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
             const label = t('zoom_level', { value: pct }) || `${pct}%`
             const presets = [50, 100, 150]
             return (
-              <Popover className="relative">
-                <PopoverButton
-                  className="text-ql-12 text-foreground @max-[430px]:text-ql-10 focus-visible:ring-focus/70 border-border bg-surface hover:border-border hover:bg-default inline-flex h-7 min-w-[42px] items-center justify-center gap-1 rounded-full border px-2 py-0.5 text-center font-medium tabular-nums transition-colors outline-none select-none focus-visible:ring-2"
+              <Popover>
+                <Popover.Trigger
+                  className="text-ql-12 text-foreground @max-[430px]:text-ql-10 focus-visible:ring-focus/70 border-border bg-surface hover:border-border-secondary hover:bg-default inline-flex h-7 min-w-[42px] cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-0.5 text-center font-medium tabular-nums transition-colors outline-none select-none focus-visible:ring-2"
                   aria-label={t('zoom_presets')}
                   title={label}
                 >
                   {pct}%
-                </PopoverButton>
-                <Transition
-                  as={Fragment}
-                  enter="transition ease-out motion-normal"
-                  enterFrom="opacity-0 translate-y-1 scale-98"
-                  enterTo="opacity-100 translate-y-0 scale-100"
-                  leave="transition ease-in motion-fast"
-                  leaveFrom="opacity-100 translate-y-0 scale-100"
-                  leaveTo="opacity-0 translate-y-1 scale-98"
-                >
-                  <PopoverPanel className="text-overlay-foreground shadow-ambient-lg z-dropdown border-border bg-surface absolute top-full right-0 mt-2 w-44 rounded-xl border p-1 backdrop-blur-xl">
+                </Popover.Trigger>
+                <Popover.Content placement="bottom end" offset={8} className="w-44">
+                  <Popover.Dialog className="p-1">
                     {presets.map((preset) => (
                       <button
                         key={preset}
@@ -106,13 +98,13 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
                         disabled={!props.zoomTo}
                         className={cn(
                           'text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus/70 hover:bg-default flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
-                          pct === preset && 'text-accent bg-default/10 font-semibold'
+                          pct === preset && 'text-accent bg-default font-semibold'
                         )}
                       >
                         <span>{preset}%</span>
                       </button>
                     ))}
-                    <div aria-hidden className="bg-default mx-1.5 my-1 h-px" />
+                    <div aria-hidden className="bg-border mx-1.5 my-1 h-px" />
                     <button
                       type="button"
                       onClick={() => props.fitWidth?.()}
@@ -129,8 +121,8 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
                     >
                       {t('fit_page')}
                     </button>
-                  </PopoverPanel>
-                </Transition>
+                  </Popover.Dialog>
+                </Popover.Content>
               </Popover>
             )
           }}

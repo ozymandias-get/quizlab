@@ -122,7 +122,7 @@ const ResizableHandle = memo(function ResizableHandle({
       {/* Single track + a wider hover wash. */}
       <div
         className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 transition-colors ${
-          isDragActive ? 'bg-default/60' : 'bg-default'
+          isDragActive ? 'bg-default-hover' : 'bg-default'
         }`}
       />
       <div className="group-hover:bg-focus/10 absolute inset-y-0 left-1/2 w-3 -translate-x-1/2 rounded-sm transition-colors" />
@@ -136,7 +136,7 @@ const ResizableHandle = memo(function ResizableHandle({
       {isDragActive && (
         <div
           aria-hidden
-          className="bg-default/25 pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2"
+          className="bg-default-hover pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2"
         />
       )}
     </div>

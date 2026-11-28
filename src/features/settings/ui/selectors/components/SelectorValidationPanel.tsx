@@ -67,7 +67,7 @@ const SelectorValidationPanel = memo(function SelectorValidationPanel({
         validation.status === 'success'
           ? 'border-emerald-500/30 bg-emerald-500/10'
           : validation.status === 'loading'
-            ? 'border-accent/30 bg-default/10'
+            ? 'border-accent/30 bg-default'
             : 'border-danger/30 bg-danger/10'
       } `}
     >

@@ -3,9 +3,7 @@ import type { PdfTab } from '@features/pdf/hooks/types'
 import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
 import { fitMenuElementToViewport } from '@shared/lib/menuPosition'
-import { DURATION } from '@shared/lib/motion'
 
-import { motion } from 'motion/react'
 import {
   memo,
   type RefObject,
@@ -57,13 +55,10 @@ function TabContextMenu({
   if (!contextMenu || !tab) return null
 
   return createPortal(
-    <motion.div
+    <div
       ref={setMenuRef}
       id="tab-context-menu"
-      initial={{ opacity: 0, y: 4, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 4, scale: 0.98 }}
-      transition={{ duration: DURATION.normal }}
+
       className="z-dropdown fixed"
       style={{
         left: position?.left ?? contextMenu.x,
@@ -80,7 +75,7 @@ function TabContextMenu({
           {tr('tab_close', 'Close')}
         </MenuItem>
       </MenuSurface>
-    </motion.div>,
+    </div>,
     document.body
   )
 }

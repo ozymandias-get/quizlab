@@ -1,7 +1,6 @@
 import { useClipboard } from '@shared/hooks/useClipboard'
 
 import { Check } from 'lucide-react'
-import { motion } from 'motion/react'
 import { memo } from 'react'
 
 interface AppInfoSectionProps {
@@ -14,11 +13,7 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
 
   return (
     <header className="border-border bg-surface flex flex-col items-center rounded-2xl border p-5">
-      <motion.div
-        initial={{ scale: 0.95, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className="mb-4"
-      >
+      <div className="mb-4">
         <img
           // `BASE_URL` is `'/'` under the dev server and `'./'` in the packaged
           // build; an absolute `/icon.png` would resolve to the drive root once
@@ -28,7 +23,7 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
           aria-hidden
           className="border-border size-16 rounded-xl border"
         />
-      </motion.div>
+      </div>
 
       <div className="flex flex-col items-center gap-2 text-center">
         <h3 className="text-ql-18 text-foreground tracking-ql-tight font-semibold">

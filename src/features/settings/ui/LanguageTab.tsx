@@ -1,5 +1,4 @@
 import { useLanguage } from '@app/providers'
-import { cn } from '@shared/lib/uiUtils'
 import {
   SettingsSection,
   SettingsTabIcon,
@@ -7,8 +6,7 @@ import {
 } from '@shared/ui/components/primitives'
 import { LanguageIcon } from '@ui/components/Icons'
 
-import { Label, Radio, RadioGroup } from '@headlessui/react'
-import { motion } from 'motion/react'
+import { Radio, RadioGroup } from '@heroui/react'
 import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -30,49 +28,37 @@ const LanguageTab = memo(() => {
       <SettingsTabIntro icon={LANGUAGE_ICON} description={t('language_description')} />
 
       <SettingsSection icon={<LanguageIcon className="h-4 w-4" />} title={t('language')}>
-        <RadioGroup value={language} onChange={setLanguage} className="flex flex-col gap-2">
-          {languageList.map((lang, index) => (
+        <RadioGroup
+          value={language}
+          onChange={setLanguage}
+          aria-label={t('language')}
+          className="flex flex-col gap-2"
+        >
+          {languageList.map((lang) => (
             <Radio
               key={lang.code}
               value={lang.code}
-              as={motion.div}
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.04 }}
-              className={({ checked }) =>
-                cn(
-                  'focus-visible:ring-focus/70 group motion-normal relative flex w-full cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
-                  checked
-                    ? 'border-border bg-default'
-                    : 'border-border hover:bg-default bg-transparent'
-                )
-              }
+              className="group motion-normal border-border hover:bg-default data-[selected]:bg-default flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left transition-colors"
             >
-              {({ checked }) => (
-                <>
-                  <div
-                    aria-hidden
-                    className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
-                  >
-                    <span className="text-ql-14 leading-none">{lang.flag}</span>
-                  </div>
+              <Radio.Content className="flex w-full items-center gap-3">
+                <Radio.Control>
+                  <Radio.Indicator />
+                </Radio.Control>
 
-                  <div className="min-w-0 flex-1">
-                    <Label className="text-foreground text-ql-13 block truncate font-semibold">
-                      {lang.nativeName}
-                    </Label>
-                    <span className="text-muted text-ql-12 mt-0.5 block truncate">{lang.name}</span>
-                  </div>
+                <div
+                  aria-hidden
+                  className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
+                >
+                  <span className="text-ql-14 leading-none">{lang.flag}</span>
+                </div>
 
-                  <div
-                    aria-hidden
-                    className={cn(
-                      'size-4 shrink-0 rounded-full border-2 transition-colors',
-                      checked ? 'border-accent bg-default' : 'border-border bg-transparent'
-                    )}
-                  />
-                </>
-              )}
+                <div className="min-w-0 flex-1">
+                  <span className="text-foreground text-ql-13 block truncate font-semibold">
+                    {lang.nativeName}
+                  </span>
+                  <span className="text-muted text-ql-12 mt-0.5 block truncate">{lang.name}</span>
+                </div>
+              </Radio.Content>
             </Radio>
           ))}
         </RadioGroup>

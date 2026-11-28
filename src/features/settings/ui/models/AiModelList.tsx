@@ -6,7 +6,6 @@ import { useToastActions } from '@shared/stores/toastStore'
 import { EmptyState } from '@shared/ui/components/primitives'
 
 import { Globe, Search } from 'lucide-react'
-import { AnimatePresence } from 'motion/react'
 import { memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
 
 import AiModelRow from './AiModelRow'
@@ -194,38 +193,36 @@ const AiModelList = memo(function AiModelList({
           {t('ai_catalog_no_results')}
         </p>
       )}
-      <AnimatePresence mode="popLayout">
-        {filteredModelsList.map((key, index) => {
-          const isEnabled = enabledSet.has(key)
-          const isLastModel = isEnabled && enabledModels.length <= minEnabledModels
-          return (
-            <AiModelRow
-              key={key}
-              modelKey={key}
-              site={aiSites[key]}
-              isEnabled={isEnabled}
-              isLastModel={isLastModel}
-              isFavorite={favoriteSet.has(key)}
-              isDefault={defaultAiModel === key}
-              canFavorite={!!toggleFavoriteModel}
-              canClear={!!handleClearModelData}
-              canSetDefault={!!setDefaultAiModel && defaultAiModel !== undefined}
-              isDeleting={isDeleting}
-              isClearingModelData={!!isClearingModelData}
-              isCurrentlyDeleting={localDeletingId === aiSites[key].id}
-              isCurrentlyClearing={localClearingId === aiSites[key].id}
-              searchQuery={searchQuery}
-              animationDelay={Math.min(index, 6) * 0.03}
-              t={t}
-              onToggle={handleToggle}
-              onToggleFavorite={handleToggleFavorite}
-              onSetDefault={handleSetDefault}
-              onDelete={handleDelete}
-              onClear={handleClear}
-            />
-          )
-        })}
-      </AnimatePresence>
+      {filteredModelsList.map((key, index) => {
+        const isEnabled = enabledSet.has(key)
+        const isLastModel = isEnabled && enabledModels.length <= minEnabledModels
+        return (
+          <AiModelRow
+            key={key}
+            modelKey={key}
+            site={aiSites[key]}
+            isEnabled={isEnabled}
+            isLastModel={isLastModel}
+            isFavorite={favoriteSet.has(key)}
+            isDefault={defaultAiModel === key}
+            canFavorite={!!toggleFavoriteModel}
+            canClear={!!handleClearModelData}
+            canSetDefault={!!setDefaultAiModel && defaultAiModel !== undefined}
+            isDeleting={isDeleting}
+            isClearingModelData={!!isClearingModelData}
+            isCurrentlyDeleting={localDeletingId === aiSites[key].id}
+            isCurrentlyClearing={localClearingId === aiSites[key].id}
+            searchQuery={searchQuery}
+            animationDelay={Math.min(index, 6) * 0.03}
+            t={t}
+            onToggle={handleToggle}
+            onToggleFavorite={handleToggleFavorite}
+            onSetDefault={handleSetDefault}
+            onDelete={handleDelete}
+            onClear={handleClear}
+          />
+        )
+      })}
     </div>
   )
 })

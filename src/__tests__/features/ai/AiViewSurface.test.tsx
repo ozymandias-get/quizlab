@@ -182,10 +182,8 @@ describe('AiViewSurface', () => {
   })
 
   it('applies pointer-events-none when resizing', () => {
-    const { container } = render(
-      <AiViewSurface isResizing isSurfaceActive surfaceState={createSurfaceState()} />
-    )
-    const innerDiv = container.querySelector('.panel-3d-right') as HTMLElement
+    render(<AiViewSurface isResizing isSurfaceActive surfaceState={createSurfaceState()} />)
+    const innerDiv = screen.getByTestId('ai-view-panel')
     expect(innerDiv).toHaveStyle({ pointerEvents: 'none' })
   })
 })

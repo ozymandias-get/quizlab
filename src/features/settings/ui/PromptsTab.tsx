@@ -12,7 +12,6 @@ import {
 } from '@shared/ui/components/primitives'
 
 import { ChevronDown, Library, Plus, WandSparkles, Zap } from 'lucide-react'
-import { Reorder } from 'motion/react'
 import { type FormEvent, memo, type MouseEvent, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -154,7 +153,7 @@ const PromptsTab = memo(() => {
                 {allPrompts.length}
               </span>
               {selectedPromptId && (
-                <span className="bg-default/10 text-accent border-accent/20 text-ql-10 shrink-0 rounded-full border px-2 py-0.5">
+                <span className="bg-default text-accent border-accent/20 text-ql-10 shrink-0 rounded-full border px-2 py-0.5">
                   {t('prompts_selected_badge')}
                 </span>
               )}
@@ -217,34 +216,33 @@ const PromptsTab = memo(() => {
                     <span aria-hidden className="bg-border h-px flex-1" />
                   </div>
                   {group.items === customPrompts ? (
-                    <Reorder.Group
-                      as="div"
-                      axis="y"
-                      values={customPrompts.map((prompt) => prompt.id)}
-                      onReorder={(ids) => reorderPrompts(ids.map(String))}
-                      className="space-y-1.5"
-                      role="group"
-                      aria-label={group.title}
-                    >
-                      {customPrompts.map((prompt) => (
-                        <Reorder.Item
-                          as="div"
+                    <div className="space-y-1.5" role="group" aria-label={group.title}>
+                      {customPrompts.map((prompt, index) => (
+                        <PromptItem
                           key={prompt.id}
-                          value={prompt.id}
-                          className="cursor-grab active:cursor-grabbing"
-                        >
-                          <PromptItem
-                            prompt={prompt}
-                            isSelected={selectedPromptId === prompt.id}
-                            onSelect={selectPrompt}
-                            onDelete={handleDeletePrompt}
-                            onPin={pinPrompt}
-                            draggable
-                            t={t}
-                          />
-                        </Reorder.Item>
+                          prompt={prompt}
+                          isSelected={selectedPromptId === prompt.id}
+                          onSelect={selectPrompt}
+                          onDelete={handleDeletePrompt}
+                          onPin={pinPrompt}
+                          onMoveUp={() => {
+                            const ids = customPrompts.map((item) => item.id)
+                            if (index <= 0) return
+                            ;[ids[index - 1], ids[index]] = [ids[index], ids[index - 1]]
+                            reorderPrompts(ids)
+                          }}
+                          onMoveDown={() => {
+                            const ids = customPrompts.map((item) => item.id)
+                            if (index >= ids.length - 1) return
+                            ;[ids[index], ids[index + 1]] = [ids[index + 1], ids[index]]
+                            reorderPrompts(ids)
+                          }}
+                          canMoveUp={index > 0}
+                          canMoveDown={index < customPrompts.length - 1}
+                          t={t}
+                        />
                       ))}
-                    </Reorder.Group>
+                    </div>
                   ) : (
                     <div className="space-y-1.5" role="group" aria-label={group.title}>
                       {group.items.map((prompt) => (

@@ -36,7 +36,7 @@ const AppearancePreviewCard = memo(function AppearancePreviewCard({
             borderColor: `color-mix(in oklch, ${selectionColor} 35%, transparent)`
           }}
         >
-          <div className="shadow-ambient-md h-20 w-14 rounded-sm bg-white" />
+          <div className="h-20 w-14 rounded-sm bg-white shadow-[var(--surface-shadow)]" />
           <span
             aria-hidden
             className="absolute top-2 left-2 h-1 w-8 rounded-full"
@@ -63,7 +63,7 @@ const AppearancePreviewCard = memo(function AppearancePreviewCard({
           style={{ opacity: bottomBarOpacity, transform: `scale(${bottomBarScale})` }}
         >
           {[0, 1, 2, 3].map((index) => (
-            <span key={index} className="bg-default/50 size-1.5 rounded-full" aria-hidden />
+            <span key={index} className="bg-default-hover size-1.5 rounded-full" aria-hidden />
           ))}
         </div>
       </div>

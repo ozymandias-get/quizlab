@@ -9,6 +9,7 @@ import { useAppearance } from '@app/providers'
 import { useAiModelActions, useAiModelsCatalog } from '@app/providers/ai-context'
 import { APP_CONSTANTS } from '@shared/constants/appConstants'
 import {
+  IconButton,
   SettingsSection,
   SettingsTabIcon,
   SettingsTabIntro
@@ -16,8 +17,7 @@ import {
 import { GridIcon, SliderIcon } from '@ui/components/Icons'
 import Slider from '@ui/components/Slider'
 
-import { Field, Label } from '@headlessui/react'
-import { Reorder } from 'motion/react'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { memo, type ReactNode, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
@@ -129,9 +129,15 @@ const BottomBarSettingsTab = memo(() => {
     set(modelId, !isAiDockVisible(modelId, visible, sites[modelId], favorites))
   }, [])
 
-  const handleReorder = useCallback(
-    (newOrder: string[]) => setEnabledModels(newOrder),
-    [setEnabledModels]
+  const moveModel = useCallback(
+    (index: number, direction: -1 | 1) => {
+      const target = index + direction
+      if (target < 0 || target >= enabledModels.length) return
+      const next = [...enabledModels]
+      ;[next[index], next[target]] = [next[target], next[index]]
+      setEnabledModels(next)
+    },
+    [enabledModels, setEnabledModels]
   )
 
   const visibleToolCount = useMemo(
@@ -164,10 +170,11 @@ const BottomBarSettingsTab = memo(() => {
             const isFirst = index === 0
             const isLast = index === visibleToolsFiltered.length - 1
             return (
-              <Field
+              <div
                 key={tool.id}
+                role="group"
+                aria-label={t(tool.nameKey, { defaultValue: tool.id })}
                 className={`group ${ROW_BASE} ${isVisible ? ROW_ACTIVE : ROW_IDLE}`}
-                onClick={() => handleToggleTool(tool.id)}
               >
                 <div className="flex min-w-0 items-center gap-3 self-stretch">
                   {/* Schematic dock rail: one dot per physical slot, joined by
@@ -180,23 +187,23 @@ const BottomBarSettingsTab = memo(() => {
                     {!isLast && <span className="bg-border/70 absolute bottom-0 h-1/2 w-px" />}
                     <span
                       className={`ring-surface relative z-10 size-2 rounded-full ring-2 transition-colors ${
-                        isVisible ? 'bg-emerald-500' : 'bg-default/30'
+                        isVisible ? 'bg-emerald-500' : 'bg-default-hover'
                       }`}
                     />
                   </span>
-                  <Label className="text-foreground text-ql-12 min-w-0 cursor-pointer truncate font-medium">
+                  <span className="text-foreground text-ql-12 min-w-0 truncate font-medium">
                     {t(tool.nameKey, { defaultValue: tool.id })}
-                  </Label>
+                  </span>
                 </div>
-                <span role="presentation" onClick={(event) => event.stopPropagation()}>
+                <div>
                   <SettingsToggleSwitch
                     checked={isVisible}
                     onChange={() => handleToggleTool(tool.id)}
                     size="sm"
                     aria-label={t(tool.nameKey, { defaultValue: tool.id })}
                   />
-                </span>
-              </Field>
+                </div>
+              </div>
             )
           })}
         </div>
@@ -242,42 +249,19 @@ const BottomBarSettingsTab = memo(() => {
         title={t('model_visibility')}
         detail={t('model_visibility_desc')}
       >
-        <Reorder.Group
-          axis="y"
-          values={enabledModels}
-          onReorder={handleReorder}
-          className="flex flex-col gap-1.5"
-        >
-          {enabledModels.map((modelId) => {
+        <div className="flex flex-col gap-1.5" role="list">
+          {enabledModels.map((modelId, index) => {
             const site = aiSites[modelId]
             if (!site) return null
             const isVisible = isAiDockVisible(modelId, visibleModels, site, favoriteModels)
             const displayName = site.displayName || site.name || modelId
 
             return (
-              <Reorder.Item
+              <div
                 key={modelId}
-                value={modelId}
-                className="group cursor-grab active:cursor-grabbing"
-                aria-roledescription="sortable"
-                aria-label={t('model_sort_label', {
-                  name: displayName
-                })}
-                onKeyDown={(e) => {
-                  const items = enabledModels
-                  const idx = items.indexOf(modelId)
-                  if (e.key === 'ArrowUp' && idx > 0) {
-                    e.preventDefault()
-                    const newOrder = [...items]
-                    ;[newOrder[idx - 1], newOrder[idx]] = [newOrder[idx], newOrder[idx - 1]]
-                    handleReorder(newOrder)
-                  } else if (e.key === 'ArrowDown' && idx < items.length - 1) {
-                    e.preventDefault()
-                    const newOrder = [...items]
-                    ;[newOrder[idx], newOrder[idx + 1]] = [newOrder[idx + 1], newOrder[idx]]
-                    handleReorder(newOrder)
-                  }
-                }}
+                role="listitem"
+                className="group flex items-center gap-1"
+                aria-label={t('model_sort_label', { name: displayName })}
               >
                 <BottomBarModelRow
                   modelId={modelId}
@@ -286,10 +270,34 @@ const BottomBarSettingsTab = memo(() => {
                   isVisible={isVisible}
                   onToggle={handleToggleModel}
                 />
-              </Reorder.Item>
+                <div className="flex shrink-0 flex-col">
+                  <IconButton
+                    type="button"
+                    size="compact"
+                    variant="ghost"
+                    aria-label={t('move_up', { defaultValue: 'Move up' })}
+                    disabled={index === 0}
+                    onClick={() => moveModel(index, -1)}
+                    className="size-5"
+                  >
+                    <ArrowUp className="size-3" />
+                  </IconButton>
+                  <IconButton
+                    type="button"
+                    size="compact"
+                    variant="ghost"
+                    aria-label={t('move_down', { defaultValue: 'Move down' })}
+                    disabled={index === enabledModels.length - 1}
+                    onClick={() => moveModel(index, 1)}
+                    className="size-5"
+                  >
+                    <ArrowDown className="size-3" />
+                  </IconButton>
+                </div>
+              </div>
             )
           })}
-        </Reorder.Group>
+        </div>
 
         <SectionCaption>
           {visibleModelCount > bottomBarMaxIcons

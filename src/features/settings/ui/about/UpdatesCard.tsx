@@ -2,7 +2,6 @@ import type { UpdateInfo } from '@app/providers'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
 import { DownloadIcon, LoaderIcon, RefreshIcon } from '@ui/components/Icons'
 
-import { AnimatePresence, motion } from 'motion/react'
 import { memo, type ReactNode } from 'react'
 
 type UpdateStatus = 'idle' | 'checking' | 'available' | 'latest' | 'error'
@@ -111,18 +110,9 @@ function renderUpdateStatusContent(
 
 const UpdateStatusMessage = memo(({ status, updateInfo, t }: UpdateStatusMessageProps) => {
   return (
-    <AnimatePresence mode="popLayout">
-      <motion.div
-        key={status}
-        layout
-        initial={{ opacity: 0, y: 3 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -3 }}
-        className="flex items-center gap-3"
-      >
-        {renderUpdateStatusContent(status, updateInfo, t)}
-      </motion.div>
-    </AnimatePresence>
+    <div key={status} className="flex items-center gap-3">
+      {renderUpdateStatusContent(status, updateInfo, t)}
+    </div>
   )
 })
 
@@ -148,17 +138,11 @@ const UpdatesCard = memo(
         icon={<RefreshIcon className="h-4 w-4" />}
         title={t('updates')}
         action={
-          <AnimatePresence mode="wait">
-            {showDownloadButton && (
-              <motion.span
-                initial={{ opacity: 0, x: 6 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="text-ql-10 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-semibold text-emerald-400"
-              >
-                {t('update_available')}
-              </motion.span>
-            )}
-          </AnimatePresence>
+          showDownloadButton ? (
+            <span className="text-ql-10 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-semibold text-emerald-400">
+              {t('update_available')}
+            </span>
+          ) : null
         }
       >
         <div className="border-border bg-default rounded-xl border p-4">

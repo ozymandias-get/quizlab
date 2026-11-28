@@ -59,17 +59,6 @@ vi.mock('@ui/components/Slider', () => {
   return { Slider: MockSlider, default: MockSlider }
 })
 
-vi.mock('motion/react', () => ({
-  motion: {
-    div: ({ children, className, ...props }: any) => (
-      <div className={className} {...props}>
-        {children}
-      </div>
-    )
-  },
-  AnimatePresence: ({ children }: any) => <>{children}</>
-}))
-
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
 }))

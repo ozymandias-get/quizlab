@@ -1,6 +1,6 @@
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
-import { Check, GripVertical, Pin, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, GripVertical, Pin, Trash2 } from 'lucide-react'
 import { memo, type MouseEvent } from 'react'
 
 interface PromptItemProps {
@@ -12,6 +12,11 @@ interface PromptItemProps {
   onPin?: (id: string) => void
   /** Shows the drag grip used by the reorderable list. */
   draggable?: boolean
+  /** Explicit ordering controls (keyboard + mouse), replacing drag reordering. */
+  onMoveUp?: () => void
+  onMoveDown?: () => void
+  canMoveUp?: boolean
+  canMoveDown?: boolean
   t: (key: string) => string
 }
 
@@ -22,6 +27,10 @@ export const PromptItem = memo(function PromptItem({
   onDelete,
   onPin,
   draggable = false,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp = false,
+  canMoveDown = false,
   t
 }: PromptItemProps) {
   return (
@@ -34,7 +43,9 @@ export const PromptItem = memo(function PromptItem({
         type="button"
         aria-pressed={isSelected}
         onClick={() => onSelect(prompt.id)}
-        className="focus-visible:ring-focus/70 flex w-full min-w-0 cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 pr-16 text-left focus-visible:ring-2 focus-visible:outline-none"
+        className={`focus-visible:ring-focus/70 flex w-full min-w-0 cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:outline-none ${
+          onMoveUp || onMoveDown ? 'pr-28' : 'pr-16'
+        }`}
       >
         {draggable && (
           <GripVertical
@@ -68,6 +79,43 @@ export const PromptItem = memo(function PromptItem({
       </button>
 
       <div className="absolute top-2 right-2 flex items-center gap-1">
+        {(onMoveUp || onMoveDown) && (
+          <>
+            <WithTooltip label={t('move_up')}>
+              <IconButton
+                type="button"
+                size="compact"
+                variant="ghost"
+                disabled={!canMoveUp}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onMoveUp?.()
+                }}
+                className="text-muted hover:text-foreground -mt-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
+                aria-label={t('move_up')}
+              >
+                <ArrowUp className="h-3.5 w-3.5" />
+              </IconButton>
+            </WithTooltip>
+            <WithTooltip label={t('move_down')}>
+              <IconButton
+                type="button"
+                size="compact"
+                variant="ghost"
+                disabled={!canMoveDown}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onMoveDown?.()
+                }}
+                className="text-muted hover:text-foreground -mt-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
+                aria-label={t('move_down')}
+              >
+                <ArrowDown className="h-3.5 w-3.5" />
+              </IconButton>
+            </WithTooltip>
+          </>
+        )}
+
         {!prompt.isDefault && onPin && (
           <WithTooltip label={t('pin_to_top')}>
             <IconButton

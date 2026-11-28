@@ -188,7 +188,7 @@ const MessageBubble = memo(function MessageBubble({
           isError
             ? 'border-danger/40 bg-danger/10 text-danger'
             : isSpeaking
-              ? 'border-accent/40 text-foreground shadow-primary/10 bg-surface shadow-md'
+              ? 'border-accent/40 text-foreground shadow-primary/10 bg-surface shadow-[var(--surface-shadow)]'
               : isUser
                 ? 'border-border bg-surface text-foreground ml-auto w-fit max-w-[85%] rounded-br-md'
                 : 'text-foreground border-border bg-surface w-full rounded-bl-md'
@@ -240,7 +240,7 @@ const MessageBubble = memo(function MessageBubble({
                 variant="ghost"
                 onClick={closePreview}
                 aria-label={t('api_chat_close_image')}
-                className="border-border absolute top-4 right-4 z-20 size-9 rounded-full border bg-black/40 text-white/90 backdrop-blur-md hover:bg-black/60 hover:text-white"
+                className="border-border absolute top-4 right-4 z-20 size-9 rounded-full border bg-black/40 text-white/90 hover:bg-black/60 hover:text-white"
               >
                 <X />
               </IconButton>
@@ -263,7 +263,7 @@ const MessageBubble = memo(function MessageBubble({
                       ? undefined
                       : { width: `${previewZoom * 100}%`, maxWidth: 'none' }
                   }
-                  className={`m-auto cursor-default rounded-lg object-contain shadow-2xl ${previewZoom === 1 ? 'max-h-full max-w-full' : 'h-auto'}`}
+                  className={`m-auto cursor-default rounded-lg object-contain shadow-[var(--overlay-shadow)] ${previewZoom === 1 ? 'max-h-full max-w-full' : 'h-auto'}`}
                 />
               </div>
 
@@ -271,7 +271,7 @@ const MessageBubble = memo(function MessageBubble({
               <div
                 role="toolbar"
                 aria-label={t('api_chat_open_image')}
-                className="border-border absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-full border bg-black/55 px-2 py-1.5 text-white/90 shadow-2xl backdrop-blur-xl"
+                className="border-border absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-full border bg-black/55 px-2 py-1.5 text-white/90 shadow-[var(--overlay-shadow)]"
               >
                 <IconButton
                   type="button"

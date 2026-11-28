@@ -59,18 +59,6 @@ vi.mock('@app/components/ui/confirm-dialog', () => ({
   ConfirmDialog: () => null
 }))
 
-vi.mock('motion/react', () => ({
-  motion: {
-    div: ({ children, initial, animate, exit, transition, ...props }: any) => {
-      void initial
-      void animate
-      void exit
-      void transition
-      return <div {...props}>{children}</div>
-    }
-  }
-}))
-
 vi.mock('@features/ai/ui/chat/HistorySessionItem', () => ({
   default: ({
     session,

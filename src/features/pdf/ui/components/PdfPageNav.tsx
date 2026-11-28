@@ -257,7 +257,7 @@ function PdfPageNav({
             <span
               id={pageErrorId}
               role="alert"
-              className="border-danger/30 text-danger text-ql-11 shadow-ambient-sm z-dropdown bg-surface absolute bottom-full left-1/2 mb-2 w-max max-w-64 -translate-x-1/2 rounded-md border px-2 py-1 text-center"
+              className="border-danger/30 text-danger text-ql-11 z-dropdown bg-surface absolute bottom-full left-1/2 mb-2 w-max max-w-64 -translate-x-1/2 rounded-md border px-2 py-1 text-center shadow-[var(--surface-shadow)]"
             >
               {t('page_input_range', { max: String(totalPages) })}
             </span>
@@ -281,7 +281,7 @@ function PdfPageNav({
             <span
               id={revertNoticeId}
               role="alert"
-              className="border-danger/30 text-danger text-ql-11 shadow-ambient-sm z-dropdown bg-surface absolute bottom-full left-1/2 mb-2 w-max max-w-64 -translate-x-1/2 rounded-md border px-2 py-1 text-center"
+              className="border-danger/30 text-danger text-ql-11 z-dropdown bg-surface absolute bottom-full left-1/2 mb-2 w-max max-w-64 -translate-x-1/2 rounded-md border px-2 py-1 text-center shadow-[var(--surface-shadow)]"
             >
               {t('page_input_reverted', {
                 page: String(currentPage),

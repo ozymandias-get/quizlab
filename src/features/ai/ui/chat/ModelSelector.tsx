@@ -241,7 +241,7 @@ const ModelSelector = memo(function ModelSelector({
                   title={model}
                   className={`text-ql-12 flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-mono font-medium transition-colors ${
                     isSelected
-                      ? 'bg-default/10 text-accent font-semibold'
+                      ? 'bg-default text-accent font-semibold'
                       : isActive
                         ? 'text-foreground bg-default'
                         : 'text-muted hover:text-foreground hover:bg-default'

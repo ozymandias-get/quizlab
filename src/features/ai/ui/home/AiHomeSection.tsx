@@ -1,8 +1,5 @@
-import { DURATION } from '@shared/lib/motion'
-
 import { ChevronDown } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { memo, type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react'
+import { memo, type ReactNode, useId, useState } from 'react'
 
 interface AiHomeSectionProps {
   children: ReactNode
@@ -13,6 +10,13 @@ interface AiHomeSectionProps {
   title: string
 }
 
+/**
+ * Collapsible home section.
+ *
+ * Body reveal is CSS-only (`grid-template-rows` transition); the closed body is
+ * unmounted, which matches the previous `AnimatePresence` contract while
+ * removing the exit animation entirely.
+ */
 const AiHomeSection = memo(function AiHomeSection({
   children,
   count = 0,
@@ -23,31 +27,11 @@ const AiHomeSection = memo(function AiHomeSection({
 }: AiHomeSectionProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen)
   const contentId = useId()
-  const prefersReducedMotion = useReducedMotion()
-  const sectionRef = useRef<HTMLElement>(null)
   const handleToggle = () => setIsOpen((current) => !current)
-
-  // The body is kept mounted for the exit animation. Make it inert as soon as
-  // the section starts closing so Tab/clicks cannot enter content that is
-  // already collapsing and about to unmount.
-  useLayoutEffect(() => {
-    const body = sectionRef.current?.querySelector<HTMLElement>('[data-accordion-body]')
-    if (!body) return
-    if (isOpen) {
-      body.removeAttribute('inert')
-      body.removeAttribute('aria-hidden')
-    } else {
-      body.setAttribute('inert', '')
-      body.setAttribute('aria-hidden', 'true')
-    }
-  }, [isOpen])
 
   return (
     <section
-      ref={sectionRef}
-      className={`overflow-hidden rounded-2xl border transition-colors ${
-        isOpen ? 'border-border bg-surface' : 'border-border bg-surface'
-      }`}
+      className={`border-border bg-surface overflow-hidden rounded-2xl border transition-colors`}
     >
       <button
         type="button"
@@ -85,25 +69,13 @@ const AiHomeSection = memo(function AiHomeSection({
         </div>
       </button>
 
-      <AnimatePresence initial={false}>
-        {isOpen && (
-          <motion.div
-            key="content"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{
-              duration: prefersReducedMotion ? 0 : DURATION.slow,
-              ease: [0.4, 0, 0.2, 1]
-            }}
-            className="overflow-hidden"
-          >
-            <div id={contentId} data-accordion-body="" className="@container px-4 pt-2 pb-4">
-              {children}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {isOpen && (
+        <div className="animate-collapse-in overflow-hidden">
+          <div id={contentId} data-accordion-body="" className="@container px-4 pt-2 pb-4">
+            {children}
+          </div>
+        </div>
+      )}
     </section>
   )
 })

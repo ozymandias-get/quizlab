@@ -10,29 +10,6 @@ vi.mock('react-i18next', () => {
   }
 })
 
-vi.mock('motion/react', () => ({
-  motion: {
-    div: ({
-      children,
-      layout,
-      layoutId,
-      initial,
-      animate,
-      exit,
-      transition,
-      variants,
-      whileHover,
-      whileTap,
-      ...props
-    }: any) => (
-      <div {...props} data-testid="motion-div">
-        {children}
-      </div>
-    )
-  },
-  AnimatePresence: ({ children }: any) => <>{children}</>
-}))
-
 describe('ToastItem', () => {
   const mockOnRemove = vi.fn()
   const mockToast = {
@@ -53,7 +30,7 @@ describe('ToastItem', () => {
     vi.useRealTimers()
   })
 
-  const root = () => screen.getAllByTestId('motion-div')[0]
+  const root = () => screen.getAllByTestId('toast-item')[0]
 
   it('should call onRemove when close button is clicked', () => {
     render(<ToastItem toast={mockToast} onRemove={mockOnRemove} />)
@@ -145,7 +122,7 @@ describe('ToastItem', () => {
   it('should pause timer on mouse enter', () => {
     render(<ToastItem toast={mockToast} onRemove={mockOnRemove} />)
 
-    const container = screen.getAllByTestId('motion-div')[0]
+    const container = screen.getAllByTestId('toast-item')[0]
 
     act(() => {
       vi.advanceTimersByTime(500)
@@ -352,7 +329,7 @@ describe('ToastItem', () => {
   })
 
   describe('message rendering', () => {
-    const messageOf = () => screen.getAllByTestId('motion-div')[0].querySelector('p')!
+    const messageOf = () => screen.getByTestId('toast-item').querySelector('p')!
 
     it('keeps the sentence punctuation that follows a URL', () => {
       render(

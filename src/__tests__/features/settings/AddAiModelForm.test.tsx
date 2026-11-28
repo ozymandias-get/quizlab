@@ -12,16 +12,6 @@ vi.mock('@app/providers', () => ({
   useToastActions: () => ({ showError: vi.fn() })
 }))
 
-vi.mock('motion/react', () => ({
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useReducedMotion: () => false,
-  motion: {
-    div: ({ children, ...props }: Record<string, unknown>) => (
-      <div {...props}>{children as React.ReactNode}</div>
-    )
-  }
-}))
-
 function DirtyProbe() {
   return <span data-testid="dirty">{String(useHasDirtySettings())}</span>
 }

@@ -76,7 +76,7 @@ function FlowStep({
       className={cn(
         'flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-1.5',
         active
-          ? 'border-accent/30 bg-default/10 text-accent'
+          ? 'border-accent/30 bg-default text-accent'
           : 'text-foreground border-border bg-default'
       )}
     >

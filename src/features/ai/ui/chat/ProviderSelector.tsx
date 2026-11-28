@@ -75,7 +75,7 @@ const ProviderSelector = memo(function ProviderSelector({
                 onClick={() => handleSelect(p.id)}
                 className={`text-ql-12 focus-visible:text-foreground focus-visible:bg-default flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-medium transition-colors focus-visible:outline-none ${
                   isSelected
-                    ? 'bg-default/10 text-accent font-semibold'
+                    ? 'bg-default text-accent font-semibold'
                     : 'text-muted hover:text-foreground hover:bg-default'
                 }`}
               >

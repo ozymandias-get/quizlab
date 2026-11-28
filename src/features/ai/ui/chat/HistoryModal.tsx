@@ -7,12 +7,10 @@ import {
   PanelHeaderTitle
 } from '@app/components/ui/panel-header'
 import { useConfirmDialog, useDebouncedValue, useDialogBehavior } from '@shared/hooks'
-import { DURATION } from '@shared/lib/motion'
 import { useToastActions } from '@shared/stores/toastStore'
 import { Button, IconButton } from '@shared/ui/components/primitives'
 
 import { Clock, Trash2, X } from 'lucide-react'
-import { motion } from 'motion/react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -426,18 +424,17 @@ const HistoryModal = memo(function HistoryModal({ isOpen, onClose, tabId }: Hist
   // not match what was visually covered.
   return createPortal(
     <>
-      <DialogBackdrop onClick={onClose} className="bg-surface backdrop-blur-md">
-        <motion.div
+      <DialogBackdrop
+        onClick={(event) => {
+          if (event.target === event.currentTarget) onClose()
+        }}
+      >
+        <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="history-modal-title"
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.96 }}
-          transition={{ duration: DURATION.normal }}
-          className="shadow-ambient-xl border-border bg-surface text-foreground relative flex h-[540px] max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border backdrop-blur-xl"
-          onClick={(e) => e.stopPropagation()}
+          className="animate-surface-in border-border bg-surface text-foreground relative flex h-[540px] max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-[var(--overlay-shadow)]"
         >
           <PanelHeader className="border-border bg-surface px-4 py-3">
             <div className="flex items-center gap-3">
@@ -537,7 +534,7 @@ const HistoryModal = memo(function HistoryModal({ isOpen, onClose, tabId }: Hist
             onCancelEdit={handleCancelEdit}
             onConfirmEdit={handleConfirmEdit}
           />
-        </motion.div>
+        </div>
       </DialogBackdrop>
       <ConfirmDialog {...confirmProps} />
     </>,

@@ -3,9 +3,9 @@
  *
  * `SelectorsTab.test.tsx` and `SelectorsTab.repairHealth.test.tsx` render the
  * same component through the same dependency graph and therefore need the same
- * icon, motion, provider and platform stubs. They used to each declare their
- * own copy, which meant a new icon export added to the barrel broke (or worse,
- * silently half-worked in) one suite but not the other.
+ * icon, provider and platform stubs. They used to each declare their own copy,
+ * which meant a new icon export added to the barrel broke (or worse, silently
+ * half-worked in) one suite but not the other.
  *
  * Usage: the `vi.mock` factories are hoisted above the imports, so the stubs
  * are pulled in lazily.
@@ -28,22 +28,6 @@ export const selectorsTabIconStubs = {
   SelectorIcon: stub('SelectorIcon'),
   TrashIcon: stub('TrashIcon'),
   getAiIcon: vi.fn((_icon: string) => null)
-}
-
-export const selectorsTabMotionStubs = {
-  motion: {
-    div: ({
-      children,
-      layout: _layout,
-      initial: _initial,
-      animate: _animate,
-      exit: _exit,
-      transition: _transition,
-      ...props
-    }: any) => <div {...props}>{children}</div>
-  },
-  AnimatePresence: ({ children }: any) => <>{children}</>,
-  useReducedMotion: () => false
 }
 
 export interface SelectorsTabStubOptions {

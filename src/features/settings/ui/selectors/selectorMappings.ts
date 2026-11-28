@@ -15,8 +15,8 @@ export function getHealthTone(health: SelectorHealthState): HealthTone {
       }
     case 'migrated':
       return {
-        badge: 'border-accent/30 bg-default/10 text-accent',
-        icon: 'border-accent/30 bg-default/10 text-accent',
+        badge: 'border-accent/30 bg-default text-accent',
+        icon: 'border-accent/30 bg-default text-accent',
         border: 'border-accent/30 bg-surface hover:bg-default'
       }
     case 'repaired':

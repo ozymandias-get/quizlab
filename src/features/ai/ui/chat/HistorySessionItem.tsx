@@ -111,7 +111,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
     <div
       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
         isActive
-          ? 'border-accent/30 bg-default/10 text-accent'
+          ? 'border-accent/30 bg-default text-accent'
           : 'text-muted group-hover:text-foreground border-border bg-default'
       }`}
     >
@@ -217,7 +217,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
                 {session.title}
               </span>
               {isActive && (
-                <span className="text-ql-10 border-accent/20 bg-default/10 py-0.2 text-accent flex shrink-0 items-center gap-1 rounded-full border px-2 font-semibold select-none">
+                <span className="text-ql-10 border-accent/20 bg-default py-0.2 text-accent flex shrink-0 items-center gap-1 rounded-full border px-2 font-semibold select-none">
                   <span className="bg-default h-1 w-1 shrink-0 rounded-full" />
                   {t('api_chat_active_badge')}
                 </span>

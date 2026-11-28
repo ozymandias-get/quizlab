@@ -276,7 +276,7 @@ function ApiProviderCard({
                   onClick={() => onUpdate(provider.id, { defaultModel: m })}
                   className={`focus-visible:text-foreground focus-visible:bg-default w-full rounded-md px-2.5 py-1 text-left transition-colors focus-visible:outline-none ${
                     isDefaultModel(m)
-                      ? 'bg-default/10 text-accent'
+                      ? 'bg-default text-accent'
                       : 'text-muted hover:text-foreground hover:bg-default'
                   }`}
                 >

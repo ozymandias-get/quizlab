@@ -134,7 +134,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
               isDropTarget
                 ? 'border-accent/40 bg-default'
                 : isActive
-                  ? 'border-focus/50 bg-default/30'
+                  ? 'border-focus/50 bg-default-hover'
                   : 'hover:bg-default border-transparent bg-transparent'
             }`}
           >

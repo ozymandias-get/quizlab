@@ -40,7 +40,7 @@ export const CopyButton = memo(function CopyButton({ content }: { content: strin
         }`}
         aria-label={isCopied ? t('api_chat_copied') : t('api_chat_copy')}
       >
-        {isCopied ? <Check className="animate-in fade-in zoom-in motion-slow" /> : <Copy />}
+        {isCopied ? <Check className="animate-surface-in motion-slow" /> : <Copy />}
       </IconButton>
     </WithTooltip>
   )
@@ -130,12 +130,12 @@ export const TtsButton = memo(function TtsButton({
         variant="ghost"
         onClick={handleSpeak}
         aria-pressed={isSpeaking}
-        className={`text-ql-10 ${isSpeaking ? 'bg-default/10 text-accent' : 'text-muted'}`}
+        className={`text-ql-10 ${isSpeaking ? 'bg-default text-accent' : 'text-muted'}`}
         aria-label={isSpeaking ? t('api_chat_tts_stop_tooltip') : t('api_chat_tts_speak_tooltip')}
       >
         {isSpeaking ? (
           <span className="relative flex size-3.5 items-center justify-center" aria-hidden>
-            <span className="bg-default/25 absolute inset-0 animate-ping rounded-full" />
+            <span className="bg-default-hover absolute inset-0 animate-ping rounded-full" />
             <Square className="relative size-3.5" />
           </span>
         ) : (
@@ -158,7 +158,7 @@ export const FeedbackButtons = memo(function FeedbackButtons() {
           size="compact"
           variant="ghost"
           onClick={() => setRated(rated === 'up' ? null : 'up')}
-          className={`${rated === 'up' ? 'bg-default/10 text-accent' : 'text-muted'}`}
+          className={`${rated === 'up' ? 'bg-default text-accent' : 'text-muted'}`}
           aria-label={t('feedback_like')}
         >
           <ThumbsUp />

@@ -110,7 +110,7 @@ const PinAiProjectDialog = function PinAiProjectDialog({
       size="sm"
       ariaLabelledBy={titleId}
       ariaDescribedBy={descriptionId}
-      panelClassName="border-border bg-surface px-6 py-5 shadow-2xl backdrop-blur-xl"
+      panelClassName="border-border bg-surface px-6 py-5 shadow-[var(--overlay-shadow)]"
     >
       <DialogTitle id={titleId}>{t('ai_home.pin_dialog_title')}</DialogTitle>
       <DialogDescription id={descriptionId}>

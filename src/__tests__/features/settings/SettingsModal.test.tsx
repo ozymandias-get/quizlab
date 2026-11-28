@@ -57,32 +57,6 @@ vi.mock('@features/settings/ui/modal/useSettingsModalState', () => ({
   })
 }))
 
-vi.mock('motion/react', () => {
-  const createMotionComponent =
-    (Component: keyof HTMLElementTagNameMap) =>
-    ({ children, initial, animate, exit, transition, layoutId, ...props }: any) => {
-      void initial
-      void animate
-      void exit
-      void transition
-      void layoutId
-
-      const Tag = Component as any
-      return <Tag {...props}>{children}</Tag>
-    }
-
-  return {
-    motion: {
-      div: createMotionComponent('div'),
-      h3: createMotionComponent('h3'),
-      p: createMotionComponent('p'),
-      span: createMotionComponent('span')
-    },
-    AnimatePresence: ({ children }: any) => <>{children}</>,
-    useReducedMotion: () => false
-  }
-})
-
 vi.mock('@features/settings/ui/modal/SettingsModalSidebar', () => ({
   default: ({ setActiveTab, sidebarSections }: any) => (
     <aside>

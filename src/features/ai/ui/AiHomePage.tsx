@@ -1,5 +1,3 @@
-import { DotPattern } from '@app/components/ui/dot-pattern'
-
 import { Globe, History, Pin, Sparkles, Star } from 'lucide-react'
 import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -65,13 +63,6 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
       className="custom-scrollbar absolute inset-0 overflow-y-auto overscroll-contain"
     >
       <div className="relative min-h-full px-4 py-5 sm:px-5 sm:py-6">
-        <DotPattern
-          aria-hidden
-          width={24}
-          height={24}
-          cr={1}
-          className="text-muted pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,white,transparent_75%)] opacity-10"
-        />
         <div className="@container relative z-10 flex flex-col gap-4">
           <AiHomeHero
             activeTabId={activeTabId}

@@ -88,7 +88,7 @@ const PdfThumbnail = memo(function PdfThumbnail({
       className={cn(
         'group focus-visible:ring-focus/70 motion-normal flex w-full shrink-0 flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none',
         isActive
-          ? 'border-accent/50 bg-default/10'
+          ? 'border-accent/50 bg-default'
           : 'hover:border-border hover:bg-default border-transparent'
       )}
     >
@@ -138,7 +138,7 @@ const PdfThumbnailRail = memo(function PdfThumbnailRail({ controller, t }: PdfTh
     <aside
       aria-label={t('pdf_thumbnails')}
       data-testid="pdf-thumbnail-rail"
-      className="shadow-ambient-md border-border bg-surface absolute inset-y-0 left-0 z-20 flex w-[9.75rem] flex-col overflow-hidden border-r"
+      className="border-border bg-surface absolute inset-y-0 left-0 z-20 flex w-[9.75rem] flex-col overflow-hidden border-r shadow-[var(--surface-shadow)]"
     >
       <div
         ref={listRef}

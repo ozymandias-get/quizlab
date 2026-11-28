@@ -1,13 +1,7 @@
 import { Input } from '@app/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@app/components/ui/select'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
+import { ListBox, Select } from '@heroui/react'
 import type { TFunction } from 'i18next'
 import { ArrowUpDown, History, Search, Trash2 } from 'lucide-react'
 import { memo, useCallback } from 'react'
@@ -115,21 +109,33 @@ function PdfRecentControls({
             </div>
           </div>
 
-          <Select value={sortMode} onValueChange={handleSortChange}>
-            <SelectTrigger
-              size="sm"
-              className="text-foreground shrink-0 gap-1.5 pr-2 [&_svg]:h-3.5 [&_svg]:w-3.5"
-              aria-label={t('sort_recent_list')}
-            >
+          <Select
+            selectedKey={sortMode}
+            onSelectionChange={(key) => handleSortChange(String(key))}
+            aria-label={t('sort_recent_list')}
+          >
+            <Select.Trigger className="text-foreground h-7 shrink-0 gap-1.5 px-2.5 pr-2 [&_svg]:size-3.5">
               <ArrowUpDown className="text-muted pointer-events-none shrink-0" />
-              <span className="text-ql-12">
-                <SelectValue />
-              </span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="recent">{t('sort_recent')}</SelectItem>
-              <SelectItem value="name">{t('sort_name')}</SelectItem>
-            </SelectContent>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover
+              data-escape-owned=""
+              placement="bottom start"
+              offset={4}
+              className="min-w-[9rem]"
+            >
+              <ListBox>
+                <ListBox.Item id="recent" textValue={t('sort_recent')}>
+                  {t('sort_recent')}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+                <ListBox.Item id="name" textValue={t('sort_name')}>
+                  {t('sort_name')}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              </ListBox>
+            </Select.Popover>
           </Select>
         </div>
       )}

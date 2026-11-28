@@ -1,4 +1,3 @@
-import { AnimatedShinyText } from '@app/components/ui/animated-shiny-text'
 import { Badge } from '@app/components/ui/badge'
 import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
@@ -54,15 +53,12 @@ const ChatWelcome = memo(function ChatWelcome({
               className="border-border bg-default max-w-full min-w-0 gap-2 px-3 py-1 shadow-none"
             >
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-              <AnimatedShinyText
-                shimmerWidth={120}
-                className="text-ql-11 text-foreground/90 mx-0 max-w-none truncate font-semibold"
-              >
+              <span className="text-ql-11 text-foreground/90 mx-0 max-w-none truncate font-semibold">
                 {activeProviderName}
                 {activeModelName && (
                   <span className="font-normal opacity-70"> · {activeModelName}</span>
                 )}
-              </AnimatedShinyText>
+              </span>
             </Badge>
           </div>
         )}

@@ -62,7 +62,7 @@ function resolveHealthState(row: LocatorRow, configHealth: SelectorHealthState):
 
 const STATE_STYLES: Record<string, string> = {
   ready: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
-  migrated: 'border-accent/30 bg-default/10 text-accent',
+  migrated: 'border-accent/30 bg-default text-accent',
   repaired: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
   needs_repick: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
   missing: 'border-border bg-default text-muted'

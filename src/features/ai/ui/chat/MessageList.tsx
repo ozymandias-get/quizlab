@@ -201,7 +201,7 @@ const MessageList = memo(function MessageList({
           onClick={scrollToTop}
           aria-label={t('api_chat_scroll_to_top')}
           title={t('api_chat_scroll_to_top')}
-          className="text-ql-11 shadow-ambient-md border-border bg-surface text-foreground hover:bg-default hover:text-foreground absolute right-4 bottom-16 z-10 gap-1 rounded-full border backdrop-blur-xl"
+          className="text-ql-11 border-border bg-surface text-foreground hover:bg-default hover:text-foreground absolute right-4 bottom-16 z-10 gap-1 rounded-full border shadow-[var(--surface-shadow)]"
         >
           <ChevronUp className="h-3.5 w-3.5" />
           <span className="max-sm:sr-only">{t('api_chat_scroll_to_top')}</span>

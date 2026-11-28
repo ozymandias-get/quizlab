@@ -20,9 +20,9 @@ const ChatHeader = memo(function ChatHeader({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="border-border bg-surface relative z-10 flex shrink-0 items-center justify-between border-b px-4 py-2.5 backdrop-blur-xl sm:px-6 sm:py-3">
+    <div className="border-border bg-surface relative z-10 flex shrink-0 items-center justify-between border-b px-4 py-2.5 sm:px-6 sm:py-3">
       <div className="flex items-center gap-3">
-        <div className="bg-default/10 text-accent flex h-8 w-8 items-center justify-center rounded-lg">
+        <div className="bg-default text-accent flex h-8 w-8 items-center justify-center rounded-lg">
           <AiIcon modelKey="api-chat" className="h-4 w-4" />
         </div>
         <div>
@@ -64,7 +64,7 @@ const ChatHeader = memo(function ChatHeader({
             variant="secondary"
             size="sm"
             onClick={onNewChat}
-            className="border-accent/20 bg-default/10 text-accent hover:bg-default/15 hover:text-accent gap-1.5 font-semibold shadow-none"
+            className="border-accent/20 bg-default text-accent hover:bg-default-hover hover:text-accent gap-1.5 font-semibold shadow-none"
             aria-label={t('api_chat_new_chat_tooltip')}
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />

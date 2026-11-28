@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { type ComponentProps, forwardRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import LanguageTab from '@features/settings/ui/LanguageTab'
 
@@ -21,18 +20,6 @@ vi.mock('@app/providers', () => ({
 
 vi.mock('@ui/components/Icons', () => ({
   LanguageIcon: () => <div data-testid="icon-language" />
-}))
-
-vi.mock('motion/react', () => ({
-  motion: {
-    div: forwardRef<HTMLDivElement, ComponentProps<'div'>>(
-      ({ children, className, ...props }, ref) => (
-        <div ref={ref} className={className} {...props}>
-          {children}
-        </div>
-      )
-    )
-  }
 }))
 
 vi.mock('react-i18next', () => ({

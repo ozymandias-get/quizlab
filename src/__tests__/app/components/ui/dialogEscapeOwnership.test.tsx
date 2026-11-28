@@ -1,14 +1,8 @@
 import { Dialog } from '@app/components/ui/dialog'
 import { MenuItem, MenuSurface } from '@app/components/ui/menu'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@app/components/ui/select'
 import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
 
+import { ListBox, Select } from '@heroui/react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -17,31 +11,39 @@ function DialogWithSelect({ onClose }: { onClose: () => void }) {
   return (
     <Dialog isOpen onClose={onClose} size="sm" ariaLabelledBy="dialog-with-select-title">
       <h2 id="dialog-with-select-title">Dialog</h2>
-      <Select defaultValue="a">
-        <SelectTrigger aria-label="Pick a value">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="a">Alpha</SelectItem>
-          <SelectItem value="b">Beta</SelectItem>
-        </SelectContent>
+      <Select defaultSelectedKey="a" aria-label="Pick a value">
+        <Select.Trigger aria-label="Pick a value">
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover data-escape-owned="">
+          <ListBox>
+            <ListBox.Item id="a" textValue="Alpha">
+              Alpha
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+            <ListBox.Item id="b" textValue="Beta">
+              Beta
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          </ListBox>
+        </Select.Popover>
       </Select>
     </Dialog>
   )
 }
 
-describe('dialog Escape ownership with a real Radix Select', () => {
+describe('dialog Escape ownership with a real HeroUI Select', () => {
   it('closes only the select first, then the dialog', async () => {
     const onClose = vi.fn()
     render(<DialogWithSelect onClose={onClose} />)
 
-    const trigger = screen.getByRole('combobox', { name: 'Pick a value' })
-    trigger.focus()
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    const trigger = screen.getByRole('button')
+    fireEvent.click(trigger)
 
     const listbox = await screen.findByRole('listbox')
-    // Radix moves focus into the portalled content; wait for the real focused
-    // layer before pressing Escape, as a user would.
+    // React Aria moves focus into the portalled content; wait for the real
+    // focused layer before pressing Escape, as a user would.
     await waitFor(() => expect(listbox.contains(document.activeElement)).toBe(true))
 
     fireEvent.keyDown(document.activeElement ?? listbox, { key: 'Escape' })
