@@ -53,6 +53,41 @@ Colors are HeroUI semantic variables declared once in `_theme.css`:
 | `--focus`                              | Focus ring; follows the user's selection colour |
 | `--success` / `--warning` / `--danger` | Status                                          |
 
+### Obsidian Dark palette
+
+The dark theme is deliberately deeper than HeroUI's default dark theme. It is a
+near-black canvas with neutral graphite surfaces, not a washed grey stack:
+
+| Token                 | Hex       | OKLCH                  | Note                                   |
+| --------------------- | --------- | ---------------------- | -------------------------------------- |
+| `--background`        | `#060608` | `0.1234 0.0055 285.56` | Window canvas                          |
+| `--surface`           | `#0C0C0E` | `0.1553 0.0042 285.9`  | Panels, cards, rail                    |
+| `--surface-secondary` | `#141416` | `0.1921 0.004 286.02`  | Nested panel                           |
+| `--surface-tertiary`  | `#1C1C20` | `0.2282 0.0077 285.78` | Raised row / active tab                |
+| `--overlay`           | `#18181C` | `0.2108 0.0078 285.71` | Menus, popovers, modals, toasts        |
+| `--foreground`        | `#F4F4F5` | `0.9674 0.0013 286.38` | Primary text                           |
+| `--muted`             | `#A1A1AA` | `0.7118 0.0129 286.07` | Secondary text                         |
+| `--border`            | `#2A2A30` | `0.2875 0.0109 285.7`  | Hairline (reference #242428 too faint) |
+| `--separator`         | `#1C1C20` | `0.2282 0.0077 285.78` | Quiet divider                          |
+| `--field-background`  | `#111114` | `0.179 0.0061 285.77`  | Inputs                                 |
+| `--field-border`      | `#303038` | `0.3124 0.0142 285.55` | Input hairline                         |
+| `--default`           | `#232328` | `0.2582 0.0093 285.73` | Neutral control fill                   |
+| `--default-hover`     | `#2C2C33` | `0.296 0.0126 285.61`  | Hover / pressed                        |
+| `--segment`           | `#2E2E35` | `0.304 0.0125 285.63`  | Active segment/tab fill                |
+
+Why three values differ from the initial reference:
+
+- `--default` and `--default-hover` must sit **above** `--overlay`. HeroUI paints
+  menu and listbox hover with `bg-default`; making it equal to the overlay made
+  every hover invisible.
+- `--border` (#242428) and `--field-border` (#28282E) measured 1.26:1 and 1.29:1
+  against their own fill. The one-step lift keeps hairlines thin but visible on
+  OLED/low-brightness displays.
+
+Measured contrast (WCAG): foreground on background 18.4:1, foreground on surface
+17.8:1, muted on background 7.9:1, muted on surface 7.6:1, muted on overlay
+6.9:1, accent foreground on accent 6.6:1. All body/secondary text passes 4.5:1.
+
 Rules:
 
 - Use utilities: `bg-surface`, `text-muted`, `border-border`, `bg-default`,
