@@ -1,9 +1,14 @@
 import { cn } from '@shared/lib/uiUtils'
 
-import { Popover } from '@heroui/react'
-import { Check } from 'lucide-react'
-import { type CSSProperties, memo, useMemo, useState } from 'react'
-import { HexColorPicker } from 'react-colorful'
+import {
+  ColorArea,
+  ColorField,
+  ColorPicker as HeroColorPicker,
+  ColorSlider,
+  ColorSwatch,
+  ColorSwatchPicker
+} from '@heroui/react'
+import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 /**
@@ -19,13 +24,25 @@ interface ColorPickerProps {
   label?: string
 }
 
-/** Accessible color popover (HeroUI Popover + react-colorful). */
+/**
+ * HeroUI's ColorPicker is a string-first boundary here: the persisted value is
+ * a `#rrggbb` string, while React Aria's color state is an object. The adapter
+ * converts only at the edge and keeps every write in the same lowercase hex
+ * format the existing settings and PDF text layer already store.
+ */
+function toHex(value: string | { toString: (format: 'hex') => string }): string {
+  const next = typeof value === 'string' ? value : value.toString('hex')
+  return next.toLowerCase()
+}
+
+/** Accessible color popover (HeroUI ColorPicker + ColorArea + ColorSlider). */
 const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
   const { t } = useTranslation()
-  const [isOpen, setIsOpen] = useState(false)
 
-  const swatchStyle = useMemo<CSSProperties>(() => ({ backgroundColor: color }), [color])
-  const normalizedColor = color.toLowerCase()
+  const handleColorChange = useCallback(
+    (next: string | { toString: (format: 'hex') => string }) => onChange(toHex(next)),
+    [onChange]
+  )
 
   return (
     <div className="border-border bg-surface flex flex-col gap-3 rounded-xl border p-4">
@@ -38,77 +55,75 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
         </div>
       )}
 
-      {/* Round swatch dots: the selected one carries a check. Hover growth is a
-          CSS transform so it can be interrupted without a spring timeline. */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        {PRESET_COLORS.map((preset) => {
-          const isSelected = preset.toLowerCase() === normalizedColor
-          return (
-            <button
-              key={preset}
-              type="button"
-              aria-label={`${t('select_color')} ${preset}`}
-              aria-pressed={isSelected}
-              onClick={() => onChange(preset)}
-              style={{ backgroundColor: preset }}
-              className={cn(
-                'focus-visible:ring-focus/70 focus-visible:ring-offset-background motion-normal relative flex size-7 shrink-0 items-center justify-center rounded-full transition-[transform,box-shadow] outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-offset-2',
-                isSelected
-                  ? 'ring-focus ring-offset-background ring-2 ring-offset-2'
-                  : 'ring-border/60 ring-1'
-              )}
-            >
-              {isSelected && (
-                <Check
-                  aria-hidden
-                  strokeWidth={3}
-                  className="size-3.5 text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.55)]"
-                />
-              )}
-            </button>
-          )
-        })}
-      </div>
+      {/* HeroUI owns swatch selection, the selected check mark and the
+          keyboard model; the palette stays exactly the same. */}
+      <ColorSwatchPicker
+        aria-label={label ?? t('select_color')}
+        value={color}
+        onChange={handleColorChange}
+        size="xs"
+        className="flex flex-wrap items-center gap-2"
+      >
+        {PRESET_COLORS.map((preset) => (
+          <ColorSwatchPicker.Item
+            key={preset}
+            color={preset}
+            aria-label={`${t('select_color')} ${preset}`}
+          >
+            <ColorSwatchPicker.Swatch className="size-7 rounded-full" />
+            <ColorSwatchPicker.Indicator />
+          </ColorSwatchPicker.Item>
+        ))}
+      </ColorSwatchPicker>
 
-      <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
-        {/* The settings dialog owns Escape at the window level. Marking the open
-            picker as an Escape-owning layer lets the first Escape dismiss only
-            the picker; the next one closes the dialog. */}
-        <Popover.Trigger
-          data-escape-owned={isOpen ? '' : undefined}
+      <HeroColorPicker value={color} onChange={handleColorChange}>
+        <HeroColorPicker.Trigger
           className={cn(
             'focus-visible:ring-focus/70 flex w-full cursor-pointer items-center gap-3 rounded-lg border p-1.5 transition-colors outline-none focus-visible:ring-2',
             'border-border bg-default hover:bg-default-hover'
           )}
         >
-          <span
-            aria-hidden
-            className="border-border size-8 shrink-0 rounded-lg border"
-            style={swatchStyle}
-          />
+          <ColorSwatch size="lg" className="border-border size-8 shrink-0 rounded-lg border" />
           <span className="text-ql-12 text-foreground truncate font-mono font-medium">{color}</span>
-        </Popover.Trigger>
+        </HeroColorPicker.Trigger>
 
-        <Popover.Content
+        {/* The settings dialog owns Escape at the window level. Marking the open
+            picker as an Escape-owning layer lets the first Escape dismiss only
+            the picker; the next one closes the dialog. */}
+        <HeroColorPicker.Popover
+          data-escape-owned=""
           placement="top"
           offset={8}
-          data-escape-owned={isOpen ? '' : undefined}
-          className="z-overlay"
+          className="z-overlay w-64"
         >
-          <Popover.Dialog className="p-0">
-            <div className="custom-color-picker">
-              <HexColorPicker color={color} onChange={onChange} />
-            </div>
+          <ColorArea
+            aria-label={t('select_color')}
+            className="max-w-full"
+            colorSpace="hsb"
+            xChannel="saturation"
+            yChannel="brightness"
+          >
+            <ColorArea.Thumb />
+          </ColorArea>
 
-            <div className="border-border mt-3 flex items-center justify-between gap-3 border-t pt-2.5">
-              <span className="text-ql-10 text-muted tracking-ql-label shrink-0 font-semibold uppercase">
-                {t('value')}
-              </span>
-              <span className="text-ql-12 text-foreground truncate font-mono">{color}</span>
-            </div>
-          </Popover.Dialog>
-        </Popover.Content>
-      </Popover>
+          <ColorSlider
+            aria-label={t('select_color')}
+            channel="hue"
+            colorSpace="hsb"
+            className="gap-1 px-1"
+          >
+            <ColorSlider.Track>
+              <ColorSlider.Thumb />
+            </ColorSlider.Track>
+          </ColorSlider>
+
+          <ColorField aria-label={t('value')} className="px-1">
+            <ColorField.Group variant="secondary" className="h-8 rounded-lg">
+              <ColorField.Input className="text-ql-12 font-mono" />
+            </ColorField.Group>
+          </ColorField>
+        </HeroColorPicker.Popover>
+      </HeroColorPicker>
     </div>
   )
 })

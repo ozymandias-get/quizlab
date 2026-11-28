@@ -7,45 +7,43 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
 }))
 
-vi.mock('react-colorful', () => ({
-  HexColorPicker: ({ color, onChange }: { color: string; onChange: (value: string) => void }) => (
-    <input
-      data-testid="hex-color-picker"
-      value={color}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  )
-}))
-
 describe('ColorPicker', () => {
-  // The component's only contract is forwarding the react-colorful selection to
-  // the caller's onChange; everything else is presentational.
-  it('calls onChange when a color is picked', async () => {
+  // The persisted contract is still a lowercase `#rrggbb` string. HeroUI owns
+  // the color object, so the adapter at the edge has to keep that format.
+  it('forwards a palette color selection as a hex string', () => {
     const onChange = vi.fn()
     render(<ColorPicker color="#ffffff" onChange={onChange} />)
 
-    fireEvent.click(screen.getByRole('button', { name: '#ffffff' }))
-    const picker = await screen.findByTestId('hex-color-picker')
-    fireEvent.change(picker, { target: { value: '#000000' } })
+    fireEvent.click(screen.getByRole('option', { name: 'select_color #8b5cf6' }))
 
-    expect(onChange).toHaveBeenCalledWith('#000000')
+    expect(onChange).toHaveBeenCalledWith('#8b5cf6')
+  })
+
+  it('forwards a typed color from the HeroUI color field', async () => {
+    const onChange = vi.fn()
+    render(<ColorPicker color="#ffffff" onChange={onChange} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /#ffffff/ }))
+    const field = await screen.findByRole('textbox')
+
+    fireEvent.change(field, { target: { value: '#000000' } })
+    fireEvent.blur(field)
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+    expect(onChange.mock.calls.at(-1)?.[0]).toBe('#000000')
   })
 
   // The settings dialog owns Escape at the window level. While the picker is
-  // open, both the trigger and the panel must be marked so the first Escape
-  // dismisses only the picker; once closed the marker must be gone.
+  // open, its popover must be marked so the first Escape dismisses only the
+  // picker; once closed the marker must be gone.
   it('owns Escape only while the picker is open', async () => {
     const open = render(<ColorPicker color="#ffffff" onChange={vi.fn()} />)
-    expect(open.container.querySelectorAll('[data-escape-owned]')).toHaveLength(0)
+    expect(document.querySelectorAll('[data-escape-owned]')).toHaveLength(0)
 
-    const trigger = open.container.querySelector('[data-escape-owned], [role="button"]')
-    expect(trigger).not.toBeNull()
-    fireEvent.click(trigger as Element)
+    fireEvent.click(screen.getByRole('button', { name: /#ffffff/ }))
 
     await waitFor(() => {
-      expect(open.container.querySelectorAll('[data-escape-owned]').length).toBeGreaterThanOrEqual(
-        1
-      )
+      expect(document.querySelectorAll('[data-escape-owned]').length).toBeGreaterThanOrEqual(1)
     })
 
     open.unmount()
