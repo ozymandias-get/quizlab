@@ -18,6 +18,8 @@ import { AppProviders } from '@app/providers'
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { getStorageItem } from '@shared/hooks/localStorageUtils'
 import { hasElectronApi } from '@shared/lib/electronApi'
+import { applyThemeMode } from '@shared/lib/theme'
+import { useAppearance } from '@shared/stores/appearanceStore'
 import { hydratePreferenceStores } from '@shared/stores/hydratePreferenceStores'
 import { useLanguageInit } from '@shared/stores/languageStore'
 import ErrorBoundary from '@ui/components/ErrorBoundary'
@@ -72,6 +74,10 @@ async function bootstrap() {
   // PDF.js render-cancellation races out of the toast. The two listeners have a
   // required order, so they are installed together; see `installErrorReporting`.
   installErrorReporting()
+
+  // The persisted preference is already hydrated at this point, so the first
+  // paint uses the right theme instead of flashing the dark default.
+  applyThemeMode(useAppearance.getState().themeMode ?? 'dark')
 
   const savedLang = getStorageItem(STORAGE_KEYS.APP_LANGUAGE)
 

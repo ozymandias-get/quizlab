@@ -9,6 +9,7 @@ import { useShallow } from 'zustand/react/shallow'
 import AppearancePreviewCard from './appearance/AppearancePreviewCard'
 import BarAppearanceSettings from './appearance/BarAppearanceSettings'
 import SelectionColorSettings from './appearance/SelectionColorSettings'
+import ThemeModeSettings from './appearance/ThemeModeSettings'
 
 const APPEARANCE_ICON = (
   <SettingsTabIcon>
@@ -42,6 +43,8 @@ const AppearanceTab = memo(() => {
       <SettingsTabIntro icon={APPEARANCE_ICON} description={t('appearance_description')} />
 
       <div className="space-y-4">
+        <ThemeModeSettings />
+
         <AppearancePreviewCard
           selectionColor={selectionColor}
           bottomBarOpacity={bottomBarOpacity}

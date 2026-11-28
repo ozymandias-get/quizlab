@@ -1,4 +1,5 @@
 import { removeStorageItem } from '@shared/hooks/localStorageUtils'
+import { applyThemeMode, watchSystemTheme } from '@shared/lib/theme'
 import { hexToRgba } from '@shared/lib/uiUtils'
 import { useAppearance } from '@shared/stores/appearanceStore'
 import { DEFAULT_LANGUAGE, LANGUAGES, useLanguage } from '@shared/stores/languageStore'
@@ -23,12 +24,14 @@ function applySelectionColorTheme(color: string) {
 function AppEffects() {
   const language = useLanguage((state) => state.language)
   const selectionColor = useAppearance((state) => state.selectionColor)
+  const themeMode = useAppearance((state) => state.themeMode)
 
   useEffect(() => {
-    // Dark is the only theme now. The class stays so existing `dark:` utility
-    // variants keep applying; there is no theme switch to remove it.
-    document.documentElement.classList.add('dark')
-  }, [])
+    applyThemeMode(themeMode ?? 'dark')
+    // `system` is a live preference: follow the OS without remounting the app.
+    if ((themeMode ?? 'dark') !== 'system') return
+    return watchSystemTheme(() => applyThemeMode('system'))
+  }, [themeMode])
 
   useEffect(() => {
     function applyLang(lng: string) {

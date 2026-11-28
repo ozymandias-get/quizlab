@@ -182,7 +182,7 @@ function PdfPageNav({
             size="compact"
             onClick={onPreviousPage}
             disabled={currentPage <= 1}
-            className="text-muted-foreground"
+            className="text-muted"
             aria-label={t('prev_page')}
           >
             <ChevronLeft className="size-3.5" />
@@ -223,7 +223,7 @@ function PdfPageNav({
             onBlur={handleBlur}
             aria-invalid={isPageInvalid || undefined}
             aria-describedby={isPageInvalid ? pageErrorId : undefined}
-            className="text-ql-12 @max-[430px]:text-ql-10 h-7 rounded-full border-white/[0.07] bg-zinc-950/80 py-0.5 pr-6 pl-1.5 text-center font-medium tabular-nums"
+            className="text-ql-12 @max-[430px]:text-ql-10 border-border bg-surface h-7 rounded-full py-0.5 pr-6 pl-1.5 text-center font-medium tabular-nums"
             style={{
               width: `${totalPages.toString().length + 2}ch`,
               minWidth: '58px'
@@ -237,7 +237,7 @@ function PdfPageNav({
               onClick={() => stepPage(1)}
               disabled={(readPageInput() ?? currentPage) >= totalPages}
               aria-label={t('page_step_up')}
-              className="text-muted-foreground hover:text-foreground flex h-3.5 w-5 items-center justify-center rounded-sm hover:bg-white/10 disabled:pointer-events-none disabled:opacity-30"
+              className="text-muted hover:text-foreground hover:bg-default flex h-3.5 w-5 items-center justify-center rounded-sm disabled:pointer-events-none disabled:opacity-30"
             >
               <ChevronUp className="size-2.5" />
             </button>
@@ -248,7 +248,7 @@ function PdfPageNav({
               onClick={() => stepPage(-1)}
               disabled={(readPageInput() ?? currentPage) <= 1}
               aria-label={t('page_step_down')}
-              className="text-muted-foreground hover:text-foreground flex h-3.5 w-5 items-center justify-center rounded-sm hover:bg-white/10 disabled:pointer-events-none disabled:opacity-30"
+              className="text-muted hover:text-foreground hover:bg-default flex h-3.5 w-5 items-center justify-center rounded-sm disabled:pointer-events-none disabled:opacity-30"
             >
               <ChevronDown className="size-2.5" />
             </button>
@@ -257,7 +257,7 @@ function PdfPageNav({
             <span
               id={pageErrorId}
               role="alert"
-              className="border-destructive/30 text-destructive text-ql-11 shadow-ambient-sm z-dropdown absolute bottom-full left-1/2 mb-2 w-max max-w-64 -translate-x-1/2 rounded-md border bg-zinc-950/95 px-2 py-1 text-center"
+              className="border-danger/30 text-danger text-ql-11 shadow-ambient-sm z-dropdown bg-surface absolute bottom-full left-1/2 mb-2 w-max max-w-64 -translate-x-1/2 rounded-md border px-2 py-1 text-center"
             >
               {t('page_input_range', { max: String(totalPages) })}
             </span>
@@ -272,16 +272,16 @@ function PdfPageNav({
             size="xs"
             onClick={startPageInput}
             aria-describedby={showRevertNotice ? revertNoticeId : undefined}
-            className="text-ql-12 text-foreground hover:text-primary @max-[430px]:text-ql-10 h-7 min-w-[54px] cursor-text rounded-full border border-white/[0.07] bg-zinc-950/80 px-2.5 text-center font-medium tabular-nums"
+            className="text-ql-12 text-foreground hover:text-accent @max-[430px]:text-ql-10 border-border bg-surface h-7 min-w-[54px] cursor-text rounded-full border px-2.5 text-center font-medium tabular-nums"
           >
-            {currentPage} <span className="text-muted-foreground mx-0.5">/</span>{' '}
-            <span className="text-muted-foreground">{totalPages}</span>
+            {currentPage} <span className="text-muted mx-0.5">/</span>{' '}
+            <span className="text-muted">{totalPages}</span>
           </Button>
           {showRevertNotice && (
             <span
               id={revertNoticeId}
               role="alert"
-              className="border-destructive/30 text-destructive text-ql-11 shadow-ambient-sm z-dropdown absolute bottom-full left-1/2 mb-2 w-max max-w-64 -translate-x-1/2 rounded-md border bg-zinc-950/95 px-2 py-1 text-center"
+              className="border-danger/30 text-danger text-ql-11 shadow-ambient-sm z-dropdown bg-surface absolute bottom-full left-1/2 mb-2 w-max max-w-64 -translate-x-1/2 rounded-md border px-2 py-1 text-center"
             >
               {t('page_input_reverted', {
                 page: String(currentPage),
@@ -301,7 +301,7 @@ function PdfPageNav({
             size="compact"
             onClick={onNextPage}
             disabled={currentPage >= totalPages}
-            className="text-muted-foreground"
+            className="text-muted"
             aria-label={t('next_page')}
           >
             <ChevronRight className="size-3.5" />

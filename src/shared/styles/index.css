@@ -1,9 +1,8 @@
 @import 'tailwindcss';
-@import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
+@import '@heroui/styles';
 @import './modules/_fonts.css';
+@import './modules/_theme.css';
 @import './modules/_base.css';
-@import './modules/_glass-panel.css';
 @import './modules/_pdf-viewer.css';
 @import './modules/_pdf-placeholder.css';
 @import './modules/_resizer.css';
@@ -12,47 +11,20 @@
 @import './modules/_screenshot.css';
 @import './modules/_utilities.css';
 
+/*
+ * QuizLab application theme layer.
+ *
+ * Everything below only *extends* the HeroUI theme contract: type scale,
+ * app-specific radii/z-index/motion aliases and a few density helpers. Colour,
+ * surface, field, radius and shadow decisions live in `_theme.css` so there is a
+ * single place to change the look of the whole product.
+ */
 @theme {
   --font-sans:
     'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Playfair Display', Georgia, serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', 'Cascadia Code', Consolas, monospace;
 
-  --color-stone-100: #f5f5f4;
-  --color-stone-950: #0c0a09;
-
-  --color-border: oklch(var(--border));
-  --color-input: oklch(var(--input));
-  --color-ring: oklch(var(--ring));
-  --color-background: oklch(var(--background));
-  --color-foreground: oklch(var(--foreground));
-  --color-primary: oklch(var(--primary));
-  --color-primary-foreground: oklch(var(--primary-foreground));
-  --color-secondary: oklch(var(--secondary));
-  --color-secondary-foreground: oklch(var(--secondary-foreground));
-  --color-destructive: oklch(var(--destructive));
-  --color-destructive-foreground: oklch(var(--destructive-foreground));
-  --color-muted: oklch(var(--muted));
-  --color-muted-foreground: oklch(var(--muted-foreground));
-  --color-accent: oklch(var(--accent));
-  --color-accent-foreground: oklch(var(--accent-foreground));
-  --color-popover: oklch(var(--popover));
-  --color-popover-foreground: oklch(var(--popover-foreground));
-  --color-card: oklch(var(--card));
-
-  /* Radius semantics — components must map surfaces to these levels:
-     compact control → rounded-md   (radius-md)
-     default control → rounded-lg   (radius-lg)
-     popover/menu    → rounded-xl   (radius-xl)
-     large surface   → rounded-2xl  (radius-2xl)
-     circular action → rounded-full (radius-full) */
-  --radius-xs: 0.25rem;
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.25rem;
-  --radius-full: 9999px;
-
+  /* Compact product type scale (11px → 28px). */
   --text-ql-10: 11px;
   --text-ql-10--line-height: 1.4;
   --text-ql-11: 12px;
@@ -74,17 +46,13 @@
   --text-ql-28: 28px;
   --text-ql-28--line-height: 1.1;
 
-  /* Letter-spacing scale — exactly 4 semantic levels. Components must not
-     invent new tracking values; map intent to one of these:
-     tight   → default body/small copy micro-tweak (0.01em)
-     normal  → general text baseline (0.03em)
-     label   → interactive labels / small uppercase (0.08em)
-     caps    → uppercase section headers (0.14em) */
+  /* Four semantic tracking levels. Components pick one of these. */
   --tracking-ql-tight: 0.01em;
-  --tracking-ql-normal: 0.03em;
-  --tracking-ql-label: 0.08em;
-  --tracking-ql-caps: 0.14em;
+  --tracking-ql-normal: 0.02em;
+  --tracking-ql-label: 0.06em;
+  --tracking-ql-caps: 0.12em;
 
+  /* Z-index ladder. Overlay layers must stay above native view placeholders. */
   --z-negative-2: -2;
   --z-negative-1: -1;
   --z-resizer-hub: 40;
@@ -94,30 +62,18 @@
   --z-toast: 400;
   --z-tooltip: 500;
 
-  --duration-fast: 80ms;
-  --duration-normal: 140ms;
+  /* Motion aliases. Durations are short on purpose: desktop UI, not a landing page. */
+  --duration-fast: 90ms;
+  --duration-normal: 150ms;
   --duration-slow: 200ms;
-  --duration-slower: 280ms;
-  --duration-deliberate: 400ms;
+  --duration-slower: 260ms;
+  --duration-deliberate: 360ms;
 
-  --ease-glass: cubic-bezier(0.2, 0.9, 0.22, 1);
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-glass: var(--ease-standard);
 
-  --shadow-ambient-sm: 0 1px 2px oklch(0 0 0 / 0.14), 0 0 0 1px oklch(var(--border) / 0.65);
-  --shadow-ambient-md:
-    0 6px 20px -4px oklch(0 0 0 / 0.28), inset 0 1px 0 0 oklch(1 0 0 / 0.04),
-    0 0 0 1px oklch(var(--border) / 0.75);
-  --shadow-ambient-lg:
-    0 14px 36px -8px oklch(0 0 0 / 0.38), inset 0 1px 0 0 oklch(1 0 0 / 0.05),
-    0 0 0 1px oklch(var(--border) / 0.85);
-  --shadow-ambient-xl:
-    0 24px 52px -12px oklch(0 0 0 / 0.48), inset 0 1px 0 0 oklch(1 0 0 / 0.06),
-    0 0 0 1px oklch(var(--border));
-
-  --color-scrollbar-thumb: oklch(1 0 0 / 0.14);
-  --color-scrollbar-thumb-hover: oklch(1 0 0 / 0.28);
+  --radius-full: 9999px;
 }
-
-@variant dark (&:is(.dark *));
 
 @utility z-dropdown {
   z-index: 100;
@@ -143,22 +99,6 @@
   z-index: 40;
 }
 
-@utility shadow-ambient-sm {
-  box-shadow: var(--shadow-ambient-sm);
-}
-
-@utility shadow-ambient-md {
-  box-shadow: var(--shadow-ambient-md);
-}
-
-@utility shadow-ambient-lg {
-  box-shadow: var(--shadow-ambient-lg);
-}
-
-@utility shadow-ambient-xl {
-  box-shadow: var(--shadow-ambient-xl);
-}
-
 @utility motion-fast {
   transition-duration: var(--duration-fast);
 }
@@ -180,96 +120,28 @@
 }
 
 @layer base {
-  :root {
-    /* Obsidian dark palette: #060608 base, #0c0c0e panel, #141416 card. */
-    --background: 0.095 0.004 285.8;
-    --foreground: 0.985 0 0;
-    --card: 0.135 0.005 285.9;
-    --popover: 0.145 0.005 285.9;
-    --popover-foreground: 0.985 0 0;
-    --primary: 0.96 0 0;
-    --primary-foreground: 0.18 0.005 285.9;
-    --secondary: 0.13 0.004 285.9;
-    --secondary-foreground: 0.96 0 0;
-    --muted: 0.13 0.004 285.9;
-    --muted-foreground: 0.71 0.008 285.9;
-    --accent: 0.18 0.005 285.9;
-    --accent-foreground: 0.985 0 0;
-    --destructive: 0.704 0.191 22.216;
-    --destructive-foreground: 0.985 0 0;
-    --border: 0.17 0.004 285.9;
-    --input: 0.17 0.004 285.9;
-    --ring: 0.62 0.005 285.9;
-    --radius: 0.75rem;
-    color-scheme: dark;
-  }
-
   * {
-    border-color: var(--color-border);
+    border-color: var(--border);
     outline: 2px solid transparent;
     outline-offset: 2px;
   }
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: var(
-      --font-sans,
-      'Inter',
-      -apple-system,
-      BlinkMacSystemFont,
-      'Segoe UI',
-      Roboto,
-      sans-serif
-    );
+    font-family: var(--font-sans);
   }
 
   html {
     @apply font-sans;
   }
-}
 
-@theme inline {
-  --animate-shiny-text: shiny-text 8s infinite;
-
-  @keyframes shiny-text {
-    0%,
-    90%,
-    100% {
-      background-position: calc(-100% - var(--shiny-width)) 0;
-    }
-
-    30%,
-    60% {
-      background-position: calc(100% + var(--shiny-width)) 0;
-    }
+  /* The theme class is the single switch. `color-scheme` lets native form
+     controls and scrollbars follow the same decision. */
+  html.light {
+    color-scheme: light;
   }
 
-  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
-  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
-
-  @keyframes shimmer-slide {
-    to {
-      transform: translate(calc(100cqw - 100%), 0);
-    }
-  }
-
-  @keyframes spin-around {
-    0% {
-      transform: translateZ(0) rotate(0);
-    }
-
-    15%,
-    35% {
-      transform: translateZ(0) rotate(90deg);
-    }
-
-    65%,
-    85% {
-      transform: translateZ(0) rotate(270deg);
-    }
-
-    100% {
-      transform: translateZ(0) rotate(360deg);
-    }
+  html.dark {
+    color-scheme: dark;
   }
 }

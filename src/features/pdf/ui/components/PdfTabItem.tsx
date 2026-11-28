@@ -71,11 +71,11 @@ function PdfTabItem({
     <div
       className={`group relative min-w-0 ${isDragging ? 'opacity-45' : ''} ${
         dropSide === 'before'
-          ? 'before:bg-primary before:absolute before:inset-y-1 before:-left-0.5 before:z-10 before:w-0.5 before:rounded-full'
+          ? 'before:bg-default before:absolute before:inset-y-1 before:-left-0.5 before:z-10 before:w-0.5 before:rounded-full'
           : ''
       } ${
         dropSide === 'after'
-          ? 'after:bg-primary after:absolute after:inset-y-1 after:-right-0.5 after:z-10 after:w-0.5 after:rounded-full'
+          ? 'after:bg-default after:absolute after:inset-y-1 after:-right-0.5 after:z-10 after:w-0.5 after:rounded-full'
           : ''
       }`}
       data-pdf-tab=""
@@ -118,7 +118,7 @@ function PdfTabItem({
             variant="ghost"
             aria-label={tr('tab_close', 'Close')}
             onClick={handleClose}
-            className={`text-muted-foreground hover:bg-destructive/10 hover:text-destructive motion-normal absolute inset-y-0 right-1 z-10 my-auto size-6 rounded-md border-0 bg-transparent p-0 transition-opacity focus-visible:opacity-100 ${
+            className={`text-muted hover:bg-danger/10 hover:text-danger motion-normal absolute inset-y-0 right-1 z-10 my-auto size-6 rounded-md border-0 bg-transparent p-0 transition-opacity focus-visible:opacity-100 ${
               isActive
                 ? 'opacity-80 hover:opacity-100'
                 : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:opacity-100'

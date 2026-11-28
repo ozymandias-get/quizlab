@@ -16,32 +16,32 @@ export const IconBadge = ({
   className
 }: IconBadgeProps) => {
   const sizeClasses = {
-    sm: 'w-6 h-6 rounded-md',
-    md: 'w-10 h-10 rounded-xl',
-    lg: 'w-12 h-12 rounded-2xl',
-    xl: 'w-16 h-16 rounded-2xl'
+    sm: 'size-6 rounded-md',
+    md: 'size-10 rounded-xl',
+    lg: 'size-12 rounded-2xl',
+    xl: 'size-16 rounded-2xl'
   }
 
   const iconSizeClasses = {
-    sm: 'w-3.5 h-3.5',
-    md: 'w-5 h-5',
-    lg: 'w-6 h-6',
-    xl: 'w-8 h-8'
+    sm: 'size-3.5',
+    md: 'size-5',
+    lg: 'size-6',
+    xl: 'size-8'
   }
 
   const variantClasses = {
-    primary: 'bg-primary/10 text-primary border border-primary/20',
-    success: 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20',
-    warning: 'bg-amber-500/10 text-amber-500 border border-amber-500/20',
-    danger: 'bg-destructive/10 text-destructive border border-destructive/20',
-    info: 'bg-sky-500/10 text-sky-500 border border-sky-500/20',
-    ghost: 'bg-zinc-900/45 text-muted-foreground border border-white/[0.07]'
+    primary: 'border-accent/25 bg-default-soft text-accent',
+    success: 'border-success/25 bg-success-soft text-success',
+    warning: 'border-warning/25 bg-warning-soft text-warning',
+    danger: 'border-danger/25 bg-danger-soft text-danger',
+    info: 'border-accent/25 bg-default-soft text-accent',
+    ghost: 'border-border bg-default text-muted'
   }
 
   return (
     <div
       className={cn(
-        'flex shrink-0 items-center justify-center',
+        'flex shrink-0 items-center justify-center border',
         sizeClasses[size],
         variantClasses[variant],
         className

@@ -13,7 +13,7 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
   const { copy, isCopied } = useClipboard()
 
   return (
-    <header className="flex flex-col items-center rounded-2xl border border-white/[0.07] bg-zinc-950/70 p-5">
+    <header className="border-border bg-surface flex flex-col items-center rounded-2xl border p-5">
       <motion.div
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -26,7 +26,7 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
           src={`${import.meta.env.BASE_URL}icon.png`}
           alt=""
           aria-hidden
-          className="size-16 rounded-xl border border-white/[0.07]"
+          className="border-border size-16 rounded-xl border"
         />
       </motion.div>
 
@@ -35,7 +35,7 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
           {t('app_name')}
         </h3>
         <div className="flex items-center justify-center gap-2">
-          <span className="text-muted-foreground text-ql-10 tracking-ql-label font-semibold uppercase">
+          <span className="text-muted text-ql-10 tracking-ql-label font-semibold uppercase">
             {t('version')}
           </span>
           <button
@@ -46,7 +46,7 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
             disabled={!appVersion}
             title={t('copy_version')}
             aria-label={t('copy_version')}
-            className="text-ql-12 focus-visible:ring-ring/70 inline-flex items-center gap-1 rounded-md border border-white/[0.07] bg-zinc-800 px-2 py-0.5 font-mono font-semibold text-zinc-200 transition-colors hover:bg-zinc-700 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            className="text-ql-12 focus-visible:ring-focus/70 border-border bg-surface-tertiary text-foreground hover:bg-surface-tertiary inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
           >
             {appVersion}
             {isCopied && <Check className="size-3 text-emerald-500" aria-hidden />}

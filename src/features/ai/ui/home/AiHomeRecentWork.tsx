@@ -154,7 +154,7 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
         const letterFallback = (
           <span
             aria-hidden
-            className="border-primary/20 from-primary/20 to-primary/5 text-primary text-ql-13 flex size-full items-center justify-center rounded-[inherit] border bg-gradient-to-br font-bold uppercase"
+            className="border-accent/20 from-accent/20 to-accent/5 text-accent text-ql-13 flex size-full items-center justify-center rounded-[inherit] border bg-gradient-to-br font-bold uppercase"
           >
             {displayName.charAt(0)}
           </span>
@@ -173,7 +173,7 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
                       name: displayName,
                       document: documentName
                     })}
-                    className="focus-visible:inset-ring-ring/70 motion-normal flex w-full cursor-pointer items-center gap-3 rounded-xl border border-transparent bg-transparent p-3 pr-12 text-left transition-colors hover:bg-white/[0.03] focus-visible:inset-ring-2 focus-visible:outline-none"
+                    className="focus-visible:inset-ring-focus/70 motion-normal hover:bg-default flex w-full cursor-pointer items-center gap-3 rounded-xl border border-transparent bg-transparent p-3 pr-12 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
                   >
                     <div
                       className="motion-normal flex size-8 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105 motion-reduce:scale-100"
@@ -199,13 +199,13 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
                         </h3>
                         <span
                           title={lastUsed.absolute ?? undefined}
-                          className="text-ql-10 text-muted-foreground ml-auto flex shrink-0 items-center gap-0.5"
+                          className="text-ql-10 text-muted ml-auto flex shrink-0 items-center gap-0.5"
                         >
                           <Clock3 aria-hidden className="h-3 w-3" />
                           {lastUsed.relative}
                         </span>
                       </div>
-                      <p className="text-ql-11 text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1.5">
+                      <p className="text-ql-11 text-muted mt-0.5 flex min-w-0 items-center gap-1.5">
                         <FileText aria-hidden className="h-3 w-3 shrink-0" />
                         <span className="truncate" title={documentName}>
                           {documentName}
@@ -222,7 +222,7 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
                     onClick={(event) => handleRemove(event, entry.id, index)}
                     aria-label={t('ai_home.recent_remove', { document: documentName })}
                     title={t('ai_home.recent_remove', { document: documentName })}
-                    className="motion-normal text-muted-foreground/40 hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring/70 absolute top-1/2 right-2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md transition-[color,background-color] focus-visible:ring-2 focus-visible:outline-none"
+                    className="motion-normal text-muted/40 hover:bg-danger/10 hover:text-danger focus-visible:ring-focus/70 absolute top-1/2 right-2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md transition-[color,background-color] focus-visible:ring-2 focus-visible:outline-none"
                   >
                     <X aria-hidden className="h-3.5 w-3.5" />
                   </button>

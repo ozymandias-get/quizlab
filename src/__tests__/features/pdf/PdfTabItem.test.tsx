@@ -81,7 +81,7 @@ describe('PdfTabItem', () => {
     expect(wrapper).not.toBeNull()
     expect(wrapper).toHaveAttribute('draggable', 'true')
     expect(wrapper).toHaveAttribute('data-tab-id', 'tab-1')
-    expect(wrapper.className).toContain('after:bg-primary')
+    expect(wrapper.className).toContain('after:bg-default')
   })
 
   it('marks the pill being dragged', () => {

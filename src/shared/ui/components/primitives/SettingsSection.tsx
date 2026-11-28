@@ -1,3 +1,6 @@
+import { cn } from '@shared/lib/uiUtils'
+
+import { Card } from '@heroui/react'
 import { memo, type ReactNode } from 'react'
 
 interface SettingsSectionProps {
@@ -10,16 +13,11 @@ interface SettingsSectionProps {
 }
 
 /**
- * Canonical titled section card for a settings tab. Replaces the per-tab
- * hand-rolled "icon + title + detail inside a bordered card" blocks.
+ * Canonical titled section card for a settings tab.
  *
- * Lives in shared primitives rather than the settings feature so settings
- * tabs can share one surface without duplicating the recipe.
- *
- * Surface: same near-black card as `AiHomeSection` (zinc-950/70 + 7% hairline)
- * and the same 16px padding rhythm, so the modal reads as a sibling of the AI
- * workspace instead of a separate module. Controls inside the card are the
- * raised level (see `SettingsRow`); the card itself stays flat.
+ * Built on HeroUI's `Card` so the surface, border and radius follow the central
+ * theme instead of a hand-rolled opaque recipe. The
+ * header row is the only layout this wrapper owns.
  */
 function SettingsSection({
   children,
@@ -30,14 +28,18 @@ function SettingsSection({
   className = ''
 }: SettingsSectionProps) {
   return (
-    <section
-      className={`flex flex-col gap-4 rounded-2xl border border-white/[0.07] bg-zinc-950/70 p-4 ${className}`}
+    <Card
+      variant="default"
+      className={cn(
+        'border-border flex flex-col gap-3.5 rounded-2xl border p-4 shadow-none',
+        className
+      )}
     >
       <div className="flex items-center gap-2.5">
         {icon && (
           <span
             aria-hidden
-            className="text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04]"
+            className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
           >
             {icon}
           </span>
@@ -48,7 +50,7 @@ function SettingsSection({
             {title}
           </h3>
           {detail && (
-            <p className="text-ql-12 text-muted-foreground mt-0.5 line-clamp-2" title={detail}>
+            <p className="text-ql-12 text-muted mt-0.5 line-clamp-2" title={detail}>
               {detail}
             </p>
           )}
@@ -57,8 +59,8 @@ function SettingsSection({
         {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
       </div>
 
-      <div className="flex flex-col gap-4">{children}</div>
-    </section>
+      <div className="flex flex-col gap-3.5">{children}</div>
+    </Card>
   )
 }
 

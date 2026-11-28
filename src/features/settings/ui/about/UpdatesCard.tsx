@@ -23,7 +23,7 @@ interface UpdatesActionButtonProps {
 
 const UPDATE_ACTION_BUTTON_VARIANTS: Record<UpdatesActionTone, 'outline' | 'secondary'> = {
   accent: 'outline',
-  // `default` is `bg-primary`, which is a near-white surface in dark mode —
+  // `default` is `bg-default`, which is a near-white surface in dark mode —
   // at this button's width it read as a glaring white slab. `secondary` keeps
   // the emphasis without the glare.
   neutral: 'secondary',
@@ -44,7 +44,7 @@ function UpdatesActionButton({
       disabled={disabled}
       variant={UPDATE_ACTION_BUTTON_VARIANTS[tone]}
       size="sm"
-      className="w-full gap-2 border-white/[0.07] bg-white/[0.04] text-zinc-200 hover:border-white/20 hover:bg-white/[0.06] sm:flex-1"
+      className="border-border bg-default text-foreground hover:border-border hover:bg-default w-full gap-2 sm:flex-1"
     >
       {icon}
       <span className="text-ql-12 inline-flex items-center gap-1.5 font-medium">{children}</span>
@@ -59,7 +59,7 @@ function renderUpdateStatusContent(
 ) {
   switch (status) {
     case 'idle':
-      return <p className="text-ql-12 text-muted-foreground">{t('update_not_available')}</p>
+      return <p className="text-ql-12 text-muted">{t('update_not_available')}</p>
     case 'latest':
       return (
         <div className="text-ql-12 flex items-center gap-2.5 font-semibold text-emerald-400">
@@ -69,7 +69,7 @@ function renderUpdateStatusContent(
       )
     case 'checking':
       return (
-        <div className="text-ql-12 text-muted-foreground flex items-center gap-2.5">
+        <div className="text-ql-12 text-muted flex items-center gap-2.5">
           <LoaderIcon className="h-3.5 w-3.5 animate-spin" />
           {t('checking_updates')}
         </div>
@@ -88,12 +88,10 @@ function renderUpdateStatusContent(
             </span>
           </div>
           {updateInfo.releaseName && (
-            <p className="text-ql-11 text-muted-foreground italic">
-              &ldquo;{updateInfo.releaseName}&rdquo;
-            </p>
+            <p className="text-ql-11 text-muted italic">&ldquo;{updateInfo.releaseName}&rdquo;</p>
           )}
           {updateInfo.releaseNotes && (
-            <p className="text-ql-11 text-muted-foreground line-clamp-3 leading-relaxed">
+            <p className="text-ql-11 text-muted line-clamp-3 leading-relaxed">
               {updateInfo.releaseNotes}
             </p>
           )}
@@ -101,8 +99,8 @@ function renderUpdateStatusContent(
       )
     case 'error':
       return (
-        <div className="text-ql-12 text-destructive flex items-center gap-2.5 font-semibold">
-          <div className="bg-destructive h-2 w-2 rounded-full" />
+        <div className="text-ql-12 text-danger flex items-center gap-2.5 font-semibold">
+          <div className="bg-danger h-2 w-2 rounded-full" />
           {t('update_error')}
         </div>
       )
@@ -163,7 +161,7 @@ const UpdatesCard = memo(
           </AnimatePresence>
         }
       >
-        <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
+        <div className="border-border bg-default rounded-xl border p-4">
           <UpdateStatusMessage status={updateStatus} updateInfo={updateInfo} t={t} />
         </div>
 

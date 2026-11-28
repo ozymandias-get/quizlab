@@ -39,7 +39,7 @@ const NONE_VALUE = '__none__'
  * rozetindeki chevron görünmüyordu). Esneme, metni `line-clamp-1` ile kısaltır.
  */
 const TRIGGER_CLASS =
-  'h-7 min-w-0 max-w-full shrink gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.04] px-2.5 text-ql-11 font-medium shadow-none transition-colors hover:border-white/20 hover:bg-white/[0.08]'
+  'h-7 min-w-0 max-w-full shrink gap-1.5 rounded-full border border-border bg-default px-2.5 text-ql-11 font-medium shadow-none transition-colors hover:border-border hover:bg-default'
 
 /**
  * Kayıtlı prompt için kısa, güvenli bir görüntüleme etiketi.
@@ -119,22 +119,22 @@ function DraftPromptSection({
             quickActionKey
               ? {
                   borderColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 40%, transparent)',
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 40%, transparent)',
                   backgroundColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 10%, transparent)'
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 10%, transparent)'
                 }
               : undefined
           }
           className={cn(
             TRIGGER_CLASS,
             'max-w-[10.5rem]',
-            quickActionKey ? 'text-foreground font-semibold' : 'text-muted-foreground'
+            quickActionKey ? 'text-foreground font-semibold' : 'text-muted'
           )}
         >
           {selectedPreset ? (
             <selectedPreset.icon
-              style={{ color: 'var(--selection-color-source, oklch(var(--primary)))' }}
-              className="text-primary size-3.5 shrink-0"
+              style={{ color: 'var(--selection-color-source, var(--accent))' }}
+              className="text-accent size-3.5 shrink-0"
               aria-hidden
             />
           ) : (
@@ -153,16 +153,16 @@ function DraftPromptSection({
           data-draft-portal="quick-action"
           className="max-w-[min(18rem,90vw)] min-w-[11rem]"
         >
-          <SelectItem value={NONE_VALUE} className="text-ql-12 text-muted-foreground">
+          <SelectItem value={NONE_VALUE} className="text-ql-12 text-muted">
             {t('ai_draft_quick_action_none')}
           </SelectItem>
           {presets.map((preset) => (
             <SelectItem key={preset.key} value={preset.key} className="text-ql-12">
               <span className="flex items-center gap-1.5">
-                <preset.icon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+                <preset.icon className="text-muted size-3.5 shrink-0" aria-hidden />
                 <span className="truncate">{preset.label}</span>
                 {preset.isCustomized && (
-                  <Check className="text-primary size-3 shrink-0" aria-hidden />
+                  <Check className="text-accent size-3 shrink-0" aria-hidden />
                 )}
               </span>
             </SelectItem>
@@ -183,25 +183,25 @@ function DraftPromptSection({
             selectedPromptId
               ? {
                   borderColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 40%, transparent)',
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 40%, transparent)',
                   backgroundColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 10%, transparent)'
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 10%, transparent)'
                 }
               : undefined
           }
           className={cn(
             TRIGGER_CLASS,
             'max-w-[16rem]',
-            selectedPromptId ? 'text-foreground font-semibold' : 'text-muted-foreground'
+            selectedPromptId ? 'text-foreground font-semibold' : 'text-muted'
           )}
         >
           <FileText
             style={
               selectedPromptId
-                ? { color: 'var(--selection-color-source, oklch(var(--primary)))' }
+                ? { color: 'var(--selection-color-source, var(--accent))' }
                 : undefined
             }
-            className="text-muted-foreground size-3.5 shrink-0"
+            className="text-muted size-3.5 shrink-0"
             aria-hidden
           />
           {/* Tetikleyici yalnızca kısa etiketi taşır; tam prompt menüde okunur. */}
@@ -214,7 +214,7 @@ function DraftPromptSection({
           data-draft-portal="prompt"
           className="max-h-[min(18rem,60vh)] w-[21rem] max-w-[min(24rem,92vw)]"
         >
-          <SelectItem value={NONE_VALUE} className="text-ql-12 text-muted-foreground">
+          <SelectItem value={NONE_VALUE} className="text-ql-12 text-muted">
             {t('ai_draft_no_prompt')}
           </SelectItem>
           {allPrompts.map((prompt) => (
@@ -223,7 +223,7 @@ function DraftPromptSection({
                   kırpılmış prompt gösterilmez. */}
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate font-medium">{toPromptLabel(prompt.text)}</span>
-                <span className="text-ql-10 text-muted-foreground line-clamp-2 break-words whitespace-normal">
+                <span className="text-ql-10 text-muted line-clamp-2 break-words whitespace-normal">
                   {prompt.text}
                 </span>
               </span>

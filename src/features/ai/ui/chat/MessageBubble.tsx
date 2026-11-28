@@ -186,12 +186,12 @@ const MessageBubble = memo(function MessageBubble({
         data-message-error={isError ? 'true' : undefined}
         className={`motion-normal relative rounded-2xl border px-4 py-3 transition-colors ${
           isError
-            ? 'border-destructive/40 bg-destructive/10 text-destructive'
+            ? 'border-danger/40 bg-danger/10 text-danger'
             : isSpeaking
-              ? 'border-primary/40 text-foreground shadow-primary/10 bg-zinc-950/80 shadow-md'
+              ? 'border-accent/40 text-foreground shadow-primary/10 bg-surface shadow-md'
               : isUser
-                ? 'ml-auto w-fit max-w-[85%] rounded-br-md border-white/[0.07] bg-zinc-900/75 text-zinc-100'
-                : 'text-foreground w-full rounded-bl-md border-white/[0.07] bg-zinc-950/60'
+                ? 'border-border bg-surface text-foreground ml-auto w-fit max-w-[85%] rounded-br-md'
+                : 'text-foreground border-border bg-surface w-full rounded-bl-md'
         }`}
       >
         {message.images && message.images.length > 0 && (
@@ -202,7 +202,7 @@ const MessageBubble = memo(function MessageBubble({
                 key={i}
                 type="button"
                 onClick={() => openPreview(img)}
-                className="focus-visible:ring-ring/70 cursor-zoom-in overflow-hidden rounded-lg border border-white/[0.07] focus-visible:ring-2 focus-visible:outline-none"
+                className="focus-visible:ring-focus/70 border-border cursor-zoom-in overflow-hidden rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
                 aria-label={t('api_chat_open_image')}
               >
                 <img src={img} alt="" className="max-h-[200px] max-w-[200px] object-cover" />
@@ -240,7 +240,7 @@ const MessageBubble = memo(function MessageBubble({
                 variant="ghost"
                 onClick={closePreview}
                 aria-label={t('api_chat_close_image')}
-                className="absolute top-4 right-4 z-20 size-9 rounded-full border border-white/15 bg-black/40 text-white/90 backdrop-blur-md hover:bg-black/60 hover:text-white"
+                className="border-border absolute top-4 right-4 z-20 size-9 rounded-full border bg-black/40 text-white/90 backdrop-blur-md hover:bg-black/60 hover:text-white"
               >
                 <X />
               </IconButton>
@@ -271,7 +271,7 @@ const MessageBubble = memo(function MessageBubble({
               <div
                 role="toolbar"
                 aria-label={t('api_chat_open_image')}
-                className="absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-black/55 px-2 py-1.5 text-white/90 shadow-2xl backdrop-blur-xl"
+                className="border-border absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-full border bg-black/55 px-2 py-1.5 text-white/90 shadow-2xl backdrop-blur-xl"
               >
                 <IconButton
                   type="button"
@@ -280,7 +280,7 @@ const MessageBubble = memo(function MessageBubble({
                   onClick={() => zoomPreview(-0.25)}
                   aria-label={t('zoom_out')}
                   title={t('zoom_out')}
-                  className="text-white/80 hover:bg-white/15 hover:text-white disabled:opacity-40"
+                  className="hover:bg-default text-white/80 hover:text-white disabled:opacity-40"
                   disabled={previewZoom <= 0.5}
                 >
                   <Minus />
@@ -295,7 +295,7 @@ const MessageBubble = memo(function MessageBubble({
                   onClick={() => zoomPreview(0.25)}
                   aria-label={t('zoom_in')}
                   title={t('zoom_in')}
-                  className="text-white/80 hover:bg-white/15 hover:text-white disabled:opacity-40"
+                  className="hover:bg-default text-white/80 hover:text-white disabled:opacity-40"
                   disabled={previewZoom >= 4}
                 >
                   <Plus />
@@ -303,19 +303,19 @@ const MessageBubble = memo(function MessageBubble({
                 <button
                   type="button"
                   onClick={() => setPreviewZoom(1)}
-                  className="text-ql-11 focus-visible:ring-ring/70 rounded-full px-2.5 py-1 font-medium text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:outline-none"
+                  className="text-ql-11 focus-visible:ring-focus/70 hover:bg-default rounded-full px-2.5 py-1 font-medium text-white/80 transition-colors hover:text-white focus-visible:ring-2 focus-visible:outline-none"
                 >
                   {t('fit_to_screen')}
                 </button>
                 <button
                   type="button"
                   onClick={showActualSize}
-                  className="text-ql-11 focus-visible:ring-ring/70 flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-white/80 transition-colors hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:outline-none"
+                  className="text-ql-11 focus-visible:ring-focus/70 hover:bg-default flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-white/80 transition-colors hover:text-white focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <Maximize2 className="size-3" aria-hidden />
                   100%
                 </button>
-                <span aria-hidden className="mx-0.5 h-4 w-px bg-white/20" />
+                <span aria-hidden className="bg-default mx-0.5 h-4 w-px" />
                 <IconButton
                   type="button"
                   size="compact"
@@ -323,7 +323,7 @@ const MessageBubble = memo(function MessageBubble({
                   onClick={() => void copyPreviewImage()}
                   aria-label={t('copy_image')}
                   title={t('copy_image')}
-                  className="text-white/80 hover:bg-white/15 hover:text-white"
+                  className="hover:bg-default text-white/80 hover:text-white"
                 >
                   <Copy />
                 </IconButton>
@@ -334,7 +334,7 @@ const MessageBubble = memo(function MessageBubble({
                   onClick={savePreviewImage}
                   aria-label={t('save_image')}
                   title={t('save_image')}
-                  className="text-white/80 hover:bg-white/15 hover:text-white"
+                  className="hover:bg-default text-white/80 hover:text-white"
                 >
                   <Download />
                 </IconButton>
@@ -380,7 +380,7 @@ const MessageBubble = memo(function MessageBubble({
         ) : (
           <div
             className={`relative ${isUser ? 'text-ql-13 leading-relaxed' : 'text-ql-14 leading-7'} ${
-              isError ? 'text-destructive' : 'text-foreground'
+              isError ? 'text-danger' : 'text-foreground'
             }`}
           >
             <MessageContent content={message.content} />
@@ -401,7 +401,7 @@ const MessageBubble = memo(function MessageBubble({
                         size="compact"
                         variant="ghost"
                         onClick={() => setIsEditing(true)}
-                        className="text-ql-10 text-muted-foreground"
+                        className="text-ql-10 text-muted"
                         aria-label={t('api_chat_edit')}
                       >
                         <Pencil />
@@ -418,7 +418,7 @@ const MessageBubble = memo(function MessageBubble({
             <div className="mt-1 flex items-center gap-2.5 px-1">
               {message.model && (
                 <span
-                  className="text-ql-10 text-muted-foreground/80 max-w-[180px] truncate font-mono select-none"
+                  className="text-ql-10 text-muted/80 max-w-[180px] truncate font-mono select-none"
                   title={message.model}
                 >
                   {message.model}
@@ -435,7 +435,7 @@ const MessageBubble = memo(function MessageBubble({
                         size="compact"
                         variant="ghost"
                         onClick={onRegenerate}
-                        className="text-ql-10 text-muted-foreground"
+                        className="text-ql-10 text-muted"
                         aria-label={t('api_chat_regenerate_tooltip')}
                       >
                         <RefreshCw />

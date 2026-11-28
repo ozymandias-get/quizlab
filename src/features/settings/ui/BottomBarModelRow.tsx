@@ -10,8 +10,8 @@ import SettingsToggleSwitch from './shared/SettingsToggleSwitch'
 
 const ROW_BASE =
   'motion-normal flex cursor-pointer items-center justify-between rounded-xl border p-3 transition-colors'
-const ROW_ACTIVE = 'border-white/[0.09] bg-white/[0.03]'
-const ROW_IDLE = 'border-white/[0.07] bg-transparent hover:bg-white/[0.03]'
+const ROW_ACTIVE = 'border-border bg-default'
+const ROW_IDLE = 'border-border bg-transparent hover:bg-default'
 const HOVER_AFFORDANCE =
   'opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 group-focus-visible:opacity-100 motion-reduce:opacity-100'
 
@@ -44,13 +44,11 @@ const BottomBarModelRow = memo(function BottomBarModelRow({
       <div className="flex min-w-0 items-center gap-2">
         <GripVertical
           aria-hidden="true"
-          className={`${HOVER_AFFORDANCE} text-muted-foreground h-4 w-4 shrink-0`}
+          className={`${HOVER_AFFORDANCE} text-muted h-4 w-4 shrink-0`}
         />
         <div className="flex size-5 shrink-0 items-center justify-center">
           {getAiIcon(site.icon || modelId) || (
-            <span className="text-muted-foreground text-ql-12 font-semibold">
-              {displayName.charAt(0)}
-            </span>
+            <span className="text-muted text-ql-12 font-semibold">{displayName.charAt(0)}</span>
           )}
         </div>
         <Label className="text-foreground text-ql-12 min-w-0 cursor-pointer truncate font-medium">

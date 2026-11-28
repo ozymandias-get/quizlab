@@ -23,7 +23,7 @@ const PdfTabStrip = lazy(() =>
 )
 
 const GPU_STYLE = {
-  border: '1px solid oklch(var(--border) / 0.7)',
+  border: '1px solid var(--border)',
   borderRadius: 'var(--radius-2xl)'
 }
 
@@ -54,8 +54,8 @@ interface LeftPanelProps {
 const DropOverlay = ({ isVisible, t }: { isVisible: boolean; t: (key: string) => string }) => {
   if (!isVisible) return null
   return (
-    <div className="z-overlay animate-in fade-in motion-normal absolute inset-0 flex items-center justify-center bg-zinc-950/85 p-6 backdrop-blur-xl">
-      <div className="relative flex w-full max-w-xs flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed border-white/25 bg-zinc-950/80 p-6 text-center shadow-2xl backdrop-blur-xl">
+    <div className="z-overlay animate-in fade-in motion-normal bg-surface absolute inset-0 flex items-center justify-center p-6 backdrop-blur-xl">
+      <div className="border-border bg-surface relative flex w-full max-w-xs flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed p-6 text-center shadow-2xl backdrop-blur-xl">
         <BorderBeam
           size={100}
           duration={10}
@@ -63,14 +63,14 @@ const DropOverlay = ({ isVisible, t }: { isVisible: boolean; t: (key: string) =>
           colorFrom="#a1a1aa"
           colorTo="#3f3f46"
         />
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.07] bg-white/[0.04] text-zinc-200">
+        <div className="border-border bg-default text-foreground flex h-12 w-12 items-center justify-center rounded-xl border">
           <ImportIcon className="h-6 w-6" />
         </div>
         <div>
-          <h3 className="text-ql-13 font-semibold tracking-tight text-zinc-100">
+          <h3 className="text-ql-13 text-foreground font-semibold tracking-tight">
             {t('drop_pdf_title')}
           </h3>
-          <p className="text-ql-11 mt-0.5 text-zinc-400">{t('drop_pdf_desc')}</p>
+          <p className="text-ql-11 text-muted mt-0.5">{t('drop_pdf_desc')}</p>
         </div>
       </div>
     </div>

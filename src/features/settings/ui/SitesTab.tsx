@@ -118,10 +118,8 @@ const SitesTab = memo(() => {
         }
         footer={
           <div className="flex items-center justify-between gap-3">
-            <p className="text-ql-11 text-muted-foreground tracking-ql-normal">
-              {t('active_sites')}
-            </p>
-            <p className="text-ql-11 text-muted-foreground shrink-0 tabular-nums">
+            <p className="text-ql-11 text-muted tracking-ql-normal">{t('active_sites')}</p>
+            <p className="text-ql-11 text-muted shrink-0 tabular-nums">
               <span className="text-foreground font-semibold">{enabledSitesCount}</span>
               {` / ${sitesList.length} ${t('sites_count')}`}
             </p>

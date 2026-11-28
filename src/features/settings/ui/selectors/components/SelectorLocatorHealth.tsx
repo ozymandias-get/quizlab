@@ -62,10 +62,10 @@ function resolveHealthState(row: LocatorRow, configHealth: SelectorHealthState):
 
 const STATE_STYLES: Record<string, string> = {
   ready: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
-  migrated: 'border-primary/30 bg-primary/10 text-primary',
+  migrated: 'border-accent/30 bg-default/10 text-accent',
   repaired: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
   needs_repick: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
-  missing: 'border-white/[0.07] bg-white/[0.03] text-muted-foreground'
+  missing: 'border-border bg-default text-muted'
 }
 
 export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHealthProps) {
@@ -75,9 +75,9 @@ export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHeal
   const panelId = useId()
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5">
+    <div className="border-border bg-default flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5">
       <div className="flex items-center gap-2">
-        <span className="text-ql-11 text-muted-foreground font-medium">
+        <span className="text-ql-11 text-muted font-medium">
           {t('selectors_locator_health_label')}
         </span>
         <span aria-hidden className="bg-border h-px flex-1" />
@@ -87,7 +87,7 @@ export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHeal
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => setIsOpen((open) => !open)}
-        className="text-ql-11 text-muted-foreground hover:text-foreground focus-visible:ring-ring/70 flex cursor-pointer items-center gap-1.5 self-start rounded-md py-0.5 select-none focus-visible:ring-2 focus-visible:outline-none"
+        className="text-ql-11 text-muted hover:text-foreground focus-visible:ring-focus/70 flex cursor-pointer items-center gap-1.5 self-start rounded-md py-0.5 select-none focus-visible:ring-2 focus-visible:outline-none"
       >
         <ChevronDown
           aria-hidden
@@ -118,7 +118,7 @@ export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHeal
                   {t(`selectors_health_${state}`)}
                 </span>
                 {row.repaired && (
-                  <span className="text-ql-11 text-muted-foreground">
+                  <span className="text-ql-11 text-muted">
                     {t('selectors_repair_summary', {
                       confidence: t(`selectors_confidence_${row.confidenceLevel ?? 'high'}`),
                       date: row.repairedAt ? new Date(row.repairedAt).toLocaleDateString() : '—'
@@ -126,9 +126,7 @@ export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHeal
                   </span>
                 )}
                 {row.awaitingPromotion && !row.repaired && (
-                  <span className="text-ql-11 text-muted-foreground">
-                    {t('selectors_repair_pending')}
-                  </span>
+                  <span className="text-ql-11 text-muted">{t('selectors_repair_pending')}</span>
                 )}
               </li>
             )

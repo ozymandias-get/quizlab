@@ -35,8 +35,8 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
 }: SelectorCardDetailsProps) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <div className="flex flex-col gap-2 rounded-xl border border-white/[0.07] bg-zinc-950/40 p-4">
-        <div className="text-muted-foreground flex items-center gap-2">
+      <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4">
+        <div className="text-muted flex items-center gap-2">
           <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
             {t('selectors_saved_host_label')}
           </span>
@@ -48,7 +48,7 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
             {savedHost || t('selectors_host_unavailable')}
           </span>
           {existingTab && (
-            <span className="text-ql-10 text-muted-foreground shrink-0 rounded-full border border-white/[0.07] bg-white/[0.04] px-2 py-0.5 font-medium">
+            <span className="text-ql-10 text-muted border-border bg-default shrink-0 rounded-full border px-2 py-0.5 font-medium">
               {t('selectors_tab_ready')}
             </span>
           )}
@@ -61,7 +61,7 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
         )}
 
         {!canTestOnCurrentTab && (
-          <p className="text-ql-12 text-muted-foreground leading-relaxed">
+          <p className="text-ql-12 text-muted leading-relaxed">
             {t('selectors_test_requires_active_tab')}
           </p>
         )}
@@ -69,8 +69,8 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
 
       <SelectorLocatorHealth config={selectorConfig} t={t} />
 
-      <div className="flex flex-col gap-2 rounded-xl border border-white/[0.07] bg-zinc-950/40 p-4 md:col-span-2">
-        <div className="text-muted-foreground flex items-center gap-2">
+      <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4 md:col-span-2">
+        <div className="text-muted flex items-center gap-2">
           <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
             {t('selectors_submit_mode_label')}
           </span>
@@ -89,10 +89,10 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
                 onClick={() =>
                   selectorEntry && onSubmitModeChange(selectorEntry.hostname, option.value)
                 }
-                className={`focus-visible:ring-ring/70 rounded-lg border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`focus-visible:ring-focus/70 rounded-lg border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
                   isActive
-                    ? 'border-white/[0.09] bg-white/[0.04]'
-                    : 'text-muted-foreground hover:text-foreground border-transparent hover:bg-white/[0.03]'
+                    ? 'border-border bg-default'
+                    : 'text-muted hover:text-foreground hover:bg-default border-transparent'
                 }`}
               >
                 <span

@@ -169,13 +169,13 @@ const ModelSelector = memo(function ModelSelector({
               setIsOpen(!isOpen)
               setModelSearch('')
             }}
-            className="group/btn text-ql-12 text-muted-foreground hover:text-foreground focus-visible:ring-ring/70 flex h-7 max-w-[220px] min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.04] px-2.5 font-medium shadow-2xs transition-colors hover:border-white/20 hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:outline-none"
+            className="group/btn text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus/70 border-border bg-default hover:border-border hover:bg-default flex h-7 max-w-[220px] min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 font-medium shadow-2xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
             aria-haspopup="listbox"
             aria-expanded={isOpen}
             aria-controls={listboxId}
             data-state={isOpen ? 'open' : 'closed'}
           >
-            <Sparkles className="text-primary/80 h-3 w-3 shrink-0" />
+            <Sparkles className="text-accent/80 h-3 w-3 shrink-0" />
 
             <span
               className="text-foreground max-w-[140px] min-w-0 truncate font-medium"
@@ -183,14 +183,14 @@ const ModelSelector = memo(function ModelSelector({
             >
               {currentDisplayName}
             </span>
-            <ChevronDown className="text-muted-foreground h-3 w-3 shrink-0 opacity-60 transition-transform duration-200 group-data-[state=open]/btn:rotate-180" />
+            <ChevronDown className="text-muted h-3 w-3 shrink-0 opacity-60 transition-transform duration-200 group-data-[state=open]/btn:rotate-180" />
           </button>
         }
       >
-        <div className="relative mb-1 border-b border-white/[0.07] pb-1.5">
+        <div className="border-border relative mb-1 border-b pb-1.5">
           <InputGroup>
             <InputGroupAddon align="inline-start">
-              <Search className="text-muted-foreground/60 h-3 w-3" />
+              <Search className="text-muted/60 h-3 w-3" />
             </InputGroupAddon>
             <Input
               // eslint-disable-next-line jsx-a11y/no-autofocus -- focus search input when popover opens
@@ -218,7 +218,7 @@ const ModelSelector = memo(function ModelSelector({
           className="custom-scrollbar max-h-[200px] min-h-0 flex-1 space-y-0.5 overflow-y-auto p-0.5"
         >
           {allModels.length === 0 ? (
-            <div className="text-ql-11 text-muted-foreground px-3 py-3 text-center leading-normal">
+            <div className="text-ql-11 text-muted px-3 py-3 text-center leading-normal">
               {t('api_chat_no_fetched_models')}
             </div>
           ) : filteredModels.length > 0 ? (
@@ -241,19 +241,19 @@ const ModelSelector = memo(function ModelSelector({
                   title={model}
                   className={`text-ql-12 flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-mono font-medium transition-colors ${
                     isSelected
-                      ? 'bg-primary/10 text-primary font-semibold'
+                      ? 'bg-default/10 text-accent font-semibold'
                       : isActive
-                        ? 'text-foreground bg-white/[0.07]'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
+                        ? 'text-foreground bg-default'
+                        : 'text-muted hover:text-foreground hover:bg-default'
                   }`}
                 >
                   <span className="truncate">{model}</span>
-                  {isSelected && <Check className="text-primary h-3.5 w-3.5 shrink-0" />}
+                  {isSelected && <Check className="text-accent h-3.5 w-3.5 shrink-0" />}
                 </div>
               )
             })
           ) : (
-            <div className="text-ql-11 text-muted-foreground px-3 py-3 text-center">
+            <div className="text-ql-11 text-muted px-3 py-3 text-center">
               {t('api_chat_no_models_found')}
             </div>
           )}

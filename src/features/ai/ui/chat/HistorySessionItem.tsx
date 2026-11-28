@@ -111,8 +111,8 @@ const HistorySessionItem = memo(function HistorySessionItem({
     <div
       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${
         isActive
-          ? 'border-primary/30 bg-primary/10 text-primary'
-          : 'text-muted-foreground group-hover:text-foreground border-white/[0.07] bg-white/[0.04]'
+          ? 'border-accent/30 bg-default/10 text-accent'
+          : 'text-muted group-hover:text-foreground border-border bg-default'
       }`}
     >
       {modelIcon ? (
@@ -124,8 +124,8 @@ const HistorySessionItem = memo(function HistorySessionItem({
   )
 
   const metadata = (
-    <div className="text-ql-11 text-muted-foreground mt-1 flex min-w-0 items-center gap-2 tabular-nums select-none">
-      <span className="flex shrink-0 items-center gap-1 rounded-md border border-white/[0.07] bg-white/[0.04] px-1.5 py-0.5">
+    <div className="text-ql-11 text-muted mt-1 flex min-w-0 items-center gap-2 tabular-nums select-none">
+      <span className="border-border bg-default flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5">
         <MessageSquare className="h-3 w-3 shrink-0" />
         {t('api_chat_msg_count', { count: String(msgCount) })}
       </span>
@@ -142,8 +142,8 @@ const HistorySessionItem = memo(function HistorySessionItem({
     <div
       className={`group motion-normal relative flex h-full items-center justify-between overflow-hidden rounded-xl border p-2.5 transition-colors ${
         isActive
-          ? 'border-white/[0.07] bg-white/[0.07]'
-          : 'border-transparent hover:border-white/5 hover:bg-white/5'
+          ? 'border-border bg-default'
+          : 'hover:border-border hover:bg-default border-transparent'
       }`}
     >
       {isEditing ? (
@@ -164,7 +164,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
                 size="sm"
                 aria-invalid={isTitleEmpty || undefined}
                 aria-describedby={isTitleEmpty ? editErrorId : undefined}
-                className="min-w-0 flex-1 px-2 py-0.5 text-zinc-100 sm:max-w-64"
+                className="text-foreground min-w-0 flex-1 px-2 py-0.5 sm:max-w-64"
               />
               <IconButton
                 type="button"
@@ -186,17 +186,13 @@ const HistorySessionItem = memo(function HistorySessionItem({
                 onClick={cancelEdit}
                 aria-label={t('api_chat_cancel')}
                 title={t('api_chat_cancel')}
-                className="text-destructive/80 hover:bg-destructive/10 hover:text-destructive shrink-0"
+                className="text-danger/80 hover:bg-danger/10 hover:text-danger shrink-0"
               >
                 <X />
               </IconButton>
             </div>
             {isTitleEmpty && (
-              <span
-                id={editErrorId}
-                role="alert"
-                className="text-destructive text-ql-11 mt-1 block"
-              >
+              <span id={editErrorId} role="alert" className="text-danger text-ql-11 mt-1 block">
                 {t('api_chat_title_required')}
               </span>
             )}
@@ -209,7 +205,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
           onClick={() => onSelect(session.id)}
           aria-label={session.title}
           aria-current={isActive || undefined}
-          className="focus-visible:ring-ring/70 flex min-w-0 flex-1 items-center gap-3 rounded-md pr-20 text-left focus-visible:ring-2 focus-visible:outline-none"
+          className="focus-visible:ring-focus/70 flex min-w-0 flex-1 items-center gap-3 rounded-md pr-20 text-left focus-visible:ring-2 focus-visible:outline-none"
         >
           {icon}
 
@@ -221,8 +217,8 @@ const HistorySessionItem = memo(function HistorySessionItem({
                 {session.title}
               </span>
               {isActive && (
-                <span className="text-ql-10 border-primary/20 bg-primary/10 py-0.2 text-primary flex shrink-0 items-center gap-1 rounded-full border px-2 font-semibold select-none">
-                  <span className="bg-primary h-1 w-1 shrink-0 rounded-full" />
+                <span className="text-ql-10 border-accent/20 bg-default/10 py-0.2 text-accent flex shrink-0 items-center gap-1 rounded-full border px-2 font-semibold select-none">
+                  <span className="bg-default h-1 w-1 shrink-0 rounded-full" />
                   {t('api_chat_active_badge')}
                 </span>
               )}
@@ -248,7 +244,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
               size="compact"
               onClick={() => onStartEdit(session.id, session.title)}
               disabled={isDeleting}
-              className="text-muted-foreground hover:text-foreground rounded-full hover:bg-white/10"
+              className="text-muted hover:text-foreground hover:bg-default rounded-full"
               aria-label={t('api_chat_rename_tooltip')}
             >
               <Pencil />
@@ -265,7 +261,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
             // the write and could resurrect or lose the session.
             disabled={isDeleting || isSavingEdit}
             aria-busy={isDeleting || undefined}
-            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive rounded-full"
+            className="text-muted hover:bg-danger/10 hover:text-danger rounded-full"
             aria-label={t('api_chat_delete_tooltip')}
           >
             {isDeleting ? <Loader2 className="animate-spin" /> : <Trash2 />}

@@ -276,7 +276,7 @@ function FocusOverlay({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: reducedMotion ? 0 : 0.18 }}
-            className="text-foreground shadow-ambient-md text-ql-11 pointer-events-none absolute top-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/[0.07] bg-zinc-950/80 px-3 py-1.5 font-medium backdrop-blur-xl"
+            className="text-foreground shadow-ambient-md text-ql-11 border-border bg-surface pointer-events-none absolute top-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1.5 font-medium backdrop-blur-xl"
           >
             <Kbd size="xs">ESC</Kbd>
             <span>{t('focus_esc_hint')}</span>
@@ -299,10 +299,8 @@ function FocusOverlay({
             covered nor unclickable. `window-controls-safe` also keeps this
             header's own close button clear of the native Windows caption
             buttons, which sit above the renderer in that corner. */}
-        <header className="window-controls-safe flex h-12 shrink-0 items-center justify-between border-b border-white/[0.07] bg-zinc-950/40 px-4 backdrop-blur-xl">
-          <span className="text-ql-12 text-muted-foreground min-w-0 truncate font-medium">
-            {focusTitle}
-          </span>
+        <header className="window-controls-safe border-border bg-surface flex h-12 shrink-0 items-center justify-between border-b px-4 backdrop-blur-xl">
+          <span className="text-ql-12 text-muted min-w-0 truncate font-medium">{focusTitle}</span>
           <FocusCloseButton ref={closeButtonRef} onClick={requestClose} label={closeLabel} />
         </header>
 

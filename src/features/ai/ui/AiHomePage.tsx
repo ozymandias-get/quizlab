@@ -70,7 +70,7 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
           width={24}
           height={24}
           cr={1}
-          className="pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,white,transparent_75%)] text-zinc-500 opacity-10"
+          className="text-muted pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,white,transparent_75%)] opacity-10"
         />
         <div className="@container relative z-10 flex flex-col gap-4">
           <AiHomeHero
@@ -101,9 +101,7 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
                 showApiChat={false}
               />
             ) : (
-              <p className="text-ql-12 text-muted-foreground py-2">
-                {t('ai_home.favorites_empty')}
-              </p>
+              <p className="text-ql-12 text-muted py-2">{t('ai_home.favorites_empty')}</p>
             )}
           </AiHomeSection>
 
@@ -162,7 +160,7 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
                 onRemove={removeRecentWork}
               />
             ) : (
-              <p className="text-ql-12 text-muted-foreground py-2">{t('ai_home.recent_empty')}</p>
+              <p className="text-ql-12 text-muted py-2">{t('ai_home.recent_empty')}</p>
             )}
           </AiHomeSection>
 
@@ -181,7 +179,7 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
                 onRemove={removePinnedProject}
               />
             ) : (
-              <p className="text-ql-12 text-muted-foreground py-2">{t('ai_home.pinned_empty')}</p>
+              <p className="text-ql-12 text-muted py-2">{t('ai_home.pinned_empty')}</p>
             )}
           </AiHomeSection>
         </div>

@@ -81,13 +81,13 @@ function DraftSendControls({
   const statusTone = isIncomplete
     ? 'text-amber-400'
     : feedback === 'error'
-      ? 'text-destructive'
+      ? 'text-danger'
       : feedback === 'sending'
         ? 'text-foreground'
-        : 'text-muted-foreground'
+        : 'text-muted'
 
   return (
-    <div className="flex min-h-8 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-b-2xl border-t border-white/[0.07] bg-zinc-950/40 px-3.5 py-1.5">
+    <div className="border-border bg-surface flex min-h-8 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-b-2xl border-t px-3.5 py-1.5">
       <label
         className={cn(
           'flex shrink-0 items-center gap-2 select-none',
@@ -103,24 +103,22 @@ function DraftSendControls({
           // ekran okuyucu için tek başına yetersiz.
           aria-label={autoSend ? t('auto_send_on') : t('auto_send_off')}
         />
-        <span className="text-ql-11 text-muted-foreground font-medium">
-          {t('ai_send_mode_auto')}
-        </span>
+        <span className="text-ql-11 text-muted font-medium">{t('ai_send_mode_auto')}</span>
         {/* Anahtar tek başına durumu söylemez; kısa metin hem "Açık/Kapalı"
             hem de auto-send'in ne anlama geldiğini görünür kılar. */}
         <span
           style={
             autoSend
               ? {
-                  color: 'var(--selection-color-source, oklch(var(--primary)))',
+                  color: 'var(--selection-color-source, var(--accent))',
                   backgroundColor:
-                    'color-mix(in oklch, var(--selection-color-source, oklch(var(--primary))) 14%, transparent)'
+                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 14%, transparent)'
                 }
               : undefined
           }
           className={cn(
             'text-ql-10 shrink-0 rounded-full px-1.5 py-0.5 font-semibold transition-colors @max-[24rem]:hidden',
-            autoSend ? 'bg-primary/10 text-primary' : 'text-muted-foreground bg-zinc-900/60'
+            autoSend ? 'bg-default/10 text-accent' : 'text-muted bg-surface'
           )}
         >
           {autoSend ? t('ai_send_auto_on') : t('ai_send_auto_off')}
@@ -131,7 +129,7 @@ function DraftSendControls({
         <button
           type="button"
           onClick={onRetry}
-          className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring/70 text-ql-11 flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 transition-colors focus-visible:ring-1 focus-visible:outline-none"
+          className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus/70 text-ql-11 flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 transition-colors focus-visible:ring-1 focus-visible:outline-none"
         >
           <RotateCcw className="size-3 shrink-0" aria-hidden />
           {t('ai_send_retry')}
@@ -144,7 +142,7 @@ function DraftSendControls({
         <button
           type="button"
           onClick={onDismiss}
-          className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring/70 text-ql-11 shrink-0 rounded-full px-2 py-0.5 transition-colors focus-visible:ring-1 focus-visible:outline-none"
+          className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus/70 text-ql-11 shrink-0 rounded-full px-2 py-0.5 transition-colors focus-visible:ring-1 focus-visible:outline-none"
         >
           {t('ai_send_dismiss')}
         </button>
@@ -242,8 +240,8 @@ export function DraftSendButton({
         className={cn(
           'text-ql-11 h-7 min-w-[120px] shrink-0 justify-center gap-1.5 rounded-full px-3 font-semibold transition-[background-color,color,box-shadow] @max-[330px]:min-w-0 @max-[330px]:px-2.5',
           isDisabled
-            ? 'border-0 bg-zinc-800 text-zinc-400 opacity-100 shadow-none hover:bg-zinc-800'
-            : 'bg-zinc-100 text-zinc-950 shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:bg-white hover:shadow-[0_0_24px_rgba(255,255,255,0.18)]'
+            ? 'bg-surface-tertiary text-muted hover:bg-surface-tertiary border-0 opacity-100 shadow-none'
+            : 'bg-foreground text-background shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:bg-white hover:shadow-[0_0_24px_rgba(255,255,255,0.18)]'
         )}
       >
         <SendIcon className={cn('size-3.5', intent === 'sending' && 'animate-spin')} aria-hidden />

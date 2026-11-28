@@ -117,7 +117,7 @@ export default memo(function SelectorCard({
             transition={panelTransition}
             className="overflow-hidden will-change-[height,opacity]"
           >
-            <div className="mt-4 flex flex-col border-t border-white/[0.07] pt-4">
+            <div className="border-border mt-4 flex flex-col border-t pt-4">
               <SelectorCardDetails
                 savedHost={savedHost}
                 existingTab={existingTab}

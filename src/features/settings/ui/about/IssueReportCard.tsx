@@ -140,13 +140,13 @@ const IssueReportCard = memo(({ t, appVersion }: IssueReportCardProps) => {
         }
       />
 
-      <div className="mt-2 rounded-xl border border-white/[0.07] bg-zinc-950/40">
+      <div className="border-border bg-surface mt-2 rounded-xl border">
         <button
           type="button"
           aria-expanded={isPreviewOpen}
           aria-controls={previewId}
           onClick={() => setIsPreviewOpen((open) => !open)}
-          className="text-ql-11 text-muted-foreground hover:text-foreground focus-visible:ring-ring/70 flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left font-medium select-none focus-visible:ring-2 focus-visible:outline-none"
+          className="text-ql-11 text-muted hover:text-foreground focus-visible:ring-focus/70 flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left font-medium select-none focus-visible:ring-2 focus-visible:outline-none"
         >
           {t('preview_report_data')}
           <ChevronDown
@@ -159,7 +159,7 @@ const IssueReportCard = memo(({ t, appVersion }: IssueReportCardProps) => {
         <CollapsiblePanel isOpen={isPreviewOpen}>
           <pre
             id={previewId}
-            className="custom-scrollbar text-ql-11 text-muted-foreground max-h-56 overflow-auto border-t border-white/[0.07] p-3 font-mono break-words whitespace-pre-wrap"
+            className="custom-scrollbar text-ql-11 text-muted border-border max-h-56 overflow-auto border-t p-3 font-mono break-words whitespace-pre-wrap"
           >
             {report}
           </pre>

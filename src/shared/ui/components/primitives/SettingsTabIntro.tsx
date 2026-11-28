@@ -35,7 +35,7 @@ function SettingsTabIntro({
             )}
             {description && !hideDescription && (
               <p
-                className={`text-ql-12 text-muted-foreground leading-relaxed [@media(max-height:700px)]:hidden ${title ? 'mt-0.5' : ''}`}
+                className={`text-ql-12 text-muted leading-relaxed [@media(max-height:700px)]:hidden ${title ? 'mt-0.5' : ''}`}
               >
                 {description}
               </p>

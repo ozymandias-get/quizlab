@@ -1,7 +1,7 @@
 .pdf-viewer-container {
   /* The letterbox around a fitted page is a desktop surface, not the app's
      page background: a neutral muted tone softens the white-document step. */
-  background: oklch(var(--muted) / 0.3);
+  background: var(--surface-secondary);
   position: relative;
   overflow: hidden;
   height: 100%;
@@ -26,16 +26,16 @@
 }
 
 .pdf-viewer-container ::-webkit-scrollbar-track {
-  background: oklch(0.15 0.01 60);
+  background: transparent;
 }
 
 .pdf-viewer-container ::-webkit-scrollbar-thumb {
-  background: oklch(0.4 0.01 60 / 0.5);
+  background: var(--app-scrollbar-thumb);
   border-radius: 4px;
 }
 
 .pdf-viewer-container ::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.5 0.01 60 / 0.6);
+  background: var(--app-scrollbar-thumb-hover);
 }
 
 /* ── Pan mode owns the pointer ────────────────────────────────────────

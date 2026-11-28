@@ -193,7 +193,7 @@ export function MagicCard(props: MagicCardProps) {
           gradient bleed through the whole surface, which read as uneven
           opacity on a dark card and washed out the hover spotlight. The
           spotlight layer (z-30) still draws above it. */}
-      <div className="pointer-events-none absolute inset-px z-20 rounded-[inherit] bg-zinc-950" />
+      <div className="bg-surface pointer-events-none absolute inset-px z-20 rounded-[inherit]" />
 
       {mode === 'gradient' && !prefersReducedMotion && (
         <motion.div

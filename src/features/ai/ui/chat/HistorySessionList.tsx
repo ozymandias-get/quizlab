@@ -95,7 +95,7 @@ function HistorySessionList({
           absoluteTop === undefined ? 'mb-2' : 'absolute right-0 left-0 z-10 mb-2'
         } ${
           keyboardIndex === index
-            ? 'border-primary/60 border-l-2 bg-white/[0.06]'
+            ? 'border-accent/60 bg-default border-l-2'
             : 'border-l-2 border-transparent'
         }`}
         style={
@@ -177,7 +177,7 @@ function HistorySessionList({
         <div
           role="status"
           aria-live="polite"
-          className="text-muted-foreground flex h-full items-center justify-center gap-2"
+          className="text-muted flex h-full items-center justify-center gap-2"
         >
           <Loader2 className="h-4 w-4 animate-spin" />
           <span className="text-ql-13">{t('api_chat_searching')}</span>

@@ -2,7 +2,7 @@ import type { HealthTone, SelectorHealthState } from './types'
 
 /**
  * `border` drives the card surface, so it follows the interactive-card recipe
- * (idle `bg-card` + `hover:bg-white/5`) and only the border colour carries the
+ * (idle `bg-surface` + `hover:bg-default`) and only the border colour carries the
  * state. `badge` / `icon` stay semantic — they encode health, not decoration.
  */
 export function getHealthTone(health: SelectorHealthState): HealthTone {
@@ -11,31 +11,31 @@ export function getHealthTone(health: SelectorHealthState): HealthTone {
       return {
         badge: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
         icon: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
-        border: 'border-emerald-500/30 bg-zinc-900/45 hover:bg-white/5'
+        border: 'border-emerald-500/30 bg-surface hover:bg-default'
       }
     case 'migrated':
       return {
-        badge: 'border-primary/30 bg-primary/10 text-primary',
-        icon: 'border-primary/30 bg-primary/10 text-primary',
-        border: 'border-primary/30 bg-zinc-900/45 hover:bg-white/5'
+        badge: 'border-accent/30 bg-default/10 text-accent',
+        icon: 'border-accent/30 bg-default/10 text-accent',
+        border: 'border-accent/30 bg-surface hover:bg-default'
       }
     case 'repaired':
       return {
         badge: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
         icon: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
-        border: 'border-sky-500/30 bg-zinc-900/45 hover:bg-white/5'
+        border: 'border-sky-500/30 bg-surface hover:bg-default'
       }
     case 'needs_repick':
       return {
-        badge: 'border-destructive/30 bg-destructive/10 text-destructive',
-        icon: 'border-destructive/30 bg-destructive/10 text-destructive',
-        border: 'border-destructive/30 bg-zinc-900/45 hover:bg-white/5'
+        badge: 'border-danger/30 bg-danger/10 text-danger',
+        icon: 'border-danger/30 bg-danger/10 text-danger',
+        border: 'border-danger/30 bg-surface hover:bg-default'
       }
     default:
       return {
-        badge: 'border-white/[0.07] bg-white/[0.04] text-muted-foreground',
-        icon: 'border-white/[0.07] bg-white/[0.04] text-muted-foreground',
-        border: 'border-white/[0.07] bg-zinc-900/45 hover:bg-white/5'
+        badge: 'border-border bg-default text-muted',
+        icon: 'border-border bg-default text-muted',
+        border: 'border-border bg-surface hover:bg-default'
       }
   }
 }

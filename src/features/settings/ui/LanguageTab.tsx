@@ -41,10 +41,10 @@ const LanguageTab = memo(() => {
               transition={{ delay: index * 0.04 }}
               className={({ checked }) =>
                 cn(
-                  'focus-visible:ring-ring/70 group motion-normal relative flex w-full cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                  'focus-visible:ring-focus/70 group motion-normal relative flex w-full cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
                   checked
-                    ? 'border-white/[0.09] bg-white/[0.03]'
-                    : 'border-white/[0.07] bg-transparent hover:bg-white/[0.03]'
+                    ? 'border-border bg-default'
+                    : 'border-border hover:bg-default bg-transparent'
                 )
               }
             >
@@ -52,7 +52,7 @@ const LanguageTab = memo(() => {
                 <>
                   <div
                     aria-hidden
-                    className="text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04]"
+                    className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
                   >
                     <span className="text-ql-14 leading-none">{lang.flag}</span>
                   </div>
@@ -61,16 +61,14 @@ const LanguageTab = memo(() => {
                     <Label className="text-foreground text-ql-13 block truncate font-semibold">
                       {lang.nativeName}
                     </Label>
-                    <span className="text-muted-foreground text-ql-12 mt-0.5 block truncate">
-                      {lang.name}
-                    </span>
+                    <span className="text-muted text-ql-12 mt-0.5 block truncate">{lang.name}</span>
                   </div>
 
                   <div
                     aria-hidden
                     className={cn(
                       'size-4 shrink-0 rounded-full border-2 transition-colors',
-                      checked ? 'border-primary bg-primary' : 'border-white/20 bg-transparent'
+                      checked ? 'border-accent bg-default' : 'border-border bg-transparent'
                     )}
                   />
                 </>
@@ -79,8 +77,8 @@ const LanguageTab = memo(() => {
           ))}
         </RadioGroup>
 
-        <div className="border-t border-white/[0.07] pt-4">
-          <p className="text-muted-foreground text-ql-12">
+        <div className="border-border border-t pt-4">
+          <p className="text-muted text-ql-12">
             {t('current_language')}:{' '}
             <span className="text-foreground font-semibold">
               {languages[language]?.nativeName || language}

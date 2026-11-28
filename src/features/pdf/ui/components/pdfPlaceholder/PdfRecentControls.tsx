@@ -54,13 +54,13 @@ function PdfRecentControls({
     <>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <History className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+          <History className="text-muted h-3.5 w-3.5 shrink-0" />
           <h3 className="text-ql-13 text-foreground truncate font-semibold">
             {t('resume_reading')}
           </h3>
           {recentCount > 0 && (
             <span
-              className="text-ql-11 inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.04] px-1.5 text-zinc-400 tabular-nums"
+              className="text-ql-11 border-border bg-default text-muted inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1.5 tabular-nums"
               aria-label={t('recent_count_aria', { count: recentCount })}
             >
               {recentCount}
@@ -74,7 +74,7 @@ function PdfRecentControls({
               variant="ghost"
               size="compact"
               onClick={onClearAll}
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/20"
+              className="text-muted hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/20"
               aria-label={t('clear_recent')}
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -93,7 +93,7 @@ function PdfRecentControls({
             variant="outline"
             size="compact"
             onClick={onToggleMobileSearch}
-            className="text-muted-foreground @min-[440px]:hidden"
+            className="text-muted @min-[440px]:hidden"
             aria-label={t('search_recent')}
           >
             <Search className="h-3.5 w-3.5" />
@@ -103,7 +103,7 @@ function PdfRecentControls({
             className={`${isMobileSearchOpen ? 'flex' : 'hidden'} text-ql-12 min-w-0 flex-1 @max-[440px]:order-last @max-[440px]:basis-full @min-[440px]:flex`}
           >
             <div className="relative w-full">
-              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
+              <Search className="text-muted pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
               <Input
                 value={searchQuery}
                 onChange={handleSearchChange}
@@ -121,7 +121,7 @@ function PdfRecentControls({
               className="text-foreground shrink-0 gap-1.5 pr-2 [&_svg]:h-3.5 [&_svg]:w-3.5"
               aria-label={t('sort_recent_list')}
             >
-              <ArrowUpDown className="text-muted-foreground pointer-events-none shrink-0" />
+              <ArrowUpDown className="text-muted pointer-events-none shrink-0" />
               <span className="text-ql-12">
                 <SelectValue />
               </span>

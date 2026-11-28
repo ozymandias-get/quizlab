@@ -133,20 +133,20 @@ function PdfRecentListItem({
   return (
     <BlurFade className="@container w-full">
       <MagicCard
-        className={`w-full rounded-xl border-white/[0.07] ${isActive ? 'ring-ring/30 ring-1' : ''}`}
+        className={`border-border w-full rounded-xl ${isActive ? 'ring-focus/30 ring-1' : ''}`}
         gradientFrom="#27272a"
         gradientTo="#18181b"
       >
         <ListItemCard
           active={isActive}
-          className={`group relative rounded-xl border border-transparent bg-transparent p-0 shadow-none hover:bg-white/[0.03] ${isInvalid ? 'text-foreground border-destructive/30 bg-destructive/5' : ''}`}
+          className={`group hover:bg-default relative rounded-xl border border-transparent bg-transparent p-0 shadow-none ${isInvalid ? 'text-foreground border-danger/30 bg-danger/5' : ''}`}
           interactive={false}
         >
           {isActive && (
             <span
               aria-hidden
               className="motion-slow absolute inset-y-2 left-0 w-0.5 rounded-full"
-              style={{ backgroundColor: 'var(--selection-color-source, oklch(var(--ring)))' }}
+              style={{ backgroundColor: 'var(--selection-color-source, var(--focus))' }}
             />
           )}
 
@@ -158,7 +158,7 @@ function PdfRecentListItem({
               className={`pdf-recent-item flex min-w-0 flex-1 items-center gap-3 rounded-lg ${
                 isInvalid
                   ? ''
-                  : 'focus-visible:inset-ring-ring/70 cursor-pointer focus-visible:inset-ring-2 focus-visible:outline-none'
+                  : 'focus-visible:inset-ring-focus/70 cursor-pointer focus-visible:inset-ring-2 focus-visible:outline-none'
               }`}
             >
               <IconBadge
@@ -176,11 +176,11 @@ function PdfRecentListItem({
                   {item.name}
                 </div>
                 <div
-                  className={`text-ql-12 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-normal ${isInvalid ? 'text-destructive' : 'text-muted-foreground'}`}
+                  className={`text-ql-12 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-normal ${isInvalid ? 'text-danger' : 'text-muted'}`}
                 >
                   {showProgress ? (
                     <span
-                      className="text-ql-10 inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-semibold whitespace-nowrap text-zinc-400 tabular-nums"
+                      className="text-ql-10 border-border bg-default text-muted inline-flex items-center rounded-full border px-1.5 py-0.5 font-semibold whitespace-nowrap tabular-nums"
                       data-testid="pdf-recent-progress-label"
                     >
                       {t('pdf_page_progress', {
@@ -196,15 +196,13 @@ function PdfRecentListItem({
                       bullet. Keep it only when the row is wide enough to stay
                       on one line; the flex gap still separates the two values
                       in narrow cards. */}
-                  <span aria-hidden className="text-muted-foreground/60 hidden @min-[420px]:inline">
+                  <span aria-hidden className="text-muted/60 hidden @min-[420px]:inline">
                     &middot;
                   </span>
                   <span className="min-w-0 truncate">{openedMeta}</span>
                 </div>
                 {isInvalid && (
-                  <div className="text-ql-12 text-destructive mt-1.5">
-                    {t('recent_invalid_hint')}
-                  </div>
+                  <div className="text-ql-12 text-danger mt-1.5">{t('recent_invalid_hint')}</div>
                 )}
               </div>
             </div>
@@ -237,7 +235,7 @@ function PdfRecentListItem({
                   onClick={handleResumeButtonClick}
                   onPointerDown={(e) => e.stopPropagation()}
                   onMouseDown={(e) => e.stopPropagation()}
-                  className="text-muted-foreground hover:bg-accent hover:text-foreground size-8 shrink-0 p-0"
+                  className="text-muted hover:bg-default hover:text-foreground size-8 shrink-0 p-0"
                   aria-label={t('continue_reading')}
                   title={t('continue_reading')}
                 >
@@ -254,7 +252,7 @@ function PdfRecentListItem({
                     onClick={handleRemove}
                     onPointerDown={handleRemovePointerDown}
                     onMouseDown={(e: React.MouseEvent<HTMLButtonElement>) => e.stopPropagation()}
-                    className="text-muted-foreground/60 hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/20 opacity-60 transition-[opacity,background-color,color] hover:opacity-100 focus-visible:opacity-100 md:opacity-60 md:group-hover:hover:opacity-100"
+                    className="text-muted/60 hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/20 opacity-60 transition-[opacity,background-color,color] hover:opacity-100 focus-visible:opacity-100 md:opacity-60 md:group-hover:hover:opacity-100"
                     aria-label={t('remove_from_history')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />

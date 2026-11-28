@@ -34,9 +34,9 @@ import PdfSearchBar from './PdfSearchBar'
 import PdfZoomControls, { type CurrentScaleComponent, type ZoomComponent } from './PdfZoomControls'
 
 /* Toggle states for the pan button. */
-const TOGGLE_ACTIVE = 'border-ring/50 bg-accent/30 text-foreground'
+const TOGGLE_ACTIVE = 'border-focus/50 bg-default/30 text-foreground'
 const TOGGLE_IDLE =
-  'border border-transparent text-muted-foreground hover:border-ring/30 hover:bg-accent/20 hover:text-foreground'
+  'border border-transparent text-muted hover:border-focus/30 hover:bg-default/20 hover:text-foreground'
 
 type MenuVertical = 'top' | 'bottom'
 type MenuHorizontal = 'left' | 'right'
@@ -333,10 +333,10 @@ function PdfToolbar({
       animate={{ y: 0, opacity: 1 }}
       // AI dock artık görüntüleme alanının üzerine binen yüzen bir kart; bu
       // satır onun altında kendi bandı olarak kalır. Yüzey yine de kendi daha
-      // açık tonunu (`bg-card/60`) korur: iki yüzey bitişik olduğunda bile tek
+      // açık tonunu (`bg-surface/60`) korur: iki yüzey bitişik olduğunda bile tek
       // kart gibi okunmamalı, aralarında kalan hava ikisini ayırır. Araç çubuğunun
       // içindeki kontrollerin görünümü değişmemiştir.
-      className="@container relative flex w-full shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-zinc-950/80 px-2 py-2 select-none sm:gap-3 sm:px-4"
+      className="border-border bg-surface @container relative flex w-full shrink-0 items-center justify-between gap-2 border-b px-2 py-2 select-none sm:gap-3 sm:px-4"
     >
       {/* Secondary controls yield first on narrow toolbars; page navigation,
           zoom and search stay reachable. Container queries follow the viewer
@@ -547,7 +547,7 @@ function PdfToolbar({
                 <CurrentScale>
                   {(scaleProps) => (
                     <>
-                      <div role="separator" className="mx-1.5 my-1 h-px bg-white/10" />
+                      <div role="separator" className="bg-default mx-1.5 my-1 h-px" />
                       {[50, 100, 150].map((preset) => (
                         <MenuItem
                           key={preset}
@@ -584,7 +584,7 @@ function PdfToolbar({
         </div>
       </div>
 
-      <div aria-hidden className="mx-0.5 hidden h-5 w-px shrink-0 bg-white/10 sm:block" />
+      <div aria-hidden className="bg-default mx-0.5 hidden h-5 w-px shrink-0 sm:block" />
 
       <div className="mx-1 flex min-w-0 flex-1 items-center justify-center sm:mx-2">
         <PdfSearchBar
@@ -603,7 +603,7 @@ function PdfToolbar({
         />
       </div>
 
-      <div aria-hidden className="mx-0.5 hidden h-5 w-px shrink-0 bg-white/10 sm:block" />
+      <div aria-hidden className="bg-default mx-0.5 hidden h-5 w-px shrink-0 sm:block" />
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         {!(isSearchOpen && isNarrowToolbar) && (
@@ -626,7 +626,7 @@ function PdfToolbar({
               const label = t('zoom_level', { value: pct }) || `${pct}%`
               return (
                 <span
-                  className="text-ql-10 text-foreground min-w-[36px] rounded-full border border-white/[0.07] bg-zinc-950/80 px-1.5 py-0.5 text-center font-medium tabular-nums select-none"
+                  className="text-ql-10 text-foreground border-border bg-surface min-w-[36px] rounded-full border px-1.5 py-0.5 text-center font-medium tabular-nums select-none"
                   aria-label={label}
                 >
                   {pct}%

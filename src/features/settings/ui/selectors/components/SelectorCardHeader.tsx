@@ -40,7 +40,7 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
         type="button"
         onClick={() => onToggleExpanded(cardId)}
         aria-expanded={isExpanded}
-        className="focus-visible:ring-ring/70 flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-focus/70 flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
       >
         <div className="relative shrink-0">
           <div
@@ -67,7 +67,7 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
               {t(getHealthLabelKey(selectorHealth))}
             </span>
           </div>
-          <div className="text-ql-12 text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="text-ql-12 text-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>{hasSelectors ? t('selectors_active') : t('no_selectors')}</span>
             {savedHost && <span>{t('selectors_saved_host', { host: savedHost })}</span>}
           </div>
@@ -91,7 +91,7 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
           size="compact"
           onClick={() => onToggleExpanded(cardId)}
           aria-label={isExpanded ? t('ai_send_collapse') : t('ai_send_expand')}
-          className="text-muted-foreground hover:text-foreground"
+          className="text-muted hover:text-foreground"
         >
           <ChevronRightIcon
             className={`motion-slow transition-transform ease-in-out motion-reduce:transition-none ${isExpanded ? 'rotate-90' : ''}`}

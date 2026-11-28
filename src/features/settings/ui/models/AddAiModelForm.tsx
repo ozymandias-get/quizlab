@@ -107,7 +107,7 @@ const AddAiModelForm = memo(function AddAiModelForm({
           <div className="@container">
             <div className="grid grid-cols-1 gap-4 @min-[520px]:grid-cols-2">
               <div className="text-ql-12 space-y-1.5">
-                <Label className="text-ql-11 text-muted-foreground font-medium">{t('name')}</Label>
+                <Label className="text-ql-11 text-muted font-medium">{t('name')}</Label>
                 <Input
                   value={newAiName}
                   onChange={(e) => {
@@ -123,13 +123,13 @@ const AddAiModelForm = memo(function AddAiModelForm({
                 <span
                   role="alert"
                   aria-live="polite"
-                  className="text-destructive text-ql-11 block min-h-[1.25rem] px-1"
+                  className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
                 >
                   {nameError}
                 </span>
               </div>
               <div className="text-ql-12 space-y-1.5">
-                <Label className="text-ql-11 text-muted-foreground font-medium">{t('url')}</Label>
+                <Label className="text-ql-11 text-muted font-medium">{t('url')}</Label>
                 <Input
                   value={newAiUrl}
                   onChange={(e) => {
@@ -144,7 +144,7 @@ const AddAiModelForm = memo(function AddAiModelForm({
                 <span
                   role="alert"
                   aria-live="polite"
-                  className="text-destructive text-ql-11 block min-h-[1.25rem] px-1"
+                  className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
                 >
                   {urlError}
                 </span>
@@ -157,7 +157,7 @@ const AddAiModelForm = memo(function AddAiModelForm({
                 type="submit"
                 disabled
                 size="sm"
-                className="gap-1.5 border-0 bg-zinc-800 text-zinc-500 opacity-100 hover:bg-zinc-800"
+                className="bg-surface-tertiary text-muted hover:bg-surface-tertiary gap-1.5 border-0 opacity-100"
               >
                 {isAdding ? (
                   <>
@@ -174,7 +174,7 @@ const AddAiModelForm = memo(function AddAiModelForm({
                 borderRadius="12px"
                 shimmerDuration="4s"
                 background="linear-gradient(180deg, #fafafa, #d4d4d8)"
-                className="text-ql-12 h-8 gap-1.5 px-3.5 font-semibold text-zinc-950 shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:brightness-105"
+                className="text-ql-12 text-background h-8 gap-1.5 px-3.5 font-semibold shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:brightness-105"
               >
                 <span>{t('save_platform')}</span>
               </ShimmerButton>

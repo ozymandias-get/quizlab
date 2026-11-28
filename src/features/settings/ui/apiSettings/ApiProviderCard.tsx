@@ -61,7 +61,7 @@ function ApiProviderCard({
   const placeholders = PROVIDER_PLACEHOLDERS[provider.providerType] || DEFAULT_PLACEHOLDERS
 
   return (
-    <div className="group @container flex flex-col gap-4 rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
+    <div className="group border-border bg-default @container flex flex-col gap-4 rounded-xl border p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Badge variant="muted" className="tracking-ql-label font-mono uppercase">
@@ -84,7 +84,7 @@ function ApiProviderCard({
             variant="ghost"
             onClick={() => onRemove(provider.id)}
             aria-label={t('delete')}
-            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive -mr-1 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100 pointer-coarse:opacity-100"
+            className="text-muted hover:bg-danger/10 hover:text-danger -mr-1 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100 pointer-coarse:opacity-100"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </IconButton>
@@ -93,7 +93,7 @@ function ApiProviderCard({
 
       <div className="grid grid-cols-1 gap-4 @min-[520px]:grid-cols-2">
         <div className="text-ql-12 flex flex-col gap-1.5">
-          <Label htmlFor={nameId} className="text-ql-11 text-muted-foreground font-medium">
+          <Label htmlFor={nameId} className="text-ql-11 text-muted font-medium">
             {t('name')}
           </Label>
           <Input
@@ -113,13 +113,13 @@ function ApiProviderCard({
           <span
             role="alert"
             aria-live="polite"
-            className="text-destructive text-ql-11 block min-h-[1.25rem] px-1"
+            className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
           >
             {nameError ? t(nameError) : ''}
           </span>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={baseUrlId} className="text-ql-11 text-muted-foreground font-medium">
+          <Label htmlFor={baseUrlId} className="text-ql-11 text-muted font-medium">
             {t('api_chat_base_url')}
           </Label>
           <div className="text-ql-12 font-mono">
@@ -139,18 +139,18 @@ function ApiProviderCard({
           <span
             role="alert"
             aria-live="polite"
-            className="text-destructive text-ql-11 block min-h-[1.25rem] px-1"
+            className="text-danger text-ql-11 block min-h-[1.25rem] px-1"
           >
             {baseUrlError ? t(baseUrlError) : ''}
           </span>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={apiKeyId} className="text-ql-11 text-muted-foreground font-medium">
+          <Label htmlFor={apiKeyId} className="text-ql-11 text-muted font-medium">
             {t('api_chat_api_key')}
           </Label>
           <InputGroup className="text-ql-12 font-mono">
             <InputGroupAddon align="inline-start">
-              <KeyRound className="text-muted-foreground h-3.5 w-3.5" />
+              <KeyRound className="text-muted h-3.5 w-3.5" />
             </InputGroupAddon>
             <Input
               id={apiKeyId}
@@ -167,7 +167,7 @@ function ApiProviderCard({
               variant="ghost"
               tabIndex={-1}
               onClick={() => setShowApiKey((prev) => !prev)}
-              className="text-muted-foreground hover:text-foreground absolute right-1.5"
+              className="text-muted hover:text-foreground absolute right-1.5"
               aria-label={showApiKey ? t('api_chat_hide_api_key') : t('api_chat_show_api_key')}
             >
               {showApiKey ? <EyeOff /> : <Eye />}
@@ -175,12 +175,12 @@ function ApiProviderCard({
           </InputGroup>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={defaultModelId} className="text-ql-11 text-muted-foreground font-medium">
+          <Label htmlFor={defaultModelId} className="text-ql-11 text-muted font-medium">
             {t('api_chat_default_model')}
           </Label>
           <InputGroup className="text-ql-12 font-mono">
             <InputGroupAddon align="inline-start">
-              <Sparkles className="text-muted-foreground h-3.5 w-3.5" />
+              <Sparkles className="text-muted h-3.5 w-3.5" />
             </InputGroupAddon>
             <Input
               id={defaultModelId}
@@ -193,7 +193,7 @@ function ApiProviderCard({
         </div>
       </div>
 
-      <div className="flex items-start gap-3 rounded-xl border border-white/[0.07] bg-zinc-950/40 p-3">
+      <div className="border-border bg-surface flex items-start gap-3 rounded-xl border p-3">
         <SettingsToggleSwitch
           id={localNetworkId}
           aria-describedby={localNetworkDescId}
@@ -206,7 +206,7 @@ function ApiProviderCard({
           <Label htmlFor={localNetworkId} className="text-ql-11 font-medium">
             {t('api_chat_allow_local_network')}
           </Label>
-          <p id={localNetworkDescId} className="text-ql-11 text-muted-foreground">
+          <p id={localNetworkDescId} className="text-ql-11 text-muted">
             {t('api_chat_allow_local_network_desc')}
           </p>
         </div>
@@ -247,14 +247,14 @@ function ApiProviderCard({
       </div>
 
       {(provider.models || []).length > 0 && (
-        <div className="flex flex-col gap-2 border-t border-white/[0.07] pt-4">
+        <div className="border-border flex flex-col gap-2 border-t pt-4">
           <div className="flex items-center gap-2">
-            <label className="text-ql-11 text-muted-foreground shrink-0 font-medium tabular-nums">
+            <label className="text-ql-11 text-muted shrink-0 font-medium tabular-nums">
               {t('api_chat_models_count')} ({provider.models.length})
             </label>
             <InputGroup className="text-ql-12 flex-1">
               <InputGroupAddon align="inline-start">
-                <Search className="text-muted-foreground h-3 w-3" />
+                <Search className="text-muted h-3 w-3" />
               </InputGroupAddon>
               <Input
                 value={search}
@@ -265,21 +265,19 @@ function ApiProviderCard({
               />
             </InputGroup>
           </div>
-          <div className="custom-scrollbar max-h-[140px] overflow-y-auto rounded-lg border border-white/[0.07] bg-zinc-950/40 p-1">
+          <div className="custom-scrollbar border-border bg-surface max-h-[140px] overflow-y-auto rounded-lg border p-1">
             {filteredModels.length === 0 ? (
-              <p className="text-ql-11 text-muted-foreground px-2 py-1">
-                {t('api_chat_no_models_found')}
-              </p>
+              <p className="text-ql-11 text-muted px-2 py-1">{t('api_chat_no_models_found')}</p>
             ) : (
               filteredModels.map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => onUpdate(provider.id, { defaultModel: m })}
-                  className={`focus-visible:text-foreground w-full rounded-md px-2.5 py-1 text-left transition-colors focus-visible:bg-white/10 focus-visible:outline-none ${
+                  className={`focus-visible:text-foreground focus-visible:bg-default w-full rounded-md px-2.5 py-1 text-left transition-colors focus-visible:outline-none ${
                     isDefaultModel(m)
-                      ? 'bg-primary/10 text-primary'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
+                      ? 'bg-default/10 text-accent'
+                      : 'text-muted hover:text-foreground hover:bg-default'
                   }`}
                 >
                   <span

@@ -59,7 +59,7 @@ const FloatingDockInner = memo(function FloatingDockInner({
           maxHeight:
             'calc(var(--dock-max-visual-height, calc(100dvh - 4rem)) / var(--bar-scale-factor, 1))'
         }}
-        className="dock-surface mt-0 h-auto w-full flex-col gap-0.5 overflow-hidden rounded-2xl border border-white/12 bg-zinc-950/95 p-1.5 py-3 backdrop-blur-xl"
+        className="dock-surface border-border bg-surface mt-0 h-auto w-full flex-col gap-0.5 overflow-hidden rounded-2xl border p-1.5 py-3 backdrop-blur-xl"
       >
         <div className="flex w-full flex-col items-center gap-1">
           {visibleTools[APP_CONSTANTS.TOUR_TARGETS.TOOL_SETTINGS] !== false && (
@@ -81,7 +81,7 @@ const FloatingDockInner = memo(function FloatingDockInner({
           )}
         </div>
 
-        <div className="my-1 h-px w-5 bg-white/[0.07]" role="separator" />
+        <div className="bg-default my-1 h-px w-5" role="separator" />
 
         <ModelIconsList visibleModels={visibleModels} />
       </Dock>

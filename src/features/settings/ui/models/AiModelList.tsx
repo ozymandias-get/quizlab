@@ -178,19 +178,19 @@ const AiModelList = memo(function AiModelList({
     <div className="flex flex-col gap-2">
       {modelsList.length > 5 && (
         <div className="relative mb-1">
-          <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+          <Search className="text-muted absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('search_ai_placeholder')}
             aria-label={t('search_ai_placeholder')}
-            className="text-foreground placeholder:text-muted-foreground text-ql-12 h-8.5 w-full rounded-lg border border-transparent bg-white/[0.05] pr-3 pl-9 transition-colors focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--selection-color-source,oklch(var(--ring)))_60%,transparent)] focus-visible:outline-none"
+            className="text-foreground placeholder:text-muted text-ql-12 bg-default h-8.5 w-full rounded-lg border border-transparent pr-3 pl-9 transition-colors focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--selection-color-source,var(--focus))_60%,transparent)] focus-visible:outline-none"
           />
         </div>
       )}
       {filteredModelsList.length === 0 && (
-        <p role="status" className="text-muted-foreground text-ql-12 py-4 text-center">
+        <p role="status" className="text-muted text-ql-12 py-4 text-center">
           {t('ai_catalog_no_results')}
         </p>
       )}

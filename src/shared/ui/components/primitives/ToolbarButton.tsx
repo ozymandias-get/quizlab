@@ -1,8 +1,5 @@
-// Leaf imports, not the barrel: `index.ts` re-exports this module, so going
-// through it would close a cycle inside the primitives folder.
 import { cn } from '@shared/lib/uiUtils'
 
-import { motion } from 'motion/react'
 import { type ElementType, forwardRef } from 'react'
 
 import { IconButton, type IconButtonSize } from './icon-button'
@@ -38,27 +35,21 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
   ) => {
     const content = (
       <IconButton
-        asChild
         ref={ref}
         type="button"
         size={size}
-        /* Always `toolbar`. The active surface comes from the unlayered
-           `.glass-control-active` rule below; `variant="default"` would paint
-           `bg-primary` underneath it, which is a near-white slab in dark mode
-           and only survived because the unlayered rule happens to win. */
-        variant="toolbar"
+        variant={isActive ? 'secondary' : 'ghost'}
         onClick={onClick}
         disabled={disabled}
         aria-label={tooltip}
-        className={cn(isActive && 'glass-control-active', className)}
+        aria-pressed={isActive || undefined}
+        className={cn(
+          isActive && 'bg-default text-foreground',
+          'text-muted hover:text-foreground',
+          className
+        )}
       >
-        <motion.button
-          type="button"
-          whileHover={!disabled ? { scale: 1.02 } : {}}
-          whileTap={!disabled ? { scale: 0.98 } : {}}
-        >
-          <Icon />
-        </motion.button>
+        <Icon className="size-4" />
       </IconButton>
     )
 

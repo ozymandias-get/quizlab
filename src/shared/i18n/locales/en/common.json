@@ -170,5 +170,7 @@
   "prompts_quick_title": "Quick Commands",
   "prompts_quick_desc": "Text for the \"Summarize / Explain\" buttons on the selection toolbar",
   "prompts_library_desc": "Select the prompt to automatically prepend to your selected text from the PDF.",
-  "prompts_auto_append_desc": "The selected prompt is prepended to every \"Send to AI\" action. QuizLab study prompts are included."
+  "prompts_auto_append_desc": "The selected prompt is prepended to every \"Send to AI\" action. QuizLab study prompts are included.",
+  "move_up": "Move up",
+  "move_down": "Move down"
 }

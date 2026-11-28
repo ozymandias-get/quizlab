@@ -34,7 +34,7 @@ function statusDotTone(status: SiteSessionView['status']): string {
     case 'extension_connected':
       return 'bg-emerald-500'
     case 'import_failed':
-      return 'bg-destructive'
+      return 'bg-danger'
     case 'signed_out':
     case 'no_cookies_in_browser':
     case 'permission_missing':
@@ -42,7 +42,7 @@ function statusDotTone(status: SiteSessionView['status']): string {
     case 'extension_outdated':
       return 'bg-amber-500'
     default:
-      return 'bg-muted-foreground'
+      return 'bg-default'
   }
 }
 
@@ -80,12 +80,12 @@ function SiteSessionCard({
   const switchLabel = `${t('ws_toggle_label')} — ${t(view.labelKey)} (${view.hostname})`
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
+    <div className="border-border bg-default flex flex-col gap-2.5 rounded-xl border p-4">
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span
             aria-hidden="true"
-            className="text-muted-foreground flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/[0.07] bg-white/[0.04]"
+            className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border"
           >
             {icon ?? (
               <span className="text-ql-13 text-foreground font-bold uppercase">
@@ -106,12 +106,12 @@ function SiteSessionCard({
               label={subtitle}
               contentClassName="max-w-[min(22rem,80vw)] whitespace-normal break-words"
             >
-              <p className="text-ql-11 text-muted-foreground mt-0.5 [overflow-wrap:anywhere] break-words">
+              <p className="text-ql-11 text-muted mt-0.5 [overflow-wrap:anywhere] break-words">
                 {subtitle}
               </p>
             </WithTooltip>
             {/* Readiness lives with the name, not buried under the switch. */}
-            <p className="text-ql-11 text-muted-foreground mt-1 flex min-w-0 items-center gap-1.5">
+            <p className="text-ql-11 text-muted mt-1 flex min-w-0 items-center gap-1.5">
               <span
                 aria-hidden="true"
                 className={`size-1.5 shrink-0 rounded-full ${statusDotTone(view.status)}`}
@@ -125,11 +125,11 @@ function SiteSessionCard({
           className="flex shrink-0 flex-col items-end gap-1.5"
           aria-busy={isClearing || undefined}
         >
-          <label htmlFor={switchId} className="text-ql-11 text-muted-foreground font-medium">
+          <label htmlFor={switchId} className="text-ql-11 text-muted font-medium">
             {t('ws_toggle_label')}
           </label>
           {isClearing && (
-            <InlineSpinner className="text-primary size-3.5" aria-label={t('ws_clear_all_btn')} />
+            <InlineSpinner className="text-accent size-3.5" aria-label={t('ws_clear_all_btn')} />
           )}
           <SettingsToggleSwitch
             id={switchId}
@@ -143,24 +143,22 @@ function SiteSessionCard({
       </div>
 
       {view.lastError && (
-        <p className="text-ql-11 text-destructive">{t(`ws_error_${view.lastError}`)}</p>
+        <p className="text-ql-11 text-danger">{t(`ws_error_${view.lastError}`)}</p>
       )}
 
       {importedAt && (
-        <p className="text-ql-11 text-muted-foreground">
-          {t('ws_last_pull', { time: importedAt })}
-        </p>
+        <p className="text-ql-11 text-muted">{t('ws_last_pull', { time: importedAt })}</p>
       )}
 
       {view.kind === 'google' && (
         <>
-          <p className="text-ql-12 text-muted-foreground">{t('ws_google_drive_note')}</p>
+          <p className="text-ql-12 text-muted">{t('ws_google_drive_note')}</p>
 
-          <div className="flex flex-wrap items-center gap-1.5 rounded-lg bg-zinc-950/40 p-2">
+          <div className="bg-surface flex flex-wrap items-center gap-1.5 rounded-lg p-2">
             {memberNames.map((name) => (
               <span
                 key={name}
-                className="text-muted-foreground text-ql-11 rounded-full bg-white/[0.04] px-2.5 py-1 font-medium"
+                className="text-muted text-ql-11 bg-default rounded-full px-2.5 py-1 font-medium"
               >
                 {name}
               </span>

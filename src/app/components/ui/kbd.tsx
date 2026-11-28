@@ -1,20 +1,21 @@
 import { cn } from '@shared/lib/uiUtils'
 
+import { Kbd as HeroKbd } from '@heroui/react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import * as React from 'react'
 
 const kbdVariants = cva(
-  'inline-flex items-center justify-center rounded-md border border-white/[0.07] bg-white/[0.06] font-mono font-medium text-zinc-400 shadow-none select-none pointer-events-none transition-colors',
+  'inline-flex items-center justify-center gap-0.5 rounded-md border border-border bg-default font-mono font-medium text-muted select-none pointer-events-none transition-colors',
   {
     variants: {
       variant: {
-        default: 'text-zinc-400',
-        outline: 'border-white/15 bg-zinc-900 text-zinc-300'
+        default: 'text-muted',
+        outline: 'border-border-secondary bg-transparent text-foreground'
       },
       size: {
-        xs: 'h-4 min-w-4 px-1 text-ql-10 leading-none rounded-md',
-        sm: 'h-5 min-w-5 px-1.5 text-ql-11 leading-none rounded-md',
-        default: 'h-5.5 min-w-5.5 px-2 text-ql-12 leading-none rounded-md'
+        xs: 'text-ql-10 h-4 min-w-4 rounded-sm px-1 leading-none',
+        sm: 'text-ql-11 h-5 min-w-5 rounded-md px-1.5 leading-none',
+        default: 'text-ql-12 h-5.5 min-w-5.5 rounded-md px-2 leading-none'
       }
     },
     defaultVariants: {
@@ -24,12 +25,13 @@ const kbdVariants = cva(
   }
 )
 
-interface KbdProps extends React.ComponentProps<'kbd'>, VariantProps<typeof kbdVariants> {}
+interface KbdProps
+  extends Omit<React.ComponentProps<'kbd'>, 'children'>, VariantProps<typeof kbdVariants> {
+  children: React.ReactNode
+}
 
 function Kbd({ className, variant, size, ...props }: KbdProps) {
-  return (
-    <kbd data-slot="kbd" className={cn(kbdVariants({ variant, size, className }))} {...props} />
-  )
+  return <HeroKbd className={cn(kbdVariants({ variant, size, className }))} {...props} />
 }
 
 export { Kbd }

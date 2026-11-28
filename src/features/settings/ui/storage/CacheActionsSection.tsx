@@ -132,12 +132,12 @@ export const CacheActionsSection = memo(function CacheActionsSection({
         </Button>
       </div>
 
-      <p className="text-ql-11 text-muted-foreground">{t('deep_clean_hint')}</p>
+      <p className="text-ql-11 text-muted">{t('deep_clean_hint')}</p>
 
       {lastCleanup && (
         <div className="space-y-1">
           {lastCleanup.lastCleanup && (
-            <p className="text-ql-11 text-muted-foreground">
+            <p className="text-ql-11 text-muted">
               {t('cache_last_cleanup', {
                 time: formatTimeAgo(lastCleanup.lastCleanup, language)
               })}
@@ -150,13 +150,13 @@ export const CacheActionsSection = memo(function CacheActionsSection({
             </p>
           )}
           {lastCleanup.lastAutoCleanAt ? (
-            <p className="text-ql-11 text-muted-foreground">
+            <p className="text-ql-11 text-muted">
               {t('cache_last_auto_clean', {
                 time: formatTimeAgo(lastCleanup.lastAutoCleanAt, language)
               })}
             </p>
           ) : (
-            <p className="text-ql-11 text-muted-foreground">{t('cache_never_auto_cleaned')}</p>
+            <p className="text-ql-11 text-muted">{t('cache_never_auto_cleaned')}</p>
           )}
         </div>
       )}

@@ -34,14 +34,12 @@ const AiHomeHero = memo(function AiHomeHero({
         <h1 className="text-foreground text-ql-18 tracking-ql-tight font-semibold">
           {t('ai_home.title')}
         </h1>
-        <p className="text-ql-12 text-muted-foreground mt-1 leading-relaxed">
-          {t('ai_home.description')}
-        </p>
+        <p className="text-ql-12 text-muted mt-1 leading-relaxed">{t('ai_home.description')}</p>
       </div>
 
       {tabs.length > 0 && (
         <div className="flex flex-col gap-2">
-          <div className="text-muted-foreground flex items-center gap-2">
+          <div className="text-muted flex items-center gap-2">
             <span className="text-ql-10 tracking-ql-label font-semibold uppercase">
               {t('ai_home_open_tabs_label')}
             </span>
@@ -77,7 +75,7 @@ const AiHomeHero = memo(function AiHomeHero({
             })}
             {hiddenTabCount > 0 && (
               <span
-                className="text-ql-10 text-muted-foreground inline-flex h-6 shrink-0 items-center rounded-full border border-white/[0.07] bg-white/[0.04] px-2 font-semibold tabular-nums"
+                className="text-ql-10 text-muted border-border bg-default inline-flex h-6 shrink-0 items-center rounded-full border px-2 font-semibold tabular-nums"
                 title={t('ai_home_more_tabs', { total: hiddenTabCount })}
               >
                 +{hiddenTabCount}
@@ -92,7 +90,7 @@ const AiHomeHero = memo(function AiHomeHero({
       )}
 
       {tabs.length === 0 && (
-        <div className="text-muted-foreground flex items-center gap-2">
+        <div className="text-muted flex items-center gap-2">
           <MousePointerClick
             className="h-3.5 w-3.5 shrink-0"
             style={{ color: 'var(--selection-color-source, currentColor)' }}

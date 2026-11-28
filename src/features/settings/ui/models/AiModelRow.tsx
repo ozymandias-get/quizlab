@@ -116,9 +116,7 @@ const AiModelRow = memo(function AiModelRow({
     >
       <Field
         className={`group relative flex items-center justify-between gap-3 overflow-hidden rounded-xl border p-3 transition-colors ${
-          isEnabled
-            ? 'border-white/[0.09] bg-white/[0.03]'
-            : 'border-white/[0.07] bg-transparent hover:bg-white/[0.03]'
+          isEnabled ? 'border-border bg-default' : 'border-border hover:bg-default bg-transparent'
         } ${isLastModel ? 'opacity-80' : 'cursor-pointer'}`}
         onClick={() => !isLastModel && onToggle(modelKey)}
       >
@@ -133,13 +131,13 @@ const AiModelRow = memo(function AiModelRow({
             <div className="flex min-w-0 items-center gap-2">
               <Label
                 className={`text-ql-13 truncate font-semibold transition-colors ${
-                  isEnabled ? 'text-foreground' : 'text-muted-foreground'
+                  isEnabled ? 'text-foreground' : 'text-muted'
                 }`}
               >
                 {highlightMatch(getAiPlatformLabel(site, modelKey, t), searchQuery)}
               </Label>
               {isCustom && (
-                <span className="text-primary border-primary/20 bg-primary/10 text-ql-10 shrink-0 rounded-md border px-1.5 py-0.5 font-semibold uppercase">
+                <span className="text-accent border-accent/20 bg-default/10 text-ql-10 shrink-0 rounded-md border px-1.5 py-0.5 font-semibold uppercase">
                   {t('custom_badge')}
                 </span>
               )}
@@ -148,13 +146,13 @@ const AiModelRow = memo(function AiModelRow({
               className={`text-ql-10 inline-flex w-fit items-center gap-1 rounded-full border px-1.5 py-0.5 font-medium transition-colors ${
                 isEnabled
                   ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
-                  : 'text-muted-foreground border-white/[0.07] bg-white/[0.03]'
+                  : 'text-muted border-border bg-default'
               }`}
             >
               <span
                 aria-hidden
                 className={`size-1.5 rounded-full ${
-                  isEnabled ? 'bg-emerald-400' : 'bg-muted-foreground/40'
+                  isEnabled ? 'bg-emerald-400' : 'bg-default/40'
                 }`}
               />
               {isEnabled ? t('model_active') : t('model_inactive')}
@@ -171,7 +169,7 @@ const AiModelRow = memo(function AiModelRow({
                 variant="ghost"
                 aria-pressed={isFavorite}
                 aria-label={`${t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')} — ${getAiPlatformLabel(site, modelKey, t)}`}
-                className={isFavorite ? 'text-amber-400' : 'text-muted-foreground'}
+                className={isFavorite ? 'text-amber-400' : 'text-muted'}
                 onClick={(event) => {
                   event.preventDefault()
                   event.stopPropagation()
@@ -196,7 +194,7 @@ const AiModelRow = memo(function AiModelRow({
                 className={`group/star ${
                   isDefault
                     ? 'text-amber-400 hover:text-amber-300'
-                    : `text-muted-foreground ${HOVER_AFFORDANCE}`
+                    : `text-muted ${HOVER_AFFORDANCE}`
                 }`}
                 aria-label={isDefault ? t('is_default_model') : t('set_as_default')}
               >
@@ -236,7 +234,7 @@ const AiModelRow = memo(function AiModelRow({
                 variant="ghost"
                 onClick={(e) => onDelete(e, modelKey)}
                 disabled={isDeleting || isCurrentlyDeleting}
-                className={`hover:bg-destructive/10 hover:text-destructive ${
+                className={`hover:bg-danger/10 hover:text-danger ${
                   isCurrentlyDeleting ? 'opacity-100' : HOVER_AFFORDANCE
                 }`}
                 aria-label={t('delete_custom_ai')}

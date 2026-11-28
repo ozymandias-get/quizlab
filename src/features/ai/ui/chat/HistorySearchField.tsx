@@ -71,7 +71,7 @@ function HistorySearchField({
   }, [])
 
   return (
-    <div className="shrink-0 border-b border-white/[0.07] bg-zinc-950/40 px-4 py-2.5">
+    <div className="border-border bg-surface shrink-0 border-b px-4 py-2.5">
       <div
         ref={fieldRef}
         className="group/modal-search relative"
@@ -86,7 +86,7 @@ function HistorySearchField({
           style={railReserve > 0 ? { paddingRight: railReserve } : undefined}
           data-testid="history-search-input"
         />
-        <Search className="text-muted-foreground group-focus-within/modal-search:text-foreground absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 transition-colors" />
+        <Search className="text-muted group-focus-within/modal-search:text-foreground absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 transition-colors" />
         {/* Counter and clear share one flex rail so they cannot overlap each
             other. The input reserves exactly this rail's measured width. */}
         <div
@@ -99,7 +99,7 @@ function HistorySearchField({
               data-testid="history-search-count"
               aria-live="polite"
               aria-label={isSearchPending ? t('api_chat_searching') : undefined}
-              className="text-ql-10 max-w-[9rem] shrink-0 truncate rounded-full bg-white/[0.06] px-1.5 py-0.5 font-medium whitespace-nowrap text-zinc-300 tabular-nums"
+              className="text-ql-10 bg-default text-foreground max-w-[9rem] shrink-0 truncate rounded-full px-1.5 py-0.5 font-medium whitespace-nowrap tabular-nums"
             >
               {isSearchPending ? '…' : t('api_chat_search_results', { count: resultCount })}
             </span>
@@ -111,7 +111,7 @@ function HistorySearchField({
               size="compact"
               onClick={onClear}
               aria-label={t('api_chat_clear_search')}
-              className="text-muted-foreground hover:text-foreground shrink-0"
+              className="text-muted hover:text-foreground shrink-0"
               data-testid="history-search-clear"
             >
               <X className="h-3.5 w-3.5" />

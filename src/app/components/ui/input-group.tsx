@@ -28,7 +28,7 @@ const InputGroupAddon = React.forwardRef<HTMLDivElement, InputGroupAddonProps>(
         data-slot="input-group-addon"
         data-align={align}
         className={cn(
-          'text-muted-foreground pointer-events-none absolute flex items-center justify-center [&_svg]:size-3.5',
+          'text-muted pointer-events-none absolute flex items-center justify-center [&_svg]:size-3.5',
           align === 'inline-start' ? 'left-2.5' : 'right-2.5',
           className
         )}

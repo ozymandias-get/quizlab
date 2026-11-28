@@ -57,13 +57,13 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
   }
 
   const dotColor = (info: NativeMessagingExtensionInfo | null): string => {
-    if (!info) return 'bg-muted-foreground'
+    if (!info) return 'bg-default'
     if (info.status === 'connected') {
       return info.paired ? 'bg-emerald-500' : 'bg-amber-500'
     }
-    if (info.status === 'error') return 'bg-destructive'
+    if (info.status === 'error') return 'bg-danger'
     if (info.status === 'connecting') return 'bg-amber-500'
-    return 'bg-muted-foreground'
+    return 'bg-default'
   }
 
   /**
@@ -101,7 +101,7 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
 
   return (
     <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_extension_title')}>
-      <div className="@container flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
+      <div className="border-border bg-default @container flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <span
             aria-hidden="true"
@@ -114,7 +114,7 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
             role="status"
             aria-live="polite"
             aria-atomic="true"
-            className="text-ql-12 text-muted-foreground min-w-0"
+            className="text-ql-12 text-muted min-w-0"
           >
             {t(statusKey(extensionInfo ?? null))}
           </span>
@@ -168,7 +168,7 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
           release folder in a development session and wondering why it never
           connects. */}
       {isDevBuild && (
-        <p className="text-ql-11 text-muted-foreground mt-2 leading-relaxed">
+        <p className="text-ql-11 text-muted mt-2 leading-relaxed">
           {t('ws_extension_dev_build_notice')}
         </p>
       )}
@@ -203,15 +203,13 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
             </Button>
           </div>
           <code
-            className="text-ql-10 text-muted-foreground truncate font-mono select-all"
+            className="text-ql-10 text-muted truncate font-mono select-all"
             title={installed.path}
           >
             {installed.path}
           </code>
-          <p className="text-ql-11 text-muted-foreground leading-relaxed">
-            {t('ws_extension_install_hint')}
-          </p>
-          <p className="text-ql-11 text-muted-foreground leading-relaxed">{t(installStatusKey)}</p>
+          <p className="text-ql-11 text-muted leading-relaxed">{t('ws_extension_install_hint')}</p>
+          <p className="text-ql-11 text-muted leading-relaxed">{t(installStatusKey)}</p>
           {installed.refreshed && installedLoaded && (
             <p className="text-ql-11 leading-relaxed text-amber-400">
               {t('ws_extension_install_reload_hint')}
@@ -221,7 +219,7 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
       )}
 
       {installFailed && (
-        <p role="alert" className="text-ql-11 text-destructive mt-2">
+        <p role="alert" className="text-ql-11 text-danger mt-2">
           {t('ws_extension_install_error')}
         </p>
       )}

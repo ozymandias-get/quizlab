@@ -118,7 +118,7 @@ function PdfSearchBar({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: -2 }}
             transition={{ duration: DURATION.normal }}
-            className="z-dropdown absolute top-[calc(100%+0.5rem)] left-1/2 flex w-[min(26rem,calc(100cqw-1rem))] -translate-x-1/2 items-center gap-1.5 rounded-xl border border-white/12 bg-zinc-950/95 p-2 text-zinc-100 shadow-2xl backdrop-blur-xl"
+            className="z-dropdown border-border bg-surface text-foreground absolute top-[calc(100%+0.5rem)] left-1/2 flex w-[min(26rem,calc(100cqw-1rem))] -translate-x-1/2 items-center gap-1.5 rounded-xl border p-2 shadow-2xl backdrop-blur-xl"
           >
             <BlurFade
               duration={DURATION.normal}
@@ -129,7 +129,7 @@ function PdfSearchBar({
             >
               <InputGroup className="flex-1">
                 <InputGroupAddon align="inline-start">
-                  <Search className="text-muted-foreground h-3.5 w-3.5" />
+                  <Search className="text-muted h-3.5 w-3.5" />
                 </InputGroupAddon>
                 <Input
                   ref={inputRef}
@@ -151,10 +151,10 @@ function PdfSearchBar({
                       aria-pressed={caseSensitive}
                       aria-label={t('search_match_case')}
                       title={t('search_match_case')}
-                      className={`text-ql-10 focus-visible:ring-ring/70 flex h-5 min-w-5 items-center justify-center rounded px-1 font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+                      className={`text-ql-10 focus-visible:ring-focus/70 flex h-5 min-w-5 items-center justify-center rounded px-1 font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none ${
                         caseSensitive
-                          ? 'bg-primary/15 text-primary'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-white/10'
+                          ? 'bg-default/15 text-accent'
+                          : 'text-muted hover:text-foreground hover:bg-default'
                       }`}
                     >
                       Aa
@@ -167,10 +167,10 @@ function PdfSearchBar({
                       aria-pressed={wholeWord}
                       aria-label={t('search_whole_word')}
                       title={t('search_whole_word')}
-                      className={`text-ql-10 focus-visible:ring-ring/70 flex h-5 min-w-5 items-center justify-center rounded px-1 font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none ${
+                      className={`text-ql-10 focus-visible:ring-focus/70 flex h-5 min-w-5 items-center justify-center rounded px-1 font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none ${
                         wholeWord
-                          ? 'bg-primary/15 text-primary'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-white/10'
+                          ? 'bg-default/15 text-accent'
+                          : 'text-muted hover:text-foreground hover:bg-default'
                       }`}
                     >
                       W
@@ -185,7 +185,7 @@ function PdfSearchBar({
                     data-testid="pdf-search-match-count"
                     aria-live="polite"
                     className={`text-ql-10 font-mono tabular-nums ${
-                      hasNoMatches ? 'text-destructive font-semibold' : 'text-muted-foreground'
+                      hasNoMatches ? 'text-danger font-semibold' : 'text-muted'
                     }`}
                   >
                     {matchCount}
@@ -199,7 +199,7 @@ function PdfSearchBar({
                           variant="ghost"
                           onClick={() => onKeywordChange('')}
                           aria-label={t('clear')}
-                          className="text-muted-foreground hover:text-foreground"
+                          className="text-muted hover:text-foreground"
                         >
                           <X className="size-3.5" />
                         </IconButton>
@@ -235,7 +235,7 @@ function PdfSearchBar({
                       variant="outline"
                       size="compact"
                       onClick={onClear}
-                      className="text-muted-foreground hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                      className="text-muted hover:border-danger/30 hover:bg-danger/10 hover:text-danger"
                       aria-label={t('close')}
                     >
                       <X className="size-3.5" />
@@ -252,7 +252,7 @@ function PdfSearchBar({
               asChild
               type="button"
               variant="outline"
-              className="group motion-normal @container h-auto min-w-0 flex-1 cursor-pointer justify-start gap-2.5 overflow-hidden rounded-full border border-white/[0.07] bg-zinc-900/45 px-2.5 py-1 text-left transition-colors hover:bg-white/5"
+              className="group motion-normal border-border bg-surface hover:bg-default @container h-auto min-w-0 flex-1 cursor-pointer justify-start gap-2.5 overflow-hidden rounded-full border px-2.5 py-1 text-left transition-colors"
             >
               <motion.button
                 type="button"
@@ -264,12 +264,12 @@ function PdfSearchBar({
                 whileTap={{ scale: 0.99 }}
                 onClick={onToggle}
               >
-                <div className="text-muted-foreground flex size-6 shrink-0 items-center justify-center rounded-md border border-white/[0.07] bg-white/[0.04] transition-colors">
+                <div className="text-muted border-border bg-default flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors">
                   <FileText className="h-3.5 w-3.5" />
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col justify-center @max-[80px]:hidden">
-                  <span className="text-ql-10 text-muted-foreground tracking-ql-label hidden truncate leading-none font-semibold uppercase sm:block">
+                  <span className="text-ql-10 text-muted tracking-ql-label hidden truncate leading-none font-semibold uppercase sm:block">
                     {t('reading_now') === 'reading_now' ? 'READING' : t('reading_now')}
                   </span>
                   <span className="text-ql-12 text-foreground block w-full truncate leading-tight font-medium">
@@ -277,10 +277,10 @@ function PdfSearchBar({
                   </span>
                 </div>
 
-                <div className="h-4 w-px shrink-0 bg-white/10 @max-[190px]:hidden" />
+                <div className="bg-default h-4 w-px shrink-0 @max-[190px]:hidden" />
 
                 <div className="flex items-center gap-1.5 @max-[190px]:hidden">
-                  <div className="text-muted-foreground group-hover:text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors">
+                  <div className="text-muted group-hover:text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors">
                     <Search className="h-3.5 w-3.5" />
                   </div>
                 </div>

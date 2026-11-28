@@ -30,19 +30,19 @@ const SettingsNavItem = memo(function SettingsNavItem({
       type="button"
       aria-current={isActive ? 'page' : undefined}
       onClick={() => onSelect(tabId)}
-      className={`group focus-visible:ring-ring/70 motion-normal relative flex min-h-9 w-full items-center rounded-lg border border-transparent py-2 text-left transition-colors outline-none focus-visible:ring-2 ${
+      className={`group focus-visible:ring-focus/70 motion-normal relative flex min-h-9 w-full items-center rounded-lg border border-transparent py-2 text-left transition-colors outline-none focus-visible:ring-2 ${
         compact ? 'justify-center px-0' : 'gap-2.5 px-3'
       } ${
         isActive
-          ? 'bg-white/[0.04] text-zinc-100'
-          : 'text-muted-foreground hover:text-foreground hover:bg-white/[0.03]'
+          ? 'bg-default text-foreground'
+          : 'text-muted hover:text-foreground hover:bg-default'
       }`}
     >
       {isActive && (
         <motion.div
           layoutId="active-sidebar-indicator"
-          style={{ backgroundColor: 'var(--selection-color-source, oklch(var(--ring)))' }}
-          className="bg-ring pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full"
+          style={{ backgroundColor: 'var(--selection-color-source, var(--focus))' }}
+          className="bg-focus pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full"
           transition={
             prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 35 }
           }
@@ -54,15 +54,13 @@ const SettingsNavItem = memo(function SettingsNavItem({
           label weight stay quiet. */}
       <div
         className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] transition-colors"
-        style={
-          isActive ? { color: 'var(--selection-color-source, oklch(var(--primary)))' } : undefined
-        }
+        style={isActive ? { color: 'var(--selection-color-source, var(--accent))' } : undefined}
       >
         <Icon
           strokeWidth={1.75}
           className={cn(
             'size-[18px] transition-colors',
-            isActive ? '' : 'text-muted-foreground group-hover:text-foreground'
+            isActive ? '' : 'text-muted group-hover:text-foreground'
           )}
         />
       </div>
@@ -73,7 +71,7 @@ const SettingsNavItem = memo(function SettingsNavItem({
             : `motion-normal tracking-ql-label text-ql-12 min-w-0 truncate transition-colors ${
                 isActive
                   ? 'text-foreground font-semibold'
-                  : 'text-muted-foreground group-hover:text-foreground font-medium'
+                  : 'text-muted group-hover:text-foreground font-medium'
               }`
         }
       >

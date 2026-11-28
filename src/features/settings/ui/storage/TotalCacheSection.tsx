@@ -34,7 +34,7 @@ function pressureBadgeTone(level: CachePressureLevel): string {
 
 /** Numeric readout beside the meter. Healthy = emerald, pressure = amber, over = destructive. */
 function pressureReadoutTone(level: CachePressureLevel, isOverLimit: boolean): string {
-  if (isOverLimit) return 'text-destructive'
+  if (isOverLimit) return 'text-danger'
   if (level === 'warning' || level === 'high' || level === 'critical') {
     return 'text-amber-400'
   }
@@ -69,7 +69,7 @@ const CacheDistribution = memo(function CacheDistribution({
       <div
         role="img"
         aria-label={description}
-        className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/[0.06]"
+        className="bg-default flex h-2.5 w-full overflow-hidden rounded-full"
       >
         {visible.map((segment) => (
           <div
@@ -87,8 +87,8 @@ const CacheDistribution = memo(function CacheDistribution({
         {visible.map((segment) => (
           <li key={segment.key} className="flex min-w-0 items-center gap-1.5">
             <span aria-hidden className={cn('size-2 shrink-0 rounded-full', segment.color)} />
-            <span className="text-ql-11 text-muted-foreground truncate">{segment.label}</span>
-            <span className="text-ql-11 text-muted-foreground shrink-0 font-mono tabular-nums">
+            <span className="text-ql-11 text-muted truncate">{segment.label}</span>
+            <span className="text-ql-11 text-muted shrink-0 font-mono tabular-nums">
               {formatBytes(segment.size)}
             </span>
           </li>
@@ -149,23 +149,23 @@ export const TotalCacheSection = memo(function TotalCacheSection({
         </span>
       </div>
       {segments && <CacheDistribution segments={segments} />}
-      {isOverLimit && <p className="text-ql-11 text-destructive">{t('storage_exceeds_limit')}</p>}
+      {isOverLimit && <p className="text-ql-11 text-danger">{t('storage_exceeds_limit')}</p>}
       {pressureLevel === 'warning' && !isOverLimit && (
         <p className="text-ql-11 text-amber-400">{t('storage_approaching_limit')}</p>
       )}
 
       {/* Auto-clean toggle */}
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
+      <div className="border-border bg-default flex items-center justify-between gap-3 rounded-xl border p-4">
         <div className="flex min-w-0 items-start gap-2.5">
           <span
             aria-hidden
-            className="text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04]"
+            className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
           >
             <Sparkles className="h-4 w-4" />
           </span>
           <div className="min-w-0">
             <p className="text-ql-12 text-foreground font-medium">{t('cache_auto_clean')}</p>
-            <p className="text-ql-11 text-muted-foreground mt-0.5">{t('cache_auto_clean_desc')}</p>
+            <p className="text-ql-11 text-muted mt-0.5">{t('cache_auto_clean_desc')}</p>
           </div>
         </div>
         <Switch

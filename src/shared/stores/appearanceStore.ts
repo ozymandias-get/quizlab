@@ -5,6 +5,17 @@ import { createDebouncedStorageAdapter } from './storeUtils'
 
 type FocusMode = 'pdf' | 'ai' | null
 
+/** Product theme. `system` follows the OS through `prefers-color-scheme`. */
+export type ThemeMode = 'dark' | 'light' | 'system'
+
+export const THEME_MODES: readonly ThemeMode[] = ['dark', 'light', 'system']
+
+export function resolveThemeMode(mode: ThemeMode): 'dark' | 'light' {
+  if (mode !== 'system') return mode
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'dark'
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+}
+
 const DEFAULT_VISIBLE_TOOLS: Record<string, boolean> = {
   'tour-target-tool-settings': true,
   'tool-gemini-web': true,
@@ -18,6 +29,10 @@ function mergeVisibleTools(saved?: Record<string, boolean>): Record<string, bool
 }
 
 interface AppearanceState {
+  /** Colour theme. Persisted; defaults to the product's dark theme. */
+  themeMode: ThemeMode
+  setThemeMode: (mode: ThemeMode) => void
+
   bottomBarOpacity: number
   setBottomBarOpacity: (value: number) => void
   bottomBarScale: number
@@ -48,6 +63,9 @@ interface AppearanceState {
 export const useAppearance = create<AppearanceState>()(
   persist<AppearanceState, [], [], Partial<AppearanceState>>(
     (set) => ({
+      themeMode: 'dark',
+      setThemeMode: (mode) => set({ themeMode: mode }),
+
       bottomBarOpacity: 0.7,
       setBottomBarOpacity: (value) => set({ bottomBarOpacity: value }),
       bottomBarScale: 1.0,
@@ -83,6 +101,7 @@ export const useAppearance = create<AppearanceState>()(
       name: 'appearance-storage',
       storage: createDebouncedStorageAdapter<Partial<AppearanceState>>(300),
       partialize: (state) => ({
+        themeMode: state.themeMode,
         bottomBarOpacity: state.bottomBarOpacity,
         bottomBarScale: state.bottomBarScale,
         bottomBarMaxIcons: state.bottomBarMaxIcons,

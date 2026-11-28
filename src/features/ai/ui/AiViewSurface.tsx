@@ -15,7 +15,7 @@ import AiTabStrip from './AiTabStrip'
 const AiHomePage = lazy(() => import('./AiHomePage'))
 
 const PANEL_STYLE = {
-  border: '1px solid oklch(var(--border) / 0.7)',
+  border: '1px solid var(--border)',
   borderRadius: 'var(--radius-2xl)'
 } as const
 
@@ -257,7 +257,7 @@ function AiViewSurface({
                 // a `WebContentsView` is not part of the DOM's backdrop, so the
                 // blur could only soften the panel's own empty shell while
                 // costing a full-panel filter pass on every tab switch.
-                className="pointer-events-none absolute inset-0 z-20 bg-zinc-950/60"
+                className="bg-surface pointer-events-none absolute inset-0 z-20"
               />
             )}
           </AnimatePresence>

@@ -54,12 +54,12 @@ export function LanguageSelectionDialog() {
             animate={{ opacity: 1, ...(prefersReducedMotion ? {} : { y: 0, scale: 1 }) }}
             exit={{ opacity: 0, ...(prefersReducedMotion ? {} : { y: 6, scale: 0.98 }) }}
             transition={{ duration: DURATION.slow, ease: 'easeOut' }}
-            className="mx-4 w-full max-w-md rounded-2xl border border-white/12 bg-zinc-950/95 p-6 text-center text-zinc-100 shadow-2xl backdrop-blur-xl outline-none"
+            className="border-border bg-surface text-foreground mx-4 w-full max-w-md rounded-2xl border p-6 text-center shadow-2xl backdrop-blur-xl outline-none"
           >
             <h2 id={titleId} className="text-ql-20 text-foreground font-semibold">
               {t('onboarding_language_title', { lng: 'en' })}
             </h2>
-            <p className="text-ql-13 text-muted-foreground mt-1">
+            <p className="text-ql-13 text-muted mt-1">
               {t('onboarding_language_title', { lng: 'tr' })}
             </p>
 
@@ -73,7 +73,7 @@ export function LanguageSelectionDialog() {
                 return (
                   <BlurFade key={lang.code} delay={index * 0.06} className="w-full">
                     <MagicCard
-                      className="w-full rounded-xl border-white/[0.07]"
+                      className="border-border w-full rounded-xl"
                       gradientFrom="#27272a"
                       gradientTo="#18181b"
                     >
@@ -82,10 +82,10 @@ export function LanguageSelectionDialog() {
                         role="radio"
                         aria-checked={isSelected}
                         onClick={() => setSelectedLang(lang.code)}
-                        className={`focus-visible:inset-ring-ring/70 motion-normal group relative flex w-full items-center gap-3.5 overflow-hidden rounded-xl p-3 text-left transition-[background-color,box-shadow] focus-visible:inset-ring-2 focus-visible:outline-none ${
+                        className={`focus-visible:inset-ring-focus/70 motion-normal group relative flex w-full items-center gap-3.5 overflow-hidden rounded-xl p-3 text-left transition-[background-color,box-shadow] focus-visible:inset-ring-2 focus-visible:outline-none ${
                           isSelected
-                            ? 'bg-primary/10 ring-primary/50 ring-1'
-                            : 'bg-transparent hover:bg-white/5'
+                            ? 'bg-default/10 ring-focus/50 ring-1'
+                            : 'hover:bg-default bg-transparent'
                         } `}
                       >
                         {isSelected && (
@@ -97,17 +97,17 @@ export function LanguageSelectionDialog() {
                             colorTo="#3f3f46"
                           />
                         )}
-                        <span className="text-ql-20 flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04] transition-transform group-hover:scale-105">
+                        <span className="text-ql-20 border-border bg-default flex h-10 w-10 items-center justify-center rounded-lg border transition-transform group-hover:scale-105">
                           {lang.flag}
                         </span>
                         <div className="flex flex-col">
                           <span className="text-ql-13 text-foreground font-semibold">
                             {lang.nativeName}
                           </span>
-                          <span className="text-ql-12 text-muted-foreground">{lang.name}</span>
+                          <span className="text-ql-12 text-muted">{lang.name}</span>
                         </div>
                         {isSelected && (
-                          <span className="bg-primary text-primary-foreground text-ql-11 ml-auto flex h-5 w-5 items-center justify-center rounded-full font-bold">
+                          <span className="bg-default text-accent-foreground text-ql-11 ml-auto flex h-5 w-5 items-center justify-center rounded-full font-bold">
                             ✓
                           </span>
                         )}

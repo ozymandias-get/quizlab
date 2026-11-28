@@ -45,7 +45,7 @@ function renderLine(line: string, lineIndex: number): ReactNode {
     return (
       <div
         key={`l-${lineIndex}`}
-        className="my-2 rounded-r-lg border-l-2 border-white/15 bg-white/[0.03] py-1 pr-2 pl-3 text-zinc-300 italic"
+        className="border-border bg-default text-foreground my-2 rounded-r-lg border-l-2 py-1 pr-2 pl-3 italic"
       >
         {formatInline(text)}
       </div>
@@ -53,7 +53,7 @@ function renderLine(line: string, lineIndex: number): ReactNode {
   }
 
   if (HR_REGEX.test(trimmed)) {
-    return <div key={`l-${lineIndex}`} className="my-3 border-t border-white/[0.07]" />
+    return <div key={`l-${lineIndex}`} className="border-border my-3 border-t" />
   }
 
   if (TASK_LIST_REGEX.test(trimmed)) {
@@ -62,13 +62,11 @@ function renderLine(line: string, lineIndex: number): ReactNode {
     return (
       <div key={`l-${lineIndex}`} className="my-1 ml-1 flex gap-2">
         <span
-          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border ${checked ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}`}
+          className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border ${checked ? 'border-accent bg-default text-accent-foreground' : 'border-border'}`}
         >
           {checked && <Check className="h-2.5 w-2.5" />}
         </span>
-        <span
-          className={`text-foreground/90 ${checked ? 'text-muted-foreground line-through' : ''}`}
-        >
+        <span className={`text-foreground/90 ${checked ? 'text-muted line-through' : ''}`}>
           {formatInline(text)}
         </span>
       </div>
@@ -81,7 +79,7 @@ function renderLine(line: string, lineIndex: number): ReactNode {
     const text = trimmed.replace(ORDERED_LIST_PREFIX_REGEX, '')
     return (
       <div key={`l-${lineIndex}`} className="my-0.5 ml-1 flex gap-2">
-        <span className="text-muted-foreground shrink-0 select-none">{num}.</span>
+        <span className="text-muted shrink-0 select-none">{num}.</span>
         <span className="text-foreground/90">{formatInline(text)}</span>
       </div>
     )
@@ -91,7 +89,7 @@ function renderLine(line: string, lineIndex: number): ReactNode {
     const text = trimmed.replace(UNORDERED_LIST_PREFIX_REGEX, '')
     return (
       <div key={`l-${lineIndex}`} className="my-0.5 ml-1 flex gap-2">
-        <span className="text-muted-foreground shrink-0">•</span>
+        <span className="text-muted shrink-0">•</span>
         <span className="text-foreground/90">{formatInline(text)}</span>
       </div>
     )

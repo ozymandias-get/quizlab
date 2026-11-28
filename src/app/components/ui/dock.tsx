@@ -38,7 +38,7 @@ const DEFAULT_DISTANCE = 140
 const DEFAULT_DISABLEMAGNIFICATION = false
 
 const dockVariants = cva(
-  'mx-auto mt-8 flex h-[58px] w-max items-center justify-center gap-2 rounded-2xl border border-white/12 bg-zinc-950/90 p-2 backdrop-blur-md'
+  'mx-auto mt-8 flex h-[58px] w-max items-center justify-center gap-2 rounded-2xl border border-border bg-surface p-2 backdrop-blur-md'
 )
 
 interface DockPointerState {
@@ -233,7 +233,7 @@ const DockIcon = React.forwardRef<HTMLDivElement, DockIconProps>(function DockIc
         style={{ width: size, height: size, padding }}
         className={cn(
           'group flex aspect-square cursor-pointer items-center justify-center rounded-full',
-          isMagnificationDisabled && 'hover:bg-muted-foreground transition-colors',
+          isMagnificationDisabled && 'hover:bg-default transition-colors',
           className
         )}
         {...props}

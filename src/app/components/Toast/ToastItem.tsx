@@ -29,8 +29,7 @@ const ICONS: Record<ToastType, ReactNode> = {
   info: <Info className="h-4 w-4" />
 }
 
-const TOAST_SURFACE =
-  'border border-white/12 bg-zinc-950/95 text-zinc-100 shadow-xl backdrop-blur-xl'
+const TOAST_SURFACE = 'border border-border bg-surface text-foreground shadow-xl backdrop-blur-xl'
 
 const STYLES: Record<ToastType, string> = {
   success: TOAST_SURFACE,
@@ -41,23 +40,23 @@ const STYLES: Record<ToastType, string> = {
 
 const ACCENT_COLORS: Record<ToastType, string> = {
   success: 'bg-emerald-500',
-  error: 'bg-destructive',
+  error: 'bg-danger',
   warning: 'bg-amber-500',
-  info: 'bg-primary'
+  info: 'bg-default'
 }
 
 const ICON_BG: Record<ToastType, string> = {
   success: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20',
-  error: 'bg-destructive/10 text-destructive border border-destructive/20',
+  error: 'bg-danger/10 text-danger border border-danger/20',
   warning: 'bg-amber-500/10 text-amber-400 border border-amber-500/20',
-  info: 'bg-primary/10 text-primary border border-primary/20'
+  info: 'bg-default/10 text-accent border border-accent/20'
 }
 
 const PROGRESS_COLORS: Record<ToastType, string> = {
   success: 'bg-emerald-500/70',
-  error: 'bg-destructive/70',
+  error: 'bg-danger/70',
   warning: 'bg-amber-500/70',
-  info: 'bg-primary/70'
+  info: 'bg-default/70'
 }
 
 /**
@@ -123,7 +122,7 @@ function renderToastMessage(text: string): ReactNode {
             event.stopPropagation()
             void getElectronApi()?.openExternal(value)
           }}
-          className="text-primary focus-visible:ring-ring/70 inline-flex items-center gap-0.5 break-all underline underline-offset-2 hover:opacity-80 focus-visible:rounded focus-visible:ring-2 focus-visible:outline-none"
+          className="text-accent focus-visible:ring-focus/70 inline-flex items-center gap-0.5 break-all underline underline-offset-2 hover:opacity-80 focus-visible:rounded focus-visible:ring-2 focus-visible:outline-none"
         >
           {value}
           <ExternalLink className="size-3 shrink-0" aria-hidden />
@@ -135,7 +134,7 @@ function renderToastMessage(text: string): ReactNode {
         <code
           key={`${index}-path`}
           title={value}
-          className="text-ql-11 rounded border border-white/[0.07] bg-white/[0.06] px-1 py-0.5 font-mono break-all select-all"
+          className="text-ql-11 border-border bg-default rounded border px-1 py-0.5 font-mono break-all select-all"
         >
           {value}
         </code>
@@ -335,7 +334,7 @@ const ToastItem = memo(
                 needs. Other toast types keep the compact two-line preview. */}
             <p
               className={cn(
-                'text-ql-12 text-muted-foreground leading-relaxed break-words',
+                'text-ql-12 text-muted leading-relaxed break-words',
                 toast.type !== 'error' && 'line-clamp-2'
               )}
             >
@@ -367,7 +366,7 @@ const ToastItem = memo(
         </div>
 
         {!isPersistent && (
-          <div className="absolute right-0 bottom-0 left-0 h-[2px] bg-white/10">
+          <div className="bg-default absolute right-0 bottom-0 left-0 h-[2px]">
             <div
               key={animationKey}
               data-testid="toast-progress"

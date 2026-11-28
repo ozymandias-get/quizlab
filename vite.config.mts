@@ -132,12 +132,16 @@ function contentTypeFor(filePath: string): string {
 function createManualChunks(id: string) {
   if (id.includes('react-i18next') || id.includes('i18next')) return 'vendor-i18n'
   if (id.includes('@tanstack/react-query')) return 'vendor-query'
-  if (id.includes('motion')) return 'vendor-motion'
-  if (id.includes('@headlessui/react')) return 'vendor-headless'
+  if (
+    id.includes('@heroui') ||
+    id.includes('react-aria') ||
+    id.includes('react-stately') ||
+    id.includes('@internationalized')
+  )
+    return 'vendor-heroui'
   if (id.includes('lucide-react')) return 'vendor-lucide'
   if (id.includes('react-colorful')) return 'vendor-colorful'
   if (id.includes('pdfjs-dist')) return 'vendor-pdf'
-  if (id.includes('@radix-ui')) return 'vendor-radix'
   if (id.includes('zustand')) return 'vendor-state'
   if (
     id.includes('clsx') ||
@@ -180,15 +184,13 @@ export default defineConfig({
           groups: [
             { test: /i18next|react-i18next/, name: 'vendor-i18n' },
             { test: /@tanstack\/react-query/, name: 'vendor-query' },
-            { test: /motion/, name: 'vendor-motion' },
-            { test: /@headlessui\/react/, name: 'vendor-headless' },
+            {
+              test: /@heroui|react-aria|react-stately|@internationalized/,
+              name: 'vendor-heroui'
+            },
             { test: /lucide-react/, name: 'vendor-lucide' },
             { test: /react-colorful/, name: 'vendor-colorful' },
             { test: /pdfjs-dist/, name: 'vendor-pdf' },
-            {
-              test: /@radix-ui\/react-(?:slider|slot|tooltip|switch|separator|select|scroll-area|label|avatar)/,
-              name: 'vendor-radix'
-            },
             { test: /zustand/, name: 'vendor-state' },
             {
               test: /(?:clsx|tailwind-merge|class-variance-authority)/,

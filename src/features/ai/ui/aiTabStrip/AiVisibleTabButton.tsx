@@ -93,11 +93,11 @@ function AiVisibleTabButton({
             isActive ? TAB_ACTIVE_CLASS : TAB_IDLE_CLASS
           } ${isDragging ? 'opacity-45' : ''} ${
             dropSide === 'before'
-              ? 'before:bg-primary before:absolute before:inset-y-1 before:-left-0.5 before:z-10 before:w-0.5 before:rounded-full'
+              ? 'before:bg-default before:absolute before:inset-y-1 before:-left-0.5 before:z-10 before:w-0.5 before:rounded-full'
               : ''
           } ${
             dropSide === 'after'
-              ? 'after:bg-primary after:absolute after:inset-y-1 after:-right-0.5 after:z-10 after:w-0.5 after:rounded-full'
+              ? 'after:bg-default after:absolute after:inset-y-1 after:-right-0.5 after:z-10 after:w-0.5 after:rounded-full'
               : ''
           } pr-10`}
           onClick={handleClick}
@@ -121,11 +121,11 @@ function AiVisibleTabButton({
               <span
                 aria-hidden
                 data-ai-tab-status={isStreaming ? 'generating' : isSleeping ? 'sleeping' : 'active'}
-                className={`absolute -right-1 -bottom-1 size-1.5 rounded-full ring-2 ring-zinc-900 ${
+                className={`ring-border absolute -right-1 -bottom-1 size-1.5 rounded-full ring-2 ${
                   isStreaming
                     ? 'animate-pulse bg-amber-400'
                     : isSleeping
-                      ? 'bg-zinc-500'
+                      ? 'bg-border-tertiary'
                       : 'animate-pulse bg-emerald-400'
                 }`}
               />
@@ -148,7 +148,7 @@ function AiVisibleTabButton({
                 // stop the bubble so closing never selects the tab first.
                 if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
               }}
-              className={`text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-6 rounded-md border-0 bg-transparent p-0 transition-opacity focus-visible:opacity-100 ${
+              className={`text-muted hover:bg-danger/10 hover:text-danger size-6 rounded-md border-0 bg-transparent p-0 transition-opacity focus-visible:opacity-100 ${
                 isActive
                   ? 'opacity-80 hover:opacity-100'
                   : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:opacity-100'

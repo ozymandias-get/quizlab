@@ -159,21 +159,21 @@ function OverflowMenu({
                   key={tab.id}
                   role="group"
                   aria-label={label}
-                  className="group flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-white/10"
+                  className="group hover:bg-default flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 transition-colors"
                   onContextMenu={(event) => onOpenContextMenu(event, tab.id)}
                 >
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button
                         type="button"
-                        className="focus-visible:ring-ring/70 flex min-w-0 flex-1 items-center gap-2 rounded-md text-left text-zinc-200 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                        className="focus-visible:ring-focus/70 text-foreground flex min-w-0 flex-1 items-center gap-2 rounded-md text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
                         onClick={() => {
                           onSetActiveTab(tab.id)
                           setIsOpen(false)
                         }}
                         aria-label={label}
                       >
-                        <span className="text-muted-foreground group-hover:text-foreground flex shrink-0 items-center transition-colors [&>svg]:h-3.5 [&>svg]:w-3.5">
+                        <span className="text-muted group-hover:text-foreground flex shrink-0 items-center transition-colors [&>svg]:h-3.5 [&>svg]:w-3.5">
                           {getTabIcon(tab)}
                         </span>
                         <span className="text-ql-12 text-foreground min-w-0 flex-1 truncate font-medium">
@@ -190,7 +190,7 @@ function OverflowMenu({
                         size="compact"
                         variant="ghost"
                         aria-label={tr('tab_close', 'Close tab')}
-                        className="text-muted-foreground hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive size-7 shrink-0 rounded-md border border-transparent opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
+                        className="text-muted hover:border-danger/30 hover:bg-danger/10 hover:text-danger size-7 shrink-0 rounded-md border border-transparent opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
                         onClick={() => {
                           onCloseTab(tab.id)
                           setIsOpen(false)

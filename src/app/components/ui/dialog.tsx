@@ -1,17 +1,15 @@
 import { useDialogBehavior } from '@shared/hooks'
-import { DURATION } from '@shared/lib/motion'
 import { cn } from '@shared/lib/uiUtils'
 
-import { AnimatePresence, motion } from 'motion/react'
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 
-/** Shared backdrop — single source of truth for every modal/dialog in the app. */
+/** Shared backdrop - single source of truth for every modal/dialog in the app. */
 export function DialogBackdrop({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'z-modal bg-background/60 fixed inset-0 flex items-center justify-center p-4 backdrop-blur-md',
+        'z-modal fixed inset-0 flex items-center justify-center bg-[var(--backdrop)] p-4',
         className
       )}
       {...props}
@@ -36,24 +34,21 @@ export function DialogDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('text-ql-13 text-muted-foreground mt-2', className)} {...props} />
+  return <p className={cn('text-ql-13 text-muted mt-2', className)} {...props} />
 }
 
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('mt-6 flex justify-end gap-2', className)} {...props} />
+  return <div className={cn('mt-5 flex justify-end gap-2', className)} {...props} />
 }
 
 /**
  * Headless dialog wrapper that wires useDialogBehavior (Escape, focus trap,
- * body scroll lock, focus restore) and the standard backdrop + motion.
- * For simple confirm-style dialogs use <Dialog> directly; for complex
- * custom modals (History, Settings) compose Backdrop + Panel manually.
+ * body scroll lock, focus restore) and the standard backdrop + surface.
  *
- * The backdrop lives in a portal on `document.body`. A `position: fixed`
- * backdrop is contained by the nearest ancestor with a filter/backdrop-filter
- * or transform, so an inline dialog opened inside the settings panel (which has
- * `backdrop-blur-xl` and `overflow-hidden`) used to cover and clip to that
- * panel instead of the window, and was cut off at the minimum window height.
+ * The panel unmounts as soon as `isOpen` turns false. That is deliberate: the
+ * dialog registry that gates native `WebContentsView` panels must be released
+ * at the same moment the dialog stops being interactive, otherwise a native
+ * panel could paint over a fading backdrop.
  */
 interface DialogProps {
   isOpen: boolean
@@ -77,49 +72,30 @@ export function Dialog({
   panelClassName
 }: DialogProps) {
   const dialogRef = React.useRef<HTMLDivElement>(null)
-  // `useDialogBehavior` releases the scroll lock and the native-view gate as
-  // soon as `isOpen` turns false, but AnimatePresence keeps the panel mounted
-  // for the exit animation. Registering presence instead of the open flag keeps
-  // the registry alive until the panel is really gone; otherwise a
-  // `WebContentsView` could paint over the fading dialog and the page behind it
-  // could scroll during the exit.
-  const [isPresent, setIsPresent] = React.useState(isOpen)
-  if (isOpen && !isPresent) setIsPresent(true)
-  const isOpenRef = React.useRef(isOpen)
-  isOpenRef.current = isOpen
-  useDialogBehavior({ isOpen: isPresent, onClose, dialogRef })
+  useDialogBehavior({ isOpen, onClose, dialogRef })
+
+  if (!isOpen) return null
 
   return createPortal(
-    <AnimatePresence
-      onExitComplete={() => {
-        if (!isOpenRef.current) setIsPresent(false)
-      }}
-    >
-      {isOpen && (
-        <DialogBackdrop onClick={onClose}>
-          <motion.div
-            ref={dialogRef}
-            role={role}
-            aria-modal="true"
-            aria-labelledby={ariaLabelledBy}
-            aria-describedby={ariaDescribedBy}
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: DURATION.normal }}
-            className={cn(
-              panelSizeClasses[size],
-              'shadow-ambient-xl border border-white/12 bg-zinc-950/95 backdrop-blur-xl',
-              size !== 'fullscreen' && 'max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl',
-              panelClassName
-            )}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {children}
-          </motion.div>
-        </DialogBackdrop>
-      )}
-    </AnimatePresence>,
+    <DialogBackdrop onClick={onClose}>
+      <div
+        ref={dialogRef}
+        role={role}
+        aria-modal="true"
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
+        className={cn(
+          panelSizeClasses[size],
+          'animate-surface-in border-border bg-overlay border',
+          'shadow-[var(--overlay-shadow)]',
+          size !== 'fullscreen' && 'max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl',
+          panelClassName
+        )}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {children}
+      </div>
+    </DialogBackdrop>,
     document.body
   )
 }

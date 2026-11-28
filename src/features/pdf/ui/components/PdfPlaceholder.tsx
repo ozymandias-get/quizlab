@@ -72,20 +72,20 @@ function PdfPlaceholder({
               stranded above a dead half-panel. */}
           <BlurFade className="w-full self-center">
             <MagicCard
-              className="w-full rounded-2xl border-white/[0.07]"
+              className="border-border w-full rounded-2xl"
               gradientFrom="#27272a"
               gradientTo="#18181b"
             >
-              <div className="group motion-normal relative flex min-h-[260px] w-full flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-white/[0.07] bg-zinc-950/80 px-6 py-8 text-center transition-colors hover:border-white/15 hover:bg-zinc-900/40">
+              <div className="group motion-normal border-border bg-surface hover:border-border hover:bg-surface relative flex min-h-[260px] w-full flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-6 py-8 text-center transition-colors">
                 <span
                   aria-hidden
                   className="relative flex size-14 items-center justify-center rounded-2xl border shadow-xs transition-transform duration-200 group-hover:-translate-y-0.5"
                   style={{
-                    color: 'var(--selection-color-source, oklch(var(--primary)))',
+                    color: 'var(--selection-color-source, var(--accent))',
                     backgroundColor:
-                      'color-mix(in srgb, var(--selection-color-source, oklch(var(--primary))) 12%, transparent)',
+                      'color-mix(in srgb, var(--selection-color-source, var(--accent)) 12%, transparent)',
                     borderColor:
-                      'color-mix(in srgb, var(--selection-color-source, oklch(var(--primary))) 25%, transparent)'
+                      'color-mix(in srgb, var(--selection-color-source, var(--accent)) 25%, transparent)'
                   }}
                 >
                   <Upload className="h-6 w-6" />
@@ -95,7 +95,7 @@ function PdfPlaceholder({
                   <h2 className="text-ql-16 text-foreground tracking-ql-tight font-semibold">
                     {t('no_pdf_loaded')}
                   </h2>
-                  <p className="text-ql-12 text-muted-foreground mx-auto max-w-[260px] leading-relaxed">
+                  <p className="text-ql-12 text-muted mx-auto max-w-[260px] leading-relaxed">
                     {t('drop_pdf_here')}
                   </p>
                 </div>
@@ -106,7 +106,7 @@ function PdfPlaceholder({
                   size="lg"
                   onClick={onSelectPdf}
                   data-pdf-empty-cta=""
-                  className="pdf-placeholder-cta focus-visible:ring-ring/70 h-9 cursor-pointer gap-2 rounded-xl border border-white/15 bg-zinc-900/90 px-4 text-zinc-100 shadow-sm hover:border-white/25 hover:bg-zinc-800/90"
+                  className="pdf-placeholder-cta focus-visible:ring-focus/70 border-border bg-surface text-foreground hover:border-border hover:bg-surface-tertiary h-9 cursor-pointer gap-2 rounded-xl border px-4 shadow-sm"
                   aria-label={t('select_pdf')}
                 >
                   <FileText className="h-3.5 w-3.5" />
@@ -117,7 +117,7 @@ function PdfPlaceholder({
           </BlurFade>
 
           {/* Recent Reading Section */}
-          <div className="flex min-h-0 w-full flex-col gap-4 border-t border-white/[0.07] pt-5 text-left @min-[680px]:border-t-0 @min-[680px]:border-l @min-[680px]:pt-0 @min-[680px]:pl-4">
+          <div className="border-border flex min-h-0 w-full flex-col gap-4 border-t pt-5 text-left @min-[680px]:border-t-0 @min-[680px]:border-l @min-[680px]:pt-0 @min-[680px]:pl-4">
             <PdfRecentControls
               t={t}
               recentCount={recentItems.length}

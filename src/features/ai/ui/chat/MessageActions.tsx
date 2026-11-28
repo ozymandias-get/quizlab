@@ -36,9 +36,7 @@ export const CopyButton = memo(function CopyButton({ content }: { content: strin
         onClick={handleCopy}
         data-copied={isCopied || undefined}
         className={`text-ql-10 transition-colors ${
-          isCopied
-            ? 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'
-            : 'text-muted-foreground'
+          isCopied ? 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30' : 'text-muted'
         }`}
         aria-label={isCopied ? t('api_chat_copied') : t('api_chat_copy')}
       >
@@ -132,14 +130,12 @@ export const TtsButton = memo(function TtsButton({
         variant="ghost"
         onClick={handleSpeak}
         aria-pressed={isSpeaking}
-        className={`text-ql-10 ${
-          isSpeaking ? 'bg-primary/10 text-primary' : 'text-muted-foreground'
-        }`}
+        className={`text-ql-10 ${isSpeaking ? 'bg-default/10 text-accent' : 'text-muted'}`}
         aria-label={isSpeaking ? t('api_chat_tts_stop_tooltip') : t('api_chat_tts_speak_tooltip')}
       >
         {isSpeaking ? (
           <span className="relative flex size-3.5 items-center justify-center" aria-hidden>
-            <span className="bg-primary/25 absolute inset-0 animate-ping rounded-full" />
+            <span className="bg-default/25 absolute inset-0 animate-ping rounded-full" />
             <Square className="relative size-3.5" />
           </span>
         ) : (
@@ -162,7 +158,7 @@ export const FeedbackButtons = memo(function FeedbackButtons() {
           size="compact"
           variant="ghost"
           onClick={() => setRated(rated === 'up' ? null : 'up')}
-          className={`${rated === 'up' ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}
+          className={`${rated === 'up' ? 'bg-default/10 text-accent' : 'text-muted'}`}
           aria-label={t('feedback_like')}
         >
           <ThumbsUp />
@@ -174,9 +170,7 @@ export const FeedbackButtons = memo(function FeedbackButtons() {
           size="compact"
           variant="ghost"
           onClick={() => setRated(rated === 'down' ? null : 'down')}
-          className={`${
-            rated === 'down' ? 'bg-destructive/10 text-destructive' : 'text-muted-foreground'
-          }`}
+          className={`${rated === 'down' ? 'bg-danger/10 text-danger' : 'text-muted'}`}
           aria-label={t('feedback_dislike')}
         >
           <ThumbsDown />
@@ -202,7 +196,7 @@ export const DeleteButton = memo(function DeleteButton({
         size="compact"
         variant="ghost"
         onClick={handleClick}
-        className="text-ql-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+        className="text-ql-10 text-muted hover:bg-danger/10 hover:text-danger"
         aria-label={t('api_chat_delete')}
       >
         <Trash2 />

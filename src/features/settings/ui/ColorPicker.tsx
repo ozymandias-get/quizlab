@@ -29,9 +29,9 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
   const normalizedColor = color.toLowerCase()
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-white/[0.07] bg-zinc-950/40 p-4">
+    <div className="border-border bg-surface flex flex-col gap-3 rounded-xl border p-4">
       {label && (
-        <div className="text-muted-foreground flex items-center gap-2">
+        <div className="text-muted flex items-center gap-2">
           <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
             {label}
           </span>
@@ -56,9 +56,9 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
               whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
               transition={{ type: 'spring', stiffness: 500, damping: 24 }}
               className={cn(
-                'focus-visible:ring-ring/70 relative flex size-7 shrink-0 items-center justify-center rounded-full transition-shadow outline-none focus-visible:ring-2',
+                'focus-visible:ring-focus/70 relative flex size-7 shrink-0 items-center justify-center rounded-full transition-shadow outline-none focus-visible:ring-2',
                 isSelected
-                  ? 'ring-ring ring-offset-background ring-2 ring-offset-2'
+                  ? 'ring-focus ring-offset-background ring-2 ring-offset-2'
                   : 'ring-border/60 ring-1 hover:ring-2'
               )}
             >
@@ -85,15 +85,15 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
             <div data-escape-owned={open ? '' : undefined}>
               <PopoverButton
                 className={cn(
-                  'focus-visible:ring-ring/70 flex w-full items-center gap-3 rounded-lg border p-1.5 transition-colors outline-none focus-visible:ring-2',
+                  'focus-visible:ring-focus/70 flex w-full items-center gap-3 rounded-lg border p-1.5 transition-colors outline-none focus-visible:ring-2',
                   open
-                    ? 'border-ring/50 bg-accent/30'
-                    : 'border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.05]'
+                    ? 'border-focus/50 bg-default/30'
+                    : 'border-border bg-default hover:bg-default'
                 )}
               >
                 <span
                   aria-hidden
-                  className="h-8 w-8 shrink-0 rounded-lg border border-white/[0.07] shadow-xs"
+                  className="border-border h-8 w-8 shrink-0 rounded-lg border shadow-xs"
                   style={swatchStyle}
                 />
                 <span className="text-ql-12 text-foreground truncate font-mono font-medium">
@@ -115,13 +115,13 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
                 data-escape-owned={open ? '' : undefined}
                 className="z-overlay absolute bottom-full left-0 mb-3 outline-none"
               >
-                <div className="text-popover-foreground shadow-ambient-xl rounded-xl border border-white/12 bg-zinc-950/95 p-3.5 backdrop-blur-xl">
+                <div className="text-overlay-foreground shadow-ambient-xl border-border bg-surface rounded-xl border p-3.5 backdrop-blur-xl">
                   <div className="custom-color-picker">
                     <HexColorPicker color={color} onChange={onChange} />
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/[0.07] pt-2.5">
-                    <span className="text-ql-10 text-muted-foreground tracking-ql-label shrink-0 font-semibold uppercase">
+                  <div className="border-border mt-3 flex items-center justify-between gap-3 border-t pt-2.5">
+                    <span className="text-ql-10 text-muted tracking-ql-label shrink-0 font-semibold uppercase">
                       {t('value')}
                     </span>
                     <span className="text-ql-12 text-foreground truncate font-mono">{color}</span>

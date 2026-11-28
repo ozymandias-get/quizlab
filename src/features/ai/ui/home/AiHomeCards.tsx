@@ -101,7 +101,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
           <div role="presentation">
             <BlurFade className="h-full">
               <MagicCard
-                className={`h-full rounded-xl ${isApiChatActive ? 'ring-ring/40 ring-1' : ''}`}
+                className={`h-full rounded-xl ${isApiChatActive ? 'ring-focus/40 ring-1' : ''}`}
                 gradientFrom="#27272a"
                 gradientTo="#18181b"
               >
@@ -109,10 +109,10 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
                   type="button"
                   onClick={() => onOpenModel('api-chat')}
                   style={AI_HOME_GRID_CARD_MIN_HEIGHT}
-                  className={`group motion-normal focus-visible:inset-ring-ring/70 relative flex w-full cursor-pointer items-center rounded-xl border p-3 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none ${
+                  className={`group motion-normal focus-visible:inset-ring-focus/70 relative flex w-full cursor-pointer items-center rounded-xl border p-3 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none ${
                     isApiChatActive
-                      ? 'border-ring/50 bg-accent/30'
-                      : 'border-transparent bg-transparent hover:bg-white/[0.03]'
+                      ? 'border-focus/50 bg-default/30'
+                      : 'hover:bg-default border-transparent bg-transparent'
                   }`}
                 >
                   <div className="flex w-full items-center gap-3">
@@ -133,7 +133,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
                         {t('api_chat_home_card_title')}
                       </h3>
                       <p
-                        className="text-ql-11 text-muted-foreground mt-0.5 truncate"
+                        className="text-ql-11 text-muted mt-0.5 truncate"
                         title={t('api_chat_home_card_desc')}
                       >
                         {t('api_chat_home_card_desc')}
@@ -147,7 +147,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
                         />
                       )}
                     </span>
-                    <div className="text-muted-foreground/60 group-hover:text-foreground shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100">
+                    <div className="text-muted/60 group-hover:text-foreground shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100">
                       <ArrowUpRight className="motion-normal h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none" />
                     </div>
                   </div>

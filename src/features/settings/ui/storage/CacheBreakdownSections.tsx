@@ -14,8 +14,8 @@ import type { PartitionCacheRow } from './cacheUsageSummary'
 import { groupPartitionCacheRows } from './cacheUsageSummary'
 import { PartitionRow, RootCacheRow } from './StorageComponents'
 
-/** Nested list surface: recessed inside a section card, so it never uses `bg-card`. */
-const INSET_LIST = 'border-white/[0.07] bg-zinc-950/40 rounded-xl border'
+/** Nested list surface: recessed inside a section card, so it never uses `bg-surface`. */
+const INSET_LIST = 'border-border bg-surface rounded-xl border'
 
 type PartitionGroupModel = ReturnType<typeof groupPartitionCacheRows>[number]
 
@@ -43,7 +43,7 @@ const PartitionGroup = memo(function PartitionGroup({
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => setIsOpen((open) => !open)}
-        className="focus-visible:ring-ring/70 flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors select-none hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-focus/70 hover:bg-default flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors select-none focus-visible:ring-2 focus-visible:outline-none"
       >
         <ChevronDown
           aria-hidden
@@ -54,16 +54,16 @@ const PartitionGroup = memo(function PartitionGroup({
         <span className="text-ql-12 text-foreground min-w-0 flex-1 truncate font-medium">
           {group.label}
         </span>
-        <span className="text-ql-11 text-muted-foreground">
+        <span className="text-ql-11 text-muted">
           {t('storage_profiles_count', { count: group.rows.length })}
         </span>
-        <span className="text-ql-12 text-muted-foreground font-mono tabular-nums">
+        <span className="text-ql-12 text-muted font-mono tabular-nums">
           {formatBytes(group.size)}
         </span>
       </button>
 
       <CollapsiblePanel isOpen={isOpen}>
-        <div id={panelId} className="divide-y divide-white/5 border-t border-white/[0.07] pl-4">
+        <div id={panelId} className="divide-border border-border divide-y border-t pl-4">
           {group.rows.map((row) => (
             <PartitionRow
               key={row.key}
@@ -121,7 +121,7 @@ export const PartitionCacheSection = memo(function PartitionCacheSection({
       icon={<Layers className="h-4 w-4" />}
       title={t('storage_services_count', { count: groups.length })}
     >
-      <div className={cn(INSET_LIST, 'divide-y divide-white/5 overflow-hidden')}>
+      <div className={cn(INSET_LIST, 'divide-border divide-y overflow-hidden')}>
         {groups.map((group) =>
           group.rows.length === 1 ? (
             <PartitionRow
@@ -143,7 +143,7 @@ export const PartitionCacheSection = memo(function PartitionCacheSection({
           )
         )}
       </div>
-      <p className="text-ql-11 text-muted-foreground">
+      <p className="text-ql-11 text-muted">
         {t('storage_partition_summary', {
           smart: t('smart_cache_desc'),
           cold: rows.filter((row) => row.category === 'cold').length,

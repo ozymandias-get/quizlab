@@ -41,7 +41,7 @@ function profileLampTone(profile: NativeMessagingExtensionProfile): string {
   if (profile.connected) {
     return 'bg-amber-500 shadow-[0_0_0_3px_rgba(245,158,11,0.16),0_0_10px_rgba(245,158,11,0.55)]'
   }
-  return 'bg-muted-foreground/70'
+  return 'bg-default/70'
 }
 
 const REMOVAL_ERRORS = new Set(['unknown_profile', 'write_failed', 'wipe_failed', 'Unauthorized'])
@@ -194,7 +194,7 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
   return (
     <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_profile_title')}>
       <div className="flex flex-col gap-3">
-        <p className="text-ql-12 text-muted-foreground leading-relaxed">{t('ws_profile_desc')}</p>
+        <p className="text-ql-12 text-muted leading-relaxed">{t('ws_profile_desc')}</p>
 
         <div className="flex flex-col gap-2" role="list">
           {profiles.map((profile) => {
@@ -203,8 +203,8 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
               <div
                 key={profile.id}
                 role="listitem"
-                className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] p-3 ${
-                  selected ? 'bg-primary/5 border-primary/30' : 'bg-transparent'
+                className={`border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${
+                  selected ? 'bg-default/5 border-accent/30' : 'bg-transparent'
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -212,22 +212,20 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
                     aria-hidden="true"
                     className={`size-2.5 shrink-0 rounded-full transition-shadow ${profileLampTone(profile)}`}
                   />
-                  <Laptop className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Laptop className="text-muted h-4 w-4 shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-ql-13 text-foreground truncate font-semibold">
                         {profile.name}
                       </span>
                       {selected && (
-                        <span className="bg-primary/10 text-primary border-primary/20 text-ql-10 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold">
+                        <span className="bg-default/10 text-accent border-accent/20 text-ql-10 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold">
                           <Check className="h-3 w-3" />
                           {t('ws_profile_selected')}
                         </span>
                       )}
                     </div>
-                    <span className="text-ql-11 text-muted-foreground">
-                      {t(profileStateKey(profile))}
-                    </span>
+                    <span className="text-ql-11 text-muted">{t(profileStateKey(profile))}</span>
                   </div>
                 </div>
 
@@ -261,7 +259,7 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
           })}
         </div>
 
-        <p className="text-ql-11 text-muted-foreground leading-relaxed">{t('ws_profile_hint')}</p>
+        <p className="text-ql-11 text-muted leading-relaxed">{t('ws_profile_hint')}</p>
       </div>
 
       <ConfirmDialog {...confirmProps} />

@@ -46,17 +46,17 @@ const AiHomeSection = memo(function AiHomeSection({
     <section
       ref={sectionRef}
       className={`overflow-hidden rounded-2xl border transition-colors ${
-        isOpen ? 'border-white/[0.09] bg-zinc-950/70' : 'border-white/[0.07] bg-zinc-950/40'
+        isOpen ? 'border-border bg-surface' : 'border-border bg-surface'
       }`}
     >
       <button
         type="button"
         aria-expanded={isOpen}
         aria-controls={isOpen ? contentId : undefined}
-        className="focus-visible:inset-ring-ring/70 flex w-full cursor-pointer items-center gap-2.5 rounded-[inherit] px-4 py-3.5 text-left transition-colors select-none hover:bg-white/[0.03] focus-visible:inset-ring-2 focus-visible:outline-none"
+        className="focus-visible:inset-ring-focus/70 hover:bg-default flex w-full cursor-pointer items-center gap-2.5 rounded-[inherit] px-4 py-3.5 text-left transition-colors select-none focus-visible:inset-ring-2 focus-visible:outline-none"
         onClick={handleToggle}
       >
-        <div className="text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04]">
+        <div className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border">
           {icon}
         </div>
         <div className="min-w-0 flex-1">
@@ -68,17 +68,17 @@ const AiHomeSection = memo(function AiHomeSection({
               {title}
             </span>
             {count > 0 && (
-              <span className="text-ql-11 shrink-0 rounded-full border border-white/[0.07] bg-white/[0.04] px-1.5 text-zinc-400 tabular-nums">
+              <span className="text-ql-11 border-border bg-default text-muted shrink-0 rounded-full border px-1.5 tabular-nums">
                 {count}
               </span>
             )}
           </div>
-          <div className="text-ql-12 text-muted-foreground mt-0.5 line-clamp-2" title={detail}>
+          <div className="text-ql-12 text-muted mt-0.5 line-clamp-2" title={detail}>
             {detail}
           </div>
         </div>
         <div
-          className="text-muted-foreground motion-slow flex size-6 shrink-0 items-center justify-center transition-transform"
+          className="text-muted motion-slow flex size-6 shrink-0 items-center justify-center transition-transform"
           style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
         >
           <ChevronDown className="h-3.5 w-3.5" />

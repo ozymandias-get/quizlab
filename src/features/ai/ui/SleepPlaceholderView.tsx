@@ -20,22 +20,22 @@ function SleepPlaceholderViewImpl({ onWakeUp, t }: SleepPlaceholderViewProps) {
           onWakeUp()
         }
       }}
-      className="group focus-visible:ring-ring/70 flex flex-1 cursor-pointer flex-col items-center justify-center bg-zinc-950/70 select-none focus-visible:ring-2 focus-visible:outline-none"
+      className="group focus-visible:ring-focus/70 bg-surface flex flex-1 cursor-pointer flex-col items-center justify-center select-none focus-visible:ring-2 focus-visible:outline-none"
     >
       <BlurFade duration={0.35} offset={8} blur="5px">
-        <div className="flex max-w-sm flex-col items-center rounded-2xl border border-white/[0.07] bg-zinc-950/90 px-8 py-7 text-center shadow-2xl transition-colors group-hover:border-white/20 group-hover:bg-zinc-900/95">
-          <div className="relative mb-4 flex size-14 items-center justify-center rounded-full border border-white/[0.07] bg-white/[0.04]">
+        <div className="border-border bg-surface group-hover:border-border group-hover:bg-surface flex max-w-sm flex-col items-center rounded-2xl border px-8 py-7 text-center shadow-2xl transition-colors">
+          <div className="border-border bg-default relative mb-4 flex size-14 items-center justify-center rounded-full border">
             <span
               aria-hidden
-              className="absolute inset-0 rounded-full bg-white/10 motion-safe:animate-ping"
+              className="bg-default absolute inset-0 rounded-full motion-safe:animate-ping"
             />
-            <Moon className="relative size-7 text-zinc-200" />
+            <Moon className="text-foreground relative size-7" />
           </div>
           <p className="text-ql-17 text-foreground font-semibold">{t('ai_session.sleep_title')}</p>
-          <p className="text-ql-12 text-muted-foreground mt-1 max-w-xs leading-relaxed">
+          <p className="text-ql-12 text-muted mt-1 max-w-xs leading-relaxed">
             {t('ai_session.sleep_description')}
           </p>
-          <span className="text-ql-12 motion-normal mt-4 inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-1.5 font-semibold text-zinc-100 transition-colors group-hover:bg-white/15">
+          <span className="text-ql-12 motion-normal border-border bg-default text-foreground group-hover:bg-default mt-4 inline-flex items-center rounded-full border px-4 py-1.5 font-semibold transition-colors">
             {t('ai_session.wake_action')}
           </span>
         </div>

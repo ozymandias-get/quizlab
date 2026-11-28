@@ -170,5 +170,7 @@
   "prompts_quick_title": "Hızlı Komutlar",
   "prompts_quick_desc": "Seçim çubuğundaki “Özetle / Açıkla” butonlarının metinleri",
   "prompts_library_desc": "PDF’den seçtiğiniz metne otomatik eklenecek prompt’u seçin.",
-  "prompts_auto_append_desc": "Seçili prompt her “AI’a gönder” işleminde metnin başına eklenir. Quizlab çalışma odaklı hazır prompt’lar dahildir."
+  "prompts_auto_append_desc": "Seçili prompt her “AI’a gönder” işleminde metnin başına eklenir. Quizlab çalışma odaklı hazır prompt’lar dahildir.",
+  "move_up": "Yukarı taşı",
+  "move_down": "Aşağı taşı"
 }

@@ -118,6 +118,6 @@ describe('AiVisibleTabButton', () => {
     const pill = screen.getByLabelText('Original')
     expect(pill).toHaveAttribute('draggable', 'true')
     expect(pill).toHaveAttribute('data-tab-id', 'tab-1')
-    expect(pill.className).toContain('before:bg-primary')
+    expect(pill.className).toContain('before:bg-default')
   })
 })

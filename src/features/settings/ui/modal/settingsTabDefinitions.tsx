@@ -73,7 +73,7 @@ export const SETTINGS_TABS = [
     glow: '#8b5cf6'
   },
   {
-    id: 'text-input-mode',
+    id: 'text-muted-mode',
     group: 'workspace',
     labelKey: 'text_input_mode',
     descriptionKey: 'text_input_mode_description',
@@ -105,7 +105,7 @@ export const SETTINGS_TABS = [
     labelKey: 'selectors',
     descriptionKey: 'selectors_description_simple',
     icon: MousePointerClick,
-    accent: 'from-white/28 via-white/12 to-transparent',
+    accent: 'from-default via-white/12 to-transparent',
     glow: '#d4d4d8'
   },
   {

@@ -6,7 +6,7 @@ export function PanelHeader({ className, ...props }: React.HTMLAttributes<HTMLDi
   return (
     <div
       className={cn(
-        'flex shrink-0 items-center justify-between border-b border-white/[0.07] bg-zinc-950/60 px-5 py-3.5',
+        'border-border bg-surface flex shrink-0 items-center justify-between border-b px-5 py-3.5',
         className
       )}
       {...props}
@@ -24,7 +24,7 @@ export function PanelHeaderIcon({
   return (
     <div
       className={cn(
-        'border-primary/20 bg-primary/10 text-primary flex h-8 w-8 items-center justify-center rounded-lg border shadow-xs',
+        'border-accent/20 bg-default/10 text-accent flex h-8 w-8 items-center justify-center rounded-lg border shadow-xs',
         className
       )}
     >
@@ -44,5 +44,5 @@ export function PanelHeaderSubtitle({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('text-ql-11 text-muted-foreground', className)} {...props} />
+  return <p className={cn('text-ql-11 text-muted', className)} {...props} />
 }

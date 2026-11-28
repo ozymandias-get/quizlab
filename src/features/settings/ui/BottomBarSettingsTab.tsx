@@ -48,8 +48,8 @@ const ROW_BASE =
   'motion-normal flex cursor-pointer items-center justify-between rounded-xl border p-3 transition-colors'
 
 /** Enabled row lifts off the flat section card; idle rows keep only a hairline. */
-const ROW_ACTIVE = 'border-white/[0.09] bg-white/[0.03]'
-const ROW_IDLE = 'border-white/[0.07] bg-transparent hover:bg-white/[0.03]'
+const ROW_ACTIVE = 'border-border bg-default'
+const ROW_IDLE = 'border-border bg-transparent hover:bg-default'
 
 const BOTTOM_BAR_ICON = (
   <SettingsTabIcon>
@@ -60,7 +60,7 @@ const BOTTOM_BAR_ICON = (
 /** Uppercase micro label + hairline rule, used as the section's closing caption. */
 function SectionCaption({ children }: { children: ReactNode }) {
   return (
-    <div className="text-muted-foreground flex items-center gap-2">
+    <div className="text-muted flex items-center gap-2">
       <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
         {children}
       </span>
@@ -179,8 +179,8 @@ const BottomBarSettingsTab = memo(() => {
                     {!isFirst && <span className="bg-border/70 absolute top-0 h-1/2 w-px" />}
                     {!isLast && <span className="bg-border/70 absolute bottom-0 h-1/2 w-px" />}
                     <span
-                      className={`ring-card relative z-10 size-2 rounded-full ring-2 transition-colors ${
-                        isVisible ? 'bg-emerald-500' : 'bg-muted-foreground/30'
+                      className={`ring-surface relative z-10 size-2 rounded-full ring-2 transition-colors ${
+                        isVisible ? 'bg-emerald-500' : 'bg-default/30'
                       }`}
                     />
                   </span>
@@ -214,12 +214,12 @@ const BottomBarSettingsTab = memo(() => {
         title={t('bottom_bar_max_icons')}
         detail={t('bottom_bar_max_icons_desc')}
       >
-        <div className="flex flex-col gap-3 rounded-xl border border-white/[0.07] bg-zinc-950/40 p-4">
+        <div className="border-border bg-surface flex flex-col gap-3 rounded-xl border p-4">
           <div className="flex items-center justify-between">
             <span className="text-foreground text-ql-12 font-medium">
               {t('bottom_bar_max_icons_label')}
             </span>
-            <span className="text-foreground text-ql-11 shrink-0 rounded-md border border-white/[0.07] bg-white/[0.04] px-2 py-0.5 font-semibold tabular-nums">
+            <span className="text-foreground text-ql-11 border-border bg-default shrink-0 rounded-md border px-2 py-0.5 font-semibold tabular-nums">
               {bottomBarMaxIcons} {t('bottom_bar_max_icons_unit')}
             </span>
           </div>
@@ -231,7 +231,7 @@ const BottomBarSettingsTab = memo(() => {
             onValueChange={(value) => setBottomBarMaxIcons(value[0] ?? 5)}
             aria-label={t('bottom_bar_max_icons')}
           />
-          <p className="text-muted-foreground text-ql-11">
+          <p className="text-muted text-ql-11">
             {t('bottom_bar_max_icons_hint', { count: bottomBarMaxIcons })}
           </p>
         </div>

@@ -27,29 +27,27 @@ export const PromptItem = memo(function PromptItem({
   return (
     <div
       className={`group relative flex w-full items-start rounded-lg border transition-colors ${
-        isSelected
-          ? 'border-white/[0.09] bg-white/[0.03]'
-          : 'border-white/[0.07] bg-transparent hover:bg-white/[0.03]'
+        isSelected ? 'border-border bg-default' : 'border-border hover:bg-default bg-transparent'
       }`}
     >
       <button
         type="button"
         aria-pressed={isSelected}
         onClick={() => onSelect(prompt.id)}
-        className="focus-visible:ring-ring/70 flex w-full min-w-0 cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 pr-16 text-left focus-visible:ring-2 focus-visible:outline-none"
+        className="focus-visible:ring-focus/70 flex w-full min-w-0 cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 pr-16 text-left focus-visible:ring-2 focus-visible:outline-none"
       >
         {draggable && (
           <GripVertical
             aria-hidden
-            className="text-muted-foreground/50 group-hover:text-muted-foreground mt-0.5 -ml-1 h-4 w-4 shrink-0 cursor-grab active:cursor-grabbing"
+            className="text-muted/50 group-hover:text-muted mt-0.5 -ml-1 h-4 w-4 shrink-0 cursor-grab active:cursor-grabbing"
           />
         )}
 
         <span
           className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
             isSelected
-              ? 'border-primary bg-primary text-primary-foreground'
-              : 'border-white/[0.07] bg-white/[0.04] group-hover:border-white/20'
+              ? 'border-accent bg-default text-accent-foreground'
+              : 'border-border bg-default group-hover:border-border'
           }`}
         >
           {isSelected && <Check className="h-2.5 w-2.5" />}
@@ -57,12 +55,12 @@ export const PromptItem = memo(function PromptItem({
 
         <span className="min-w-0 flex-1">
           <span
-            className={`text-ql-13 line-clamp-2 leading-snug ${isSelected ? 'text-foreground font-medium' : 'text-muted-foreground'}`}
+            className={`text-ql-13 line-clamp-2 leading-snug ${isSelected ? 'text-foreground font-medium' : 'text-muted'}`}
           >
             {prompt.text}
           </span>
           {prompt.isDefault && (
-            <span className="text-ql-11 text-muted-foreground mt-1 inline-block">
+            <span className="text-ql-11 text-muted mt-1 inline-block">
               {t('prompts_ready_badge')}
             </span>
           )}
@@ -80,7 +78,7 @@ export const PromptItem = memo(function PromptItem({
                 e.stopPropagation()
                 onPin(prompt.id)
               }}
-              className="text-muted-foreground hover:text-primary -mt-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
+              className="text-muted hover:text-accent -mt-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
               aria-label={t('pin_to_top')}
             >
               <Pin className="h-3.5 w-3.5" />
@@ -98,7 +96,7 @@ export const PromptItem = memo(function PromptItem({
                 e.stopPropagation()
                 onDelete(e as unknown as MouseEvent, prompt.id)
               }}
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive -mt-0.5 -mr-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
+              className="text-muted hover:bg-danger/10 hover:text-danger -mt-0.5 -mr-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
               aria-label={t('delete')}
             >
               <Trash2 className="h-3.5 w-3.5" />

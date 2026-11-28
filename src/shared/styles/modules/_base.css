@@ -18,17 +18,9 @@ svg.lucide {
 }
 
 body {
-  font-family: var(
-    --font-sans,
-    'Inter',
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    Roboto,
-    sans-serif
-  );
-  background-color: oklch(var(--background));
-  color: oklch(var(--foreground));
+  font-family: var(--font-sans);
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 @media (max-width: 1280px) {
@@ -50,11 +42,11 @@ body {
 }
 
 ::selection {
-  background-color: var(--selection-color-strong, rgba(255, 255, 255, 0.15));
-  color: #ffffff;
+  background-color: var(--selection-color-strong, oklch(0.68 0.15 268 / 0.35));
+  color: var(--selection-color-ink, currentColor);
 }
 
 ::-moz-selection {
-  background-color: var(--selection-color-strong, rgba(255, 255, 255, 0.15));
-  color: #ffffff;
+  background-color: var(--selection-color-strong, oklch(0.68 0.15 268 / 0.35));
+  color: var(--selection-color-ink, currentColor);
 }

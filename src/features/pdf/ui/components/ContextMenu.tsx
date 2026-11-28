@@ -112,10 +112,10 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
                       strokeWidth={2}
                       className={`motion-normal transition-colors ${
                         item.disabled
-                          ? 'text-muted-foreground'
+                          ? 'text-muted'
                           : item.danger
-                            ? 'text-destructive'
-                            : 'text-muted-foreground group-hover:text-foreground'
+                            ? 'text-danger'
+                            : 'text-muted group-hover:text-foreground'
                       }`}
                     />
                   )

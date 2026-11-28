@@ -3,15 +3,14 @@ import { cn } from '@shared/lib/uiUtils'
 import * as React from 'react'
 
 /**
- * One group inside a toolbar row: a 1px hairline capsule with a 4px inset, so
- * 28px controls read as one pill. Callers only add layout classes (e.g.
- * `@max-[560px]:hidden`); the surface itself lives here, not at the call site.
+ * One group inside a toolbar row: controls sit on a shared subtle surface so a
+ * cluster of 28px buttons reads as one unit. Callers only add layout classes.
  */
 export function ToolbarGroup({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'flex items-center gap-1 rounded-full border border-white/[0.07] bg-zinc-900/45 p-1',
+        'border-border bg-default flex items-center gap-0.5 rounded-lg border p-0.5',
         className
       )}
       {...props}
@@ -20,5 +19,7 @@ export function ToolbarGroup({ className, ...props }: React.HTMLAttributes<HTMLD
 }
 
 export function ToolbarSeparator({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('h-4 w-px shrink-0 bg-white/[0.07]', className)} {...props} />
+  return (
+    <div role="separator" className={cn('bg-border h-4 w-px shrink-0', className)} {...props} />
+  )
 }
