@@ -10,7 +10,7 @@ export function ToolbarGroup({ className, ...props }: React.HTMLAttributes<HTMLD
   return (
     <div
       className={cn(
-        'border-border bg-default flex items-center gap-0.5 rounded-lg border p-0.5',
+        'border-border bg-surface-secondary flex items-center gap-0.5 rounded-lg border p-0.5',
         className
       )}
       {...props}

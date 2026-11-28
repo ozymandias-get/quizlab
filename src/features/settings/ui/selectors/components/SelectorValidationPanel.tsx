@@ -28,7 +28,7 @@ const SelectorDiagnosticTile = memo(function SelectorDiagnosticTile({
   t
 }: SelectorDiagnosticTileProps) {
   return (
-    <div className="border-border bg-default flex flex-col gap-1 rounded-xl border p-4">
+    <div className="border-border bg-surface-secondary flex flex-col gap-1 rounded-xl border p-4">
       <p className="text-muted text-ql-10 tracking-ql-label font-semibold uppercase">
         {t(labelKey)}
       </p>

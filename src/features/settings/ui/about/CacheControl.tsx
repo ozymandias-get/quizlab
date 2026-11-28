@@ -71,7 +71,7 @@ const CacheControl = memo(
               type="button"
               onClick={handleClearCache}
               disabled={isClearing}
-              variant={isClearSuccess ? 'secondary' : 'default'}
+              variant="secondary"
               size="sm"
               className="gap-1.5"
             >

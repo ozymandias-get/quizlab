@@ -31,12 +31,21 @@ const AppearancePreviewCard = memo(function AppearancePreviewCard({
       <div className="flex min-h-[6.5rem] gap-2">
         {/* PDF side */}
         <div
-          className="bg-surface relative flex flex-[3] items-center justify-center overflow-hidden rounded-lg border"
+          className="relative flex flex-[3] items-center justify-center overflow-hidden rounded-lg border bg-[var(--background-secondary)]"
           style={{
             borderColor: `color-mix(in oklch, ${selectionColor} 35%, transparent)`
           }}
         >
-          <div className="h-20 w-14 rounded-sm bg-white shadow-[var(--surface-shadow)]" />
+          <div className="border-border bg-surface-secondary flex h-20 w-14 flex-col gap-1.5 rounded-sm border p-2 shadow-[var(--surface-shadow)]">
+            <span className="bg-surface-tertiary h-1 w-8 rounded-full" />
+            <span className="bg-surface-tertiary h-1 w-10 rounded-full" />
+            <span
+              className="h-1 w-7 rounded-full"
+              style={{ backgroundColor: `color-mix(in oklch, ${selectionColor} 55%, transparent)` }}
+            />
+            <span className="bg-surface-tertiary h-1 w-9 rounded-full" />
+            <span className="bg-surface-tertiary h-1 w-6 rounded-full" />
+          </div>
           <span
             aria-hidden
             className="absolute top-2 left-2 h-1 w-8 rounded-full"
@@ -45,7 +54,7 @@ const AppearancePreviewCard = memo(function AppearancePreviewCard({
         </div>
 
         {/* Chat side */}
-        <div className="border-border bg-surface flex flex-[2] flex-col justify-end gap-1.5 rounded-lg border p-2">
+        <div className="border-border flex flex-[2] flex-col justify-end gap-1.5 rounded-lg border bg-[var(--background-secondary)] p-2">
           <div className="bg-default h-2 w-3/4 rounded-full" />
           <div
             className="h-2 w-2/3 self-end rounded-full"

@@ -1,4 +1,4 @@
-import { Button, IconButton } from '@shared/ui/components/primitives'
+import { Button } from '@shared/ui/components/primitives'
 import { CheckIcon, ChevronRightIcon, ExternalLinkIcon, GlobeIcon } from '@ui/components/Icons'
 
 import { Disclosure } from '@heroui/react'
@@ -16,7 +16,6 @@ interface SelectorCardHeaderProps {
   selectorHealth: SelectorHealthState
   tone: HealthTone
   isExpanded: boolean
-  onToggleExpanded: (id: string) => void
   onOpenSite: (aiKey: string, cardId: string) => void
   t: TranslateFn
 }
@@ -29,7 +28,6 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
   selectorHealth,
   tone,
   isExpanded,
-  onToggleExpanded,
   onOpenSite,
   t
 }: SelectorCardHeaderProps) {
@@ -83,18 +81,14 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
           <span className="text-ql-11 font-semibold">{t('selectors_open_site')}</span>
         </Button>
 
-        <IconButton
-          type="button"
-          variant="ghost"
-          size="compact"
-          onClick={() => onToggleExpanded(cardId)}
+        <Disclosure.Trigger
           aria-label={isExpanded ? t('ai_send_collapse') : t('ai_send_expand')}
-          className="text-muted hover:text-foreground"
+          className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus/70 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
           <Disclosure.Indicator className="ms-0 size-3.5 shrink-0 data-[expanded=true]:rotate-90">
             <ChevronRightIcon />
           </Disclosure.Indicator>
-        </IconButton>
+        </Disclosure.Trigger>
       </div>
     </div>
   )

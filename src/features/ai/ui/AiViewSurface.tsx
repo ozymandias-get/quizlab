@@ -15,7 +15,7 @@ const AiHomePage = lazy(() => import('./AiHomePage'))
 const PANEL_STYLE = {
   border: '1px solid var(--border)',
   borderRadius: 'var(--radius-2xl)',
-  backgroundColor: 'var(--surface)',
+  backgroundColor: 'var(--background-secondary)',
   boxShadow: 'var(--surface-shadow)'
 } as const
 

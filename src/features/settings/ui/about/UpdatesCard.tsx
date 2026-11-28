@@ -145,7 +145,7 @@ const UpdatesCard = memo(
           ) : null
         }
       >
-        <div className="border-border bg-default rounded-xl border p-4">
+        <div className="border-border bg-surface-secondary rounded-xl border p-4">
           <UpdateStatusMessage status={updateStatus} updateInfo={updateInfo} t={t} />
         </div>
 

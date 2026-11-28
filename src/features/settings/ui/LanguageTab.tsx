@@ -38,7 +38,7 @@ const LanguageTab = memo(() => {
             <Radio
               key={lang.code}
               value={lang.code}
-              className="group motion-normal ease-standard border-border not-data-[selected]:hover:bg-surface-secondary data-[selected]:bg-default flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left transition-colors"
+              className="group motion-normal ease-standard border-border not-data-[selected]:hover:bg-surface-secondary data-[selected]:border-border-secondary data-[selected]:bg-surface-secondary flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left transition-colors"
             >
               <Radio.Content className="flex w-full items-center gap-3">
                 <Radio.Control>

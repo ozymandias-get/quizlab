@@ -139,10 +139,14 @@ const TooltipTrigger = React.forwardRef<HTMLElement, TooltipTriggerProps>(functi
         render={(domProps) => {
           // `domProps.children` is the trigger element itself; passing it on
           // would replace the button's content with a recursive clone.
-          const { children: _ignoredChildren, ...triggerProps } = domProps as Record<
-            string,
-            unknown
-          >
+          // `domProps.className` includes HeroUI's `.tooltip__trigger`
+          // (`display: inline-block`), which overrides `inline-flex` on child
+          // buttons/toggles and shifts their icons off-center.
+          const {
+            children: _ignoredChildren,
+            className: _triggerClassName,
+            ...triggerProps
+          } = domProps as Record<string, unknown>
           // React Aria's anchor ref, the button's own handlers and the caller's
           // ref all have to survive. `mergeProps` composes event handlers,
           // classNames and refs; the child wins for plain values such as its

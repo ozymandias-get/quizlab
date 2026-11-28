@@ -160,7 +160,7 @@ export const TotalCacheSection = memo(function TotalCacheSection({
       )}
 
       {/* Auto-clean toggle */}
-      <div className="border-border bg-default flex items-center justify-between gap-3 rounded-xl border p-4">
+      <div className="border-border bg-surface-secondary flex items-center justify-between gap-3 rounded-xl border p-4">
         <div className="flex min-w-0 items-start gap-2.5">
           <span
             aria-hidden

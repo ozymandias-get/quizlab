@@ -98,11 +98,11 @@ function PdfPlaceholder({
 
                 <Button
                   type="button"
-                  variant="default"
+                  variant="secondary"
                   size="lg"
                   onClick={onSelectPdf}
                   data-pdf-empty-cta=""
-                  className="pdf-placeholder-cta focus-visible:ring-focus border-border bg-surface text-foreground hover:border-border hover:bg-surface-tertiary h-9 cursor-pointer gap-2 rounded-xl border px-4 shadow-[var(--surface-shadow)]"
+                  className="pdf-placeholder-cta focus-visible:ring-focus border-border-secondary bg-surface-tertiary text-foreground hover:border-border-tertiary hover:bg-default-hover h-9 cursor-pointer gap-2 rounded-xl border px-4 shadow-[var(--surface-shadow)]"
                   aria-label={t('select_pdf')}
                 >
                   <FileText className="h-3.5 w-3.5" />

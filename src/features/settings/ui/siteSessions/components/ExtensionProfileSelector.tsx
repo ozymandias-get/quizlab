@@ -204,7 +204,7 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
                 key={profile.id}
                 role="listitem"
                 className={`border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${
-                  selected ? 'bg-default border-accent/30' : 'bg-transparent'
+                  selected ? 'bg-surface-secondary border-accent/30' : 'bg-transparent'
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -243,7 +243,7 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
                   </Button>
                   <Button
                     type="button"
-                    variant={selected ? 'outline' : 'default'}
+                    variant={selected ? 'outline' : 'secondary'}
                     size="xs"
                     onClick={() => onSelect(profile.id)}
                     disabled={selected || isProfileActionPending}

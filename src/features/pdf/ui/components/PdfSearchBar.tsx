@@ -9,7 +9,7 @@ import {
 
 import { SearchField, ToggleButton } from '@heroui/react'
 import { FileText, Search, X } from 'lucide-react'
-import { type KeyboardEvent, memo } from 'react'
+import { type KeyboardEvent, memo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface PdfSearchBarProps {
@@ -48,6 +48,7 @@ function PdfSearchBar({
 
   const hasQuery = keyword.trim().length > 0
   const hasNoMatches = hasQuery && matchCount === 0
+  const isComposingRef = useRef(false)
 
   // SearchField owns Enter and the clear button. Escape still belongs to the
   // viewer (it closes the whole search band), so it is intercepted before the
@@ -57,19 +58,53 @@ function PdfSearchBar({
       event.preventDefault()
       event.stopPropagation()
       onClear()
+      return
+    }
+    if (event.key === 'Enter' && (isComposingRef.current || event.nativeEvent.isComposing)) {
+      event.preventDefault()
+      event.stopPropagation()
     }
   }
 
   return (
     <div className="flex h-full w-full items-center justify-center">
-      {isOpen ? (
-        // A floating popover below the toolbar row: opening search no longer
-        // squeezes page navigation and zoom out of the bar. It anchors to the
-        // toolbar (the search slot collapses while the chip is gone), so it
-        // stays under the bar and inside the viewer at every panel width.
+      <div className="flex w-full max-w-[380px] min-w-0 items-center gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={fileName || t('pdf_document')}
+          aria-expanded={isOpen}
+          onClick={isOpen ? onClear : onToggle}
+          className="group motion-normal border-border bg-surface hover:bg-default @container h-auto min-w-0 flex-1 cursor-pointer justify-start gap-2.5 overflow-hidden rounded-full border px-2.5 py-1 text-left transition-colors"
+        >
+          <div className="text-muted border-border bg-default flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors">
+            <FileText className="h-3.5 w-3.5" />
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col justify-center @max-[80px]:hidden">
+            <span className="text-ql-10 text-muted tracking-ql-label hidden truncate leading-none font-semibold uppercase sm:block">
+              {t('reading_now') === 'reading_now' ? 'READING' : t('reading_now')}
+            </span>
+            <span className="text-ql-12 text-foreground block w-full truncate leading-tight font-medium">
+              {fileName || t('pdf_document')}
+            </span>
+          </div>
+
+          <div className="bg-default h-4 w-px shrink-0 @max-[190px]:hidden" />
+
+          <div className="flex items-center gap-1.5 @max-[190px]:hidden">
+            <div className="text-muted group-hover:text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors">
+              <Search className="h-3.5 w-3.5" />
+            </div>
+          </div>
+        </Button>
+      </div>
+
+      {isOpen && (
+        // A floating popover below the toolbar row: opening search keeps the
+        // document pill intact and avoids squeezing page navigation and zoom.
         <div
           key="search"
-
           className="z-dropdown border-border bg-overlay text-foreground absolute top-[calc(100%+0.5rem)] left-1/2 flex w-[min(26rem,calc(100cqw-1rem))] -translate-x-1/2 items-center gap-1.5 rounded-xl border p-2 shadow-[var(--overlay-shadow)]"
         >
           <BlurFade className="flex w-full items-center gap-1.5">
@@ -80,16 +115,23 @@ function PdfSearchBar({
               value={keyword}
               onChange={onKeywordChange}
               onSubmit={(value) => {
+                if (isComposingRef.current) return
                 if (value.trim()) onSearch()
               }}
               isInvalid={hasNoMatches}
               aria-label={t('search')}
               className="text-ql-12 min-w-0 flex-1"
             >
-              <SearchField.Group className="border-field-border bg-field h-8.5 w-full rounded-lg">
+              <SearchField.Group className="border-field-border bg-field h-8.5 w-full rounded-lg pe-1.5">
                 <SearchField.SearchIcon className="text-muted ms-2.5 size-3.5" />
                 <SearchField.Input
                   onKeyDown={handleKeyDown}
+                  onCompositionStart={() => {
+                    isComposingRef.current = true
+                  }}
+                  onCompositionEnd={() => {
+                    isComposingRef.current = false
+                  }}
                   placeholder={t('search_placeholder')}
                   aria-describedby="pdf-search-match-count"
                   className="text-ql-12 min-w-0 px-2"
@@ -102,7 +144,7 @@ function PdfSearchBar({
                     variant="ghost"
                     size="sm"
                     aria-label={t('search_match_case')}
-                    className="text-ql-10 h-5 min-w-5 shrink-0 rounded px-1 font-semibold md:h-5"
+                    className="text-ql-10 me-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded px-1 font-semibold md:h-5"
                   >
                     Aa
                   </ToggleButton>
@@ -114,7 +156,7 @@ function PdfSearchBar({
                     variant="ghost"
                     size="sm"
                     aria-label={t('search_whole_word')}
-                    className="text-ql-10 h-5 min-w-5 shrink-0 rounded px-1 font-semibold md:h-5"
+                    className="text-ql-10 me-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded px-1 font-semibold md:h-5"
                   >
                     W
                   </ToggleButton>
@@ -127,7 +169,7 @@ function PdfSearchBar({
                   id="pdf-search-match-count"
                   data-testid="pdf-search-match-count"
                   aria-live="polite"
-                  className={`text-ql-10 shrink-0 px-1 font-mono tabular-nums ${
+                  className={`text-ql-10 shrink-0 px-1.5 font-mono tabular-nums ${
                     hasNoMatches ? 'text-danger font-semibold' : 'text-muted'
                   }`}
                 >
@@ -137,7 +179,7 @@ function PdfSearchBar({
                 {keyword ? (
                   <SearchField.ClearButton
                     aria-label={t('clear')}
-                    className="text-muted hover:text-foreground me-1.5"
+                    className="text-muted hover:text-foreground me-0.5"
                   />
                 ) : null}
               </SearchField.Group>
@@ -178,37 +220,6 @@ function PdfSearchBar({
               </Tooltip>
             </div>
           </BlurFade>
-        </div>
-      ) : (
-        <div className="flex w-full max-w-[380px] min-w-0 items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            aria-label={fileName || t('pdf_document')}
-            onClick={onToggle}
-            className="group motion-normal border-border bg-surface hover:bg-default @container h-auto min-w-0 flex-1 cursor-pointer justify-start gap-2.5 overflow-hidden rounded-full border px-2.5 py-1 text-left transition-colors"
-          >
-            <div className="text-muted border-border bg-default flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors">
-              <FileText className="h-3.5 w-3.5" />
-            </div>
-
-            <div className="flex min-w-0 flex-1 flex-col justify-center @max-[80px]:hidden">
-              <span className="text-ql-10 text-muted tracking-ql-label hidden truncate leading-none font-semibold uppercase sm:block">
-                {t('reading_now') === 'reading_now' ? 'READING' : t('reading_now')}
-              </span>
-              <span className="text-ql-12 text-foreground block w-full truncate leading-tight font-medium">
-                {fileName || t('pdf_document')}
-              </span>
-            </div>
-
-            <div className="bg-default h-4 w-px shrink-0 @max-[190px]:hidden" />
-
-            <div className="flex items-center gap-1.5 @max-[190px]:hidden">
-              <div className="text-muted group-hover:text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors">
-                <Search className="h-3.5 w-3.5" />
-              </div>
-            </div>
-          </Button>
         </div>
       )}
     </div>

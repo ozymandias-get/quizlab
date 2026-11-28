@@ -64,7 +64,7 @@ export const CacheActionsSection = memo(function CacheActionsSection({
           type="button"
           onClick={onClear}
           disabled={isClearing}
-          variant={isClearSuccess ? 'secondary' : 'default'}
+          variant="secondary"
           size="sm"
           className="gap-1.5"
         >

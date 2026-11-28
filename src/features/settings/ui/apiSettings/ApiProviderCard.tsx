@@ -61,7 +61,7 @@ function ApiProviderCard({
   const placeholders = PROVIDER_PLACEHOLDERS[provider.providerType] || DEFAULT_PLACEHOLDERS
 
   return (
-    <div className="group border-border bg-default @container flex flex-col gap-4 rounded-xl border p-4">
+    <div className="group border-border bg-surface-secondary @container flex flex-col gap-4 rounded-xl border p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Badge variant="muted" className="tracking-ql-label font-mono uppercase">

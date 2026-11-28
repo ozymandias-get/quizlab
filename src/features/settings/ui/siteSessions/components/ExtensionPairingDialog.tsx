@@ -207,7 +207,7 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
               : t('ws_extension_pairing_status_waiting')}
         </p>
 
-        <Button type="button" onClick={onClose} className="mt-1 w-full">
+        <Button type="button" variant="secondary" onClick={onClose} className="mt-1 w-full">
           <span className="text-ql-12">{t('ws_extension_pairing_done_btn')}</span>
         </Button>
       </div>

@@ -50,7 +50,7 @@ const ROW_BASE =
   'motion-normal ease-standard flex cursor-pointer items-center justify-between rounded-xl border p-3 transition-colors'
 
 /** Enabled row lifts off the flat section card; idle rows keep only a hairline. */
-const ROW_ACTIVE = 'border-border bg-default'
+const ROW_ACTIVE = 'border-border-secondary bg-surface-secondary'
 const ROW_IDLE =
   'border-border bg-transparent hover:bg-surface-secondary hover:border-border-secondary'
 

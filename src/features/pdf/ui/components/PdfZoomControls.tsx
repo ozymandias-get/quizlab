@@ -45,7 +45,7 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
   return (
     <Toolbar
       aria-label={t('zoom_presets')}
-      className="border-border bg-default flex items-center gap-0.5 rounded-lg border p-0.5"
+      className="border-border bg-surface-secondary flex items-center gap-0.5 rounded-lg border p-0.5"
     >
       <ZoomOut>
         {(props: RenderChildProps) => {

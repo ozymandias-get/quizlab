@@ -14,13 +14,13 @@ function SiteSessionRiskNotice({ t, riskItems, mitigationItems }: SiteSessionRis
       title={t('ws_warning_title')}
       detail={t('ws_warning_intro')}
     >
-      <div className="border-border bg-default flex flex-col gap-5 rounded-xl border p-4">
+      <div className="border-border bg-surface-secondary flex flex-col gap-5 rounded-xl border p-4">
         <div className="flex flex-col gap-2.5">
           <div className="text-muted flex items-center gap-2">
             <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold text-amber-400 uppercase">
               {t('ws_risk_list_title')}
             </span>
-            <span aria-hidden className="bg-default h-px flex-1" />
+            <span aria-hidden className="bg-border h-px flex-1" />
           </div>
 
           <ol className="flex flex-col gap-2">
@@ -43,7 +43,7 @@ function SiteSessionRiskNotice({ t, riskItems, mitigationItems }: SiteSessionRis
             <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold text-emerald-400 uppercase">
               {t('ws_mitigation_title')}
             </span>
-            <span aria-hidden className="bg-default h-px flex-1" />
+            <span aria-hidden className="bg-border h-px flex-1" />
           </div>
 
           <ul className="flex flex-col gap-2">

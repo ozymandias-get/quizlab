@@ -42,7 +42,7 @@ const NeverSleepSiteItem = memo(function NeverSleepSiteItem({
       className={cn(
         'motion-normal ease-standard flex items-center gap-3 rounded-xl border p-3 transition-colors',
         isNeverSleep
-          ? 'border-border bg-default'
+          ? 'border-border-secondary bg-surface-secondary'
           : 'border-border hover:bg-surface-secondary bg-transparent'
       )}
     >

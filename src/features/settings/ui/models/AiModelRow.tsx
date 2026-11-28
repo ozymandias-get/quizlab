@@ -114,7 +114,9 @@ const AiModelRow = memo(function AiModelRow({
         role="group"
         aria-label={getAiPlatformLabel(site, modelKey, t)}
         className={`group relative flex items-center justify-between gap-3 overflow-hidden rounded-xl border p-3 transition-colors ${
-          isEnabled ? 'border-border bg-default' : 'border-border bg-transparent'
+          isEnabled
+            ? 'border-border-secondary bg-surface-secondary'
+            : 'border-border bg-transparent'
         } ${isLastModel ? 'opacity-80' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-3">

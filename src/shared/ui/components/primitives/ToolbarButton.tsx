@@ -51,7 +51,7 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
         onChange={() => onClick?.()}
         aria-label={tooltip}
         className={cn(
-          'shrink-0 rounded-md p-0',
+          'inline-flex shrink-0 items-center justify-center rounded-md p-0 [&>svg]:m-0',
           controlSize,
           !isActive && 'text-muted hover:text-foreground',
           className

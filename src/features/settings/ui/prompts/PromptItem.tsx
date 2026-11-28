@@ -64,7 +64,7 @@ export const PromptItem = memo(function PromptItem({
       className={cn(
         'group motion-normal ease-standard relative flex w-full items-start rounded-lg border transition-colors',
         isSelected
-          ? 'border-border bg-default'
+          ? 'border-border-secondary bg-surface-secondary'
           : 'border-border hover:bg-surface-secondary bg-transparent',
         draggable && 'cursor-grab active:cursor-grabbing',
         isDragging && 'opacity-45',

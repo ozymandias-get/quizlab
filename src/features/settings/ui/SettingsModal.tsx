@@ -85,7 +85,7 @@ const SettingsModal = memo(function SettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-dialog-title"
-        className="animate-surface-in border-border bg-overlay flex h-[85vh] max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border shadow-[var(--overlay-shadow)]"
+        className="animate-surface-in border-border flex h-[85vh] max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border bg-[var(--background-secondary)] shadow-[var(--overlay-shadow)]"
       >
         <div className="flex h-full min-h-0 flex-col">
           <header className="flex shrink-0 items-center justify-between px-4 py-3">

@@ -27,7 +27,8 @@
     --link: var(--accent);
 
     /* Canvas + surfaces */
-    --background: oklch(0.975 0.002 265);
+    --background: oklch(0.965 0.002 265);
+    --background-secondary: oklch(0.982 0.002 265);
     --foreground: oklch(0.225 0.008 265);
     --surface: oklch(1 0 0);
     --surface-foreground: var(--foreground);
@@ -77,15 +78,13 @@
     --segment-foreground: var(--foreground);
     --backdrop: oklch(0.2 0.01 265 / 0.32);
 
-    /* Focus follows the user's selection colour, pulled 40% toward the text
-       colour. The ring keeps the chosen hue while moving away from the canvas
-       in both modes: the default #EAB308 measured 1.8:1 on the light canvas
-       (invisible) and now measures 4.2:1; a dark choice is lifted on the dark
-       canvas. The selection highlight itself still uses `--selection-color-*`
-       untouched. */
+    /* Focus follows the user's selection colour, pulled 55% toward the text
+       colour so even pure #ffffff on light surface (4.4:1) and #000000 on
+       dark overlay (3.7:1) clear the 3:1 WCAG non-text contrast floor. The
+       selection highlight itself still uses `--selection-color-*` untouched. */
     --focus: color-mix(
       in oklab,
-      var(--selection-color-source, var(--accent)) 60%,
+      var(--selection-color-source, var(--accent)) 45%,
       var(--foreground)
     );
 
@@ -139,38 +138,35 @@
     --accent-foreground: oklch(0.16 0.01 268);
     --link: oklch(0.78 0.12 268);
 
-    /* Canvas and surfaces: #060608 / #0C0C0E / #141416 / #1C1C20 / #18181C */
-    --background: oklch(0.1234 0.0055 285.56);
+    /* Canvas and surfaces: true pitch-black (OLED) dark hierarchy */
+    --background: oklch(0 0 0);
+    --background-secondary: oklch(0.075 0.002 285.8);
     --foreground: oklch(0.9674 0.0013 286.38);
-    --surface: oklch(0.1553 0.0042 285.9);
+    --surface: oklch(0.13 0.003 285.8);
     --surface-foreground: var(--foreground);
-    --surface-secondary: oklch(0.1921 0.004 286.02);
+    --surface-secondary: oklch(0.178 0.004 285.8);
     --surface-secondary-foreground: var(--foreground);
-    --surface-tertiary: oklch(0.2282 0.0077 285.78);
+    --surface-tertiary: oklch(0.21 0.005 285.8);
     --surface-tertiary-foreground: var(--foreground);
-    --overlay: oklch(0.2108 0.0078 285.71);
+    --overlay: oklch(0.165 0.004 285.8);
     --overlay-foreground: var(--foreground);
-    --muted: oklch(0.7118 0.0129 286.07);
+    --muted: oklch(0.69 0.012 286.07);
 
     /*
-     * Neutral control fill. The reference palette puts `default` at #18181C,
-     * the same as `overlay`, but HeroUI paints menu/listbox hover and most
-     * neutral controls with `bg-default`. Equal values made every hover inside
-     * a popover invisible. One step above the overlay (#232328) preserves the
-     * HeroUI component language; `default-hover` is #2C2C33.
+     * Neutral control fill. Kept one step above `overlay` so listbox/menu
+     * hover painted with `bg-default` stays visible on pure black.
      */
-    --default: oklch(0.2582 0.0093 285.73);
+    --default: oklch(0.215 0.005 285.8);
     --default-foreground: var(--foreground);
-    --default-hover: oklch(0.296 0.0126 285.61);
+    --default-hover: oklch(0.25 0.006 285.8);
 
-    /* Fields: #111114 with a #303038 hairline (reference #28282E measured
-       1.29:1 against the field fill, which read as a missing border). */
-    --field-background: oklch(0.179 0.0061 285.77);
+    /* Fields */
+    --field-background: oklch(0.132 0.003 285.8);
     --field-foreground: var(--foreground);
     --field-placeholder: var(--muted);
-    --field-border: oklch(0.3124 0.0142 285.55);
-    --field-hover: oklch(0.216 0.0075 285.75);
-    --field-focus: oklch(0.179 0.0061 285.77);
+    --field-border: oklch(0.275 0.008 285.8);
+    --field-hover: oklch(0.172 0.004 285.8);
+    --field-focus: oklch(0.132 0.003 285.8);
 
     --success: oklch(0.72 0.16 152);
     --success-foreground: oklch(0.17 0.02 152);
@@ -179,23 +175,20 @@
     --danger: oklch(0.66 0.19 25);
     --danger-foreground: oklch(0.15 0.02 25);
 
-    /* Lines: #2A2A30 base (the reference #242428 sat at 1.26:1 on `surface`
-       and disappeared on OLED panels), with two readable steps above it. */
-    --border: oklch(0.2875 0.0109 285.7);
-    --border-secondary: oklch(0.3239 0.0123 285.69);
-    --border-tertiary: oklch(0.38 0.012 285.7);
-    --separator: oklch(0.2282 0.0077 285.78);
-    --separator-secondary: oklch(0.262 0.0074 285.88);
-    --separator-tertiary: oklch(0.2875 0.0109 285.7);
-    /* Active tab/segment fill: #2E2E35. It must read on both `surface` and
-       `overlay`, which now differ by a full step. */
-    --segment: oklch(0.304 0.0125 285.63);
+    /* Crisp dark hairlines for pitch-black surfaces */
+    --border: oklch(0.24 0.006 285.8);
+    --border-secondary: oklch(0.295 0.008 285.8);
+    --border-tertiary: oklch(0.345 0.009 285.8);
+    --separator: oklch(0.21 0.005 285.8);
+    --separator-secondary: oklch(0.245 0.006 285.8);
+    --separator-tertiary: oklch(0.28 0.007 285.8);
+    --segment: oklch(0.25 0.006 285.8);
     --segment-foreground: var(--foreground);
     --backdrop: oklch(0.08 0.004 285.8 / 0.62);
 
     --focus: color-mix(
       in oklab,
-      var(--selection-color-source, var(--accent)) 60%,
+      var(--selection-color-source, var(--accent)) 45%,
       var(--foreground)
     );
 

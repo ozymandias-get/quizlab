@@ -14,17 +14,31 @@ interface ProviderSelectorProps {
 
 const ProviderSelector = memo(function ProviderSelector({
   config,
+  activeProvider,
   activeProviderId,
   onSelectProvider
 }: ProviderSelectorProps) {
   const { t } = useTranslation()
 
-  if (!config || config.providers?.length === 0) return null
+  if (!config || !config.providers?.length) return null
+
+  const resolvedSelectedKey =
+    activeProvider && config.providers.some((p) => p.id === activeProvider.id)
+      ? activeProvider.id
+      : config.providers.some((p) => p.id === activeProviderId)
+        ? activeProviderId
+        : null
 
   return (
     <Select
-      selectedKey={activeProviderId || null}
-      onSelectionChange={(key) => onSelectProvider(String(key))}
+      selectedKey={resolvedSelectedKey}
+      onSelectionChange={(key) => {
+        if (key == null) return
+        const nextId = String(key)
+        if (nextId === activeProviderId) return
+        if (!config.providers.some((provider) => provider.id === nextId)) return
+        onSelectProvider(nextId)
+      }}
       aria-label={t('api_chat_select_provider')}
     >
       <Select.Trigger className="text-ql-12 border-border bg-default hover:border-border hover:bg-default-hover focus-visible:ring-focus flex h-7 max-w-[220px] min-w-0 items-center gap-1.5 rounded-lg border px-2.5 font-medium shadow-[var(--surface-shadow)] transition-colors outline-none focus-visible:ring-2">

@@ -30,9 +30,12 @@ interface ColorPickerProps {
  * converts only at the edge and keeps every write in the same lowercase hex
  * format the existing settings and PDF text layer already store.
  */
-function toHex(value: string | { toString: (format: 'hex') => string }): string {
-  const next = typeof value === 'string' ? value : value.toString('hex')
-  return next.toLowerCase()
+function toHex(
+  value: string | { toString: (format: 'hex') => string } | null | undefined
+): string | null {
+  if (!value) return null
+  const next = (typeof value === 'string' ? value : value.toString('hex')).toLowerCase()
+  return /^#[0-9a-f]{6}$/.test(next) ? next : null
 }
 
 /** Accessible color popover (HeroUI ColorPicker + ColorArea + ColorSlider). */
@@ -40,8 +43,11 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
   const { t } = useTranslation()
 
   const handleColorChange = useCallback(
-    (next: string | { toString: (format: 'hex') => string }) => onChange(toHex(next)),
-    [onChange]
+    (next: string | { toString: (format: 'hex') => string } | null) => {
+      const hex = toHex(next)
+      if (hex && hex !== color.toLowerCase()) onChange(hex)
+    },
+    [color, onChange]
   )
 
   return (

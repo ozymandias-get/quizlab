@@ -179,7 +179,7 @@ const PromptsTab = memo(() => {
               {/* Ekle — tek satır, projeye uygun minimal */}
               <form
                 onSubmit={handleAddPrompt}
-                className="border-border bg-surface @container flex flex-col gap-2 rounded-xl border p-4 @min-[520px]:flex-row"
+                className="border-border bg-surface-secondary flex flex-col gap-2.5 rounded-xl border p-3"
               >
                 <div className="text-ql-13 min-w-0 flex-1">
                   <Label htmlFor="prompt-textarea" className="sr-only">
@@ -194,15 +194,18 @@ const PromptsTab = memo(() => {
                     className="custom-scrollbar text-ql-13 min-h-[56px] resize-none"
                   />
                 </div>
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="h-[56px] w-full shrink-0 gap-1.5 self-start px-4 @min-[520px]:w-auto"
-                  disabled={!newPromptText.trim()}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span className="text-ql-12">{t('add')}</span>
-                </Button>
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    size="sm"
+                    className="border-border-secondary bg-surface-tertiary text-foreground hover:bg-default-hover h-8 shrink-0 gap-1.5 rounded-lg border px-3.5"
+                    disabled={!newPromptText.trim()}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span className="text-ql-12">{t('add')}</span>
+                  </Button>
+                </div>
               </form>
 
               {/* Durum */}

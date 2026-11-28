@@ -349,7 +349,7 @@ function PdfToolbar({
       >
         <Toolbar
           aria-label={t('pdf_toolbar_label')}
-          className="border-border bg-default flex min-w-0 items-center gap-0.5 rounded-lg border p-0.5 @max-[560px]:hidden"
+          className="border-border bg-surface-secondary flex min-w-0 items-center gap-0.5 rounded-lg border p-0.5 @max-[560px]:hidden"
         >
           {onToggleThumbnailRail && (
             <WithTooltip label={t('pdf_thumbnails')}>
@@ -360,7 +360,7 @@ function PdfToolbar({
                 isSelected={thumbnailRailOpen}
                 onChange={() => onToggleThumbnailRail()}
                 aria-label={t('pdf_thumbnails')}
-                className="text-muted hover:text-foreground size-7 rounded-md md:size-7"
+                className="text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0"
                 data-testid="pdf-thumbnails-toggle"
               >
                 <PanelLeft className="size-3.5" aria-hidden="true" />
@@ -376,7 +376,7 @@ function PdfToolbar({
                 isSelected={wheelPageTurnEnabled}
                 onChange={() => onToggleWheelPageTurn()}
                 aria-label={wheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}
-                className="text-muted hover:text-foreground size-7 rounded-md md:size-7"
+                className="text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0"
                 data-testid="pdf-wheel-mode-toggle"
               >
                 {wheelPageTurnEnabled ? (
@@ -395,7 +395,7 @@ function PdfToolbar({
               isSelected={panMode}
               onChange={() => onTogglePanMode()}
               aria-label={t('pdf_pan_mode')}
-              className="text-muted hover:text-foreground size-7 rounded-md md:size-7"
+              className="text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0"
               data-testid="pan-mode-button"
             >
               <Hand className="size-3.5" aria-hidden="true" />

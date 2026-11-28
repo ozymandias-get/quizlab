@@ -35,7 +35,7 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
 }: SelectorCardDetailsProps) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4">
+      <div className="border-border bg-surface-secondary flex flex-col gap-2 rounded-xl border p-4">
         <div className="text-muted flex items-center gap-2">
           <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
             {t('selectors_saved_host_label')}
@@ -69,7 +69,7 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
 
       <SelectorLocatorHealth config={selectorConfig} t={t} />
 
-      <div className="border-border bg-surface flex flex-col gap-2 rounded-xl border p-4 md:col-span-2">
+      <div className="border-border bg-surface-secondary flex flex-col gap-2 rounded-xl border p-4 md:col-span-2">
         <div className="text-muted flex items-center gap-2">
           <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
             {t('selectors_submit_mode_label')}
@@ -91,8 +91,8 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
                 }
                 className={`focus-visible:ring-focus rounded-lg border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
                   isActive
-                    ? 'border-border bg-default'
-                    : 'text-muted hover:text-foreground hover:bg-default border-transparent'
+                    ? 'border-border-secondary bg-surface-tertiary'
+                    : 'text-muted hover:text-foreground hover:bg-surface-tertiary border-transparent'
                 }`}
               >
                 <span

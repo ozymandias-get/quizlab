@@ -1,7 +1,5 @@
 .pdf-viewer-container {
-  /* The letterbox around a fitted page is a desktop surface, not the app's
-     page background: a neutral muted tone softens the white-document step. */
-  background: var(--surface-secondary);
+  background: var(--background-secondary);
   position: relative;
   overflow: hidden;
   height: 100%;
@@ -18,6 +16,11 @@
   isolation: isolate;
   width: 100%;
   height: 100%;
+}
+
+.pdf-viewer-container [data-native-pdf-scroll] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
 
 .pdf-viewer-container ::-webkit-scrollbar {

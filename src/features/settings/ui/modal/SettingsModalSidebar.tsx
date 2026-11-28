@@ -26,7 +26,7 @@ const SettingsModalSidebar = memo(function SettingsModalSidebar({
 
   return (
     <aside
-      className="border-border bg-surface relative flex min-w-0 shrink-0 flex-col border-r"
+      className="border-border relative flex min-w-0 shrink-0 flex-col border-r bg-[var(--background-secondary)]"
       style={{ width: sidebarWidth }}
     >
       <div

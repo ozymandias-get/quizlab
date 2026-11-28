@@ -222,10 +222,11 @@ export default memo(function ApiSettingsTab() {
         action={
           <Button
             type="button"
+            variant="secondary"
             onClick={handleSave}
             disabled={saving}
             size="sm"
-            className="gap-1.5"
+            className="border-border-secondary bg-surface-tertiary text-foreground hover:bg-default-hover gap-1.5 border"
           >
             {saving ? (
               <>

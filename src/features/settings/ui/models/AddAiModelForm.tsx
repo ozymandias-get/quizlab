@@ -157,9 +157,10 @@ const AddAiModelForm = memo(function AddAiModelForm({
             <div className="text-ql-12 flex justify-end">
               <Button
                 type="submit"
+                variant="secondary"
                 disabled={isAdding || !newAiName.trim() || !newAiUrl.trim()}
                 size="sm"
-                className="gap-1.5"
+                className="border-border-secondary bg-surface-tertiary text-foreground hover:bg-default-hover gap-1.5 border"
               >
                 {isAdding ? (
                   <>

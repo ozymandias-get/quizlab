@@ -80,7 +80,7 @@ function SiteSessionCard({
   const switchLabel = `${t('ws_toggle_label')} — ${t(view.labelKey)} (${view.hostname})`
 
   return (
-    <div className="border-border bg-default flex flex-col gap-2.5 rounded-xl border p-4">
+    <div className="border-border bg-surface flex flex-col gap-2.5 rounded-xl border p-4">
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span
@@ -154,11 +154,11 @@ function SiteSessionCard({
         <>
           <p className="text-ql-12 text-muted">{t('ws_google_drive_note')}</p>
 
-          <div className="bg-surface flex flex-wrap items-center gap-1.5 rounded-lg p-2">
+          <div className="border-border bg-surface-secondary flex flex-wrap items-center gap-1.5 rounded-lg border p-2">
             {memberNames.map((name) => (
               <span
                 key={name}
-                className="text-muted text-ql-11 bg-default rounded-full px-2.5 py-1 font-medium"
+                className="text-muted text-ql-11 border-border bg-surface-tertiary rounded-full border px-2.5 py-1 font-medium"
               >
                 {name}
               </span>

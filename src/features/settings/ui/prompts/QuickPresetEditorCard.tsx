@@ -49,8 +49,8 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
   return (
     <div
       className={cn(
-        'border-border bg-default flex flex-col gap-3 rounded-xl border px-4 py-3',
-        preset.isCustomized && 'border-border bg-default'
+        'border-border bg-surface-secondary flex flex-col gap-3 rounded-xl border px-4 py-3',
+        preset.isCustomized && 'border-border-secondary bg-surface-secondary'
       )}
     >
       <div className="flex items-center justify-between gap-2">

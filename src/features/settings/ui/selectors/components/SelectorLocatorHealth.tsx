@@ -70,7 +70,7 @@ export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHeal
   const configHealth: SelectorHealthState = config?.health ?? 'ready'
 
   return (
-    <div className="border-border bg-default flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5">
+    <div className="border-border bg-surface-secondary flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5">
       <div className="flex items-center gap-2">
         <span className="text-ql-11 text-muted font-medium">
           {t('selectors_locator_health_label')}

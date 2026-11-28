@@ -116,7 +116,7 @@ function DraftItemChips({ items, onRemoveItem, disabled = false }: DraftItemChip
   if (items.length === 0) {
     return (
       <p
-        className="text-ql-11 text-muted border-border bg-default mx-3 mt-2.5 mb-0.5 truncate rounded-lg border border-dashed px-3 py-1.5 text-center"
+        className="text-ql-11 text-muted border-border bg-surface-secondary mx-3 mt-2.5 mb-0.5 truncate rounded-lg border border-dashed px-3 py-1.5 text-center"
         data-testid="ai-draft-empty"
       >
         {t('ai_draft_empty_hint')}
@@ -219,8 +219,8 @@ function DraftItemChip({
         className={cn(
           'group motion-normal flex h-8 shrink-0 items-center gap-1 rounded-lg border pr-0.5 pl-1 transition-[background-color,border-color]',
           isPreviewOpen
-            ? 'border-border bg-default'
-            : 'border-border bg-default hover:border-border hover:bg-default-hover'
+            ? 'border-border-secondary bg-surface-secondary'
+            : 'border-border bg-surface-secondary hover:border-border-secondary hover:bg-surface-tertiary'
         )}
         data-testid="ai-draft-item"
       >

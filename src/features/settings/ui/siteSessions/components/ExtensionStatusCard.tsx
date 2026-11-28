@@ -101,7 +101,7 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
 
   return (
     <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_extension_title')}>
-      <div className="border-border bg-default @container flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
+      <div className="border-border bg-surface @container flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <span
             aria-hidden="true"

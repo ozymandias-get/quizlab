@@ -93,15 +93,14 @@ export default memo(function SettingsModalContent({
 }: SettingsModalContentProps) {
   const { t } = useTranslation()
   const [visitedTabs, setVisitedTabs] = useState<Set<SettingsTabId>>(new Set())
-  const mainRef = useRef<HTMLElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   // Tabs share one scroll container. Without this reset, opening a tab while
   // the previous one was scrolled down starts the new tab mid-page with its
   // title and first controls above the viewport.
   useLayoutEffect(() => {
     if (!activeTab) return
-    const viewport = mainRef.current?.querySelector<HTMLElement>('[data-slot="scroll-shadow"]')
-    if (viewport) viewport.scrollTop = 0
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
   }, [activeTab])
 
   useEffect(() => {
@@ -118,11 +117,11 @@ export default memo(function SettingsModalContent({
 
   return (
     <main
-      ref={mainRef}
       id={SETTINGS_MODAL_MAIN_PANEL_ID}
       className="flex min-w-0 flex-1 flex-col overflow-hidden"
     >
       <ScrollShadow
+        ref={scrollRef}
         className="custom-scrollbar min-h-0 flex-1 overflow-x-hidden px-4 py-4 sm:px-6 sm:py-5 md:px-7 md:py-5 lg:px-8"
         size={32}
         style={{ '--scroll-shadow-scrollbar-size': '5px' } as CSSProperties}

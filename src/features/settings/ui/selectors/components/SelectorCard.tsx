@@ -100,7 +100,6 @@ export default memo(function SelectorCard({
           selectorHealth={selectorHealth}
           tone={tone}
           isExpanded={isExpanded}
-          onToggleExpanded={onToggleExpanded}
           onOpenSite={onOpenSite}
           t={t}
         />
