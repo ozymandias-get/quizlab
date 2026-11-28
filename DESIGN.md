@@ -348,6 +348,23 @@ is themed. Do not add transforms, filters or `contain` to the viewer container.
   Do not reimplement it in a visual component.
 - Never raise a DOM `z-index` and expect it to cover a native view. Hide the
   native view instead.
+- **Custom Dialog is the documented HeroUI Modal exception.** `Dialog`
+  (`app/components/ui/dialog.tsx`) renders its own surface and unmounts on
+  close. That instant unmount is a native-view contract, not an animation
+  preference: `useDialogBehavior` releases the dialog registry as soon as
+  `isOpen` becomes false, which is what makes the `WebContentsView` panels
+  visible again in the same frame. A HeroUI `Modal` exit transition would keep
+  the DOM on screen after the registry released it, so a native panel could
+  paint over the closing overlay (CSS `z-index` cannot cover a native view).
+  Do not migrate it until the registry release, view visibility and the exit
+  animation are coordinated together and verified in a real Electron window.
+  See also `src/shared/hooks/useDialogBehavior` and the overlay registry.
+- **Menus keep their own ownership.** `MenuSurface`-based menus (PDF context
+  menu, tab overflow, draft overflow, inline selectors) carry bespoke keyboard
+  navigation, `data-escape-owned` semantics and confirm flows that native
+  Electron focus handoff depends on. They are not wrapped in a HeroUI Dropdown;
+  where they appear, the surface is a dialog/tab list rather than a plain menu.
+  Do not add a second mount animation to the same `MenuSurface`.
 
 ---
 
