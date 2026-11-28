@@ -15,7 +15,7 @@ const AiTabStripPinButton = memo(function AiTabStripPinButton({
   onPin
 }: AiTabStripPinButtonProps) {
   return (
-    <div className="shrink-0">
+    <div className="flex shrink-0">
       <ToolbarButton
         icon={Pin}
         disabled={disabled}
