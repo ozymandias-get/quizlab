@@ -97,14 +97,16 @@ describe('AI Home recent work', () => {
     const toggle = screen.getByRole('button', { name: /ai_home.recent_title/ })
 
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).not.toHaveAttribute('aria-controls')
+    const panelId = toggle.getAttribute('aria-controls')
+    expect(panelId).not.toBeNull()
+    // HeroUI keeps the collapsed panel mounted but hidden, so the trigger can
+    // always name the region it controls and closed content leaves the a11y tree.
+    expect(document.getElementById(panelId!)).not.toBeVisible()
 
     fireEvent.click(toggle)
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    const panelId = toggle.getAttribute('aria-controls')
-    expect(panelId).not.toBeNull()
-    expect(document.getElementById(panelId!)).toBeInTheDocument()
+    expect(document.getElementById(panelId!)).toBeVisible()
   })
 
   it('shows one card when several chats were used with the same document', () => {

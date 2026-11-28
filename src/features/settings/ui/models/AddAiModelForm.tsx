@@ -5,8 +5,9 @@ import { Label } from '@app/components/ui/label'
 import { useToastActions } from '@app/providers'
 import { Logger } from '@shared/lib/logger'
 import { parseHttpUrl, validateHttpUrl } from '@shared/lib/urlUtils'
-import { Button, CollapsiblePanel, SettingsSection } from '@shared/ui/components/primitives'
+import { Button, SettingsSection } from '@shared/ui/components/primitives'
 
+import { Disclosure } from '@heroui/react'
 import { Loader2, Plus } from 'lucide-react'
 import { type FormEvent, memo, useState } from 'react'
 
@@ -94,11 +95,14 @@ const AddAiModelForm = memo(function AddAiModelForm({
     }
   }
 
-  // The add form is deliberately compact: each control opts into the 12px
-  // scale explicitly, so it no longer depends on an inherited wrapper size.
+  // The form is shown by the surrounding models/sites toolbar, not by a
+  // disclosure trigger of its own. A bare HeroUI `Disclosure` still owns the
+  // height/opacity transition and keeps the form mounted (hidden) while closed,
+  // so a half-typed draft survives hiding the panel.
   return (
-    <CollapsiblePanel isOpen={showAddForm} className="rounded-2xl">
-      <SettingsSection
+    <Disclosure isExpanded={showAddForm}>
+      <Disclosure.Content>
+        <SettingsSection
         icon={<Plus className="h-4 w-4" />}
         title={isSite ? t('add_site') : t('add_custom_ai')}
       >
@@ -169,7 +173,8 @@ const AddAiModelForm = memo(function AddAiModelForm({
           </div>
         </form>
       </SettingsSection>
-    </CollapsiblePanel>
+      </Disclosure.Content>
+    </Disclosure>
   )
 })
 

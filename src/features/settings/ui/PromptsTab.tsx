@@ -6,31 +6,18 @@ import { useToastActions } from '@app/providers'
 import { useGridDragReorder } from '@shared/hooks/useGridDragReorder'
 import {
   Button,
-  CollapsiblePanel,
   EmptyState,
   SettingsTabIcon,
   SettingsTabIntro
 } from '@shared/ui/components/primitives'
 
+import { Accordion } from '@heroui/react'
 import { ChevronDown, Library, Plus, WandSparkles, Zap } from 'lucide-react'
 import { type FormEvent, memo, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PromptItem } from './prompts/PromptItem'
 import { QuickPresetsSection } from './prompts/QuickPresetsSection'
-
-function SectionChevron({ isOpen }: { isOpen: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
-    >
-      <ChevronDown
-        className={`motion-slow h-4 w-4 transition-transform ease-in-out motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
-      />
-    </span>
-  )
-}
 
 const PromptsTab = memo(() => {
   const { t } = useTranslation()
@@ -70,8 +57,6 @@ const PromptsTab = memo(() => {
 
   const customPrompts = allPrompts.filter((p) => !p.isDefault)
   const defaultPrompts = allPrompts.filter((p) => p.isDefault)
-  const [isQuickOpen, setIsQuickOpen] = useState(false)
-  const [isLibraryOpen, setIsLibraryOpen] = useState(false)
 
   // Master reordered custom prompts by pointer drag. The arrow buttons remain
   // as the keyboard/assistive path; both end in the same persisted order.
@@ -104,211 +89,222 @@ const PromptsTab = memo(() => {
         description={t('prompts_description')}
       />
 
-      {/* AI Gönder taslağı — açılır/kapanır. Surface follows the AI home
-          sections: open cards carry the stronger hairline, closed ones sit
-          back into the panel. */}
-      <section
-        className={`overflow-hidden rounded-2xl border transition-colors ${
-          isQuickOpen ? 'border-border bg-surface' : 'border-border bg-surface'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => setIsQuickOpen((v) => !v)}
-          aria-expanded={isQuickOpen}
-          className="focus-visible:ring-focus/70 hover:bg-default flex w-full items-center gap-2.5 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      {/* HeroUI owns the open/close height, opacity and indicator rotation for
+          both prompt sections. `allowsMultipleExpanded` keeps the previous
+          behaviour where quick presets and the library can stay open together. */}
+      <Accordion allowsMultipleExpanded hideSeparator className="flex flex-col gap-4">
+        <Accordion.Item
+          id="quick-prompts"
+          className="border-border bg-surface overflow-hidden rounded-2xl border border-solid"
         >
-          <span
-            aria-hidden
-            className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
-          >
-            <Zap className="h-4 w-4" />
-          </span>
-          <div className="min-w-0 flex-1 text-left">
-            <div className="text-ql-13 text-foreground truncate font-semibold">
-              {t('prompts_quick_title')}
-            </div>
-            <div className="text-ql-12 text-muted mt-0.5 line-clamp-1">
-              {t('prompts_quick_desc')}
-            </div>
-          </div>
-          <SectionChevron isOpen={isQuickOpen} />
-        </button>
-        <CollapsiblePanel isOpen={isQuickOpen}>
-          <div className="border-border border-t px-4 py-4">
-            <QuickPresetsSection />
-          </div>
-        </CollapsiblePanel>
-      </section>
-
-      {/* Prompt Kütüphanesi — açılır/kapanır */}
-      <section
-        className={`overflow-hidden rounded-2xl border transition-colors ${
-          isLibraryOpen ? 'border-border bg-surface' : 'border-border bg-surface'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => setIsLibraryOpen((v) => !v)}
-          aria-expanded={isLibraryOpen}
-          className="focus-visible:ring-focus/70 hover:bg-default flex w-full items-center gap-2.5 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
-        >
-          <span
-            aria-hidden
-            className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
-          >
-            <Library className="h-4 w-4" />
-          </span>
-          <div className="min-w-0 flex-1 text-left">
-            <div className="flex items-center gap-2">
-              <h3 className="text-ql-13 text-foreground truncate font-semibold">
-                {t('prompts_title')}
-              </h3>
-              <span className="text-muted text-ql-10 border-border bg-default rounded-full border px-2 py-0.5 font-medium">
-                {allPrompts.length}
-              </span>
-              {selectedPromptId && (
-                <span className="bg-default text-accent border-accent/20 text-ql-10 shrink-0 rounded-full border px-2 py-0.5">
-                  {t('prompts_selected_badge')}
-                </span>
-              )}
-            </div>
-            <p className="text-ql-12 text-muted mt-0.5 line-clamp-1">{t('prompts_library_desc')}</p>
-          </div>
-          <SectionChevron isOpen={isLibraryOpen} />
-        </button>
-        <CollapsiblePanel isOpen={isLibraryOpen}>
-          <div className="border-border space-y-4 border-t px-4 py-4">
-            <p className="text-ql-12 text-muted leading-relaxed">{t('prompts_auto_append_desc')}</p>
-
-            {/* Ekle — tek satır, projeye uygun minimal */}
-            <form
-              onSubmit={handleAddPrompt}
-              className="border-border bg-surface @container flex flex-col gap-2 rounded-xl border p-4 @min-[520px]:flex-row"
-            >
-              <div className="text-ql-13 min-w-0 flex-1">
-                <Label htmlFor="prompt-textarea" className="sr-only">
-                  {t('prompt_text')}
-                </Label>
-                <Textarea
-                  id="prompt-textarea"
-                  value={newPromptText}
-                  onChange={(e) => setNewPromptText(e.target.value)}
-                  placeholder={t('prompt_placeholder')}
-                  rows={2}
-                  className="custom-scrollbar text-ql-13 min-h-[56px] resize-none"
-                />
-              </div>
-              <Button
-                type="submit"
-                size="sm"
-                className="h-[56px] w-full shrink-0 gap-1.5 self-start px-4 @min-[520px]:w-auto"
-                disabled={!newPromptText.trim()}
+          <Accordion.Heading className="m-0">
+            <Accordion.Trigger className="focus-visible:ring-focus/70 motion-normal ease-standard hover:bg-surface-secondary flex w-full items-center gap-2.5 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none">
+              <span
+                aria-hidden
+                className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span className="text-ql-12">{t('add')}</span>
-              </Button>
-            </form>
+                <Zap className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1 text-left">
+                <div className="text-ql-13 text-foreground truncate font-semibold">
+                  {t('prompts_quick_title')}
+                </div>
+                <div className="text-ql-12 text-muted mt-0.5 line-clamp-1">
+                  {t('prompts_quick_desc')}
+                </div>
+              </div>
+              <span
+                aria-hidden
+                className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
+              >
+                <Accordion.Indicator className="ms-0 h-4 w-4">
+                  <ChevronDown />
+                </Accordion.Indicator>
+              </span>
+            </Accordion.Trigger>
+          </Accordion.Heading>
+          <Accordion.Panel>
+            <Accordion.Body className="border-border border-t px-4 py-4">
+              <QuickPresetsSection />
+            </Accordion.Body>
+          </Accordion.Panel>
+        </Accordion.Item>
 
-            {/* Durum */}
-            <div className="text-ql-12 text-muted font-medium">
-              {selectedPromptId ? (
-                <span className="text-accent">✓ {t('active_prompt')}</span>
-              ) : (
-                <span>{t('no_prompt_selected')}</span>
-              )}
-              <span className="ml-2">· {allPrompts.length} prompt</span>
-            </div>
-
-            {/* Liste — sade, yoğunluk azaltılmış */}
-            <div className="space-y-4">
-              {promptGroups.map((group) => (
-                <div key={group.title} className="space-y-2">
-                  <div className="text-muted flex items-center gap-2">
-                    <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
-                      {group.title}
+        <Accordion.Item
+          id="prompt-library"
+          className="border-border bg-surface overflow-hidden rounded-2xl border border-solid"
+        >
+          <Accordion.Heading className="m-0">
+            <Accordion.Trigger className="focus-visible:ring-focus/70 motion-normal ease-standard hover:bg-surface-secondary flex w-full items-center gap-2.5 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none">
+              <span
+                aria-hidden
+                className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
+              >
+                <Library className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1 text-left">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-ql-13 text-foreground truncate font-semibold">
+                    {t('prompts_title')}
+                  </h3>
+                  <span className="text-muted text-ql-10 border-border bg-default rounded-full border px-2 py-0.5 font-medium">
+                    {allPrompts.length}
+                  </span>
+                  {selectedPromptId && (
+                    <span className="bg-default text-accent border-accent/20 text-ql-10 shrink-0 rounded-full border px-2 py-0.5">
+                      {t('prompts_selected_badge')}
                     </span>
-                    <span aria-hidden className="bg-border h-px flex-1" />
-                  </div>
-                  {group.items === customPrompts ? (
-                    <div className="space-y-1.5" role="group" aria-label={group.title}>
-                      {customPrompts.map((prompt, index) => (
-                        <PromptItem
-                          key={prompt.id}
-                          prompt={prompt}
-                          isSelected={selectedPromptId === prompt.id}
-                          onSelect={selectPrompt}
-                          onDelete={handleDeletePrompt}
-                          onPin={pinPrompt}
-                          onMoveUp={() => {
-                            const ids = customPrompts.map((item) => item.id)
-                            if (index <= 0) return
-                            ;[ids[index - 1], ids[index]] = [ids[index], ids[index - 1]]
-                            reorderPrompts(ids)
-                          }}
-                          onMoveDown={() => {
-                            const ids = customPrompts.map((item) => item.id)
-                            if (index >= ids.length - 1) return
-                            ;[ids[index], ids[index + 1]] = [ids[index + 1], ids[index]]
-                            reorderPrompts(ids)
-                          }}
-                          canMoveUp={index > 0}
-                          canMoveDown={index < customPrompts.length - 1}
-                          draggable
-                          isDragging={draggingPromptId === prompt.id}
-                          isDragOver={dragOverPromptId === prompt.id}
-                          onDragStart={() => handlePromptDragStart(prompt.id)}
-                          onDragOver={(event) => handlePromptDragOver(event, prompt.id)}
-                          onDragLeave={(event) => handlePromptDragLeave(event, prompt.id)}
-                          onDrop={handlePromptDrop}
-                          onDragEnd={handlePromptDragEnd}
-                          t={t}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5" role="group" aria-label={group.title}>
-                      {group.items.map((prompt) => (
-                        <PromptItem
-                          key={prompt.id}
-                          prompt={prompt}
-                          isSelected={selectedPromptId === prompt.id}
-                          onSelect={selectPrompt}
-                          onDelete={handleDeletePrompt}
-                          t={t}
-                        />
-                      ))}
-                    </div>
                   )}
                 </div>
-              ))}
-
-              {allPrompts.length === 0 && (
-                <EmptyState
-                  title={t('prompts_empty')}
-                  size="sm"
-                  bare
-                  className="border-border bg-surface rounded-xl border border-dashed py-6"
-                />
-              )}
-            </div>
-
-            {selectedPromptId && (
-              <div className="flex justify-center pt-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => selectPrompt(selectedPromptId)}
-                  className="text-muted h-7"
-                >
-                  <span className="text-ql-12">{t('prompts_clear_selection')}</span>
-                </Button>
+                <p className="text-ql-12 text-muted mt-0.5 line-clamp-1">
+                  {t('prompts_library_desc')}
+                </p>
               </div>
-            )}
-          </div>
-        </CollapsiblePanel>
-      </section>
+              <span
+                aria-hidden
+                className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
+              >
+                <Accordion.Indicator className="ms-0 h-4 w-4">
+                  <ChevronDown />
+                </Accordion.Indicator>
+              </span>
+            </Accordion.Trigger>
+          </Accordion.Heading>
+          <Accordion.Panel>
+            <Accordion.Body className="border-border space-y-4 border-t px-4 py-4">
+              <p className="text-ql-12 text-muted leading-relaxed">
+                {t('prompts_auto_append_desc')}
+              </p>
+
+              {/* Ekle — tek satır, projeye uygun minimal */}
+              <form
+                onSubmit={handleAddPrompt}
+                className="border-border bg-surface @container flex flex-col gap-2 rounded-xl border p-4 @min-[520px]:flex-row"
+              >
+                <div className="text-ql-13 min-w-0 flex-1">
+                  <Label htmlFor="prompt-textarea" className="sr-only">
+                    {t('prompt_text')}
+                  </Label>
+                  <Textarea
+                    id="prompt-textarea"
+                    value={newPromptText}
+                    onChange={(e) => setNewPromptText(e.target.value)}
+                    placeholder={t('prompt_placeholder')}
+                    rows={2}
+                    className="custom-scrollbar text-ql-13 min-h-[56px] resize-none"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="h-[56px] w-full shrink-0 gap-1.5 self-start px-4 @min-[520px]:w-auto"
+                  disabled={!newPromptText.trim()}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="text-ql-12">{t('add')}</span>
+                </Button>
+              </form>
+
+              {/* Durum */}
+              <div className="text-ql-12 text-muted font-medium">
+                {selectedPromptId ? (
+                  <span className="text-accent">✓ {t('active_prompt')}</span>
+                ) : (
+                  <span>{t('no_prompt_selected')}</span>
+                )}
+                <span className="ml-2">· {allPrompts.length} prompt</span>
+              </div>
+
+              {/* Liste — sade, yoğunluk azaltılmış */}
+              <div className="space-y-4">
+                {promptGroups.map((group) => (
+                  <div key={group.title} className="space-y-2">
+                    <div className="text-muted flex items-center gap-2">
+                      <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
+                        {group.title}
+                      </span>
+                      <span aria-hidden className="bg-border h-px flex-1" />
+                    </div>
+                    {group.items === customPrompts ? (
+                      <div className="space-y-1.5" role="group" aria-label={group.title}>
+                        {customPrompts.map((prompt, index) => (
+                          <PromptItem
+                            key={prompt.id}
+                            prompt={prompt}
+                            isSelected={selectedPromptId === prompt.id}
+                            onSelect={selectPrompt}
+                            onDelete={handleDeletePrompt}
+                            onPin={pinPrompt}
+                            onMoveUp={() => {
+                              const ids = customPrompts.map((item) => item.id)
+                              if (index <= 0) return
+                              ;[ids[index - 1], ids[index]] = [ids[index], ids[index - 1]]
+                              reorderPrompts(ids)
+                            }}
+                            onMoveDown={() => {
+                              const ids = customPrompts.map((item) => item.id)
+                              if (index >= ids.length - 1) return
+                              ;[ids[index], ids[index + 1]] = [ids[index + 1], ids[index]]
+                              reorderPrompts(ids)
+                            }}
+                            canMoveUp={index > 0}
+                            canMoveDown={index < customPrompts.length - 1}
+                            draggable
+                            isDragging={draggingPromptId === prompt.id}
+                            isDragOver={dragOverPromptId === prompt.id}
+                            onDragStart={() => handlePromptDragStart(prompt.id)}
+                            onDragOver={(event) => handlePromptDragOver(event, prompt.id)}
+                            onDragLeave={(event) => handlePromptDragLeave(event, prompt.id)}
+                            onDrop={handlePromptDrop}
+                            onDragEnd={handlePromptDragEnd}
+                            t={t}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5" role="group" aria-label={group.title}>
+                        {group.items.map((prompt) => (
+                          <PromptItem
+                            key={prompt.id}
+                            prompt={prompt}
+                            isSelected={selectedPromptId === prompt.id}
+                            onSelect={selectPrompt}
+                            onDelete={handleDeletePrompt}
+                            t={t}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {allPrompts.length === 0 && (
+                  <EmptyState
+                    title={t('prompts_empty')}
+                    size="sm"
+                    bare
+                    className="border-border bg-surface rounded-xl border border-dashed py-6"
+                  />
+                )}
+              </div>
+
+              {selectedPromptId && (
+                <div className="flex justify-center pt-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => selectPrompt(selectedPromptId)}
+                    className="text-muted h-7"
+                  >
+                    <span className="text-ql-12">{t('prompts_clear_selection')}</span>
+                  </Button>
+                </div>
+              )}
+            </Accordion.Body>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
     </div>
   )
 })

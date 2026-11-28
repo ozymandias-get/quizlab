@@ -236,7 +236,7 @@ function InlineSelector({
               role={null}
               onKeyDown={handleMenuKeyDown}
               className={cn(
-                'animate-surface-in motion-normal fixed flex flex-col overflow-y-auto p-1.5',
+                'motion-normal fixed flex flex-col overflow-y-auto p-1.5',
                 popupClassName
               )}
               style={{

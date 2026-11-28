@@ -1,9 +1,6 @@
 import type { AiSelectorConfig, SelectorRepairKind } from '@shared-core/types'
 
-import { CollapsiblePanel } from '@shared/ui/components/primitives'
-
-import { ChevronDown } from 'lucide-react'
-import { useId, useState } from 'react'
+import { Disclosure } from '@heroui/react'
 
 import type { SelectorHealthState, TranslateFn } from '../types'
 
@@ -71,8 +68,6 @@ const STATE_STYLES: Record<string, string> = {
 export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHealthProps) {
   const rows = [resolveRow(config, 'input'), resolveRow(config, 'button')]
   const configHealth: SelectorHealthState = config?.health ?? 'ready'
-  const [isOpen, setIsOpen] = useState(false)
-  const panelId = useId()
 
   return (
     <div className="border-border bg-default flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5">
@@ -82,57 +77,52 @@ export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHeal
         </span>
         <span aria-hidden className="bg-border h-px flex-1" />
       </div>
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-        onClick={() => setIsOpen((open) => !open)}
-        className="text-ql-11 text-muted hover:text-foreground focus-visible:ring-focus/70 flex cursor-pointer items-center gap-1.5 self-start rounded-md py-0.5 select-none focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <ChevronDown
-          aria-hidden
-          className={`motion-slow size-3.5 shrink-0 transition-transform ease-in-out motion-reduce:transition-none ${
-            isOpen ? 'rotate-180' : ''
-          }`}
-        />
-        {t('selectors_technical_details')}
-      </button>
+      <Disclosure>
+        <Disclosure.Heading className="m-0">
+          <Disclosure.Trigger className="text-ql-11 text-muted hover:text-foreground focus-visible:ring-focus/70 flex cursor-pointer items-center gap-1.5 self-start rounded-md py-0.5 select-none focus-visible:ring-2 focus-visible:outline-none">
+            <Disclosure.Indicator className="ms-0 size-3.5 shrink-0" />
+            {t('selectors_technical_details')}
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
 
-      {/* Kept mounted (height 0 + inert while closed): the closed rows are part
-          of the card's existing DOM contract, and unmounting them would change
-          what the health probes can read without opening the disclosure. */}
-      <CollapsiblePanel isOpen={isOpen} keepMounted>
-        <ul id={panelId} className="mt-2 flex flex-col gap-2">
-          {rows.map((row) => {
-            const state = row.hasLocator ? resolveHealthState(row, configHealth) : 'missing'
-            return (
-              <li key={row.kind} className="flex flex-wrap items-center gap-2">
-                <span className="text-ql-12 text-foreground w-16 shrink-0 font-medium">
-                  {t(row.labelKey)}
-                </span>
-                <span
-                  className={`text-ql-10 rounded-full border px-2 py-0.5 font-medium ${
-                    STATE_STYLES[state] ?? STATE_STYLES.missing
-                  }`}
-                >
-                  {t(`selectors_health_${state}`)}
-                </span>
-                {row.repaired && (
-                  <span className="text-ql-11 text-muted">
-                    {t('selectors_repair_summary', {
-                      confidence: t(`selectors_confidence_${row.confidenceLevel ?? 'high'}`),
-                      date: row.repairedAt ? new Date(row.repairedAt).toLocaleDateString() : '—'
-                    })}
+        {/* HeroUI keeps the collapsed rows mounted but hidden, so the existing
+            DOM contract (health probes can read them without opening) is intact
+            while closed content leaves the accessibility tree and tab order. */}
+        <Disclosure.Content>
+          <ul className="mt-2 flex flex-col gap-2">
+            {rows.map((row) => {
+              const state = row.hasLocator ? resolveHealthState(row, configHealth) : 'missing'
+              return (
+                <li key={row.kind} className="flex flex-wrap items-center gap-2">
+                  <span className="text-ql-12 text-foreground w-16 shrink-0 font-medium">
+                    {t(row.labelKey)}
                   </span>
-                )}
-                {row.awaitingPromotion && !row.repaired && (
-                  <span className="text-ql-11 text-muted">{t('selectors_repair_pending')}</span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </CollapsiblePanel>
+                  <span
+                    className={`text-ql-10 rounded-full border px-2 py-0.5 font-medium ${
+                      STATE_STYLES[state] ?? STATE_STYLES.missing
+                    }`}
+                  >
+                    {t(`selectors_health_${state}`)}
+                  </span>
+                  {row.repaired && (
+                    <span className="text-ql-11 text-muted">
+                      {t('selectors_repair_summary', {
+                        confidence: t(`selectors_confidence_${row.confidenceLevel ?? 'high'}`),
+                        date: row.repairedAt
+                          ? new Date(row.repairedAt).toLocaleDateString()
+                          : '—'
+                      })}
+                    </span>
+                  )}
+                  {row.awaitingPromotion && !row.repaired && (
+                    <span className="text-ql-11 text-muted">{t('selectors_repair_pending')}</span>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </Disclosure.Content>
+      </Disclosure>
     </div>
   )
 }

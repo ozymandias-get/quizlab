@@ -180,18 +180,36 @@ Approved animations:
 - `animate-app-enter` — window fade on launch (opacity only; transforms would
   desync native view bounds)
 - `animate-surface-in` — overlay/card mount (opacity + 4px offset)
-- `animate-collapse-in` — accordion body reveal
 - CSS transitions on `color`, `background-color`, `border-color`, `box-shadow`,
   `opacity`, `transform`
 
 Rules:
 
+- **HeroUI owns standard disclosures.** Any expand/collapse, accordion,
+  disclosure, popover, dropdown, select, tooltip or modal surface that HeroUI
+  provides uses HeroUI's own height/opacity/indicator transition. Do not rebuild
+  it with `grid-template-rows`, `max-height`, measured heights, a second opacity
+  keyframe or a manual chevron rotation. `Accordion`, `Disclosure`,
+  `DisclosureGroup` and their panels are the only disclosure primitives; the old
+  `CollapsiblePanel` adapter has been removed.
+- HeroUI panels keep their content mounted and set `hidden="until-found"` when
+  collapsed. Do not unmount the body just to "close" it: form state, focus
+  restore targets and DOM contracts rely on it staying addressable. Never add a
+  second enter animation (`animate-surface-in`, `BlurFade`, a CSS transition) to
+  the same surface HeroUI is already animating.
+- A content-only region with an external trigger (a toolbar button that shows a
+  form) renders a bare HeroUI `Disclosure` with no `Disclosure.Trigger`; HeroUI
+  still owns the panel transition.
+- Custom CSS/WAAPI animation is allowed only where HeroUI has no equivalent:
+  window launch (`animate-app-enter`), the PDF page transition, the AI draft
+  dock, focus mode and the Dialog's immediate native-view teardown.
 - Never animate layout-triggering properties in a loop.
 - Never animate `filter: blur()` on large surfaces.
 - Never put a transform on an ancestor of a native view host placeholder.
 - All CSS animations collapse under `prefers-reduced-motion` (global rule in
   `_animations.css`): duration, iteration count, delay and scroll behaviour.
-  A decorative stagger must not survive as a late start. Functional JavaScript
+  HeroUI's own components also ship `motion-reduce:transition-none`. A
+  decorative stagger must not survive as a late start. Functional JavaScript
   timers (tooltip delay, toast lifetime) are unaffected.
 - A continuous pulse is reserved for work in progress (`isStreaming`,
   `isPending`). An idle active/selected state uses a static semantic colour.
@@ -224,7 +242,7 @@ Wrappers exist only where QuizLab needs behaviour HeroUI does not provide:
 | ---------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `primitives/button.tsx`            | Maps historical variant/size names to HeroUI, pins desktop density                             |
 | `primitives/tooltip.tsx`           | Global dismissal for native-view pointer loss; keeps the compound API                          |
-| `app/components/ui/dialog.tsx`     | Native-view dialog registry + Electron focus rules                                             |
+| `app/components/ui/dialog.tsx`     | Native-view dialog registry + Electron focus rules; unmounts on close (see §8)                 |
 | `app/components/ui/menu.tsx`       | Shared menu surface used by portalled context menus                                            |
 | `app/components/ui/dock.tsx`       | Vertical rail geometry tied to the resizer                                                     |
 | `app/components/ui/magic-card.tsx` | Plain token-driven card surface; HeroUI Card's slot padding would change existing row geometry |

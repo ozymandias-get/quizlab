@@ -72,7 +72,7 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   return createPortal(
     <div
       ref={setMenuRef}
-      className={`z-dropdown fixed origin-top-left ${isReady ? 'animate-surface-in' : 'opacity-0'}`}
+      className={`z-dropdown fixed origin-top-left ${isReady ? '' : 'opacity-0'}`}
       style={{
         top: adjustedPosition.y,
         left: adjustedPosition.x

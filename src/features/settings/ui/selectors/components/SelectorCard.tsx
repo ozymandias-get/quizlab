@@ -1,6 +1,7 @@
 import { normalizeSubmitMode } from '@shared-core/selectorConfig'
 import type { AiSelectorConfig, SubmitMode } from '@shared-core/types'
 
+import { Disclosure } from '@heroui/react'
 import { memo } from 'react'
 
 import { getHealthTone } from '../selectorMappings'
@@ -80,25 +81,31 @@ export default memo(function SelectorCard({
   return (
     /* No `layout` here: Framer's projection scaled the whole card (header and
        text included) while the body mounted, which is what made the accordion
-       look squashed. The body's own height animation moves the siblings. */
+       look squashed. HeroUI's disclosure moves the body and the siblings below
+       it with a height transition. */
     <div
       className={`group relative overflow-hidden rounded-xl border p-4 transition-colors ${tone.border} `}
     >
-      <SelectorCardHeader
-        aiEntry={aiEntry}
-        cardId={cardId}
-        hasSelectors={hasSelectors}
-        savedHost={savedHost}
-        selectorHealth={selectorHealth}
-        tone={tone}
+      <Disclosure
         isExpanded={isExpanded}
-        onToggleExpanded={onToggleExpanded}
-        onOpenSite={onOpenSite}
-        t={t}
-      />
+        onExpandedChange={(next) => {
+          if (next !== isExpanded) onToggleExpanded(cardId)
+        }}
+      >
+        <SelectorCardHeader
+          aiEntry={aiEntry}
+          cardId={cardId}
+          hasSelectors={hasSelectors}
+          savedHost={savedHost}
+          selectorHealth={selectorHealth}
+          tone={tone}
+          isExpanded={isExpanded}
+          onToggleExpanded={onToggleExpanded}
+          onOpenSite={onOpenSite}
+          t={t}
+        />
 
-      {isExpanded && (
-        <div key="selector-details" className="animate-collapse-in overflow-hidden">
+        <Disclosure.Content>
           <div className="border-border mt-4 flex flex-col border-t pt-4">
             <SelectorCardDetails
               savedHost={savedHost}
@@ -116,7 +123,7 @@ export default memo(function SelectorCard({
 
             {/* A test result can appear while the card is already open. */}
             {currentValidation.status !== 'idle' && (
-              <div key="validation" className="animate-collapse-in mt-4 overflow-hidden">
+              <div className="mt-4">
                 <SelectorValidationPanel validation={currentValidation} t={t} />
               </div>
             )}
@@ -134,8 +141,8 @@ export default memo(function SelectorCard({
               className="mt-4"
             />
           </div>
-        </div>
-      )}
+        </Disclosure.Content>
+      </Disclosure>
     </div>
   )
 })

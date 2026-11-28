@@ -1,3 +1,5 @@
+import { Accordion } from '@heroui/react'
+
 import { Globe, History, Pin, Sparkles, Star } from 'lucide-react'
 import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -73,106 +75,113 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
             tabs={tabs}
           />
 
-          <AiHomeSection
-            title={t('ai_home.favorites_title')}
-            detail={t('ai_home.favorites_detail')}
-            icon={FAVORITES_SECTION_ICON}
-            count={favoriteOrder.length}
-            defaultOpen={false}
+          <Accordion
+            allowsMultipleExpanded
+            hideSeparator
+            className="flex flex-col gap-4"
+            defaultExpandedKeys={[]}
           >
-            {favoriteOrder.length > 0 ? (
+            <AiHomeSection
+              id="favorites"
+              title={t('ai_home.favorites_title')}
+              detail={t('ai_home.favorites_detail')}
+              icon={FAVORITES_SECTION_ICON}
+              count={favoriteOrder.length}
+            >
+              {favoriteOrder.length > 0 ? (
+                <AiHomeCardGrid
+                  activeModelIds={activeModelIds}
+                  aiSites={aiSites}
+                  cardColumns={cardColumns}
+                  dragState={favoriteDrag}
+                  ids={favoriteOrder}
+                  onOpenModel={onOpenModel}
+                  tone="model"
+                  showApiChat={false}
+                />
+              ) : (
+                <p className="text-ql-12 text-muted py-2">{t('ai_home.favorites_empty')}</p>
+              )}
+            </AiHomeSection>
+
+            <AiHomeSection
+              id="models"
+              title={t('ai_home.models_title')}
+              detail={t('ai_home.models_detail')}
+              icon={MODELS_SECTION_ICON}
+              count={modelOrder.length}
+            >
               <AiHomeCardGrid
                 activeModelIds={activeModelIds}
                 aiSites={aiSites}
                 cardColumns={cardColumns}
-                dragState={favoriteDrag}
-                ids={favoriteOrder}
-                onOpenModel={onOpenModel}
+                dragState={modelDrag}
+                ids={modelOrder}
+                onOpenModel={handleOpenModel}
                 tone="model"
-                showApiChat={false}
               />
-            ) : (
-              <p className="text-ql-12 text-muted py-2">{t('ai_home.favorites_empty')}</p>
-            )}
-          </AiHomeSection>
+            </AiHomeSection>
 
-          <AiHomeSection
-            title={t('ai_home.models_title')}
-            detail={t('ai_home.models_detail')}
-            icon={MODELS_SECTION_ICON}
-            count={modelOrder.length}
-            defaultOpen={false}
-          >
-            <AiHomeCardGrid
-              activeModelIds={activeModelIds}
-              aiSites={aiSites}
-              cardColumns={cardColumns}
-              dragState={modelDrag}
-              ids={modelOrder}
-              onOpenModel={handleOpenModel}
-              tone="model"
-            />
-          </AiHomeSection>
+            <AiHomeSection
+              id="sites"
+              title={t('ai_home.sites_title')}
+              detail={t('ai_home.sites_detail')}
+              icon={SITES_SECTION_ICON}
+              count={siteOrder.length}
+            >
+              {siteOrder.length > 0 ? (
+                <AiHomeCardGrid
+                  activeModelIds={activeModelIds}
+                  aiSites={aiSites}
+                  cardColumns={cardColumns}
+                  dragState={siteDrag}
+                  ids={siteOrder}
+                  onOpenModel={onOpenModel}
+                  tone="site"
+                />
+              ) : (
+                <EmptySitesState />
+              )}
+            </AiHomeSection>
 
-          <AiHomeSection
-            title={t('ai_home.sites_title')}
-            detail={t('ai_home.sites_detail')}
-            icon={SITES_SECTION_ICON}
-            count={siteOrder.length}
-            defaultOpen={false}
-          >
-            {siteOrder.length > 0 ? (
-              <AiHomeCardGrid
-                activeModelIds={activeModelIds}
-                aiSites={aiSites}
-                cardColumns={cardColumns}
-                dragState={siteDrag}
-                ids={siteOrder}
-                onOpenModel={onOpenModel}
-                tone="site"
-              />
-            ) : (
-              <EmptySitesState />
-            )}
-          </AiHomeSection>
+            <AiHomeSection
+              id="recent"
+              title={t('ai_home.recent_title')}
+              detail={t('ai_home.recent_detail')}
+              icon={RECENT_SECTION_ICON}
+              count={recentWorks.length}
+            >
+              {recentWorks.length > 0 ? (
+                <AiHomeRecentWork
+                  aiSites={aiSites}
+                  entries={recentWorks}
+                  onOpen={handleOpenRecent}
+                  onRemove={removeRecentWork}
+                />
+              ) : (
+                <p className="text-ql-12 text-muted py-2">{t('ai_home.recent_empty')}</p>
+              )}
+            </AiHomeSection>
 
-          <AiHomeSection
-            title={t('ai_home.recent_title')}
-            detail={t('ai_home.recent_detail')}
-            icon={RECENT_SECTION_ICON}
-            count={recentWorks.length}
-            defaultOpen={false}
-          >
-            {recentWorks.length > 0 ? (
-              <AiHomeRecentWork
-                aiSites={aiSites}
-                entries={recentWorks}
-                onOpen={handleOpenRecent}
-                onRemove={removeRecentWork}
-              />
-            ) : (
-              <p className="text-ql-12 text-muted py-2">{t('ai_home.recent_empty')}</p>
-            )}
-          </AiHomeSection>
-
-          <AiHomeSection
-            title={t('ai_home.pinned_title')}
-            detail={t('ai_home.pinned_detail')}
-            icon={PINNED_SECTION_ICON}
-            count={pinnedProjects.length}
-            defaultOpen={false}
-          >
-            {pinnedProjects.length > 0 ? (
-              <AiHomePinnedProjects
-                aiSites={aiSites}
-                projects={pinnedProjects}
-                onOpen={handleOpenPinned}
-                onRemove={removePinnedProject}
-              />
-            ) : (
-              <p className="text-ql-12 text-muted py-2">{t('ai_home.pinned_empty')}</p>
-            )}
-          </AiHomeSection>
+            <AiHomeSection
+              id="pinned"
+              title={t('ai_home.pinned_title')}
+              detail={t('ai_home.pinned_detail')}
+              icon={PINNED_SECTION_ICON}
+              count={pinnedProjects.length}
+            >
+              {pinnedProjects.length > 0 ? (
+                <AiHomePinnedProjects
+                  aiSites={aiSites}
+                  projects={pinnedProjects}
+                  onOpen={handleOpenPinned}
+                  onRemove={removePinnedProject}
+                />
+              ) : (
+                <p className="text-ql-12 text-muted py-2">{t('ai_home.pinned_empty')}</p>
+              )}
+            </AiHomeSection>
+          </Accordion>
         </div>
       </div>
     </div>

@@ -46,24 +46,6 @@
   animation: appEnter var(--duration-slower) var(--ease-standard) forwards;
 }
 
-/* Accordion body reveal: a short opacity+offset pair. Height is animated by the
-   grid-row transition on the wrapper, so this never measures the DOM. */
-@keyframes collapse-in {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-collapse-in {
-  animation: collapse-in var(--duration-slow) var(--ease-standard) both;
-}
-
 /* Generic surface enter used by overlays, toasts and list items. Kept separate
    from `appEnter` so the window fade and a panel reveal can be tuned apart. */
 @keyframes surface-in {
