@@ -17,13 +17,17 @@ vi.mock('react-colorful', () => ({
   )
 }))
 
+const headlessState = vi.hoisted(() => ({ open: true }))
+
 vi.mock('@headlessui/react', () => {
   return {
     Popover: ({ children }: any) => (
-      <div>{typeof children === 'function' ? children({ open: true }) : children}</div>
+      <div>
+        {typeof children === 'function' ? children({ open: headlessState.open }) : children}
+      </div>
     ),
-    PopoverButton: ({ children }: any) => <button>{children}</button>,
-    PopoverPanel: ({ children }: any) => <div>{children}</div>,
+    PopoverButton: ({ children, ...props }: any) => <button {...props}>{children}</button>,
+    PopoverPanel: ({ children, ...props }: any) => <div {...props}>{children}</div>,
     Transition: ({ children }: any) => <div>{children}</div>
   }
 })
@@ -39,5 +43,21 @@ describe('ColorPicker', () => {
     fireEvent.change(picker, { target: { value: '#000000' } })
 
     expect(onChange).toHaveBeenCalledWith('#000000')
+  })
+
+  // The settings dialog owns Escape at the window level. While the picker is
+  // open, both the trigger and the panel must be marked so the first Escape
+  // dismisses only the picker; once closed the marker must be gone.
+  it('owns Escape only while the picker is open', () => {
+    headlessState.open = true
+    const open = render(<ColorPicker color="#ffffff" onChange={vi.fn()} />)
+    expect(open.container.querySelectorAll('[data-escape-owned]')).toHaveLength(2)
+    open.unmount()
+
+    headlessState.open = false
+    const closed = render(<ColorPicker color="#ffffff" onChange={vi.fn()} />)
+    expect(closed.container.querySelectorAll('[data-escape-owned]')).toHaveLength(0)
+    closed.unmount()
+    headlessState.open = true
   })
 })
