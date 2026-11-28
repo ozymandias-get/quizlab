@@ -199,6 +199,7 @@ const TextInputModeTab = memo(() => {
         >
           <div className="@container">
             <ToggleButtonGroup
+              fullWidth
               selectionMode="single"
               disallowEmptySelection
               selectedKeys={[String(typingSpeed)]}
@@ -206,7 +207,7 @@ const TextInputModeTab = memo(() => {
                 const next = [...keys][0]
                 if (next !== undefined) handleSpeedChange(Number(next))
               }}
-              className="grid grid-cols-2 gap-2 @min-[560px]:grid-cols-4"
+              className="grid w-full grid-cols-2 gap-2 @min-[560px]:grid-cols-4"
               aria-label={t('typing_speed')}
             >
               {TYPING_SPEED_OPTIONS.map((option) => (
@@ -214,7 +215,7 @@ const TextInputModeTab = memo(() => {
                   key={option.value}
                   id={String(option.value)}
                   aria-label={t(option.labelKey)}
-                  className="text-ql-12 h-auto justify-center rounded-lg py-2.5 font-medium"
+                  className="text-ql-12 h-auto w-full justify-center rounded-lg py-2.5 font-medium"
                 >
                   <span className="text-center">{t(option.labelKey)}</span>
                 </ToggleButton>
