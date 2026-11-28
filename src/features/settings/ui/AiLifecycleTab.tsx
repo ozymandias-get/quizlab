@@ -55,7 +55,12 @@ const NeverSleepSiteItem = memo(function NeverSleepSiteItem({
       <span className="text-ql-12 text-foreground grow truncate font-medium">
         {site.displayName || site.id}
       </span>
-      <SettingsToggleSwitch checked={isNeverSleep} onChange={() => onToggle(site.id)} size="sm" />
+      <SettingsToggleSwitch
+        checked={isNeverSleep}
+        onChange={() => onToggle(site.id)}
+        size="sm"
+        aria-label={site.displayName || site.id}
+      />
     </div>
   )
 })

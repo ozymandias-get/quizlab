@@ -149,7 +149,11 @@ const NotificationsTab = memo(() => {
                   </SettingsRowDescription>
                 </SettingsRowHeader>
 
-                <SettingsToggleSwitch checked={enabled} onChange={config.setIsEnabled} />
+                <SettingsToggleSwitch
+                  checked={enabled}
+                  onChange={config.setIsEnabled}
+                  aria-label={t(config.testTitleKey)}
+                />
               </SettingsRow>
             )
           })}

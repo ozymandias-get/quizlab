@@ -193,6 +193,7 @@ const BottomBarSettingsTab = memo(() => {
                     checked={isVisible}
                     onChange={() => handleToggleTool(tool.id)}
                     size="sm"
+                    aria-label={t(tool.nameKey, { defaultValue: tool.id })}
                   />
                 </span>
               </Field>
