@@ -75,6 +75,15 @@ describe('BottomBarSettingsTab', () => {
     expect(screen.getByText('tool_site_sessions')).toBeInTheDocument()
   })
 
+  it('names every tool visibility switch after its row', () => {
+    render(<BottomBarSettingsTab />)
+    // The row title is a sibling <label>, not an association: without the
+    // explicit name a screen reader announced every switch as just "switch".
+    for (const name of ['tool_settings', 'tool_swap', 'tool_pdf_focus', 'tool_ai_focus']) {
+      expect(screen.getByRole('switch', { name })).toBeInTheDocument()
+    }
+  })
+
   it('keeps an enabled catalogue service hidden until its shortcut is selected', () => {
     mockEnabledModels = ['chatgpt', 'poe']
     const { unmount } = render(<BottomBarSettingsTab />)

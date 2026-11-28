@@ -20,6 +20,12 @@ const ToastContainer = memo(function ToastContainer() {
    * Deck layout: the newest card sits in front and older cards peek out from
    * behind, scaled and lifted slightly. Only three are kept on screen, so a
    * burst of warnings can never cover half of the workspace.
+   *
+   * A background card is clipped to the 8px strip it lifts above the front
+   * card. Without the clip the grid cell is as tall as the tallest card in the
+   * deck, so a long background toast painted its body — and its action button
+   * — below a shorter front card, looking like a second toast that could not
+   * be clicked.
    */
   const renderStack = (list: typeof toasts) => (
     <div className="grid w-full">
@@ -34,7 +40,11 @@ const ToastContainer = memo(function ToastContainer() {
               animate={{
                 opacity: depth === 0 ? 1 : 0.85 - depth * 0.12,
                 y: depth * -8,
-                scale: 1 - depth * 0.04
+                scale: 1 - depth * 0.04,
+                // The peek is 8px tall; animating it keeps a card from
+                // snapping shut when a newer toast takes the front, and from
+                // popping open when the front one goes away.
+                height: depth === 0 ? 'auto' : 8
               }}
               exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.15 } }}
               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
@@ -42,7 +52,10 @@ const ToastContainer = memo(function ToastContainer() {
                 gridArea: '1 / 1',
                 zIndex: 30 - depth,
                 transformOrigin: 'top center',
-                pointerEvents: depth === 0 ? 'auto' : 'none'
+                pointerEvents: depth === 0 ? 'auto' : 'none',
+                // Only the peek is clipped: the front card keeps its own
+                // shadow, which an overflow clip on its wrapper would cut.
+                overflow: depth === 0 ? undefined : 'hidden'
               }}
             >
               <ToastItem toast={toast} onRemove={removeToast} paused={depth > 0} />

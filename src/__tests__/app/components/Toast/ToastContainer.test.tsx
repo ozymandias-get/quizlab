@@ -90,6 +90,10 @@ describe('ToastContainer', () => {
     // transparent to the pointer so their visible sliver cannot be hovered.
     expect(wrappers).toHaveLength(3)
     expect(wrappers.map((wrapper) => wrapper.style.pointerEvents)).toEqual(['none', 'none', 'auto'])
+    // A background card is clipped to its 8px peek, so a taller card behind a
+    // shorter one cannot paint its body (or its action button) below the
+    // front card. The front card stays unclipped so its shadow is not cut.
+    expect(wrappers.map((wrapper) => wrapper.style.overflow)).toEqual(['hidden', 'hidden', ''])
     // Only the front card runs its timer; the two behind it are paused too.
     expect(wrappers[0].firstElementChild).toHaveAttribute('data-paused', 'true')
     expect(wrappers[1].firstElementChild).toHaveAttribute('data-paused', 'true')

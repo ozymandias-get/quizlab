@@ -66,7 +66,6 @@ const { selectorsData, stubs } = vi.hoisted(() => {
       getContentController: () => null,
       hasActiveContent: false,
       openAiWorkspace: vi.fn(),
-      startPickerWhenReady: vi.fn(),
       showError: vi.fn(),
       showSuccess: vi.fn(),
       showWarning: vi.fn(),
@@ -139,7 +138,7 @@ describe('SelectorsTab self-healing health', () => {
 
     expect(screen.getByText('selectors_locator_health_label')).toBeInTheDocument()
     expect(screen.getByText('input_label')).toBeInTheDocument()
-    expect(screen.getByText('picker_el_submit')).toBeInTheDocument()
+    expect(screen.getByText('button_label')).toBeInTheDocument()
     // Card badge + one row per locator.
     expect(screen.getAllByText('selectors_health_repaired')).toHaveLength(3)
   })

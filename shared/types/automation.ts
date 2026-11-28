@@ -66,6 +66,8 @@ export type AiSelectorConfig = {
    * its send button drift for different reasons and carry different risk.
    */
   repair?: SelectorRepairState | null
+  /** Transient per-field intent for atomic repair merging (never persisted). */
+  repairIntent?: SelectorRepairIntent
   /**
    * Bounded repair history: only the last promotion is retained. Never holds
    * DOM snapshots, page text, prompts or credentials.
@@ -109,6 +111,8 @@ export interface SelectorRepairCandidate {
   lastSeenAt: number
   successCount: number
   consecutiveSuccessCount: number
+  /** Primary selector this repair streak was observed against, for CAS validation. */
+  baseSelector?: string | null
   sourceFingerprint?: AutomationElementFingerprint | null
 }
 
@@ -117,11 +121,20 @@ export interface SelectorRepairState {
   button?: SelectorRepairCandidate | null
 }
 
+/** Transient per-field intent attached to a repair patch (not persisted). */
+export interface SelectorRepairIntent {
+  input?: 'update' | 'clear' | 'promote'
+  button?: 'update' | 'clear' | 'promote'
+  baseTimestamp?: number
+}
+
 /** Bounded repair history. Only the most recent promotion is kept. */
 export interface SelectorLastRepair {
   repairedAt: number
   inputSelector?: string | null
   buttonSelector?: string | null
+  baseInputSelector?: string | null
+  baseButtonSelector?: string | null
   inputStrategy?: AutomationLookupStrategy | null
   buttonStrategy?: AutomationLookupStrategy | null
 }

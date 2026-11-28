@@ -1,0 +1,564 @@
+/**
+ * Turns a Chrome pick into a stored locator — or refuses it.
+ *
+ * The order is deliberate and every step is a gate:
+ *
+ *   1. the payload is a bounded, well-shaped selector transfer;
+ *   2. the host belongs to a site the app knows, and the field is one the
+ *      selector schema supports;
+ *   3. the site is open in a managed Electron view, so the selector can be
+ *      checked against the DOM the automation will actually run on;
+ *   4. the existing lookup pipeline resolves the selector to a unique element
+ *      that agrees with the fingerprint, in the primary candidate;
+ *   5. only then is the patch merged into the one config store.
+ *
+ * Nothing is written before step 5, so a failed verification leaves the
+ * working selector untouched. The patch clears the staged self-healing state,
+ * which is what keeps an old repair candidate from reclaiming the locator the
+ * user just picked; `lastRepair` history is kept, exactly like the in-app pick.
+ */
+import type { AiSelectorConfig, AutomationElementFingerprint } from '@shared-core/types'
+
+import {
+  type SelectorField,
+  type SelectorLocatorBundle,
+  type SelectorTransferField
+} from '../../../shared/constants/selectorTransfer.js'
+import { canonicalizeHostname } from '../../../shared/selectorConfig.js'
+import { generateVerifyLocatorScript } from '../automation/automationScripts/generators/verifyLocator.js'
+import { type AiConfigMap, locatorHealthPatch, resolveConfigForHostname } from './aiConfigDomain.js'
+import {
+  isRecord,
+  normalizeUrlHost,
+  parseSelectorTransferPayload,
+  storedSourceUrl,
+  urlPathOf
+} from './selectorIngestTransfer.js'
+import {
+  PROBE_ELIGIBLE,
+  readProbeCleanup,
+  readProbeState,
+  readResultHref,
+  verificationAttempts,
+  type VerificationResult,
+  verifyPick
+} from './selectorPickEvidence.js'
+import { findSelectorSiteMatch, type SelectorSiteTarget } from './selectorTargets.js'
+
+/**
+ * Re-exported so this module keeps its full public surface: consumers import
+ * the parser and the priority from here, and the implementation lives in the
+ * sibling modules this file is assembled from.
+ */
+export { selectorPriority } from './selectorPickEvidence.js'
+export { parseSelectorTransferPayload }
+
+/** What a live managed view is, for the verification. */
+export interface SelectorLiveView {
+  viewId: string
+  url: string
+  /** Opaque token tied to the view generation and document revision. */
+  documentToken?: string
+}
+
+/** Everything the ingestion needs from the process, injectable for tests. */
+export interface SelectorIngestDeps {
+  loadSites: () => Promise<SelectorSiteTarget[]>
+  /** Every stored config, keyed by hostname. */
+  readConfigs: () => Promise<Record<string, AiSelectorConfig>>
+  savePatch: (
+    hostname: string,
+    patch: AiSelectorConfig,
+    field?: SelectorTransferField
+  ) => Promise<boolean>
+  /** The managed view whose page belongs to this site, or null. */
+  findViewForSite: (
+    site: SelectorSiteTarget,
+    sites?: readonly SelectorSiteTarget[]
+  ) => Promise<SelectorLiveView | null>
+  executeScript: (viewId: string, script: string) => Promise<unknown>
+  /** The view's address after the script ran, or null when it is gone. */
+  getViewUrl: (viewId: string) => Promise<string | null>
+  /** The view's document lifecycle token, or null when the view is gone. */
+  getViewDocumentToken?: (viewId: string) => Promise<string | null>
+  broadcastConfigChanged: (hostname: string) => void
+  /**
+   * Records why a pick was not accepted.
+   *
+   * Deliberately limited to identifiers needed to debug the decision. The raw
+   * fingerprint can carry page text (button labels, placeholders) and the raw
+   * verifier result carries the matched element's text, so neither is logged.
+   */
+  logVerificationFailure?: (details: SelectorPickFailure) => void
+}
+
+/** The bounded, non-content summary of a refused pick. */
+export interface SelectorPickFailure {
+  hostname: string
+  field: SelectorField
+  reason: string
+  tag: string
+  /** Which identity attributes the pick carried, never their values. */
+  identity: {
+    role: boolean
+    type: boolean
+    dataTestId: boolean
+    id: boolean
+    name: boolean
+    ariaLabel: boolean
+    placeholder: boolean
+    text: boolean
+    contentEditable: boolean
+  }
+  verifier: {
+    matched: boolean
+    matchedInCandidates: boolean
+    strategy: string | null
+    attempts: number
+    ambiguous: boolean
+    /** `ran` when the empty-composer probe executed, `skipped` when it could not. */
+    probe: string | null
+    /** How the probe left the composer (`cleared`, `left_external_edit`, ...). */
+    cleanup: string | null
+    /** Structural shape of the first resolved candidate; no text or labels. */
+    descriptor?: {
+      tag: string | null
+      type: string | null
+      role: string | null
+      contentEditable: boolean
+      dataTestId: boolean
+      id: boolean
+      name: boolean
+      tagAgrees: boolean
+    }
+  }
+}
+
+/** The result of one ingestion, mapped to HTTP by the bridge. */
+export type SelectorIngestResult =
+  | { status: 'saved'; hostname: string; field: SelectorTransferField }
+  | { status: 'invalid_payload'; reason: string }
+  | { status: 'unknown_site' }
+  | { status: 'ambiguous_site' }
+  | { status: 'site_not_open' }
+  | { status: 'verification_failed'; reason: string; failedField?: SelectorField }
+  | { status: 'save_failed' }
+
+export function createSelectorIngest(deps: SelectorIngestDeps) {
+  return async function ingest(raw: unknown): Promise<SelectorIngestResult> {
+    const parsed = parseSelectorTransferPayload(raw)
+    if ('reason' in parsed) return { status: 'invalid_payload', reason: parsed.reason }
+    const payload = parsed.payload
+
+    const sites = await deps.loadSites()
+    const sourcePath = urlPathOf(payload.sourceUrl)
+    const sourceMatch = findSelectorSiteMatch(payload.hostname, sites, sourcePath)
+    if (!sourceMatch) return { status: 'unknown_site' }
+    if (sourceMatch.ambiguous) return { status: 'ambiguous_site' }
+    const site = sourceMatch.site
+    // The extension names the site it resolved. A different answer means the
+    // two catalogues disagree (a registry change between pick and transfer), and
+    // the hostname must not be allowed to silently pick another site.
+    if (payload.siteId && payload.siteId !== site.siteId) {
+      return { status: 'invalid_payload', reason: 'site_id_mismatch' }
+    }
+    if (payload.field === 'pair') {
+      if (!site.fields.includes('input') || !site.fields.includes('button')) {
+        return { status: 'invalid_payload', reason: 'unsupported_field' }
+      }
+    } else if (!site.fields.includes(payload.field)) {
+      return { status: 'invalid_payload', reason: 'unsupported_field' }
+    }
+
+    const view = await deps.findViewForSite(site, sites)
+    if (!view) return { status: 'site_not_open' }
+
+    const viewHost = normalizeUrlHost(view.url)
+    if (!viewHost) return { status: 'verification_failed', reason: 'invalid_view_url' }
+    const viewMatch = findSelectorSiteMatch(viewHost, sites, urlPathOf(view.url))
+    if (!viewMatch || viewMatch.ambiguous || viewMatch.site.siteId !== site.siteId) {
+      return { status: 'verification_failed', reason: 'view_site_mismatch' }
+    }
+
+    const isSameDocument = async (): Promise<boolean> => {
+      const afterUrl = await deps.getViewUrl(view.viewId).catch(() => null)
+      if (!afterUrl || afterUrl !== view.url) return false
+      if (view.documentToken && deps.getViewDocumentToken) {
+        const afterToken = await deps.getViewDocumentToken(view.viewId).catch(() => null)
+        if (!afterToken || afterToken !== view.documentToken) return false
+      }
+      return true
+    }
+
+    const storedHost = viewHost
+    const expectedSourceUrl = storedSourceUrl(view.url)
+
+    const verifyOneField = async (
+      field: SelectorField,
+      bundle: SelectorLocatorBundle,
+      composerInput?: {
+        selectors: string[]
+        fingerprint: AutomationElementFingerprint | null
+        /** `true` when the pair flow already verified these selectors in this document. */
+        verified?: boolean
+      } | null
+    ): Promise<
+      { ok: true; selector: string; candidates: string[] } | { ok: false; reason: string }
+    > => {
+      const runScript = (): Promise<unknown> =>
+        deps.executeScript(
+          view.viewId,
+          generateVerifyLocatorScript({
+            field,
+            selectors: bundle.candidates,
+            fingerprint: bundle.fingerprint,
+            ...(composerInput ? { composerInput } : {})
+          })
+        )
+
+      const checkHref = (raw: unknown): { ok: false; reason: string } | null => {
+        const resultHref = readResultHref(raw)
+        if (
+          resultHref &&
+          (!expectedSourceUrl || storedSourceUrl(resultHref) !== expectedSourceUrl)
+        ) {
+          return { ok: false, reason: 'view_navigated' }
+        }
+        return null
+      }
+
+      let rawResult: unknown
+      try {
+        rawResult = await runScript()
+      } catch {
+        return { ok: false, reason: 'verification_threw' }
+      }
+
+      const verified = verifyPick(rawResult, field, bundle)
+
+      // A send button can be absent from the app's view even though Chrome
+      // rendered it, because the app's composer is still empty (ChatGPT shows
+      // voice mode there). A failed verification — including one where a
+      // candidate resolved to a *twin* — gets one probe run on an empty
+      // composer. Candidates from the two DOM states are never merged; the
+      // probe's attempts go through the same `verifyPick` rules on their own.
+      let probed = false
+      if (
+        !verified.ok &&
+        field === 'button' &&
+        composerInput &&
+        PROBE_ELIGIBLE.has(verified.reason)
+      ) {
+        // The probe writes into the page, so the document it writes to must be
+        // the one that was just verified. A navigation or reload between the two
+        // runs would otherwise let the probe type into a fresh page.
+        probed = true
+
+        // A single-button pick has no verified input from this document: the
+        // composer comes from the stored config. Probing it would write into an
+        // editor that was not verified here, so the input is verified first with
+        // the same acceptance rules. Without a verified composer there is no
+        // safe place to type, and no probe.
+        let probeComposer = composerInput
+        if (!composerInput.verified) {
+          if (!composerInput.fingerprint) return verified
+          let inputRaw: unknown
+          try {
+            inputRaw = await deps.executeScript(
+              view.viewId,
+              generateVerifyLocatorScript({
+                field: 'input',
+                selectors: composerInput.selectors,
+                fingerprint: composerInput.fingerprint
+              })
+            )
+          } catch {
+            return verified
+          }
+          const inputPick = verifyPick(inputRaw, 'input', {
+            selector: composerInput.selectors[0] ?? '',
+            candidates: composerInput.selectors,
+            fingerprint: composerInput.fingerprint
+          })
+          if (!inputPick.ok) return verified
+          probeComposer = {
+            selectors: inputPick.candidates,
+            fingerprint: composerInput.fingerprint,
+            verified: true
+          }
+        }
+
+        probed = true
+        let probeRaw: unknown = null
+        try {
+          // Last check before the only write: the stored-composer verification
+          // above is asynchronous, so the document can change while it runs.
+          if (!(await isSameDocument())) {
+            return { ok: false, reason: 'view_navigated' }
+          }
+          probeRaw = await deps.executeScript(
+            view.viewId,
+            generateVerifyLocatorScript({
+              field,
+              selectors: bundle.candidates,
+              fingerprint: bundle.fingerprint,
+              composerInput: probeComposer,
+              probe: true
+            })
+          )
+        } catch {
+          probeRaw = null
+        }
+        if (probeRaw) {
+          const probeState = readProbeState(probeRaw)
+          const cleanup = readProbeCleanup(probeRaw)
+          if (probeState === 'ran') {
+            // Fail closed: a probe that ran but did not report a confirmed clear
+            // may have left its character in the user's composer. The pick could
+            // still be valid, but saving after an unconfirmed write would hide
+            // that from the user.
+            if (cleanup !== 'cleared') {
+              deps.logVerificationFailure?.(
+                summarizePickFailure(
+                  payload.hostname,
+                  field,
+                  bundle,
+                  'probe_cleanup_failed',
+                  probeRaw,
+                  probeState
+                )
+              )
+              return { ok: false, reason: 'probe_cleanup_failed' }
+            }
+            const probedPick = verifyPick(probeRaw, field, bundle)
+            if (probedPick.ok) {
+              const navigation = checkHref(probeRaw)
+              if (navigation) return navigation
+              return probedPick
+            }
+            const reason =
+              probedPick.reason === 'not_found'
+                ? 'button_not_rendered_empty_composer'
+                : probedPick.reason
+            deps.logVerificationFailure?.(
+              summarizePickFailure(payload.hostname, field, bundle, reason, probeRaw, probeState)
+            )
+            return { ok: false, reason }
+          }
+          // The composer was not empty, or no composer was found: nothing was
+          // written, so the original read-only verdict still stands.
+        }
+      }
+
+      if (!verified.ok) {
+        deps.logVerificationFailure?.(
+          summarizePickFailure(
+            payload.hostname,
+            field,
+            bundle,
+            verified.reason,
+            rawResult,
+            probed ? 'skipped' : 'not_requested'
+          )
+        )
+        return verified
+      }
+      return checkHref(rawResult) ?? verified
+    }
+
+    if (payload.field === 'pair') {
+      const verifiedInput = await verifyOneField('input', payload.input)
+      if (!verifiedInput.ok) {
+        return {
+          status: 'verification_failed',
+          reason: verifiedInput.reason,
+          failedField: 'input'
+        }
+      }
+
+      if (!(await isSameDocument())) {
+        return { status: 'verification_failed', reason: 'view_navigated', failedField: 'input' }
+      }
+
+      const verifiedButton = await verifyOneField('button', payload.button, {
+        selectors: verifiedInput.candidates,
+        fingerprint: payload.input.fingerprint,
+        verified: true
+      })
+      if (!verifiedButton.ok) {
+        return {
+          status: 'verification_failed',
+          reason: verifiedButton.reason,
+          failedField: 'button'
+        }
+      }
+
+      if (!(await isSameDocument())) {
+        return { status: 'verification_failed', reason: 'view_navigated' }
+      }
+
+      const configMap = deps.readConfigs ? ((await deps.readConfigs()) as AiConfigMap) : undefined
+      const existing = configMap
+        ? (resolveConfigForHostname(configMap, storedHost) ?? undefined)
+        : undefined
+
+      if (!(await isSameDocument())) {
+        return { status: 'verification_failed', reason: 'view_navigated' }
+      }
+
+      const patch: AiSelectorConfig = {
+        version: 2,
+        input: verifiedInput.selector,
+        inputCandidates: verifiedInput.candidates,
+        inputFingerprint: payload.input.fingerprint,
+        button: verifiedButton.selector,
+        buttonCandidates: verifiedButton.candidates,
+        buttonFingerprint: payload.button.fingerprint,
+        sourceUrl: storedSourceUrl(view.url),
+        sourceHostname: storedHost,
+        canonicalHostname: canonicalizeHostname(storedHost) || storedHost,
+        ...locatorHealthPatch(existing, 'pair')
+      }
+
+      const saved = await deps.savePatch(storedHost, patch, 'pair')
+      if (!saved) return { status: 'save_failed' }
+
+      deps.broadcastConfigChanged(storedHost)
+      return { status: 'saved', hostname: storedHost, field: 'pair' }
+    }
+
+    const configMapBefore = deps.readConfigs
+      ? ((await deps.readConfigs()) as AiConfigMap)
+      : undefined
+    const existingBefore = configMapBefore
+      ? (resolveConfigForHostname(configMapBefore, storedHost) ?? undefined)
+      : undefined
+
+    const existingComposerInput =
+      payload.field === 'button' && existingBefore
+        ? {
+            selectors: [
+              ...(typeof existingBefore.input === 'string' && existingBefore.input
+                ? [existingBefore.input]
+                : []),
+              ...(Array.isArray(existingBefore.inputCandidates)
+                ? existingBefore.inputCandidates
+                : [])
+            ],
+            fingerprint: existingBefore.inputFingerprint ?? null
+          }
+        : null
+
+    const verified = await verifyOneField(payload.field, payload, existingComposerInput)
+    if (!verified.ok) {
+      return { status: 'verification_failed', reason: verified.reason }
+    }
+
+    if (!(await isSameDocument())) {
+      return { status: 'verification_failed', reason: 'view_navigated' }
+    }
+
+    const configMap = deps.readConfigs ? ((await deps.readConfigs()) as AiConfigMap) : undefined
+    const existing = configMap
+      ? (resolveConfigForHostname(configMap, storedHost) ?? undefined)
+      : undefined
+
+    if (!(await isSameDocument())) {
+      return { status: 'verification_failed', reason: 'view_navigated' }
+    }
+
+    // Only the field this pick describes is replaced. The other field's staged
+    // repair state, health evidence and candidates stay exactly as they were;
+    // otherwise picking the input would silently cure a broken button.
+    const fieldPatch: AiSelectorConfig =
+      payload.field === 'input'
+        ? {
+            input: verified.selector,
+            inputCandidates: verified.candidates,
+            inputFingerprint: payload.fingerprint
+          }
+        : {
+            button: verified.selector,
+            buttonCandidates: verified.candidates,
+            buttonFingerprint: payload.fingerprint
+          }
+
+    const patch: AiSelectorConfig = {
+      ...fieldPatch,
+      version: 2,
+      sourceUrl: storedSourceUrl(view.url),
+      sourceHostname: storedHost,
+      canonicalHostname: canonicalizeHostname(storedHost) || storedHost,
+      ...locatorHealthPatch(existing, payload.field)
+    }
+
+    const saved = await deps.savePatch(storedHost, patch, payload.field)
+    if (!saved) return { status: 'save_failed' }
+
+    deps.broadcastConfigChanged(storedHost)
+    return { status: 'saved', hostname: storedHost, field: payload.field }
+  }
+}
+
+/** A failure summary with no page content, prompt text or raw descriptor. */
+function summarizePickFailure(
+  hostname: string,
+  field: SelectorField,
+  bundle: SelectorLocatorBundle,
+  reason: string,
+  raw: unknown,
+  probeState?: string
+): SelectorPickFailure {
+  const result = isRecord(raw) ? (raw as VerificationResult) : {}
+  const has = (value: unknown): value is string => typeof value === 'string' && value.length > 0
+  const attempts = verificationAttempts(result)
+  // Only structural attributes: never text, aria-label, placeholder or class
+  // tokens, which can carry page or prompt content.
+  const descriptor = attempts[0]?.descriptor
+  const fingerprintTag = has(bundle.fingerprint.tag) ? bundle.fingerprint.tag : ''
+  const descriptorTag = isRecord(descriptor) && has(descriptor.tag) ? descriptor.tag : ''
+  return {
+    hostname,
+    field,
+    reason,
+    tag: bundle.fingerprint.tag,
+    identity: {
+      role: has(bundle.fingerprint.role),
+      type: has(bundle.fingerprint.type),
+      dataTestId: has(bundle.fingerprint.dataTestId),
+      id: has(bundle.fingerprint.safeId),
+      name: has(bundle.fingerprint.name),
+      ariaLabel: has(bundle.fingerprint.ariaLabel),
+      placeholder: has(bundle.fingerprint.placeholder),
+      text: has(bundle.fingerprint.text),
+      contentEditable: bundle.fingerprint.contentEditable === true
+    },
+    verifier: {
+      matched: typeof result.matchedSelector === 'string' && result.matchedSelector.length > 0,
+      matchedInCandidates:
+        typeof result.matchedSelector === 'string' &&
+        bundle.candidates.includes(result.matchedSelector.trim()),
+      strategy: typeof result.strategy === 'string' ? result.strategy : null,
+      attempts: attempts.length,
+      ambiguous: result.diagnostics?.[field]?.ambiguous === true,
+      probe: probeState ?? null,
+      cleanup: readProbeCleanup(raw),
+      ...(descriptor
+        ? {
+            descriptor: {
+              tag: has(descriptorTag) ? descriptorTag : null,
+              type: isRecord(descriptor) && has(descriptor.type) ? String(descriptor.type) : null,
+              role: isRecord(descriptor) && has(descriptor.role) ? String(descriptor.role) : null,
+              contentEditable: isRecord(descriptor) && descriptor.contentEditable === true,
+              dataTestId: isRecord(descriptor) && has(descriptor.dataTestId),
+              id: isRecord(descriptor) && has(descriptor.id),
+              name: isRecord(descriptor) && has(descriptor.name),
+              tagAgrees: Boolean(
+                fingerprintTag && descriptorTag && fingerprintTag === descriptorTag
+              )
+            }
+          }
+        : {})
+    }
+  }
+}

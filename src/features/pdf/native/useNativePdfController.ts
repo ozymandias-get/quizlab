@@ -312,6 +312,11 @@ export function useNativePdfController({
     if (!root) return
     let lastTurn = 0
     const onWheel = (event: WheelEvent) => {
+      // A pure horizontal gesture — a tilt wheel or a sideways trackpad swipe —
+      // carries no page direction. Reading `deltaY === 0` as "up" turned the
+      // page back at the top edge, so the direction is decided only when there
+      // is a vertical delta. The page-mode hook excludes it the same way.
+      if (event.deltaY === 0) return
       const scroller = root.querySelector<HTMLElement>('[data-native-pdf-scroll]') ?? root
       const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2
       const atTop = scroller.scrollTop <= 0
@@ -468,6 +473,13 @@ export function useNativePdfController({
       const page = document
         ? await document.getPage(pageNumber)
         : await instance.manager.getPage(pageNumber)
+      // The rail aborts every thumbnail it owns when it unmounts or the
+      // document is replaced. A page that arrives after that must not size the
+      // canvas or start a render: the canvas is detached, and cancelling a task
+      // whose promise nobody awaits leaves PDF.js' RenderingCancelledException
+      // unhandled. Nothing between this check and `render()` awaits, so no
+      // abort can slip into the gap.
+      if (signal?.aborted) return
       const baseViewport = page.getViewport({ scale: 1 })
       const scale = Math.min(1, Math.max(0.02, maxWidth / Math.max(1, baseViewport.width)))
       const viewport = page.getViewport({ scale })
@@ -484,10 +496,6 @@ export function useNativePdfController({
         ...(canvasContext ? { canvasContext } : {}),
         viewport
       })
-      if (signal?.aborted) {
-        task.cancel()
-        return
-      }
       const cancel = () => task.cancel()
       signal?.addEventListener('abort', cancel, { once: true })
       try {

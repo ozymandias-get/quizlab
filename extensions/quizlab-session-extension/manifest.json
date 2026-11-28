@@ -1,13 +1,24 @@
 {
   "manifest_version": 3,
   "name": "Quizlab Site Session Bridge",
-  "version": "1.4.0",
-  "description": "Shares the session cookies of the AI sites you use with Quizlab Reader for workspace access.",
-  "permissions": ["cookies", "alarms", "storage", "webNavigation"],
+  "version": "1.5.1",
+  "description": "Shares the session cookies of the AI sites you use with Quizlab Reader for workspace access, and picks the elements its automations target.",
+  "permissions": [
+    "cookies",
+    "alarms",
+    "storage",
+    "webNavigation",
+    "scripting",
+    "activeTab",
+    "sidePanel"
+  ],
   "host_permissions": [
     "https://google.com/*",
     "https://*.google.com/*",
+    "http://google.com/*",
+    "http://*.google.com/*",
     "https://*.youtube.com/*",
+    "http://*.youtube.com/*",
     "https://*.chatgpt.com/*",
     "https://*.openai.com/*",
     "https://*.claude.ai/*",
@@ -34,8 +45,10 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_popup": "popup.html",
     "default_title": "Quizlab Site Sessions"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
   },
   "icons": {
     "16": "icons/icon16.png",

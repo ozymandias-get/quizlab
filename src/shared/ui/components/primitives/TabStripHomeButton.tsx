@@ -20,7 +20,7 @@ export function TabStripHomeButton({
   tooltipAvoidCollisions = false
 }: TabStripHomeButtonProps) {
   return (
-    <div className="shrink-0">
+    <div className="flex shrink-0">
       <ToolbarButton
         icon={Home}
         isActive={isActive}

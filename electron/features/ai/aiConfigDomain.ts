@@ -212,21 +212,25 @@ export async function readMigratedConfigMap(
     return cached
   }
   const migrated = migrateConfigMap(raw)
-  if (migrated.changed) {
-    const written = await manager.write(migrated.data)
-    // A failed write leaves the manager's cache on `raw`. Recording the
-    // migration now would make the next read short-circuit and skip the
-    // retry, so the mapping is only remembered once the write landed.
-    if (!written) {
-      return migrated.data
-    }
+  if (!migrated.changed) {
+    migratedConfigMaps.set(raw, migrated.data)
+    migratedConfigMaps.set(migrated.data, migrated.data)
+    return migrated.data
   }
-  // Both directions are recorded: `raw` is what a read returns until the
-  // write replaces the manager's cache, and `migrated.data` is what it
-  // returns afterwards.
-  migratedConfigMaps.set(raw, migrated.data)
-  migratedConfigMaps.set(migrated.data, migrated.data)
-  return migrated.data
+  // The write goes through `update`, not `write`: a pick or a settings save can
+  // land between the read above and this write, and `write(migrated.data)`
+  // would replace that newer config with the pre-write snapshot. The updater
+  // re-migrates whatever the queue hands it.
+  const written = await manager.update((current) =>
+    current === raw ? migrated.data : migrateConfigMap(current).data
+  )
+  if (!written) {
+    return migrated.data
+  }
+  const persisted = await manager.read()
+  migratedConfigMaps.set(raw, persisted)
+  migratedConfigMaps.set(persisted, persisted)
+  return persisted
 }
 
 export function resolveConfigForHostname(
@@ -254,4 +258,63 @@ export function resolveConfigForHostname(
   }
 
   return null
+}
+
+/**
+ * The health/repair part of a one-field pick.
+ *
+ * `health` is site-wide while `repair` is per locator. A pick clears only its
+ * own staged repair. When `needs_repick` was caused by this locator's staged
+ * candidate it becomes `ready` again; a problem staged for the other locator
+ * keeps the site in `needs_repick`, because this pick says nothing about it.
+ */
+export function locatorHealthPatch(
+  existing: AiSelectorConfig | undefined,
+  field: 'input' | 'button' | 'pair'
+): Pick<AiSelectorConfig, 'health' | 'repair'> {
+  if (field === 'pair') {
+    return { health: 'ready', repair: null }
+  }
+
+  const previousRepair = existing?.repair ?? null
+  let nextRepair = previousRepair
+  if (previousRepair) {
+    const remaining: NonNullable<AiSelectorConfig['repair']> = { ...previousRepair }
+    delete remaining[field]
+    nextRepair = remaining.input || remaining.button ? remaining : null
+  }
+
+  const other: 'input' | 'button' = field === 'input' ? 'button' : 'input'
+  let health: NonNullable<AiSelectorConfig['health']> = 'ready'
+  if (existing?.health === 'needs_repick') {
+    const attributedToThisPick = Boolean(previousRepair?.[field])
+    const otherStillBroken = Boolean(previousRepair?.[other])
+    const wasMissingThisField = !existing?.[field]
+    health =
+      otherStillBroken || (!attributedToThisPick && !wasMissingThisField) ? 'needs_repick' : 'ready'
+  }
+
+  return { health, repair: nextRepair }
+}
+
+/**
+ * Returns the new `waitFor` selector when an `input` pick replaces an
+ * auto-derived `waitFor` (empty, equal to the previous `input`, or in
+ * `inputCandidates`). Independent custom `waitFor` values are preserved.
+ */
+export function syncWaitForOnInputPick(
+  existing: AiSelectorConfig | undefined,
+  nextInput: string | null | undefined
+): string | undefined {
+  if (!nextInput) return undefined
+  const previousWaitFor = typeof existing?.waitFor === 'string' ? existing.waitFor.trim() : ''
+  if (!previousWaitFor) return nextInput
+  const previousInput = typeof existing?.input === 'string' ? existing.input.trim() : ''
+  const previousCandidates = Array.isArray(existing?.inputCandidates)
+    ? existing.inputCandidates
+    : []
+  if (previousWaitFor === previousInput || previousCandidates.includes(previousWaitFor)) {
+    return nextInput
+  }
+  return undefined
 }

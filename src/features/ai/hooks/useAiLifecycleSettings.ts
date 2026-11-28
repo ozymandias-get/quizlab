@@ -12,8 +12,8 @@ import { useCallback, useMemo, useRef } from 'react'
  * without rebuilding each one on every switch. Ten minutes lets a provider
  * finish a response (and lets the user read it) before its view is retired.
  */
-export const DEFAULT_MAX_ALIVE_TABS = 3
-export const DEFAULT_SLEEP_TIMEOUT_MS = 10 * 60 * 1000
+const DEFAULT_MAX_ALIVE_TABS = 3
+const DEFAULT_SLEEP_TIMEOUT_MS = 10 * 60 * 1000
 
 export const SLEEP_TIMEOUT_OPTIONS = [
   { labelKey: 'sleep_30s', value: 30 * 1000 },

@@ -17,7 +17,7 @@
  * dayalı bir desen (ör. adında "sidebar" geçen her çerez) kullanılmaz, çünkü
  * yanlış eşleşme oturumu taşımamak demektir.
  */
-export const SITE_UI_STATE_COOKIES = {
+const SITE_UI_STATE_COOKIES = {
   chatgpt: ['codex_sidebar_state', 'codex_sidebar_width']
 } as const satisfies Record<string, readonly string[]>
 

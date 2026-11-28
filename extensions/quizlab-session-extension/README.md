@@ -40,15 +40,44 @@ The extension ships inside Quizlab Reader; there is no separate download.
 2. Open `chrome://extensions`, enable Developer mode and choose **Load
    unpacked**. Paste the copied path into the folder picker.
 3. In Quizlab press **Eşleştir** and copy the pairing code.
-4. Open the extension popup, paste the code and press **Eşleştir**.
+4. Open the extension side panel, paste the code and press **Eşleştir**.
 5. Sign in to the desired service in Chrome.
 6. In Quizlab, enable that service's switch. This is separate from enabling
    its launcher in **Models**.
-7. In the extension popup, press **İzin ver** for a new service and grant the
+7. In the extension side panel, press **İzin ver** for a new service and grant the
    requested site domains. Then import its session.
 
 An app update refreshes the copied folder under the same path. Reload the
 extension from `chrome://extensions` after an update.
+
+## Magic Selector
+
+The side panel can also pick the elements Quizlab's automation targets. The feature
+is part of this extension; there is no second extension and no extra build.
+
+1. Open the AI site in Chrome and press the extension icon.
+2. Under **Sihirli Seçici**, choose the target field (**Mesaj giriş alanı** or
+   **Mesaj gönder butonu**) and press **Sihirli Seçici'yi Başlat**.
+3. Move the pointer over the page and click the element. The click never reaches
+   the page: no message is sent, no file dialog opens and no link is followed.
+   `Esc` cancels.
+4. Confirm the pick in the page panel. The selector is sent to Quizlab, which
+   verifies it in its own view of the same site and stores it. The old selector
+   stays untouched until that verification succeeds.
+
+The page-side picker is injected on demand (`content/picker.js` plus the
+generated `content/selector-engine.js`) and removes every listener and overlay
+when it finishes. It never holds the pairing code and never talks to the bridge
+itself: signing happens in the service worker. `content/selector-engine.js` is
+generated from the Electron picker sources with
+`npm run generate:extension-engine`; `npm run ci:check-extension-engine` fails
+when the committed file is stale.
+
+If Quizlab does not have the site open, the transfer is refused
+(`site_not_open`) instead of writing an unverified selector. Open the site in
+Quizlab and send the same pick again. A pick works while **Siteleri Chrome ile
+otomatik eşitle** is off: the selector transfer has its own endpoint and never
+touches the cookie queue.
 
 ## Develop against the extension
 
@@ -74,7 +103,7 @@ talking to its own app.
 
 Each Chrome profile has its own `chrome.storage.local`, so the same extension
 folder can be loaded in every profile and each copy pairs independently with the
-same Quizlab install. Give each copy a name in the extension popup (**Bu Chrome
+same Quizlab install. Give each copy a name in the extension side panel (**Bu Chrome
 profili**); the name is shown on the toolbar button and in Quizlab's Chrome
 profile picker. Quizlab imports sessions from the selected profile only and
 refuses signed packets from the other profiles, so two signed-in Chrome profiles
@@ -104,3 +133,11 @@ Domain configuration is in `shared/constants/siteSessionCookieDomains.ts`.
 Provider-specific auth domains should be added only when verified; unrelated
 account domains are not collected speculatively. Real authenticated Chrome/Electron
 login checks are separate from the mocked bridge, permission and routing tests.
+
+Chrome reads every cookie under the URL its `Secure` flag implies: a plain
+cookie is checked against `http://<domain>/`, a `Secure` one against
+`https://<domain>/`. A provider whose session cookies are plain — Google's
+`SID`, `HSID`, `APISID` and `SIDCC` are — therefore needs the `http://`
+host pattern next to the `https://` one in `manifest.json`. With only the
+https pattern Chrome silently omits those cookies and the packet looks
+complete while the imported Google session stays signed out.

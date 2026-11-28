@@ -34,37 +34,44 @@ vi.mock('../../../app/windowManager', () => ({
   }))
 }))
 
-vi.mock('../../../core/ConfigManager', () => ({
-  ConfigManager: class<T extends Record<string, unknown>> {
-    constructor(_filePath: string) {}
+vi.mock('../../../core/ConfigManager', () => {
+  let queue: Promise<unknown> = Promise.resolve()
+  return {
+    ConfigManager: class<T extends Record<string, unknown>> {
+      constructor(_filePath: string) {}
 
-    async read(): Promise<T> {
-      return managerState.data as T
-    }
+      async read(): Promise<T> {
+        return managerState.data as T
+      }
 
-    async write(data: T): Promise<boolean> {
-      managerState.data = data
-      managerState.writes.push(JSON.parse(JSON.stringify(data)) as Record<string, unknown>)
-      return true
-    }
+      async write(data: T): Promise<boolean> {
+        managerState.data = data
+        managerState.writes.push(JSON.parse(JSON.stringify(data)) as Record<string, unknown>)
+        return true
+      }
 
-    async update(updater: (current: T) => T | Promise<T>): Promise<boolean> {
-      const current = { ...managerState.data } as T
-      const updated = await updater(current)
-      managerState.data = updated as Record<string, unknown>
-      managerState.writes.push(JSON.parse(JSON.stringify(updated)) as Record<string, unknown>)
-      return true
-    }
+      async update(updater: (current: T) => T | Promise<T>): Promise<boolean> {
+        const run = queue.then(async () => {
+          const current = { ...managerState.data } as T
+          const updated = await updater(current)
+          managerState.data = updated as Record<string, unknown>
+          managerState.writes.push(JSON.parse(JSON.stringify(updated)) as Record<string, unknown>)
+          return true
+        })
+        queue = run.catch(() => undefined)
+        return run
+      }
 
-    async deleteItem(key: string): Promise<boolean> {
-      const next = { ...managerState.data }
-      delete next[key]
-      managerState.data = next
-      managerState.writes.push(JSON.parse(JSON.stringify(next)) as Record<string, unknown>)
-      return true
+      async deleteItem(key: string): Promise<boolean> {
+        const next = { ...managerState.data }
+        delete next[key]
+        managerState.data = next
+        managerState.writes.push(JSON.parse(JSON.stringify(next)) as Record<string, unknown>)
+        return true
+      }
     }
   }
-}))
+})
 
 function getHandler(channel: string) {
   return ipcHandle.mock.calls.find(([registeredChannel]) => registeredChannel === channel)?.[1]
@@ -256,5 +263,550 @@ describe('aiConfigHandlers', () => {
       ok: false,
       error: { code: 'unauthorized', message: 'Not authorized' }
     })
+  })
+
+  it('computes per-field repair clearing atomically across concurrent input and button picks', async () => {
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        input: '#old-input',
+        button: '#old-button',
+        health: 'needs_repick',
+        repair: {
+          input: {
+            selector: '#repair-input',
+            strategy: 'candidate',
+            confidenceScore: 40,
+            confidenceLevel: 'low',
+            firstSeenAt: 1,
+            lastSeenAt: 2,
+            successCount: 1,
+            consecutiveSuccessCount: 1
+          },
+          button: {
+            selector: '#repair-button',
+            strategy: 'candidate',
+            confidenceScore: 40,
+            confidenceLevel: 'low',
+            firstSeenAt: 1,
+            lastSeenAt: 2,
+            successCount: 1,
+            consecutiveSuccessCount: 1
+          }
+        },
+        timestamp: 100
+      }
+    }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+
+    // Simulate stale pre-read patches (both computed from the same snapshot where
+    // both repair.input and repair.button were still present).
+    await Promise.all([
+      saveAiConfigPatch(
+        'chatgpt.com',
+        {
+          version: 2,
+          input: '#new-input',
+          inputCandidates: ['#new-input'],
+          health: 'needs_repick',
+          repair: {
+            button: {
+              selector: '#repair-button',
+              strategy: 'candidate',
+              confidenceScore: 40,
+              confidenceLevel: 'low',
+              firstSeenAt: 1,
+              lastSeenAt: 2,
+              successCount: 1,
+              consecutiveSuccessCount: 1
+            }
+          }
+        },
+        { pickedField: 'input' }
+      ),
+      saveAiConfigPatch(
+        'chatgpt.com',
+        {
+          version: 2,
+          button: '#new-button',
+          buttonCandidates: ['#new-button'],
+          health: 'needs_repick',
+          repair: {
+            input: {
+              selector: '#repair-input',
+              strategy: 'candidate',
+              confidenceScore: 40,
+              confidenceLevel: 'low',
+              firstSeenAt: 1,
+              lastSeenAt: 2,
+              successCount: 1,
+              consecutiveSuccessCount: 1
+            }
+          }
+        },
+        { pickedField: 'button' }
+      )
+    ])
+
+    const finalConfig = managerState.data['chatgpt.com'] as Record<string, unknown>
+    expect(finalConfig).toMatchObject({
+      input: '#new-input',
+      button: '#new-button',
+      health: 'ready',
+      repair: null
+    })
+  })
+
+  it('prevents a stale auto-repair from overwriting a newer user pick', async () => {
+    const now = Date.now()
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        input: '#picked-input',
+        button: '#picked-button',
+        health: 'ready',
+        repair: null,
+        timestamp: now + 5000
+      }
+    }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch('chatgpt.com', {
+      version: 2,
+      input: '#stale-repaired-input',
+      health: 'repaired',
+      lastRepair: {
+        repairedAt: now,
+        inputSelector: '#stale-repaired-input',
+        inputStrategy: 'candidate'
+      }
+    })
+
+    expect(saved).toBe(false)
+    expect((managerState.data['chatgpt.com'] as Record<string, unknown>).input).toBe(
+      '#picked-input'
+    )
+  })
+
+  it('syncs auto-derived waitFor on new input pick while preserving custom waitFor and ignoring button picks', async () => {
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+
+    await saveAiConfigPatch(
+      'chatgpt.com',
+      { version: 2, input: '#old-input', inputCandidates: ['#old-input'] },
+      { pickedField: 'input' }
+    )
+    expect((managerState.data['chatgpt.com'] as Record<string, unknown>).waitFor).toBe('#old-input')
+
+    await saveAiConfigPatch(
+      'chatgpt.com',
+      { version: 2, button: '#send', buttonCandidates: ['#send'] },
+      { pickedField: 'button' }
+    )
+    expect((managerState.data['chatgpt.com'] as Record<string, unknown>).waitFor).toBe('#old-input')
+
+    await saveAiConfigPatch(
+      'chatgpt.com',
+      { version: 2, input: '#new-input', inputCandidates: ['#new-input'] },
+      { pickedField: 'input' }
+    )
+    expect((managerState.data['chatgpt.com'] as Record<string, unknown>).waitFor).toBe('#new-input')
+
+    await saveAiConfigPatch('chatgpt.com', { version: 2, waitFor: '#custom-ready-marker' })
+    await saveAiConfigPatch(
+      'chatgpt.com',
+      { version: 2, input: '#newer-input', inputCandidates: ['#newer-input'] },
+      { pickedField: 'input' }
+    )
+    expect((managerState.data['chatgpt.com'] as Record<string, unknown>).waitFor).toBe(
+      '#custom-ready-marker'
+    )
+  })
+
+  it('rejects a stale repair with a newer timestamp when baseSelector moved, while keeping valid other-field repair', async () => {
+    const now = Date.now()
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        input: '#manual-new-input',
+        button: '#old-button',
+        health: 'ready',
+        repair: null,
+        timestamp: now
+      }
+    }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch('chatgpt.com', {
+      version: 2,
+      input: '#stale-repaired-input',
+      inputCandidates: ['#stale-repaired-input'],
+      health: 'repaired',
+      repair: {
+        input: {
+          selector: '#stale-repaired-input',
+          strategy: 'candidate',
+          confidenceScore: 80,
+          confidenceLevel: 'high',
+          firstSeenAt: now - 5000,
+          lastSeenAt: now + 1000,
+          successCount: 3,
+          consecutiveSuccessCount: 3,
+          baseSelector: '#old-input'
+        },
+        button: {
+          selector: '#valid-button-candidate',
+          strategy: 'candidate',
+          confidenceScore: 75,
+          confidenceLevel: 'high',
+          firstSeenAt: now - 1000,
+          lastSeenAt: now + 1000,
+          successCount: 1,
+          consecutiveSuccessCount: 1,
+          baseSelector: '#old-button'
+        }
+      },
+      lastRepair: {
+        repairedAt: now + 1000,
+        inputSelector: '#stale-repaired-input',
+        baseInputSelector: '#old-input',
+        inputStrategy: 'candidate'
+      }
+    })
+
+    expect(saved).toBe(true)
+    const updated = managerState.data['chatgpt.com'] as Record<string, unknown>
+    expect(updated.input).toBe('#manual-new-input')
+    expect(updated.health).toBe('ready')
+    expect(updated.repair).toMatchObject({
+      button: { selector: '#valid-button-candidate', baseSelector: '#old-button' }
+    })
+  })
+
+  it('transitions health to ready after initial two-step setup in either order, unless other field is broken', async () => {
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+
+    await saveAiConfigPatch(
+      'example.org',
+      { version: 2, input: '#in', inputCandidates: ['#in'] },
+      { pickedField: 'input' }
+    )
+    expect((managerState.data['example.org'] as Record<string, unknown>).health).toBe(
+      'needs_repick'
+    )
+    await saveAiConfigPatch(
+      'example.org',
+      { version: 2, button: '#btn', buttonCandidates: ['#btn'] },
+      { pickedField: 'button' }
+    )
+    expect((managerState.data['example.org'] as Record<string, unknown>).health).toBe('ready')
+
+    await saveAiConfigPatch(
+      'other.org',
+      { version: 2, button: '#btn', buttonCandidates: ['#btn'] },
+      { pickedField: 'button' }
+    )
+    expect((managerState.data['other.org'] as Record<string, unknown>).health).toBe('needs_repick')
+    await saveAiConfigPatch(
+      'other.org',
+      { version: 2, input: '#in', inputCandidates: ['#in'] },
+      { pickedField: 'input' }
+    )
+    expect((managerState.data['other.org'] as Record<string, unknown>).health).toBe('ready')
+  })
+
+  it('inherits canonical config fields when picking one locator on a subdomain without mutating canonical', async () => {
+    managerState.data = {
+      'example.com': {
+        version: 2,
+        input: '#canon-input',
+        inputCandidates: ['#canon-input'],
+        button: '#canon-button',
+        buttonCandidates: ['#canon-button'],
+        waitFor: '#custom-ready',
+        submitMode: 'enter_key',
+        health: 'ready',
+        timestamp: 100
+      }
+    }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    await saveAiConfigPatch(
+      'chat.example.com',
+      { version: 2, input: '#sub-input', inputCandidates: ['#sub-input'] },
+      { pickedField: 'input' }
+    )
+
+    const exact = managerState.data['chat.example.com'] as Record<string, unknown>
+    expect(exact).toMatchObject({
+      input: '#sub-input',
+      button: '#canon-button',
+      waitFor: '#custom-ready',
+      submitMode: 'enter_key',
+      health: 'ready'
+    })
+    expect((managerState.data['example.com'] as Record<string, unknown>).input).toBe('#canon-input')
+  })
+
+  it('preserves newer repair on untouched field when another repair snapshot arrives with null, and rejects stale repair on deleted primary', async () => {
+    const now = Date.now()
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        input: '#old-input',
+        button: '#old-button',
+        health: 'ready',
+        repair: {
+          button: {
+            selector: '#newer-btn-candidate',
+            strategy: 'candidate',
+            confidenceScore: 80,
+            confidenceLevel: 'high',
+            firstSeenAt: now + 100,
+            lastSeenAt: now + 200,
+            successCount: 2,
+            consecutiveSuccessCount: 2,
+            baseSelector: '#old-button'
+          }
+        },
+        timestamp: now + 200
+      }
+    }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    await saveAiConfigPatch('chatgpt.com', {
+      version: 2,
+      repair: {
+        input: {
+          selector: '#new-input-candidate',
+          strategy: 'candidate',
+          confidenceScore: 75,
+          confidenceLevel: 'high',
+          firstSeenAt: now + 300,
+          lastSeenAt: now + 300,
+          successCount: 1,
+          consecutiveSuccessCount: 1,
+          baseSelector: '#old-input'
+        },
+        button: null
+      }
+    })
+
+    const merged = managerState.data['chatgpt.com'] as Record<string, unknown>
+    expect(merged.repair).toMatchObject({
+      input: { selector: '#new-input-candidate' },
+      button: { selector: '#newer-btn-candidate' }
+    })
+
+    // User deleted input (primary is null) -> stale repair with baseSelector '#old-input' must be rejected
+    managerState.data['deleted.example'] = {
+      version: 2,
+      input: null,
+      button: '#btn',
+      health: 'needs_repick',
+      repair: null,
+      timestamp: now + 500
+    }
+    const deletedRes = await saveAiConfigPatch('deleted.example', {
+      version: 2,
+      input: '#stale-promoted',
+      inputCandidates: ['#stale-promoted'],
+      health: 'repaired',
+      lastRepair: {
+        repairedAt: now + 600,
+        inputSelector: '#stale-promoted',
+        baseInputSelector: '#old-input',
+        inputStrategy: 'candidate'
+      }
+    })
+    expect(deletedRes).toBe(false)
+    expect((managerState.data['deleted.example'] as Record<string, unknown>).input).toBeNull()
+  })
+
+  it('applies intentional repair clear via repairIntent while preserving concurrent other-field candidates on repair:null', async () => {
+    const now = Date.now()
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        input: '#old-in',
+        button: '#old-btn',
+        health: 'ready',
+        repair: {
+          input: {
+            selector: '#untrusted-in',
+            strategy: 'candidate',
+            confidenceScore: 30,
+            confidenceLevel: 'low',
+            firstSeenAt: now - 500,
+            lastSeenAt: now,
+            successCount: 1,
+            consecutiveSuccessCount: 1,
+            baseSelector: '#old-in'
+          },
+          button: {
+            selector: '#staged-btn',
+            strategy: 'candidate',
+            confidenceScore: 70,
+            confidenceLevel: 'high',
+            firstSeenAt: now - 500,
+            lastSeenAt: now,
+            successCount: 2,
+            consecutiveSuccessCount: 2,
+            baseSelector: '#old-btn'
+          }
+        },
+        timestamp: now
+      }
+    }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+
+    // 1. Intentional clear of input keeps button intact
+    await saveAiConfigPatch('chatgpt.com', {
+      version: 2,
+      repair: {
+        input: null,
+        button: (managerState.data['chatgpt.com'] as { repair: { button: never } }).repair.button
+      },
+      repairIntent: { input: 'clear', baseTimestamp: now }
+    })
+    expect(
+      (managerState.data['chatgpt.com'] as { repair: Record<string, unknown> }).repair
+    ).toMatchObject({
+      button: { selector: '#staged-btn' }
+    })
+    expect(
+      (managerState.data['chatgpt.com'] as { repair: Record<string, unknown> }).repair.input
+    ).toBeNull()
+
+    // 2. Concurrent repair:null from an older snapshot on input must not wipe newer button candidate
+    managerState.data['race.example'] = {
+      version: 2,
+      input: '#in',
+      button: '#btn',
+      health: 'ready',
+      repair: {
+        button: {
+          selector: '#concurrent-btn',
+          strategy: 'candidate',
+          confidenceScore: 75,
+          confidenceLevel: 'high',
+          firstSeenAt: now + 100,
+          lastSeenAt: now + 200,
+          successCount: 1,
+          consecutiveSuccessCount: 1,
+          baseSelector: '#btn'
+        }
+      },
+      timestamp: now + 200
+    }
+    await saveAiConfigPatch('race.example', {
+      version: 2,
+      repair: null,
+      repairIntent: { input: 'clear', baseTimestamp: now }
+    })
+    expect(
+      (managerState.data['race.example'] as { repair: Record<string, unknown> }).repair
+    ).toMatchObject({
+      button: { selector: '#concurrent-btn' }
+    })
+  })
+
+  it('ignores unmentioned candidate in snapshot when repairIntent only names the other field, and never persists repairIntent', async () => {
+    const now = Date.now()
+    managerState.data = {
+      'intent.example': {
+        version: 2,
+        input: '#in',
+        button: '#btn',
+        health: 'ready',
+        repair: null,
+        timestamp: now
+      }
+    }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    await saveAiConfigPatch('intent.example', {
+      version: 2,
+      repair: {
+        input: {
+          selector: '#new-in',
+          strategy: 'candidate',
+          confidenceScore: 70,
+          confidenceLevel: 'high',
+          firstSeenAt: now + 10,
+          lastSeenAt: now + 10,
+          successCount: 1,
+          consecutiveSuccessCount: 1,
+          baseSelector: '#in'
+        },
+        button: {
+          selector: '#stale-deleted-btn',
+          strategy: 'candidate',
+          confidenceScore: 70,
+          confidenceLevel: 'high',
+          firstSeenAt: now + 10,
+          lastSeenAt: now + 10,
+          successCount: 1,
+          consecutiveSuccessCount: 1,
+          baseSelector: '#btn'
+        }
+      },
+      repairIntent: { input: 'update', baseTimestamp: now }
+    })
+
+    const saved = managerState.data['intent.example'] as Record<string, unknown>
+    expect(saved.repairIntent).toBeUndefined()
+    expect((saved.repair as Record<string, unknown>).input).toMatchObject({ selector: '#new-in' })
+    expect((saved.repair as Record<string, unknown>).button).toBeNull()
+  })
+
+  it('allows clearing an unchanged input candidate even after button updated the site timestamp', async () => {
+    const now = Date.now()
+    managerState.data = {
+      'clear.example': {
+        version: 2,
+        input: '#in',
+        button: '#btn',
+        health: 'ready',
+        repair: {
+          input: {
+            selector: '#old-in-cand',
+            strategy: 'candidate',
+            confidenceScore: 30,
+            confidenceLevel: 'low',
+            firstSeenAt: now - 100,
+            lastSeenAt: now,
+            successCount: 1,
+            consecutiveSuccessCount: 1,
+            baseSelector: '#in'
+          },
+          button: {
+            selector: '#updated-btn-cand',
+            strategy: 'candidate',
+            confidenceScore: 80,
+            confidenceLevel: 'high',
+            firstSeenAt: now - 100,
+            lastSeenAt: now + 200,
+            successCount: 2,
+            consecutiveSuccessCount: 2,
+            baseSelector: '#btn'
+          }
+        },
+        timestamp: now + 200
+      }
+    }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    await saveAiConfigPatch('clear.example', {
+      version: 2,
+      repair: null,
+      repairIntent: { input: 'clear', baseTimestamp: now }
+    })
+
+    const saved = managerState.data['clear.example'] as { repair: Record<string, unknown> }
+    expect(saved.repair.input).toBeNull()
+    expect(saved.repair.button).toMatchObject({ selector: '#updated-btn-cand' })
   })
 })

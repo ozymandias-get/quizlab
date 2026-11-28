@@ -9,6 +9,12 @@ import {
   QUIZLAB_DEV_EXTENSION_ID,
   QUIZLAB_DEV_EXTENSION_ORIGIN
 } from '../../../../shared/constants/extensionRelease.js'
+import {
+  SELECTOR_REQUEST_ID_HEADER,
+  SELECTOR_SITES_PATH as SHARED_SELECTOR_SITES_PATH,
+  SELECTOR_TRANSFER_PATH as SHARED_SELECTOR_TRANSFER_PATH,
+  SELECTOR_TRANSFER_VERSION
+} from '../../../../shared/constants/selectorTransfer.js'
 import { SITE_SESSION_PROTOCOL_VERSION } from '../../../../shared/constants/siteSessionProtocol.js'
 import { getSiteSessionCookieDomains } from '../../../../shared/constants/siteSessionCookieDomains.js'
 
@@ -16,8 +22,32 @@ const BACKGROUND_PATH = path.join(
   process.cwd(),
   'extensions/quizlab-session-extension/background.js'
 )
+const MANIFEST_PATH = path.join(process.cwd(), 'extensions/quizlab-session-extension/manifest.json')
+const PICKER_PATH = path.join(
+  process.cwd(),
+  'extensions/quizlab-session-extension/content/picker.js'
+)
 
 const source = readFileSync(BACKGROUND_PATH, 'utf-8')
+const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf-8')) as {
+  host_permissions?: string[]
+  optional_host_permissions?: string[]
+}
+
+/**
+ * The host patterns the extension ships with.
+ *
+ * The harness answers `chrome.permissions.contains` and the cookie read from
+ * these patterns the way Chrome does: a cookie is read under the URL its
+ * `Secure` flag implies, and a pattern of another scheme does not grant it.
+ * The optional wildcards only count when the harness grants them, which is why
+ * they are kept apart from the required list the fake manifest reports.
+ */
+const MANIFEST_HOST_PERMISSIONS = manifest.host_permissions ?? []
+const MANIFEST_ALL_PATTERNS = [
+  ...MANIFEST_HOST_PERMISSIONS,
+  ...(manifest.optional_host_permissions ?? [])
+]
 
 const BRIDGE_SECRET = 'ab'.repeat(32)
 const EXTENSION_ID = 'quizlab-test-extension'
@@ -30,6 +60,8 @@ const SCAN_ALARM = 'quizlabScan'
 const HEARTBEAT_ALARM = 'quizlabHeartbeat'
 const SITE_LIST_PATH = '/api/sites'
 const COOKIE_PATH = '/api/cookies'
+const SELECTOR_SITES_PATH = '/api/selectors/sites'
+const SELECTOR_TRANSFER_PATH = '/api/selectors'
 const HEALTH_PATH = '/api/health'
 
 interface FakeCookie {
@@ -132,6 +164,8 @@ interface HarnessOptions {
   permissionsThrow?: boolean
   /** Whether the browser already holds the pairing code. Defaults to true. */
   paired?: boolean
+  /** The address the active tab reports. */
+  tabUrl?: string
   /** The build the fake Chrome reports: the release build unless set. */
   extensionId?: string
   /**
@@ -141,21 +175,38 @@ interface HarnessOptions {
    * way a bridge installed before the two builds existed answers.
    */
   healthEnvironment?: 'dev' | 'prod' | 'legacy'
+  /** The answer the fake bridge gives to a selector transfer. */
+  selectorResponse?: { status: number; body: unknown }
+  /** The error `chrome.scripting.executeScript` throws, if any. */
+  injectionError?: string
+  /** The host patterns the fake manifest declares. Defaults to the shipped ones. */
+  manifestHostPermissions?: string[]
 }
 
 interface Harness {
-  message(message: Record<string, unknown>): Promise<{ success: boolean; result?: string }>
+  message(
+    message: Record<string, unknown>
+  ): Promise<Record<string, unknown> & { success: boolean; result?: string }>
+  messageFromTab(
+    message: Record<string, unknown>,
+    sender: { tab: { id: number }; frameId: number; documentId?: string }
+  ): Promise<Record<string, unknown>>
   readonly fetchCalls: FetchCall[]
   readonly cookieQueries: string[]
   /** Every packet the extension sent, accepted or not. */
   readonly attempts: Packet[]
   /** The packets the app accepted. */
   readonly packets: Packet[]
+  readonly selectorPosts: Array<{ body: string; headers: Record<string, string> }>
+  readonly injectionCalls: Array<{ tabId: number; files: string[] }>
+  readonly tabMessages: Array<{ tabId: number; message: Record<string, unknown> }>
   readonly permissionQueries: string[]
   readonly logs: LogEntry[]
   readonly storage: Map<string, unknown>
   bridgePort: number | null
   setSiteList(siteList: SiteList): void
+  /** The answer the fake bridge gives to the next selector transfers. */
+  setSelectorResponse(response: { status: number; body: unknown }): void
   failNextPackets(count: number): void
   failNextCookieRead(domain: string): void
   /** The hosts the navigation wake-up listens for at the moment. */
@@ -175,6 +226,55 @@ function jsonResponse(payload: unknown, status = 200) {
   }
 }
 
+/** Whether a match-pattern host covers a host, wildcard included. */
+function patternHostCovers(host: string, patternHostname: string): boolean {
+  if (patternHostname === '*') return true
+  const wildcard = patternHostname.startsWith('*.')
+  const base = patternHostname.replace(/^\*\./, '')
+  if (!base) return false
+  return wildcard ? host === base || host.endsWith(`.${base}`) : host === base
+}
+
+/**
+ * Whether one match pattern contains another, the way `permissions.contains`
+ * checks it: a wildcard grant covers the bare host and every subdomain.
+ */
+function patternContains(grantedPattern: string, requestedPattern: string): boolean {
+  try {
+    const granted = new URL(grantedPattern)
+    const requested = new URL(requestedPattern)
+    if (granted.protocol !== requested.protocol) return false
+    if (granted.hostname === '*') return true
+    const grantedWildcard = granted.hostname.startsWith('*.')
+    const grantedHost = granted.hostname.replace(/^\*\./, '')
+    const requestedHost = requested.hostname.replace(/^\*\./, '')
+    // An exact-host grant never covers a wildcard request.
+    if (!grantedWildcard) return requested.hostname === granted.hostname
+    return requestedHost === grantedHost || requestedHost.endsWith(`.${grantedHost}`)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The patterns that would let the extension read this cookie.
+ *
+ * Chrome checks a cookie against the URL it would be sent to, so a `Secure`
+ * cookie is matched under https and a plain one under http.
+ */
+function patternsForCookie(cookie: FakeCookie, hostPermissions: readonly string[]): string[] {
+  const scheme = cookie.secure === true ? 'https:' : 'http:'
+  const host = (cookie.domain || '').replace(/^\.+/, '').toLowerCase()
+  return hostPermissions.filter((pattern) => {
+    try {
+      const parsed = new URL(pattern)
+      return parsed.protocol === scheme && patternHostCovers(host, parsed.hostname)
+    } catch {
+      return false
+    }
+  })
+}
+
 /**
  * Runs the extension's service worker against a fake Chrome and a fake bridge.
  *
@@ -188,6 +288,9 @@ function createHarness(options: HarnessOptions = {}): Harness {
   const cookieQueries: string[] = []
   const attempts: Packet[] = []
   const packets: Packet[] = []
+  const selectorPosts: Array<{ body: string; headers: Record<string, string> }> = []
+  const injectionCalls: Array<{ tabId: number; files: string[] }> = []
+  const tabMessages: Array<{ tabId: number; message: Record<string, unknown> }> = []
   const permissionQueries: string[] = []
   const logs: LogEntry[] = []
   // The user pairs the extension by hand; the worker finds the code in the
@@ -227,6 +330,7 @@ function createHarness(options: HarnessOptions = {}): Harness {
   }
   const cookies = options.cookies ?? DEFAULT_COOKIES
   const granted = options.grantedOrigins ?? 'all'
+  const manifestHostPermissions = options.manifestHostPermissions ?? MANIFEST_HOST_PERMISSIONS
   const bridgePortOption = options.bridgePort ?? null
   const permissionsThrow = options.permissionsThrow === true
   const extensionId = options.extensionId ?? EXTENSION_ID
@@ -236,6 +340,10 @@ function createHarness(options: HarnessOptions = {}): Harness {
   let tooLargePackets = options.tooLargePackets ?? 0
   let failingPosts = options.failPosts ?? 0
   let failingCookieDomain: string | null = null
+  let selectorResponseAnswer = options.selectorResponse ?? {
+    status: 200,
+    body: { status: 'saved', saved: true }
+  }
   let timerId = 0
   let bridgePort: number | null = null
 
@@ -248,6 +356,7 @@ function createHarness(options: HarnessOptions = {}): Harness {
    */
   let pendingSignatures = 0
   const harnessCrypto = {
+    randomUUID: () => `req-${String(++timerId).padStart(16, '0')}`,
     subtle: {
       importKey: (
         format: 'raw',
@@ -272,7 +381,9 @@ function createHarness(options: HarnessOptions = {}): Harness {
         return globalThis.crypto.subtle.sign(algorithm, key, data).finally(() => {
           pendingSignatures -= 1
         })
-      }
+      },
+      digest: (algorithm: AlgorithmIdentifier, data: BufferSource): Promise<ArrayBuffer> =>
+        globalThis.crypto.subtle.digest(algorithm, data)
     }
   }
 
@@ -300,7 +411,26 @@ function createHarness(options: HarnessOptions = {}): Harness {
           failingCookieDomain = null
           throw new Error('cookie read failed')
         }
-        return cookies[domain] ?? []
+        const found = cookies[domain] ?? []
+        // Chrome reads a cookie under the URL its Secure flag implies, so a
+        // plain cookie is invisible to an extension that declared only https.
+        // "all" grants the required patterns and the optional wildcards; a
+        // list grants exactly the patterns it names.
+        const activeOrigins =
+          granted === 'all'
+            ? [...manifestHostPermissions, ...MANIFEST_ALL_PATTERNS]
+            : granted === 'none'
+              ? []
+              : granted
+        return found.filter((cookie) => {
+          const patterns = patternsForCookie(cookie, [
+            ...manifestHostPermissions,
+            ...MANIFEST_ALL_PATTERNS
+          ])
+          return patterns.some((pattern) =>
+            activeOrigins.some((entry) => patternContains(entry, pattern))
+          )
+        })
       },
       onChanged: {
         addListener: (
@@ -331,7 +461,7 @@ function createHarness(options: HarnessOptions = {}): Harness {
         if (permissionsThrow) throw new Error('the permissions API is not available')
         if (granted === 'all') return true
         if (granted === 'none') return false
-        return origins.every((origin) => granted.includes(origin))
+        return origins.every((origin) => granted.some((entry) => patternContains(entry, origin)))
       }
     },
     webNavigation: {
@@ -347,6 +477,25 @@ function createHarness(options: HarnessOptions = {}): Harness {
           if (index >= 0) navigationListeners.splice(index, 1)
         }
       }
+    },
+    tabs: {
+      get: async (tabId: number) => ({
+        id: tabId,
+        url: options.tabUrl ?? 'https://chatgpt.com/c/1'
+      }),
+      sendMessage: async (tabId: number, message: Record<string, unknown>) => {
+        tabMessages.push({ tabId, message })
+      }
+    },
+    scripting: {
+      executeScript: async (scriptOptions: { target: { tabId: number }; files?: string[] }) => {
+        injectionCalls.push({
+          tabId: scriptOptions.target.tabId,
+          files: scriptOptions.files ?? []
+        })
+        if (options.injectionError) throw new Error(options.injectionError)
+        return [{ frameId: 0, documentId: 'doc-1' }]
+      }
     }
   }
 
@@ -356,7 +505,11 @@ function createHarness(options: HarnessOptions = {}): Harness {
       addListener: (listener: typeof messageListener) => {
         messageListener = listener
       }
-    }
+    },
+    getManifest: () => ({
+      manifest_version: 3,
+      host_permissions: [...manifestHostPermissions]
+    })
   })
 
   const fakeFetch = async (url: string, init?: RequestInit) => {
@@ -380,6 +533,37 @@ function createHarness(options: HarnessOptions = {}): Harness {
         return jsonResponse({ error: 'Invalid signature' }, 401)
       }
       return jsonResponse(siteList)
+    }
+    if (target.endsWith(SELECTOR_SITES_PATH)) {
+      if (headers['x-hmac-signature'] !== sign(SELECTOR_SITES_PATH)) {
+        return jsonResponse({ error: 'Invalid signature' }, 401)
+      }
+      return jsonResponse({
+        version: 1,
+        sites: [
+          {
+            siteId: 'chatgpt',
+            displayName: 'ChatGPT',
+            hostname: 'chatgpt.com',
+            hosts: ['chatgpt.com', 'openai.com'],
+            fields: ['input', 'button'],
+            status: { input: 'missing', button: 'ready' }
+          }
+        ]
+      })
+    }
+    if (target.endsWith(SELECTOR_TRANSFER_PATH)) {
+      const requestId = headers['x-quizlab-request-id'] ?? ''
+      const expected = createHmac('sha256', BRIDGE_SECRET)
+        .update(
+          `${TEST_PROFILE_ID}\n${SELECTOR_TRANSFER_PATH}\n${requestId}\n${String(init?.body ?? '')}`
+        )
+        .digest('hex')
+      if (headers['x-hmac-signature'] !== expected) {
+        return jsonResponse({ error: 'Invalid signature' }, 401)
+      }
+      selectorPosts.push({ body: String(init?.body ?? ''), headers })
+      return jsonResponse(selectorResponseAnswer.body, selectorResponseAnswer.status)
     }
     if (target.endsWith(COOKIE_PATH)) {
       const packet = JSON.parse(String(init?.body ?? '{}')) as Packet
@@ -419,6 +603,7 @@ function createHarness(options: HarnessOptions = {}): Harness {
     crypto: harnessCrypto,
     TextEncoder: globalThis.TextEncoder,
     AbortSignal: globalThis.AbortSignal,
+    URL: globalThis.URL,
     console: {
       log: (...args: unknown[]) => logs.push({ level: 'log', message: args.map(String).join(' ') }),
       warn: (...args: unknown[]) =>
@@ -452,10 +637,23 @@ function createHarness(options: HarnessOptions = {}): Harness {
 
   return {
     message: (message) => new Promise((resolve) => messageListener(message, {}, resolve)),
+    messageFromTab: (message, sender) =>
+      new Promise((resolve) =>
+        (
+          messageListener as unknown as (
+            message: Record<string, unknown>,
+            sender: unknown,
+            respond: (response: Record<string, unknown>) => void
+          ) => void
+        )(message, sender, resolve)
+      ),
     fetchCalls,
     cookieQueries,
     attempts,
     packets,
+    selectorPosts,
+    injectionCalls,
+    tabMessages,
     permissionQueries,
     logs,
     storage,
@@ -464,6 +662,9 @@ function createHarness(options: HarnessOptions = {}): Harness {
     },
     setSiteList(next: SiteList) {
       siteList = next
+    },
+    setSelectorResponse(next: { status: number; body: unknown }) {
+      selectorResponseAnswer = next
     },
     failNextPackets(count: number) {
       failingPackets = count
@@ -510,6 +711,15 @@ describe('extension bridge contract', () => {
     expect(source).not.toContain('const GOOGLE_COOKIE_DOMAINS')
   })
 
+  it('declares the plain scheme for the sites whose session cookies are not Secure', () => {
+    // Chrome reads a cookie under the scheme its Secure flag implies: a plain
+    // cookie is checked against http. Google's SID/HSID/APISID are plain, so an
+    // https-only manifest silently drops them and imports an incomplete
+    // session - the failure this contract exists to prevent.
+    expect(MANIFEST_HOST_PERMISSIONS).toContain('http://*.google.com/*')
+    expect(MANIFEST_HOST_PERMISSIONS).toContain('http://*.youtube.com/*')
+  })
+
   it('sends one packet per target', () => {
     expect(source).toContain('targetId')
   })
@@ -540,6 +750,23 @@ describe('extension bridge contract', () => {
 
   it('lets the user name this Chrome profile', () => {
     expect(source).toContain('set_profile_name')
+  })
+
+  it('speaks the selector transfer contract of the app', () => {
+    expect(SELECTOR_TRANSFER_PATH).toBe(SHARED_SELECTOR_TRANSFER_PATH)
+    expect(SELECTOR_SITES_PATH).toBe(SHARED_SELECTOR_SITES_PATH)
+    expect(source).toContain(`const SELECTOR_TRANSFER_PATH = '${SHARED_SELECTOR_TRANSFER_PATH}'`)
+    expect(source).toContain(`const SELECTOR_SITES_PATH = '${SHARED_SELECTOR_SITES_PATH}'`)
+    expect(source).toContain(`const SELECTOR_TRANSFER_VERSION = ${SELECTOR_TRANSFER_VERSION}`)
+    expect(source).toContain(`const SELECTOR_REQUEST_ID_HEADER = '${SELECTOR_REQUEST_ID_HEADER}'`)
+  })
+
+  it('never lets the content script hold the pairing secret or sign a request', () => {
+    const picker = readFileSync(PICKER_PATH, 'utf-8')
+    expect(picker).not.toContain('bridgeSecret')
+    expect(picker).not.toContain('x-hmac-signature')
+    expect(picker).not.toContain('fetch(')
+    expect(picker).not.toContain('chrome.cookies')
   })
 })
 
@@ -793,6 +1020,117 @@ describe('extension bridge behaviour', () => {
 
     const chatgpt = harness.packets.find((packet) => packet.targetId === 'chatgpt')
     expect(chatgpt?.status).toBe('permission_missing')
+  })
+
+  it('reads the plain Google session cookies under the http permission', async () => {
+    // Google's SID/HSID/APISID are not Secure. Chrome only hands them to an
+    // extension that declared the http pattern; without them Gemini's server
+    // sees an incomplete session and the imported cookies sign nobody in.
+    const harness = createHarness({
+      siteList: {
+        protocolVersion: 3,
+        configVersion: 9,
+        targets: [
+          {
+            siteId: 'google',
+            label: 'Google',
+            cookieDomains: [
+              '.google.com',
+              '.gemini.google.com',
+              '.aistudio.google.com',
+              '.youtube.com'
+            ]
+          }
+        ]
+      },
+      cookies: {
+        '.google.com': [
+          { name: '__Secure-1PSID', value: 'v', domain: '.google.com', path: '/', secure: true },
+          { name: 'SID', value: 'v', domain: '.google.com', path: '/', secure: false },
+          {
+            name: 'HSID',
+            value: 'v',
+            domain: '.google.com',
+            path: '/',
+            secure: false,
+            httpOnly: true
+          },
+          { name: 'APISID', value: 'v', domain: '.google.com', path: '/', secure: false }
+        ],
+        '.youtube.com': [
+          { name: 'SID', value: 'v', domain: '.youtube.com', path: '/', secure: false }
+        ],
+        '.gemini.google.com': [
+          {
+            name: '__Secure-OSID',
+            value: 'v',
+            domain: '.gemini.google.com',
+            path: '/',
+            secure: true
+          }
+        ]
+      },
+      // Exactly the Google patterns the manifest declares. The plain cookies
+      // are readable only because the http patterns are part of that list.
+      grantedOrigins: MANIFEST_HOST_PERMISSIONS.filter(
+        (pattern) => pattern.includes('google.com') || pattern.includes('youtube.com')
+      )
+    })
+    await harness.settle()
+
+    const packet = harness.packets.find((entry) => entry.targetId === 'google')
+    expect(packet?.status).toBe('ok')
+    expect(
+      packet?.cookies
+        .filter((cookie) => cookie.name === 'SID')
+        .map((cookie) => cookie.domain)
+        .sort()
+    ).toEqual(['.google.com', '.youtube.com'])
+    expect(packet?.cookies.some((cookie) => cookie.name === 'HSID')).toBe(true)
+    expect(packet?.cookies.some((cookie) => cookie.name === 'APISID')).toBe(true)
+  })
+
+  it('reports the missing plain scheme instead of importing a partial Google session', async () => {
+    // Only the https patterns are granted here. Chrome would hand back the
+    // Secure cookies and hide SID/HSID/APISID; reporting that partial read as
+    // "ok" is what made the import look successful while Google stayed signed
+    // out. The site is refused before a cookie is read.
+    const harness = createHarness({
+      siteList: {
+        protocolVersion: 3,
+        configVersion: 9,
+        targets: [
+          {
+            siteId: 'google',
+            label: 'Google',
+            cookieDomains: [
+              '.google.com',
+              '.gemini.google.com',
+              '.aistudio.google.com',
+              '.youtube.com'
+            ]
+          }
+        ]
+      },
+      cookies: {
+        '.google.com': [
+          { name: '__Secure-1PSID', value: 'v', domain: '.google.com', path: '/', secure: true },
+          { name: 'SID', value: 'v', domain: '.google.com', path: '/', secure: false }
+        ]
+      },
+      grantedOrigins: [
+        'https://*.google.com/*',
+        'https://*.gemini.google.com/*',
+        'https://*.aistudio.google.com/*',
+        'https://*.youtube.com/*'
+      ]
+    })
+    await harness.settle()
+
+    expect(harness.cookieQueries).toEqual([])
+    const packet = harness.packets.find((entry) => entry.targetId === 'google')
+    expect(packet?.status).toBe('permission_missing')
+    expect(packet?.cookies).toEqual([])
   })
 
   it('does not push when nothing changed', async () => {
@@ -1342,5 +1680,344 @@ describe('extension account snapshots', () => {
     await harness.message({ type: 'set_auto_sync', enabled: true })
     expect(harness.packets.at(-2)?.targetId).toBe('chatgpt')
     expect(harness.packets.at(-1)?.targetId).toBe('claude')
+  })
+})
+
+describe('extension magic selector', () => {
+  it('names the active tab site and its stored selector status', async () => {
+    const harness = createHarness()
+    await harness.settle()
+
+    const state = await harness.message({ type: 'selector_state', tabId: 7 })
+    expect(state).toMatchObject({
+      success: true,
+      connection: 'ok',
+      host: 'chatgpt.com'
+    })
+    expect((state as { site?: unknown }).site).toMatchObject({
+      displayName: 'ChatGPT',
+      fields: ['input', 'button'],
+      status: { input: 'missing', button: 'ready' }
+    })
+  })
+
+  it('injects the engine and the picker only when a pick starts', async () => {
+    const harness = createHarness()
+    await harness.settle()
+    expect(harness.injectionCalls).toHaveLength(0)
+
+    const response = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
+    expect(response.success).toBe(true)
+    expect(harness.injectionCalls).toEqual([
+      { tabId: 7, files: ['content/selector-engine.js', 'content/picker.js'] }
+    ])
+    expect(harness.tabMessages[0]).toMatchObject({
+      tabId: 7,
+      message: {
+        type: 'quizlab_selector_init',
+        field: 'input',
+        sessionId: response.sessionId
+      }
+    })
+  })
+
+  it('refuses to start on a site the app did not name', async () => {
+    const harness = createHarness({ tabUrl: 'https://example.com/' })
+    await harness.settle()
+
+    const response = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
+    expect(response.success).toBe(false)
+    expect((response as { error?: string }).error).toBe('unsupported_site')
+    expect(harness.injectionCalls).toHaveLength(0)
+  })
+
+  it('tells a missing host permission apart from a broken page', async () => {
+    const harness = createHarness({
+      injectionError:
+        'Cannot access contents of the page. Extension manifest must request permission.'
+    })
+    await harness.settle()
+
+    const response = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
+    expect(response.success).toBe(false)
+    expect((response as { error?: string }).error).toBe('permission_missing')
+    expect((response as { origins?: string[] }).origins).toContain('https://*.chatgpt.com/*')
+  })
+
+  it('signs the picked element and reports it saved', async () => {
+    const harness = createHarness()
+    await harness.settle()
+    const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
+
+    const outcome = await harness.messageFromTab(
+      {
+        type: 'selector_pick_result',
+        sessionId: String(started.sessionId),
+        field: 'input',
+        payload: {
+          selector: '#composer',
+          candidates: ['#composer'],
+          fingerprint: { tag: 'textarea' },
+          sourceUrl: 'https://chatgpt.com/c/1'
+        }
+      },
+      { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
+    )
+
+    expect(outcome).toMatchObject({ ok: true, state: 'saved' })
+    expect(harness.selectorPosts).toHaveLength(1)
+    const body = JSON.parse(harness.selectorPosts[0].body) as Record<string, unknown>
+    expect(body).toMatchObject({
+      version: 1,
+      hostname: 'chatgpt.com',
+      field: 'input',
+      selector: '#composer'
+    })
+    expect(harness.selectorPosts[0].headers['x-quizlab-request-id']).toBe(body.requestId)
+    // The pick is a signed selector request, never a cookie packet.
+    expect(harness.packets).toHaveLength(2)
+  })
+
+  it('refuses a result that comes from another tab', async () => {
+    const harness = createHarness()
+    await harness.settle()
+    const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
+
+    const outcome = await harness.messageFromTab(
+      {
+        type: 'selector_pick_result',
+        sessionId: String(started.sessionId),
+        field: 'input',
+        payload: {
+          selector: '#composer',
+          candidates: ['#composer'],
+          fingerprint: { tag: 'textarea' },
+          sourceUrl: 'https://chatgpt.com/c/1'
+        }
+      },
+      { tab: { id: 8 }, frameId: 0, documentId: 'doc-1' }
+    )
+
+    expect(outcome.ok).toBe(false)
+    expect(harness.selectorPosts).toHaveLength(0)
+  })
+
+  it('transfers a pick while the cookie sync is switched off', async () => {
+    const harness = createHarness({ storage: { autoSync: false } })
+    await harness.settle()
+    expect(harness.packets).toHaveLength(0)
+
+    const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'button' })
+    const outcome = await harness.messageFromTab(
+      {
+        type: 'selector_pick_result',
+        sessionId: String(started.sessionId),
+        field: 'button',
+        payload: {
+          selector: '#send',
+          candidates: ['#send'],
+          fingerprint: { tag: 'button' },
+          sourceUrl: 'https://chatgpt.com/c/1'
+        }
+      },
+      { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
+    )
+
+    expect(outcome).toMatchObject({ ok: true, state: 'saved' })
+    // No cookie was pushed by the selector transfer.
+    expect(harness.packets).toHaveLength(0)
+  })
+
+  it('transfers a pick while another Chrome profile owns the cookie source', async () => {
+    const harness = createHarness({
+      siteList: { ...DEFAULT_SITE_LIST, selectedProfileId: 'another-profile' }
+    })
+    await harness.settle()
+
+    const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
+    const outcome = await harness.messageFromTab(
+      {
+        type: 'selector_pick_result',
+        sessionId: String(started.sessionId),
+        field: 'input',
+        payload: {
+          selector: '#composer',
+          candidates: ['#composer'],
+          fingerprint: { tag: 'textarea' },
+          sourceUrl: 'https://chatgpt.com/c/1'
+        }
+      },
+      { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
+    )
+
+    // The selector transfer is not a cookie packet: the donor profile choice
+    // must not block a pick made in this Chrome profile.
+    expect(outcome).toMatchObject({ ok: true, state: 'saved' })
+    expect(harness.packets).toHaveLength(0)
+  })
+
+  it('does not report a legacy duplicate answer as a saved pick', async () => {
+    const harness = createHarness()
+    await harness.settle()
+    harness.setSelectorResponse({
+      status: 409,
+      body: { error: 'duplicate_request', retryable: false }
+    })
+    const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
+
+    const outcome = await harness.messageFromTab(
+      {
+        type: 'selector_pick_result',
+        sessionId: String(started.sessionId),
+        field: 'input',
+        payload: {
+          selector: '#composer',
+          candidates: ['#composer'],
+          fingerprint: { tag: 'textarea' },
+          sourceUrl: 'https://chatgpt.com/c/1'
+        }
+      },
+      { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
+    )
+
+    // An older bridge gives no outcome with a duplicate answer. Saying "saved"
+    // would tell the user a pick landed that may have been refused.
+    expect(outcome).toMatchObject({ ok: false, state: 'rejected' })
+    expect(outcome.retryable).toBe(false)
+  })
+
+  it('lets the same pick be retried after the site was opened in QuizLab', async () => {
+    const harness = createHarness()
+    await harness.settle()
+    harness.setSelectorResponse({
+      status: 409,
+      body: { error: 'site_not_open', retryable: true }
+    })
+    const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
+    const pick = () =>
+      harness.messageFromTab(
+        {
+          type: 'selector_pick_result',
+          sessionId: String(started.sessionId),
+          field: 'input',
+          payload: {
+            selector: '#composer',
+            candidates: ['#composer'],
+            fingerprint: { tag: 'textarea' },
+            sourceUrl: 'https://chatgpt.com/c/1'
+          }
+        },
+        { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
+      )
+
+    expect(await pick()).toMatchObject({ ok: false, state: 'site_not_open', retryable: true })
+
+    harness.setSelectorResponse({ status: 200, body: { status: 'saved', saved: true } })
+    expect(await pick()).toMatchObject({ ok: true, state: 'saved' })
+    const ids = harness.selectorPosts.map(
+      (post) => (JSON.parse(post.body) as { requestId: string }).requestId
+    )
+    // The retry is the same request (the bridge did not store the open-site
+    // answer), so it can be processed once the site is open.
+    expect(ids[1]).toBe(ids[0])
+  })
+
+  it('keeps the request id for the same payload and mints one for a different pick', async () => {
+    const harness = createHarness()
+    await harness.settle()
+    harness.setSelectorResponse({
+      status: 422,
+      body: { error: 'verification_failed', reason: 'identity_insufficient' }
+    })
+    const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
+    const send = (selector: string) =>
+      harness.messageFromTab(
+        {
+          type: 'selector_pick_result',
+          sessionId: String(started.sessionId),
+          field: 'input',
+          payload: {
+            selector,
+            candidates: [selector],
+            fingerprint: { tag: 'textarea' },
+            sourceUrl: 'https://chatgpt.com/c/1'
+          }
+        },
+        { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
+      )
+
+    await send('#composer')
+    await send('#composer')
+    await send('textarea[data-testid="prompt"]')
+
+    const ids = harness.selectorPosts.map(
+      (post) => (JSON.parse(post.body) as { requestId: string }).requestId
+    )
+    expect(ids).toHaveLength(3)
+    // A retry of the very same payload keeps the idempotency key; a re-pick of
+    // a different element is a new request, not a new body under the old id.
+    expect(ids[1]).toBe(ids[0])
+    expect(ids[2]).not.toBe(ids[0])
+  })
+
+  it('supports guided pair transfer with failedField propagation', async () => {
+    const harness = createHarness()
+    await harness.settle()
+    const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'pair' })
+    expect(started.success).toBe(true)
+    expect(harness.tabMessages[0]).toMatchObject({
+      tabId: 7,
+      message: {
+        type: 'quizlab_selector_init',
+        mode: 'guided',
+        field: 'pair',
+        sessionId: started.sessionId
+      }
+    })
+
+    harness.setSelectorResponse({
+      status: 422,
+      body: {
+        error: 'verification_failed',
+        reason: 'button_not_rendered_empty_composer',
+        failedField: 'button'
+      }
+    })
+    const failedOutcome = await harness.messageFromTab(
+      {
+        type: 'selector_pick_result',
+        sessionId: String(started.sessionId),
+        field: 'pair',
+        payload: {
+          input: {
+            selector: '#composer',
+            candidates: ['#composer'],
+            fingerprint: { tag: 'textarea', text: 'secret draft' }
+          },
+          button: {
+            selector: '[data-composer-submit]',
+            candidates: ['[data-composer-submit]'],
+            fingerprint: { tag: 'button' }
+          },
+          sourceUrl: 'https://chatgpt.com/c/1?token=secret'
+        }
+      },
+      { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
+    )
+
+    expect(failedOutcome).toMatchObject({
+      ok: false,
+      state: 'verification_failed',
+      reason: 'button_not_rendered_empty_composer',
+      failedField: 'button'
+    })
+    const sentBody = JSON.parse(harness.selectorPosts[0].body) as {
+      field: string
+      input: { fingerprint: Record<string, unknown> }
+      sourceUrl: string
+    }
+    expect(sentBody.field).toBe('pair')
+    expect(sentBody.input.fingerprint.text).toBeUndefined()
+    expect(sentBody.sourceUrl).toBe('https://chatgpt.com/c/1')
   })
 })

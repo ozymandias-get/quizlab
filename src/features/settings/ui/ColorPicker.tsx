@@ -77,23 +77,30 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
       <Popover className="relative w-full">
         {({ open }) => (
           <>
-            <PopoverButton
-              className={cn(
-                'focus-visible:ring-ring/70 flex w-full items-center gap-3 rounded-lg border p-1.5 transition-colors outline-none focus-visible:ring-2',
-                open
-                  ? 'border-ring/50 bg-accent/30'
-                  : 'border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.05]'
-              )}
-            >
-              <span
-                aria-hidden
-                className="h-8 w-8 shrink-0 rounded-lg border border-white/[0.07] shadow-xs"
-                style={swatchStyle}
-              />
-              <span className="text-ql-12 text-foreground truncate font-mono font-medium">
-                {color}
-              </span>
-            </PopoverButton>
+            {/* The settings dialog owns Escape at the window level. Marking
+                the open popover as an Escape-owning layer lets the first
+                Escape dismiss the picker only; the next one closes the
+                dialog. The trigger is marked too because focus stays on it
+                after opening. */}
+            <div data-escape-owned={open ? '' : undefined}>
+              <PopoverButton
+                className={cn(
+                  'focus-visible:ring-ring/70 flex w-full items-center gap-3 rounded-lg border p-1.5 transition-colors outline-none focus-visible:ring-2',
+                  open
+                    ? 'border-ring/50 bg-accent/30'
+                    : 'border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.05]'
+                )}
+              >
+                <span
+                  aria-hidden
+                  className="h-8 w-8 shrink-0 rounded-lg border border-white/[0.07] shadow-xs"
+                  style={swatchStyle}
+                />
+                <span className="text-ql-12 text-foreground truncate font-mono font-medium">
+                  {color}
+                </span>
+              </PopoverButton>
+            </div>
 
             <Transition
               as={Fragment}
@@ -104,7 +111,10 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
               leaveFrom="opacity-100 translate-y-0 scale-100"
               leaveTo="opacity-0 translate-y-1 scale-[0.98]"
             >
-              <PopoverPanel className="z-overlay absolute bottom-full left-0 mb-3 outline-none">
+              <PopoverPanel
+                data-escape-owned={open ? '' : undefined}
+                className="z-overlay absolute bottom-full left-0 mb-3 outline-none"
+              >
                 <div className="text-popover-foreground shadow-ambient-xl rounded-xl border border-white/12 bg-zinc-950/95 p-3.5 backdrop-blur-xl">
                   <div className="custom-color-picker">
                     <HexColorPicker color={color} onChange={onChange} />
