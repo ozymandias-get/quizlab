@@ -143,8 +143,8 @@ Avoid all-caps titles and website-sized headings.
   Buttons and fields share the defaults so adjacent edges align.
 - Icon sizes: 14px inline, 16px toolbar, 18px nav, 20px hero. Lucide stroke is
   globally `1.75`.
-- Minimum supported window: 900×600. Test Turkish and English long strings at
-  that size.
+- Minimum supported window: 1000×600 (`APP_CONFIG.WINDOW.MIN_*`). Test Turkish
+  and English long strings at that size.
 
 ---
 
@@ -181,8 +181,9 @@ Rules:
 - Never animate `filter: blur()` on large surfaces.
 - Never put a transform on an ancestor of a native view host placeholder.
 - All CSS animations collapse under `prefers-reduced-motion` (global rule in
-  `_animations.css`). JS-driven decisions must read
-  `usePrefersReducedMotion()`.
+  `_animations.css`). A flow must not wait for an animation before doing its
+  real work: unmount, focus restore and native-view visibility change
+  immediately, and transitions only decorate that state change.
 - Exiting content unmounts immediately. If a flow depends on an exit callback,
   convert it to an explicit state change, not a CSS delay.
 
@@ -213,6 +214,29 @@ Wrappers exist only where QuizLab needs behaviour HeroUI does not provide:
 
 Everything else must call HeroUI directly.
 
+### Interaction contracts
+
+- **Buttons.** `onClick` is forwarded to HeroUI, whose React Aria press pipeline
+  already covers pointer, Enter/Space and assistive activation exactly once.
+  Never add a second DOM `click` listener, synthesise React events, or replace a
+  caller's `onPress`. React Aria forwards only labelling ARIA props, so the
+  wrapper mirrors state props (`aria-expanded`, `aria-busy`, `aria-current`, …)
+  onto the node and removes them when the prop disappears; `tabIndex` is applied
+  the same way. Handlers that need the native event use the real DOM props
+  (`onContextMenu`, `onPointerDown`), not the click event.
+- **Tooltips.** The trigger renders HeroUI's `Tooltip.Trigger` with `render`, so
+  React Aria registers the anchor and the hover/focus handlers while the DOM
+  node stays the real button (no wrapper div, no nested interactive element).
+  The wrapper keeps the global dismissal net for native-view pointer loss.
+- **Reorderable lists.** Pointer drag uses the shared `useGridDragReorder`
+  (`src/shared/hooks`) with a keyboard alternative (Move up/down buttons or the
+  hook's `moveItem`). Both paths write the same persisted order. Do not make
+  drag the only way to reorder.
+- **Portalled popups inside dialogs.** Mark the popup content with
+  `data-escape-owned` and keep focus inside it: that is the contract that lets
+  the first Escape close the popup and the second close the dialog, and lets the
+  popup own Tab while it is focused.
+
 ### Settings
 
 `SettingsSection` is a HeroUI `Card`. Rows use `SettingsRow`/`SettingsRowIcon`.
@@ -231,8 +255,16 @@ is themed. Do not add transforms, filters or `contain` to the viewer container.
 - Titlebar gutters use `.app-drag-gutter` / `.app-window-drag`; interactive
   children opt out with `-webkit-app-region: no-drag`.
 - Windows caption reserve is `.window-controls-safe` (152px).
+- The native window surface follows the renderer theme through the narrow
+  `set-window-theme` IPC channel: background colour plus the Windows caption
+  glyph colour (`WINDOW_CHROME` in `electron/app/window/windows.ts`). The
+  renderer sends it at bootstrap and on every theme change. Do **not** change
+  `nativeTheme.themeSource`: that would override `prefers-color-scheme` inside
+  the external AI sites.
 - Modal/popover layers must keep the existing `[data-escape-owned]` contract so
   the settings dialog does not close on the first Escape.
+- A focused portalled popup owns Tab while it is open; the dialog trap resumes
+  when focus returns to the panel.
 - Native view visibility is driven by the dialog registry
   (`useIsAnyDialogOpen`) and `isBehindFocusShell`/`isRevealInProgress` flags.
   Do not reimplement it in a visual component.

@@ -88,11 +88,7 @@ const ChatWelcome = memo(function ChatWelcome({
                 delay={i * 0.05}
                 className="h-full"
               >
-                <MagicCard
-                  className="border-border h-full rounded-xl"
-                  gradientFrom="#27272a"
-                  gradientTo="#18181b"
-                >
+                <MagicCard className="border-border h-full rounded-xl">
                   <button
                     type="button"
                     onClick={() => onSuggestionClick(s.prompt)}

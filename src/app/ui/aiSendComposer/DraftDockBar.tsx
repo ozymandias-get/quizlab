@@ -217,7 +217,7 @@ function DraftDockBar({
             className={cn(
               'text-ql-11 h-8 shrink-0 gap-1.5 rounded-full px-3.5 font-semibold transition-[background-color,color,box-shadow]',
               canSend
-                ? 'bg-foreground text-background shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:bg-white hover:shadow-[0_0_24px_rgba(255,255,255,0.18)]'
+                ? 'bg-foreground text-background hover:bg-foreground/90 shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:shadow-[0_0_24px_rgba(255,255,255,0.18)]'
                 : 'bg-surface-tertiary text-muted hover:bg-surface-tertiary border-0 opacity-100 shadow-none'
             )}
           >

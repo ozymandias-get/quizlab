@@ -101,8 +101,6 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
             <BlurFade className="h-full">
               <MagicCard
                 className={`h-full rounded-xl ${isApiChatActive ? 'ring-focus/40 ring-1' : ''}`}
-                gradientFrom="#27272a"
-                gradientTo="#18181b"
               >
                 <button
                   type="button"

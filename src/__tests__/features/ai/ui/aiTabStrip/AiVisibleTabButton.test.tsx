@@ -15,10 +15,14 @@ vi.mock('@shared/ui/components/primitives', async () => {
 
   const TabPillContainer = ({
     isActive: _isActive,
+    className,
     children,
     ...props
   }: React.HTMLAttributes<HTMLDivElement> & { isActive?: boolean }) => (
-    <div {...props}>{children}</div>
+    // Mirrors the primitive's permanent `pr-10` control reserve.
+    <div className={`pr-10 ${className ?? ''}`} {...props}>
+      {children}
+    </div>
   )
 
   const TabPillLabel = ReactModule.forwardRef<
@@ -115,9 +119,17 @@ describe('AiVisibleTabButton', () => {
 
   it('exposes the drag identity and the insertion marker for reordering', () => {
     renderTab({ dropSide: 'before' })
-    const pill = screen.getByLabelText('Original')
+    const pill = screen.getByLabelText('Original').closest('[data-tab-id]')
+    expect(pill).not.toBeNull()
     expect(pill).toHaveAttribute('draggable', 'true')
     expect(pill).toHaveAttribute('data-tab-id', 'tab-1')
-    expect(pill.className).toContain('before:bg-default')
+    expect(pill?.className).toContain('before:bg-default')
+  })
+
+  it('keeps the close control out of the tab element', () => {
+    renderTab()
+    const tab = screen.getByLabelText('Original')
+    expect(tab.querySelector('button')).toBeNull()
+    expect(screen.getByLabelText('Close').closest('[role="tab"]')).toBeNull()
   })
 })

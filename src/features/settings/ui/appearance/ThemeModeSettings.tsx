@@ -1,5 +1,5 @@
 import { useAppearance } from '@app/providers'
-import type { ThemeMode } from '@shared/stores/appearanceStore'
+import { THEME_MODES, type ThemeMode } from '@shared/stores/appearanceStore'
 import { SettingsSection } from '@shared/ui/components/primitives'
 
 import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
@@ -7,8 +7,6 @@ import { Monitor, Moon, Palette, Sun } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
-
-const THEME_MODES: readonly ThemeMode[] = ['dark', 'light', 'system']
 
 const THEME_ICONS: Record<ThemeMode, typeof Sun> = {
   dark: Moon,

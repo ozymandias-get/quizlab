@@ -22,7 +22,7 @@ const getAppPath = (...parts: string[]) => {
  * legible contrast over the light title bar (the dark-theme grey sits around
  * 2.4:1 on `--background`, below the 3:1 non-text minimum).
  */
-export const WINDOW_CHROME = {
+const WINDOW_CHROME = {
   dark: { background: '#060608', symbolColor: '#a1a1aa' },
   light: { background: '#f7f7f8', symbolColor: '#3f3f46' }
 } as const
@@ -79,7 +79,7 @@ export function createMainBrowserWindow(windowState: WindowState): BrowserWindow
     paintWhenInitiallyHidden: true,
     show: false,
     skipTaskbar: true,
-    // The app draws its own chrome so the zinc surface reaches the window edge.
+    // The app draws its own chrome so the panel surface reaches the window edge.
     // Linux keeps the native frame: a hidden bar without overlay controls would
     // leave the window unclosable there.
     ...(isWindows || isMac ? { titleBarStyle: 'hidden' as const } : {}),

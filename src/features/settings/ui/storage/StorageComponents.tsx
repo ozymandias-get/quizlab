@@ -84,11 +84,7 @@ export const PartitionRow = memo(function PartitionRow({
   t: TFunction
 }) {
   const dotColor =
-    category === 'active'
-      ? 'bg-emerald-500'
-      : category === 'passive'
-        ? 'bg-amber-500'
-        : 'bg-slate-400'
+    category === 'active' ? 'bg-emerald-500' : category === 'passive' ? 'bg-amber-500' : 'bg-muted'
   const categoryLabel =
     category === 'active'
       ? t('storage_category_active')

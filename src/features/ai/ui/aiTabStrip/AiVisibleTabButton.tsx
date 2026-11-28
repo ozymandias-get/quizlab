@@ -64,90 +64,89 @@ function AiVisibleTabButton({
     (event: ReactMouseEvent) => onContextMenu(event, tabId),
     [onContextMenu, tabId]
   )
-  const handleClose = useCallback(
-    (event: ReactMouseEvent) => {
-      event.preventDefault()
-      event.stopPropagation()
-      onClose(tabId)
-    },
-    [onClose, tabId]
-  )
+  const handleClose = useCallback(() => onClose(tabId), [onClose, tabId])
 
-  // A tab is a <div role="tab"> rather than a button because it nests the close
-  // control. The control either paints (active, hover, focus-within) or is
-  // transparent (idle), but the pill always reserves its space: `pr-10` is 35px
-  // at the 14px root font, i.e. 4px inset + 21px button + clearance. The same
-  // reserve exists on a PDF pill (`TabPill withControls`), so hovering a tab
-  // never widens it, and the close button never paints over the label.
-  // A `group-hover:pr-*` variant cannot do this job: it matches descendants of
-  // a hovered `.group`, never the group element itself.
+  // The close control is a sibling of the tab, not a child: a button nested in
+  // `role="tab"` is invalid interactive nesting and screen readers cannot reach
+  // it reliably. The wrapper keeps the drag identity and the insertion marker;
+  // the pill always reserves the control's space (`pr-10`), so hovering never
+  // widens it and the button never paints over the label.
+  const dropMarker =
+    dropSide === 'before'
+      ? 'before:bg-default before:absolute before:inset-y-1 before:-left-0.5 before:z-10 before:w-0.5 before:rounded-full'
+      : dropSide === 'after'
+        ? 'after:bg-default after:absolute after:inset-y-1 after:-right-0.5 after:z-10 after:w-0.5 after:rounded-full'
+        : ''
+
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <TabPillContainer
-          isActive={isActive}
-          data-ai-tab=""
-          data-tab-id={tab.id}
-          draggable
-          className={`group cursor-grab active:cursor-grabbing ${
-            isActive ? TAB_ACTIVE_CLASS : TAB_IDLE_CLASS
-          } ${isDragging ? 'opacity-45' : ''} ${
-            dropSide === 'before'
-              ? 'before:bg-default before:absolute before:inset-y-1 before:-left-0.5 before:z-10 before:w-0.5 before:rounded-full'
-              : ''
-          } ${
-            dropSide === 'after'
-              ? 'after:bg-default after:absolute after:inset-y-1 after:-right-0.5 after:z-10 after:w-0.5 after:rounded-full'
-              : ''
-          } pr-10`}
-          onClick={handleClick}
-          onContextMenu={handleContextMenu}
-          onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              onSelect(tabId)
-            }
-          }}
-          // Roving tabindex: the active pill is the strip's single tab stop.
-          // `AiTabStrip` moves focus with Arrow/Home/End.
-          tabIndex={isActive ? 0 : -1}
-          aria-label={label}
-        >
-          <span className="relative flex shrink-0 items-center justify-center">
-            <TabPillIcon>
-              {tabIcon || <span className="text-ql-10 font-bold uppercase">{label.charAt(0)}</span>}
-            </TabPillIcon>
-            {(isStreaming || isActive || isSleeping) && (
-              <span
-                aria-hidden
-                data-ai-tab-status={isStreaming ? 'generating' : isSleeping ? 'sleeping' : 'active'}
-                className={`ring-border absolute -right-1 -bottom-1 size-1.5 rounded-full ring-2 ${
-                  isStreaming
-                    ? 'animate-pulse bg-amber-400'
-                    : isSleeping
-                      ? 'bg-border-tertiary'
-                      : 'animate-pulse bg-emerald-400'
-                }`}
-              />
-            )}
-          </span>
+    <div
+      data-ai-tab=""
+      data-tab-id={tab.id}
+      draggable
+      className={`group relative cursor-grab active:cursor-grabbing ${
+        isDragging ? 'opacity-45' : ''
+      } ${dropMarker}`}
+    >
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <TabPillContainer
+            isActive={isActive}
+            className={isActive ? TAB_ACTIVE_CLASS : TAB_IDLE_CLASS}
+            onClick={handleClick}
+            onContextMenu={handleContextMenu}
+            onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                onSelect(tabId)
+              }
+            }}
+            // Roving tabindex: the active pill is the strip's single tab stop.
+            // `AiTabStrip` moves focus with Arrow/Home/End.
+            tabIndex={isActive ? 0 : -1}
+            aria-label={label}
+          >
+            <span className="relative flex shrink-0 items-center justify-center">
+              <TabPillIcon>
+                {tabIcon || (
+                  <span className="text-ql-10 font-bold uppercase">{label.charAt(0)}</span>
+                )}
+              </TabPillIcon>
+              {(isStreaming || isActive || isSleeping) && (
+                <span
+                  aria-hidden
+                  data-ai-tab-status={
+                    isStreaming ? 'generating' : isSleeping ? 'sleeping' : 'active'
+                  }
+                  className={`ring-border absolute -right-1 -bottom-1 size-1.5 rounded-full ring-2 ${
+                    isStreaming
+                      ? 'animate-pulse bg-amber-400'
+                      : isSleeping
+                        ? 'bg-border-tertiary'
+                        : 'animate-pulse bg-emerald-400'
+                  }`}
+                />
+              )}
+            </span>
 
-          <TabPillLabel isActive={isActive} data-ai-tab-label="">
-            {label}
-          </TabPillLabel>
+            <TabPillLabel isActive={isActive} data-ai-tab-label="">
+              {label}
+            </TabPillLabel>
+          </TabPillContainer>
+        </TooltipTrigger>
+        <TooltipContent side="top" avoidCollisions={false}>
+          {label}
+        </TooltipContent>
+      </Tooltip>
 
-          <div className="absolute top-1/2 right-1 z-10 flex -translate-y-1/2 items-center gap-1">
+      <div className="absolute top-1/2 right-1 z-10 flex -translate-y-1/2 items-center gap-1">
+        <Tooltip>
+          <TooltipTrigger asChild>
             <IconButton
               type="button"
               size="compact"
               variant="ghost"
               aria-label={tr('tab_close', 'Close')}
               onClick={handleClose}
-              onKeyDown={(event) => {
-                // Enter/Space also activate the tab container's key handler;
-                // stop the bubble so closing never selects the tab first.
-                if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
-              }}
               className={`text-muted hover:bg-danger/10 hover:text-danger size-6 rounded-md border-0 bg-transparent p-0 transition-opacity focus-visible:opacity-100 ${
                 isActive
                   ? 'opacity-80 hover:opacity-100'
@@ -156,13 +155,13 @@ function AiVisibleTabButton({
             >
               <X className="h-3.5 w-3.5" />
             </IconButton>
-          </div>
-        </TabPillContainer>
-      </TooltipTrigger>
-      <TooltipContent side="top" avoidCollisions={false}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
+          </TooltipTrigger>
+          <TooltipContent side="top" avoidCollisions={false}>
+            {tr('tab_close', 'Close')}
+          </TooltipContent>
+        </Tooltip>
+      </div>
+    </div>
   )
 }
 

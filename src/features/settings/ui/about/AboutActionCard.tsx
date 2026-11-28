@@ -47,8 +47,6 @@ const AboutActionCard = memo(function AboutActionCard({
         interactive && 'hover:bg-default transition-colors',
         className
       )}
-      gradientFrom="#27272a"
-      gradientTo="#18181b"
     >
       {content}
     </MagicCard>

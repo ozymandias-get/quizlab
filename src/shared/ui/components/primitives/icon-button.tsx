@@ -15,4 +15,3 @@ function IconButton({ size = 'default', ...props }: IconButtonProps) {
 }
 
 export { IconButton }
-export type { IconButtonProps }

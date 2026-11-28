@@ -71,11 +71,7 @@ function PdfPlaceholder({
               reading history so the column does not read as a small card
               stranded above a dead half-panel. */}
           <BlurFade className="w-full self-center">
-            <MagicCard
-              className="border-border w-full rounded-2xl"
-              gradientFrom="#27272a"
-              gradientTo="#18181b"
-            >
+            <MagicCard className="border-border w-full rounded-2xl">
               <div className="group motion-normal border-border bg-surface hover:border-border hover:bg-surface relative flex min-h-[260px] w-full flex-col items-center justify-center gap-4 rounded-2xl border border-dashed px-6 py-8 text-center transition-colors">
                 <span
                   aria-hidden

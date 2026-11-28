@@ -64,11 +64,7 @@ export function LanguageSelectionDialog() {
                 const isSelected = selectedLang === lang.code
                 return (
                   <BlurFade key={lang.code} delay={index * 0.06} className="w-full">
-                    <MagicCard
-                      className="border-border w-full rounded-xl"
-                      gradientFrom="#27272a"
-                      gradientTo="#18181b"
-                    >
+                    <MagicCard className="border-border w-full rounded-xl">
                       <button
                         type="button"
                         role="radio"

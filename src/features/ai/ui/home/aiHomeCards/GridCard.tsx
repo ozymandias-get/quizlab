@@ -118,8 +118,6 @@ const GridCard = memo<GridCardProps>(function GridCard({
           className={`h-full rounded-xl ${
             isDropTarget ? 'ring-focus/70 ring-2' : isActive ? 'ring-focus/40 ring-1' : ''
           }`}
-          gradientFrom="#27272a"
-          gradientTo="#18181b"
         >
           <button
             ref={buttonRef}

@@ -58,7 +58,10 @@ function PdfRecentListItem({
     (e: ReactMouseEvent<HTMLButtonElement>) => {
       e.preventDefault()
       e.stopPropagation()
-      // Radix TooltipTrigger asChild clone may still bubble via native event
+      // Belt and braces for the card's own resume handler: the card also
+      // ignores clicks that originate inside a button, and React Aria stops
+      // its press click from bubbling. A native stop covers a stray listener
+      // that is still registered on the same node.
       const native = e.nativeEvent as unknown as { stopImmediatePropagation?: () => void }
       native.stopImmediatePropagation?.()
       onRemove(item)
@@ -134,8 +137,6 @@ function PdfRecentListItem({
     <BlurFade className="@container w-full">
       <MagicCard
         className={`border-border w-full rounded-xl ${isActive ? 'ring-focus/30 ring-1' : ''}`}
-        gradientFrom="#27272a"
-        gradientTo="#18181b"
       >
         <ListItemCard
           active={isActive}

@@ -273,7 +273,7 @@ const ChatInput = memo(function ChatInput({
                     disabled={!canSend}
                     className={
                       canSend
-                        ? 'bg-foreground text-background hover:text-background shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:bg-white disabled:opacity-100'
+                        ? 'bg-foreground text-background hover:text-background hover:bg-foreground/90 shadow-[0_0_20px_rgba(255,255,255,0.12)] disabled:opacity-100'
                         : 'bg-surface-tertiary text-muted hover:bg-surface-tertiary border-0 opacity-100'
                     }
                     aria-label={t('api_chat_send')}

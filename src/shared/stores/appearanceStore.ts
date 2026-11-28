@@ -11,7 +11,7 @@ export type ThemeMode = 'dark' | 'light' | 'system'
 export const THEME_MODES: readonly ThemeMode[] = ['dark', 'light', 'system']
 
 /** Runtime guard for values that reached the store from disk or localStorage. */
-export function isThemeMode(value: unknown): value is ThemeMode {
+function isThemeMode(value: unknown): value is ThemeMode {
   return value === 'dark' || value === 'light' || value === 'system'
 }
 
