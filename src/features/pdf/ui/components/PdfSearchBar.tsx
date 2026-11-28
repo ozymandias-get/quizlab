@@ -89,7 +89,9 @@ function PdfSearchBar({
         <Button
           type="button"
           variant="outline"
-          aria-label={fileName || t('pdf_document')}
+          // The pill is the search entry point, not a filename label: without
+          // the action prefix a screen reader announced only the document.
+          aria-label={`${t('search')}: ${fileName || t('pdf_document')}`}
           aria-expanded={isOpen}
           onClick={isOpen ? onClear : onToggle}
           className="group motion-normal border-border bg-surface hover:bg-default @container h-auto min-w-0 flex-1 cursor-pointer justify-start gap-2.5 overflow-hidden rounded-full border px-2.5 py-1 text-left transition-colors"
@@ -135,7 +137,8 @@ function PdfSearchBar({
                 if (isComposingRef.current) return
                 if (value.trim()) onSearch()
               }}
-              isInvalid={hasNoMatches}
+              // A valid query with no matches is not an invalid field: keep the
+              // count's danger tone instead of painting the input as a mistake.
               aria-label={t('search')}
               className="text-ql-12 min-w-0 flex-1"
             >
@@ -192,6 +195,7 @@ function PdfSearchBar({
                   }`}
                 >
                   {displayedMatchCount}
+                  {hasNoMatches && <span className="sr-only"> — {t('search_no_results')}</span>}
                 </span>
 
                 {keyword ? (

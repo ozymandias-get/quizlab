@@ -148,6 +148,9 @@ function PdfPageNav({
     isPageEditActiveRef.current = false
     setIsPageInvalid(false)
     onJumpToPage(page)
+    // The input unmounts below; without this flag focus would fall to the body,
+    // unlike Escape which already hands it back to the page button.
+    restoreFocusRef.current = true
     setIsEditingPage(false)
   }, [clearRevertNotice, onJumpToPage, readPageInput])
 
@@ -202,7 +205,10 @@ function PdfPageNav({
             size="sm"
             value={pageInputValue}
             onChange={(e) => {
-              setPageInputValue(e.target.value.replaceAll(/\D/g, ''))
+              // Keep the raw text. Filtering it here silently turned a pasted
+              // "12abc" into page 12, which is exactly what PAGE_INPUT_PATTERN
+              // exists to reject.
+              setPageInputValue(e.target.value)
               if (isPageInvalid) setIsPageInvalid(false)
             }}
             onKeyDown={(e) => {

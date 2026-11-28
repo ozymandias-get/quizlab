@@ -93,6 +93,36 @@ describe('PdfPageNav', () => {
     expect(input).toBeInTheDocument()
   })
 
+  // Regression: the change handler stripped non-digits, so a pasted "12abc"
+  // silently became page 12 even though the parser is meant to reject it.
+  it('rejects a pasted value with trailing letters instead of reading its digits', () => {
+    const { onJumpToPage } = renderNav()
+
+    fireEvent.click(screen.getByRole('button', { name: /61/ }))
+    const input = screen.getByRole('textbox')
+
+    fireEvent.change(input, { target: { value: '12abc' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(onJumpToPage).not.toHaveBeenCalled()
+    expect(input).toBeInTheDocument()
+    expect(input).toHaveValue('12abc')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('returns focus to the page button after Enter commits a valid page', () => {
+    const { onJumpToPage } = renderNav()
+
+    fireEvent.click(screen.getByRole('button', { name: /61/ }))
+    const input = screen.getByRole('textbox')
+
+    fireEvent.change(input, { target: { value: '10' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(onJumpToPage).toHaveBeenCalledWith(10)
+    expect(screen.getByRole('button', { name: /61/ })).toHaveFocus()
+  })
+
   it('explains why an invalid value was reverted when the field loses focus', () => {
     const { onJumpToPage } = renderNav()
 

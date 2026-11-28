@@ -36,7 +36,7 @@ export const CopyButton = memo(function CopyButton({ content }: { content: strin
         onClick={handleCopy}
         data-copied={isCopied || undefined}
         className={`text-ql-10 transition-colors ${
-          isCopied ? 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30' : 'text-muted'
+          isCopied ? 'bg-success/15 text-success ring-success/30 ring-1' : 'text-muted'
         }`}
         aria-label={isCopied ? t('api_chat_copied') : t('api_chat_copy')}
       >

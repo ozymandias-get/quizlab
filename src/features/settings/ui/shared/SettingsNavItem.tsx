@@ -74,9 +74,10 @@ const SettingsNavItem = memo(function SettingsNavItem({
     </button>
   )
 
-  // Tooltips exist for the icon-only rail. On the expanded rail the label is
-  // already on screen, so a hover bubble only repeats it.
-  return compact ? <WithTooltip label={label}>{item}</WithTooltip> : item
+  // The expanded rail truncates long localised labels, so the bubble is the
+  // only way to read one that does not fit; the compact rail has no visible
+  // label at all. Both therefore keep the tooltip.
+  return <WithTooltip label={label}>{item}</WithTooltip>
 })
 
 export default SettingsNavItem

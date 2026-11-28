@@ -123,6 +123,9 @@ const GridCard = memo<GridCardProps>(function GridCard({
             type="button"
             onClick={() => onClick(itemId)}
             onKeyDown={handleKeyDown}
+            // The card that belongs to an open tab is visually marked; name that
+            // state so it is not colour/ring-only.
+            aria-current={isActive ? 'true' : undefined}
             aria-keyshortcuts={
               onMove ? 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown' : undefined
             }

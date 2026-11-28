@@ -31,6 +31,25 @@ describe('PdfSearchBar', () => {
     expect(onToggle).toHaveBeenCalled()
   })
 
+  it('names the search entry point instead of only the document', () => {
+    renderWithTooltip(
+      <PdfSearchBar
+        isOpen={false}
+        onToggle={vi.fn()}
+        keyword=""
+        onKeywordChange={vi.fn()}
+        onSearch={vi.fn()}
+        onClear={vi.fn()}
+        fileName="SampleDocument.pdf"
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'search: SampleDocument.pdf' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
+  })
+
   it('renders open search bar, handles input change and Enter search trigger', () => {
     const onKeywordChange = vi.fn()
     const onSearch = vi.fn()
@@ -148,7 +167,13 @@ describe('PdfSearchBar', () => {
     )
 
     expect(screen.getByTestId('pdf-search-match-count')).toHaveTextContent('0')
-    expect(screen.getByDisplayValue('not-in-this-document')).toHaveAttribute('aria-invalid', 'true')
+    // A valid query with no matches is not an invalid field; the count carries
+    // the "no results" message for assistive technology instead.
+    expect(screen.getByDisplayValue('not-in-this-document')).not.toHaveAttribute(
+      'aria-invalid',
+      'true'
+    )
+    expect(screen.getByTestId('pdf-search-match-count')).toHaveTextContent('search_no_results')
   })
 
   it('shows 0 without marking an empty query invalid', () => {

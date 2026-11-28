@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 let mockFavorites: string[] = []
 let mockEnabled = ['chatgpt', 'claude', 'poe']
+let mockTabs: { id: string; modelId: string }[] = []
+let mockActiveTabId = ''
 const mockReorder = vi.fn()
 const mockSetEnabled = vi.fn()
 
@@ -15,7 +17,7 @@ vi.mock('@app/providers/ai-context', () => ({
     favoriteModels: mockFavorites
   }),
   useAiModelActions: () => ({ setEnabledModels: mockSetEnabled, setFavoriteModels: mockReorder }),
-  useAiTabsSliceState: () => ({ tabs: [], activeTabId: '' })
+  useAiTabsSliceState: () => ({ tabs: mockTabs, activeTabId: mockActiveTabId })
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
@@ -39,6 +41,8 @@ describe('AI Home favorites', () => {
   beforeEach(() => {
     mockFavorites = []
     mockEnabled = ['chatgpt', 'claude', 'poe']
+    mockTabs = []
+    mockActiveTabId = ''
     mockReorder.mockClear()
     mockSetEnabled.mockClear()
   })
@@ -156,5 +160,17 @@ describe('AI Home favorites', () => {
       altKey: true
     })
     expect(mockReorder).toHaveBeenCalledWith(['api-chat', 'claude'])
+  })
+
+  // The active card was only marked with a ring and a dot; assistive technology
+  // had no state to read.
+  it('marks the card of an open tab as the current item', () => {
+    mockTabs = [{ id: 'tab-1', modelId: 'poe' }]
+    mockActiveTabId = 'tab-1'
+    render(<AiHomePage onOpenModel={vi.fn()} />)
+    const section = modelsSection()
+
+    expect(section.getByRole('button', { name: 'Poe' })).toHaveAttribute('aria-current', 'true')
+    expect(section.getByRole('button', { name: 'Claude' })).not.toHaveAttribute('aria-current')
   })
 })
