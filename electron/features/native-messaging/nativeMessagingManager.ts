@@ -1,13 +1,10 @@
 import type {
   NativeMessagingConnectionStatus,
-  NativeMessagingExtensionInfo,
-  NativeMessagingExtensionProfile
+  NativeMessagingExtensionInfo
 } from '@shared-core/types'
 
 import crypto from 'crypto'
 import { BrowserWindow } from 'electron'
-import http from 'http'
-import type { AddressInfo } from 'net'
 
 import {
   extensionOriginForEnvironment,
@@ -19,12 +16,27 @@ import { createBridgeRequestHandler } from './nativeMessagingBridgeHandler.js'
 import { NativeMessagingCredentials } from './nativeMessagingCredentials.js'
 import { claimBridgeEnvironment, resolveBridgeEnvironment } from './nativeMessagingEnvironment.js'
 import {
+  buildExtensionInfo,
+  type ExtensionProfileState,
+  type ExtensionStateView,
+  resolveProtocolVersion
+} from './nativeMessagingExtensionInfo.js'
+import {
+  type ExtensionPresenceHost,
+  forgetExtensionProtocolVersion,
+  markExtensionPaired as markExtensionPairedOn,
+  markExtensionReachable as markExtensionReachableOn,
+  markExtensionSeen as markExtensionSeenOn,
+  recordExtensionProtocolVersion as recordExtensionProtocolVersionOn,
+  runLivenessTick
+} from './nativeMessagingPresence.js'
+import {
   isProfileId,
   NativeMessagingProfileStore,
-  normalizeProfileName,
   type PersistedExtensionProfile,
   type PersistedExtensionProfiles
 } from './nativeMessagingProfiles.js'
+import { NativeMessagingBridgeServer } from './nativeMessagingServerLifecycle.js'
 import {
   BRIDGE_PORT,
   type BridgePortRange,
@@ -32,28 +44,7 @@ import {
   resolveBridgePortRange
 } from './nativeMessagingTypes.js'
 
-/**
- * What the app knows about one Chrome profile's extension.
- *
- * The state is keyed by the profile id the extension generates and persists in
- * its own `chrome.storage.local`: Chrome gives every profile a separate store,
- * so each profile yields a different id even though the extension files are the
- * same.
- */
-interface ExtensionProfileState {
-  id: string
-  name: string
-  connected: boolean
-  paired: boolean
-  protocolVersion: number | null
-  lastSeenAt: number
-}
-
-/** The default name of a profile the user has not named yet. */
-const DEFAULT_PROFILE_NAME = 'Chrome'
-
 class NativeMessagingManager {
-  private httpServer: http.Server | null = null
   private _connectionStatus: NativeMessagingConnectionStatus = 'disconnected'
   private _port: number = BRIDGE_PORT
   private _portRange: BridgePortRange = resolveBridgePortRange('prod')
@@ -61,7 +52,6 @@ class NativeMessagingManager {
   private _environmentReady = false
   private _paired = false
   private _waitingSince: number | null = null
-  private healthCheckInterval: ReturnType<typeof setInterval> | null = null
   private _sharedSecret: string = crypto.randomBytes(32).toString('hex')
   private readonly _instanceId: string = crypto.randomBytes(16).toString('hex')
   private _extensionLastSeenAt: number = 0
@@ -91,6 +81,39 @@ class NativeMessagingManager {
    * so the last committed write is the only state either side holds.
    */
   private _selectionWrite: Promise<unknown> = Promise.resolve()
+
+  /**
+   * The HTTP listener, its port fallback and its liveness timer.
+   *
+   * The state they touch stays in this class; the server calls back into it.
+   */
+  private readonly _server = new NativeMessagingBridgeServer({
+    createBridgeHandler: () => createBridgeRequestHandler(this),
+    getBridgePort: () => this._port,
+    setBridgePort: (port) => {
+      this._port = port
+    },
+    getBridgePortRange: () => this._portRange,
+    onBridgeListening: () => {
+      this._connectionStatus = 'connecting'
+      this._waitingSince = Date.now()
+    },
+    onBridgePortsExhausted: () => {
+      Logger.error(
+        `[NativeMessaging] No available port in the ${this._environment} range ` +
+          `${this._portRange.start}-${this._portRange.end}`
+      )
+      this._connectionStatus = 'error'
+      this._waitingSince = null
+    },
+    onBridgeBindError: () => {
+      this._connectionStatus = 'error'
+      this._waitingSince = null
+    },
+    onBridgeHealthTick: (now) => {
+      runLivenessTick(this.presence, now)
+    }
+  })
 
   get connectionStatus(): NativeMessagingConnectionStatus {
     return this._connectionStatus
@@ -129,41 +152,22 @@ class NativeMessagingManager {
   }
 
   getExtensionInfo(): NativeMessagingExtensionInfo {
-    const selectedProfileId = this.getSelectedProfileId()
-    const selected = selectedProfileId ? this._profiles.get(selectedProfileId) : undefined
-    const status = this.deriveStatus()
-    const legacyActive = this.isLegacyConnected()
-    const paired = selected?.connected
-      ? selected.paired
-      : legacyActive
-        ? this._paired
-        : (selected?.paired ?? this._paired)
-    const profiles: NativeMessagingExtensionProfile[] = [...this._profiles.values()]
-      .map((profile) => ({
-        id: profile.id,
-        name: profile.name,
-        connected: profile.connected,
-        paired: profile.paired,
-        protocolVersion: profile.protocolVersion,
-        selected: profile.id === selectedProfileId
-      }))
-      .sort((left, right) => {
-        if (left.selected !== right.selected) return left.selected ? -1 : 1
-        return left.name.localeCompare(right.name)
-      })
+    return buildExtensionInfo(this.stateView())
+  }
 
+  /** The manager state, as the readable extension info sees it. */
+  private stateView(): ExtensionStateView {
     return {
-      status,
-      paired,
+      profiles: this._profiles,
+      selectedProfileId: this._selectedProfileId,
+      connectionStatus: this._connectionStatus,
+      legacyConnectedAt: this._legacyConnectedAt,
+      extensionLastSeenAt: this._extensionLastSeenAt,
+      extensionProtocolVersion: this._extensionProtocolVersion,
+      paired: this._paired,
       environment: this._environment,
-      error: status === 'error' ? 'Bridge server not running' : undefined,
       waitingSince: this._waitingSince,
-      userHint: this.computeUserHint(status),
-      profiles,
-      selectedProfileId,
-      ...(this._profilesPersistenceError
-        ? { profilePersistenceError: this._profilesPersistenceError }
-        : {})
+      profilesPersistenceError: this._profilesPersistenceError
     }
   }
 
@@ -298,34 +302,6 @@ class NativeMessagingManager {
     return run
   }
 
-  /** The live status of the profile the user selected. */
-  private selectedProfileState(): ExtensionProfileState | undefined {
-    const id = this.getSelectedProfileId()
-    return id ? this._profiles.get(id) : undefined
-  }
-
-  /** Whether a protocol-2 extension is currently talking to the app. */
-  private isLegacyConnected(): boolean {
-    return this._legacyConnectedAt > 0 && Date.now() - this._legacyConnectedAt <= 120000
-  }
-
-  /** The status of the selected profile, or the legacy single-extension state. */
-  private deriveStatus(): NativeMessagingConnectionStatus {
-    const selected = this.selectedProfileState()
-    if (selected?.connected) return 'connected'
-    if (this.isLegacyConnected()) return 'connected'
-    if ([...this._profiles.values()].some((profile) => profile.connected)) return 'connecting'
-
-    // Before the first profile-aware request the old single-extension state is
-    // still the only thing the app knows.
-    if (this._profiles.size === 0) return this._connectionStatus
-    if (this._connectionStatus === 'error') return 'error'
-    if (this._connectionStatus === 'connecting' && this._extensionLastSeenAt === 0) {
-      return 'connecting'
-    }
-    return 'disconnected'
-  }
-
   /**
    * The code the user copies into the extension popup.
    *
@@ -344,197 +320,32 @@ class NativeMessagingManager {
    * has to reload: it may be an old copy that predates the handshake.
    */
   getExtensionProtocolVersion(): number | null {
-    const selected = this.selectedProfileState()
-    if (selected?.connected) return selected.protocolVersion
-    if (this.isLegacyConnected()) return this._extensionProtocolVersion
-    return selected?.protocolVersion ?? this._extensionProtocolVersion
+    return resolveProtocolVersion(this.stateView())
   }
 
-  /**
-   * Forgets the protocol version of the extension that is gone.
-   *
-   * A version that outlived its extension would tell the settings page that
-   * an extension is ready while none is talking to the app.
-   */
-  private forgetExtensionProtocolVersion(): void {
-    this._extensionProtocolVersion = null
-    for (const profile of this._profiles.values()) profile.protocolVersion = null
-  }
-
-  private computeUserHint(status: NativeMessagingConnectionStatus): string | null {
-    if (status !== 'connecting') return null
-    if (!this._waitingSince) return 'waiting'
-
-    const elapsed = Date.now() - this._waitingSince
-    if (elapsed > 30000) {
-      return 'waiting_long'
-    }
-    return 'waiting'
-  }
-
-  /**
-   * Records that an origin-allowed request reached the bridge.
-   *
-   * This runs before the HMAC check, so it must not create a profile or write
-   * the profile list: a local process can forge the Origin header, and the
-   * settings page must not offer a Chrome profile that never proved it holds
-   * the pairing code. A known profile can still be marked reachable.
-   */
+  /** Records that an origin-allowed request reached the bridge. */
   markExtensionReachable(profileId?: string): void {
-    const now = Date.now()
-    this._extensionLastSeenAt = now
-
-    if (!isProfileId(profileId)) {
-      this._legacyConnectedAt = now
-      if (this._connectionStatus === 'connected') return
-      this._connectionStatus = 'connected'
-      this._waitingSince = null
-      this.broadcastExtensionConnected()
-      return
-    }
-
-    const profile = this._profiles.get(profileId.trim())
-    if (!profile) return
-    profile.lastSeenAt = now
-    const wasDisconnected = !profile.connected
-    profile.connected = true
-    this._connectionStatus = 'connected'
-    this._waitingSince = null
-    if (wasDisconnected) this.broadcastExtensionConnected()
+    markExtensionReachableOn(this.presence, profileId)
   }
 
-  /**
-   * Remembers that the paired extension is talking to the app.
-   *
-   * The connection is kept alive by the traffic itself: the extension pushes
-   * its packets only when something changed, so the app learns that the
-   * extension is there from the requests that arrive, not from a heartbeat of
-   * its own. The bridge calls this only after the request proved it holds the
-   * pairing code.
-   */
+  /** Remembers that the paired extension is talking to the app. */
   markExtensionSeen(profileId?: string, profileName?: string): void {
-    const now = Date.now()
-    this._extensionLastSeenAt = now
-
-    if (!isProfileId(profileId)) {
-      // A request from an extension that predates profile identities. Keeping
-      // the old state means the settings page can still say "outdated" instead
-      // of "not connected".
-      this._legacyConnectedAt = now
-      const wasConnected = this._connectionStatus === 'connected'
-      if (wasConnected) return
-      this._connectionStatus = 'connected'
-      this._waitingSince = null
-      this.broadcastExtensionConnected()
-      return
-    }
-
-    const id = profileId.trim()
-    const name = normalizeProfileName(profileName) || DEFAULT_PROFILE_NAME
-    let profile = this._profiles.get(id)
-    const isNew = !profile
-    let nameChanged = false
-    if (!profile) {
-      profile = {
-        id,
-        name,
-        connected: true,
-        paired: false,
-        protocolVersion: null,
-        lastSeenAt: now
-      }
-      this._profiles.set(id, profile)
-    } else {
-      profile.lastSeenAt = now
-      const wasDisconnected = !profile.connected
-      profile.connected = true
-      if (name && profile.name !== name) {
-        profile.name = name
-        nameChanged = true
-      }
-      if (!wasDisconnected && !isNew && !nameChanged) {
-        // Nothing visible changed. The liveness is remembered, the renderer
-        // does not need an event for every poll.
-        this._connectionStatus = 'connected'
-        this._waitingSince = null
-        return
-      }
-    }
-
-    this._connectionStatus = 'connected'
-    this._waitingSince = null
-    if (isNew || nameChanged) {
-      void this.persistProfiles().catch((error) => {
-        Logger.warn('[NativeMessaging] The Chrome profile list could not be saved:', error)
-      })
-    }
-    this.broadcastExtensionConnected()
+    markExtensionSeenOn(this.presence, profileId, profileName)
   }
 
-  /**
-   * Remembers that the extension proved it holds the pairing code.
-   *
-   * The settings page uses this to tell an extension that is installed but
-   * not paired from one that is ready to import.
-   */
+  /** Remembers that the extension proved it holds the pairing code. */
   async markExtensionPaired(profileId?: string): Promise<void> {
-    if (isProfileId(profileId)) {
-      const profile = this._profiles.get(profileId.trim())
-      if (!profile) {
-        // A valid id the app has never seen is not a legacy request: falling
-        // through would set the old single-extension flag and report a profile
-        // that is not there as paired.
-        return
-      }
-      profile.paired = true
-      // The first profile that proves it holds the pairing code becomes the
-      // source. Pinning it here is what keeps a later disconnect from silently
-      // moving the source to the other Chrome profile.
-      if (this._selectedProfileId) return
-      await this.runSelectionWrite(async () => {
-        // A concurrent pairing or the user may have committed a source while
-        // this one was waiting: the first committed source stays.
-        if (this._selectedProfileId) return
-        const nextVersion = this._selectionVersion + 1
-        try {
-          await this.persistProfiles({
-            selectedProfileId: profile.id,
-            selectionVersion: nextVersion
-          })
-        } catch (error) {
-          // Leave the selection unset. The next signed request retries; the
-          // settings page keeps showing "no source selected" in the meantime.
-          Logger.warn('[NativeMessaging] The initial profile selection could not be saved:', error)
-          return
-        }
-        this._selectedProfileId = profile.id
-        this._selectionVersion = nextVersion
-        this.broadcastExtensionConnected()
-      })
-      return
-    }
-    // A legacy request proves the old extension holds the secret, but it is
-    // not a request from the selected profile: only that profile's own signed
-    // request may mark it paired.
-    this._paired = true
+    await markExtensionPairedOn(this.presence, profileId)
   }
 
-  /**
-   * Remembers the protocol version named by one extension instance.
-   *
-   * A request without a profile id comes from an extension that predates the
-   * profile handshake; its version is kept in the old single-extension slot so
-   * the settings page can still report it as outdated.
-   */
+  /** Remembers the protocol version named by one extension instance. */
   recordExtensionProtocolVersion(profileId: string | undefined, version: number): void {
-    if (isProfileId(profileId)) {
-      const profile = this._profiles.get(profileId.trim())
-      if (profile) {
-        profile.protocolVersion = version
-        return
-      }
-    }
-    this._extensionProtocolVersion = version
+    recordExtensionProtocolVersionOn(this.presence, profileId, version)
+  }
+
+  /** The manager state, as the presence tracking that mutates it sees it. */
+  private get presence(): ExtensionPresenceHost {
+    return this as unknown as ExtensionPresenceHost
   }
 
   async initialize(): Promise<void> {
@@ -588,7 +399,7 @@ class NativeMessagingManager {
       `[NativeMessaging] ${this._environment} bridge; expected extension origin: ` +
         `${this._expectedExtensionOrigin}; ports ${this._portRange.start}-${this._portRange.end}`
     )
-    await this.startServer()
+    await this._server.start()
   }
 
   /**
@@ -715,144 +526,13 @@ class NativeMessagingManager {
     throw lastError
   }
 
-  private startServer(): Promise<void> {
-    return new Promise<void>((resolve) => {
-      if (this.httpServer?.listening) {
-        resolve()
-        return
-      }
-
-      const server = http.createServer(createBridgeRequestHandler(this))
-      this.httpServer = server
-
-      server.listen(this._port, '127.0.0.1', () => {
-        const addr = server.address() as AddressInfo
-        this._port = addr?.port || this._port
-        this._connectionStatus = 'connecting'
-        this._waitingSince = Date.now()
-        this.startHealthCheck()
-        resolve()
-      })
-
-      server.on('error', (error: NodeJS.ErrnoException) => {
-        if (error.code === 'EADDRINUSE') {
-          // The failed instance is no longer usable: close it and drop its
-          // listeners before trying the next port. A callback is passed to
-          // close() because a server that never listened would otherwise emit
-          // an unhandled `error` event after its listeners were removed.
-          this.disposeFailedServer(server)
-
-          if (this._port >= this._portRange.end) {
-            Logger.error(
-              `[NativeMessaging] No available port in the ${
-                this._environment
-              } range ${this._portRange.start}-${this._portRange.end}`
-            )
-            this._connectionStatus = 'error'
-            this._waitingSince = null
-            resolve()
-            return
-          }
-
-          this._port++
-          this.startServer().then(resolve)
-          return
-        }
-
-        this._connectionStatus = 'error'
-        this._waitingSince = null
-        resolve()
-      })
-    })
-  }
-
-  /** Closes a server that could not bind and empties the manager's slot. */
-  private disposeFailedServer(server: http.Server): void {
-    if (this.httpServer === server) this.httpServer = null
-    try {
-      server.close(() => {
-        try {
-          server.removeAllListeners()
-        } catch {
-          // Non-EventEmitter test doubles.
-        }
-      })
-    } catch {
-      try {
-        server.removeAllListeners()
-      } catch {
-        // Already disposed.
-      }
-    }
-  }
-
   stopServer(): void {
-    if (this.healthCheckInterval) {
-      clearInterval(this.healthCheckInterval)
-      this.healthCheckInterval = null
-    }
-
-    if (this.httpServer) {
-      const server = this.httpServer
-      this.httpServer = null
-      try {
-        server.close()
-      } catch {
-        // close() on an already-closing server must not break dispose()
-      }
-      // Listener cleanup must never skip the close() above: a throwing
-      // removeAllListeners would otherwise leak the server (and break
-      // consumers whose server doubles lack the EventEmitter API).
-      try {
-        server.removeAllListeners()
-      } catch {
-        // Non-EventEmitter server doubles or already-disposed servers.
-      }
-    }
+    this._server.stop()
     this._connectionStatus = 'disconnected'
     this._waitingSince = null
     this._legacyConnectedAt = 0
     for (const profile of this._profiles.values()) profile.connected = false
-    this.forgetExtensionProtocolVersion()
-  }
-
-  private startHealthCheck(): void {
-    if (this.healthCheckInterval) clearInterval(this.healthCheckInterval)
-
-    this.healthCheckInterval = setInterval(() => {
-      const now = Date.now()
-
-      if (this._profiles.size > 0) {
-        let lostOne = false
-        for (const profile of this._profiles.values()) {
-          if (!profile.connected) continue
-          if (now - profile.lastSeenAt <= 120000) continue
-          profile.connected = false
-          profile.protocolVersion = null
-          lostOne = true
-        }
-        if (![...this._profiles.values()].some((profile) => profile.connected)) {
-          this._connectionStatus = 'disconnected'
-          this._waitingSince = null
-        }
-        if (lostOne) this.broadcastExtensionDisconnected()
-        return
-      }
-
-      const elapsed = now - this._extensionLastSeenAt
-
-      if (this._connectionStatus === 'connected' && elapsed > 120000) {
-        this._connectionStatus = 'connecting'
-        this._waitingSince = Date.now()
-        this.forgetExtensionProtocolVersion()
-        this.broadcastExtensionDisconnected()
-      }
-
-      if (this._connectionStatus === 'connecting' && elapsed > 120000) {
-        this._connectionStatus = 'disconnected'
-        this._waitingSince = null
-      }
-    }, 30000)
+    forgetExtensionProtocolVersion(this.presence)
   }
 
   private broadcastExtensionConnected(): void {
