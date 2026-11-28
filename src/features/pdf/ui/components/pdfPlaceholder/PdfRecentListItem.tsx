@@ -137,7 +137,10 @@ function PdfRecentListItem({
   return (
     <BlurFade className="@container w-full">
       <MagicCard
-        className={cn('border-border w-full rounded-xl', isActive && 'ring-focus/30 ring-1')}
+        className={cn(
+          'border-border/80 w-full overflow-hidden rounded-xl',
+          isActive && 'ring-focus/30 ring-1'
+        )}
       >
         <ListItemCard
           active={isActive}
@@ -146,11 +149,22 @@ function PdfRecentListItem({
             // card stays transparent so a second background cannot be lighter
             // than the outer one (dark `default` is brighter than
             // `surface-secondary`) and the transition does not restart.
-            'group relative rounded-xl border border-transparent bg-transparent p-0 shadow-none',
+            'group relative overflow-hidden rounded-xl border border-transparent bg-transparent p-0 shadow-none',
             isInvalid && 'text-foreground border-danger/30 bg-danger/5'
           )}
           interactive={false}
         >
+          {!isInvalid && (
+            <span
+              aria-hidden
+              className="motion-normal pointer-events-none absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:hidden"
+              style={{
+                background:
+                  'radial-gradient(160px circle at 14% 50%, color-mix(in srgb, var(--selection-color-source, var(--color-accent, #6366f1)) 10%, transparent), transparent 72%)'
+              }}
+            />
+          )}
+
           {isActive && (
             <span
               aria-hidden
@@ -159,7 +173,7 @@ function PdfRecentListItem({
             />
           )}
 
-          <div className="flex w-full items-center gap-3 p-3">
+          <div className="relative flex w-full items-center gap-3 p-3">
             {/* The clickable area is a sibling of the action buttons, not their
                 ancestor: no interactive control is nested inside role=button. */}
             <div
@@ -175,7 +189,7 @@ function PdfRecentListItem({
                 variant={isInvalid ? 'danger' : isActive ? 'primary' : 'ghost'}
                 size="md"
                 className={cn(
-                  'motion-normal ease-standard shrink-0 transition-[color,background-color,border-color]',
+                  'motion-normal ease-standard shrink-0 transition-[color,background-color,border-color,transform] group-hover:scale-105 motion-reduce:scale-100',
                   // Neutral/active cards get a slightly stronger file glyph on
                   // hover or keyboard focus. Invalid and active variants already
                   // carry status colour and must not be repainted.
@@ -197,7 +211,7 @@ function PdfRecentListItem({
                 >
                   {showProgress ? (
                     <span
-                      className="text-ql-10 border-border bg-default text-muted inline-flex items-center rounded-full border px-1.5 py-0.5 font-semibold whitespace-nowrap tabular-nums"
+                      className="text-ql-10 border-border/80 bg-default/70 text-muted inline-flex items-center rounded-full border px-2 py-0.5 font-semibold whitespace-nowrap tabular-nums"
                       data-testid="pdf-recent-progress-label"
                     >
                       {t('pdf_page_progress', {
@@ -252,7 +266,7 @@ function PdfRecentListItem({
                   onClick={handleResumeButtonClick}
                   onPointerDown={(e) => e.stopPropagation()}
                   onMouseDown={(e) => e.stopPropagation()}
-                  className="text-muted motion-normal group-hover:text-foreground group-focus-within:text-foreground hover:bg-default hover:text-foreground ease-standard size-8 shrink-0 p-0 transition-[color,background-color]"
+                  className="text-muted motion-normal group-hover:text-foreground group-focus-within:text-foreground hover:bg-default hover:text-foreground ease-standard size-8 shrink-0 rounded-lg p-0 transition-[color,background-color]"
                   aria-label={t('continue_reading')}
                   title={t('continue_reading')}
                 >
@@ -278,6 +292,19 @@ function PdfRecentListItem({
               )}
             </div>
           </div>
+
+          {showProgress && (
+            <div aria-hidden className="bg-default/60 h-[2px] w-full">
+              <div
+                className="h-full rounded-r-full transition-[width] duration-300"
+                style={{
+                  width: `${Math.min(100, Math.max(2, progressPercent))}%`,
+                  backgroundColor:
+                    'color-mix(in srgb, var(--selection-color-source, var(--color-accent, #6366f1)) 75%, transparent)'
+                }}
+              />
+            </div>
+          )}
         </ListItemCard>
       </MagicCard>
     </BlurFade>

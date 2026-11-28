@@ -96,17 +96,17 @@ describe('AI Home recent work', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     const toggle = screen.getByRole('button', { name: /ai_home.recent_title/ })
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     const panelId = toggle.getAttribute('aria-controls')
     expect(panelId).not.toBeNull()
-    // HeroUI keeps the collapsed panel mounted but hidden, so the trigger can
-    // always name the region it controls and closed content leaves the a11y tree.
-    expect(document.getElementById(panelId!)).not.toBeVisible()
+    expect(document.getElementById(panelId!)).toBeVisible()
 
     fireEvent.click(toggle)
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(document.getElementById(panelId!)).toBeVisible()
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    // HeroUI keeps the collapsed panel mounted but hidden, so the trigger can
+    // always name the region it controls and closed content leaves the a11y tree.
+    expect(document.getElementById(panelId!)).not.toBeVisible()
   })
 
   it('removes a closed section from the accessibility tree', () => {
@@ -117,7 +117,6 @@ describe('AI Home recent work', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     const toggle = screen.getByRole('button', { name: /ai_home.recent_title/ })
 
-    fireEvent.click(toggle)
     expect(screen.getByRole('button', { name: /ai_home.recent_open/ })).toBeInTheDocument()
 
     fireEvent.click(toggle)

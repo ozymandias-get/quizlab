@@ -94,10 +94,10 @@ function PdfRecentList({
         <div key={group.id} className="space-y-2">
           {group.labelKey && (
             <div
-              className={`text-ql-10 text-muted flex items-center gap-2 font-semibold uppercase ${groupIndex > 0 ? 'mt-3' : ''}`}
+              className={`text-ql-10 text-muted/90 flex items-center gap-2 font-semibold uppercase ${groupIndex > 0 ? 'mt-4' : 'mt-1'}`}
             >
               <span className="tracking-ql-label shrink-0">{t(group.labelKey)}</span>
-              <span aria-hidden className="bg-default h-px flex-1" />
+              <span aria-hidden className="bg-border/60 h-px flex-1" />
             </div>
           )}
 

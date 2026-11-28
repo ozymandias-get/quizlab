@@ -85,10 +85,17 @@ const AiHomePinnedProjects = memo(function AiHomePinnedProjects({
                     data-pinned-open=""
                     onClick={() => handleOpen(project)}
                     aria-label={t('ai_home.pinned_open', { name: project.name })}
-                    className="focus-visible:inset-ring-focus motion-normal flex w-full cursor-pointer items-center gap-3 rounded-xl border border-transparent bg-transparent p-3 pr-12 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
+                    className="focus-visible:inset-ring-focus motion-normal relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-transparent bg-transparent p-3 pr-12 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
                   >
+                    <span
+                      aria-hidden
+                      className="motion-normal pointer-events-none absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:hidden"
+                      style={{
+                        background: `radial-gradient(140px circle at 18% 50%, color-mix(in srgb, ${accent} 10%, transparent), transparent 72%)`
+                      }}
+                    />
                     <div
-                      className="motion-normal flex size-8 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105 motion-reduce:scale-100"
+                      className="motion-normal relative flex size-8 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105 motion-reduce:scale-100"
                       style={{
                         color: accent,
                         backgroundColor: `color-mix(in srgb, ${accent} 13%, transparent)`

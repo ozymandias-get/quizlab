@@ -42,14 +42,16 @@ function PdfRecentControls({
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <History className="text-muted h-3.5 w-3.5 shrink-0" />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="border-border/80 bg-default/70 text-muted flex size-7 shrink-0 items-center justify-center rounded-lg border">
+            <History className="h-3.5 w-3.5" />
+          </span>
           <h3 className="text-ql-13 text-foreground truncate font-semibold">
             {t('resume_reading')}
           </h3>
           {recentCount > 0 && (
             <span
-              className="text-ql-11 border-border bg-default text-muted inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1.5 tabular-nums"
+              className="text-ql-11 border-border/80 bg-default/70 text-muted inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1.5 font-medium tabular-nums"
               aria-label={t('recent_count_aria', { count: recentCount })}
             >
               {recentCount}
@@ -97,8 +99,8 @@ function PdfRecentControls({
               onChange={onSearchQueryChange}
               aria-label={t('search_recent')}
             >
-              <SearchField.Group className="border-field-border bg-field h-7 w-full rounded-md">
-                <SearchField.SearchIcon className="text-muted ms-2 size-3.5" />
+              <SearchField.Group className="border-border/80 bg-default/40 focus-within:border-focus/60 focus-within:bg-default/60 h-8 w-full rounded-lg transition-colors">
+                <SearchField.SearchIcon className="text-muted ms-2.5 size-3.5" />
                 <SearchField.Input
                   placeholder={t('search_recent_placeholder')}
                   className="text-ql-12 min-w-0 px-1.5"
@@ -112,7 +114,7 @@ function PdfRecentControls({
             onSelectionChange={(key) => handleSortChange(String(key))}
             aria-label={t('sort_recent_list')}
           >
-            <Select.Trigger className="border-field-border bg-field hover:bg-field-hover hover:border-border-secondary text-foreground text-ql-12 h-7 min-h-7 shrink-0 items-center gap-1.5 rounded-md border py-0 ps-2.5 pe-7 [&_svg]:size-3.5">
+            <Select.Trigger className="border-border/80 bg-default/40 hover:bg-default/70 hover:border-border-secondary text-foreground text-ql-12 h-8 min-h-8 shrink-0 items-center gap-1.5 rounded-lg border py-0 ps-2.5 pe-7 transition-colors [&_svg]:size-3.5">
               <ArrowUpDown className="text-muted pointer-events-none shrink-0" />
               <Select.Value />
               <Select.Indicator />

@@ -38,7 +38,12 @@
     "empty_sites_title": "No sites yet",
     "empty_sites_description": "Add YouTube or your favorite sites to turn this space into your personal launchpad.",
     "get_started_hint": "Pick a model or site to get started.",
-    "refresh_page": "Reload current AI page"
+    "refresh_page": "Reload current AI page",
+    "search_placeholder": "Search models, sites, recent work, or pinned...",
+    "search_clear": "Clear search",
+    "search_empty": "No results matching \"{query}\".",
+    "search_results_count": "{count} results",
+    "open_tabs_count": "{count} open"
   },
   "ai_home_open_tabs_label": "Open tabs",
   "ai_home_more_tabs": "{total} more open tabs",

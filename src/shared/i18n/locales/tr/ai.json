@@ -38,7 +38,12 @@
     "empty_sites_title": "Henüz site eklenmedi",
     "empty_sites_description": "YouTube veya sık kullandığınız siteleri ekleyerek bu alanı kişisel başlatıcınıza dönüştürün.",
     "get_started_hint": "Başlamak için bir model veya site seçin.",
-    "refresh_page": "Sayfayı yenile"
+    "refresh_page": "Sayfayı yenile",
+    "search_placeholder": "Model, site, geçmiş veya sabit proje ara...",
+    "search_clear": "Aramayı temizle",
+    "search_empty": "\"{query}\" ile eşleşen sonuç bulunamadı.",
+    "search_results_count": "{count} sonuç",
+    "open_tabs_count": "{count} açık"
   },
   "ai_home_open_tabs_label": "Açık sekmeler",
   "ai_home_more_tabs": "{total} sekme daha",
