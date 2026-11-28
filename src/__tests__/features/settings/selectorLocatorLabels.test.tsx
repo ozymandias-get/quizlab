@@ -25,7 +25,7 @@ import { render, screen } from '@testing-library/react'
 import i18next from 'i18next'
 import { afterAll, describe, expect, it } from 'vitest'
 
-const translate: TranslateFn = (key, params) => i18next.t(key, params) as string
+const translate: TranslateFn = (key, params) => i18next.t(key, params ?? {}) as string
 
 const CONFIG: AiSelectorConfig = {
   version: 2,
