@@ -50,6 +50,15 @@ async function bootstrap() {
     document.documentElement.dataset.platform = platform
   }
 
+  // Apply the locally persisted theme before the main-process round-trip. The
+  // window can already be revealed while the settings IPC is in flight, and a
+  // light-theme user must not be shown the dark canvas (or dark caption glyphs)
+  // for that gap. The post-hydration apply below stays authoritative because
+  // the main-process store can differ after a profile reset.
+  const earlyThemeMode = useAppearance.getState().themeMode ?? 'dark'
+  applyThemeMode(earlyThemeMode)
+  void getElectronApi()?.setWindowTheme?.(resolveThemeMode(earlyThemeMode))
+
   // Restore persisted preferences from the main process ConfigManager store
   // BEFORE React mounts so stores/hooks that read localStorage synchronously
   // pick up the saved values (appearance, prompts, selector settings, ...).
