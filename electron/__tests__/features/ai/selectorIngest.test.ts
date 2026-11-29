@@ -215,6 +215,130 @@ describe('automatic discovery pair ingest', () => {
     })
   }
 
+  /** Automatic payload whose button is absent read-only, but whose probe would succeed. */
+  function createAutoReadOnlyFailureIngest() {
+    return createIngest({
+      view: OPEN_VIEW,
+      result: (script: string) => {
+        if (script.includes("action: 'probe_composer'")) {
+          return {
+            success: true,
+            action: 'probe_composer',
+            field: 'button',
+            href: 'https://chatgpt.com/',
+            probe: 'ran',
+            cleanup: 'cleared',
+            composerState: 'empty_probed',
+            attempts: [
+              {
+                selector: '#send',
+                matchedSelector: '#send',
+                strategy: 'direct',
+                elementKey: 2,
+                pairWithComposer: true,
+                descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
+              }
+            ]
+          }
+        }
+        if (script.includes("field: 'button'")) {
+          return {
+            success: false,
+            action: 'verify_locator',
+            field: 'button',
+            href: 'https://chatgpt.com/',
+            attempts: [],
+            composerState: 'empty_probe_no_button'
+          }
+        }
+        return verified({
+          field: 'input',
+          matchedSelector: '#composer',
+          descriptor: { tag: 'textarea', dataTestId: 'prompt' }
+        })
+      }
+    })
+  }
+
+  function probeScriptRan(executeScript: ReturnType<typeof vi.fn>): boolean {
+    return executeScript.mock.calls.some(
+      ([, script]) =>
+        typeof script === 'string' &&
+        (script.includes("action: 'probe_composer'") || script.includes('probe: true'))
+    )
+  }
+
+  function behavioralDiscovery() {
+    return {
+      stage: 'behavioral',
+      confidence: 85,
+      buttonConfidence: 80,
+      pairScore: 80,
+      inputGap: 40,
+      buttonGap: 30,
+      behavioral: {
+        composerFocused: true,
+        composerEdited: true,
+        sendControlClicked: true,
+        enterPressed: false,
+        composerCleared: true,
+        conversationChanged: true,
+        sendControlConfirmed: true,
+        independentSignals: 6
+      }
+    }
+  }
+
+  it('does not probe for an automatic semantic/pair discovery payload', async () => {
+    const deps = createAutoReadOnlyFailureIngest()
+    const result = await deps.ingest(autoPair())
+
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'read_only_verification_failed',
+      failedField: 'button'
+    })
+    expect(probeScriptRan(deps.executeScript)).toBe(false)
+    expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
+  it('does not probe for a behavioral learning payload on an empty composer', async () => {
+    const deps = createAutoReadOnlyFailureIngest()
+    const result = await deps.ingest(autoPair({ discovery: behavioralDiscovery() }))
+
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'read_only_verification_failed',
+      failedField: 'button'
+    })
+    expect(probeScriptRan(deps.executeScript)).toBe(false)
+    expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
+  it('does not probe when a mixed payload contains an automatic field', async () => {
+    const deps = createAutoReadOnlyFailureIngest()
+    const result = await deps.ingest(
+      autoPair({
+        discovery: {
+          origin: 'auto_input',
+          confidence: 90,
+          buttonConfidence: 90,
+          pairScore: 80,
+          inputGap: 40,
+          buttonGap: 30
+        }
+      })
+    )
+
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'read_only_verification_failed',
+      failedField: 'button'
+    })
+    expect(probeScriptRan(deps.executeScript)).toBe(false)
+    expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
   it('accepts a high-confidence automatic pair after the normal verification', async () => {
     const deps = createAutoIngest()
     const result = await deps.ingest(autoPair())

@@ -524,6 +524,29 @@ describe('composer pair verification', () => {
     })
   })
 
+  it('rejects a button owned by a different form inside one composer wrapper', async () => {
+    document.body.innerHTML = `
+      <div data-composer-body id="wide">
+        <form id="composer-form">
+          <textarea id="composer"></textarea>
+        </form>
+        <form id="button-form">
+          <button id="send" type="submit">Send</button>
+        </form>
+      </div>
+    `
+    stubRect(document.getElementById('wide') as Element, 500, 0, 600, 160)
+    stubRect(document.getElementById('composer') as Element, 510, 20, 400, 48)
+    stubRect(document.getElementById('send') as Element, 620, 700, 40, 40)
+
+    const result = await runButtonPairCheck(['#send'], ['#composer'])
+    expect(result.error).toBeUndefined()
+    expect(result.attempts?.[0]).toMatchObject({
+      matchedSelector: '#send',
+      pairWithComposer: false
+    })
+  })
+
   it('rejects a button from a separate composer container', async () => {
     document.body.innerHTML = ''
     document.body.innerHTML = `
@@ -548,6 +571,23 @@ describe('composer pair verification', () => {
 
     const right = await runButtonPairCheck(['#send-a'], ['#composer-a'])
     expect(right.attempts?.[0]?.pairWithComposer).toBe(true)
+  })
+
+  it('accepts the send control inside the same form as the only composer', async () => {
+    document.body.innerHTML = `
+      <form id="composer-form">
+        <textarea id="composer"></textarea>
+        <button id="send" type="submit">Send</button>
+      </form>
+    `
+    stubRect(document.getElementById('composer') as Element, 500, 20, 400, 48)
+    stubRect(document.getElementById('send') as Element, 520, 700, 40, 40)
+
+    const result = await runButtonPairCheck(['#send'], ['#composer'])
+    expect(result.attempts?.[0]).toMatchObject({
+      matchedSelector: '#send',
+      pairWithComposer: true
+    })
   })
 
   it('rejects a button from another editor inside one form', async () => {

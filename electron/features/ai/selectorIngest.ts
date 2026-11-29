@@ -275,7 +275,8 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         /** `true` when the pair flow already verified these selectors in this document. */
         verified?: boolean
       } | null,
-      requirePair = false
+      requirePair = false,
+      allowActiveProbe = true
     ): Promise<
       { ok: true; selector: string; candidates: string[] } | { ok: false; reason: string }
     > => {
@@ -330,13 +331,31 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       // candidate resolved to a *twin* — gets one probe run on an empty
       // composer. Candidates from the two DOM states are never merged; the
       // probe's attempts go through the same `verifyPick` rules on their own.
-      let probed = false
-      if (
+      const probeEligible =
         !verified.ok &&
         field === 'button' &&
-        composerInput &&
+        Boolean(composerInput) &&
         PROBE_ELIGIBLE.has(verified.reason)
-      ) {
+      if (probeEligible && !allowActiveProbe) {
+        // Automatic Chrome discovery and behavioral learning are held to the
+        // same read-only policy as Electron automatic discovery: a page observer
+        // that was registered before the probe can read or act on the temporary
+        // character. A manual pick keeps the existing probe path.
+        deps.logVerificationFailure?.(
+          summarizePickFailure(
+            payload.hostname,
+            field,
+            bundle,
+            'read_only_verification_failed',
+            rawResult,
+            'policy_skipped'
+          )
+        )
+        return { ok: false, reason: 'read_only_verification_failed' }
+      }
+
+      let probed = false
+      if (probeEligible && allowActiveProbe && composerInput) {
         // The probe writes into the page, so the document it writes to must be
         // the one that was just verified. A navigation or reload between the two
         // runs would otherwise let the probe type into a fresh page.
@@ -539,7 +558,20 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         }
       }
 
-      const verifiedInput = await verifyOneField('input', payload.input)
+      // Any payload carrying discovery metadata is automatic, including a
+      // mixed manual/automatic pair. Its verification must stay read-only, so a
+      // Chrome discovery or behavioral learning result can never trigger the
+      // temporary-character probe that Electron automatic discovery no longer
+      // uses.
+      const automaticDiscovery = Boolean(payload.discovery)
+
+      const verifiedInput = await verifyOneField(
+        'input',
+        payload.input,
+        undefined,
+        false,
+        !automaticDiscovery
+      )
       if (!verifiedInput.ok) {
         return {
           status: 'verification_failed',
@@ -560,7 +592,8 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
           fingerprint: payload.input.fingerprint,
           verified: true
         },
-        Boolean(payload.discovery)
+        automaticDiscovery,
+        !automaticDiscovery
       )
       if (!verifiedButton.ok) {
         return {

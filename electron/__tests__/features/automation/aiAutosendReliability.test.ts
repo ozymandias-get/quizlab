@@ -815,4 +815,72 @@ describe('aiAutosendReliability', () => {
       expect(textarea.value).toBe('merhaba')
     }, 5000)
   })
+
+  describe('10 - dynamic send button with the authorized message', () => {
+    it('clicks a button that appears only after the real message is placed, without any discovery probe', async () => {
+      document.body.innerHTML = `
+        <main id="thread">
+          <div data-composer-body id="composer-shell">
+            <div role="textbox" contenteditable="true" id="composer"></div>
+          </div>
+        </main>
+      `
+      const composer = document.getElementById('composer') as HTMLDivElement
+      const shell = document.getElementById('composer-shell') as HTMLDivElement
+      const thread = document.getElementById('thread') as HTMLElement
+      const clicks = vi.fn()
+      let dynamicButton: HTMLButtonElement | null = null
+
+      // Real-page shape: the send control only exists while the composer has
+      // text. No probe character is used; the text is the user-authorized
+      // message that the normal send pipeline is placing anyway.
+      const observer = new MutationObserver(() => {
+        if (dynamicButton || !composer.textContent?.includes('merhaba')) return
+        dynamicButton = document.createElement('button')
+        dynamicButton.id = 'dynamic-send'
+        dynamicButton.type = 'submit'
+        dynamicButton.setAttribute('aria-label', 'Send message')
+        dynamicButton.textContent = 'Send'
+        dynamicButton.addEventListener('click', () => {
+          clicks()
+          const message = document.createElement('div')
+          message.setAttribute('data-message-author-role', 'user')
+          message.textContent = 'merhaba'
+          thread.insertBefore(message, shell)
+          composer.textContent = ''
+        })
+        shell.appendChild(dynamicButton)
+      })
+      observer.observe(composer, { childList: true, subtree: true, characterData: true })
+
+      try {
+        const result = await window.eval(
+          generateAutoSendScript(
+            // No button locator: this is the first-send discovery state.
+            { input: '#composer', button: null, submitMode: 'click' },
+            'merhaba',
+            true,
+            false,
+            'auto',
+            30,
+            FAST_BUDGET
+          )
+        )
+
+        expect(clicks).toHaveBeenCalledTimes(1)
+        expect(result.success).toBe(true)
+        expect(result.submitMethod).toBe('button_click')
+        expect(result.submitOutcome).toBe('observed')
+        // The fallback runtime produced repair evidence from this real send, so
+        // the existing staged/promotion policy can learn the button without an
+        // active discovery probe.
+        expect(result.diagnostics.button.recovered).toBe(true)
+        expect(result.diagnostics.button.operationSucceeded).toBe(true)
+        expect(result.diagnostics.button.stableSelector).toBeTruthy()
+        expect(composer.textContent).toBe('')
+      } finally {
+        observer.disconnect()
+      }
+    }, 5000)
+  })
 })

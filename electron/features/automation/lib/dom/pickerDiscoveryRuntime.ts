@@ -723,6 +723,19 @@ export function discoveryPairComposerScope(
   } catch {
     return null
   }
+  // Same canonical hard-reject as discoveryPairEvidenceFor: two different real
+  // forms cannot be one composer pair even when a broad wrapper contains both
+  // and only one active text editor exists in that wrapper.
+  let composerForm: Element | null = null
+  let buttonForm: Element | null = null
+  try {
+    composerForm = composer.closest('form, [role="form"]')
+    buttonForm = button.closest('form, [role="form"]')
+  } catch {
+    composerForm = null
+    buttonForm = null
+  }
+  if (composerForm && buttonForm && composerForm !== buttonForm) return null
   let scope: Element | null = null
   const shell = discoveryFindComposerContainer(composer)
   if (shell) {
