@@ -280,6 +280,20 @@ describe('FocusOverlay', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('wins Escape before a component capture handler stops propagation', () => {
+    const onClose = vi.fn()
+    renderOverlay(onClose)
+    const stopAtDocument = (event: KeyboardEvent) => event.stopPropagation()
+    document.addEventListener('keydown', stopAtDocument, true)
+
+    act(() => {
+      fireEvent.keyDown(closeButton(), { key: 'Escape' })
+    })
+    document.removeEventListener('keydown', stopAtDocument, true)
+
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('does not invoke onClose on Escape when typing in an input', () => {
     const onClose = vi.fn()
     render(

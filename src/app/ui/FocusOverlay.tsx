@@ -151,8 +151,14 @@ function FocusOverlay({
       }
       requestClose()
     }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
+    // Window capture, not a document bubble listener: React Aria components
+    // inside the shell (the focused close button's tooltip among them) install
+    // their own document capture handler for Escape and stop propagation. The
+    // shortcut shown in the hint pill has to win before those layers, while the
+    // nested-layer checks above still leave a real menu/popover/dialog in
+    // control of its own Escape.
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
   }, [isDialogOpen, requestClose])
 
   useEffect(() => {
