@@ -41,7 +41,7 @@ describe('PinAiProjectDialog', () => {
 
     expect(screen.getByText('ai_home.pin_choose_tab')).toBeInTheDocument()
 
-    const secondTab = screen.getByRole('button', { name: /chatgpt\.com\/c\/two/ })
+    const secondTab = screen.getByRole('radio', { name: /chatgpt\.com\/c\/two/ })
     fireEvent.click(secondTab)
 
     fireEvent.click(screen.getByRole('button', { name: 'ai_home.pin_next' }))

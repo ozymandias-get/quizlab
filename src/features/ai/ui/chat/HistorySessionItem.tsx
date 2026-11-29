@@ -1,6 +1,6 @@
 import { Input } from '@app/components/ui/input'
 import { FOCUS_DEFER_MS } from '@shared/constants/timingConstants'
-import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
+import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
 import { Check, Loader2, MessageSquare, Pencil, Trash2, X } from 'lucide-react'
@@ -175,7 +175,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
                 aria-busy={isSavingEdit || undefined}
                 aria-label={t('api_chat_save')}
                 title={t('api_chat_save')}
-                className="shrink-0 text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-300 disabled:opacity-40"
+                className="text-success hover:bg-success-soft hover:text-success shrink-0 disabled:opacity-40"
               >
                 {isSavingEdit ? <Loader2 className="animate-spin" /> : <Check />}
               </IconButton>
@@ -200,12 +200,13 @@ const HistorySessionItem = memo(function HistorySessionItem({
           </div>
         </div>
       ) : (
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={() => onSelect(session.id)}
           aria-label={session.title}
           aria-current={isActive || undefined}
-          className="focus-visible:ring-focus flex min-w-0 flex-1 items-center gap-3 rounded-md pr-20 text-left focus-visible:ring-2 focus-visible:outline-none"
+          className="h-auto min-w-0 flex-1 justify-start gap-3 rounded-md px-0 pr-20 text-left whitespace-normal md:h-auto"
         >
           {icon}
 
@@ -225,7 +226,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
             </div>
             {metadata}
           </div>
-        </button>
+        </Button>
       )}
 
       {/* Action buttons are siblings of the selection button, never nested

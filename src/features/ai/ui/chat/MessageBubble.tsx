@@ -8,6 +8,7 @@ import { useToastActions } from '@app/providers'
 import { useDialogBehavior } from '@shared/hooks'
 import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
+import { Toolbar } from '@heroui/react'
 import { Copy, Download, Maximize2, Minus, Pencil, Plus, RefreshCw, X } from 'lucide-react'
 import { memo, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -197,16 +198,17 @@ const MessageBubble = memo(function MessageBubble({
         {message.images && message.images.length > 0 && (
           <div className="relative mb-2 flex flex-wrap gap-2">
             {message.images.map((img, i) => (
-              <button
+              <Button
                 // eslint-disable-next-line react/no-array-index-key -- Static content parts, stable order
                 key={i}
                 type="button"
+                variant="ghost"
                 onClick={() => openPreview(img)}
-                className="focus-visible:ring-focus border-border cursor-zoom-in overflow-hidden rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
+                className="border-border h-auto w-auto shrink-0 cursor-zoom-in justify-start overflow-hidden rounded-lg border p-0 md:h-auto"
                 aria-label={t('api_chat_open_image')}
               >
                 <img src={img} alt="" className="max-h-[200px] max-w-[200px] object-cover" />
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -268,8 +270,7 @@ const MessageBubble = memo(function MessageBubble({
               </div>
 
               {/* Floating control bar: zoom, actual size, copy and save. */}
-              <div
-                role="toolbar"
+              <Toolbar
                 aria-label={t('api_chat_open_image')}
                 className="border-border absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-full border bg-black/55 px-2 py-1.5 text-white/90 shadow-[var(--overlay-shadow)]"
               >
@@ -300,21 +301,25 @@ const MessageBubble = memo(function MessageBubble({
                 >
                   <Plus />
                 </IconButton>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="xs"
                   onClick={() => setPreviewZoom(1)}
-                  className="text-ql-11 focus-visible:ring-focus hover:bg-default rounded-full px-2.5 py-1 font-medium text-white/80 transition-colors hover:text-white focus-visible:ring-2 focus-visible:outline-none"
+                  className="text-ql-11 hover:bg-default h-auto rounded-full px-2.5 py-1 font-medium text-white/80 hover:text-white"
                 >
                   {t('fit_to_screen')}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="xs"
                   onClick={showActualSize}
-                  className="text-ql-11 focus-visible:ring-focus hover:bg-default flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-white/80 transition-colors hover:text-white focus-visible:ring-2 focus-visible:outline-none"
+                  className="text-ql-11 hover:bg-default h-auto rounded-full px-2.5 py-1 font-medium text-white/80 hover:text-white"
                 >
                   <Maximize2 className="size-3" aria-hidden />
                   100%
-                </button>
+                </Button>
                 <span aria-hidden className="bg-default mx-0.5 h-4 w-px" />
                 <IconButton
                   type="button"
@@ -338,7 +343,7 @@ const MessageBubble = memo(function MessageBubble({
                 >
                   <Download />
                 </IconButton>
-              </div>
+              </Toolbar>
             </div>,
             document.body
           )}

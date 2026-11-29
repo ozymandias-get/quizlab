@@ -7,6 +7,7 @@ import { getElectronApi } from '@shared/lib/electronApi'
 import { Button } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
+import { Radio, RadioGroup } from '@heroui/react'
 import { ArrowLeft, Pin } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -118,45 +119,47 @@ const PinAiProjectDialog = function PinAiProjectDialog({
       </DialogDescription>
 
       {step === 'tab' ? (
-        <div className="custom-scrollbar mt-4 flex max-h-64 flex-col gap-1.5 overflow-y-auto pr-1">
+        <RadioGroup
+          value={selectedTabId}
+          onChange={setSelectedTabId}
+          aria-label={t('ai_home.pin_choose_tab')}
+          className="custom-scrollbar mt-4 flex max-h-64 flex-col gap-1.5 overflow-y-auto pr-1"
+        >
           {pinnableTabs.map((tab) => {
             const site = aiSites[tab.modelId]
             const label = getTabLabel(tab, aiSites)
             const icon = getAiIcon(site?.icon || tab.modelId)
-            const isSelected = tab.id === selectedTab?.id
             const tabUrl = getTabUrl(tab.id, tab.modelId)
             return (
-              <button
+              <Radio
                 key={tab.id}
-                type="button"
-                onClick={() => setSelectedTabId(tab.id)}
-                aria-pressed={isSelected}
-                className={`motion-normal ease-standard focus-visible:ring-focus flex w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none ${
-                  isSelected
-                    ? 'border-border bg-default'
-                    : 'hover:bg-surface-secondary border-transparent'
-                }`}
+                value={tab.id}
+                className="motion-normal ease-standard data-[selected]:border-border data-[selected]:bg-default not-data-[selected]:hover:bg-surface-secondary mt-0 w-full cursor-pointer rounded-xl border border-transparent px-3 py-2 transition-colors"
               >
-                <div className="border-border bg-default flex size-7 shrink-0 items-center justify-center rounded-lg border">
-                  {icon ?? (
-                    <span className="text-accent text-ql-12 font-bold uppercase" aria-hidden>
-                      {label.charAt(0)}
-                    </span>
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-ql-13 text-foreground truncate font-medium">{label}</div>
-                  {tabUrl && (
-                    <div className="text-ql-10 text-muted mt-0.5 truncate">
-                      {tabUrl.replace(/^https?:\/\//, '')}
-                    </div>
-                  )}
-                </div>
-                {isSelected && <Pin aria-hidden className="text-accent h-3.5 w-3.5 shrink-0" />}
-              </button>
+                <Radio.Content className="flex w-full items-center gap-2.5">
+                  <div className="border-border bg-default flex size-7 shrink-0 items-center justify-center rounded-lg border">
+                    {icon ?? (
+                      <span className="text-accent text-ql-12 font-bold uppercase" aria-hidden>
+                        {label.charAt(0)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-ql-13 text-foreground truncate font-medium">{label}</div>
+                    {tabUrl && (
+                      <div className="text-ql-10 text-muted mt-0.5 truncate">
+                        {tabUrl.replace(/^https?:\/\//, '')}
+                      </div>
+                    )}
+                  </div>
+                  <Radio.Control>
+                    <Radio.Indicator />
+                  </Radio.Control>
+                </Radio.Content>
+              </Radio>
             )
           })}
-        </div>
+        </RadioGroup>
       ) : (
         <div className="mt-4">
           <label

@@ -4,6 +4,7 @@ import { useChatUiStore } from '@features/ai'
 
 import { retireManagedView } from '@shared/hooks/aiContent/managedViewLifecycle'
 import { useToastActions } from '@shared/stores/toastStore'
+import { Button } from '@shared/ui/components/primitives'
 
 import { type ReactNode, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -227,13 +228,14 @@ function AiProvider({ children }: { children: ReactNode }) {
                                     <p className="text-foreground text-ql-14 font-medium">
                                       {t('error_registry_not_loaded')}
                                     </p>
-                                    <button
+                                    <Button
                                       type="button"
-                                      className="text-foreground focus-visible:ring-focus text-ql-14 border-border bg-surface hover:bg-default rounded-lg border px-4 py-2 font-medium focus-visible:ring-2 focus-visible:outline-none"
+                                      variant="outline"
+                                      className="text-ql-14 h-auto px-4 py-2 md:h-auto"
                                       onClick={() => void refetch()}
                                     >
                                       {t('try_again')}
-                                    </button>
+                                    </Button>
                                   </div>
                                 ) : isRegistryLoaded && isTabsInitialized ? (
                                   children
