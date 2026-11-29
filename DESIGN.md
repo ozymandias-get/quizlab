@@ -345,19 +345,25 @@ wiring, overlay placement, portalling, timers and enter/exit transitions.
 
 Wrappers exist only where QuizLab needs behaviour HeroUI does not provide:
 
-| Wrapper                                   | Why                                                                                            |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `primitives/button.tsx`                   | Maps historical variant/size names to HeroUI, pins desktop density                             |
-| `primitives/tooltip.tsx`                  | Global dismissal for native-view pointer loss; keeps the compound API                          |
-| `app/components/ui/dialog.tsx`            | Native-view dialog registry + Electron focus rules; unmounts on close (see §8)                 |
-| `app/components/ui/menu.tsx`              | Shared menu surface used by portalled context menus                                            |
-| `app/components/ui/dock.tsx`              | Vertical rail geometry tied to the resizer                                                     |
-| `app/components/ui/magic-card.tsx`        | Plain token-driven card surface; HeroUI Card's slot padding would change existing row geometry |
-| `app/components/ui/blur-fade.tsx`         | Mount reveal + stagger. Historical name; there is no blur or Motion                            |
-| `app/components/Toast/ToastContainer.tsx` | Store ↔ `ToastQueue` bridge. HeroUI owns the queue, timers, stack and animation                |
-| `primitives/ToolbarButton.tsx`            | Density + tooltip. Renders `ToggleButton` only when a real `isActive` contract exists          |
+| Wrapper                                                                    | Why                                                                                                      |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `primitives/button.tsx`                                                    | Maps historical variant/size names to HeroUI, pins desktop density                                       |
+| `primitives/tooltip.tsx`                                                   | Global dismissal for native-view pointer loss; keeps the compound API                                    |
+| `app/components/ui/dialog.tsx`                                             | Native-view dialog registry + Electron focus rules; unmounts on close (see §8)                           |
+| `app/components/ui/menu.tsx`                                               | Shared menu surface used by portalled context menus                                                      |
+| `app/components/ui/dock.tsx`                                               | Vertical rail geometry tied to the resizer                                                               |
+| `app/components/ui/magic-card.tsx`                                         | Plain token-driven card surface; HeroUI Card's slot padding would change existing row geometry           |
+| `app/components/ui/blur-fade.tsx`                                          | Mount reveal + stagger. Historical name; there is no blur or Motion                                      |
+| `app/components/Toast/ToastContainer.tsx`                                  | Store ↔ `ToastQueue` bridge. HeroUI owns the queue, timers, stack and animation                          |
+| `primitives/ToolbarButton.tsx`                                             | Density + tooltip. Renders `ToggleButton` only when a real `isActive` contract exists                    |
+| `app/components/ui/{input,textarea,switch,avatar,separator,kbd,label}.tsx` | Map historical prop names and the compact desktop density onto HeroUI; no interaction logic of their own |
 
 Everything else must call HeroUI directly.
+
+`app/components/ui/badge.tsx` is the one remaining atom wrapper: a token-only
+label pinned to the 16/20/24px heights the compact chrome uses. HeroUI `Chip`
+sizes would grow those rows, so it stays a styling wrapper rather than a second
+component system.
 
 ### Kept custom implementations
 
@@ -379,6 +385,21 @@ These are deliberate, not missed migrations:
 - **`ModelSelector`.** A dense inline searchable model picker inside the send
   composer. Its active-descendant keyboard model and trigger geometry are
   preserved; data sections still use HeroUI `Select`.
+- **PDF thumbnail rail cell and recent-file row.** The thumbnail cell is a
+  virtualised grid cell that hosts a PDF.js canvas; the recent row is a composite
+  activation surface with sibling resume/relink/delete buttons, a Delete
+  shortcut and the single MagicCard hover owner. Neither needs HeroUI press or
+  disabled state, and wrapping them would add a second hover/focus layer inside
+  a surface that already has one.
+- **`ErrorBoundary`.** It renders after the React tree has failed; importing the
+  component library into its fallback risks failing twice. It keeps its isolated
+  stylesheet.
+- **Toast inline link.** `ToastItem` renders detected URLs as `role="link"`
+  buttons that call `openExternal`; a real anchor would navigate the renderer
+  inside Electron.
+- **Text-selection toolbar buttons.** `PdfSelectionMenu` items are `role="menuitem"`
+  controls inside a `MenuSurface` with its own `data-escape-owned` + roving-focus
+  contract, so they stay native buttons.
 
 ### Interaction contracts
 
