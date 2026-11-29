@@ -249,6 +249,34 @@ describe('automatic composer discovery (generated engine)', () => {
     expect(discovered.result.buttonEvidence?.rejected).toBe('pair_mismatch')
   })
 
+  it('rejects readonly, disabled and inert composers', () => {
+    stubViewport()
+    const engine = loadEngine()
+    const shell = append(document.createElement('div'))
+    shell.setAttribute('data-composer-body', '')
+    setRect(shell, { left: 0, top: 700, width: 800, height: 120 })
+    const field = document.createElement('textarea')
+    field.setAttribute('placeholder', 'Message')
+    field.setAttribute('readonly', '')
+    shell.appendChild(field)
+    setRect(field, { left: 20, top: 720, width: 600, height: 48 })
+    const send = document.createElement('button')
+    send.setAttribute('type', 'submit')
+    send.setAttribute('aria-label', 'Send message')
+    shell.appendChild(send)
+    setRect(send, { left: 730, top: 722, width: 40, height: 40 })
+
+    expect(engine.discoverComposerPair().inputElement).toBeNull()
+
+    field.removeAttribute('readonly')
+    field.disabled = true
+    expect(engine.discoverComposerPair().inputElement).toBeNull()
+
+    field.disabled = false
+    shell.setAttribute('inert', '')
+    expect(engine.discoverComposerPair().inputElement).toBeNull()
+  })
+
   it('snapshots only structural/commercial attributes and diffs send rendering', () => {
     stubViewport()
     const engine = loadEngine()
@@ -270,6 +298,9 @@ describe('automatic composer discovery (generated engine)', () => {
     expect(engine.isComposerEmpty(empty)).toBe(true)
     const filled = buildComposer({ value: 'hello' }).editor
     expect(engine.isComposerEmpty(filled)).toBe(false)
+    // Whitespace the user actually typed is a draft, not an empty editor.
+    const whitespace = buildComposer({ value: '   ' }).editor
+    expect(engine.isComposerEmpty(whitespace)).toBe(false)
   })
 
   it('scores behavioral evidence without ever accepting message content', () => {
@@ -395,6 +426,32 @@ describe('discovery acceptance policy', () => {
         navigated: false
       })
     ).toBe(true)
+  })
+
+  it('does not let differential evidence override a hard-rejected button', () => {
+    const result = makeResult({
+      buttonEvidence: {
+        selector: '#attach',
+        score: 90,
+        scoreGap: 40,
+        candidateCount: 2,
+        signals: ['near_composer'],
+        rejected: 'blocked_control'
+      },
+      differential: {
+        phase: 'probe_ran',
+        skipReason: null,
+        mutationCount: 4,
+        appearedControls: 1,
+        disappearedControls: 0,
+        enabledControls: 0,
+        disabledControls: 0,
+        cleanedUp: true,
+        navigated: false,
+        selectedControlAppeared: true
+      }
+    })
+    expect(evaluateDiscoveryResult({ result, hasWorkingConfig: false })).toBe('ambiguous')
   })
 
   it('does not promote Enter-only behavior without independent evidence', () => {

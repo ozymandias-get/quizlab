@@ -417,6 +417,11 @@ var QuizlabSelectorEngine = (function () {
 };
     const discoveryIsVisibleElement = function discoveryIsVisibleElement(el) {
   if (!el || !el.isConnected) return false;
+  try {
+    if (el.closest("[inert]")) return false;
+    if (el.getAttribute("aria-hidden") === "true") return false;
+  } catch {
+  }
   let rect;
   try {
     rect = el.getBoundingClientRect();
@@ -498,6 +503,14 @@ var QuizlabSelectorEngine = (function () {
     const discoveryIsDisabled = function discoveryIsDisabled(el) {
   if (el.disabled === true) return true;
   if (el.getAttribute("aria-disabled") === "true") return true;
+  const tag = (el.tagName || "").toLowerCase();
+  if ((tag === "input" || tag === "textarea") && el.readOnly === true) {
+    return true;
+  }
+  try {
+    if (el.closest("[inert]")) return true;
+  } catch {
+  }
   return false;
 };
     const discoveryResolveTextEntry = function discoveryResolveTextEntry(el) {
@@ -557,10 +570,10 @@ var QuizlabSelectorEngine = (function () {
   walk(document);
   return roots;
 };
-    const discoveryCollectInputCandidates = function discoveryCollectInputCandidates() {
+    const discoveryCollectInputCandidates = function discoveryCollectInputCandidates(rootsHint) {
   const seen = /* @__PURE__ */ new Set();
   const result = [];
-  for (const root of discoveryCollectRoots()) {
+  for (const root of rootsHint ?? discoveryCollectRoots()) {
     let matches = [];
     try {
       matches = [
@@ -623,6 +636,9 @@ var QuizlabSelectorEngine = (function () {
     const discoveryScoreInputCandidate = function discoveryScoreInputCandidate(el) {
   const signals = [];
   if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: "hidden" };
+  if (discoveryIsDisabled(el)) {
+    return { score: 0, signals: ["blocked_control"], rejected: "blocked_control" };
+  }
   const info = discoveryReadSignals(el);
   if (discoveryLooksLikeSearchField(info)) {
     return { score: 0, signals: ["search_fields"], rejected: "search_field" };
@@ -702,6 +718,9 @@ var QuizlabSelectorEngine = (function () {
     const discoveryScoreButtonCandidate = function discoveryScoreButtonCandidate(el, input, withinComposer) {
   const signals = [];
   if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: "hidden" };
+  if (discoveryIsDisabled(el)) {
+    return { score: 0, signals: ["blocked_control"], rejected: "blocked_control" };
+  }
   if (discoveryIsBlockedControl(el)) {
     return { score: 0, signals: ["blocked_control"], rejected: "blocked_control" };
   }
@@ -825,7 +844,7 @@ var QuizlabSelectorEngine = (function () {
   };
   return Math.max(depthOf(a), depthOf(b));
 };
-    const discoveryPairEvidenceFor = function discoveryPairEvidenceFor(input, button) {
+    const discoveryPairEvidenceFor = function discoveryPairEvidenceFor(input, button, composerHint) {
   const signals = [];
   if (!input || !button) {
     return {
@@ -859,7 +878,7 @@ var QuizlabSelectorEngine = (function () {
   }
   const ancestor = discoveryCommonAncestor(input, button);
   const depth = ancestor ? discoveryAncestorDistance(input, button, ancestor) : 99;
-  const inputComposer = discoveryFindComposerContainer(input);
+  const inputComposer = composerHint !== void 0 ? composerHint : discoveryFindComposerContainer(input);
   const sameComposerContainer = Boolean(
     inputComposer && (inputComposer === button || inputComposer.contains(button))
   );
@@ -924,9 +943,9 @@ var QuizlabSelectorEngine = (function () {
     sameForm
   };
 };
-    const discoveryCollectButtonCandidates = function discoveryCollectButtonCandidates(input, scopeToComposer) {
-  const composer = scopeToComposer ? discoveryFindComposerContainer(input) : null;
-  const roots = composer ? [composer] : discoveryCollectRoots();
+    const discoveryCollectButtonCandidates = function discoveryCollectButtonCandidates(input, scopeToComposer, composerHint, rootsHint) {
+  const composer = scopeToComposer ? composerHint !== void 0 ? composerHint : discoveryFindComposerContainer(input) : null;
+  const roots = composer ? [composer] : rootsHint ?? discoveryCollectRoots();
   const seen = /* @__PURE__ */ new Set();
   const result = [];
   for (const root of roots) {
@@ -1017,13 +1036,12 @@ var QuizlabSelectorEngine = (function () {
     const discoveryComposerIsEmpty = function discoveryComposerIsEmpty(el) {
   if (!el) return false;
   const tag = (el.tagName || "").toLowerCase();
-  let text = "";
   if (tag === "textarea" || tag === "input") {
-    text = String(el.value || "");
+    if (String(el.value || "").length > 0) return false;
   } else {
-    text = String(el.innerText || el.textContent || "");
+    const text = String(el.innerText || el.textContent || "");
+    if (text.replaceAll(/[\n\r\u200b]/g, "").length > 0) return false;
   }
-  if (text.replaceAll(/[\s\n\r\u200b\u200c\u200d\ufeff]/g, "").length > 0) return false;
   try {
     if (el.querySelector("img, figure, picture, video, audio, a[href]")) return false;
     if (el.querySelector('[data-mention], [data-testid="mention"]')) return false;
@@ -1032,6 +1050,24 @@ var QuizlabSelectorEngine = (function () {
   } catch {
   }
   return true;
+};
+    const discoveryComposerIsProbeable = function discoveryComposerIsProbeable(el) {
+  if (!el || !el.isConnected) return false;
+  if (discoveryIsDisabled(el)) return false;
+  const tag = (el.tagName || "").toLowerCase();
+  if (tag !== "textarea" && tag !== "input" && !isElementContentEditable(el)) return false;
+  return true;
+};
+    const discoveryDeepActiveElement = function discoveryDeepActiveElement() {
+  let active = document.activeElement;
+  let depth = 0;
+  while (active && depth < 8) {
+    const shadow = active.shadowRoot;
+    if (!shadow || !shadow.activeElement) break;
+    active = shadow.activeElement;
+    depth += 1;
+  }
+  return active;
 };
     const discoverySnapshotRegion = function discoverySnapshotRegion(root) {
   if (!root) return [];
@@ -1114,31 +1150,36 @@ var QuizlabSelectorEngine = (function () {
 };
     const discoveryDiscoverComposerPair = function discoveryDiscoverComposerPair() {
   const href = String(typeof location !== "undefined" && location.href || "");
-  const inputs = discoveryCollectInputCandidates();
+  const roots = discoveryCollectRoots();
+  const inputs = discoveryCollectInputCandidates(roots);
   const inputBest = discoveryBestCandidate(inputs, discoveryScoreInputCandidate);
   const inputElement = inputBest.candidate;
-  let buttons = discoveryCollectButtonCandidates(inputElement, true);
+  const composer = discoveryFindComposerContainer(inputElement);
+  let buttons = discoveryCollectButtonCandidates(inputElement, true, composer, roots);
   if (buttons.length === 0 && inputElement) {
-    buttons = discoveryCollectButtonCandidates(inputElement, false);
+    buttons = discoveryCollectButtonCandidates(inputElement, false, null, roots);
   }
   let buttonBest = discoveryBestCandidate(
     buttons,
-    (el) => discoveryScoreButtonCandidate(
-      el,
-      inputElement,
-      Boolean(discoveryFindComposerContainer(inputElement)?.contains(el))
-    )
+    (el) => discoveryScoreButtonCandidate(el, inputElement, Boolean(composer?.contains(el)))
   );
-  let pair = discoveryPairEvidenceFor(inputElement, buttonBest.candidate);
+  let pair = discoveryPairEvidenceFor(
+    inputElement,
+    buttonBest.candidate,
+    composer
+  );
   if (pair.rejected && inputElement) {
-    const scoped = discoveryCollectButtonCandidates(inputElement, true);
+    const scoped = discoveryCollectButtonCandidates(inputElement, true, composer, roots);
     if (scoped.length > 0) {
-      const composer = discoveryFindComposerContainer(inputElement);
       const retry = discoveryBestCandidate(
         scoped,
         (el) => discoveryScoreButtonCandidate(el, inputElement, Boolean(composer?.contains(el)))
       );
-      const retryPair = discoveryPairEvidenceFor(inputElement, retry.candidate);
+      const retryPair = discoveryPairEvidenceFor(
+        inputElement,
+        retry.candidate,
+        composer
+      );
       if (!retryPair.rejected) {
         buttonBest = retry;
         pair = retryPair;
@@ -1149,7 +1190,10 @@ var QuizlabSelectorEngine = (function () {
   const acceptedInput = inputBundle && inputBest.rejected === null && inputBest.score >= DISCOVERY_INPUT_MIN_SCORE && inputBest.scoreGap >= DISCOVERY_MIN_SCORE_GAP ? inputBundle : null;
   const buttonElement = buttonBest.candidate;
   const buttonBundle = buttonElement ? discoveryBuildBundle(buttonElement, "button") : null;
-  const acceptedButton = acceptedInput && buttonBundle && buttonBest.rejected === null && !pair.rejected && buttonBest.score >= DISCOVERY_BUTTON_MIN_SCORE && buttonBest.scoreGap >= DISCOVERY_MIN_SCORE_GAP && pair.score >= DISCOVERY_PAIR_MIN_SCORE ? buttonBundle : null;
+  const hasFunctionalButtonEvidence = Boolean(
+    buttonElement && (discoveryHasSendSignal(buttonElement) || buttonElement.hasAttribute("data-composer-submit") || buttonBest.signals.includes("type_submit") || buttonBest.candidateCount === 1 && buttonBest.signals.includes("in_composer"))
+  );
+  const acceptedButton = acceptedInput && buttonBundle && hasFunctionalButtonEvidence && buttonBest.rejected === null && !pair.rejected && buttonBest.score >= DISCOVERY_BUTTON_MIN_SCORE && buttonBest.scoreGap >= DISCOVERY_MIN_SCORE_GAP && pair.score >= DISCOVERY_PAIR_MIN_SCORE ? buttonBundle : null;
   const result = {
     stage: "semantic",
     href,

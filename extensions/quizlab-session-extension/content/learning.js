@@ -12,6 +12,12 @@
  *   - nothing is sent anywhere except the existing QuizLab bridge transfer,
  *     which re-verifies the pair in the app;
  *   - the session ends on timeout, navigation, cancel or a successful send.
+ *
+ * Evidence is bound to ONE send attempt. Each attempt snapshots the composer
+ * and conversation structure before the send, has its own observation window,
+ * and is discarded on failure. A mutation outside the composer only counts when
+ * it added a *new* conversation block; streaming text inside an existing AI
+ * message, side panels and notifications never count.
  */
 ;(() => {
   'use strict'
@@ -20,7 +26,10 @@
   const UI_ATTRIBUTE = 'data-quizlab-learning-ui'
   const SESSION_MS = 10 * 60 * 1000
   const SEND_WINDOW_MS = 3000
+  const ATTEMPT_SETTLE_MS = 350
   const MAX_MUTATIONS = 120
+  const TURN_SELECTOR =
+    '[data-message-author-role], [data-testid*="conversation-turn" i], article, [role="article"]'
 
   let active = null
 
@@ -146,78 +155,162 @@
     )
   }
 
-  async function evaluateSend(current) {
-    if (!active || active !== current || current.finished) return
-    const empty = ENGINE.isComposerEmpty(current.inputElement)
-    if (!empty) return
-    const evidence = ENGINE.learnedEvidence({
-      composerFocused: current.focusedOnce,
-      composerEdited: current.edited,
-      sendControlClicked: current.sendClicked,
-      enterPressed: current.enterPressed,
-      composerCleared: true,
-      conversationChanged: current.conversationChanged,
-      sendControlConfirmed: false
-    })
-    if (evidence.independentSignals < 2) return
-    if (!current.sendClicked && !current.enterPressed) return
-    if (!current.conversationChanged && !current.sendClicked) return
+  /** Direct children of the conversation root, used to tell a new block apart. */
+  function snapshotConversation(current) {
+    const directChildren = new Set()
+    const turns = new Set()
+    const root = current.conversationRoot
+    if (!root) return { directChildren, turns }
+    for (const child of root.children) directChildren.add(child)
+    try {
+      for (const turn of root.querySelectorAll(TURN_SELECTOR)) turns.add(turn)
+    } catch {
+      // Ignore an unsupported selector in this DOM.
+    }
+    return { directChildren, turns }
+  }
 
-    const discovered = ENGINE.discoverComposerPair()
+  function clearAttempt(current) {
+    if (!current.attempt) return
+    if (current.attempt.timer) window.clearTimeout(current.attempt.timer)
+    if (current.attempt.windowTimer) window.clearTimeout(current.attempt.windowTimer)
+    current.attempt = null
+  }
+
+  function scheduleEvaluation(current) {
+    const attempt = current.attempt
+    if (!attempt || attempt.finished) return
+    if (attempt.timer) window.clearTimeout(attempt.timer)
+    attempt.timer = window.setTimeout(() => {
+      if (!current.attempt || current.attempt !== attempt) return
+      attempt.timer = null
+      void evaluateSend(current, attempt)
+    }, ATTEMPT_SETTLE_MS)
+  }
+
+  /**
+   * Starts one attempt from a real interaction. The conversation snapshot is
+   * taken here, before the site processes the click/Enter, so only blocks added
+   * afterwards can count as the new message.
+   */
+  function beginAttempt(current, kind, discovered) {
     const result = discovered && discovered.result
-    const clickedFallback = current.clickedBundle
-    const inputBundle = (result && result.input) || current.inputBundle
-    const buttonBundle = (result && result.button) || clickedFallback
-    const pairEvidence = (result && result.pairEvidence) || current.pairEvidence
-    if (!inputBundle || !buttonBundle) return
-    if (!bundleHasIdentity(inputBundle) || !bundleHasIdentity(buttonBundle)) return
+    if (!result || !result.input) return false
+    clearAttempt(current)
+    const baseline = snapshotConversation(current)
+    current.attempt = {
+      kind,
+      startedAt: Date.now(),
+      finished: false,
+      timer: null,
+      baseline,
+      newConversationBlock: false,
+      inputBundle: result.input,
+      buttonBundle: result.button || null,
+      inputEvidence: result.inputEvidence || null,
+      buttonEvidence: result.buttonEvidence || null,
+      pairEvidence: result.pairEvidence || null
+    }
+    const attempt = current.attempt
+    scheduleEvaluation(current)
+    // The attempt window is bounded: a send that never renders a new message
+    // leaves no evidence behind for a later, unrelated interaction.
+    attempt.windowTimer = window.setTimeout(() => {
+      if (current.attempt !== attempt) return
+      clearAttempt(current)
+    }, SEND_WINDOW_MS)
+    current.timers.push(attempt.windowTimer)
+    return true
+  }
 
-    const thresholds = ENGINE.discoveryThresholds || {}
-    if (
-      typeof thresholds.inputMinScore === 'number' &&
-      result &&
-      result.inputEvidence &&
-      result.inputEvidence.score < thresholds.inputMinScore
-    ) {
+  async function evaluateSend(current, attempt) {
+    if (!active || active !== current || current.attempt !== attempt || attempt.finished) return
+    if (String(location.href || '') !== current.startHref && !attempt.newConversationBlock) {
+      // A URL change without a new conversation block is a real navigation, not
+      // a send. Invalidate the observation state instead of letting it merge
+      // with a different document. A send that both adds the message and
+      // updates the chat URL is accepted on its structural evidence.
+      stopActive('navigated')
       return
     }
-    if (
-      typeof thresholds.pairMinScore === 'number' &&
-      pairEvidence &&
-      pairEvidence.score < thresholds.pairMinScore
-    ) {
+    if (Date.now() - attempt.startedAt > SEND_WINDOW_MS) {
+      clearAttempt(current)
       return
     }
-    if (pairEvidence && pairEvidence.rejected) return
+    if (!current.inputElement || !ENGINE.isComposerEmpty(current.inputElement)) return
 
-    const canConfirm =
-      current.sendClicked ||
-      (current.enterPressed &&
-        (current.conversationChanged ||
-          (result && result.buttonEvidence && result.buttonEvidence.score >= 60)))
-    if (!canConfirm) {
-      // Enter can clear a composer without sending (multiline editor). Without
-      // an independent signal, no button locator is invented.
-      if (current.enterPressed) {
+    const inputBundle = attempt.inputBundle
+    const buttonBundle = attempt.buttonBundle
+    if (!inputBundle || !buttonBundle) {
+      if (attempt.kind === 'enter') {
         sendToWorker({
           type: 'selector_learning_incomplete',
           sessionId: current.sessionId,
           reason: 'enter_without_button_evidence'
         })
       }
+      clearAttempt(current)
+      return
+    }
+    if (!bundleHasIdentity(inputBundle) || !bundleHasIdentity(buttonBundle)) {
+      clearAttempt(current)
       return
     }
 
-    const confirmed = ENGINE.learnedEvidence({
+    const thresholds = ENGINE.discoveryThresholds || {}
+    if (
+      typeof thresholds.inputMinScore === 'number' &&
+      attempt.inputEvidence &&
+      attempt.inputEvidence.score < thresholds.inputMinScore
+    ) {
+      clearAttempt(current)
+      return
+    }
+    if (
+      typeof thresholds.pairMinScore === 'number' &&
+      attempt.pairEvidence &&
+      attempt.pairEvidence.score < thresholds.pairMinScore
+    ) {
+      clearAttempt(current)
+      return
+    }
+    if (attempt.pairEvidence && attempt.pairEvidence.rejected) {
+      clearAttempt(current)
+      return
+    }
+
+    // A real send is confirmed by a *new conversation block* plus a concrete
+    // button bundle. A click alone or an emptied composer alone is not enough:
+    // the click could have been swallowed and the composer can clear for reasons
+    // unrelated to sending.
+    const canConfirm = attempt.newConversationBlock && Boolean(attempt.buttonBundle)
+    if (!canConfirm) {
+      if (attempt.kind === 'enter') {
+        sendToWorker({
+          type: 'selector_learning_incomplete',
+          sessionId: current.sessionId,
+          reason: 'enter_without_button_evidence'
+        })
+      }
+      clearAttempt(current)
+      return
+    }
+
+    const evidence = ENGINE.learnedEvidence({
       composerFocused: current.focusedOnce,
       composerEdited: current.edited,
-      sendControlClicked: current.sendClicked,
-      enterPressed: current.enterPressed,
+      sendControlClicked: attempt.kind === 'click',
+      enterPressed: attempt.kind === 'enter',
       composerCleared: true,
-      conversationChanged: current.conversationChanged,
+      conversationChanged: attempt.newConversationBlock,
       sendControlConfirmed: true
     })
-    current.finished = true
+    if (evidence.independentSignals < 2) {
+      clearAttempt(current)
+      return
+    }
+
+    attempt.finished = true
     const sourceUrl = minimalUrl()
     const response = await sendToWorker({
       type: 'selector_learned_pair',
@@ -226,27 +319,17 @@
         input: { ...inputBundle, sourceUrl },
         button: { ...buttonBundle, sourceUrl },
         sourceUrl,
-        behavioral: confirmed,
+        behavioral: evidence,
         discovery: {
           stage: 'behavioral',
-          confidence: (result && result.inputEvidence?.score) || 0,
-          pairScore: (pairEvidence && pairEvidence.score) || 0,
-          inputGap: (result && result.inputEvidence?.scoreGap) || 0,
-          buttonGap: (result && result.buttonEvidence?.scoreGap) || 0
+          confidence: (attempt.inputEvidence && attempt.inputEvidence.score) || 0,
+          pairScore: (attempt.pairEvidence && attempt.pairEvidence.score) || 0,
+          inputGap: (attempt.inputEvidence && attempt.inputEvidence.scoreGap) || 0,
+          buttonGap: (attempt.buttonEvidence && attempt.buttonEvidence.scoreGap) || 0
         }
       }
     })
     stopActive(response && response.ok === true ? 'saved' : 'learning_failed')
-  }
-
-  function scheduleEvaluation(current) {
-    if (current.pendingCheck) window.clearTimeout(current.pendingCheck)
-    const timer = window.setTimeout(() => {
-      current.pendingCheck = null
-      void evaluateSend(current)
-    }, 350)
-    current.pendingCheck = timer
-    current.timers.push(timer)
   }
 
   function start(config) {
@@ -275,16 +358,11 @@
       composerRegion: ENGINE.findComposerContainer
         ? ENGINE.findComposerContainer(inputElement)
         : inputElement.parentElement,
+      conversationRoot: document.querySelector('main') || document.body,
+      startHref: String(location.href || ''),
       focusedOnce: false,
       edited: false,
-      sendClicked: false,
-      enterPressed: false,
-      conversationChanged: false,
-      clickedBundle: null,
-      inputBundle: null,
-      pairEvidence: null,
-      finished: false,
-      pendingCheck: null,
+      attempt: null,
       timers: [],
       listeners: [],
       observer: null,
@@ -324,9 +402,17 @@
       (event) => {
         if (!isUserEvent(event)) return
         if (event.key !== 'Enter' || event.isComposing) return
+        if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
         if (!composerEdge(current, elementOf(event.target))) return
-        current.enterPressed = true
-        scheduleEvaluation(current)
+        let discovered = null
+        try {
+          discovered = ENGINE.discoverComposerPair()
+        } catch {
+          discovered = null
+        }
+        // Enter never invents a button: the bundle must come from an element the
+        // discovery actually resolved in this DOM.
+        beginAttempt(current, 'enter', discovered)
       },
       true
     )
@@ -349,38 +435,77 @@
         if (!insideComposerRegion(current, control)) return
         // Confirm the clicked control through the shared discovery rules before
         // treating it as the send button. This rejects attach/mic/menu clicks
-        // and captures the identity before the site swaps the control out.
+        // and captures the identity and evidence *before* the site swaps the
+        // control out.
         const discovered = ENGINE.discoverComposerPair()
         const found = discovered && discovered.buttonElement
         const result = discovered && discovered.result
         if (!found || !result || !result.button || !result.input) return
-        if (discovered.result.pairEvidence && discovered.result.pairEvidence.rejected) return
+        if (result.pairEvidence && result.pairEvidence.rejected) return
         if (found !== control && !control.contains(found) && !found.contains(control)) return
-        current.sendClicked = true
-        current.clickedBundle = result.button
-        current.inputBundle = result.input
-        current.pairEvidence = result.pairEvidence
-        scheduleEvaluation(current)
+        beginAttempt(current, 'click', discovered)
+        if (current.attempt) current.attempt.buttonBundle = result.button
       },
       true
     )
 
-    const conversationRoot = document.querySelector('main') || document.body
-    if (conversationRoot && typeof MutationObserver === 'function') {
+    if (current.conversationRoot && typeof MutationObserver === 'function') {
       let mutations = 0
       current.observer = new MutationObserver((records) => {
         if (!active || active !== current) return
-        for (const record of records) {
-          const target = elementOf(record.target)
-          if (insideComposerRegion(current, target)) continue
-          mutations += 1
-          if (mutations > MAX_MUTATIONS) break
-          current.conversationChanged = true
+        if (!current.attempt && String(location.href || '') !== current.startHref) {
+          stopActive('navigated')
+          return
         }
-        if (current.sendClicked || current.enterPressed) scheduleEvaluation(current)
+        const attempt = current.attempt
+        if (!attempt || attempt.finished) return
+        for (const record of records) {
+          if (record.type !== 'childList') continue
+          for (const added of record.addedNodes || []) {
+            const element = elementOf(added)
+            if (!element) continue
+            if (insideComposerRegion(current, element)) continue
+            // Streaming text inside an AI turn updates an element that already
+            // existed when the send started; only a block outside the baseline
+            // is new conversation evidence.
+            let insideExistingTurn = false
+            try {
+              const turn = element.closest(TURN_SELECTOR)
+              insideExistingTurn = Boolean(turn && attempt.baseline.turns.has(turn))
+            } catch {
+              insideExistingTurn = false
+            }
+            if (insideExistingTurn) continue
+            let newTurn = false
+            try {
+              newTurn =
+                element.matches(TURN_SELECTOR) || Boolean(element.querySelector(TURN_SELECTOR))
+            } catch {
+              newTurn = false
+            }
+            let topLevel = element
+            while (topLevel.parentElement && topLevel.parentElement !== current.conversationRoot) {
+              topLevel = topLevel.parentElement
+            }
+            const newTopLevel =
+              topLevel.parentElement === current.conversationRoot &&
+              !attempt.baseline.directChildren.has(topLevel)
+            if (newTurn || newTopLevel) attempt.newConversationBlock = true
+            mutations += 1
+            if (mutations >= MAX_MUTATIONS) {
+              try {
+                current.observer.disconnect()
+              } catch {
+                // Ignore.
+              }
+              break
+            }
+          }
+        }
+        if (current.attempt === attempt) scheduleEvaluation(current)
       })
       try {
-        current.observer.observe(conversationRoot, { childList: true, subtree: true })
+        current.observer.observe(current.conversationRoot, { childList: true, subtree: true })
       } catch {
         current.observer = null
       }

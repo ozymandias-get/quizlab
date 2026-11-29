@@ -86,6 +86,23 @@ export interface SelectorLocatorBundle {
  * differential probe cleaned up. The app uses it to require a higher bar than a
  * manual pick, not to trust the extension's verdict.
  */
+/**
+ * Behavioral evidence carried with an automatic pair.
+ *
+ * Only functional booleans, never text. The app re-evaluates them with the same
+ * policy used for in-page learning; the extension's verdict is not trusted.
+ */
+export interface SelectorDiscoveryBehavioralMetadata {
+  composerFocused: boolean
+  composerEdited: boolean
+  sendControlClicked: boolean
+  enterPressed: boolean
+  composerCleared: boolean
+  conversationChanged: boolean
+  sendControlConfirmed: boolean
+  independentSignals: number
+}
+
 export interface SelectorDiscoveryMetadata {
   stage: 'semantic' | 'pair' | 'differential' | 'behavioral'
   /** 0..100 semantic score of the composer input. */
@@ -97,6 +114,16 @@ export interface SelectorDiscoveryMetadata {
   buttonGap: number
   /** `true` when a differential probe ran and restored the composer. */
   probeCleanedUp?: boolean
+  /**
+   * Which side(s) the automatic pass supplied.
+   *
+   * `auto_input` means the composer was detected automatically and the user
+   * supplied the missing send control manually; it must not be reclassified as a
+   * fully manual pair (nor as a fully automatic one).
+   */
+  origin?: 'auto_pair' | 'auto_input' | 'auto_button'
+  /** Present only for the `behavioral` stage. */
+  behavioral?: SelectorDiscoveryBehavioralMetadata
 }
 
 /** The payload one picked element travels in. */

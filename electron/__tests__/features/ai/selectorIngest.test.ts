@@ -179,6 +179,14 @@ describe('automatic discovery pair ingest', () => {
     const result = await deps.ingest(autoPair())
     expect(result).toEqual({ status: 'saved', hostname: 'chatgpt.com', field: 'pair' })
     expect(deps.savePatch).toHaveBeenCalledTimes(1)
+    const [, patch] = deps.savePatch.mock.calls[0] as [string, Record<string, unknown>]
+    // Automatic input is staged; it must not become the primary directly.
+    expect(patch.input).toBeUndefined()
+    expect(patch.button).toBeUndefined()
+    expect(patch.repair).toMatchObject({
+      input: { selector: '#composer', strategy: 'candidate', consecutiveSuccessCount: 0 },
+      button: { selector: '#send', strategy: 'candidate', consecutiveSuccessCount: 0 }
+    })
   })
 
   it('refuses low-confidence automatic evidence before writing anything', async () => {
@@ -224,6 +232,75 @@ describe('automatic discovery pair ingest', () => {
       status: 'verification_failed',
       reason: 'discovery_identity_insufficient'
     })
+  })
+
+  it('refuses malformed automatic metadata instead of treating it as a manual pick', () => {
+    expect(
+      parseSelectorTransferPayload(autoPair({ discovery: { confidence: Number.NaN } }))
+    ).toEqual({ reason: 'invalid_discovery_confidence' })
+    expect(parseSelectorTransferPayload(autoPair({ discovery: { inputGap: -1 } }))).toEqual({
+      reason: 'invalid_discovery_input_gap'
+    })
+    expect(
+      parseSelectorTransferPayload(
+        autoPair({ discovery: { stage: 'differential', probeCleanedUp: false } })
+      )
+    ).toEqual({ reason: 'discovery_cleanup_missing' })
+    expect(parseSelectorTransferPayload(autoPair({ discovery: { stage: 'behavioral' } }))).toEqual({
+      reason: 'invalid_discovery_behavioral'
+    })
+  })
+
+  it('requires independent behavioral evidence for a learned automatic pair', () => {
+    const weak = autoPair({
+      discovery: {
+        stage: 'behavioral',
+        behavioral: {
+          composerFocused: true,
+          composerEdited: true,
+          sendControlClicked: false,
+          enterPressed: true,
+          composerCleared: true,
+          conversationChanged: false,
+          sendControlConfirmed: false,
+          independentSignals: 5
+        }
+      }
+    })
+    expect(parseSelectorTransferPayload(weak)).toEqual({
+      reason: 'discovery_behavioral_unconfirmed'
+    })
+
+    const strong = autoPair({
+      discovery: {
+        stage: 'behavioral',
+        behavioral: {
+          composerFocused: true,
+          composerEdited: true,
+          sendControlClicked: true,
+          enterPressed: false,
+          composerCleared: true,
+          conversationChanged: true,
+          sendControlConfirmed: true,
+          independentSignals: 5
+        }
+      }
+    })
+    const parsed = parseSelectorTransferPayload(strong)
+    expect(
+      'payload' in parsed &&
+        parsed.payload.field === 'pair' &&
+        parsed.payload.discovery?.behavioral?.independentSignals
+    ).toBe(5)
+  })
+
+  it('keeps legacy manual pair payloads without discovery metadata compatible', () => {
+    const manual = autoPair()
+    delete (manual as { discovery?: unknown }).discovery
+    const parsed = parseSelectorTransferPayload(manual)
+    expect(
+      'payload' in parsed && parsed.payload.field === 'pair' && parsed.payload.discovery
+    ).toBeUndefined()
   })
 })
 

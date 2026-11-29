@@ -118,6 +118,39 @@ describe('evaluateSelectorRepairEvidence', () => {
     expect(result?.patch.health).toBeUndefined()
   })
 
+  it('keeps a first-discovery candidate identity stable without a saved fingerprint', () => {
+    // Automatic discovery stages the candidate before any primary (and therefore
+    // any `inputFingerprint`) exists. The candidate's own fingerprint must keep
+    // its identity stable, otherwise every real send would reset the streak to 1
+    // and the candidate could never be promoted.
+    const staged: AiSelectorConfig = {
+      version: 2,
+      repair: {
+        input: {
+          selector: 'textarea[data-testid="ask"]',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: NOW - 10,
+          lastSeenAt: NOW - 10,
+          successCount: SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD - 1,
+          consecutiveSuccessCount: SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD - 1,
+          baseSelector: null,
+          sourceFingerprint: { tag: 'textarea', dataTestId: 'ask' }
+        }
+      }
+    }
+
+    const result = evaluateSelectorRepairEvidence({
+      config: staged,
+      diagnostics: executionDiagnostics(),
+      now: NOW
+    })
+
+    expect(result?.promoted).toBe(true)
+    expect(result?.patch.input).toBe('textarea[data-testid="ask"]')
+  })
+
   it('persists every staged success so the streak can actually reach the threshold', () => {
     // Replays the real write/read cycle instead of hand-crafting `count = 2`.
     // Skipping a write here used to pin the persisted counter at 1 forever, so

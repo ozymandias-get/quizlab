@@ -5,6 +5,10 @@ import { normalizeSubmitMode } from '../../../../shared/selectorConfig.js'
 interface ScriptLookupConfig {
   selectors: string[]
   fingerprint: AutomationConfig['inputFingerprint']
+  /** The saved primary, or null when only candidates/staged selectors exist. */
+  primary?: string | null
+  /** A staged repair selector: resolving it is a recovery, not a primary hit. */
+  repairSelector?: string | null
 }
 
 export interface SerializedAutomationConfig {
@@ -38,27 +42,45 @@ function uniqueSelectors(values: Array<string | null | undefined>) {
 }
 
 export function serializeAutomationConfig(config: AutomationConfig): SerializedAutomationConfig {
+  // A staged repair candidate is a fallback locator the runtime may resolve when
+  // the primary is missing or no longer matches. It stays behind the saved
+  // primary and its candidates; promotion is still decided by real successes.
+  const repairInput =
+    config.repair && typeof config.repair.input?.selector === 'string'
+      ? config.repair.input.selector
+      : null
+  const repairButton =
+    config.repair && typeof config.repair.button?.selector === 'string'
+      ? config.repair.button.selector
+      : null
   return {
     input: {
       selectors: uniqueSelectors([
         config.input,
         ...(Array.isArray(config.inputCandidates) ? config.inputCandidates : []),
-        config.waitFor
+        config.waitFor,
+        repairInput
       ]),
-      fingerprint: config.inputFingerprint || null
+      fingerprint: config.inputFingerprint || null,
+      primary: config.input ?? null,
+      repairSelector: repairInput
     },
     button: {
       selectors: uniqueSelectors([
         config.button,
-        ...(Array.isArray(config.buttonCandidates) ? config.buttonCandidates : [])
+        ...(Array.isArray(config.buttonCandidates) ? config.buttonCandidates : []),
+        repairButton
       ]),
-      fingerprint: config.buttonFingerprint || null
+      fingerprint: config.buttonFingerprint || null,
+      primary: config.button ?? null,
+      repairSelector: repairButton
     },
     waitFor: {
       selectors: uniqueSelectors([
         config.waitFor,
         config.input,
-        ...(Array.isArray(config.inputCandidates) ? config.inputCandidates : [])
+        ...(Array.isArray(config.inputCandidates) ? config.inputCandidates : []),
+        repairInput
       ]),
       fingerprint: config.inputFingerprint || null
     },

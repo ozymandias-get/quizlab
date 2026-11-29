@@ -366,15 +366,28 @@ export async function getCachedAiConfig(options: {
       staleTime: 1000 * 60 * 5
     })) as AiConfig | null
 
-    // First-run setup: no stored composer pair yet. Ask the managed view to
+    // First-run setup: no effective composer pair yet. Ask the managed view to
     // discover it automatically; the main process re-verifies every candidate
     // against this same DOM and refuses to overwrite an existing locator. A
     // failure simply leaves the manual Magic Selector as the next step.
-    const storedSelectors =
-      customConfig && typeof customConfig === 'object'
-        ? (customConfig as { input?: unknown; button?: unknown })
-        : null
-    const needsDiscovery = !storedSelectors || !storedSelectors.input || !storedSelectors.button
+    //
+    // The check runs against the *effective* config (platform default + user
+    // override), not the stored override alone: a working default selector must
+    // never trigger an IPC call or a probe. Only a genuinely missing locator
+    // does. An enter-key site does not need a button at all, and a staged
+    // candidate already covers its field while it earns promotion.
+    const effectiveConfig = mergeAiConfigs(baseConfig, customConfig as AiConfig | null)
+    const effectiveSubmitMode =
+      normalizeSubmitMode(effectiveConfig.submitMode) ||
+      normalizeSubmitMode(baseConfig.submitMode) ||
+      'mixed'
+    const storedRepair = (customConfig as AiConfig | null)?.repair ?? null
+    const hasStagedInput = Boolean(storedRepair?.input?.selector)
+    const hasStagedButton = Boolean(storedRepair?.button?.selector)
+    const needsInput = !effectiveConfig.input && !hasStagedInput
+    const needsButton =
+      effectiveSubmitMode !== 'enter_key' && !effectiveConfig.button && !hasStagedButton
+    const needsDiscovery = needsInput || needsButton
     if (needsDiscovery && api && typeof api.aiView?.discoverSelectors === 'function') {
       try {
         const outcome = await api.aiView.discoverSelectors(hostname)

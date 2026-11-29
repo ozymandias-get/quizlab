@@ -17,7 +17,12 @@
  * which is what keeps an old repair candidate from reclaiming the locator the
  * user just picked; `lastRepair` history is kept, exactly like the in-app pick.
  */
-import type { AiSelectorConfig, AutomationElementFingerprint } from '@shared-core/types'
+import type {
+  AiSelectorConfig,
+  AutomationElementFingerprint,
+  SelectorRepairCandidate,
+  SelectorRepairState
+} from '@shared-core/types'
 
 import {
   type SelectorField,
@@ -26,6 +31,7 @@ import {
 } from '../../../shared/constants/selectorTransfer.js'
 import { canonicalizeHostname } from '../../../shared/selectorConfig.js'
 import {
+  clampDiscoveryScore,
   DISCOVERY_MIN_SCORE_GAP,
   DISCOVERY_PAIR_MIN_SCORE
 } from '../../../shared/selectorDiscovery/index.js'
@@ -73,7 +79,8 @@ export interface SelectorIngestDeps {
   savePatch: (
     hostname: string,
     patch: AiSelectorConfig,
-    field?: SelectorTransferField
+    field?: SelectorTransferField,
+    options?: { expectedTimestamp?: number }
   ) => Promise<boolean>
   /** The managed view whose page belongs to this site, or null. */
   findViewForSite: (
@@ -162,6 +169,41 @@ function hasDistinctiveDiscoveryIdentity(fingerprint: AutomationElementFingerpri
     fingerprint.name ||
     fingerprint.placeholder
   )
+}
+
+/** True when an already stored primary is one of the discovered locators. */
+function storedMatchesDiscovery(
+  storedPrimary: string | null | undefined,
+  bundle: SelectorLocatorBundle
+): boolean {
+  if (typeof storedPrimary !== 'string' || !storedPrimary) return false
+  return storedPrimary === bundle.selector || bundle.candidates.includes(storedPrimary)
+}
+
+/**
+ * A first-discovery candidate starts at zero real successes: verification only
+ * proved the element exists. Its strategy matches what the runtime reports for a
+ * staged selector so real sends advance the same identity.
+ */
+function buildDiscoveredCandidate(
+  restored: { selector: string; candidates: string[] },
+  fingerprint: AutomationElementFingerprint,
+  score: number,
+  now: number,
+  baseSelector: string | null
+): SelectorRepairCandidate {
+  return {
+    selector: restored.selector,
+    strategy: 'candidate',
+    confidenceScore: clampDiscoveryScore(score),
+    confidenceLevel: 'high',
+    firstSeenAt: now,
+    lastSeenAt: now,
+    successCount: 0,
+    consecutiveSuccessCount: 0,
+    baseSelector,
+    sourceFingerprint: fingerprint
+  }
 }
 
 export function createSelectorIngest(deps: SelectorIngestDeps) {
@@ -393,20 +435,27 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       // never overwritten. Manual picks keep their existing rules untouched.
       if (payload.discovery) {
         const discovery = payload.discovery
-        if (
-          discovery.confidence < 70 ||
-          discovery.pairScore < DISCOVERY_PAIR_MIN_SCORE ||
-          discovery.inputGap < DISCOVERY_MIN_SCORE_GAP ||
-          discovery.buttonGap < DISCOVERY_MIN_SCORE_GAP
-        ) {
+        const origin = discovery.origin ?? 'auto_pair'
+        const inputIsAutomatic = origin !== 'auto_button'
+        const buttonIsAutomatic = origin !== 'auto_input'
+        const automaticFieldsStrong =
+          origin === 'auto_input'
+            ? discovery.confidence >= 70 && discovery.inputGap >= DISCOVERY_MIN_SCORE_GAP
+            : origin === 'auto_button'
+              ? discovery.buttonGap >= DISCOVERY_MIN_SCORE_GAP
+              : discovery.confidence >= 70 &&
+                discovery.pairScore >= DISCOVERY_PAIR_MIN_SCORE &&
+                discovery.inputGap >= DISCOVERY_MIN_SCORE_GAP &&
+                discovery.buttonGap >= DISCOVERY_MIN_SCORE_GAP
+        if (!automaticFieldsStrong) {
           return { status: 'verification_failed', reason: 'discovery_confidence_insufficient' }
         }
         if (discovery.probeCleanedUp === false) {
           return { status: 'verification_failed', reason: 'discovery_probe_cleanup_failed' }
         }
         if (
-          !hasDistinctiveDiscoveryIdentity(payload.input.fingerprint) ||
-          !hasDistinctiveDiscoveryIdentity(payload.button.fingerprint)
+          (inputIsAutomatic && !hasDistinctiveDiscoveryIdentity(payload.input.fingerprint)) ||
+          (buttonIsAutomatic && !hasDistinctiveDiscoveryIdentity(payload.button.fingerprint))
         ) {
           return { status: 'verification_failed', reason: 'discovery_identity_insufficient' }
         }
@@ -414,6 +463,22 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         const discoveryExisting =
           resolveConfigForHostname(discoveryConfigs, storedHost) ?? undefined
         if (discoveryExisting?.input && discoveryExisting?.button) {
+          return { status: 'verification_failed', reason: 'existing_selector_kept' }
+        }
+        // A preserved primary must be the automatic field's own element: a
+        // button paired with a different composer is not the same pair.
+        if (
+          inputIsAutomatic &&
+          discoveryExisting?.input &&
+          !storedMatchesDiscovery(discoveryExisting.input, payload.input)
+        ) {
+          return { status: 'verification_failed', reason: 'existing_selector_kept' }
+        }
+        if (
+          buttonIsAutomatic &&
+          discoveryExisting?.button &&
+          !storedMatchesDiscovery(discoveryExisting.button, payload.button)
+        ) {
           return { status: 'verification_failed', reason: 'existing_selector_kept' }
         }
       }
@@ -457,21 +522,108 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         return { status: 'verification_failed', reason: 'view_navigated' }
       }
 
-      const patch: AiSelectorConfig = {
-        version: 2,
-        input: verifiedInput.selector,
-        inputCandidates: verifiedInput.candidates,
-        inputFingerprint: payload.input.fingerprint,
-        button: verifiedButton.selector,
-        buttonCandidates: verifiedButton.candidates,
-        buttonFingerprint: payload.button.fingerprint,
-        sourceUrl: storedSourceUrl(view.url),
-        sourceHostname: storedHost,
-        canonicalHostname: canonicalizeHostname(storedHost) || storedHost,
-        ...locatorHealthPatch(existing, 'pair')
+      let patch: AiSelectorConfig
+      let expectedTimestamp: number | undefined
+
+      if (payload.discovery) {
+        const origin = payload.discovery.origin ?? 'auto_pair'
+        const inputIsAutomatic = origin !== 'auto_button'
+        const buttonIsAutomatic = origin !== 'auto_input'
+        const preservedInput = existing?.input ?? null
+        const preservedButton = existing?.button ?? null
+        const stageInput = inputIsAutomatic && !preservedInput
+        const stageButton = buttonIsAutomatic && !preservedButton
+        // The manually supplied half of a mixed transfer keeps manual trust and
+        // replaces the stored primary directly.
+        const primaryInput = !inputIsAutomatic
+        const primaryButton = !buttonIsAutomatic
+        if (!stageInput && !stageButton && !primaryInput && !primaryButton) {
+          return { status: 'verification_failed', reason: 'existing_selector_kept' }
+        }
+
+        const now = Date.now()
+        const repair: SelectorRepairState = { ...(existing?.repair ?? {}) }
+        const repairIntent: NonNullable<AiSelectorConfig['repairIntent']> = {}
+        if (stageInput) {
+          repair.input = buildDiscoveredCandidate(
+            verifiedInput,
+            payload.input.fingerprint,
+            payload.discovery.confidence,
+            now,
+            preservedInput
+          )
+          repairIntent.input = 'update'
+        } else if (primaryInput) {
+          delete repair.input
+        }
+        if (stageButton) {
+          repair.button = buildDiscoveredCandidate(
+            verifiedButton,
+            payload.button.fingerprint,
+            payload.discovery.confidence,
+            now,
+            preservedButton
+          )
+          repairIntent.button = 'update'
+        } else if (primaryButton) {
+          delete repair.button
+        }
+
+        expectedTimestamp =
+          typeof (existing as (AiSelectorConfig & { timestamp?: number }) | undefined)
+            ?.timestamp === 'number'
+            ? ((existing as AiSelectorConfig & { timestamp: number }).timestamp as number)
+            : 0
+        if (expectedTimestamp > 0) repairIntent.baseTimestamp = expectedTimestamp
+
+        patch = {
+          version: 2,
+          ...(primaryInput
+            ? {
+                input: verifiedInput.selector,
+                inputCandidates: verifiedInput.candidates,
+                inputFingerprint: payload.input.fingerprint
+              }
+            : {}),
+          ...(primaryButton
+            ? {
+                button: verifiedButton.selector,
+                buttonCandidates: verifiedButton.candidates,
+                buttonFingerprint: payload.button.fingerprint
+              }
+            : {}),
+          // Identity for a staged selector, so the runtime can recognise it
+          // before any primary exists.
+          ...(stageInput ? { inputFingerprint: payload.input.fingerprint } : {}),
+          ...(stageButton ? { buttonFingerprint: payload.button.fingerprint } : {}),
+          repair: repair.input || repair.button ? repair : null,
+          ...(repairIntent.input || repairIntent.button ? { repairIntent } : {}),
+          sourceUrl: storedSourceUrl(view.url),
+          sourceHostname: storedHost,
+          canonicalHostname: canonicalizeHostname(storedHost) || storedHost
+        }
+      } else {
+        patch = {
+          version: 2,
+          input: verifiedInput.selector,
+          inputCandidates: verifiedInput.candidates,
+          inputFingerprint: payload.input.fingerprint,
+          button: verifiedButton.selector,
+          buttonCandidates: verifiedButton.candidates,
+          buttonFingerprint: payload.button.fingerprint,
+          sourceUrl: storedSourceUrl(view.url),
+          sourceHostname: storedHost,
+          canonicalHostname: canonicalizeHostname(storedHost) || storedHost,
+          ...locatorHealthPatch(existing, 'pair')
+        }
       }
 
-      const saved = await deps.savePatch(storedHost, patch, 'pair')
+      const saved = await deps.savePatch(
+        storedHost,
+        patch,
+        'pair',
+        expectedTimestamp !== undefined ? { expectedTimestamp } : undefined
+      )
       if (!saved) return { status: 'save_failed' }
 
       deps.broadcastConfigChanged(storedHost)

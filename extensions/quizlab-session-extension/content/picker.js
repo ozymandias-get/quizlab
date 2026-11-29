@@ -1255,6 +1255,7 @@
           : 'semantic'
       current.autoDiscovery = {
         stage,
+        origin: 'auto_pair',
         confidence:
           inputEvidence && typeof inputEvidence.score === 'number' ? inputEvidence.score : 0,
         pairScore: pairEvidence && typeof pairEvidence.score === 'number' ? pairEvidence.score : 0,
@@ -1278,7 +1279,19 @@
 
     if (current.inputPayload) {
       // Keep the automatically found composer and let the user supply only the
-      // missing part; re-selecting the input would be unnecessary work.
+      // missing part; re-selecting the input would be unnecessary work. The
+      // composer stays marked as automatic so the mixed pair is not later
+      // reclassified as a fully manual (more trusted) selection.
+      current.autoDiscovery = {
+        stage: 'semantic',
+        origin: 'auto_input',
+        confidence:
+          inputEvidence && typeof inputEvidence.score === 'number' ? inputEvidence.score : 0,
+        pairScore: 0,
+        inputGap:
+          inputEvidence && typeof inputEvidence.scoreGap === 'number' ? inputEvidence.scoreGap : 0,
+        buttonGap: 0
+      }
       current.mode = 'guided'
       current.field = 'button'
       current.stage = 'submit'
@@ -1848,9 +1861,19 @@
     current.frozen = false
     current.element = null
     current.sending = false
-    // A manual re-selection is no longer the automatically detected pair, so
-    // its evidence must not travel with the transfer.
-    current.autoDiscovery = null
+    // A manual re-selection of the composer drops the automatic evidence. A
+    // manual re-selection of the button keeps the automatically found composer's
+    // provenance, because that half is still automatic.
+    if (targetField === 'input' || !current.autoDiscovery) {
+      current.autoDiscovery = null
+    } else {
+      current.autoDiscovery = {
+        ...current.autoDiscovery,
+        origin: 'auto_input',
+        pairScore: 0,
+        buttonGap: 0
+      }
+    }
     hidePanel(current)
     current.ui.box.style.display = 'none'
     current.ui.label.style.display = 'none'

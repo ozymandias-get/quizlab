@@ -116,6 +116,7 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
             let cleanup = 'not_started';
             let ownWrite = false;
             let externalEdit = false;
+            let userSendAttempt = false;
 
             // Any input the probe did not perform itself is a user edit (typing,
             // paste, wrapping, IME composition, drag/drop). Tracking it means a
@@ -135,6 +136,50 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
             for (const type of editEvents) {
                 document.addEventListener(type, onExternalEdit, true);
             }
+            // While the probe character is in the composer, a real send would
+            // submit it. Cancel only the submit actions aimed at this composer
+            // for the duration of the probe, then abandon the observation.
+            const guardSubmitKey = (event) => {
+                if (ownWrite) return;
+                if (event.key !== 'Enter' || event.isComposing) return;
+                if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+                let inside = false;
+                try {
+                    const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+                    inside = path.includes(composerEl) || (event.target && composerEl.contains(event.target));
+                } catch (_) {}
+                if (!inside) return;
+                userSendAttempt = true;
+                event.preventDefault();
+                event.stopPropagation();
+            };
+            const guardSendClick = (event) => {
+                if (ownWrite) return;
+                let control = null;
+                try {
+                    const target = event.target;
+                    control = target && target.closest
+                        ? target.closest('button, [role="button"], input[type="submit"]')
+                        : null;
+                } catch (_) {
+                    control = null;
+                }
+                if (!control) return;
+                const region = composerEl.closest('form') || composerEl.parentElement || composerEl;
+                if (!region.contains(control)) return;
+                const sendLike =
+                    control.hasAttribute('data-composer-submit') ||
+                    String(control.getAttribute('type') || '').toLowerCase() === 'submit' ||
+                    /\\b(send|gönder|gonder|submit|env(í|i)ar|envoyer|senden)\\b/i.test(
+                        String(control.getAttribute('aria-label') || '') + ' ' + String(control.getAttribute('title') || '')
+                    );
+                if (!sendLike) return;
+                userSendAttempt = true;
+                event.preventDefault();
+                event.stopPropagation();
+            };
+            document.addEventListener('keydown', guardSubmitKey, true);
+            document.addEventListener('click', guardSendClick, true);
 
             try {
                 ownWrite = true;
@@ -149,13 +194,14 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                 while (Date.now() < probeDeadline) {
                     // A user edit or a navigation makes the rest of the window
                     // pointless: stop waiting and let the cleanup rules decide.
-                    if (externalEdit) break;
+                    if (externalEdit || userSendAttempt) break;
                     if (String(location.href || '') !== startHref) break;
                     await new Promise((resolve) => setTimeout(resolve, 100));
                 }
                 // The *final* DOM state decides. A button that was found earlier
                 // and disappeared again must not be verified from a stale snapshot.
                 attempts = collect();
+                if (userSendAttempt) attempts = [];
                 probeState = attempts.length > 0 ? 'empty_probed' : 'empty_probe_no_button';
             } catch (_) {
                 attempts = [];
@@ -164,6 +210,8 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                 for (const type of editEvents) {
                     document.removeEventListener(type, onExternalEdit, true);
                 }
+                document.removeEventListener('keydown', guardSubmitKey, true);
+                document.removeEventListener('click', guardSendClick, true);
                 // Ownership-safe cleanup: remove the character only when this is
                 // still the same live element, nothing else edited it, and it
                 // holds exactly our probe. Everything else is left untouched.
@@ -181,11 +229,14 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                         ownWrite = true;
                         writeProbeText(composerEl, '', false);
                         ownWrite = false;
-                        cleanup =
+                        const cleared =
                             normalizeComposerText(composerEl) === '' &&
-                            !hasMeaningfulComposerContent(composerEl)
-                                ? 'cleared'
-                                : 'failed';
+                            !hasMeaningfulComposerContent(composerEl);
+                        cleanup = cleared
+                            ? userSendAttempt
+                                ? 'cleared_after_interaction'
+                                : 'cleared'
+                            : 'failed';
                     }
                 } catch (_) {
                     cleanup = 'failed';

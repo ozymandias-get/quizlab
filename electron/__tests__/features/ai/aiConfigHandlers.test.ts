@@ -358,6 +358,78 @@ describe('aiConfigHandlers', () => {
     })
   })
 
+  it('rejects a stale automatic write through the CAS timestamp and keeps the manual pick', async () => {
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        input: '#manual-input',
+        button: '#manual-send',
+        health: 'ready',
+        timestamp: 5000
+      }
+    }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch(
+      'chatgpt.com',
+      {
+        version: 2,
+        repair: {
+          input: {
+            selector: '#discovered-input',
+            strategy: 'candidate',
+            confidenceScore: 90,
+            confidenceLevel: 'high',
+            firstSeenAt: 1000,
+            lastSeenAt: 1000,
+            successCount: 0,
+            consecutiveSuccessCount: 0
+          }
+        }
+      },
+      { expectedTimestamp: 4000 }
+    )
+
+    expect(saved).toBe(false)
+    expect((managerState.data['chatgpt.com'] as Record<string, unknown>).input).toBe(
+      '#manual-input'
+    )
+  })
+
+  it('preserves an explicit staged repair block on an automatic pair write', async () => {
+    managerState.data = { 'chatgpt.com': { version: 2, timestamp: 5000 } }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch(
+      'chatgpt.com',
+      {
+        version: 2,
+        inputFingerprint: { tag: 'div', contentEditable: true },
+        repair: {
+          input: {
+            selector: '#composer',
+            strategy: 'candidate',
+            confidenceScore: 90,
+            confidenceLevel: 'high',
+            firstSeenAt: 1000,
+            lastSeenAt: 1000,
+            successCount: 0,
+            consecutiveSuccessCount: 0
+          }
+        }
+      },
+      { pickedField: 'pair', expectedTimestamp: 5000 }
+    )
+
+    expect(saved).toBe(true)
+    const stored = managerState.data['chatgpt.com'] as {
+      repair?: { input?: { selector?: string } }
+      input?: string
+    }
+    expect(stored.input ?? null).toBeNull()
+    expect(stored.repair?.input?.selector).toBe('#composer')
+  })
+
   it('prevents a stale auto-repair from overwriting a newer user pick', async () => {
     const now = Date.now()
     managerState.data = {

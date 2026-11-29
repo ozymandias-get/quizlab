@@ -89,6 +89,9 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                 const accept = (element) => {
                     if (!element || !element.isConnected) return null;
                     const tag = (element.tagName || '').toLowerCase();
+                    if (element.disabled === true || element.readOnly === true) return null;
+                    if (element.getAttribute('aria-disabled') === 'true') return null;
+                    try { if (element.closest('[inert]')) return null; } catch (_) { return null; }
                     const editable = element.isContentEditable === true
                         || element.getAttribute('contenteditable') === 'true';
                     const isEntry = tag === 'textarea' || tag === 'input' || editable;
@@ -161,8 +164,11 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             // The probe writes into the composer, so the user must not be
             // actively typing, composing or clicking inside it. A focused empty
             // composer still counts as an active surface.
-            const active = document.activeElement;
+            const active = discoveryDeepActiveElement();
             if (active && (active === composerEl || composerEl.contains(active))) {
+                return skipDifferential('user_interacting', null);
+            }
+            if (!discoveryComposerIsProbeable(composerEl)) {
                 return skipDifferential('user_interacting', null);
             }
             if (!discoveryComposerIsEmpty(composerEl)) {
@@ -174,13 +180,31 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             const prevActive = document.activeElement;
             let mutationCount = 0;
             let externalEdit = false;
+            let userInterference = false;
             let navigated = false;
+            let userSendAttempt = false;
             let ownWrite = false;
+
+            const sentinelKeyOf = (element) => {
+                if (!element) return null;
+                return discoverySnapshotKey({
+                    tag: (element.tagName || '').toLowerCase(),
+                    role: element.getAttribute('role') || '',
+                    type: element.getAttribute('type') || '',
+                    testId: element.getAttribute('data-testid') || '',
+                    ariaLabel: element.getAttribute('aria-label') || '',
+                    title: element.getAttribute('title') || '',
+                    composerSubmit: element.hasAttribute('data-composer-submit')
+                });
+            };
 
             const regionObserver = MutationObserver
                 ? new MutationObserver((records) => {
                     mutationCount += records.length;
-                    if (mutationCount > 1000) mutationCount = 1000;
+                    if (mutationCount >= DISCOVERY_PROBE_MAX_MUTATIONS) {
+                        mutationCount = DISCOVERY_PROBE_MAX_MUTATIONS;
+                        try { regionObserver.disconnect(); } catch (_) {}
+                    }
                   })
                 : null;
             try {
@@ -208,8 +232,52 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                 if (ownWrite) return;
                 try {
                     const target = event.target;
-                    if (target === composerEl || composerEl.contains(target)) externalEdit = true;
+                    if (target === composerEl || composerEl.contains(target)) userInterference = true;
                 } catch (_) {}
+            };
+            // The probe text is in the user's composer for the whole window. A
+            // real send (Enter or a send-control click) would submit that dot, so
+            // the narrow actions that submit are cancelled for the duration of
+            // the probe and the observation is abandoned. This is not a page-wide
+            // interceptor: only submit keys inside this composer and send-like
+            // controls in its region are affected, and only while the probe owns
+            // the character.
+            const guardSubmitKey = (event) => {
+                if (ownWrite) return;
+                if (event.key !== 'Enter' || event.isComposing) return;
+                if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+                let inside = false;
+                try {
+                    const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+                    inside = path.includes(composerEl) || (event.target && composerEl.contains(event.target));
+                } catch (_) {}
+                if (!inside) return;
+                userSendAttempt = true;
+                userInterference = true;
+                event.preventDefault();
+                event.stopPropagation();
+            };
+            const guardSendClick = (event) => {
+                if (ownWrite) return;
+                let control = null;
+                try {
+                    const target = event.target;
+                    control = target && target.closest
+                        ? target.closest('button, [role="button"], input[type="submit"]')
+                        : null;
+                } catch (_) {
+                    control = null;
+                }
+                if (!control || !composerRegion.contains(control)) return;
+                const sendLike =
+                    discoveryHasSendSignal(control) ||
+                    control.hasAttribute('data-composer-submit') ||
+                    String(control.getAttribute('type') || '').toLowerCase() === 'submit';
+                if (!sendLike) return;
+                userSendAttempt = true;
+                userInterference = true;
+                event.preventDefault();
+                event.stopPropagation();
             };
             const editEvents = ['beforeinput', 'input', 'paste', 'drop', 'compositionstart'];
             for (const type of editEvents) {
@@ -217,8 +285,11 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             }
             document.addEventListener('pointerdown', onUserInteraction, true);
             document.addEventListener('keydown', onUserInteraction, true);
+            document.addEventListener('keydown', guardSubmitKey, true);
+            document.addEventListener('click', guardSendClick, true);
 
             let cleanup = 'not_started';
+            let during = null;
             let afterSnapshot = beforeSnapshot;
             try {
                 ownWrite = true;
@@ -228,7 +299,7 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
 
                 const deadline = Date.now() + probeWindowMs;
                 while (Date.now() < deadline) {
-                    if (externalEdit) break;
+                    if (externalEdit || userInterference) break;
                     if (String(location.href || '') !== startHref) {
                         navigated = true;
                         break;
@@ -239,8 +310,14 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                     }
                     await new Promise((resolve) => setTimeout(resolve, 100));
                 }
+                // Discovery, scoring, fingerprint and pair evidence are taken
+                // while the probe text is still in the composer. Sites that remove
+                // the send control as soon as the box is empty only expose it in
+                // this state, so a post-cleanup discovery would see nothing.
+                during = discoveryDiscoverComposerPair();
                 afterSnapshot = discoverySnapshotRegion(composerRegion);
             } catch (_) {
+                during = null;
                 afterSnapshot = beforeSnapshot;
             } finally {
                 for (const type of editEvents) {
@@ -248,14 +325,14 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                 }
                 document.removeEventListener('pointerdown', onUserInteraction, true);
                 document.removeEventListener('keydown', onUserInteraction, true);
+                document.removeEventListener('keydown', guardSubmitKey, true);
+                document.removeEventListener('click', guardSendClick, true);
                 if (regionObserver) {
                     try { regionObserver.disconnect(); } catch (_) {}
                 }
                 try {
                     if (!composerEl.isConnected) {
                         cleanup = 'element_replaced';
-                    } else if (navigated) {
-                        cleanup = 'navigated';
                     } else if (externalEdit) {
                         cleanup = 'left_external_edit';
                     } else if (
@@ -267,11 +344,16 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                         ownWrite = true;
                         writeProbeText(composerEl, '', false);
                         ownWrite = false;
-                        cleanup =
+                        const cleared =
                             normalizeComposerText(composerEl) === '' &&
-                            !hasMeaningfulComposerContent(composerEl)
-                                ? 'cleared'
-                                : 'failed';
+                            !hasMeaningfulComposerContent(composerEl);
+                        cleanup = cleared
+                            ? userInterference
+                                ? 'cleared_after_interaction'
+                                : navigated
+                                    ? 'navigated_cleared'
+                                    : 'cleared'
+                            : 'failed';
                     }
                 } catch (_) {
                     cleanup = 'failed';
@@ -288,22 +370,66 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                 } catch (_) {}
             }
 
-            const after = discoveryDiscoverComposerPair().result;
             const diff = discoveryDiffRegion(beforeSnapshot, afterSnapshot);
-            const stat = after;
+            const captured = during && during.result ? during.result : null;
+            // Tie the differential change to the control that was actually
+            // chosen, not merely to "some control appeared".
+            let selectedControlAppeared = false;
+            if (captured && captured.button && during && during.buttonElement) {
+                const key = sentinelKeyOf(during.buttonElement);
+                if (key) {
+                    const beforeRecord = beforeSnapshot.find((record) => discoverySnapshotKey(record) === key);
+                    const afterRecord = afterSnapshot.find((record) => discoverySnapshotKey(record) === key);
+                    selectedControlAppeared = Boolean(
+                        afterRecord &&
+                        (!beforeRecord || (beforeRecord.disabled === true && afterRecord.disabled === false))
+                    );
+                }
+            }
+            const safe =
+                cleanup === 'cleared' &&
+                !navigated &&
+                !userSendAttempt &&
+                !userInterference &&
+                selectedControlAppeared;
+            const stat = captured || {
+                stage: 'differential',
+                href: String(location.href || ''),
+                cancelled: false,
+                input: null,
+                button: null,
+                inputEvidence: null,
+                buttonEvidence: null,
+                pairEvidence: null
+            };
+            // Cleanup is the precondition for saving anything. Without a
+            // confirmed clear the button observed during the probe may have
+            // belonged to a state that no longer exists, so it is withheld.
+            if (!safe) {
+                stat.button = null;
+                stat.buttonEvidence = null;
+                stat.pairEvidence = null;
+            }
             stat.stage = 'differential';
             stat.href = String(location.href || '');
-            stat.cancelled = navigated;
+            stat.cancelled = navigated || userInterference;
             stat.differential = {
                 phase: 'probe_ran',
-                skipReason: navigated ? 'navigated' : null,
+                skipReason: navigated
+                    ? 'navigated'
+                    : userInterference
+                        ? 'user_interacting'
+                        : cleanup === 'cleared'
+                            ? null
+                            : 'timeout',
                 mutationCount: mutationCount,
                 appearedControls: diff.appearedControls,
                 disappearedControls: diff.disappearedControls,
                 enabledControls: diff.enabledControls,
                 disabledControls: diff.disabledControls,
                 cleanedUp: cleanup === 'cleared',
-                navigated: navigated
+                navigated: navigated,
+                selectedControlAppeared: selectedControlAppeared
             };
             stat.probeCleanup = cleanup;
             return stat;

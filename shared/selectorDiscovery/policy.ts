@@ -87,6 +87,10 @@ export function isDifferentialEvidenceUsable(
   if (!evidence) return false
   if (evidence.navigated) return false
   if (evidence.phase === 'probe_ran' && !evidence.cleanedUp) return false
+  // When the probe records which control its write revealed, that control has to
+  // be the one discovery selected. Evidence gathered from a different element is
+  // not proof for this candidate.
+  if (evidence.phase === 'probe_ran' && evidence.selectedControlAppeared === false) return false
   return evidence.appearedControls > 0 || evidence.enabledControls > 0
 }
 
@@ -147,6 +151,8 @@ export function evaluateDiscoveryResult(params: {
     })
   )
 
+  const buttonNotHardRejected = !result.buttonEvidence || result.buttonEvidence.rejected === null
+
   if (inputStrong && buttonStrong) {
     if (!isDiscoveryPairStrong(result.pairEvidence)) return 'ambiguous'
     // A static pair is enough when both candidates were independently strong.
@@ -158,6 +164,7 @@ export function evaluateDiscoveryResult(params: {
   if (
     inputStrong &&
     !buttonStrong &&
+    buttonNotHardRejected &&
     result.button &&
     isDifferentialEvidenceUsable(result.differential)
   ) {
@@ -167,7 +174,7 @@ export function evaluateDiscoveryResult(params: {
 
   // Behavioral evidence is only a fallback for the button when the pair itself
   // was already isolated by semantic + pair analysis.
-  if (inputStrong && !buttonStrong && isBehavioralEvidenceStrong(result)) {
+  if (inputStrong && !buttonStrong && buttonNotHardRejected && isBehavioralEvidenceStrong(result)) {
     return 'detected'
   }
 

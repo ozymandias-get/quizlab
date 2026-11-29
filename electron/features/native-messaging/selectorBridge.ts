@@ -335,8 +335,13 @@ async function getIngest(): Promise<(raw: unknown) => Promise<SelectorIngestResu
   ingestSelector = createSelectorIngest({
     loadSites: targets.buildSelectorSiteTargets,
     readConfigs: aiConfig.readAiConfigMap,
-    savePatch: (hostname, patch, field) =>
-      aiConfig.saveAiConfigPatch(hostname, patch, field ? { pickedField: field } : undefined),
+    savePatch: (hostname, patch, field, options) =>
+      aiConfig.saveAiConfigPatch(hostname, patch, {
+        ...(field ? { pickedField: field } : {}),
+        ...(options?.expectedTimestamp !== undefined
+          ? { expectedTimestamp: options.expectedTimestamp }
+          : {})
+      }),
     findViewForSite: async (site, sites) => findViewForSite(site, sites),
     executeScript: (viewId, script) => aiView.executeAiViewScript(viewId, script),
     getViewUrl: async (viewId) => aiView.getAiViewUrl(viewId),

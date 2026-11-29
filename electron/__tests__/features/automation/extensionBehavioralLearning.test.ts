@@ -152,4 +152,63 @@ describe('behavioral learning content script', () => {
 
     expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
   })
+
+  it('keeps click-time button evidence after the site removes the control', async () => {
+    const { editor, send, conversation } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-3' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+
+    // The site swaps the send control out again as soon as the composer empties.
+    send.remove()
+    editor.textContent = ''
+    const bubble = document.createElement('div')
+    bubble.textContent = 'assistant reply'
+    conversation.appendChild(bubble)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
+    expect(recorded).toBeTruthy()
+    expect(recorded?.payload?.button).toBeTruthy()
+    const discovery = recorded?.payload?.discovery as { buttonGap?: number } | undefined
+    expect(discovery?.buttonGap ?? 0).toBeGreaterThan(0)
+  })
+
+  it('ignores side-panel mutations and streaming inside an existing answer', async () => {
+    const { editor, send, conversation } = buildPage()
+    const existingTurn = document.createElement('article')
+    existingTurn.setAttribute('data-message-author-role', 'assistant')
+    existingTurn.textContent = 'previous answer'
+    conversation.appendChild(existingTurn)
+
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-4' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+
+    editor.textContent = ''
+    // Streaming continues inside the previous AI turn; this is not a new user
+    // message and must not be counted as one.
+    const chunk = document.createElement('span')
+    chunk.textContent = 'more streamed text'
+    existingTurn.appendChild(chunk)
+    // A side panel outside the conversation root must be ignored too.
+    const side = document.createElement('aside')
+    side.textContent = 'notification'
+    document.body.appendChild(side)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
+  })
 })

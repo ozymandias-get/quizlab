@@ -66,6 +66,9 @@ export const composerProbeWriteHelpers = `
                 const accept = (element) => {
                     if (!element || !element.isConnected) return null;
                     const tag = (element.tagName || '').toLowerCase();
+                    if (element.disabled === true || element.readOnly === true) return null;
+                    if (element.getAttribute('aria-disabled') === 'true') return null;
+                    try { if (element.closest('[inert]')) return null; } catch (_) { return null; }
                     const editable =
                         element.isContentEditable === true ||
                         element.getAttribute('contenteditable') === 'true';

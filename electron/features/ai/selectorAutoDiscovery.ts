@@ -14,16 +14,26 @@
  *      `generateVerifyLocatorScript` + `verifyPick` contract in the same
  *      document before anything is written;
  *   5. a navigation or document replacement between discovery and verification
- *      cancels the write.
+ *      cancels the write;
+ *   6. the result is written as a *staged* self-healing candidate, never as the
+ *      primary selector. The existing promotion policy still requires three real
+ *      successful sends before it becomes the persisted primary.
  *
- * No new store is introduced: a successful result is saved with the existing
+ * No new store is introduced: a successful result goes through the existing
  * `saveAiConfigPatch` merge path, which keeps the other field and the repair
- * state intact.
+ * state intact. A manual pick that lands while discovery is running wins, and
+ * the stale automatic result is dropped.
  */
-import type { AiSelectorConfig, AutomationElementFingerprint } from '@shared-core/types'
+import type {
+  AiSelectorConfig,
+  AutomationElementFingerprint,
+  SelectorRepairCandidate,
+  SelectorRepairState
+} from '@shared-core/types'
 
-import { canonicalizeHostname } from '../../../shared/selectorConfig.js'
+import { canonicalizeHostname, normalizeSubmitMode } from '../../../shared/selectorConfig.js'
 import {
+  clampDiscoveryScore,
   type DiscoveryVerdict,
   evaluateDiscoveryResult,
   isDifferentialEvidenceUsable,
@@ -51,7 +61,17 @@ const HOST_PATTERN =
 /** Cooldown between two automatic attempts for the same host. */
 const DISCOVERY_ATTEMPT_COOLDOWN_MS = 30_000
 
+/** Bound on remembered hosts; one process must not grow this map forever. */
+const MAX_TRACKED_HOSTS = 200
+
 const lastAttemptAt = new Map<string, number>()
+
+/**
+ * One discovery per view at a time. A cooldown alone is not in-flight
+ * management: a second send could start a parallel probe before the first one
+ * finishes. Concurrent callers share the running promise instead.
+ */
+const inFlightByView = new Map<string, Promise<AutoDiscoveryOutcome>>()
 
 export type AutoDiscoveryStatus =
   | 'existing_ok'
@@ -66,11 +86,12 @@ export type AutoDiscoveryStatus =
   | 'verification_failed'
   | 'save_failed'
   | 'cooldown'
+  | 'in_flight'
 
 export interface AutoDiscoveryOutcome {
   status: AutoDiscoveryStatus
   hostname?: string
-  /** Which locator(s) were written. */
+  /** Which locator(s) were staged as candidates. */
   savedFields?: Array<'input' | 'button'>
   /** Bounded reason labels; never page text. */
   reason?: string
@@ -129,8 +150,50 @@ function findViewForHost(hostname: string): string | null {
   return null
 }
 
-function hasBothLocators(config: AiSelectorConfig | null | undefined): boolean {
-  return Boolean(config && config.input && config.button)
+function locatorPrimary(
+  config: AiSelectorConfig | null | undefined,
+  field: 'input' | 'button'
+): string | null {
+  const value = config?.[field]
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
+}
+
+function locatorSelectors(
+  config: AiSelectorConfig | null | undefined,
+  field: 'input' | 'button'
+): string[] {
+  const list = field === 'input' ? config?.inputCandidates : config?.buttonCandidates
+  return Array.isArray(list)
+    ? list.filter((value): value is string => typeof value === 'string')
+    : []
+}
+
+/** A field is covered by a primary selector or by a staged candidate. */
+function locatorCovered(
+  config: AiSelectorConfig | null | undefined,
+  field: 'input' | 'button'
+): boolean {
+  if (locatorPrimary(config, field)) return true
+  const staged = config?.repair?.[field]
+  return Boolean(staged && typeof staged.selector === 'string' && staged.selector)
+}
+
+/** True when a discovered selector resolves to the field already stored. */
+function preservedMatchesDiscovery(
+  config: AiSelectorConfig | null | undefined,
+  field: 'input' | 'button',
+  discoveredSelector: string
+): boolean {
+  const primary = locatorPrimary(config, field)
+  if (!primary) return false
+  if (primary === discoveredSelector) return true
+  const staged = config?.repair?.[field]
+  if (staged && staged.selector === discoveredSelector) return true
+  return locatorSelectors(config, field).includes(discoveredSelector)
+}
+
+function effectiveSubmitMode(config: AiSelectorConfig | null | undefined): string {
+  return normalizeSubmitMode(config?.submitMode) ?? 'mixed'
 }
 
 /** The verifier needs the exact bundle shape `verifyPick` already consumes. */
@@ -186,6 +249,36 @@ async function verifyInView(
   return verifyPick(raw, field, bundle)
 }
 
+/**
+ * A first-discovery candidate starts with zero real successes: the probe and the
+ * verifier proved the element exists, not that a send used it. `strategy`
+ * matches what the runtime reports for a staged selector, so the first real use
+ * advances the same identity instead of restarting it.
+ */
+function buildStagedCandidate(
+  bundle: VerifiedField,
+  restored: { selector: string; candidates: string[] },
+  score: number,
+  now: number,
+  baseSelector: string | null
+): SelectorRepairCandidate {
+  return {
+    selector: restored.selector,
+    strategy: 'candidate',
+    confidenceScore: clampDiscoveryScore(score),
+    // Verification and the strict discovery gates established the identity;
+    // promotion still needs three real successes, so this never grants primary
+    // trust on its own.
+    confidenceLevel: 'high',
+    firstSeenAt: now,
+    lastSeenAt: now,
+    successCount: 0,
+    consecutiveSuccessCount: 0,
+    baseSelector,
+    sourceFingerprint: bundle.fingerprint
+  }
+}
+
 function notifyConfigChanged(hostname: string): void {
   try {
     const window = getMainWindow()
@@ -194,6 +287,14 @@ function notifyConfigChanged(hostname: string): void {
   } catch {
     // Renderer is gone; the next query reads the store.
   }
+}
+
+function rememberAttempt(hostname: string, now: number): void {
+  if (!lastAttemptAt.has(hostname) && lastAttemptAt.size >= MAX_TRACKED_HOSTS) {
+    const oldest = lastAttemptAt.keys().next().value
+    if (typeof oldest === 'string') lastAttemptAt.delete(oldest)
+  }
+  lastAttemptAt.set(hostname, now)
 }
 
 /**
@@ -210,6 +311,30 @@ export async function discoverSelectorsForHost(
   const hostname = normalizeHost(rawHostname)
   if (!hostname) return { status: 'invalid_host' }
 
+  const viewId = findViewForHost(hostname)
+  if (!viewId) return { status: 'site_not_open', hostname }
+
+  const runKey = `${hostname}::${viewId}`
+  const running = inFlightByView.get(runKey)
+  if (running) return running
+
+  const run = runDiscovery(hostname, viewId, options)
+  inFlightByView.set(runKey, run)
+  try {
+    return await run
+  } catch (error) {
+    Logger.warn('[SelectorDiscovery] discovery failed', error)
+    return { status: 'rejected', hostname, reason: 'discovery_failed' }
+  } finally {
+    if (inFlightByView.get(runKey) === run) inFlightByView.delete(runKey)
+  }
+}
+
+async function runDiscovery(
+  hostname: string,
+  viewId: string,
+  options: { force?: boolean }
+): Promise<AutoDiscoveryOutcome> {
   const now = Date.now()
   if (!options.force) {
     const previous = lastAttemptAt.get(hostname)
@@ -217,14 +342,18 @@ export async function discoverSelectorsForHost(
       return { status: 'cooldown', hostname }
     }
   }
-  lastAttemptAt.set(hostname, now)
+  rememberAttempt(hostname, now)
 
   const configMap = await readAiConfigMap()
   const existing = resolveConfigForHostname(configMap, hostname) ?? null
-  if (hasBothLocators(existing)) return { status: 'existing_ok', hostname }
+  const submitMode = effectiveSubmitMode(existing)
+  if (
+    locatorCovered(existing, 'input') &&
+    (submitMode === 'enter_key' || locatorCovered(existing, 'button'))
+  ) {
+    return { status: 'existing_ok', hostname }
+  }
 
-  const viewId = findViewForHost(hostname)
-  if (!viewId) return { status: 'site_not_open', hostname }
   const documentToken = getAiViewDocumentToken(viewId)
 
   let result: SelectorDiscoveryResult | null
@@ -238,6 +367,10 @@ export async function discoverSelectorsForHost(
   }
   if (!result) return { status: 'rejected', hostname, reason: 'invalid_result' }
 
+  if (getAiViewDocumentToken(viewId) !== documentToken) {
+    return { status: 'cancelled', hostname, reason: 'view_navigated' }
+  }
+
   let verdict = evaluateDiscoveryResult({ result, hasWorkingConfig: false })
 
   if (
@@ -246,6 +379,11 @@ export async function discoverSelectorsForHost(
     isAutoDiscoveryHostAllowed(hostname) &&
     result.input.candidates.length > 0
   ) {
+    // The static pass and the probe are two documents if the view navigated in
+    // between. Never write into a document discovery did not inspect.
+    if (getAiViewDocumentToken(viewId) !== documentToken) {
+      return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
+    }
     try {
       const probed = asDiscoveryResult(
         await executeAiViewScript(
@@ -268,45 +406,49 @@ export async function discoverSelectorsForHost(
 
   if (verdict !== 'detected') return { status: verdict, hostname, verdict }
 
+  if (getAiViewDocumentToken(viewId) !== documentToken) {
+    return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
+  }
+
   const inputBundle = bundleOf(result.input)
   const buttonBundle = bundleOf(result.button)
   if (!inputBundle || !buttonBundle) {
     return { status: 'rejected', hostname, reason: 'incomplete_pair', verdict }
   }
 
-  // The discovery script and the verifier are two executions: a navigation in
-  // between would let the verifier describe a different document.
-  if (getAiViewDocumentToken(viewId) !== documentToken) {
-    return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
-  }
-
-  const missingInput = !existing?.input
-  const missingButton = !existing?.button
+  const missingInput = !locatorPrimary(existing, 'input')
+  const missingButton = submitMode !== 'enter_key' && !locatorPrimary(existing, 'button')
   if (!missingInput && !missingButton) return { status: 'existing_ok', hostname }
 
-  let savedInput: VerifiedField | null = null
-  let savedButton: VerifiedField | null = null
+  let stagedInput: {
+    verified: { selector: string; candidates: string[] }
+    bundle: VerifiedField
+  } | null = null
+  let stagedButton: {
+    verified: { selector: string; candidates: string[] }
+    bundle: VerifiedField
+  } | null = null
 
   if (missingInput) {
     const verified = await verifyInView(viewId, 'input', inputBundle, null)
     if (!verified.ok) {
       return { status: 'verification_failed', hostname, reason: verified.reason, verdict }
     }
-    savedInput = {
-      selector: verified.selector,
-      candidates: verified.candidates,
-      fingerprint: inputBundle.fingerprint
-    }
+    stagedInput = { verified, bundle: inputBundle }
   }
   if (missingButton) {
     if (getAiViewDocumentToken(viewId) !== documentToken) {
       return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
     }
     // Verify the button against the composer that will be stored: the
-    // discovered one when this run replaces it, the existing one otherwise.
-    const composerInput =
-      savedInput ??
-      (existing?.input
+    // discovered one when this run stages it, the existing one otherwise.
+    const composerInput = stagedInput
+      ? {
+          selector: stagedInput.verified.selector,
+          candidates: stagedInput.verified.candidates,
+          fingerprint: stagedInput.bundle.fingerprint
+        }
+      : existing?.input
         ? {
             selector: existing.input,
             candidates: [
@@ -315,61 +457,139 @@ export async function discoverSelectorsForHost(
             ],
             fingerprint: existing.inputFingerprint ?? inputBundle.fingerprint
           }
-        : inputBundle)
+        : inputBundle
     const verified = await verifyInView(viewId, 'button', buttonBundle, composerInput)
     if (!verified.ok) {
       return { status: 'verification_failed', hostname, reason: verified.reason, verdict }
     }
-    savedButton = {
-      selector: verified.selector,
-      candidates: verified.candidates,
-      fingerprint: buttonBundle.fingerprint
-    }
+    stagedButton = { verified, bundle: buttonBundle }
   }
 
   if (getAiViewDocumentToken(viewId) !== documentToken) {
     return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
   }
 
+  // Compare-and-swap: the config is re-read immediately before the write. A
+  // manual pick that landed while discovery ran must win, and the automatic
+  // result must not overwrite it with the snapshot this run started from.
+  const latest = resolveConfigForHostname(await readAiConfigMap(), hostname) ?? null
+  if (getAiViewDocumentToken(viewId) !== documentToken) {
+    return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
+  }
+
+  if (
+    latest &&
+    locatorCovered(latest, 'input') &&
+    (submitMode === 'enter_key' || locatorCovered(latest, 'button'))
+  ) {
+    return { status: 'existing_ok', hostname, verdict }
+  }
+
+  // A field that appeared during discovery was picked by the user: never
+  // replace it, and drop the automatic result for that field.
+  if (stagedInput && locatorPrimary(latest, 'input')) {
+    stagedInput = null
+  }
+  if (stagedButton && locatorPrimary(latest, 'button')) {
+    stagedButton = null
+  }
+  if (!stagedInput && !stagedButton) {
+    return { status: 'existing_ok', hostname, verdict }
+  }
+
+  // The two locators must still form the same composer pair. When one side was
+  // preserved or picked concurrently, the new side has to be the discovered
+  // counterpart of it; otherwise nothing is written.
+  if (stagedInput) {
+    const preservedButton = locatorPrimary(latest, 'button')
+    if (preservedButton && !preservedMatchesDiscovery(latest, 'button', buttonBundle.selector)) {
+      return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
+    }
+  }
+  if (stagedButton) {
+    const composerUsed =
+      stagedInput?.verified.selector ?? locatorPrimary(existing, 'input') ?? inputBundle.selector
+    const preservedInput = locatorPrimary(latest, 'input')
+    if (preservedInput && preservedInput !== composerUsed) {
+      return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
+    }
+    if (preservedInput && !preservedMatchesDiscovery(latest, 'input', inputBundle.selector)) {
+      return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
+    }
+  }
+
   const viewUrl = getAiViewUrl(viewId) ?? ''
+  const repair: SelectorRepairState = { ...(latest?.repair ?? existing?.repair ?? {}) }
+  const repairIntent: NonNullable<AiSelectorConfig['repairIntent']> = {}
+  const baseTimestamp =
+    typeof (latest as AiSelectorConfig & { timestamp?: unknown })?.timestamp === 'number'
+      ? ((latest as AiSelectorConfig & { timestamp: number }).timestamp as number)
+      : 0
+  if (baseTimestamp > 0) repairIntent.baseTimestamp = baseTimestamp
+
+  const inputScore = result.inputEvidence?.score ?? 0
+  const buttonScore = result.buttonEvidence?.score ?? 0
+  if (stagedInput) {
+    repair.input = buildStagedCandidate(
+      stagedInput.bundle,
+      stagedInput.verified,
+      inputScore,
+      now,
+      locatorPrimary(existing, 'input')
+    )
+    repairIntent.input = 'update'
+  }
+  if (stagedButton) {
+    repair.button = buildStagedCandidate(
+      stagedButton.bundle,
+      stagedButton.verified,
+      buttonScore,
+      now,
+      locatorPrimary(existing, 'button')
+    )
+    repairIntent.button = 'update'
+  }
+
   const patch: AiSelectorConfig = {
     version: 2,
-    ...(savedInput
-      ? {
-          input: savedInput.selector,
-          inputCandidates: savedInput.candidates,
-          inputFingerprint: savedInput.fingerprint
-        }
-      : {}),
-    ...(savedButton
-      ? {
-          button: savedButton.selector,
-          buttonCandidates: savedButton.candidates,
-          buttonFingerprint: savedButton.fingerprint
-        }
-      : {}),
+    repair,
+    ...(repairIntent.input || repairIntent.button ? { repairIntent } : {}),
     sourceUrl: viewUrl,
     sourceHostname: hostname,
-    canonicalHostname: canonicalizeHostname(hostname) || hostname
+    canonicalHostname: canonicalizeHostname(hostname) || hostname,
+    // Store the identity the verifier matched so the staged selector can be
+    // recognised by the runtime even before a primary exists.
+    ...(stagedInput ? { inputFingerprint: stagedInput.bundle.fingerprint } : {}),
+    ...(stagedButton ? { buttonFingerprint: stagedButton.bundle.fingerprint } : {})
+  }
+
+  const saved = await saveAiConfigPatch(hostname, patch, {
+    expectedTimestamp: baseTimestamp
+  })
+  if (!saved) {
+    // The CAS guard refused the write because the config moved after the
+    // snapshot. If a manual selection now covers the pair, that is the expected
+    // outcome; anything else is a real save failure.
+    const after = resolveConfigForHostname(await readAiConfigMap(), hostname) ?? null
+    if (after && locatorCovered(after, 'input') && locatorCovered(after, 'button')) {
+      return { status: 'existing_ok', hostname, verdict }
+    }
+    return { status: 'save_failed', hostname, verdict }
   }
 
   const fields: Array<'input' | 'button'> = []
-  if (savedInput) fields.push('input')
-  if (savedButton) fields.push('button')
-
-  const saved = await saveAiConfigPatch(hostname, patch, {
-    pickedField: fields.length === 2 ? 'pair' : fields[0] === 'input' ? 'input' : 'button'
-  })
-  if (!saved) return { status: 'save_failed', hostname, verdict }
+  if (stagedInput) fields.push('input')
+  if (stagedButton) fields.push('button')
 
   notifyConfigChanged(hostname)
   Logger.info(
-    `[SelectorDiscovery] ${hostname} auto-detected ${fields.join('+')} (score ${result.inputEvidence?.score ?? 0})`
+    `[SelectorDiscovery] ${hostname} staged ${fields.join('+')} as candidates (score ${inputScore}/${buttonScore})`
   )
   return { status: 'detected', hostname, savedFields: fields, verdict }
 }
 
-/** Test seam: the cooldown is per process and must not leak between tests. */
+/** Test seam: the cooldown and in-flight maps are per process. */
 export function __resetSelectorDiscoveryStateForTests(): void {
   lastAttemptAt.clear()
+  inFlightByView.clear()
 }

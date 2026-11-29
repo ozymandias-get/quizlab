@@ -101,6 +101,9 @@ export function toAutomationConfig(config: AiSelectorConfig): AutomationConfig {
     sourceHostname: typeof config.sourceHostname === 'string' ? config.sourceHostname : null,
     canonicalHostname:
       typeof config.canonicalHostname === 'string' ? config.canonicalHostname : null,
-    health: config.health
+    health: config.health,
+    // A staged self-healing candidate stays usable while the primary is missing
+    // or broken. The script serializer adds it as the last fallback selector.
+    ...(config.repair ? { repair: config.repair } : {})
   }
 }

@@ -22,6 +22,7 @@ interface DiscoveryResult {
     enabledControls: number
     cleanedUp: boolean
     navigated: boolean
+    selectedControlAppeared?: boolean
   } | null
   probeCleanup?: string
   error?: string
@@ -127,13 +128,56 @@ describe('automatic discovery generator', () => {
 
     expect(result.stage).toBe('differential')
     expect(result.button?.selector).toBeTruthy()
+    // The button bundle and its evidence are captured while the probe text is
+    // still in the composer, so the post-cleanup DOM (where the site removes the
+    // control again) cannot erase them.
+    expect(result.buttonEvidence?.score).toBeGreaterThanOrEqual(55)
     expect(result.differential?.phase).toBe('probe_ran')
+    expect(result.differential?.selectedControlAppeared).toBe(true)
     expect(result.differential?.cleanedUp).toBe(true)
     expect(result.probeCleanup).toBe('cleared')
     expect(result.differential?.navigated).toBe(false)
     // The probe character is gone; nothing was submitted.
     expect(composer.textContent).toBe('')
     expect(document.querySelector('[data-testid="send"]')).toBeNull()
+  })
+
+  it('keeps a whitespace-only draft instead of treating it as empty', async () => {
+    const { composer } = buildPage({ initialText: '   ' })
+
+    const result = await runDifferentialScript()
+
+    expect(result.differential?.phase).toBe('probe_skipped')
+    expect(result.differential?.skipReason).toBe('composer_not_empty')
+    expect(composer.textContent).toBe('   ')
+  })
+
+  it('cancels the probe, removes its character and never submits when the user presses Enter', async () => {
+    const { composer } = buildPage()
+    let submitted = false
+    document.addEventListener(
+      'submit',
+      () => {
+        submitted = true
+      },
+      true
+    )
+
+    const promise = runDifferentialScript()
+    window.setTimeout(() => {
+      composer.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      )
+    }, 120)
+    const result = await promise
+
+    expect(result.cancelled).toBe(true)
+    expect(result.differential?.skipReason).toBe('user_interacting')
+    expect(result.probeCleanup).toBe('cleared_after_interaction')
+    // The probe character was removed and no candidate is trusted.
+    expect(composer.textContent).toBe('')
+    expect(result.button).toBeNull()
+    expect(submitted).toBe(false)
   })
 
   it('refuses to probe a composer that already holds a draft', async () => {

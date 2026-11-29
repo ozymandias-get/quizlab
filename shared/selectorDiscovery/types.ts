@@ -101,6 +101,11 @@ export interface DiscoveryDifferentialEvidence {
   cleanedUp: boolean
   /** True when the document changed under the probe and the observation was dropped. */
   navigated: boolean
+  /**
+   * True when the control the discovery selected is the one the probe made
+   * appear (or enable). Absent for observations that predate this evidence.
+   */
+  selectedControlAppeared?: boolean
 }
 
 /** Behavioral evidence accumulated from real, trusted user interaction. */

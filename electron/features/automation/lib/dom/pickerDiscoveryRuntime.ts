@@ -89,6 +89,12 @@ export function discoveryReadSignals(el: Element): {
 /** Visible, laid out and not clipped out of the viewport. */
 export function discoveryIsVisibleElement(el: Element | null): boolean {
   if (!el || !el.isConnected) return false
+  try {
+    if (el.closest('[inert]')) return false
+    if (el.getAttribute('aria-hidden') === 'true') return false
+  } catch {
+    // Ignore: a DOM without closest() still falls through to the layout check.
+  }
   let rect: DOMRect
   try {
     rect = el.getBoundingClientRect()
@@ -184,11 +190,39 @@ export function discoveryInPageChrome(el: Element): boolean {
   }
 }
 
-/** True when the element has a disabled interaction state. */
+/** True when the element has a disabled or non-interactive state. */
 export function discoveryIsDisabled(el: Element): boolean {
   if ((el as HTMLButtonElement).disabled === true) return true
   if (el.getAttribute('aria-disabled') === 'true') return true
+  const tag = (el.tagName || '').toLowerCase()
+  if ((tag === 'input' || tag === 'textarea') && (el as HTMLInputElement).readOnly === true) {
+    return true
+  }
+  try {
+    if (el.closest('[inert]')) return true
+  } catch {
+    // Ignore.
+  }
   return false
+}
+
+/**
+ * The document's active element, descending through open shadow roots.
+ *
+ * `document.activeElement` reports the shadow *host* for a focused control
+ * inside a shadow root, so a focused composer inside one would look untouched
+ * and a probe could write under the user's cursor.
+ */
+export function discoveryDeepActiveElement(): Element | null {
+  let active: Element | null = document.activeElement
+  let depth = 0
+  while (active && depth < 8) {
+    const shadow = (active as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot
+    if (!shadow || !shadow.activeElement) break
+    active = shadow.activeElement
+    depth += 1
+  }
+  return active
 }
 
 /**
@@ -262,10 +296,10 @@ export function discoveryCollectRoots(): ParentNode[] {
 }
 
 /** Collects the unique, visible text-entry candidates of every reachable root. */
-export function discoveryCollectInputCandidates(): Element[] {
+export function discoveryCollectInputCandidates(rootsHint?: ParentNode[]): Element[] {
   const seen = new Set<Element>()
   const result: Element[] = []
-  for (const root of discoveryCollectRoots()) {
+  for (const root of rootsHint ?? discoveryCollectRoots()) {
     let matches: Element[] = []
     try {
       matches = [
@@ -344,6 +378,11 @@ export function discoveryScoreInputCandidate(el: Element): {
 } {
   const signals: string[] = []
   if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: 'hidden' }
+  // Readonly, disabled and inert fields cannot receive a draft, so they are not
+  // a composer even when their labels look like one.
+  if (discoveryIsDisabled(el)) {
+    return { score: 0, signals: ['blocked_control'], rejected: 'blocked_control' }
+  }
   const info = discoveryReadSignals(el)
   if (discoveryLooksLikeSearchField(info)) {
     return { score: 0, signals: ['search_fields'], rejected: 'search_field' }
@@ -439,6 +478,9 @@ export function discoveryScoreButtonCandidate(
 ): { score: number; signals: string[]; rejected: string | null } {
   const signals: string[] = []
   if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: 'hidden' }
+  if (discoveryIsDisabled(el)) {
+    return { score: 0, signals: ['blocked_control'], rejected: 'blocked_control' }
+  }
   if (discoveryIsBlockedControl(el)) {
     return { score: 0, signals: ['blocked_control'], rejected: 'blocked_control' }
   }
@@ -611,7 +653,8 @@ export function discoveryHasComposerMarker(el: Element | null): boolean {
  */
 export function discoveryPairEvidenceFor(
   input: Element | null,
-  button: Element | null
+  button: Element | null,
+  composerHint?: Element | null
 ): {
   score: number
   rejected: boolean
@@ -655,7 +698,8 @@ export function discoveryPairEvidenceFor(
   }
   const ancestor = discoveryCommonAncestor(input, button)
   const depth = ancestor ? discoveryAncestorDistance(input, button, ancestor) : 99
-  const inputComposer = discoveryFindComposerContainer(input)
+  const inputComposer =
+    composerHint !== undefined ? composerHint : discoveryFindComposerContainer(input)
   const sameComposerContainer = Boolean(
     inputComposer && (inputComposer === button || inputComposer.contains(button))
   )
@@ -729,10 +773,16 @@ export function discoveryPairEvidenceFor(
 /** Resolves the button candidates inside the composer, or the whole document. */
 export function discoveryCollectButtonCandidates(
   input: Element | null,
-  scopeToComposer: boolean
+  scopeToComposer: boolean,
+  composerHint?: Element | null,
+  rootsHint?: ParentNode[]
 ): Element[] {
-  const composer = scopeToComposer ? discoveryFindComposerContainer(input) : null
-  const roots: ParentNode[] = composer ? [composer] : discoveryCollectRoots()
+  const composer = scopeToComposer
+    ? composerHint !== undefined
+      ? composerHint
+      : discoveryFindComposerContainer(input)
+    : null
+  const roots: ParentNode[] = composer ? [composer] : (rootsHint ?? discoveryCollectRoots())
   const seen = new Set<Element>()
   const result: Element[] = []
   for (const root of roots) {
@@ -840,17 +890,23 @@ export function discoveryBuildBundle(
   return { selector: candidates[0], candidates, fingerprint }
 }
 
-/** Reads a composer's visible draft without modifying it. */
+/**
+ * Reads a composer's visible draft without modifying it.
+ *
+ * Mirrors the canonical probe rule in `composerProbeRuntime.ts`: a textarea or
+ * input counts any value (including whitespace) as a draft, and a contenteditable
+ * only treats structural breaks/zero-width marks as empty. Whitespace a user
+ * typed is real draft content and must never be cleared by a probe.
+ */
 export function discoveryComposerIsEmpty(el: Element | null): boolean {
   if (!el) return false
   const tag = (el.tagName || '').toLowerCase()
-  let text = ''
   if (tag === 'textarea' || tag === 'input') {
-    text = String((el as HTMLTextAreaElement).value || '')
+    if (String((el as HTMLTextAreaElement).value || '').length > 0) return false
   } else {
-    text = String((el as HTMLElement).innerText || el.textContent || '')
+    const text = String((el as HTMLElement).innerText || el.textContent || '')
+    if (text.replaceAll(/[\n\r\u200b]/g, '').length > 0) return false
   }
-  if (text.replaceAll(/[\s\n\r\u200b\u200c\u200d\ufeff]/g, '').length > 0) return false
   try {
     if (el.querySelector('img, figure, picture, video, audio, a[href]')) return false
     if (el.querySelector('[data-mention], [data-testid="mention"]')) return false
@@ -859,6 +915,20 @@ export function discoveryComposerIsEmpty(el: Element | null): boolean {
   } catch {
     // Ignore.
   }
+  return true
+}
+
+/**
+ * True when a composer may be written into by the bounded probe.
+ *
+ * Rejects detached, disabled, readonly, inert and aria-disabled editor hosts so
+ * a probe never types into a control the user cannot use either.
+ */
+export function discoveryComposerIsProbeable(el: Element | null): boolean {
+  if (!el || !el.isConnected) return false
+  if (discoveryIsDisabled(el)) return false
+  const tag = (el.tagName || '').toLowerCase()
+  if (tag !== 'textarea' && tag !== 'input' && !isElementContentEditable(el)) return false
   return true
 }
 
@@ -968,34 +1038,41 @@ export function discoveryDiscoverComposerPair(): {
   buttonElement: Element | null
 } {
   const href = String((typeof location !== 'undefined' && location.href) || '')
-  const inputs = discoveryCollectInputCandidates()
+  const roots = discoveryCollectRoots()
+  const inputs = discoveryCollectInputCandidates(roots)
   const inputBest = discoveryBestCandidate(inputs, discoveryScoreInputCandidate)
   const inputElement = inputBest.candidate as Element | null
+  // Resolve the composer shell once per pass. Scoring every button used to
+  // re-walk the ancestor chain (`discoveryFindComposerContainer`) per candidate.
+  const composer = discoveryFindComposerContainer(inputElement)
 
-  let buttons = discoveryCollectButtonCandidates(inputElement, true)
+  let buttons = discoveryCollectButtonCandidates(inputElement, true, composer, roots)
   if (buttons.length === 0 && inputElement) {
-    buttons = discoveryCollectButtonCandidates(inputElement, false)
+    buttons = discoveryCollectButtonCandidates(inputElement, false, null, roots)
   }
   let buttonBest = discoveryBestCandidate(buttons, (el) =>
-    discoveryScoreButtonCandidate(
-      el,
-      inputElement,
-      Boolean(discoveryFindComposerContainer(inputElement)?.contains(el as Element))
-    )
+    discoveryScoreButtonCandidate(el, inputElement, Boolean(composer?.contains(el as Element)))
   )
 
   // If the best button fails the pair relation, retry the button search scoped
   // strictly to the composer. This is what stops a search box's send control
   // from pairing with the message composer.
-  let pair = discoveryPairEvidenceFor(inputElement, buttonBest.candidate as Element | null)
+  let pair = discoveryPairEvidenceFor(
+    inputElement,
+    buttonBest.candidate as Element | null,
+    composer
+  )
   if (pair.rejected && inputElement) {
-    const scoped = discoveryCollectButtonCandidates(inputElement, true)
+    const scoped = discoveryCollectButtonCandidates(inputElement, true, composer, roots)
     if (scoped.length > 0) {
-      const composer = discoveryFindComposerContainer(inputElement)
       const retry = discoveryBestCandidate(scoped, (el) =>
         discoveryScoreButtonCandidate(el, inputElement, Boolean(composer?.contains(el as Element)))
       )
-      const retryPair = discoveryPairEvidenceFor(inputElement, retry.candidate as Element | null)
+      const retryPair = discoveryPairEvidenceFor(
+        inputElement,
+        retry.candidate as Element | null,
+        composer
+      )
       if (!retryPair.rejected) {
         buttonBest = retry
         pair = retryPair
@@ -1013,9 +1090,21 @@ export function discoveryDiscoverComposerPair(): {
       : null
   const buttonElement = buttonBest.candidate as Element | null
   const buttonBundle = buttonElement ? discoveryBuildBundle(buttonElement, 'button') : null
+  // A score made of "it is a button near the composer" is not proof that the
+  // control sends. Require at least one functional signal: a send label, the
+  // composer submit marker, a submit type, or being the only interactive control
+  // inside the composer shell.
+  const hasFunctionalButtonEvidence = Boolean(
+    buttonElement &&
+    (discoveryHasSendSignal(buttonElement) ||
+      buttonElement.hasAttribute('data-composer-submit') ||
+      buttonBest.signals.includes('type_submit') ||
+      (buttonBest.candidateCount === 1 && buttonBest.signals.includes('in_composer')))
+  )
   const acceptedButton =
     acceptedInput &&
     buttonBundle &&
+    hasFunctionalButtonEvidence &&
     buttonBest.rejected === null &&
     !pair.rejected &&
     buttonBest.score >= DISCOVERY_BUTTON_MIN_SCORE &&

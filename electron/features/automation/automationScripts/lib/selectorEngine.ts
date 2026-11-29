@@ -267,8 +267,18 @@ export const selectorEngine =
             // reporting that as a recovery would be noise), so the primary is
             // probed before relabelling. The probe only runs when a non-primary
             // selector won, so the common fast path stays untouched.
-            const savedPrimary = lookup && Array.isArray(lookup.selectors) ? lookup.selectors[0] : null;
-            if (savedPrimary && best.selector && best.selector !== savedPrimary) {
+            const savedPrimary = lookup && typeof lookup.primary === 'string'
+                ? lookup.primary
+                : (lookup && Array.isArray(lookup.selectors) ? lookup.selectors[0] : null);
+            const isStagedRepair =
+                Boolean(lookup && lookup.repairSelector && best.selector === lookup.repairSelector) &&
+                (!savedPrimary || best.selector !== savedPrimary);
+            if (isStagedRepair) {
+                // A staged selector is a controlled recovery: it may be used when
+                // no saved primary exists, and it must earn its promotion through
+                // real successes rather than count as a direct hit.
+                best.strategy = 'candidate';
+            } else if (savedPrimary && best.selector && best.selector !== savedPrimary) {
                 const primaryMatch = findUniqueSelectorMatch(savedPrimary, fingerprint);
                 if (!primaryMatch.element) {
                     best.strategy = 'candidate';

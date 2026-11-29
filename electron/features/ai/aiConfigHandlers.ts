@@ -231,7 +231,14 @@ function filterStaleRepairPatch(
 export async function saveAiConfigPatch(
   hostname: string,
   config: AiSelectorConfig,
-  options?: { pickedField?: 'input' | 'button' | 'pair' }
+  options?: {
+    pickedField?: 'input' | 'button' | 'pair'
+    /**
+     * Compare-and-swap guard. When set, the write is refused if the stored
+     * config's timestamp no longer matches the snapshot the caller read.
+     */
+    expectedTimestamp?: number
+  }
 ): Promise<boolean> {
   const normalizedHostname = normalizeHostname(hostname)
   const repairIntent = parseRepairIntent(config?.repairIntent)
@@ -245,16 +252,36 @@ export async function saveAiConfigPatch(
     const exact = migrated[normalizedHostname]
     const existing = exact ?? resolveConfigForHostname(migrated, normalizedHostname) ?? undefined
 
+    // Compare-and-swap inside the atomic update: a manual pick or another repair
+    // that landed after the caller read its snapshot makes this write stale.
+    if (options?.expectedTimestamp !== undefined) {
+      const currentTimestamp =
+        typeof (existing as (AiSelectorConfig & { timestamp?: number }) | undefined)?.timestamp ===
+        'number'
+          ? ((existing as AiSelectorConfig & { timestamp: number }).timestamp as number)
+          : 0
+      if (currentTimestamp !== options.expectedTimestamp) {
+        rejectedStale = true
+        return migrated
+      }
+    }
+
     let effectivePatch = sanitizedConfig
     if (options?.pickedField) {
       const syncedWaitFor =
         options.pickedField === 'input' || options.pickedField === 'pair'
           ? syncWaitForOnInputPick(existing, sanitizedConfig.input)
           : undefined
+      const healthPatch = locatorHealthPatch(existing, options.pickedField)
+      // A picked pair normally clears old staged repair state. An automatic pair
+      // is itself written as staged candidates, so its explicit `repair` block is
+      // the state to persist, not something to erase.
+      const keepExplicitRepair =
+        options.pickedField === 'pair' && sanitizedConfig.repair !== undefined
       effectivePatch = {
         ...sanitizedConfig,
         ...(syncedWaitFor ? { waitFor: syncedWaitFor } : {}),
-        ...locatorHealthPatch(existing, options.pickedField)
+        ...(keepExplicitRepair ? { health: healthPatch.health } : healthPatch)
       }
     } else {
       const filtered = filterStaleRepairPatch(existing, sanitizedConfig, repairIntent)

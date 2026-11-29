@@ -66,9 +66,15 @@ const EMPTY_REASONS: Record<SelectorRepairKind, SelectorRepairReason> = {
  */
 function getSourceFingerprint(
   config: AiSelectorConfig,
-  kind: SelectorRepairKind
+  kind: SelectorRepairKind,
+  previous?: SelectorRepairCandidate | null
 ): AiSelectorConfig['inputFingerprint'] {
-  return kind === 'input' ? (config.inputFingerprint ?? null) : (config.buttonFingerprint ?? null)
+  const primary =
+    kind === 'input' ? (config.inputFingerprint ?? null) : (config.buttonFingerprint ?? null)
+  // A first-discovery candidate may be staged before any primary/fingerprint
+  // exists. Reusing the candidate's own fingerprint keeps its identity stable so
+  // real successes accumulate instead of resetting the streak every send.
+  return primary ?? previous?.sourceFingerprint ?? null
 }
 
 function getLocatorDiagnostics(
@@ -140,13 +146,14 @@ function evaluateLocator(params: {
   // strategy travels in the evidence snapshot, which the runtime also mirrors
   // onto `repairReason`. When only a strategy name is available we keep the
   // reported one and refuse to stage anything we cannot classify.
+  const previous = getRepairCandidate(config.repair, kind)
+  const sourceFingerprint = getSourceFingerprint(config, kind, previous)
   const candidateId = buildRepairCandidateId({
     selector: stableSelector,
     strategy,
-    fingerprint: getSourceFingerprint(config, kind)
+    fingerprint: sourceFingerprint
   })
 
-  const previous = getRepairCandidate(config.repair, kind)
   const advanced = advanceRepairCandidate({
     previous,
     candidateId,
@@ -158,7 +165,7 @@ function evaluateLocator(params: {
         : 0,
     confidenceLevel,
     now,
-    sourceFingerprint: getSourceFingerprint(config, kind)
+    sourceFingerprint
   })
 
   return {

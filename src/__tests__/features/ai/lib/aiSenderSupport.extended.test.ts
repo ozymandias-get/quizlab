@@ -4,6 +4,8 @@
  */
 import type { AiContentController } from '@shared-core/types/aiContent'
 
+import { getElectronApi } from '@shared/lib/electronApi'
+
 import type { AiConfig } from '@features/ai/lib/aiSenderSupport'
 import {
   buildPromptText,
@@ -235,6 +237,87 @@ describe('getCachedAiConfig', () => {
     })
     // Should not crash; base wins
     expect(result.config.input).toBe('i')
+  })
+})
+
+describe('automatic discovery trigger', () => {
+  let cache: { key: string | null; cache: any }
+
+  beforeEach(() => {
+    cache = { key: null, cache: null }
+  })
+
+  function stubApi(discoverSelectors: ReturnType<typeof vi.fn>) {
+    ;(getElectronApi as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      getAiConfig: vi.fn().mockResolvedValue(null),
+      aiView: { discoverSelectors }
+    })
+  }
+
+  it('does not start discovery when the effective default config already works', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'existing_ok' })
+    stubApi(discoverSelectors)
+
+    // No stored override at all: the platform's own selectors are effective.
+    await getCachedAiConfig({
+      baseConfig: { input: '#default-input', button: '#default-button', submitMode: 'mixed' },
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient: makeQueryClient(null),
+      content: makeController()
+    })
+
+    expect(discoverSelectors).not.toHaveBeenCalled()
+  })
+
+  it('does not require a button for an enter-key site', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'existing_ok' })
+    stubApi(discoverSelectors)
+
+    await getCachedAiConfig({
+      baseConfig: { input: '#default-input', submitMode: 'enter_key' },
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient: makeQueryClient(null),
+      content: makeController()
+    })
+
+    expect(discoverSelectors).not.toHaveBeenCalled()
+  })
+
+  it('starts discovery only when the effective pair is genuinely missing', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'needs_manual' })
+    stubApi(discoverSelectors)
+
+    await getCachedAiConfig({
+      baseConfig: {},
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient: makeQueryClient(null),
+      content: makeController()
+    })
+
+    expect(discoverSelectors).toHaveBeenCalledTimes(1)
+  })
+
+  it('treats a staged candidate as coverage instead of rediscovering every send', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'detected' })
+    stubApi(discoverSelectors)
+
+    await getCachedAiConfig({
+      baseConfig: {},
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient: makeQueryClient({
+        repair: {
+          input: { selector: '#staged-input', strategy: 'candidate' },
+          button: { selector: '#staged-button', strategy: 'candidate' }
+        }
+      }),
+      content: makeController()
+    })
+
+    expect(discoverSelectors).not.toHaveBeenCalled()
   })
 })
 

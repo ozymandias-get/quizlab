@@ -16,6 +16,7 @@ import {
   type SelectorLocatorBundle,
   type SelectorTransferPayload
 } from '../../../shared/constants/selectorTransfer.js'
+import { DISCOVERY_BEHAVIOR_MIN_SIGNALS } from '../../../shared/selectorDiscovery/policy.js'
 import { isPersistableSelector } from '../../../shared/selectorRepair/selectorValidation.js'
 import { sanitizeFingerprint } from './aiConfigFingerprint.js'
 import { normalizeHostname } from './aiConfigSanitize.js'
@@ -94,40 +95,117 @@ function parseLocatorBundle(
 
 const DISCOVERY_STAGES = new Set(['semantic', 'pair', 'differential', 'behavioral'])
 
+/** A numeric evidence field must be finite and inside the score range. */
+function isDiscoveryScore(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+}
+
+function parseBehavioralMetadata(
+  raw: unknown
+): SelectorDiscoveryMetadata['behavioral'] | undefined | null {
+  if (!isRecord(raw)) return null
+  const booleanField = (key: string): boolean | null => {
+    const value = raw[key]
+    return typeof value === 'boolean' ? value : null
+  }
+  const fields = [
+    'composerFocused',
+    'composerEdited',
+    'sendControlClicked',
+    'enterPressed',
+    'composerCleared',
+    'conversationChanged',
+    'sendControlConfirmed'
+  ] as const
+  const parsed: Record<string, boolean> = {}
+  for (const field of fields) {
+    const value = booleanField(field)
+    if (value === null) return null
+    parsed[field] = value
+  }
+  const independentSignals = raw.independentSignals
+  if (!isDiscoveryScore(independentSignals, 0, 100)) return null
+  return {
+    composerFocused: parsed.composerFocused,
+    composerEdited: parsed.composerEdited,
+    sendControlClicked: parsed.sendControlClicked,
+    enterPressed: parsed.enterPressed,
+    composerCleared: parsed.composerCleared,
+    conversationChanged: parsed.conversationChanged,
+    sendControlConfirmed: parsed.sendControlConfirmed,
+    independentSignals: Math.floor(independentSignals)
+  }
+}
+
 /**
  * Bounds the automatic-discovery evidence a pair may carry.
  *
- * A malformed block is dropped rather than refusing the whole payload: the
- * manual transfer shape is unchanged, and the app's acceptance rules only get
- * *stricter* when a valid block is present.
+ * A *present but malformed* block is refused, never dropped: dropping it would
+ * make an automatic transfer look like a manual pick and bypass the stricter
+ * automatic gates. The absence of the block keeps the historical manual payload
+ * compatible.
  */
-function parseDiscoveryMetadata(raw: unknown): SelectorDiscoveryMetadata | null {
-  if (!isRecord(raw)) return null
+function parseDiscoveryMetadata(
+  raw: unknown
+): { metadata: SelectorDiscoveryMetadata } | { reason: string } {
+  if (!isRecord(raw)) return { reason: 'invalid_discovery_metadata' }
   const stage = typeof raw.stage === 'string' && DISCOVERY_STAGES.has(raw.stage) ? raw.stage : null
-  const confidence =
-    typeof raw.confidence === 'number' && Number.isFinite(raw.confidence) ? raw.confidence : null
-  const pairScore =
-    typeof raw.pairScore === 'number' && Number.isFinite(raw.pairScore) ? raw.pairScore : null
-  const inputGap =
-    typeof raw.inputGap === 'number' && Number.isFinite(raw.inputGap) ? raw.inputGap : null
-  const buttonGap =
-    typeof raw.buttonGap === 'number' && Number.isFinite(raw.buttonGap) ? raw.buttonGap : null
-  if (
-    stage === null ||
-    confidence === null ||
-    pairScore === null ||
-    inputGap === null ||
-    buttonGap === null
-  ) {
-    return null
+  if (stage === null) return { reason: 'invalid_discovery_stage' }
+  const origins = new Set(['auto_pair', 'auto_input', 'auto_button'])
+  const origin =
+    raw.origin === undefined
+      ? 'auto_pair'
+      : typeof raw.origin === 'string' && origins.has(raw.origin)
+        ? (raw.origin as SelectorDiscoveryMetadata['origin'])
+        : null
+  if (origin === null) return { reason: 'invalid_discovery_origin' }
+  if (!isDiscoveryScore(raw.confidence, 0, 100)) return { reason: 'invalid_discovery_confidence' }
+  if (!isDiscoveryScore(raw.pairScore, 0, 100)) return { reason: 'invalid_discovery_pair_score' }
+  if (!isDiscoveryScore(raw.inputGap, 0, 100)) return { reason: 'invalid_discovery_input_gap' }
+  if (!isDiscoveryScore(raw.buttonGap, 0, 100)) return { reason: 'invalid_discovery_button_gap' }
+  if (raw.probeCleanedUp !== undefined && typeof raw.probeCleanedUp !== 'boolean') {
+    return { reason: 'invalid_discovery_cleanup' }
   }
+  // A differential claim is only trustworthy when the probe proved it restored
+  // the composer. Semantic/pair claims predate the probe and need no flag.
+  if (stage === 'differential' && raw.probeCleanedUp !== true) {
+    return { reason: 'discovery_cleanup_missing' }
+  }
+
+  let behavioral: SelectorDiscoveryMetadata['behavioral']
+  if (stage === 'behavioral') {
+    const parsed = parseBehavioralMetadata(raw.behavioral)
+    if (parsed === null || parsed === undefined) return { reason: 'invalid_discovery_behavioral' }
+    if (!parsed.sendControlClicked && !parsed.enterPressed) {
+      return { reason: 'discovery_behavioral_no_send' }
+    }
+    if (!parsed.composerCleared && !parsed.conversationChanged) {
+      return { reason: 'discovery_behavioral_no_outcome' }
+    }
+    if (!parsed.sendControlConfirmed) {
+      return { reason: 'discovery_behavioral_unconfirmed' }
+    }
+    if (parsed.independentSignals < DISCOVERY_BEHAVIOR_MIN_SIGNALS) {
+      return { reason: 'discovery_behavioral_weak' }
+    }
+    behavioral = parsed
+  } else if (raw.behavioral !== undefined) {
+    // Behavioral evidence on a non-behavioral stage is not a shape this protocol
+    // produces; refusing it keeps the stage label meaningful.
+    return { reason: 'invalid_discovery_behavioral_stage' }
+  }
+
   return {
-    stage: stage as SelectorDiscoveryMetadata['stage'],
-    confidence: Math.min(100, Math.max(0, confidence)),
-    pairScore: Math.min(100, Math.max(0, pairScore)),
-    inputGap: Math.max(0, inputGap),
-    buttonGap: Math.max(0, buttonGap),
-    ...(typeof raw.probeCleanedUp === 'boolean' ? { probeCleanedUp: raw.probeCleanedUp } : {})
+    metadata: {
+      stage: stage as SelectorDiscoveryMetadata['stage'],
+      confidence: Math.round(raw.confidence),
+      pairScore: Math.round(raw.pairScore),
+      inputGap: Math.round(raw.inputGap),
+      buttonGap: Math.round(raw.buttonGap),
+      origin,
+      ...(typeof raw.probeCleanedUp === 'boolean' ? { probeCleanedUp: raw.probeCleanedUp } : {}),
+      ...(behavioral ? { behavioral } : {})
+    }
   }
 }
 
@@ -200,7 +278,12 @@ export function parseSelectorTransferPayload(
     if ('reason' in inputParsed) return inputParsed
     const buttonParsed = parseLocatorBundle(raw.button, 'button', 'button_')
     if ('reason' in buttonParsed) return buttonParsed
-    const discovery = parseDiscoveryMetadata(raw.discovery)
+    let discovery: SelectorDiscoveryMetadata | undefined
+    if (raw.discovery !== undefined) {
+      const parsedDiscovery = parseDiscoveryMetadata(raw.discovery)
+      if ('reason' in parsedDiscovery) return { reason: parsedDiscovery.reason }
+      discovery = parsedDiscovery.metadata
+    }
     return {
       payload: {
         version: SELECTOR_TRANSFER_VERSION,
@@ -215,6 +298,11 @@ export function parseSelectorTransferPayload(
       }
     }
   }
+
+  // Discovery metadata describes a joint pair only. A single-field payload that
+  // carries it is not a shape the protocol produces; accepting it would let an
+  // automatic transfer be treated as a manual pick.
+  if (raw.discovery !== undefined) return { reason: 'discovery_requires_pair' }
 
   const parsedBundle = parseLocatorBundle(raw, raw.field)
   if ('reason' in parsedBundle) return parsedBundle
