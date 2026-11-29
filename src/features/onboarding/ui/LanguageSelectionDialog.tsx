@@ -5,6 +5,7 @@ import { useDialogBehavior } from '@shared/hooks'
 import { useLanguage } from '@shared/stores/languageStore'
 import { Button } from '@shared/ui/components/primitives'
 
+import { Radio, RadioGroup } from '@heroui/react'
 import { memo, useCallback, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -55,45 +56,41 @@ export function LanguageSelectionDialog() {
               {t('onboarding_language_title', { lng: 'tr' })}
             </p>
 
-            <div
-              className="mt-6 flex flex-col gap-2.5"
-              role="radiogroup"
+            <RadioGroup
+              value={selectedLang ?? undefined}
+              onChange={(value) => setSelectedLang(value)}
               aria-label={t('onboarding_language_title', { lng: 'en' })}
+              className="mt-6 flex flex-col gap-2.5"
             >
-              {Object.values(languages).map((lang, index) => {
-                const isSelected = selectedLang === lang.code
-                return (
-                  <BlurFade key={lang.code} delay={index * 0.06} className="w-full">
-                    <MagicCard className="border-border w-full rounded-xl">
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={isSelected}
-                        onClick={() => setSelectedLang(lang.code)}
-                        className={`focus-visible:inset-ring-focus motion-normal group relative flex w-full items-center gap-3.5 overflow-hidden rounded-xl p-3 text-left transition-[background-color,box-shadow] focus-visible:inset-ring-2 focus-visible:outline-none ${
-                          isSelected ? 'bg-default ring-focus/50 ring-1' : 'bg-transparent'
-                        } `}
-                      >
-                        <span className="text-ql-20 border-border bg-default flex h-10 w-10 items-center justify-center rounded-lg border transition-transform group-hover:scale-105">
+              {Object.values(languages).map((lang, index) => (
+                <BlurFade key={lang.code} delay={index * 0.06} className="w-full">
+                  <MagicCard className="border-border w-full rounded-xl">
+                    <Radio
+                      value={lang.code}
+                      className="data-[selected]:bg-default data-[selected]:ring-focus/50 mt-0 w-full rounded-xl bg-transparent data-[selected]:ring-1"
+                    >
+                      <Radio.Content className="flex w-full items-center gap-3.5 p-3 text-left">
+                        <span
+                          aria-hidden
+                          className="text-ql-20 border-border bg-default flex size-10 shrink-0 items-center justify-center rounded-lg border"
+                        >
                           {lang.flag}
                         </span>
-                        <div className="flex flex-col">
+                        <div className="flex min-w-0 flex-1 flex-col">
                           <span className="text-ql-13 text-foreground font-semibold">
                             {lang.nativeName}
                           </span>
                           <span className="text-ql-12 text-muted">{lang.name}</span>
                         </div>
-                        {isSelected && (
-                          <span className="bg-default text-accent-foreground text-ql-11 ml-auto flex h-5 w-5 items-center justify-center rounded-full font-bold">
-                            ✓
-                          </span>
-                        )}
-                      </button>
-                    </MagicCard>
-                  </BlurFade>
-                )
-              })}
-            </div>
+                        <Radio.Control className="ms-auto size-5">
+                          <Radio.Indicator />
+                        </Radio.Control>
+                      </Radio.Content>
+                    </Radio>
+                  </MagicCard>
+                </BlurFade>
+              ))}
+            </RadioGroup>
 
             <Button
               type="button"

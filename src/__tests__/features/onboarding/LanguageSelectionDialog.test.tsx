@@ -50,6 +50,18 @@ describe('LanguageSelectionDialog', () => {
     expect(screen.getByRole('button', { name: /continue/i })).toBeEnabled()
   })
 
+  it('moves the selection with arrow keys and enables the continue button', () => {
+    render(<LanguageSelectionDialog />)
+    const radios = screen.getAllByRole('radio')
+    expect(radios).toHaveLength(2)
+
+    radios[0].focus()
+    fireEvent.keyDown(radios[0], { key: 'ArrowDown' })
+
+    expect(radios[1]).toBeChecked()
+    expect(screen.getByRole('button', { name: /continue/i })).toBeEnabled()
+  })
+
   it('has role="dialog" and aria-modal', () => {
     render(<LanguageSelectionDialog />)
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
