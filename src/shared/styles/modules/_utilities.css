@@ -39,6 +39,28 @@ html[data-platform='darwin'] [data-window-edge='left'] {
   padding-left: 5rem;
 }
 
+/* The toast stack portals to <body> at `top-4`, so its cards sit over the tab
+   strip, which is the window drag region. Chromium routes pointer input inside
+   a drag region to the window manager, so the toast never matched `:hover` and
+   the close button in its top-right corner — inside the same band — could
+   neither appear nor receive a click. The no-drag hole makes the stack plain
+   DOM again. The region itself is `pointer-events: none`, hence the cards too. */
+
+.toast-region,
+.toast {
+  -webkit-app-region: no-drag;
+}
+
+/* HeroUI reveals the close button on hover and on an expanded stack, but the
+   button stays in the tab order. A keyboard user would otherwise focus an
+   invisible control, so reveal it while focus is inside the toast. Exiting
+   cards keep HeroUI's rule that hides it. */
+
+.toast:not([data-exiting='true']):focus-within .toast__close-button {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .custom-scrollbar {
   content-visibility: auto;
   contain-intrinsic-size: 400px;

@@ -126,7 +126,15 @@ describe('ToastContainer', () => {
     render(<ToastContainer />)
 
     const card = await screen.findByTestId('toast-item')
-    fireEvent.click(within(card).getByRole('button', { name: 'close_notification' }))
+    const closeButton = within(card).getByRole('button', { name: 'close_notification' })
+
+    // Hover and focus reveal live in HeroUI's `.toast:hover .toast__close-button`
+    // rules, so the button has to stay a HeroUI close button inside the card;
+    // outside it, the CSS contract is gone and the X is permanently invisible.
+    expect(closeButton).toHaveClass('toast__close-button')
+    expect(card.contains(closeButton)).toBe(true)
+
+    fireEvent.click(closeButton)
 
     expect(onDismiss).toHaveBeenCalledTimes(1)
     await waitFor(() =>
