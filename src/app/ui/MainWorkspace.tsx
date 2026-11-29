@@ -108,7 +108,7 @@ function MainWorkspace({
       </div>
 
       <div className="relative flex min-w-[280px] flex-1 flex-col sm:min-w-[320px] lg:min-w-[350px]">
-        <Suspense fallback={<PanelLoadingPlaceholder />}>
+        <Suspense fallback={<PanelLoadingPlaceholder withPanelChrome />}>
           {isAiSurfaceMounted ? (
             <AiViewSurface
               isResizing={isResizing}
@@ -117,7 +117,7 @@ function MainWorkspace({
               surfaceState={aiViewSurfaceState}
             />
           ) : (
-            <PanelLoadingPlaceholder />
+            <PanelLoadingPlaceholder withPanelChrome />
           )}
         </Suspense>
       </div>

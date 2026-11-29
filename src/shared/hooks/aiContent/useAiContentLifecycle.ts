@@ -223,8 +223,17 @@ export function useAiContentLifecycle({
       }),
 
       controller.subscribeEvent?.('did-fail-load', (event) => {
-        setIsLoading(false)
+        /*
+         * Providers redirect constantly (sign-in hops, consent pages) and
+         * Chromium reports each abandoned hop as ERR_ABORTED. The main-process
+         * bridge deliberately keeps `isLoading` true for those and leaves
+         * `did-stop-loading` as the only settle signal; ending the load here
+         * dropped the first-load splash while `hasLoadedOnce` was still false,
+         * so the native view stayed hidden and the panel went empty until the
+         * redirected document finished loading.
+         */
         if (isTransientErrorCode(event.errorCode)) return
+        setIsLoading(false)
         setError(describeError(event.errorDescription, t))
       }),
 

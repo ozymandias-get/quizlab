@@ -207,7 +207,39 @@ describe('useAiContentLifecycle - error state', () => {
         })
       })
       expect(result.current.error).toBeNull()
+      // A redirect hop or a superseded navigation is still in flight. The
+      // splash has to stay up until `did-stop-loading`, otherwise the panel
+      // shows only its background while the native view is still hidden.
+      expect(result.current.isLoading).toBe(true)
+      expect(result.current.hasLoadedOnce).toBe(false)
     }
+  })
+
+  it('keeps the first-load splash across an aborted redirect hop', () => {
+    const controller = createController()
+    const { result } = render(controller)
+
+    act(() => {
+      controller._emit('did-fail-load', {
+        errorCode: -3,
+        errorDescription: 'ERR_ABORTED',
+        currentUrl: 'https://x.test/login'
+      })
+    })
+
+    expect(result.current.isLoading).toBe(true)
+    expect(result.current.hasLoadedOnce).toBe(false)
+    expect(result.current.error).toBeNull()
+
+    act(() => {
+      controller._emit('dom-ready', { currentUrl: 'https://x.test/home' })
+    })
+    act(() => {
+      controller._emit('did-stop-loading', { currentUrl: 'https://x.test/home' })
+    })
+
+    expect(result.current.isLoading).toBe(false)
+    expect(result.current.hasLoadedOnce).toBe(true)
   })
 
   it('clears a previous error when a new load starts', () => {

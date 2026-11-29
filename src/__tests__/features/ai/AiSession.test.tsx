@@ -14,6 +14,7 @@ vi.mock('@app/providers/ai-context', () => ({
     'gpt-4': { url: 'https://chat.openai.com', displayName: 'ChatGPT' },
     'claude-3': { url: 'https://claude.ai', displayName: 'Claude' },
     'loading-model': { url: 'https://loading.test', displayName: 'Loading' },
+    'pending-reveal-model': { url: 'https://pending.test', displayName: 'Pending' },
     'error-model': { url: 'https://error.test', displayName: 'Broken' }
   }),
   useAiContentHostActions: () => ({
@@ -84,6 +85,11 @@ describe('AiSession', () => {
       if (!options.isEnabled) return { ...base, hasLoadedOnce: false }
       if (options.modelId === 'loading-model') {
         return { ...base, isLoading: true, hasLoadedOnce: false }
+      }
+      if (options.modelId === 'pending-reveal-model') {
+        // The load flag already dropped (for example after an aborted redirect
+        // hop) while the first reveal has not happened yet.
+        return { ...base, isLoading: false, hasLoadedOnce: false }
       }
       if (options.modelId === 'error-model') {
         return { ...base, error: 'Failed to load' }
@@ -226,6 +232,26 @@ describe('AiSession', () => {
       <AiSession tab={{ ...defaultTab, modelId: 'loading-model' }} isActive {...defaultProps} />
     )
     expect(screen.getByTestId('ai-site-loader')).toBeInTheDocument()
+  })
+
+  it('keeps the loader up until the first reveal, even when the load flag is down', () => {
+    // Regression guard: a transient failure (an aborted redirect hop) used to
+    // clear `isLoading` before `hasLoadedOnce`, which hid both the native view
+    // and the splash. The panel then showed only its background for the rest
+    // of the redirect.
+    render(
+      <AiSession
+        tab={{ ...defaultTab, modelId: 'pending-reveal-model' }}
+        isActive
+        {...defaultProps}
+      />
+    )
+    expect(screen.getByTestId('ai-site-loader')).toBeInTheDocument()
+  })
+
+  it('drops the loader after the first reveal', () => {
+    render(<AiSession tab={defaultTab} isActive {...defaultProps} />)
+    expect(screen.queryByTestId('ai-site-loader')).toBeNull()
   })
 
   it('shows error view when error occurs', async () => {

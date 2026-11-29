@@ -186,7 +186,7 @@ const AiSession = memo(
       registerContent: registerInstance
     })
 
-    const { isLoading, error, handleRetry, hasLoadedOnce, setHostElement } = managed
+    const { error, handleRetry, hasLoadedOnce, setHostElement } = managed
 
     // A live view ignores `restoredUrl` on re-attach (the attach path only uses
     // it when it creates the view), so the one-shot request is applied here,
@@ -265,7 +265,14 @@ const AiSession = memo(
             <div ref={setHostElement} className="h-full w-full flex-1" data-ai-view-host={tab.id} />
           )}
 
-          {isLoading && isActive && !isSleeping && !isApiChat && (
+          {/*
+            Keyed to the reveal gate, not to `isLoading`: `hasLoadedOnce` is
+            exactly what keeps the native view hidden, so any moment the view is
+            not on screen still shows its splash. Keying this to a transient
+            loading flag left the panel with only its background whenever a
+            redirect hop ended the flag before the first reveal.
+          */}
+          {!hasLoadedOnce && !error && isActive && !isSleeping && !isApiChat && (
             <BlurFade duration={0.3} className="absolute inset-0 z-10">
               <AiSiteLoader modelId={tab.modelId} iconKey={siteConfig?.icon} />
             </BlurFade>
