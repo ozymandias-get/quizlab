@@ -96,9 +96,13 @@ describe('AI Home recent work', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     const toggle = screen.getByRole('button', { name: /ai_home.recent_title/ })
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
     const panelId = toggle.getAttribute('aria-controls')
     expect(panelId).not.toBeNull()
+
+    fireEvent.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(document.getElementById(panelId!)).toBeVisible()
 
     fireEvent.click(toggle)
@@ -117,6 +121,8 @@ describe('AI Home recent work', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     const toggle = screen.getByRole('button', { name: /ai_home.recent_title/ })
 
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: /ai_home.recent_open/ })).toBeInTheDocument()
 
     fireEvent.click(toggle)

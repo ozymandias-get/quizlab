@@ -47,16 +47,15 @@ describe('AI Home favorites', () => {
     mockSetEnabled.mockClear()
   })
 
-  it('opens personal sections by default while keeping full catalogues collapsed', () => {
+  it('keeps every section collapsed by default', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     for (const name of [
       /ai_home.favorites_title/,
       /ai_home.recent_title/,
-      /ai_home.pinned_title/
+      /ai_home.pinned_title/,
+      /ai_home.models_title/,
+      /ai_home.sites_title/
     ]) {
-      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'true')
-    }
-    for (const name of [/ai_home.models_title/, /ai_home.sites_title/]) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false')
     }
   })

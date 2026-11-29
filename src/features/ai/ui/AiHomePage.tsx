@@ -23,7 +23,8 @@ const FAVORITES_SECTION_ICON = <Star className="h-4 w-4 text-amber-500" />
 const RECENT_SECTION_ICON = <History className="h-4 w-4" />
 const PINNED_SECTION_ICON = <Pin className="h-4 w-4" />
 
-const DEFAULT_EXPANDED_SECTIONS = ['favorites', 'recent', 'pinned']
+/** Every section starts collapsed so the home page opens as a compact list. */
+const DEFAULT_EXPANDED_SECTIONS: string[] = []
 
 interface AiHomePageProps {
   onOpenModel: (modelId: string) => void
