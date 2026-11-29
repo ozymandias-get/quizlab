@@ -2,6 +2,7 @@ import { PDF_ZOOM_MAX_SCALE, PDF_ZOOM_MIN_SCALE } from '@features/pdf/constants/
 
 import { cn } from '@shared/lib/uiUtils'
 import {
+  Button,
   IconButton,
   ToolbarSeparator,
   Tooltip,
@@ -93,36 +94,42 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
                 <Popover.Content placement="bottom end" offset={8} className="w-44">
                   <Popover.Dialog className="p-1">
                     {presets.map((preset) => (
-                      <button
+                      <Button
                         key={preset}
                         type="button"
+                        variant="ghost"
+                        size="xs"
                         onClick={() => props.zoomTo?.(preset / 100)}
                         disabled={!props.zoomTo}
                         className={cn(
-                          'text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus hover:bg-default flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                          'text-ql-12 text-muted hover:text-foreground h-auto w-full justify-between rounded-md px-2.5 py-1.5 text-left',
                           pct === preset && 'text-accent bg-default font-semibold'
                         )}
                       >
                         <span>{preset}%</span>
-                      </button>
+                      </Button>
                     ))}
                     <div aria-hidden className="bg-border mx-1.5 my-1 h-px" />
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="xs"
                       onClick={() => props.fitWidth?.()}
                       disabled={!props.fitWidth}
-                      className="text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus hover:bg-default flex w-full items-center rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                      className="text-ql-12 text-muted hover:text-foreground h-auto w-full justify-start rounded-md px-2.5 py-1.5 text-left"
                     >
                       {t('fit_width')}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="xs"
                       onClick={() => props.fitPage?.()}
                       disabled={!props.fitPage}
-                      className="text-ql-12 text-muted hover:text-foreground focus-visible:ring-focus hover:bg-default flex w-full items-center rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                      className="text-ql-12 text-muted hover:text-foreground h-auto w-full justify-start rounded-md px-2.5 py-1.5 text-left"
                     >
                       {t('fit_page')}
-                    </button>
+                    </Button>
                   </Popover.Dialog>
                 </Popover.Content>
               </Popover>

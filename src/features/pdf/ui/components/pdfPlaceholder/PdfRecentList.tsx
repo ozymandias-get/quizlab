@@ -1,6 +1,6 @@
 import { usePdfTabStore } from '@features/pdf/store/usePdfTabStore'
 
-import { EmptyState } from '@shared/ui/components/primitives'
+import { Button, EmptyState } from '@shared/ui/components/primitives'
 
 import { History, SearchX } from 'lucide-react'
 import { memo } from 'react'
@@ -70,13 +70,15 @@ function PdfRecentList({
           bare
           action={
             onClearSearch ? (
-              <button
+              <Button
                 type="button"
+                variant="link"
+                size="xs"
                 onClick={onClearSearch}
-                className="text-ql-12 text-accent focus-visible:ring-focus rounded-md px-2 py-1 font-medium underline-offset-4 transition-colors hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                className="text-ql-12 text-accent rounded-md px-2 py-1 font-medium underline-offset-4"
               >
                 {t('clear_search')}
-              </button>
+              </Button>
             ) : undefined
           }
         />

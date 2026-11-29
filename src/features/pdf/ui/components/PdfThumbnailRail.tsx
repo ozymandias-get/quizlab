@@ -2,7 +2,7 @@ import type { NativePdfController } from '@features/pdf/native/useNativePdfContr
 
 import { cn } from '@shared/lib/uiUtils'
 
-import { ScrollShadow } from '@heroui/react'
+import { ScrollShadow, Skeleton } from '@heroui/react'
 import { FileText } from 'lucide-react'
 import { type CSSProperties, memo, useCallback, useEffect, useRef, useState } from 'react'
 
@@ -100,10 +100,7 @@ const PdfThumbnail = memo(function PdfThumbnail({
         )}
       >
         {!hasRendered && !hasFailed && (
-          <span
-            className="bg-surface-tertiary absolute inset-0 motion-safe:animate-pulse"
-            aria-hidden
-          />
+          <Skeleton aria-hidden className="absolute inset-0 rounded-sm" />
         )}
         {hasFailed ? (
           <FileText className="text-muted/60 my-6 size-5" aria-hidden />

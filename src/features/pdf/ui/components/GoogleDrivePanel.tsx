@@ -5,6 +5,7 @@ import { useDockHovered } from '@shared/stores/dockHoverStore'
 import { Button } from '@shared/ui/components/primitives'
 import { getAiIcon, RefreshIcon } from '@ui/components/Icons'
 
+import { Skeleton } from '@heroui/react'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -116,23 +117,23 @@ function GoogleDrivePanel({
           >
             <span className="sr-only">{t('loading')}</span>
             <div className="flex items-center gap-3">
-              <div className="bg-surface h-9 w-9 shrink-0 rounded-lg motion-safe:animate-pulse" />
+              <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />
               <div className="min-w-0 flex-1 space-y-2">
-                <div className="bg-surface h-3 w-40 max-w-full rounded-full motion-safe:animate-pulse" />
-                <div className="bg-surface h-2.5 w-64 max-w-full rounded-full motion-safe:animate-pulse" />
+                <Skeleton className="h-3 w-40 max-w-full rounded-full" />
+                <Skeleton className="h-2.5 w-64 max-w-full rounded-full" />
               </div>
             </div>
-            <div className="bg-surface h-9 w-full rounded-lg motion-safe:animate-pulse" />
+            <Skeleton className="h-9 w-full rounded-lg" />
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {SKELETON_ROWS.map((row) => (
                 <div
                   key={row}
                   className="border-border bg-surface flex items-center gap-3 rounded-xl border p-3"
                 >
-                  <div className="bg-surface h-10 w-10 shrink-0 rounded-lg motion-safe:animate-pulse" />
+                  <Skeleton className="h-10 w-10 shrink-0 rounded-lg" />
                   <div className="min-w-0 flex-1 space-y-2">
-                    <div className="bg-surface h-2.5 w-4/5 rounded-full motion-safe:animate-pulse" />
-                    <div className="bg-surface h-2 w-1/2 rounded-full motion-safe:animate-pulse" />
+                    <Skeleton className="h-2.5 w-4/5 rounded-full" />
+                    <Skeleton className="h-2 w-1/2 rounded-full" />
                   </div>
                 </div>
               ))}
