@@ -92,20 +92,18 @@ describe('AiVisibleTabButton', () => {
   // reserved. A `group-hover:pr-*` variant cannot reserve it: it matches
   // descendants of `.group`, never the pill itself, so the button painted over
   // the label on hover.
-  it('reserves the close-button space on the active tab', () => {
-    renderTab({ isActive: true })
-    expect(screen.getByLabelText('Original').className.split(' ')).toContain('pr-10')
-  })
+  it.each([true, false])(
+    'reserves the close-button space on an active=%s tab without hover padding',
+    (isActive) => {
+      renderTab({ isActive })
+      const classes = screen.getByLabelText('Original').className.split(' ')
 
-  it('reserves the same space on an idle tab and never changes padding on hover', () => {
-    renderTab({ isActive: false })
-    const classes = screen.getByLabelText('Original').className.split(' ')
-
-    expect(classes).toContain('pr-10')
-    expect(classes).not.toContain('pr-3')
-    expect(classes).not.toContain('pr-[4.5rem]')
-    expect(classes.some((name) => name.startsWith('group-hover:pr-'))).toBe(false)
-  })
+      expect(classes).toContain('pr-10')
+      expect(classes).not.toContain('pr-3')
+      expect(classes).not.toContain('pr-[4.5rem]')
+      expect(classes.some((name) => name.startsWith('group-hover:pr-'))).toBe(false)
+    }
+  )
 
   it('keeps only the active tab in the tab order', () => {
     renderTab({ isActive: true })

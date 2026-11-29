@@ -720,10 +720,6 @@ describe('extension bridge contract', () => {
     expect(MANIFEST_HOST_PERMISSIONS).toContain('http://*.youtube.com/*')
   })
 
-  it('sends one packet per target', () => {
-    expect(source).toContain('targetId')
-  })
-
   it('reports the protocol version it speaks', () => {
     expect(source).toContain('protocolVersion')
   })

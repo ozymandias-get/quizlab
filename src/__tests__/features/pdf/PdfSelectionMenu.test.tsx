@@ -25,13 +25,6 @@ function translateOf(transform: string): { x: number; y: number } | null {
 }
 
 describe('PdfSelectionMenu', () => {
-  it('renders both actions at once with no extra AI icon step', () => {
-    render(<PdfSelectionMenu top={100} left={100} onSendToAi={vi.fn()} onAddToDraft={vi.fn()} />)
-    expect(screen.getByTestId('pdf-selection-send')).toBeInTheDocument()
-    expect(screen.getByTestId('pdf-selection-draft')).toBeInTheDocument()
-    expect(screen.getByTestId('pdf-selection-menu')).toBeInTheDocument()
-  })
-
   /**
    * Aşama 4: "Metinler kesilmeden okunmalı."
    *

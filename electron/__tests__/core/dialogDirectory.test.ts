@@ -19,20 +19,13 @@ describe('dialogDirectory', () => {
     expect(getDefaultDialogDirectory()).toBe('/home/u/Documents')
   })
 
-  it('returns the directory of the remembered selection', async () => {
-    const { getDefaultDialogDirectory, rememberDialogDirectory } =
-      await import('../../core/dialogDirectory.js')
-    rememberDialogDirectory('/home/u/Pictures/a.pdf')
-
-    expect(getDefaultDialogDirectory()).toBe('/home/u/Pictures')
-  })
-
   it('returns the most recently remembered directory', async () => {
     const { getDefaultDialogDirectory, rememberDialogDirectory } =
       await import('../../core/dialogDirectory.js')
     rememberDialogDirectory('/home/u/Pictures/a.pdf')
-    rememberDialogDirectory('/home/u/Downloads/b.pdf')
+    expect(getDefaultDialogDirectory()).toBe('/home/u/Pictures')
 
+    rememberDialogDirectory('/home/u/Downloads/b.pdf')
     expect(getDefaultDialogDirectory()).toBe('/home/u/Downloads')
   })
 

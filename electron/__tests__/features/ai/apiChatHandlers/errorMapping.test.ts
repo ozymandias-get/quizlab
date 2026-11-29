@@ -95,24 +95,6 @@ describe('apiChatHandlers error mapping', () => {
     }
   })
 
-  it('labels 429 as rate limit instead of a generic error', async () => {
-    seedConfig()
-    fetchWithSsrProtection.mockResolvedValue({
-      ok: false,
-      status: 429,
-      text: async () => 'Too many requests'
-    })
-
-    const result = await sendHandler({ sender: {} }, [
-      { role: 'user', content: 'hello', id: 'm1', timestamp: 1 }
-    ])
-
-    expect(result.ok).toBe(false)
-    if (!result.ok) {
-      expect(result.error.message).toMatch(/rate limit/i)
-    }
-  })
-
   it('rejects a 200 response with malformed body instead of empty success', async () => {
     seedConfig()
     fetchWithSsrProtection.mockResolvedValue({

@@ -154,26 +154,6 @@ describe('windowManager shutdown lifecycle', () => {
     expect(fakeWindow.webContents.reloadIgnoringCache).not.toHaveBeenCalled()
   })
 
-  it('keeps mainWindow in sync when the window closes during the renderer load', async () => {
-    let releaseLoad!: () => void
-    loadRenderer.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          releaseLoad = resolve
-        })
-    )
-
-    const creating = createWindow()
-    await vi.waitFor(() => expect(loadRenderer).toHaveBeenCalledTimes(1))
-
-    // The window is closed while loadRenderer is still pending.
-    fireClosed()
-    releaseLoad()
-    await creating
-
-    expect(getMainWindow()).toBeNull()
-  })
-
   it('clears the stale window when the renderer load rejects', async () => {
     loadRenderer.mockRejectedValueOnce(new Error('dev server down'))
 

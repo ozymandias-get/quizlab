@@ -33,32 +33,23 @@ describe('useAiLifecycleSettings', () => {
     expect(window.localStorage.getItem(STORAGE_KEYS.AI_SLEEP_TIMEOUT_MS)).toBe('120000')
   })
 
-  it('clamps out-of-range maxAliveTabs back to default', () => {
-    window.localStorage.setItem(STORAGE_KEYS.AI_MAX_ALIVE_TABS, '999')
-    const { result } = renderHook(() => useAiLifecycleSettings())
-    expect(result.current.maxAliveTabs).toBe(3)
-  })
-
-  it('falls back to default for a fractional or non-numeric maxAliveTabs', () => {
-    for (const stored of ['2.5', '"3"', 'true', 'null']) {
+  it.each(['999', '2.5', '"3"', 'true', 'null'])(
+    'falls back to the default maxAliveTabs for the stored value %s',
+    (stored) => {
       window.localStorage.setItem(STORAGE_KEYS.AI_MAX_ALIVE_TABS, stored)
-      const { result, unmount } = renderHook(() => useAiLifecycleSettings())
+      const { result } = renderHook(() => useAiLifecycleSettings())
       expect(result.current.maxAliveTabs).toBe(3)
-      unmount()
     }
-  })
+  )
 
-  it('falls back to default when sleepTimeoutMs is non-positive', () => {
-    window.localStorage.setItem(STORAGE_KEYS.AI_SLEEP_TIMEOUT_MS, '0')
-    const { result } = renderHook(() => useAiLifecycleSettings())
-    expect(result.current.sleepTimeoutMs).toBe(10 * 60_000)
-  })
-
-  it('falls back to default for a sleep timeout the UI never offered', () => {
-    window.localStorage.setItem(STORAGE_KEYS.AI_SLEEP_TIMEOUT_MS, '12345')
-    const { result } = renderHook(() => useAiLifecycleSettings())
-    expect(result.current.sleepTimeoutMs).toBe(10 * 60_000)
-  })
+  it.each(['0', '12345'])(
+    'falls back to the default sleep timeout for the stored value %s',
+    (stored) => {
+      window.localStorage.setItem(STORAGE_KEYS.AI_SLEEP_TIMEOUT_MS, stored)
+      const { result } = renderHook(() => useAiLifecycleSettings())
+      expect(result.current.sleepTimeoutMs).toBe(10 * 60_000)
+    }
+  )
 
   it('keeps the persisted "never sleep" value (-1)', () => {
     window.localStorage.setItem(STORAGE_KEYS.AI_SLEEP_TIMEOUT_MS, '-1')

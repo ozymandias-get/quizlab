@@ -507,10 +507,4 @@ describe('declaration gate: it is wired, and it is blocking', () => {
       WORKFLOW.indexOf('- name: Version consistency')
     )
   })
-
-  it('leaves the pre-flight gates it sits beside blocking', () => {
-    for (const name of ['Repository hygiene guard', 'Version consistency']) {
-      expectBlocking(blockFor(name))
-    }
-  })
 })

@@ -50,13 +50,6 @@ describe('wipeSiteSession', () => {
     expect(remove).toHaveBeenCalledWith('https://openai.com/', 'session')
   })
 
-  it('clears the storage of the target origin only', async () => {
-    await wipeSiteSession(fakeSession(), TARGET)
-    expect(clearStorageData).toHaveBeenCalledWith(
-      expect.objectContaining({ origin: 'https://chatgpt.com' })
-    )
-  })
-
   it('clears the storage of every origin the site lives on', async () => {
     // A site may live on more than one origin: the Google group is four apps
     // on four hosts, and a wipe that missed one of them would leave the site

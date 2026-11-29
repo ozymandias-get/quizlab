@@ -253,15 +253,13 @@ describe('useAiViewSurfaceState - conversation requests', () => {
 })
 
 describe('useAiViewSurfaceState - home surface', () => {
-  it('shows home when there are no tabs', () => {
+  it.each([
+    ['there are no tabs', [] as string[]],
+    ['no tab is active', TAB_IDS]
+  ])('shows home when %s', (_label, tabIds) => {
     const { result } = renderHook(() =>
-      useAiViewSurfaceState({ tabIds: [], activeTabId: null, aiViewRequestNonce: 0 })
+      useAiViewSurfaceState({ tabIds, activeTabId: null, aiViewRequestNonce: 0 })
     )
-    expect(result.current.showHome).toBe(true)
-  })
-
-  it('shows home when no tab is active', () => {
-    const { result } = mount({ activeTabId: null })
     expect(result.current.showHome).toBe(true)
   })
 
