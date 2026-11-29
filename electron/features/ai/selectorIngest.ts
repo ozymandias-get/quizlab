@@ -44,6 +44,7 @@ import {
   locatorSnapshotSignature,
   resolveConfigForHostname
 } from './aiConfigDomain.js'
+import { withBudget } from './asyncBudget.js'
 import {
   isRecord,
   normalizeUrlHost,
@@ -62,6 +63,15 @@ import {
   verifyPick
 } from './selectorPickEvidence.js'
 import { findSelectorSiteMatch, type SelectorSiteTarget } from './selectorTargets.js'
+
+/**
+ * Total time the selector verification scripts may take for one pick.
+ *
+ * Load (10s) + readiness (10s) + sign-in hint (0.75s) + this budget stays under
+ * the extension's 30s fetch timeout. The budget covers both fields of a pair
+ * and the empty-composer probe; it never extends a successfully committed save.
+ */
+export const SELECTOR_VERIFICATION_SCRIPT_BUDGET_MS = 8_000
 
 /**
  * Re-exported so this module keeps its full public surface: consumers import
@@ -323,6 +333,8 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
 
     const storedHost = viewHost
     const expectedSourceUrl = storedSourceUrl(view.url)
+    const verificationDeadline = Date.now() + SELECTOR_VERIFICATION_SCRIPT_BUDGET_MS
+    const remainingVerificationMs = (): number => Math.max(0, verificationDeadline - Date.now())
 
     const verifyOneField = async (
       field: SelectorField,
@@ -339,17 +351,13 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       { ok: true; selector: string; candidates: string[] } | { ok: false; reason: string }
     > => {
       if (isCancelled()) return { ok: false, reason: 'cancelled' }
-      const runScript = (): Promise<unknown> =>
-        deps.executeScript(
-          view.viewId,
-          generateVerifyLocatorScript({
-            field,
-            selectors: bundle.candidates,
-            fingerprint: bundle.fingerprint,
-            ...(composerInput ? { composerInput } : {})
-          }),
-          signal
-        )
+      const runScript = (script: string) => {
+        const remaining = remainingVerificationMs()
+        if (remaining <= 0) {
+          return Promise.resolve({ status: 'timeout' as const })
+        }
+        return withBudget(deps.executeScript(view.viewId, script, signal), remaining, signal)
+      }
 
       const checkHref = (raw: unknown): { ok: false; reason: string } | null => {
         const resultHref = readResultHref(raw)
@@ -362,12 +370,18 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         return null
       }
 
-      let rawResult: unknown
-      try {
-        rawResult = await runScript()
-      } catch {
-        return { ok: false, reason: isCancelled() ? 'cancelled' : 'verification_threw' }
-      }
+      const initial = await runScript(
+        generateVerifyLocatorScript({
+          field,
+          selectors: bundle.candidates,
+          fingerprint: bundle.fingerprint,
+          ...(composerInput ? { composerInput } : {})
+        })
+      )
+      if (initial.status === 'aborted') return { ok: false, reason: 'cancelled' }
+      if (initial.status === 'timeout') return { ok: false, reason: 'verification_timeout' }
+      if (initial.status !== 'ok') return { ok: false, reason: 'verification_threw' }
+      const rawResult: unknown = initial.value
       if (isCancelled()) return { ok: false, reason: 'cancelled' }
 
       const verified = verifyPick(rawResult, field, bundle)
@@ -430,23 +444,20 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         let probeComposer = composerInput
         if (!composerInput.verified) {
           if (!composerInput.fingerprint) return verified
-          let inputRaw: unknown
-          try {
-            inputRaw = await deps.executeScript(
-              view.viewId,
-              generateVerifyLocatorScript({
-                field: 'input',
-                selectors: composerInput.selectors,
-                fingerprint: composerInput.fingerprint
-              }),
-              signal
-            )
-          } catch {
-            if (isCancelled()) return { ok: false, reason: 'cancelled' }
-            return verified
+          const inputBudget = await runScript(
+            generateVerifyLocatorScript({
+              field: 'input',
+              selectors: composerInput.selectors,
+              fingerprint: composerInput.fingerprint
+            })
+          )
+          if (inputBudget.status === 'aborted') return { ok: false, reason: 'cancelled' }
+          if (inputBudget.status === 'timeout') {
+            return { ok: false, reason: 'verification_timeout' }
           }
+          if (inputBudget.status !== 'ok') return verified
           if (isCancelled()) return { ok: false, reason: 'cancelled' }
-          const inputPick = verifyPick(inputRaw, 'input', {
+          const inputPick = verifyPick(inputBudget.value, 'input', {
             selector: composerInput.selectors[0] ?? '',
             candidates: composerInput.selectors,
             fingerprint: composerInput.fingerprint
@@ -460,28 +471,26 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         }
 
         probed = true
-        let probeRaw: unknown = null
-        try {
-          // Last check before the only write: the stored-composer verification
-          // above is asynchronous, so the document can change while it runs.
-          if (!(await isSameDocument())) {
-            return { ok: false, reason: 'view_navigated' }
-          }
-          probeRaw = await deps.executeScript(
-            view.viewId,
-            generateVerifyLocatorScript({
-              field,
-              selectors: bundle.candidates,
-              fingerprint: bundle.fingerprint,
-              composerInput: probeComposer,
-              probe: true
-            }),
-            signal
-          )
-        } catch {
-          probeRaw = null
+        // Last check before the only write: the stored-composer verification
+        // above is asynchronous, so the document can change while it runs.
+        if (!(await isSameDocument())) {
+          return { ok: false, reason: 'view_navigated' }
+        }
+        const probeBudget = await runScript(
+          generateVerifyLocatorScript({
+            field,
+            selectors: bundle.candidates,
+            fingerprint: bundle.fingerprint,
+            composerInput: probeComposer,
+            probe: true
+          })
+        )
+        if (probeBudget.status === 'aborted') return { ok: false, reason: 'cancelled' }
+        if (probeBudget.status === 'timeout') {
+          return { ok: false, reason: 'verification_timeout' }
         }
         if (isCancelled()) return { ok: false, reason: 'cancelled' }
+        const probeRaw: unknown = probeBudget.status === 'ok' ? probeBudget.value : null
         if (probeRaw) {
           const probeState = readProbeState(probeRaw)
           const cleanup = readProbeCleanup(probeRaw)
@@ -632,7 +641,10 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       const automaticDiscovery = Boolean(payload.discovery)
       // A background/shared verification view is never probed: the probe writes
       // a character into the composer, and another concurrent pick or an unseen
-      // page observer must not be able to read or act on it.
+      // page observer must not be able to read or act on it. A send control that
+      // only renders when the composer has text therefore fails the pair closed;
+      // staging the unverified Chrome locator would let the runtime click it
+      // before any in-app DOM/pair proof exists.
       const allowActiveProbe = !automaticDiscovery && !backgroundVerification
 
       const verifiedInput = await verifyOneField(

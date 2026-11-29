@@ -354,3 +354,77 @@ describe('stored pick in the real automation lookup', () => {
     expect(result.diagnostics.input?.recovered).not.toBe(true)
   })
 })
+
+describe('dynamic send button on a background verification view', () => {
+  it('refuses the pair without writing when the empty composer has no send button', async () => {
+    // Chrome picked both elements while its composer had text. The background
+    // QuizLab view is empty, so its composer renders no send control at all.
+    document.body.innerHTML =
+      '<textarea id="composer" data-testid="prompt" placeholder="Ask anything"></textarea>'
+    resetAutomationCache()
+
+    const savePatch = vi.fn(async (_hostname: string, _patch: Record<string, unknown>) => true)
+    const scripts: string[] = []
+    const ingest = createSelectorIngest({
+      loadSites: async () => [CHATGPT],
+      readConfigs: async () => ({}),
+      savePatch,
+      findViewForSite: async () => null,
+      openViewForSite: async () => ({
+        status: 'opened',
+        view: {
+          viewId: 'temp-view',
+          url: 'https://chatgpt.com/',
+          documentToken: '1:1',
+          background: true
+        }
+      }),
+      executeScript: async (_viewId, script) => {
+        scripts.push(script)
+        const result = await window.eval(script)
+        // jsdom's origin is not chatgpt.com. Normalize only the reported href so
+        // the ingest document check sees the same page the fixture represents.
+        if (result && typeof result === 'object' && 'href' in result) {
+          ;(result as { href: string }).href = 'https://chatgpt.com/'
+        }
+        return result
+      },
+      getViewUrl: async () => 'https://chatgpt.com/',
+      getViewDocumentToken: async () => '1:1',
+      broadcastConfigChanged: vi.fn()
+    })
+
+    const result = await ingest({
+      version: 1,
+      requestId: 'dynamic-button-0123456789',
+      hostname: 'chatgpt.com',
+      field: 'pair',
+      input: {
+        selector: '#composer',
+        candidates: ['#composer'],
+        fingerprint: { tag: 'textarea', dataTestId: 'prompt', placeholder: 'Ask anything' },
+        sourceUrl: 'https://chatgpt.com/'
+      },
+      button: {
+        selector: '#send',
+        candidates: ['#send'],
+        fingerprint: { tag: 'button', type: 'submit', ariaLabel: 'Send message' },
+        sourceUrl: 'https://chatgpt.com/'
+      },
+      sourceUrl: 'https://chatgpt.com/'
+    })
+
+    // The input is real and verified, but the pair is refused as a whole. The
+    // unverified button is never stored as a primary or a staged candidate.
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'read_only_verification_failed',
+      failedField: 'button'
+    })
+    expect(savePatch).not.toHaveBeenCalled()
+    expect(scripts.some((script) => script.includes('probe: true'))).toBe(false)
+    expect(scripts.length).toBe(2)
+    expect(scripts[0]).toContain("field: 'input'")
+    expect(scripts[1]).toContain("field: 'button'")
+  })
+})

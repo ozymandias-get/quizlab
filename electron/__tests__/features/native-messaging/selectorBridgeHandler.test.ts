@@ -17,6 +17,7 @@ import {
   selectorSitesSigningPayload,
   selectorTransferSigningPayload
 } from '../../../../shared/constants/selectorTransfer.js'
+import { SELECTOR_VERIFICATION_SCRIPT_BUDGET_MS } from '../../../../electron/features/ai/selectorIngest.js'
 
 const SECRET = 'selector-bridge-secret'
 const PROFILE_ID = 'test-profile-1234'
@@ -733,6 +734,40 @@ describe('selector bridge routes', () => {
     expect(response.status).toBe(499)
     expect(saveAiConfigPatch).not.toHaveBeenCalled()
     expect(releaseVerificationView).toHaveBeenCalledTimes(1)
+  })
+
+  it('bounds a verification script even while the client stays connected', async () => {
+    listManagedAiViewIds.mockReturnValue([])
+    executeAiViewScript.mockImplementation(async (_viewId: string, script: string) => {
+      if (script.includes('document.readyState')) return { ready: true, reason: 'ready' }
+      return new Promise(() => undefined)
+    })
+    vi.useFakeTimers()
+    const body = payloadBody()
+    const response = createResponse()
+    const request = createRequest({
+      method: 'POST',
+      url: SELECTOR_TRANSFER_PATH,
+      headers: {
+        'x-hmac-signature': signPost(body),
+        [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
+      }
+    })
+    expect(handleSelectorBridgeRequest(request as never, response as never, MANAGER, PROFILE)).toBe(
+      true
+    )
+    request.emit('data', Buffer.from(body))
+    request.emit('end')
+
+    await vi.advanceTimersByTimeAsync(SELECTOR_VERIFICATION_SCRIPT_BUDGET_MS + 1000)
+    expect(response.status).toBe(422)
+    expect(response.body).toMatchObject({
+      error: 'verification_failed',
+      reason: 'verification_timeout'
+    })
+    expect(saveAiConfigPatch).not.toHaveBeenCalled()
+    expect(releaseVerificationView).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
   })
 
   it('answers a verification failure with 422 and writes nothing', async () => {

@@ -13,7 +13,8 @@ import type { SelectorSiteTarget } from '../../../features/ai/selectorTargets.js
 import { generateVerifyLocatorScript } from '../../../features/automation/automationScripts/generators/verifyLocator.js'
 import {
   createSelectorIngest,
-  parseSelectorTransferPayload
+  parseSelectorTransferPayload,
+  SELECTOR_VERIFICATION_SCRIPT_BUDGET_MS
 } from '../../../features/ai/selectorIngest.js'
 
 const CHATGPT: SelectorSiteTarget = {
@@ -924,6 +925,25 @@ describe('selector ingestion', () => {
 
     expect(result).toEqual({ status: 'saved', hostname: 'chatgpt.com', field: 'input' })
     expect(deps.savePatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('bounds a verification script that never resolves and saves nothing', async () => {
+    vi.useFakeTimers()
+    const deps = createIngest({
+      view: OPEN_VIEW,
+      result: () => new Promise(() => undefined)
+    })
+
+    const pending = deps.ingest(payload())
+    await vi.advanceTimersByTimeAsync(SELECTOR_VERIFICATION_SCRIPT_BUDGET_MS + 1000)
+    const result = await pending
+
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'verification_timeout'
+    })
+    expect(deps.savePatch).not.toHaveBeenCalled()
+    vi.useRealTimers()
   })
 
   it('refuses a selector the runtime found outside the submitted candidates', async () => {

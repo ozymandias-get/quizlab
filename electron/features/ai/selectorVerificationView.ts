@@ -38,6 +38,7 @@ import {
   releaseVerificationAiView
 } from '../ai-view/aiWebContentsViewManager.js'
 import { AI_REGISTRY, INACTIVE_PLATFORMS } from './aiManager.js'
+import { withBudget } from './asyncBudget.js'
 import { readCustomPlatforms } from './customPlatformStore.js'
 import { findSelectorSiteMatch, type SelectorSiteTarget } from './selectorTargets.js'
 import {
@@ -222,47 +223,6 @@ function isComposerReady(raw: unknown): boolean {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)))
-}
-
-type Budgeted<T> =
-  { status: 'ok'; value: T } | { status: 'timeout' } | { status: 'aborted' } | { status: 'error' }
-
-/**
- * Bounds one asynchronous step with the remaining budget and the caller's
- * cancellation signal.
- *
- * A late script result is dropped after this settles: the readiness loop never
- * sees it, so it cannot turn a timed-out check into a successful one.
- */
-function withBudget<T>(
-  task: Promise<T>,
-  timeoutMs: number,
-  signal?: AbortSignal
-): Promise<Budgeted<T>> {
-  if (signal?.aborted) {
-    task.catch(() => undefined)
-    return Promise.resolve({ status: 'aborted' })
-  }
-  return new Promise((resolve) => {
-    let settled = false
-    let timer: ReturnType<typeof setTimeout> | null = null
-
-    const finish = (result: Budgeted<T>) => {
-      if (settled) return
-      settled = true
-      if (timer) clearTimeout(timer)
-      signal?.removeEventListener('abort', onAbort)
-      resolve(result)
-    }
-    const onAbort = () => finish({ status: 'aborted' })
-
-    timer = setTimeout(() => finish({ status: 'timeout' }), Math.max(0, timeoutMs))
-    signal?.addEventListener('abort', onAbort, { once: true })
-    task.then(
-      (value) => finish({ status: 'ok', value }),
-      () => finish({ status: 'error' })
-    )
-  })
 }
 
 type AttemptWait = { status: 'done'; result: AttemptResult } | { status: 'aborted' }
