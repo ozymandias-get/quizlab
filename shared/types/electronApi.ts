@@ -22,7 +22,12 @@ import type {
   AiViewTextRequest
 } from './aiView.js'
 import type { ApiChatMessage, ApiConfig } from './apiChat.js'
-import type { AiSelectorConfig, AutomationConfig, TextInputMode } from './automation.js'
+import type {
+  AiSelectorConfig,
+  AutomationConfig,
+  AutomationElementFingerprint,
+  TextInputMode
+} from './automation.js'
 import type {
   NativeMessagingExtensionInfo,
   NativeMessagingExtensionInstallResult,
@@ -252,6 +257,12 @@ export interface ElectronApi {
         viewId?: string
         submitMode?: string
         missingFields?: Array<'input' | 'button'>
+        /** Effective locator the send will preserve (bounded identity only). */
+        preservedInput?: {
+          selector: string
+          candidates?: string[]
+          fingerprint?: AutomationElementFingerprint | null
+        } | null
       }
     ) => Promise<{
       status: string

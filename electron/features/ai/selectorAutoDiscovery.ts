@@ -40,10 +40,12 @@ import {
   isDifferentialEvidenceUsable,
   type SelectorDiscoveryResult
 } from '../../../shared/selectorDiscovery/index.js'
+import { isPersistableSelector } from '../../../shared/selectorRepair/selectorValidation.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { getMainWindow } from '../../app/windowManager.js'
 import { Logger } from '../../core/logger.js'
 import { locatorSnapshotSignature, resolveConfigForHostname } from '../ai/aiConfigDomain.js'
+import { sanitizeFingerprint } from '../ai/aiConfigFingerprint.js'
 import { readAiConfigMap, saveAiConfigPatch } from '../ai/aiConfigHandlers.js'
 import { readProbeCleanup, readProbeState, verifyPick } from '../ai/selectorPickEvidence.js'
 import { listManagedAiViewIds } from '../ai-view/aiViewState.js'
@@ -101,6 +103,15 @@ interface AutoDiscoveryOptions {
    * Without it, only the stored config can be inspected.
    */
   missingFields?: Array<'input' | 'button'>
+  /**
+   * The effective composer locator the send will keep when only the button is
+   * missing. Bounded identity only; validated in the managed view.
+   */
+  preservedInput?: {
+    selector: string
+    candidates?: string[]
+    fingerprint?: AutomationElementFingerprint | null
+  } | null
 }
 
 export interface AutoDiscoveryOutcome {
@@ -245,6 +256,25 @@ function bundleOf(
   return { selector: value.selector, candidates, fingerprint: value.fingerprint }
 }
 
+/** Validates the bounded composer identity the renderer sent for pairing. */
+function preservedInputOf(raw: AutoDiscoveryOptions['preservedInput']): VerifiedField | null {
+  if (!raw || typeof raw !== 'object') return null
+  const selector = typeof raw.selector === 'string' ? raw.selector.trim() : ''
+  if (!selector || selector.length > 2000 || !isPersistableSelector(selector)) return null
+  const fingerprint = sanitizeFingerprint(raw.fingerprint) ?? null
+  if (raw.fingerprint !== undefined && raw.fingerprint !== null && !fingerprint) return null
+  const candidates: string[] = [selector]
+  if (Array.isArray(raw.candidates)) {
+    for (const candidate of raw.candidates.slice(0, 12)) {
+      if (typeof candidate !== 'string') continue
+      const trimmed = candidate.trim()
+      if (!trimmed || trimmed.length > 2000 || !isPersistableSelector(trimmed)) continue
+      if (!candidates.includes(trimmed)) candidates.push(trimmed)
+    }
+  }
+  return { selector, candidates, fingerprint: fingerprint as AutomationElementFingerprint }
+}
+
 async function verifyInView(
   viewId: string,
   field: 'input' | 'button',
@@ -284,7 +314,23 @@ async function verifyInView(
       return { ok: false, reason: 'probe_cleanup_failed' }
     }
   }
-  return verifyPick(raw, field, bundle)
+  const verified = verifyPick(raw, field, bundle)
+  if (verified.ok && field === 'button' && composerInput) {
+    const attempts = (raw as { attempts?: unknown }).attempts
+    const matchedPair = Array.isArray(attempts)
+      ? attempts.some((attempt) => {
+          if (!attempt || typeof attempt !== 'object') return false
+          const entry = attempt as { matchedSelector?: unknown; pairWithComposer?: unknown }
+          return entry.matchedSelector === verified.selector && entry.pairWithComposer === true
+        })
+      : false
+    if (!matchedPair) {
+      // The button resolved, but not against the composer that will actually be
+      // used. A different composer's button is never a valid pair.
+      return { ok: false, reason: 'pair_mismatch' }
+    }
+  }
+  return verified
 }
 
 /**
@@ -505,6 +551,7 @@ async function runDiscovery(
     verified: { selector: string; candidates: string[] }
     bundle: VerifiedField
   } | null = null
+  let preservedInput: VerifiedField | null = null
 
   if (missingInput) {
     const verified = await verifyInView(viewId, 'input', inputBundle, null)
@@ -517,8 +564,37 @@ async function runDiscovery(
     if (getAiViewDocumentToken(viewId) !== documentToken) {
       return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
     }
+    // The renderer's effective composer is the element the send will actually
+    // use when no input is being discovered. Verify it in this same document
+    // before pairing the new button against it.
+    if (options.preservedInput) {
+      const requested = preservedInputOf(options.preservedInput)
+      if (!requested) {
+        return {
+          status: 'verification_failed',
+          hostname,
+          reason: 'preserved_input_invalid',
+          verdict
+        }
+      }
+      const verified = await verifyInView(viewId, 'input', requested, null)
+      if (!verified.ok) {
+        return {
+          status: 'verification_failed',
+          hostname,
+          reason: 'preserved_input_unverified',
+          verdict
+        }
+      }
+      preservedInput = {
+        selector: verified.selector,
+        candidates: verified.candidates,
+        fingerprint: requested.fingerprint
+      }
+    }
     // Verify the button against the composer that will be stored: the
-    // discovered one when this run stages it, the existing/staged one otherwise.
+    // discovered one when this run stages it, the renderer's preserved default,
+    // the existing/staged one, or finally the discovered bundle.
     const knownComposer = locatorKnownSelector(existing, 'input')
     const composerInput = stagedInput
       ? {
@@ -526,19 +602,25 @@ async function runDiscovery(
           candidates: stagedInput.verified.candidates,
           fingerprint: stagedInput.bundle.fingerprint
         }
-      : knownComposer
+      : preservedInput
         ? {
-            selector: knownComposer,
-            candidates: [
-              knownComposer,
-              ...(Array.isArray(existing?.inputCandidates) ? existing.inputCandidates : [])
-            ],
-            fingerprint:
-              existing?.inputFingerprint ??
-              existing?.repair?.input?.sourceFingerprint ??
-              inputBundle.fingerprint
+            selector: preservedInput.selector,
+            candidates: preservedInput.candidates,
+            fingerprint: preservedInput.fingerprint
           }
-        : inputBundle
+        : knownComposer
+          ? {
+              selector: knownComposer,
+              candidates: [
+                knownComposer,
+                ...(Array.isArray(existing?.inputCandidates) ? existing.inputCandidates : [])
+              ],
+              fingerprint:
+                existing?.inputFingerprint ??
+                existing?.repair?.input?.sourceFingerprint ??
+                inputBundle.fingerprint
+            }
+          : inputBundle
     const verified = await verifyInView(viewId, 'button', buttonBundle, composerInput, {
       // A button that only exists while the composer has text was discovered by
       // the differential probe; after cleanup it is gone again. Verify it through
@@ -628,13 +710,14 @@ async function runDiscovery(
   if (stagedButton) {
     const composerUsed =
       stagedInput?.verified.selector ??
+      preservedInput?.selector ??
       locatorKnownSelector(existing, 'input') ??
       inputBundle.selector
-    const preservedInput = locatorKnownSelector(latest, 'input')
-    if (preservedInput && preservedInput !== composerUsed) {
+    const latestInput = locatorKnownSelector(latest, 'input')
+    if (latestInput && latestInput !== composerUsed) {
       return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
     }
-    if (preservedInput && !preservedMatchesDiscovery(latest, 'input', inputBundle.selector)) {
+    if (latestInput && !preservedMatchesDiscovery(latest, 'input', inputBundle.selector)) {
       return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
     }
   }

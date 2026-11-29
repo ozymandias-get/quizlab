@@ -83,6 +83,7 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
     ? `
             // Probe run: one character, one observation window, owned cleanup.
             const composerEl = resolveComposerInput();
+            pairComposerOverride = composerEl;
             if (!composerEl) {
                 return {
                     success: false,
@@ -385,6 +386,65 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
             const candidates = ${JSON.stringify(selectors)};
             const elementKeys = new WeakMap();
             let nextElementKey = 1;
+            let pairComposerOverride = null;
+
+            const resolveComposerForPair = () => {
+                if (${isInput}) return null;
+                const inputCfg = config.input;
+                if (!inputCfg) return null;
+                const inputSelectors = Array.isArray(inputCfg.selectors) ? inputCfg.selectors : [];
+                for (const selector of inputSelectors) {
+                    try {
+                        const match = findUniqueSelectorMatch(selector, inputCfg.fingerprint);
+                        if (match && match.element) return match.element;
+                    } catch (_) {}
+                }
+                return null;
+            };
+
+            /**
+             * True when the resolved composer and the resolved button belong to
+             * the same composer surface. Selector equality is not enough: a
+             * preserved default composer and a button discovered in another
+             * composer must not be accepted as a pair.
+             */
+            const pairWithComposerCheck = (composer, button) => {
+                if (!composer || !button) return false;
+                try {
+                    if (composer === button) return true;
+                    const shell = composer.closest(
+                        '[data-composer-body], [data-composer-layout], [data-composer-input], [data-composer-footer], form, [role="form"], [data-testid*="composer" i], [class*="composer" i]'
+                    );
+                    if (shell && shell.contains(button)) return true;
+                    const composerAncestors = new Set();
+                    let node = composer;
+                    for (let depth = 0; node && depth < 8; depth++) {
+                        composerAncestors.add(node);
+                        node = node.parentElement;
+                    }
+                    let common = button;
+                    let buttonDepth = 0;
+                    while (common && !composerAncestors.has(common) && buttonDepth < 8) {
+                        common = common.parentElement;
+                        buttonDepth += 1;
+                    }
+                    if (!common || common === document.body || common === document.documentElement) return false;
+                    let composerDepth = 0;
+                    node = composer;
+                    while (node && node !== common && composerDepth < 8) {
+                        node = node.parentElement;
+                        composerDepth += 1;
+                    }
+                    if (composerDepth > 3 || buttonDepth > 3) return false;
+                    // A shared container with several editable composers is not a
+                    // single composer surface.
+                    const inputs = common.querySelectorAll('textarea, input, [contenteditable="true"]');
+                    return inputs.length <= 1;
+                } catch (_) {
+                    return false;
+                }
+            };
+
             const elementKeyOf = (element) => {
                 let key = elementKeys.get(element);
                 if (!key) {
@@ -397,6 +457,7 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
             const collect = () => {
                 const attempts = [];
                 const seen = new Set();
+                const composerForPair = pairComposerOverride || resolveComposerForPair();
                 for (const selector of candidates) {
                     if (seen.has(selector)) continue;
                     seen.add(selector);
@@ -412,7 +473,10 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                         matchedSelector: match.matchedSelector || selector,
                         strategy: match.strategy || 'none',
                         elementKey: elementKeyOf(match.element),
-                        descriptor: describeElement(match.element)
+                        descriptor: describeElement(match.element),
+                        ...(composerForPair
+                            ? { pairWithComposer: pairWithComposerCheck(composerForPair, match.element) }
+                            : {})
                     });
                 }
                 return attempts;

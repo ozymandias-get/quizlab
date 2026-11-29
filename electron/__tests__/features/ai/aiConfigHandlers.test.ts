@@ -464,6 +464,116 @@ describe('aiConfigHandlers', () => {
     expect((stored.repair as { button?: { selector?: string } }).button?.selector).toBe('#send')
   })
 
+  it('keeps the omitted default locator through read and migration', async () => {
+    managerState.data = { 'chatgpt.com': { version: 2, timestamp: 5000 } }
+
+    const { readAiConfigMap, saveAiConfigPatch } =
+      await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch(
+      'chatgpt.com',
+      {
+        version: 2,
+        buttonFingerprint: { tag: 'button', type: 'submit', ariaLabel: 'Send message' },
+        repair: {
+          button: {
+            selector: '#send',
+            strategy: 'candidate',
+            confidenceScore: 90,
+            confidenceLevel: 'high',
+            firstSeenAt: 1000,
+            lastSeenAt: 1000,
+            successCount: 0,
+            consecutiveSuccessCount: 0
+          }
+        }
+      },
+      { pickedField: 'pair', expectedTimestamp: 5000, preserveAbsentLocators: true }
+    )
+    expect(saved).toBe(true)
+
+    const firstRead = await readAiConfigMap()
+    const stored = firstRead['chatgpt.com'] as Record<string, unknown>
+    // Absence survives finalize + migrate: the renderer can still inherit the
+    // platform input, its candidates, fingerprint and waitFor.
+    expect('input' in stored).toBe(false)
+    expect('inputCandidates' in stored).toBe(false)
+    expect('inputFingerprint' in stored).toBe(false)
+    expect('waitFor' in stored).toBe(false)
+    expect(stored.button ?? null).toBeNull()
+    expect((stored.repair as { button?: { selector?: string } }).button?.selector).toBe('#send')
+
+    const writesAfterFirstRead = managerState.writes.length
+    await readAiConfigMap()
+    expect(managerState.writes.length).toBe(writesAfterFirstRead)
+  })
+
+  it('keeps an explicit user null through read and migration', async () => {
+    managerState.data = { 'chatgpt.com': { version: 2, timestamp: 5000 } }
+
+    const { readAiConfigMap, saveAiConfigPatch } =
+      await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch(
+      'chatgpt.com',
+      { version: 2, input: null, button: '#send' },
+      { pickedField: 'pair' }
+    )
+    expect(saved).toBe(true)
+
+    const read = await readAiConfigMap()
+    const stored = read['chatgpt.com'] as Record<string, unknown>
+    expect(stored.input).toBeNull()
+    expect(stored.button).toBe('#send')
+  })
+
+  it('keeps an inherited field absent through a self-healing repair write', async () => {
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        timestamp: 5000,
+        buttonFingerprint: { tag: 'button', type: 'submit', ariaLabel: 'Send message' },
+        repair: {
+          button: {
+            selector: '#send',
+            strategy: 'candidate',
+            confidenceScore: 90,
+            confidenceLevel: 'high',
+            firstSeenAt: 1000,
+            lastSeenAt: 1000,
+            successCount: 1,
+            consecutiveSuccessCount: 1
+          }
+        }
+      }
+    }
+
+    const { readAiConfigMap, saveAiConfigPatch } =
+      await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch('chatgpt.com', {
+      version: 2,
+      repair: {
+        button: {
+          selector: '#send',
+          strategy: 'candidate',
+          confidenceScore: 90,
+          confidenceLevel: 'high',
+          firstSeenAt: 1000,
+          lastSeenAt: 2000,
+          successCount: 2,
+          consecutiveSuccessCount: 2
+        }
+      },
+      repairIntent: { button: 'update', baseTimestamp: 5000 }
+    })
+    expect(saved).toBe(true)
+
+    const read = await readAiConfigMap()
+    const stored = read['chatgpt.com'] as Record<string, unknown>
+    expect('input' in stored).toBe(false)
+    expect(
+      (stored.repair as { button?: { consecutiveSuccessCount?: number } }).button
+    ).toMatchObject({ consecutiveSuccessCount: 2 })
+  })
+
   it('does not mark an enter-only config as needs_repick for a missing button', async () => {
     managerState.data = { 'chatgpt.com': { version: 2, timestamp: 5000 } }
 

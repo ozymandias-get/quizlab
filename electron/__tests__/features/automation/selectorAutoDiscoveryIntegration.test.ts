@@ -118,6 +118,65 @@ beforeEach(() => {
 })
 
 describe('automatic discovery against a dynamic composer', () => {
+  it('does not pair a discovered button with a different preserved composer', async () => {
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
+    const page = document.createElement('div')
+
+    // Preserved default composer: a plain textarea, lower semantic score.
+    const firstShell = document.createElement('div')
+    firstShell.setAttribute('data-composer-body', '')
+    const firstInput = document.createElement('textarea')
+    firstInput.id = 'first-box'
+    firstInput.setAttribute('data-testid', 'first-box')
+    firstInput.setAttribute('placeholder', 'Message')
+    firstShell.appendChild(firstInput)
+
+    // A second, stronger composer whose send control only appears with text.
+    const secondShell = document.createElement('div')
+    secondShell.setAttribute('data-composer-body', '')
+    const secondInput = document.createElement('div')
+    secondInput.setAttribute('contenteditable', 'true')
+    secondInput.setAttribute('role', 'textbox')
+    secondInput.setAttribute('data-testid', 'prompt-textarea')
+    secondInput.setAttribute('aria-label', 'Message')
+    secondInput.innerHTML = '<p><br></p>'
+    const secondControls = document.createElement('div')
+    const secondSend = document.createElement('button')
+    secondSend.setAttribute('data-testid', 'send')
+    secondSend.setAttribute('type', 'submit')
+    secondSend.setAttribute('aria-label', 'Send message')
+    secondControls.appendChild(secondSend)
+    secondShell.append(secondInput, secondControls)
+    page.append(firstShell, secondShell)
+    document.body.append(page)
+    stubRect(firstShell, 300, 0, 800, 120)
+    stubRect(firstInput, 320, 20, 600, 48)
+    stubRect(secondShell, 700, 0, 800, 120)
+    stubRect(secondInput, 720, 20, 600, 48)
+    stubRect(secondControls, 720, 640, 120, 48)
+    stubRect(secondSend, 722, 730, 40, 40)
+
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['button'],
+      preservedInput: {
+        selector: '#first-box',
+        candidates: ['#first-box'],
+        fingerprint: {
+          tag: 'textarea',
+          dataTestId: 'first-box',
+          placeholder: 'Message'
+        }
+      },
+      force: true
+    })
+
+    expect(outcome.status).toBe('verification_failed')
+    expect(outcome.reason).toBe('pair_mismatch')
+    expect(state.saves).toHaveLength(0)
+  })
+
   it('discovers the text-only send control and verifies it through the real probe', async () => {
     const { composer } = buildDynamicPage()
 

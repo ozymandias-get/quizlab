@@ -17,6 +17,7 @@ const LEARNING_SOURCE = readFileSync(path.join(EXTENSION_DIR, 'learning.js'), 'u
 interface SentMessage {
   type: string
   sessionId?: string
+  reason?: string
   payload?: Record<string, unknown>
 }
 
@@ -409,6 +410,53 @@ describe('behavioral learning content script', () => {
     } finally {
       engine.discoverComposerPair = original
     }
+  })
+
+  it('does not attribute a one-message chat load after navigation to the attempt', async () => {
+    const { editor, send, conversation } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-13' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+    editor.textContent = ''
+
+    window.history.pushState({}, '', '/c/another-chat')
+    const userTurn = document.createElement('article')
+    userTurn.setAttribute('data-message-author-role', 'user')
+    userTurn.textContent = 'başka sohbet'
+    conversation.appendChild(userTurn)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
+  })
+
+  it('stops a session whose mutation budget is exhausted', async () => {
+    const { editor, send, conversation } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-14' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+    editor.textContent = ''
+
+    for (let index = 0; index < 130; index += 1) {
+      const block = document.createElement('div')
+      block.textContent = `block ${index}`
+      conversation.appendChild(block)
+    }
+
+    await new Promise((resolve) => window.setTimeout(resolve, 300))
+
+    const stopped = sent.find((entry) => entry.type === 'selector_learning_stopped')
+    expect(stopped?.payload?.reason ?? stopped?.reason).toBe('mutation_limit')
   })
 
   it('keeps click-time button evidence after the site removes the control', async () => {

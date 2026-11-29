@@ -49,12 +49,22 @@ function normalizeLastRepair(
 export function finalizeStoredConfig(
   hostname: string,
   config: AiSelectorConfig,
-  options: { defaultHealth: SelectorHealth; timestamp?: number }
+  options: {
+    defaultHealth: SelectorHealth
+    timestamp?: number
+    /**
+     * Keep a genuinely absent locator absent instead of materializing null.
+     * Used by automatic discovery and by migration of current-version configs,
+     * so an inherited platform default is not shadowed on every read.
+     */
+    preserveAbsentLocators?: boolean
+  }
 ): StoredAiConfig {
   const normalizedHostname = normalizeHostname(hostname) || hostname
   const sourceHostname = normalizeHostname(config.sourceHostname) || normalizedHostname
   const canonicalHostname =
     canonicalizeHostname(config.canonicalHostname || sourceHostname) || sourceHostname
+  const hasOwn = (key: string) => Object.prototype.hasOwnProperty.call(config, key)
   const inputCandidates =
     config.inputCandidates && config.inputCandidates.length > 0
       ? config.inputCandidates
@@ -67,9 +77,19 @@ export function finalizeStoredConfig(
       : config.button
         ? [config.button]
         : null
-  const input = config.input ?? inputCandidates?.[0] ?? null
-  const button = config.button ?? buttonCandidates?.[0] ?? null
-  const waitFor = config.waitFor ?? input ?? inputCandidates?.[0] ?? null
+  // An absent field means "inherit the platform default". An explicit null means
+  // the user/config cleared it. Keeping that distinction is what stops a partial
+  // automatic discovery from shadowing a working default locator on every read.
+  const preserveAbsent = options.preserveAbsentLocators === true
+  const inputHasData = hasOwn('input') || hasOwn('inputCandidates') || hasOwn('inputFingerprint')
+  const buttonHasData =
+    hasOwn('button') || hasOwn('buttonCandidates') || hasOwn('buttonFingerprint')
+  const inputData = preserveAbsent ? inputHasData : true
+  const buttonData = preserveAbsent ? buttonHasData : true
+  const input = inputData ? (config.input ?? inputCandidates?.[0] ?? null) : null
+  const button = buttonData ? (config.button ?? buttonCandidates?.[0] ?? null) : null
+  const waitForData = preserveAbsent ? inputData || hasOwn('waitFor') : true
+  const waitFor = waitForData ? (config.waitFor ?? input ?? inputCandidates?.[0] ?? null) : null
   const submitMode = normalizeSubmitMode(config.submitMode) || 'mixed'
   const inputFingerprint = config.inputFingerprint ?? null
   const buttonFingerprint = config.buttonFingerprint ?? null
@@ -91,22 +111,20 @@ export function finalizeStoredConfig(
     fingerprint: buttonFingerprint
   })
   // An enter-only platform never needs a button; its absence is not a broken
-  // selector. mixed/click still require both locators.
+  // selector. mixed/click still require both locators when they are present.
   const requiresButton = submitMode !== 'enter_key'
-  if (!hasInput || (requiresButton && !hasButton)) {
+  const unknownInput = !inputData
+  const unknownButton = !buttonData
+  if ((!unknownInput && !hasInput) || (requiresButton && !unknownButton && !hasButton)) {
     health = 'needs_repick'
   }
 
   return {
     version: CONFIG_VERSION,
-    input,
-    button,
-    waitFor,
+    ...(inputData ? { input, inputCandidates, inputFingerprint } : {}),
+    ...(buttonData ? { button, buttonCandidates, buttonFingerprint } : {}),
+    ...(waitForData ? { waitFor } : {}),
     submitMode,
-    inputCandidates,
-    buttonCandidates,
-    inputFingerprint,
-    buttonFingerprint,
     sourceUrl: config.sourceUrl ?? null,
     sourceHostname,
     canonicalHostname,
@@ -184,7 +202,10 @@ export function migrateConfigMap(map: AiConfigMap): { data: AiConfigMap; changed
       sanitized.version === CONFIG_VERSION && sanitized.health === 'ready' ? 'ready' : 'migrated'
     const migrated = finalizeStoredConfig(normalizedHostname, sanitized, {
       defaultHealth,
-      timestamp: typeof rawConfig?.timestamp === 'number' ? rawConfig.timestamp : Date.now()
+      timestamp: typeof rawConfig?.timestamp === 'number' ? rawConfig.timestamp : Date.now(),
+      // Current-version configs may legitimately omit an inherited locator.
+      // Legacy configs keep the historical null materialization.
+      preserveAbsentLocators: sanitized.version === CONFIG_VERSION
     })
 
     next[normalizedHostname] = migrated

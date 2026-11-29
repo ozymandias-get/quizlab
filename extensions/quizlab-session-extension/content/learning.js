@@ -411,6 +411,7 @@
       baseline,
       newConversationBlock: false,
       bulkConversationChange: false,
+      hrefWhenMessageAdded: null,
       inputHadContent: hadContent,
       inputBundle: result.input,
       buttonBundle: result.button || null,
@@ -437,6 +438,17 @@
       // a send. Drop the attempt; a later interaction starts from a fresh
       // baseline. A send that both adds the message and updates the chat URL is
       // accepted on its structural evidence.
+      clearAttempt(current)
+      return
+    }
+    if (
+      attempt.newConversationBlock &&
+      attempt.hrefWhenMessageAdded &&
+      attempt.hrefWhenMessageAdded !== attempt.startedHref &&
+      String(location.href || '') !== attempt.startedHref
+    ) {
+      // The URL changed before the message was observed: this is a different
+      // chat loading, not the user's send that navigated afterwards.
       clearAttempt(current)
       return
     }
@@ -736,6 +748,7 @@
             if (delta > 1) attempt.bulkConversationChange = true
             if (!assistantTurn && userTurn && delta === 1 && !attempt.bulkConversationChange) {
               attempt.newConversationBlock = true
+              attempt.hrefWhenMessageAdded = String(location.href || '')
             }
             mutations += 1
             if (mutations >= MAX_MUTATIONS) {
@@ -744,7 +757,9 @@
               } catch {
                 // Ignore.
               }
-              break
+              // Do not leave a session open with a dead observer.
+              stopActive('mutation_limit')
+              return
             }
           }
         }

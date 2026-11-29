@@ -16,7 +16,10 @@ import {
   type SelectorLocatorBundle,
   type SelectorTransferPayload
 } from '../../../shared/constants/selectorTransfer.js'
-import { DISCOVERY_BEHAVIOR_MIN_SIGNALS } from '../../../shared/selectorDiscovery/policy.js'
+import {
+  DISCOVERY_BEHAVIOR_MIN_SIGNALS,
+  DISCOVERY_PAIR_MIN_SCORE
+} from '../../../shared/selectorDiscovery/policy.js'
 import { isPersistableSelector } from '../../../shared/selectorRepair/selectorValidation.js'
 import { sanitizeFingerprint } from './aiConfigFingerprint.js'
 import { normalizeHostname } from './aiConfigSanitize.js'
@@ -192,7 +195,10 @@ function parseDiscoveryMetadata(
     if (!parsed.sendControlClicked && !parsed.enterPressed) {
       return { reason: 'discovery_behavioral_no_send' }
     }
-    if (!parsed.composerCleared && !parsed.conversationChanged) {
+    // A real send empties the composer *and* adds the user's message. One of the
+    // two is not enough: a multiline editor can clear on Enter, and unrelated
+    // conversation UI can change on its own.
+    if (!parsed.composerCleared || !parsed.conversationChanged) {
       return { reason: 'discovery_behavioral_no_outcome' }
     }
     if (!parsed.sendControlConfirmed) {
@@ -200,6 +206,18 @@ function parseDiscoveryMetadata(
     }
     if (parsed.independentSignals < DISCOVERY_BEHAVIOR_MIN_SIGNALS) {
       return { reason: 'discovery_behavioral_weak' }
+    }
+    // Enter-only evidence may not invent an unmeasured button identity. A static
+    // discovery score must exist; a real click may instead carry the fallback.
+    if (
+      parsed.enterPressed &&
+      !parsed.sendControlClicked &&
+      (typeof raw.buttonConfidence !== 'number' || raw.buttonConfidence <= 0)
+    ) {
+      return { reason: 'discovery_behavioral_weak_button' }
+    }
+    if (Math.round(raw.pairScore) < DISCOVERY_PAIR_MIN_SCORE) {
+      return { reason: 'discovery_behavioral_weak_pair' }
     }
     behavioral = parsed
   } else if (raw.behavioral !== undefined) {

@@ -20,7 +20,12 @@ import type {
   AiViewTextRequest
 } from './aiView.js'
 import type { ApiChatMessage, ApiConfig } from './apiChat.js'
-import type { AiSelectorConfig, AutomationConfig, TextInputMode } from './automation.js'
+import type {
+  AiSelectorConfig,
+  AutomationConfig,
+  AutomationElementFingerprint,
+  TextInputMode
+} from './automation.js'
 import type { CacheInfoResponse, WaitForSubmitReadyOptions } from './electronApi.js'
 import type {
   NativeMessagingExtensionInfo,
@@ -316,6 +321,11 @@ export interface IpcInvokeRequestMap {
         viewId?: string
         submitMode?: string
         missingFields?: Array<'input' | 'button'>
+        preservedInput?: {
+          selector: string
+          candidates?: string[]
+          fingerprint?: AutomationElementFingerprint | null
+        } | null
       } | null
     ]
     result: IpcResult<{

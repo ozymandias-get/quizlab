@@ -315,40 +315,39 @@ export async function saveAiConfigPatch(
     const merged = mergeConfig(existing, effectivePatch)
     const nextConfig = finalizeStoredConfig(normalizedHostname, merged, {
       defaultHealth: existing?.version === CONFIG_VERSION ? existing?.health || 'ready' : 'ready',
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      // Automatic discovery passes this explicitly. Repair/self-healing patches
+      // also must not materialize an inherited field as null; a manual pick or a
+      // settings save keeps the historical explicit-null behavior.
+      preserveAbsentLocators:
+        options?.preserveAbsentLocators === true ||
+        (options?.pickedField === undefined &&
+          (sanitizedConfig.repair !== undefined || sanitizedConfig.lastRepair !== undefined))
     })
 
     if (options?.preserveAbsentLocators) {
       const writable = nextConfig as Record<string, unknown>
-      const previousInput = existing?.input ?? null
-      const previousButton = existing?.button ?? null
-      // "No selector, no candidates, no fingerprint" means the field was never
-      // touched by this automatic write. Omit it so `mergeAiConfigs()` keeps the
-      // platform default; a stored `null` would otherwise shadow it.
-      if (
-        !nextConfig.input &&
-        !nextConfig.inputCandidates?.length &&
-        !nextConfig.inputFingerprint &&
-        !previousInput
-      ) {
+      // `finalizeStoredConfig` already keeps absent groups absent; this is a
+      // defensive second guard for callers that pass an explicit patch shape.
+      // An explicit null is a user clear and must stay a null.
+      const inputAbsent =
+        !Object.prototype.hasOwnProperty.call(merged, 'input') &&
+        !Object.prototype.hasOwnProperty.call(merged, 'inputCandidates') &&
+        !Object.prototype.hasOwnProperty.call(merged, 'inputFingerprint')
+      if (inputAbsent) {
         delete writable.input
+        delete writable.inputCandidates
+        delete writable.inputFingerprint
         delete writable.waitFor
       }
-      if (!nextConfig.input && !nextConfig.waitFor) {
-        delete writable.waitFor
-      }
-      if (
-        !nextConfig.button &&
-        !nextConfig.buttonCandidates?.length &&
-        !nextConfig.buttonFingerprint &&
-        !previousButton
-      ) {
+      const buttonAbsent =
+        !Object.prototype.hasOwnProperty.call(merged, 'button') &&
+        !Object.prototype.hasOwnProperty.call(merged, 'buttonCandidates') &&
+        !Object.prototype.hasOwnProperty.call(merged, 'buttonFingerprint')
+      if (buttonAbsent) {
         delete writable.button
-        if (nextConfig.submitMode !== 'enter_key') {
-          // The base config may still provide this button; do not mark the site
-          // broken just because the automatic write did not see it.
-          nextConfig.health = existing?.health ?? 'ready'
-        }
+        delete writable.buttonCandidates
+        delete writable.buttonFingerprint
       }
     }
 

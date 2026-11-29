@@ -462,9 +462,11 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
               : behavioralStage
                 ? // Behavioral evidence is a different evidence class: the pair is
                   // confirmed by the real interaction and the app still verifies
-                  // both locators in its own DOM. The input still has to be strong.
+                  // both locators in its own DOM. The input and pair relation
+                  // still have to be strong.
                   inputScore >= DISCOVERY_INPUT_MIN_SCORE &&
-                  discovery.inputGap >= DISCOVERY_MIN_SCORE_GAP
+                  discovery.inputGap >= DISCOVERY_MIN_SCORE_GAP &&
+                  discovery.pairScore >= DISCOVERY_PAIR_MIN_SCORE
                 : inputScore >= DISCOVERY_INPUT_MIN_SCORE &&
                   buttonScore >= DISCOVERY_BUTTON_MIN_SCORE &&
                   discovery.pairScore >= DISCOVERY_PAIR_MIN_SCORE &&

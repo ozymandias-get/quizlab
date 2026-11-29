@@ -173,6 +173,7 @@ function buttonVerify() {
         matchedSelector: '#send',
         strategy: 'direct',
         elementKey: 2,
+        pairWithComposer: true,
         descriptor: {
           tag: 'button',
           type: 'submit',
@@ -203,6 +204,7 @@ function buttonProbeVerify() {
         matchedSelector: '#send',
         strategy: 'direct',
         elementKey: 2,
+        pairWithComposer: true,
         descriptor: {
           tag: 'button',
           type: 'submit',

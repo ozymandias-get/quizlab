@@ -2,6 +2,7 @@ import { app, ipcMain } from 'electron'
 
 import { failure, success } from '../../../shared/lib/typedIpc.js'
 import type { AiViewAttachRequest, AiViewEvent } from '../../../shared/types/aiView.js'
+import type { AutomationElementFingerprint } from '../../../shared/types/automation.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { getMainWindow } from '../../app/windowManager.js'
 import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
@@ -239,7 +240,38 @@ export function registerAiViewHandlers(): void {
                           field === 'input' || field === 'button'
                       )
                     }
-                  : {})
+                  : {}),
+                ...(() => {
+                  const rawPreserved = (options as { preservedInput?: unknown }).preservedInput
+                  if (
+                    !rawPreserved ||
+                    typeof rawPreserved !== 'object' ||
+                    Array.isArray(rawPreserved)
+                  ) {
+                    return {}
+                  }
+                  const selector = (rawPreserved as { selector?: unknown }).selector
+                  if (typeof selector !== 'string' || !selector.trim()) return {}
+                  const rawCandidates = (rawPreserved as { candidates?: unknown }).candidates
+                  const candidates = Array.isArray(rawCandidates)
+                    ? rawCandidates
+                        .filter(
+                          (candidate): candidate is string =>
+                            typeof candidate === 'string' && candidate.length <= 2000
+                        )
+                        .slice(0, 12)
+                    : undefined
+                  const fingerprint = (rawPreserved as { fingerprint?: unknown }).fingerprint
+                  return {
+                    preservedInput: {
+                      selector: selector.slice(0, 2000),
+                      ...(candidates ? { candidates } : {}),
+                      ...(fingerprint && typeof fingerprint === 'object'
+                        ? { fingerprint: fingerprint as AutomationElementFingerprint }
+                        : {})
+                    }
+                  }
+                })()
               }
             : undefined
         return success(await discoverSelectorsForHost(hostname, parsedOptions))

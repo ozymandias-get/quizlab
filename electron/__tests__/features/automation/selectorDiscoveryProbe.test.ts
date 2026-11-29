@@ -356,6 +356,31 @@ describe('automatic discovery generator', () => {
     }
   })
 
+  it('characterizes that a pre-existing observer can read the probe character', async () => {
+    // This is the residual risk that cannot be eliminated from page JS: a
+    // MutationObserver registered before the probe sees the temporary character.
+    // The guard can only cancel defaults, not an app-level send callback. Form
+    // and cross-frame surfaces are therefore skipped above; real-site safety
+    // still depends on the site not auto-sending on input.
+    const { composer } = buildPage()
+    let observed: string | null = null
+    const observer = new MutationObserver(() => {
+      const text = composer.textContent || ''
+      if (text) observed = text
+    })
+    observer.observe(composer, { childList: true, subtree: true, characterData: true })
+
+    try {
+      const result = await runDifferentialScript()
+      expect(observed).toBe('.')
+      // The probe still restores the composer when no user edit happened.
+      expect(result.probeCleanup).toBe('cleared')
+      expect(composer.textContent).toBe('')
+    } finally {
+      observer.disconnect()
+    }
+  })
+
   it('cancels the probe, removes its character and never submits when the user presses Enter', async () => {
     const { composer } = buildPage()
     let submitted = false

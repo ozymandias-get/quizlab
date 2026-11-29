@@ -435,7 +435,20 @@ export async function getCachedAiConfig(options: {
           missingFields: [
             ...(needsInput ? (['input'] as const) : []),
             ...(needsButton ? (['button'] as const) : [])
-          ]
+          ],
+          ...(!needsInput && effectiveConfig.input
+            ? {
+                preservedInput: {
+                  selector: effectiveConfig.input,
+                  candidates:
+                    Array.isArray(effectiveConfig.inputCandidates) &&
+                    effectiveConfig.inputCandidates.length > 0
+                      ? effectiveConfig.inputCandidates
+                      : [effectiveConfig.input],
+                  fingerprint: effectiveConfig.inputFingerprint ?? null
+                }
+              }
+            : {})
         })
         if (outcome?.status === 'detected') {
           discoveryRetryAt.delete(hostname)

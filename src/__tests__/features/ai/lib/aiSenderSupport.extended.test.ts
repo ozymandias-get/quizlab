@@ -349,8 +349,15 @@ describe('automatic discovery trigger', () => {
       invalidateQueries: vi.fn().mockResolvedValue(undefined)
     } as any
 
+    const baseInputFingerprint = { tag: 'div', contentEditable: true, ariaLabel: 'Message' }
     const result = await getCachedAiConfig({
-      baseConfig: { input: '#base-input', submitMode: 'mixed' },
+      baseConfig: {
+        input: '#base-input',
+        inputCandidates: ['#base-input', '#base-input-alt'],
+        inputFingerprint: baseInputFingerprint,
+        waitFor: '#base-input',
+        submitMode: 'mixed'
+      },
       configCache: cache,
       currentAI: 'chatgpt',
       queryClient,
@@ -359,11 +366,19 @@ describe('automatic discovery trigger', () => {
 
     expect(discoverSelectors).toHaveBeenCalledWith(
       'chatgpt.com',
-      expect.objectContaining({ missingFields: ['button'], submitMode: 'mixed' })
+      expect.objectContaining({
+        missingFields: ['button'],
+        submitMode: 'mixed',
+        preservedInput: expect.objectContaining({ selector: '#base-input' })
+      })
     )
     // The stored auto-discovery record has no input key, so the platform default
-    // is preserved instead of being shadowed by a null.
+    // (primary, candidates, fingerprint and waitFor) is preserved instead of being
+    // shadowed by nulls.
     expect(result.config.input).toBe('#base-input')
+    expect(result.config.inputCandidates).toEqual(['#base-input', '#base-input-alt'])
+    expect(result.config.inputFingerprint).toEqual(baseInputFingerprint)
+    expect(result.config.waitFor).toBe('#base-input')
   })
 
   it('retries a failed discovery only after the bounded backoff', async () => {

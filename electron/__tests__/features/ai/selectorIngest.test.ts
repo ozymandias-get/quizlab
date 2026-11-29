@@ -268,7 +268,7 @@ describe('automatic discovery pair ingest', () => {
       }
     })
     expect(parseSelectorTransferPayload(weak)).toEqual({
-      reason: 'discovery_behavioral_unconfirmed'
+      reason: 'discovery_behavioral_no_outcome'
     })
 
     const strong = autoPair({
@@ -296,13 +296,14 @@ describe('automatic discovery pair ingest', () => {
     const inflated = autoPair({
       discovery: {
         stage: 'behavioral',
+        buttonConfidence: 90,
         behavioral: {
           composerFocused: true,
           composerEdited: true,
           sendControlClicked: false,
           enterPressed: true,
           composerCleared: true,
-          conversationChanged: false,
+          conversationChanged: true,
           sendControlConfirmed: true,
           independentSignals: 50
         }
@@ -310,6 +311,48 @@ describe('automatic discovery pair ingest', () => {
     })
     expect(parseSelectorTransferPayload(inflated)).toEqual({
       reason: 'invalid_discovery_behavioral'
+    })
+
+    const weakPair = autoPair({
+      discovery: {
+        stage: 'behavioral',
+        buttonConfidence: 90,
+        pairScore: 10,
+        behavioral: {
+          composerFocused: true,
+          composerEdited: true,
+          sendControlClicked: true,
+          enterPressed: false,
+          composerCleared: true,
+          conversationChanged: true,
+          sendControlConfirmed: true,
+          independentSignals: 6
+        }
+      }
+    })
+    expect(parseSelectorTransferPayload(weakPair)).toEqual({
+      reason: 'discovery_behavioral_weak_pair'
+    })
+
+    const enterWithoutButton = autoPair({
+      discovery: {
+        stage: 'behavioral',
+        buttonConfidence: 0,
+        pairScore: 80,
+        behavioral: {
+          composerFocused: true,
+          composerEdited: true,
+          sendControlClicked: false,
+          enterPressed: true,
+          composerCleared: true,
+          conversationChanged: true,
+          sendControlConfirmed: true,
+          independentSignals: 6
+        }
+      }
+    })
+    expect(parseSelectorTransferPayload(enterWithoutButton)).toEqual({
+      reason: 'discovery_behavioral_weak_button'
     })
   })
 
@@ -321,7 +364,7 @@ describe('automatic discovery pair ingest', () => {
           stage: 'behavioral',
           confidence: 85,
           buttonConfidence: 0,
-          pairScore: 0,
+          pairScore: 80,
           inputGap: 40,
           buttonGap: 0,
           behavioral: {
