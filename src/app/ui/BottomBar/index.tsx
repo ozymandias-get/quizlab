@@ -14,6 +14,7 @@ import {
   useRef,
   useState
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
 import FloatingDockInner from './FloatingDockInner'
@@ -71,9 +72,11 @@ function BottomBar({
   onLostPointerCapture,
   onDoubleClick,
   onKeyboardResize,
+  panelWidthPercent = 50,
   isResizeReversed = false,
   isResizing = false
 }: BottomBarProps) {
+  const { t } = useTranslation()
   const { bottomBarOpacity, bottomBarScale } = useAppearance(
     useShallow((s) => ({
       bottomBarOpacity: s.bottomBarOpacity,
@@ -222,7 +225,11 @@ function BottomBar({
       >
         <div
           role="separator"
+          aria-label={t('resize')}
           aria-orientation="vertical"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(panelWidthPercent)}
           aria-keyshortcuts="ArrowLeft ArrowRight Home"
           tabIndex={0}
           className="resizer-drag-area"
@@ -247,7 +254,11 @@ function BottomBar({
 
         <div
           role="separator"
+          aria-label={t('resize')}
           aria-orientation="vertical"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(panelWidthPercent)}
           aria-keyshortcuts="ArrowLeft ArrowRight Home"
           tabIndex={0}
           className="resizer-drag-area"

@@ -106,6 +106,18 @@ describe('BottomBar', () => {
     expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument()
   })
 
+  it('exposes the current split position on the focusable separators', () => {
+    const { container } = renderBar({ panelWidthPercent: 62 })
+    const dragAreas = container.querySelectorAll('.resizer-drag-area')
+
+    for (const dragArea of dragAreas) {
+      expect(dragArea).toHaveAttribute('aria-valuenow', '62')
+      expect(dragArea).toHaveAttribute('aria-valuemin', '0')
+      expect(dragArea).toHaveAttribute('aria-valuemax', '100')
+      expect(dragArea).toHaveAttribute('aria-label', 'Resize Panels')
+    }
+  })
+
   it('fires onMouseDown when drag area is clicked', () => {
     const onMouseDown = vi.fn()
     const { container } = renderBar({ onMouseDown })

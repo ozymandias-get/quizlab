@@ -145,6 +145,12 @@ const TooltipTrigger = React.forwardRef<HTMLElement, TooltipTriggerProps>(functi
           const {
             children: _ignoredChildren,
             className: _triggerClassName,
+            // React Aria adds `role="button"` to the anchor it creates. The
+            // caller's real element already owns its semantics (a tab pill is
+            // `role="tab"`, a dock icon is a button); cloning that role over a
+            // component's own role made the tab strips announce as buttons and
+            // left `aria-selected` on an element where it is invalid.
+            role: _triggerRole,
             ...triggerProps
           } = domProps as Record<string, unknown>
           // React Aria's anchor ref, the button's own handlers and the caller's

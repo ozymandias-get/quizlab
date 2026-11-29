@@ -101,6 +101,7 @@ function MainWorkspace({
           onLostPointerCapture={handleLostPointerCapture}
           onDoubleClick={handleResizerDoubleClick}
           onKeyboardResize={onKeyboardResize}
+          panelWidthPercent={leftPanelWidth}
           isResizeReversed={isResizeReversed}
           isResizing={isResizing}
         />

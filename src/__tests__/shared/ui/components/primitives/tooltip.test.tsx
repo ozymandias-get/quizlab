@@ -141,6 +141,23 @@ describe('Tooltip', () => {
     await waitFor(() => expect(screen.getByRole('tooltip')).toBeInTheDocument())
   })
 
+  it('keeps a trigger component’s own ARIA role instead of cloning button onto it', () => {
+    const TabLike = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+      (props, ref) => <div ref={ref} role="tab" aria-selected="true" {...props} />
+    )
+
+    render(
+      <Tooltip defaultOpen>
+        <TooltipTrigger asChild>
+          <TabLike>Tab label</TabLike>
+        </TooltipTrigger>
+        <TooltipContent>Hint</TooltipContent>
+      </Tooltip>
+    )
+
+    expect(screen.getByRole('tab', { name: 'Tab label' })).toBeInTheDocument()
+  })
+
   it('keeps the trigger button interactive and its roving tabIndex intact', () => {
     const onClick = vi.fn()
     render(

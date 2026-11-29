@@ -159,7 +159,7 @@ function AiVisibleTabButton({
               variant="ghost"
               aria-label={tr('tab_close', 'Close')}
               onClick={handleClose}
-              className={`text-muted hover:bg-danger/10 hover:text-danger size-6 rounded-md border-0 bg-transparent p-0 transition-opacity focus-visible:opacity-100 ${
+              className={`text-muted hover:bg-danger/10 hover:text-danger rounded-md border-0 bg-transparent p-0 transition-opacity focus-visible:opacity-100 ${
                 isActive
                   ? 'opacity-80 hover:opacity-100'
                   : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:opacity-100'
