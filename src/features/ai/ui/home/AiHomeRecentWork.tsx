@@ -1,4 +1,5 @@
 import { MagicCard } from '@app/components/ui/magic-card'
+import { Button, IconButton } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
 import { Clock3, FileText, X } from 'lucide-react'
@@ -165,15 +166,16 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
             <div className="h-full">
               <MagicCard className="h-full rounded-xl">
                 <div className="relative">
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     data-recent-open=""
                     onClick={() => handleOpen(entry)}
                     aria-label={t('ai_home.recent_open', {
                       name: displayName,
                       document: documentName
                     })}
-                    className="focus-visible:inset-ring-focus motion-normal relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-transparent bg-transparent p-3 pr-12 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
+                    className="relative flex h-auto w-full items-center justify-start gap-3 overflow-hidden rounded-xl border border-transparent bg-transparent p-3 pr-12 text-left hover:bg-transparent md:h-auto"
                   >
                     <span
                       aria-hidden
@@ -183,7 +185,7 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
                       }}
                     />
                     <div
-                      className="motion-normal relative flex size-8 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105 motion-reduce:scale-100"
+                      className="motion-normal relative flex size-8 shrink-0 items-center justify-center rounded-lg"
                       style={{
                         color: accent,
                         backgroundColor: `color-mix(in srgb, ${accent} 13%, transparent)`
@@ -219,20 +221,22 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
                         </span>
                       </p>
                     </div>
-                  </button>
+                  </Button>
 
                   {/* Always visible at 40% muted: `pr-12` on the open button
                       reserves exactly this control (8px inset + 28px + 12px),
                       so it is space in use, not dead padding. */}
-                  <button
+                  <IconButton
                     type="button"
+                    size="compact"
+                    variant="ghost"
                     onClick={(event) => handleRemove(event, entry.id, index)}
                     aria-label={t('ai_home.recent_remove', { document: documentName })}
                     title={t('ai_home.recent_remove', { document: documentName })}
-                    className="motion-normal text-muted/40 hover:bg-danger/10 hover:text-danger focus-visible:ring-focus absolute top-1/2 right-2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md transition-[color,background-color] focus-visible:ring-2 focus-visible:outline-none"
+                    className="text-muted/40 hover:bg-danger/10 hover:text-danger absolute top-1/2 right-2 -translate-y-1/2"
                   >
                     <X aria-hidden className="h-3.5 w-3.5" />
-                  </button>
+                  </IconButton>
                 </div>
               </MagicCard>
             </div>

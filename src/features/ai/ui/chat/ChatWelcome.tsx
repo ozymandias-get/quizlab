@@ -1,6 +1,7 @@
 import { Badge } from '@app/components/ui/badge'
 import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
+import { Button } from '@shared/ui/components/primitives'
 import { AiIcon } from '@ui/components/icons/AiIcon'
 
 import { AlertTriangle, Box, Code, Info, PenTool } from 'lucide-react'
@@ -89,11 +90,12 @@ const ChatWelcome = memo(function ChatWelcome({
                 className="h-full"
               >
                 <MagicCard className="border-border h-full rounded-xl">
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     onClick={() => onSuggestionClick(s.prompt)}
                     title={s.desc}
-                    className="group focus-visible:inset-ring-focus motion-normal flex h-full w-full cursor-pointer items-start gap-2.5 rounded-xl border border-transparent bg-transparent p-3.5 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
+                    className="group h-full w-full items-start justify-start gap-2.5 rounded-xl border border-transparent bg-transparent p-3.5 text-left whitespace-normal hover:bg-transparent md:h-full"
                   >
                     <span className="text-muted group-hover:text-foreground border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors">
                       {s.Icon && <s.Icon className="h-4 w-4" />}
@@ -106,7 +108,7 @@ const ChatWelcome = memo(function ChatWelcome({
                         {s.desc}
                       </span>
                     </span>
-                  </button>
+                  </Button>
                 </MagicCard>
               </BlurFade>
             ))}

@@ -1,8 +1,9 @@
 import type { Tab } from '@app/providers/ai-context'
 import { Button } from '@shared/ui/components/primitives'
 
-import { MousePointerClick, Search, X } from 'lucide-react'
-import { type KeyboardEvent, memo, useCallback } from 'react'
+import { SearchField } from '@heroui/react'
+import { MousePointerClick } from 'lucide-react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { type AiSiteMap, safeAiAccentColor } from '../../model/home'
@@ -31,16 +32,6 @@ const AiHomeHero = memo(function AiHomeHero({
 }: AiHomeHeroProps) {
   const { t } = useTranslation()
   const hiddenTabCount = Math.max(0, tabs.length - 5)
-
-  const handleSearchKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === 'Escape' && searchQuery && onSearchChange) {
-        event.preventDefault()
-        onSearchChange('')
-      }
-    },
-    [onSearchChange, searchQuery]
-  )
 
   return (
     <section className="border-border/80 bg-surface relative overflow-hidden rounded-2xl border p-4 sm:p-5">
@@ -79,37 +70,32 @@ const AiHomeHero = memo(function AiHomeHero({
         </div>
 
         {onSearchChange && (
-          <div className="border-border/80 bg-default/40 focus-within:border-focus/60 focus-within:bg-default/60 focus-within:ring-focus/20 relative flex items-center rounded-xl border transition-all focus-within:ring-2">
-            <Search
-              aria-hidden
-              className="text-muted pointer-events-none ml-3.5 h-4 w-4 shrink-0"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(event) => onSearchChange(event.target.value)}
-              onKeyDown={handleSearchKeyDown}
-              placeholder={t('ai_home.search_placeholder')}
-              aria-label={t('ai_home.search_placeholder')}
-              className="text-ql-13 text-foreground placeholder:text-muted/70 h-10 w-full bg-transparent px-3 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-            />
-            {searchQuery && (
-              <div className="mr-2 flex shrink-0 items-center gap-1.5">
-                <kbd className="border-border/80 bg-surface text-ql-10 text-muted hidden rounded border px-1.5 py-0.5 font-mono sm:inline-block">
-                  Esc
-                </kbd>
-                <button
-                  type="button"
-                  onClick={() => onSearchChange('')}
-                  aria-label={t('ai_home.search_clear')}
-                  title={t('ai_home.search_clear')}
-                  className="text-muted hover:text-foreground hover:bg-default flex size-7 cursor-pointer items-center justify-center rounded-lg transition-colors"
-                >
-                  <X aria-hidden className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
+          <SearchField
+            fullWidth
+            value={searchQuery}
+            onChange={onSearchChange}
+            onClear={() => onSearchChange('')}
+            aria-label={t('ai_home.search_placeholder')}
+          >
+            <SearchField.Group className="border-border/80 bg-default/40 h-10 w-full rounded-xl">
+              <SearchField.SearchIcon className="text-muted ms-3.5 size-4" />
+              <SearchField.Input
+                placeholder={t('ai_home.search_placeholder')}
+                className="text-ql-13 text-foreground placeholder:text-muted/70 h-10 px-3"
+              />
+              {searchQuery && (
+                <div className="me-2 flex shrink-0 items-center gap-1.5">
+                  <kbd className="border-border/80 bg-surface text-ql-10 text-muted hidden rounded border px-1.5 py-0.5 font-mono sm:inline-block">
+                    Esc
+                  </kbd>
+                  <SearchField.ClearButton
+                    aria-label={t('ai_home.search_clear')}
+                    className="text-muted hover:text-foreground"
+                  />
+                </div>
+              )}
+            </SearchField.Group>
+          </SearchField>
         )}
 
         {tabs.length > 0 && (

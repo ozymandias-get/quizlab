@@ -1,5 +1,6 @@
 import { MagicCard } from '@app/components/ui/magic-card'
 import type { GridDragReorderState } from '@shared/hooks/useGridDragReorder'
+import { Button } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
 import { ArrowUpRight } from 'lucide-react'
@@ -101,20 +102,21 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
               <MagicCard
                 className={`h-full rounded-xl ${isApiChatActive ? 'ring-focus/40 ring-1' : ''}`}
               >
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   onClick={() => onOpenModel('api-chat')}
                   aria-current={isApiChatActive ? 'true' : undefined}
                   style={AI_HOME_GRID_CARD_MIN_HEIGHT}
-                  className={`group motion-normal focus-visible:inset-ring-focus relative flex w-full cursor-pointer items-center rounded-xl border p-3 text-left transition-colors focus-visible:inset-ring-2 focus-visible:outline-none ${
+                  className={`group relative flex h-auto w-full items-center justify-start overflow-hidden rounded-xl border bg-transparent p-3 text-left ${
                     isApiChatActive
-                      ? 'border-focus/50 bg-default-hover'
-                      : 'border-transparent bg-transparent'
-                  }`}
+                      ? 'border-focus/50 bg-default-hover hover:bg-default-hover'
+                      : 'border-transparent hover:bg-transparent'
+                  } md:h-auto`}
                 >
                   <div className="flex w-full items-center gap-3">
                     <div
-                      className="motion-normal flex size-8 shrink-0 items-center justify-center rounded-lg transition-transform group-hover:scale-105 motion-reduce:scale-100"
+                      className="motion-normal flex size-8 shrink-0 items-center justify-center rounded-lg"
                       style={{
                         color: apiChatAccent,
                         backgroundColor: `color-mix(in srgb, ${apiChatAccent} 13%, transparent)`
@@ -145,10 +147,10 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
                       )}
                     </span>
                     <div className="text-muted/60 group-hover:text-foreground shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100">
-                      <ArrowUpRight className="motion-normal h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none" />
+                      <ArrowUpRight className="h-3.5 w-3.5" />
                     </div>
                   </div>
-                </button>
+                </Button>
               </MagicCard>
             </div>
           </div>
