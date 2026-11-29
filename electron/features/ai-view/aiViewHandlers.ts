@@ -242,34 +242,39 @@ export function registerAiViewHandlers(): void {
                     }
                   : {}),
                 ...(() => {
-                  const rawPreserved = (options as { preservedInput?: unknown }).preservedInput
-                  if (
-                    !rawPreserved ||
-                    typeof rawPreserved !== 'object' ||
-                    Array.isArray(rawPreserved)
-                  ) {
-                    return {}
-                  }
-                  const selector = (rawPreserved as { selector?: unknown }).selector
-                  if (typeof selector !== 'string' || !selector.trim()) return {}
-                  const rawCandidates = (rawPreserved as { candidates?: unknown }).candidates
-                  const candidates = Array.isArray(rawCandidates)
-                    ? rawCandidates
-                        .filter(
-                          (candidate): candidate is string =>
-                            typeof candidate === 'string' && candidate.length <= 2000
-                        )
-                        .slice(0, 12)
-                    : undefined
-                  const fingerprint = (rawPreserved as { fingerprint?: unknown }).fingerprint
-                  return {
-                    preservedInput: {
+                  const parsePreserved = (value: unknown) => {
+                    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+                      return null
+                    }
+                    const selector = (value as { selector?: unknown }).selector
+                    if (typeof selector !== 'string' || !selector.trim()) return null
+                    const rawCandidates = (value as { candidates?: unknown }).candidates
+                    const candidates = Array.isArray(rawCandidates)
+                      ? rawCandidates
+                          .filter(
+                            (candidate): candidate is string =>
+                              typeof candidate === 'string' && candidate.length <= 2000
+                          )
+                          .slice(0, 12)
+                      : undefined
+                    const fingerprint = (value as { fingerprint?: unknown }).fingerprint
+                    return {
                       selector: selector.slice(0, 2000),
                       ...(candidates ? { candidates } : {}),
                       ...(fingerprint && typeof fingerprint === 'object'
                         ? { fingerprint: fingerprint as AutomationElementFingerprint }
                         : {})
                     }
+                  }
+                  const preservedInput = parsePreserved(
+                    (options as { preservedInput?: unknown }).preservedInput
+                  )
+                  const preservedButton = parsePreserved(
+                    (options as { preservedButton?: unknown }).preservedButton
+                  )
+                  return {
+                    ...(preservedInput ? { preservedInput } : {}),
+                    ...(preservedButton ? { preservedButton } : {})
                   }
                 })()
               }

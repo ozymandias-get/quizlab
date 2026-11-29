@@ -1,10 +1,11 @@
 /**
- * End-to-end discovery against a dynamic composer.
+ * End-to-end discovery against real composer DOM shapes.
  *
  * Unlike the mocked orchestration tests, this suite evaluates the *generated*
- * discovery and verification scripts in the same DOM. The send control only
- * exists while the composer has text, so the only way the flow can succeed is
- * the real differential discovery plus the real probe-based button verification.
+ * static discovery and verification scripts in the same DOM. It covers the
+ * preserved-input/preserved-button pair relation and proves that a send control
+ * which only exists while the composer has text falls back to manual selection
+ * instead of running an active probe.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -66,7 +67,9 @@ function stubRect(el: Element, top: number, left: number, width: number, height:
 
 /**
  * A ChatGPT-like composer whose send control is rendered only while text
- * exists. This is the exact shape the differential probe exists for.
+ * exists. This is the shape automatic discovery must now leave to the manual
+ * picker: revealing it would require writing a probe character into the user's
+ * composer.
  */
 function buildDynamicPage() {
   document.body.innerHTML = ''
@@ -117,45 +120,58 @@ beforeEach(() => {
   state.executed = []
 })
 
-describe('automatic discovery against a dynamic composer', () => {
+function buildTwoComposerPage() {
+  document.body.innerHTML = ''
+  Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
+  const page = document.createElement('div')
+
+  // Preserved default composer: a plain textarea, lower semantic score.
+  const firstShell = document.createElement('div')
+  firstShell.setAttribute('data-composer-body', '')
+  const firstInput = document.createElement('textarea')
+  firstInput.id = 'first-box'
+  firstInput.setAttribute('data-testid', 'first-box')
+  firstInput.setAttribute('placeholder', 'Message')
+  const firstSend = document.createElement('button')
+  firstSend.id = 'first-send'
+  firstSend.setAttribute('data-testid', 'first-send')
+  firstSend.setAttribute('type', 'submit')
+  firstSend.setAttribute('aria-label', 'Send message')
+  firstShell.append(firstInput, firstSend)
+
+  // A second, stronger composer with its own send control.
+  const secondShell = document.createElement('div')
+  secondShell.setAttribute('data-composer-body', '')
+  const secondInput = document.createElement('div')
+  secondInput.id = 'second-box'
+  secondInput.setAttribute('contenteditable', 'true')
+  secondInput.setAttribute('role', 'textbox')
+  secondInput.setAttribute('data-testid', 'prompt-textarea')
+  secondInput.setAttribute('aria-label', 'Message')
+  secondInput.innerHTML = '<p><br></p>'
+  const secondControls = document.createElement('div')
+  const secondSend = document.createElement('button')
+  secondSend.id = 'second-send'
+  secondSend.setAttribute('data-testid', 'send')
+  secondSend.setAttribute('type', 'submit')
+  secondSend.setAttribute('aria-label', 'Send message')
+  secondControls.appendChild(secondSend)
+  secondShell.append(secondInput, secondControls)
+  page.append(firstShell, secondShell)
+  document.body.append(page)
+  stubRect(firstShell, 300, 0, 800, 120)
+  stubRect(firstInput, 320, 20, 600, 48)
+  stubRect(firstSend, 322, 730, 40, 40)
+  stubRect(secondShell, 700, 0, 800, 120)
+  stubRect(secondInput, 720, 20, 600, 48)
+  stubRect(secondControls, 720, 640, 120, 48)
+  stubRect(secondSend, 722, 730, 40, 40)
+  return { firstShell, firstInput, firstSend, secondShell, secondInput, secondSend }
+}
+
+describe('automatic discovery against a real composer DOM', () => {
   it('does not pair a discovered button with a different preserved composer', async () => {
-    document.body.innerHTML = ''
-    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
-    const page = document.createElement('div')
-
-    // Preserved default composer: a plain textarea, lower semantic score.
-    const firstShell = document.createElement('div')
-    firstShell.setAttribute('data-composer-body', '')
-    const firstInput = document.createElement('textarea')
-    firstInput.id = 'first-box'
-    firstInput.setAttribute('data-testid', 'first-box')
-    firstInput.setAttribute('placeholder', 'Message')
-    firstShell.appendChild(firstInput)
-
-    // A second, stronger composer whose send control only appears with text.
-    const secondShell = document.createElement('div')
-    secondShell.setAttribute('data-composer-body', '')
-    const secondInput = document.createElement('div')
-    secondInput.setAttribute('contenteditable', 'true')
-    secondInput.setAttribute('role', 'textbox')
-    secondInput.setAttribute('data-testid', 'prompt-textarea')
-    secondInput.setAttribute('aria-label', 'Message')
-    secondInput.innerHTML = '<p><br></p>'
-    const secondControls = document.createElement('div')
-    const secondSend = document.createElement('button')
-    secondSend.setAttribute('data-testid', 'send')
-    secondSend.setAttribute('type', 'submit')
-    secondSend.setAttribute('aria-label', 'Send message')
-    secondControls.appendChild(secondSend)
-    secondShell.append(secondInput, secondControls)
-    page.append(firstShell, secondShell)
-    document.body.append(page)
-    stubRect(firstShell, 300, 0, 800, 120)
-    stubRect(firstInput, 320, 20, 600, 48)
-    stubRect(secondShell, 700, 0, 800, 120)
-    stubRect(secondInput, 720, 20, 600, 48)
-    stubRect(secondControls, 720, 640, 120, 48)
-    stubRect(secondSend, 722, 730, 40, 40)
+    buildTwoComposerPage()
 
     const outcome = await discoverSelectorsForHost('chatgpt.com', {
       submitMode: 'mixed',
@@ -177,33 +193,96 @@ describe('automatic discovery against a dynamic composer', () => {
     expect(state.saves).toHaveLength(0)
   })
 
-  it('discovers the text-only send control and verifies it through the real probe', async () => {
+  it('accepts the discovered button that belongs to the preserved composer', async () => {
+    buildTwoComposerPage()
+
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['button'],
+      preservedInput: {
+        selector: '#second-box',
+        candidates: ['#second-box'],
+        // Inherited defaults can arrive without a fingerprint; the main process
+        // must derive one from the unique live element instead of casting null.
+        fingerprint: null
+      },
+      force: true
+    })
+
+    expect(outcome.status).toBe('detected')
+    expect(outcome.savedFields).toEqual(['button'])
+    expect(state.saves).toHaveLength(1)
+    const patch = state.saves[0].patch as {
+      repair?: { button?: { selector?: string } }
+    }
+    expect(patch.repair?.button?.selector).toBe('#second-send')
+  })
+
+  it('does not pair a discovered composer with a preserved button from another composer', async () => {
+    buildTwoComposerPage()
+
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['input'],
+      preservedButton: {
+        selector: '#first-send',
+        candidates: ['#first-send'],
+        fingerprint: {
+          tag: 'button',
+          type: 'submit',
+          dataTestId: 'first-send',
+          ariaLabel: 'Send message'
+        }
+      },
+      force: true
+    })
+
+    expect(outcome.status).toBe('verification_failed')
+    expect(outcome.reason).toBe('pair_mismatch')
+    expect(state.saves).toHaveLength(0)
+  })
+
+  it('accepts a discovered composer when the preserved button belongs to it', async () => {
+    buildTwoComposerPage()
+
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['input'],
+      preservedButton: {
+        selector: '#second-send',
+        candidates: ['#second-send'],
+        fingerprint: {
+          tag: 'button',
+          type: 'submit',
+          dataTestId: 'send',
+          ariaLabel: 'Send message'
+        }
+      },
+      force: true
+    })
+
+    expect(outcome.status).toBe('detected')
+    expect(outcome.savedFields).toEqual(['input'])
+    expect(state.saves).toHaveLength(1)
+    const patch = state.saves[0].patch as {
+      repair?: { input?: { selector?: string }; button?: unknown }
+    }
+    expect(patch.repair?.input?.selector).toBe('#second-box')
+    expect(patch.repair?.button).toBeUndefined()
+  })
+
+  it('does not run the active differential probe for a text-only send control', async () => {
     const { composer } = buildDynamicPage()
 
     const outcome = await discoverSelectorsForHost('chatgpt.com')
 
-    expect(outcome.status).toBe('detected')
-    expect(outcome.savedFields).toEqual(['input', 'button'])
-    expect(state.saves).toHaveLength(1)
-    const patch = state.saves[0].patch as {
-      input?: unknown
-      button?: unknown
-      repair?: {
-        input?: { selector?: string; consecutiveSuccessCount?: number }
-        button?: { selector?: string; consecutiveSuccessCount?: number }
-      }
-    }
-    expect(patch.input).toBeUndefined()
-    expect(patch.button).toBeUndefined()
-    expect(patch.repair?.input?.selector).toBeTruthy()
-    expect(patch.repair?.button?.selector).toContain('send')
-    expect(patch.repair?.input?.consecutiveSuccessCount).toBe(0)
-    expect(patch.repair?.button?.consecutiveSuccessCount).toBe(0)
-
-    // The real verification path had to use the bounded probe: a read-only
-    // lookup after cleanup would never see the send control.
-    expect(state.executed.some((script) => script.includes("action: 'probe_composer'"))).toBe(true)
-    // The probe cleaned up: the composer and the page are back to empty.
+    // The button only exists while the composer has text. Automatic discovery
+    // must not type a probe character to reveal it; the manual picker remains
+    // the safe path for this shape.
+    expect(outcome.status).toBe('input_only')
+    expect(state.saves).toHaveLength(0)
+    expect(state.executed.some((script) => script.includes('probeWindowMs'))).toBe(false)
+    expect(state.executed.some((script) => script.includes("action: 'probe_composer'"))).toBe(false)
     expect(composer.textContent).toBe('')
     expect(document.querySelector('[data-testid="send"]')).toBeNull()
   })

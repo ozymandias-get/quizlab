@@ -6,6 +6,34 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { generateDiscoverComposerScript } from '../../../features/automation/automationScripts/generators/discoverComposer.js'
+import { generateVerifyLocatorScript } from '../../../features/automation/automationScripts/generators/verifyLocator.js'
+
+interface VerifyAttempt {
+  matchedSelector?: string
+  pairWithComposer?: boolean
+  elementKey?: number
+}
+
+interface VerifyResult {
+  attempts?: VerifyAttempt[]
+  error?: string
+}
+
+async function runButtonPairCheck(
+  buttonSelectors: string[],
+  composerSelectors: string[]
+): Promise<VerifyResult> {
+  const script = generateVerifyLocatorScript({
+    field: 'button',
+    selectors: buttonSelectors,
+    fingerprint: { tag: 'button', type: 'submit' },
+    composerInput: {
+      selectors: composerSelectors,
+      fingerprint: { tag: 'textarea', placeholder: 'Message' }
+    }
+  })
+  return (await (0, eval)(script)) as VerifyResult
+}
 
 interface DiscoveryResult {
   stage: string
@@ -359,9 +387,9 @@ describe('automatic discovery generator', () => {
   it('characterizes that a pre-existing observer can read the probe character', async () => {
     // This is the residual risk that cannot be eliminated from page JS: a
     // MutationObserver registered before the probe sees the temporary character.
-    // The guard can only cancel defaults, not an app-level send callback. Form
-    // and cross-frame surfaces are therefore skipped above; real-site safety
-    // still depends on the site not auto-sending on input.
+    // The guard can only cancel defaults, not an app-level send callback. This
+    // is why automatic discovery never invokes the differential mode; the
+    // generator is exercised here as a controlled fixture only.
     const { composer } = buildPage()
     let observed: string | null = null
     const observer = new MutationObserver(() => {
@@ -466,5 +494,156 @@ describe('automatic discovery generator', () => {
 
     expect(result.cancelled).toBe(true)
     expect(result.differential?.navigated).toBe(true)
+  })
+})
+
+describe('composer pair verification', () => {
+  it('rejects a button from another composer in the same broad container', async () => {
+    document.body.innerHTML = ''
+    const wide = document.createElement('div')
+    wide.setAttribute('data-composer-body', '')
+    wide.innerHTML = `
+      <textarea id="composer-a"></textarea>
+      <button id="send-a" type="submit">Send</button>
+      <textarea id="composer-b"></textarea>
+      <button id="send-b" type="submit">Send</button>
+    `
+    document.body.append(wide)
+    for (const id of ['composer-a', 'composer-b']) {
+      stubRect(document.getElementById(id) as Element, 500, 20, 400, 48)
+    }
+    for (const id of ['send-a', 'send-b']) {
+      stubRect(document.getElementById(id) as Element, 520, 700, 40, 40)
+    }
+
+    const wrong = await runButtonPairCheck(['#send-b'], ['#composer-a'])
+    expect(wrong.error).toBeUndefined()
+    expect(wrong.attempts?.[0]).toMatchObject({
+      matchedSelector: '#send-b',
+      pairWithComposer: false
+    })
+  })
+
+  it('rejects a button from a separate composer container', async () => {
+    document.body.innerHTML = ''
+    document.body.innerHTML = `
+      <div data-composer-body>
+        <textarea id="composer-a"></textarea>
+        <button id="send-a" type="submit">Send</button>
+      </div>
+      <div data-composer-body>
+        <textarea id="composer-b"></textarea>
+        <button id="send-b" type="submit">Send</button>
+      </div>
+    `
+    for (const id of ['composer-a', 'composer-b']) {
+      stubRect(document.getElementById(id) as Element, 500, 20, 400, 48)
+    }
+    for (const id of ['send-a', 'send-b']) {
+      stubRect(document.getElementById(id) as Element, 520, 700, 40, 40)
+    }
+
+    const wrong = await runButtonPairCheck(['#send-b'], ['#composer-a'])
+    expect(wrong.attempts?.[0]?.pairWithComposer).toBe(false)
+
+    const right = await runButtonPairCheck(['#send-a'], ['#composer-a'])
+    expect(right.attempts?.[0]?.pairWithComposer).toBe(true)
+  })
+
+  it('rejects a button from another editor inside one form', async () => {
+    document.body.innerHTML = `
+      <form>
+        <textarea id="composer-a"></textarea>
+        <button id="send-a" type="submit">Send</button>
+        <textarea id="composer-b"></textarea>
+        <button id="send-b" type="submit">Send</button>
+      </form>
+    `
+    for (const id of ['composer-a', 'composer-b']) {
+      stubRect(document.getElementById(id) as Element, 500, 20, 400, 48)
+    }
+    for (const id of ['send-a', 'send-b']) {
+      stubRect(document.getElementById(id) as Element, 520, 700, 40, 40)
+    }
+
+    const wrong = await runButtonPairCheck(['#send-b'], ['#composer-a'])
+    expect(wrong.attempts?.[0]?.pairWithComposer).toBe(false)
+  })
+
+  it('accepts one composer with nested editable content and ignores hidden, readonly and disabled fields', async () => {
+    document.body.innerHTML = `
+      <div data-composer-body id="shell">
+        <div id="composer" contenteditable="true"><p>Type here</p><div contenteditable="true">nested</div></div>
+        <button id="send" type="submit">Send</button>
+        <textarea id="readonly" readonly></textarea>
+        <textarea id="disabled" disabled></textarea>
+        <textarea id="hidden" style="display:none"></textarea>
+        <input type="hidden" id="hidden-input" />
+      </div>
+    `
+    stubRect(document.getElementById('shell') as Element, 500, 0, 600, 120)
+    stubRect(document.getElementById('composer') as Element, 510, 20, 400, 48)
+    stubRect(document.getElementById('send') as Element, 520, 700, 40, 40)
+    stubRect(document.getElementById('readonly') as Element, 530, 20, 400, 48)
+    stubRect(document.getElementById('disabled') as Element, 540, 20, 400, 48)
+    stubRect(document.getElementById('hidden') as Element, 550, 20, 400, 48)
+
+    const result = await runButtonPairCheck(['#send'], ['#composer'])
+    expect(result.attempts?.[0]).toMatchObject({
+      matchedSelector: '#send',
+      pairWithComposer: true
+    })
+  })
+
+  it('never accepts the same element as both input and button', async () => {
+    document.body.innerHTML = `
+      <div data-composer-body>
+        <textarea id="same"></textarea>
+      </div>
+    `
+    stubRect(document.getElementById('same') as Element, 500, 20, 400, 48)
+
+    const result = await runButtonPairCheck(['#same'], ['#same'])
+    expect(result.attempts?.[0]?.pairWithComposer).toBe(false)
+  })
+
+  it('keeps working when the composer and send control live in one shadow root', async () => {
+    document.body.innerHTML = ''
+    const host = document.createElement('div')
+    document.body.append(host)
+    const shadow = host.attachShadow({ mode: 'open' })
+    shadow.innerHTML = `
+      <div data-composer-body>
+        <textarea id="composer"></textarea>
+        <button id="send" type="submit">Send</button>
+      </div>
+    `
+    stubRect(shadow.getElementById('composer') as Element, 500, 20, 400, 48)
+    stubRect(shadow.getElementById('send') as Element, 520, 700, 40, 40)
+
+    const result = await runButtonPairCheck(['#send'], ['#composer'])
+    expect(result.error).toBeUndefined()
+    expect(result.attempts?.[0]).toMatchObject({
+      matchedSelector: '#send',
+      pairWithComposer: true
+    })
+  })
+
+  it('treats two selectors for the same real element as one pair', async () => {
+    document.body.innerHTML = `
+      <div data-composer-body>
+        <textarea id="composer" data-testid="composer"></textarea>
+        <button id="send" data-testid="send" type="submit">Send</button>
+      </div>
+    `
+    stubRect(document.getElementById('composer') as Element, 500, 20, 400, 48)
+    stubRect(document.getElementById('send') as Element, 520, 700, 40, 40)
+
+    const result = await runButtonPairCheck(['#send', '[data-testid="send"]'], ['#composer'])
+    const attempts = result.attempts ?? []
+    expect(attempts).toHaveLength(2)
+    expect(attempts.every((attempt) => attempt.pairWithComposer === true)).toBe(true)
+    // Both selectors resolved the exact same element.
+    expect(new Set(attempts.map((attempt) => attempt.elementKey)).size).toBe(1)
   })
 })

@@ -448,6 +448,19 @@ export async function getCachedAiConfig(options: {
                   fingerprint: effectiveConfig.inputFingerprint ?? null
                 }
               }
+            : {}),
+          ...(!needsButton && effectiveSubmitMode !== 'enter_key' && effectiveConfig.button
+            ? {
+                preservedButton: {
+                  selector: effectiveConfig.button,
+                  candidates:
+                    Array.isArray(effectiveConfig.buttonCandidates) &&
+                    effectiveConfig.buttonCandidates.length > 0
+                      ? effectiveConfig.buttonCandidates
+                      : [effectiveConfig.button],
+                  fingerprint: effectiveConfig.buttonFingerprint ?? null
+                }
+              }
             : {})
         })
         if (outcome?.status === 'detected') {

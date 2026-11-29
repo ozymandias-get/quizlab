@@ -630,6 +630,124 @@ export function discoveryAncestorDistance(a: Element, b: Element, ancestor: Elem
   return Math.max(depthOf(a), depthOf(b))
 }
 
+/**
+ * True only for a composer-sized, usable text-entry surface.
+ *
+ * The pair relation must not treat every text field in a shared form as another
+ * composer, but it must also not miss a real second editor. Hidden, disabled,
+ * readonly, inert and aria-hidden fields are excluded, and a contenteditable
+ * paragraph inside an editing host is not counted on its own.
+ */
+export function discoveryIsActiveComposer(el: Element | null): boolean {
+  if (!el || el.nodeType !== 1) return false
+  if (el === document.body || el === document.documentElement) return false
+  const tag = (el.tagName || '').toLowerCase()
+  if (tag === 'textarea' || tag === 'input') {
+    if (discoveryIsDisabled(el)) return false
+    if ((el as HTMLInputElement | HTMLTextAreaElement).readOnly === true) return false
+  }
+  if (el.getAttribute('aria-hidden') === 'true') return false
+  if (!discoveryIsTextEntryControl(el)) return false
+  if (!discoveryIsVisibleElement(el)) return false
+  if (!discoveryIsEditableHost(el) && tag !== 'textarea' && tag !== 'input') return false
+  return true
+}
+
+/**
+ * Number of usable composers inside `root` other than `owner` and its nested
+ * editing nodes. A shared form or `[class*="composer"]` wrapper with two
+ * independent editors therefore reports one competitor, not zero.
+ */
+export function discoveryCountOtherActiveComposers(
+  root: Element | null,
+  owner: Element | null
+): number {
+  if (!root) return 0
+  const selector = 'textarea, input, [contenteditable="true"]'
+  const seen = new Set<Element>()
+  /** Owner containment through open shadow-root hosts, not just light DOM. */
+  const ownedByComposer = (el: Element): boolean => {
+    if (!owner) return false
+    let node: Node | null = el
+    for (let depth = 0; node && depth < 16; depth += 1) {
+      if (node === owner) return true
+      const rootNode: Node | null =
+        typeof node.getRootNode === 'function' ? node.getRootNode() : null
+      node =
+        rootNode && rootNode.nodeType === 11 && (rootNode as ShadowRoot).host
+          ? (rootNode as ShadowRoot).host
+          : null
+    }
+    return false
+  }
+  let count = 0
+  const consider = (el: Element) => {
+    if (seen.has(el)) return
+    seen.add(el)
+    if (ownedByComposer(el)) return
+    if (discoveryIsActiveComposer(el)) count += 1
+  }
+  const scan = (parent: ParentNode, depth: number) => {
+    try {
+      for (const el of parent.querySelectorAll(selector)) consider(el)
+      if (depth >= 4) return
+      for (const host of parent.querySelectorAll('*')) {
+        const shadow = (host as HTMLElement).shadowRoot
+        if (shadow) scan(shadow, depth + 1)
+      }
+    } catch {
+      // Ignore an invalid/closed root; the light-DOM count still applies.
+    }
+  }
+  scan(root, 0)
+  return count
+}
+
+/**
+ * The shared composer surface of a resolved input and button, or null when the
+ * relation is not provable.
+ *
+ * Membership in one broad container is not evidence by itself: the container
+ * has to hold exactly one active composer (the input being verified). A form
+ * with two editors, a shared footer wrapper, or two separate composer shells
+ * fail closed. Shadow-boundary pairs are not guessed at: `closest`/`contains`
+ * only see their own tree, exactly like the existing verifier.
+ */
+export function discoveryPairComposerScope(
+  composer: Element | null,
+  button: Element | null
+): Element | null {
+  if (!composer || !button || composer === button) return null
+  try {
+    if (composer.contains(button) || button.contains(composer)) return null
+  } catch {
+    return null
+  }
+  let scope: Element | null = null
+  const shell = discoveryFindComposerContainer(composer)
+  if (shell) {
+    try {
+      if (shell.contains(button)) scope = shell
+    } catch {
+      scope = null
+    }
+  }
+  if (!scope) {
+    const common = discoveryCommonAncestor(composer, button)
+    if (!common || common === document.body || common === document.documentElement) return null
+    if (discoveryAncestorDistance(composer, button, common) > 3) return null
+    scope = common
+  }
+  if (!scope || scope === document.body || scope === document.documentElement) return null
+  try {
+    if (!scope.contains(button)) return null
+  } catch {
+    return null
+  }
+  if (discoveryCountOtherActiveComposers(scope, composer) > 0) return null
+  return scope
+}
+
 export function discoveryHasComposerMarker(el: Element | null): boolean {
   if (!el) return false
   try {

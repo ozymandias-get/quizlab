@@ -29,6 +29,7 @@
  */
 import type { AutomationConfig, AutomationElementFingerprint } from '@shared-core/types'
 
+import { buildInjectedComposerPairHelpers } from '../../lib/injectedPickerDom.js'
 import { serializeAutomationConfig } from '../../scripts/config.js'
 import { composerProbeWriteHelpers } from '../lib/composerProbeRuntime.js'
 import { createScriptPreamble } from '../preamble.js'
@@ -78,6 +79,7 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
     .filter((selector) => selector.length > 0)
 
   const writeHelpers = isProbe ? composerProbeWriteHelpers : ''
+  const pairHelpers = isInput ? '' : buildInjectedComposerPairHelpers()
 
   const body = isProbe
     ? `
@@ -345,6 +347,7 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
   return `
     ${createScriptPreamble('validate', serialized, true)}
         try {
+            ${pairHelpers}
             const isElementVisible = (element) => {
                 if (!element || !element.isConnected) return false;
                 try {
@@ -373,6 +376,8 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                     element.hasAttribute('data-cancel-dictation') ||
                     element.hasAttribute('data-submit-dictation'),
                 visible: isElementVisible(element),
+                disabled: element.disabled === true,
+                readOnly: element.readOnly === true,
                 contentEditable: Boolean(
                     element.isContentEditable || element.getAttribute('contenteditable') === 'true'
                 ),
@@ -407,39 +412,17 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
              * the same composer surface. Selector equality is not enough: a
              * preserved default composer and a button discovered in another
              * composer must not be accepted as a pair.
+             *
+             * The shared helper applies the canonical discovery relation rules:
+             * sharing a broad form or composer wrapper is only accepted when it
+             * holds exactly one active editor, so two independent composers in
+             * one container fail closed. Hidden, readonly and disabled fields
+             * are not counted as competing composers, and a nested
+             * contenteditable paragraph inside the editor is not either.
              */
             const pairWithComposerCheck = (composer, button) => {
-                if (!composer || !button) return false;
                 try {
-                    if (composer === button) return true;
-                    const shell = composer.closest(
-                        '[data-composer-body], [data-composer-layout], [data-composer-input], [data-composer-footer], form, [role="form"], [data-testid*="composer" i], [class*="composer" i]'
-                    );
-                    if (shell && shell.contains(button)) return true;
-                    const composerAncestors = new Set();
-                    let node = composer;
-                    for (let depth = 0; node && depth < 8; depth++) {
-                        composerAncestors.add(node);
-                        node = node.parentElement;
-                    }
-                    let common = button;
-                    let buttonDepth = 0;
-                    while (common && !composerAncestors.has(common) && buttonDepth < 8) {
-                        common = common.parentElement;
-                        buttonDepth += 1;
-                    }
-                    if (!common || common === document.body || common === document.documentElement) return false;
-                    let composerDepth = 0;
-                    node = composer;
-                    while (node && node !== common && composerDepth < 8) {
-                        node = node.parentElement;
-                        composerDepth += 1;
-                    }
-                    if (composerDepth > 3 || buttonDepth > 3) return false;
-                    // A shared container with several editable composers is not a
-                    // single composer surface.
-                    const inputs = common.querySelectorAll('textarea, input, [contenteditable="true"]');
-                    return inputs.length <= 1;
+                    return Boolean(discoveryPairComposerScope(composer, button));
                 } catch (_) {
                     return false;
                 }

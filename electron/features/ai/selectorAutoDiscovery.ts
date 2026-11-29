@@ -8,8 +8,9 @@
  *   1. a working stored pair always wins — discovery never overwrites it;
  *   2. only a *missing* locator is a discovery target, so a broken config is
  *      preserved and reported instead of being replaced by a guess;
- *   3. the semantic + pair pass runs first, the bounded differential probe only
- *      when the input is strong and the button is absent;
+ *   3. discovery is read-only: the semantic + pair pass never writes a probe
+ *      character into a third-party composer. A button that only appears while
+ *      the composer has text therefore falls back to the manual Magic Selector;
  *   4. every discovered bundle is re-verified through the existing
  *      `generateVerifyLocatorScript` + `verifyPick` contract in the same
  *      document before anything is written;
@@ -37,7 +38,6 @@ import {
   discoveryRepairConfidence,
   type DiscoveryVerdict,
   evaluateDiscoveryResult,
-  isDifferentialEvidenceUsable,
   type SelectorDiscoveryResult
 } from '../../../shared/selectorDiscovery/index.js'
 import { isPersistableSelector } from '../../../shared/selectorRepair/selectorValidation.js'
@@ -47,7 +47,11 @@ import { Logger } from '../../core/logger.js'
 import { locatorSnapshotSignature, resolveConfigForHostname } from '../ai/aiConfigDomain.js'
 import { sanitizeFingerprint } from '../ai/aiConfigFingerprint.js'
 import { readAiConfigMap, saveAiConfigPatch } from '../ai/aiConfigHandlers.js'
-import { readProbeCleanup, readProbeState, verifyPick } from '../ai/selectorPickEvidence.js'
+import {
+  fingerprintFromVerification,
+  matchedPairWithComposer,
+  verifyPick
+} from '../ai/selectorPickEvidence.js'
 import { listManagedAiViewIds } from '../ai-view/aiViewState.js'
 import {
   executeAiViewScript,
@@ -71,7 +75,7 @@ const lastAttemptAt = new Map<string, number>()
 
 /**
  * One discovery per view at a time. A cooldown alone is not in-flight
- * management: a second send could start a parallel probe before the first one
+ * management: a second send could start a parallel discovery before the first one
  * finishes. Concurrent callers share the running promise instead.
  */
 const inFlightByView = new Map<string, Promise<AutoDiscoveryOutcome>>()
@@ -108,6 +112,16 @@ interface AutoDiscoveryOptions {
    * missing. Bounded identity only; validated in the managed view.
    */
   preservedInput?: {
+    selector: string
+    candidates?: string[]
+    fingerprint?: AutomationElementFingerprint | null
+  } | null
+  /**
+   * The effective send button the send will keep when only the input is
+   * missing. Verified in the managed view and paired with the discovered
+   * composer before the input is stored.
+   */
+  preservedButton?: {
     selector: string
     candidates?: string[]
     fingerprint?: AutomationElementFingerprint | null
@@ -153,14 +167,6 @@ function asDiscoveryResult(raw: unknown): SelectorDiscoveryResult | null {
     cancelled: value.cancelled === true,
     href: value.href
   }
-}
-
-export function isAutoDiscoveryHostAllowed(hostname: string): boolean {
-  // The differential probe only ever writes a single dot and removes it again.
-  // Hosts where a composer is also a search/command surface (and a keystroke can
-  // trigger navigation) are excluded from the write, not from static detection.
-  const excluded = ['mail.google.com', 'outlook.live.com', 'outlook.office.com']
-  return !excluded.includes(hostname.toLowerCase())
 }
 
 function findViewForHost(hostname: string): string | null {
@@ -216,21 +222,19 @@ function locatorKnownSelector(
   return locatorSelectors(config, field)[0] ?? null
 }
 
-/** True when a discovered selector resolves to the field already stored. */
-function preservedMatchesDiscovery(
-  config: AiSelectorConfig | null | undefined,
-  field: 'input' | 'button',
-  discoveredSelector: string
-): boolean {
-  const primary = locatorPrimary(config, field)
-  if (primary && primary === discoveredSelector) return true
-  const staged = config?.repair?.[field]
-  if (staged && staged.selector === discoveredSelector) return true
-  return locatorSelectors(config, field).includes(discoveredSelector)
-}
-
 function effectiveSubmitMode(config: AiSelectorConfig | null | undefined): SubmitMode {
   return normalizeSubmitMode(config?.submitMode) ?? 'mixed'
+}
+
+/**
+ * A locator bundle before verification. `fingerprint` may legitimately be
+ * absent for an inherited platform default; that is resolved by deriving an
+ * identity from the unique live element, never by casting null.
+ */
+interface FieldBundle {
+  selector: string
+  candidates: string[]
+  fingerprint: AutomationElementFingerprint | null
 }
 
 /** The verifier needs the exact bundle shape `verifyPick` already consumes. */
@@ -240,13 +244,7 @@ interface VerifiedField {
   fingerprint: AutomationElementFingerprint
 }
 
-function bundleOf(
-  value: {
-    selector: string
-    candidates: string[]
-    fingerprint: AutomationElementFingerprint
-  } | null
-): VerifiedField | null {
+function bundleOf(value: FieldBundle | null): VerifiedField | null {
   if (!value) return null
   if (!value.selector || !Array.isArray(value.candidates) || !value.fingerprint) return null
   const candidates = value.candidates.filter(
@@ -256,8 +254,17 @@ function bundleOf(
   return { selector: value.selector, candidates, fingerprint: value.fingerprint }
 }
 
-/** Validates the bounded composer identity the renderer sent for pairing. */
-function preservedInputOf(raw: AutoDiscoveryOptions['preservedInput']): VerifiedField | null {
+/** Validates one bounded locator the renderer sent for the pair check. */
+function preservedLocatorOf(
+  raw:
+    | {
+        selector: string
+        candidates?: string[]
+        fingerprint?: AutomationElementFingerprint | null
+      }
+    | null
+    | undefined
+): FieldBundle | null {
   if (!raw || typeof raw !== 'object') return null
   const selector = typeof raw.selector === 'string' ? raw.selector.trim() : ''
   if (!selector || selector.length > 2000 || !isPersistableSelector(selector)) return null
@@ -272,25 +279,82 @@ function preservedInputOf(raw: AutoDiscoveryOptions['preservedInput']): Verified
       if (!candidates.includes(trimmed)) candidates.push(trimmed)
     }
   }
-  return { selector, candidates, fingerprint: fingerprint as AutomationElementFingerprint }
+  return { selector, candidates, fingerprint }
+}
+
+/** The selector/candidates/fingerprint the stored config would use for a field. */
+function storedLocatorOf(
+  config: AiSelectorConfig | null | undefined,
+  field: 'input' | 'button'
+): FieldBundle | null {
+  const selector = locatorKnownSelector(config, field)
+  if (!selector) return null
+  const candidates = [selector]
+  for (const candidate of locatorSelectors(config, field)) {
+    const trimmed = typeof candidate === 'string' ? candidate.trim() : ''
+    if (!trimmed || candidates.includes(trimmed)) continue
+    candidates.push(trimmed)
+  }
+  const primary = locatorPrimary(config, field)
+  const storedFingerprint =
+    (field === 'input' ? config?.inputFingerprint : config?.buttonFingerprint) ?? null
+  const staged = config?.repair?.[field]
+  const fingerprint =
+    primary || !staged || staged.selector !== selector
+      ? storedFingerprint
+      : (staged.sourceFingerprint ?? storedFingerprint)
+  return { selector, candidates, fingerprint }
 }
 
 async function verifyInView(
   viewId: string,
   field: 'input' | 'button',
-  bundle: VerifiedField,
-  composerInput: VerifiedField | null,
-  options: { probe?: boolean } = {}
-): Promise<{ ok: true; selector: string; candidates: string[] } | { ok: false; reason: string }> {
-  const useProbe = field === 'button' && options.probe === true
+  bundle: FieldBundle,
+  composerInput: VerifiedField | null
+): Promise<
+  | { ok: true; selector: string; candidates: string[]; fingerprint: AutomationElementFingerprint }
+  | { ok: false; reason: string }
+> {
+  let effectiveBundle = bundle
   let raw: unknown
+  if (!bundle.fingerprint) {
+    // An inherited platform default can arrive without a fingerprint. Its
+    // selector is still usable, but the identity has to come from the unique
+    // live element; a missing fingerprint is never cast into one. The first
+    // read establishes the identity, the second run proves the same selector
+    // still resolves to that identity before it is used for pairing.
+    let derivedRaw: unknown
+    try {
+      derivedRaw = await executeAiViewScript(
+        viewId,
+        generateVerifyLocatorScript({
+          field,
+          selectors: bundle.candidates,
+          fingerprint: null,
+          ...(field === 'button' && composerInput
+            ? {
+                composerInput: {
+                  selectors: composerInput.candidates,
+                  fingerprint: composerInput.fingerprint
+                }
+              }
+            : {})
+        })
+      )
+    } catch {
+      return { ok: false, reason: 'verification_threw' }
+    }
+    const derived = fingerprintFromVerification(derivedRaw, field, bundle.candidates)
+    if (!derived) return { ok: false, reason: 'identity_insufficient' }
+    effectiveBundle = { ...bundle, fingerprint: derived }
+  }
   try {
     raw = await executeAiViewScript(
       viewId,
       generateVerifyLocatorScript({
         field,
-        selectors: bundle.candidates,
-        fingerprint: bundle.fingerprint,
+        selectors: effectiveBundle.candidates,
+        fingerprint: effectiveBundle.fingerprint,
         ...(field === 'button' && composerInput
           ? {
               composerInput: {
@@ -298,44 +362,31 @@ async function verifyInView(
                 fingerprint: composerInput.fingerprint
               }
             }
-          : {}),
-        ...(useProbe ? { probe: true } : {})
+          : {})
       })
     )
   } catch {
     return { ok: false, reason: 'verification_threw' }
   }
-  if (useProbe) {
-    // The probe writes into the user's composer, so its cleanup is part of the
-    // verification contract: evidence from a run that could not prove it left
-    // the composer as it found it must never be stored.
-    if (readProbeState(raw) !== 'ran') return { ok: false, reason: 'probe_not_run' }
-    if (readProbeCleanup(raw) !== 'cleared') {
-      return { ok: false, reason: 'probe_cleanup_failed' }
-    }
+  const verified = verifyPick(raw, field, effectiveBundle)
+  if (!verified.ok) return verified
+  if (!effectiveBundle.fingerprint) return { ok: false, reason: 'identity_insufficient' }
+  if (field === 'button' && composerInput && !matchedPairWithComposer(raw, verified.selector)) {
+    // The button resolved, but not against the composer that will actually be
+    // used. A different composer's button is never a valid pair.
+    return { ok: false, reason: 'pair_mismatch' }
   }
-  const verified = verifyPick(raw, field, bundle)
-  if (verified.ok && field === 'button' && composerInput) {
-    const attempts = (raw as { attempts?: unknown }).attempts
-    const matchedPair = Array.isArray(attempts)
-      ? attempts.some((attempt) => {
-          if (!attempt || typeof attempt !== 'object') return false
-          const entry = attempt as { matchedSelector?: unknown; pairWithComposer?: unknown }
-          return entry.matchedSelector === verified.selector && entry.pairWithComposer === true
-        })
-      : false
-    if (!matchedPair) {
-      // The button resolved, but not against the composer that will actually be
-      // used. A different composer's button is never a valid pair.
-      return { ok: false, reason: 'pair_mismatch' }
-    }
+  return {
+    ok: true,
+    selector: verified.selector,
+    candidates: verified.candidates,
+    fingerprint: effectiveBundle.fingerprint
   }
-  return verified
 }
 
 /**
- * A first-discovery candidate starts with zero real successes: the probe and the
- * verifier proved the element exists, not that a send used it. `strategy`
+ * A first-discovery candidate starts with zero real successes: discovery and
+ * the verifier proved the element exists, not that a send used it. `strategy`
  * matches what the runtime reports for a staged selector, so the first real use
  * advances the same identity instead of restarting it.
  */
@@ -489,42 +540,15 @@ async function runDiscovery(
     return { status: 'cancelled', hostname, reason: 'view_navigated' }
   }
 
-  let verdict = evaluateDiscoveryResult({ result, hasWorkingConfig: false })
+  const verdict = evaluateDiscoveryResult({ result, hasWorkingConfig: false })
   const inputOnlySufficient = submitMode === 'enter_key' && verdict === 'input_only'
 
-  if (
-    verdict === 'input_only' &&
-    !inputOnlySufficient &&
-    result.input &&
-    isAutoDiscoveryHostAllowed(hostname) &&
-    result.input.candidates.length > 0
-  ) {
-    // The static pass and the probe are two documents if the view navigated in
-    // between. Never write into a document discovery did not inspect.
-    if (getAiViewDocumentToken(viewId) !== documentToken) {
-      return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
-    }
-    try {
-      const probed = asDiscoveryResult(
-        await executeAiViewScript(
-          viewId,
-          generateDiscoverComposerScript({
-            mode: 'differential',
-            composerSelectors: result.input.candidates,
-            composerFingerprint: result.input.fingerprint
-          })
-        )
-      )
-      if (probed && !probed.cancelled && isDifferentialEvidenceUsable(probed.differential)) {
-        result = probed
-        verdict = evaluateDiscoveryResult({ result, hasWorkingConfig: false })
-      }
-    } catch (error) {
-      Logger.warn('[SelectorDiscovery] differential probe failed', error)
-    }
-  }
-
-  if (verdict !== 'detected' && !(submitMode === 'enter_key' && verdict === 'input_only')) {
+  // No automatic active probe. A button that only exists while the composer
+  // holds text cannot be discovered safely on a third-party page: a pre-existing
+  // page observer can read or act on the temporary character. Static discovery
+  // and the user's real draft remain the only automatic inputs; otherwise the
+  // existing manual Magic Selector is the fallback.
+  if (verdict !== 'detected' && !inputOnlySufficient) {
     return { status: verdict, hostname, verdict }
   }
 
@@ -544,14 +568,15 @@ async function runDiscovery(
   if (!missingInput && !missingButton) return { status: 'existing_ok', hostname }
 
   let stagedInput: {
-    verified: { selector: string; candidates: string[] }
+    verified: VerifiedField
     bundle: VerifiedField
   } | null = null
   let stagedButton: {
-    verified: { selector: string; candidates: string[] }
+    verified: VerifiedField
     bundle: VerifiedField
   } | null = null
   let preservedInput: VerifiedField | null = null
+  let preservedButton: VerifiedField | null = null
 
   if (missingInput) {
     const verified = await verifyInView(viewId, 'input', inputBundle, null)
@@ -559,21 +584,80 @@ async function runDiscovery(
       return { status: 'verification_failed', hostname, reason: verified.reason, verdict }
     }
     stagedInput = { verified, bundle: inputBundle }
+
+    // The button side is already covered, so it will not be written. The new
+    // composer is still only valid when the button that will actually be used
+    // belongs to it. The stored primary/staged button is what the runtime uses;
+    // an inherited default is only the fallback when nothing is stored.
+    if (submitMode !== 'enter_key' && !missingButton) {
+      let requested = storedLocatorOf(existing, 'button')
+      if (options.preservedButton) {
+        const parsed = preservedLocatorOf(options.preservedButton)
+        if (!parsed) {
+          return {
+            status: 'verification_failed',
+            hostname,
+            reason: 'preserved_button_invalid',
+            verdict
+          }
+        }
+        requested = requested ?? parsed
+      }
+      if (!requested) {
+        return {
+          status: 'verification_failed',
+          hostname,
+          reason: 'preserved_button_missing',
+          verdict
+        }
+      }
+      const verifiedButton = await verifyInView(viewId, 'button', requested, {
+        selector: verified.selector,
+        candidates: verified.candidates,
+        fingerprint: verified.fingerprint
+      })
+      if (!verifiedButton.ok) {
+        return {
+          status: 'verification_failed',
+          hostname,
+          reason: verifiedButton.reason,
+          verdict
+        }
+      }
+      preservedButton = verifiedButton
+    }
   }
   if (missingButton && buttonBundle) {
     if (getAiViewDocumentToken(viewId) !== documentToken) {
       return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
     }
-    // The renderer's effective composer is the element the send will actually
-    // use when no input is being discovered. Verify it in this same document
-    // before pairing the new button against it.
-    if (options.preservedInput) {
-      const requested = preservedInputOf(options.preservedInput)
+    if (stagedInput) {
+      preservedInput = {
+        selector: stagedInput.verified.selector,
+        candidates: stagedInput.verified.candidates,
+        fingerprint: stagedInput.verified.fingerprint
+      }
+    } else {
+      // The runtime uses a stored primary or staged composer over an inherited
+      // platform default. Verify that exact locator, not a different one.
+      let requested = storedLocatorOf(existing, 'input')
+      if (options.preservedInput) {
+        const parsed = preservedLocatorOf(options.preservedInput)
+        if (!parsed) {
+          return {
+            status: 'verification_failed',
+            hostname,
+            reason: 'preserved_input_invalid',
+            verdict
+          }
+        }
+        requested = requested ?? parsed
+      }
       if (!requested) {
         return {
           status: 'verification_failed',
           hostname,
-          reason: 'preserved_input_invalid',
+          reason: 'preserved_input_missing',
           verdict
         }
       }
@@ -582,52 +666,14 @@ async function runDiscovery(
         return {
           status: 'verification_failed',
           hostname,
-          reason: 'preserved_input_unverified',
+          reason: verified.reason,
           verdict
         }
       }
-      preservedInput = {
-        selector: verified.selector,
-        candidates: verified.candidates,
-        fingerprint: requested.fingerprint
-      }
+      preservedInput = verified
     }
-    // Verify the button against the composer that will be stored: the
-    // discovered one when this run stages it, the renderer's preserved default,
-    // the existing/staged one, or finally the discovered bundle.
-    const knownComposer = locatorKnownSelector(existing, 'input')
-    const composerInput = stagedInput
-      ? {
-          selector: stagedInput.verified.selector,
-          candidates: stagedInput.verified.candidates,
-          fingerprint: stagedInput.bundle.fingerprint
-        }
-      : preservedInput
-        ? {
-            selector: preservedInput.selector,
-            candidates: preservedInput.candidates,
-            fingerprint: preservedInput.fingerprint
-          }
-        : knownComposer
-          ? {
-              selector: knownComposer,
-              candidates: [
-                knownComposer,
-                ...(Array.isArray(existing?.inputCandidates) ? existing.inputCandidates : [])
-              ],
-              fingerprint:
-                existing?.inputFingerprint ??
-                existing?.repair?.input?.sourceFingerprint ??
-                inputBundle.fingerprint
-            }
-          : inputBundle
-    const verified = await verifyInView(viewId, 'button', buttonBundle, composerInput, {
-      // A button that only exists while the composer has text was discovered by
-      // the differential probe; after cleanup it is gone again. Verify it through
-      // the same bounded probe contract the manual pick path already uses instead
-      // of a read-only lookup that would always miss it.
-      probe: result.stage === 'differential'
-    })
+
+    const verified = await verifyInView(viewId, 'button', buttonBundle, preservedInput)
     if (!verified.ok) {
       return { status: 'verification_failed', hostname, reason: verified.reason, verdict }
     }
@@ -695,29 +741,20 @@ async function runDiscovery(
   }
 
   // The two locators must still form the same composer pair. When one side was
-  // preserved or picked concurrently, the new side has to be the discovered
-  // counterpart of it; otherwise nothing is written.
+  // preserved or picked concurrently, the stored side has to be the exact
+  // locator the verifier paired with, not merely any discovered counterpart.
   if (stagedInput && submitMode !== 'enter_key') {
-    const preservedButton = locatorKnownSelector(latest, 'button')
-    if (
-      preservedButton &&
-      buttonBundle &&
-      !preservedMatchesDiscovery(latest, 'button', buttonBundle.selector)
-    ) {
+    const pairedButton = preservedButton?.selector ?? buttonBundle?.selector ?? null
+    const latestButton = locatorKnownSelector(latest, 'button')
+    if (pairedButton && latestButton && latestButton !== pairedButton) {
       return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
     }
   }
   if (stagedButton) {
     const composerUsed =
-      stagedInput?.verified.selector ??
-      preservedInput?.selector ??
-      locatorKnownSelector(existing, 'input') ??
-      inputBundle.selector
+      stagedInput?.verified.selector ?? preservedInput?.selector ?? inputBundle.selector
     const latestInput = locatorKnownSelector(latest, 'input')
     if (latestInput && latestInput !== composerUsed) {
-      return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
-    }
-    if (latestInput && !preservedMatchesDiscovery(latest, 'input', inputBundle.selector)) {
       return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
     }
   }

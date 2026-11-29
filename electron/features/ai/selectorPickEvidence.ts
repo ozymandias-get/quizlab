@@ -10,10 +10,8 @@
  */
 import type { AutomationElementFingerprint } from '@shared-core/types'
 
-import {
-  type SelectorField,
-  type SelectorLocatorBundle
-} from '../../../shared/constants/selectorTransfer.js'
+import { type SelectorField } from '../../../shared/constants/selectorTransfer.js'
+import { sanitizeFingerprint } from './aiConfigFingerprint.js'
 import { isRecord } from './selectorIngestTransfer.js'
 
 const SEND_LIKE_PATTERN =
@@ -34,6 +32,9 @@ interface VerificationDescriptor {
   dataComposerSubmit?: unknown
   hasDictationAttr?: unknown
   contentEditable?: unknown
+  visible?: unknown
+  disabled?: unknown
+  readOnly?: unknown
   classTokens?: unknown
   text?: unknown
 }
@@ -59,6 +60,8 @@ export interface VerificationAttempt {
   strategy?: unknown
   elementKey?: unknown
   descriptor?: VerificationDescriptor | null
+  /** Composer-pair evidence reported by the verifier, when one was supplied. */
+  pairWithComposer?: unknown
 }
 
 function normalizeComparisonText(value: unknown): string {
@@ -137,11 +140,11 @@ function countSharedClassTokens(actual: unknown, expected: string[] | null | und
  */
 function compareDescriptorToFingerprint(
   descriptor: VerificationDescriptor | null | undefined,
-  fingerprint: AutomationElementFingerprint,
+  fingerprint: AutomationElementFingerprint | null | undefined,
   field: SelectorField,
   matchedSelector?: string
 ): IdentityVerdict {
-  if (!isRecord(descriptor)) return 'insufficient'
+  if (!isRecord(descriptor) || !isRecord(fingerprint)) return 'insufficient'
   const actualTag = presentString(descriptor.tag)
   const expectedTag = presentString(fingerprint.tag)
   if (!actualTag || !expectedTag) return 'insufficient'
@@ -289,6 +292,162 @@ function compareDescriptorToFingerprint(
   return strongMatches > 0 || distinctiveSemanticMatches > 0 ? 'match' : 'insufficient'
 }
 
+function sameDescriptorIdentity(
+  left: VerificationDescriptor,
+  right: VerificationDescriptor
+): boolean {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
+/**
+ * Builds a fingerprint from the descriptor the verifier actually resolved.
+ *
+ * This is only used for a preserved locator that arrived without one. The
+ * element must still be a real text entry (input) or an explicit send-like
+ * button, and the caller only derives after proving the selector resolved one
+ * element. A bare tag is never enough: at least one identity or structural
+ * trait has to be present, so an invented/blank fingerprint cannot pass the
+ * normal comparison later.
+ */
+function buildFingerprintFromDescriptor(
+  descriptor: VerificationDescriptor,
+  field: SelectorField
+): AutomationElementFingerprint | null {
+  const tag = presentString(descriptor.tag)?.toLowerCase()
+  if (!tag) return null
+  if (
+    descriptor.visible === false ||
+    descriptor.disabled === true ||
+    descriptor.readOnly === true
+  ) {
+    return null
+  }
+  if (field === 'input' && !isRealTextEntryDescriptor(descriptor, tag)) return null
+  if (field === 'input' && tag === 'input') {
+    const inputType = (presentString(descriptor.type) || 'text').toLowerCase()
+    // A password field is editable but never an AI composer.
+    if (inputType === 'password') return null
+  }
+
+  const role = presentString(descriptor.role)?.toLowerCase() || undefined
+  const type = presentString(descriptor.type)?.toLowerCase() || undefined
+  const dataTestId = presentString(descriptor.dataTestId) || undefined
+  const safeId = presentString(descriptor.id) || undefined
+  const name = presentString(descriptor.name) || undefined
+  const placeholder = presentString(descriptor.placeholder) || undefined
+  const ariaLabel = presentString(descriptor.ariaLabel) || undefined
+  const title = presentString(descriptor.title) || undefined
+  const classTokens = stringListOf(descriptor.classTokens).slice(0, 12)
+  const contentEditable = descriptor.contentEditable === true ? true : undefined
+
+  if (field === 'button') {
+    const buttonLike =
+      tag === 'button' ||
+      role === 'button' ||
+      (tag === 'input' && (type === 'submit' || type === 'button'))
+    if (!buttonLike) return null
+    const signals = [ariaLabel, title, dataTestId, name, ...classTokens]
+    const isNonSend = descriptor.hasDictationAttr === true || hasNonSendControlSignal(signals)
+    const isSend =
+      descriptor.dataComposerSubmit === true || hasSendLikeSignal(signals) || type === 'submit'
+    if (isNonSend && !isSend) return null
+  }
+
+  if (
+    !dataTestId &&
+    !safeId &&
+    !name &&
+    !placeholder &&
+    !ariaLabel &&
+    !title &&
+    !contentEditable &&
+    !role &&
+    !type &&
+    classTokens.length === 0
+  ) {
+    return null
+  }
+
+  const sanitized = sanitizeFingerprint({
+    tag,
+    ...(role ? { role } : {}),
+    ...(type ? { type } : {}),
+    ...(contentEditable ? { contentEditable } : {}),
+    ...(field === 'button' && presentString(descriptor.text)
+      ? { text: presentString(descriptor.text) }
+      : {}),
+    ...(name ? { name } : {}),
+    ...(placeholder ? { placeholder } : {}),
+    ...(ariaLabel ? { ariaLabel } : {}),
+    ...(dataTestId ? { dataTestId } : {}),
+    ...(safeId ? { safeId } : {}),
+    ...(classTokens.length > 0 ? { classTokens } : {})
+  })
+  return sanitized ?? null
+}
+
+/**
+ * Derives a verifiable identity for a locator that carried no fingerprint.
+ *
+ * The verifier answer is accepted only when every attempt resolved to the same
+ * single live element through one of the submitted candidates and a trusted
+ * strategy. Two distinct elements, an unknown fallback match, a missing
+ * descriptor or an invalid field all yield null so the caller fails closed
+ * instead of inventing an identity.
+ */
+export function fingerprintFromVerification(
+  raw: unknown,
+  field: SelectorField,
+  candidates: string[]
+): AutomationElementFingerprint | null {
+  if (!isRecord(raw)) return null
+  const result = raw as VerificationResult
+  if (result.field !== field) return null
+  if (typeof result.error === 'string' && result.error) return null
+  if (result.diagnostics?.[field]?.ambiguous === true) return null
+  const attempts = verificationAttempts(result)
+  if (attempts.length === 0) return null
+
+  const submitted = new Set(
+    candidates
+      .filter((candidate) => typeof candidate === 'string')
+      .map((candidate) => candidate.trim())
+  )
+  const descriptors = new Map<string, VerificationDescriptor>()
+  for (const attempt of attempts) {
+    if (typeof attempt.matchedSelector !== 'string') return null
+    const matched = attempt.matchedSelector.trim()
+    if (!submitted.has(matched)) return null
+    if (
+      attempt.strategy !== 'direct' &&
+      attempt.strategy !== 'candidate' &&
+      attempt.strategy !== 'recursive'
+    ) {
+      return null
+    }
+    if (!isRecord(attempt.descriptor)) return null
+    const key =
+      typeof attempt.elementKey === 'number'
+        ? `element:${attempt.elementKey}`
+        : `selector:${matched}`
+    const previous = descriptors.get(key)
+    if (previous && !sameDescriptorIdentity(previous, attempt.descriptor)) return null
+    if (!previous) descriptors.set(key, attempt.descriptor)
+  }
+  if (descriptors.size !== 1) return null
+  const descriptor = descriptors.values().next().value
+  if (!descriptor) return null
+  return buildFingerprintFromDescriptor(descriptor, field)
+}
+
+/** True when the verifier reported the matched attempt as a composer pair. */
+export function matchedPairWithComposer(raw: unknown, matchedSelector: string): boolean {
+  if (!isRecord(raw)) return false
+  return verificationAttempts(raw as VerificationResult).some(
+    (attempt) => attempt.matchedSelector === matchedSelector && attempt.pairWithComposer === true
+  )
+}
+
 /**
  * The address a verifier reports it ran on.
  *
@@ -401,7 +560,11 @@ export function readProbeCleanup(raw: unknown): string | null {
 export function verifyPick(
   raw: unknown,
   field: SelectorField,
-  bundle: SelectorLocatorBundle
+  bundle: {
+    selector?: string
+    candidates: string[]
+    fingerprint?: AutomationElementFingerprint | null
+  }
 ): { ok: true; selector: string; candidates: string[] } | { ok: false; reason: string } {
   if (!isRecord(raw)) return { ok: false, reason: 'no_result' }
   const result = raw as VerificationResult
@@ -426,6 +589,12 @@ export function verifyPick(
         ? 'button_not_rendered_empty_composer'
         : 'not_found'
     }
+  }
+  // A resolved element without a fingerprint carries no identity evidence. It
+  // is a controlled refusal, not a property access on null; the discovery
+  // caller may try to derive a real identity from this same answer first.
+  if (!isRecord(bundle.fingerprint) || !presentString(bundle.fingerprint.tag)) {
+    return { ok: false, reason: 'identity_insufficient' }
   }
 
   const candidates = bundle.candidates.map((candidate) => candidate.trim())

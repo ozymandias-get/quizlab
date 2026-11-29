@@ -61,6 +61,25 @@ function verified(overrides: Record<string, unknown> = {}) {
   }
 }
 
+function verifiedButtonWithPair() {
+  return verified({
+    field: 'button',
+    action: 'verify_locator',
+    matchedSelector: '#send',
+    descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' },
+    attempts: [
+      {
+        selector: '#send',
+        matchedSelector: '#send',
+        strategy: 'direct',
+        elementKey: 2,
+        pairWithComposer: true,
+        descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
+      }
+    ]
+  })
+}
+
 function createIngest(
   options: {
     result?: unknown
@@ -154,7 +173,10 @@ function autoPair(
  * already has both locators is never overwritten by discovery.
  */
 describe('automatic discovery pair ingest', () => {
-  function createAutoIngest(configs: Record<string, Record<string, unknown>> = {}) {
+  function createAutoIngest(
+    configs: Record<string, Record<string, unknown>> = {},
+    pairWithComposer = true
+  ) {
     return createIngest({
       view: OPEN_VIEW,
       configs,
@@ -164,12 +186,31 @@ describe('automatic discovery pair ingest', () => {
               field: 'button',
               action: 'verify_locator',
               matchedSelector: '#send',
-              descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
+              descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' },
+              attempts: [
+                {
+                  selector: '#send',
+                  matchedSelector: '#send',
+                  strategy: 'direct',
+                  elementKey: 2,
+                  pairWithComposer,
+                  descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
+                }
+              ]
             })
           : verified({
               field: 'input',
               matchedSelector: '#composer',
-              descriptor: { tag: 'textarea', dataTestId: 'prompt' }
+              descriptor: { tag: 'textarea', dataTestId: 'prompt' },
+              attempts: [
+                {
+                  selector: '#composer',
+                  matchedSelector: '#composer',
+                  strategy: 'direct',
+                  elementKey: 1,
+                  descriptor: { tag: 'textarea', dataTestId: 'prompt' }
+                }
+              ]
             })
     })
   }
@@ -187,6 +228,13 @@ describe('automatic discovery pair ingest', () => {
       input: { selector: '#composer', strategy: 'candidate', consecutiveSuccessCount: 0 },
       button: { selector: '#send', strategy: 'candidate', consecutiveSuccessCount: 0 }
     })
+  })
+
+  it('refuses an automatic Chrome pair whose button belongs to another composer', async () => {
+    const deps = createAutoIngest({}, false)
+    const result = await deps.ingest(autoPair())
+    expect(result).toMatchObject({ status: 'verification_failed', reason: 'pair_mismatch' })
+    expect(deps.savePatch).not.toHaveBeenCalled()
   })
 
   it('refuses low-confidence automatic evidence before writing anything', async () => {
@@ -484,12 +532,7 @@ describe('automatic discovery pair ingest', () => {
       })
     const executeScript = vi.fn(async (_viewId: string, script: string) =>
       script.includes("field: 'button'")
-        ? verified({
-            field: 'button',
-            action: 'verify_locator',
-            matchedSelector: '#send',
-            descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
-          })
+        ? verifiedButtonWithPair()
         : verified({
             field: 'input',
             matchedSelector: '#composer',
@@ -536,12 +579,7 @@ describe('automatic discovery pair ingest', () => {
       })
     const executeScript = vi.fn(async (_viewId: string, script: string) =>
       script.includes("field: 'button'")
-        ? verified({
-            field: 'button',
-            action: 'verify_locator',
-            matchedSelector: '#send',
-            descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
-          })
+        ? verifiedButtonWithPair()
         : verified({
             field: 'input',
             matchedSelector: '#composer',

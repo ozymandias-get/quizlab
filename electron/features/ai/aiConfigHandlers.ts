@@ -217,6 +217,18 @@ function filterStaleRepairPatch(
   return cleaned
 }
 
+function hasLocatorGroup(
+  config: AiSelectorConfig | Record<string, unknown> | undefined,
+  field: 'input' | 'button'
+): boolean {
+  if (!config) return false
+  const keys =
+    field === 'input'
+      ? ['input', 'inputCandidates', 'inputFingerprint']
+      : ['button', 'buttonCandidates', 'buttonFingerprint']
+  return keys.some((key) => Object.prototype.hasOwnProperty.call(config, key))
+}
+
 /**
  * Merges one patch into the stored config of a hostname.
  *
@@ -313,16 +325,31 @@ export async function saveAiConfigPatch(
     }
 
     const merged = mergeConfig(existing, effectivePatch)
+    // A current-version config may intentionally omit a locator group to
+    // inherit the platform default. A later settings save or a one-field manual
+    // pick must not materialize that group as null just because its patch does
+    // not mention it. An explicit null in the patch still clears the group.
+    const inheritedAbsentInput =
+      existing?.version === CONFIG_VERSION &&
+      !hasLocatorGroup(existing, 'input') &&
+      !hasLocatorGroup(sanitizedConfig, 'input')
+    const inheritedAbsentButton =
+      existing?.version === CONFIG_VERSION &&
+      !hasLocatorGroup(existing, 'button') &&
+      !hasLocatorGroup(sanitizedConfig, 'button')
     const nextConfig = finalizeStoredConfig(normalizedHostname, merged, {
       defaultHealth: existing?.version === CONFIG_VERSION ? existing?.health || 'ready' : 'ready',
       timestamp: Date.now(),
       // Automatic discovery passes this explicitly. Repair/self-healing patches
       // also must not materialize an inherited field as null; a manual pick or a
-      // settings save keeps the historical explicit-null behavior.
+      // settings save keeps the historical explicit-null behavior only for a
+      // field the user actually cleared.
       preserveAbsentLocators:
         options?.preserveAbsentLocators === true ||
         (options?.pickedField === undefined &&
-          (sanitizedConfig.repair !== undefined || sanitizedConfig.lastRepair !== undefined))
+          (sanitizedConfig.repair !== undefined || sanitizedConfig.lastRepair !== undefined)) ||
+        inheritedAbsentInput ||
+        inheritedAbsentButton
     })
 
     if (options?.preserveAbsentLocators) {
@@ -338,7 +365,11 @@ export async function saveAiConfigPatch(
         delete writable.input
         delete writable.inputCandidates
         delete writable.inputFingerprint
-        delete writable.waitFor
+        // `waitFor` can be an independent, explicitly saved readiness marker.
+        // Only remove it when the merged config never carried one.
+        if (!Object.prototype.hasOwnProperty.call(merged, 'waitFor')) {
+          delete writable.waitFor
+        }
       }
       const buttonAbsent =
         !Object.prototype.hasOwnProperty.call(merged, 'button') &&

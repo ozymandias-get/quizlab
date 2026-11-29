@@ -15,6 +15,7 @@ import {
   discoveryCommonAncestor,
   discoveryComposerIsEmpty,
   discoveryComposerIsProbeable,
+  discoveryCountOtherActiveComposers,
   discoveryDeepActiveElement,
   discoveryDiffRegion,
   discoveryDiscoverComposerPair,
@@ -23,6 +24,7 @@ import {
   discoveryHasSendSignal,
   discoveryHostChain,
   discoveryInPageChrome,
+  discoveryIsActiveComposer,
   discoveryIsBlockedControl,
   discoveryIsDisabled,
   discoveryIsEditableHost,
@@ -32,6 +34,7 @@ import {
   discoveryLocalPath,
   discoveryLooksLikeSearchField,
   discoveryNormalizeText,
+  discoveryPairComposerScope,
   discoveryPairEvidenceFor,
   discoveryReadSignals,
   discoveryResolveTextEntry,
@@ -172,6 +175,33 @@ export function buildInjectedPickerDomHelpers(): string {
  */
 export function buildInjectedStableSelectorHelper(): string {
   return `${INJECTED_DOM_MODULE_PREFIX}\n${emitStableFunctions(STABLE_SELECTOR_PARTS, STABLE_SELECTOR_PARTS, '    ')}`
+}
+
+/**
+ * The composer-pair relation subset of the discovery runtime.
+ *
+ * `verifyLocator` runs in the managed view and must make the same input/button
+ * relation decision as automatic discovery: a shared form or a broad composer
+ * wrapper is not proof when it contains two independent editors. Emitting the
+ * canonical helpers keeps the two implementations from drifting; only the
+ * functions this check calls are included, not the whole discovery engine.
+ */
+export function buildInjectedComposerPairHelpers(): string {
+  const parts = [
+    ['discoveryNormalizeText', discoveryNormalizeText],
+    ['discoveryIsVisibleElement', discoveryIsVisibleElement],
+    ['discoveryIsEditableHost', discoveryIsEditableHost],
+    ['discoveryIsTextEntryControl', discoveryIsTextEntryControl],
+    ['discoveryIsDisabled', discoveryIsDisabled],
+    ['discoveryFindComposerContainer', discoveryFindComposerContainer],
+    ['discoveryIsActiveComposer', discoveryIsActiveComposer],
+    ['discoveryCommonAncestor', discoveryCommonAncestor],
+    ['discoveryAncestorDistance', discoveryAncestorDistance],
+    ['discoveryCountOtherActiveComposers', discoveryCountOtherActiveComposers],
+    ['discoveryPairComposerScope', discoveryPairComposerScope]
+  ] as const
+  const dependencies = [...parts, ['isElementContentEditable', isElementContentEditable]] as const
+  return emitStableFunctions(parts, dependencies, '        ')
 }
 
 /**

@@ -4,12 +4,15 @@
  * Two modes:
  *
  *   - `static` reads the DOM and returns the semantic + pair verdict. It never
- *     writes to the page.
+ *     writes to the page. Automatic discovery only uses this mode.
  *   - `differential` runs only on an already verified, still-empty composer. It
  *     writes one temporary character, observes a bounded region with a
  *     MutationObserver, re-runs the same discovery, and removes exactly the
  *     character it wrote. A failed cleanup is reported as such and the caller
- *     must refuse the automatic result.
+ *     must refuse the automatic result. Automatic discovery does not invoke it:
+ *     a pre-existing page observer can read or act on the character, so this
+ *     mode is retained for controlled fixtures/diagnostics, not third-party
+ *     sites.
  *
  * Hard rules encoded here (and asserted in the tests):
  *   - never submit, never press Enter, never click the send control;

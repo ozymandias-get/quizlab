@@ -2,7 +2,7 @@
  * End-to-end orchestration of automatic discovery inside the app's managed view.
  *
  * The generator tests prove the injected script; this test proves the decision
- * around it: static pass → differential probe → Electron verification → staged
+ * around it: read-only static discovery → Electron verification → staged
  * candidate write, with a manual pick and a navigation winning over the stale
  * automatic result.
  */
@@ -15,7 +15,11 @@ const state = vi.hoisted(() => ({
   sequenceTokens: false,
   tokenCalls: 0,
   beforeInputVerify: null as null | (() => void),
-  viewUrls: {} as Record<string, string>
+  viewUrls: {} as Record<string, string>,
+  executed: [] as string[],
+  staticInputOnly: false,
+  buttonPair: true,
+  bareInputDescriptor: false
 }))
 
 vi.mock('../../../features/ai-view/aiViewState.js', () => ({
@@ -101,10 +105,10 @@ function staticResult() {
   }
 }
 
-function differentialResult() {
+function staticPairResult() {
   return {
     ...staticResult(),
-    stage: 'differential',
+    stage: 'pair',
     button: BUTTON_BUNDLE,
     buttonEvidence: {
       selector: '#send',
@@ -122,18 +126,6 @@ function differentialResult() {
       visualDistance: 10,
       sameComposerContainer: true,
       sameForm: false
-    },
-    differential: {
-      phase: 'probe_ran',
-      skipReason: null,
-      mutationCount: 3,
-      appearedControls: 1,
-      disappearedControls: 0,
-      enabledControls: 0,
-      disabledControls: 0,
-      cleanedUp: true,
-      navigated: false,
-      selectedControlAppeared: true
     }
   }
 }
@@ -152,7 +144,9 @@ function inputVerify() {
         matchedSelector: '#composer',
         strategy: 'direct',
         elementKey: 1,
-        descriptor: { tag: 'div', role: 'textbox', contentEditable: true, ariaLabel: 'Message' }
+        descriptor: state.bareInputDescriptor
+          ? { tag: 'div' }
+          : { tag: 'div', role: 'textbox', contentEditable: true, ariaLabel: 'Message' }
       }
     ],
     diagnostics: { input: { ambiguous: false } }
@@ -173,38 +167,7 @@ function buttonVerify() {
         matchedSelector: '#send',
         strategy: 'direct',
         elementKey: 2,
-        pairWithComposer: true,
-        descriptor: {
-          tag: 'button',
-          type: 'submit',
-          ariaLabel: 'Send message',
-          dataTestId: 'send',
-          dataComposerSubmit: false,
-          hasDictationAttr: false,
-          classTokens: []
-        }
-      }
-    ],
-    diagnostics: { button: { ambiguous: false } }
-  }
-}
-
-function buttonProbeVerify() {
-  return {
-    success: true,
-    action: 'probe_composer',
-    field: 'button',
-    href: 'https://chatgpt.com/',
-    probe: 'ran',
-    cleanup: 'cleared',
-    composerState: 'empty_probed',
-    attempts: [
-      {
-        selector: '#send',
-        matchedSelector: '#send',
-        strategy: 'direct',
-        elementKey: 2,
-        pairWithComposer: true,
+        pairWithComposer: state.buttonPair,
         descriptor: {
           tag: 'button',
           type: 'submit',
@@ -222,14 +185,13 @@ function buttonProbeVerify() {
 
 function installExecutor() {
   state.execute = (script: string): unknown => {
-    if (script.includes("action: 'probe_composer'")) return buttonProbeVerify()
+    state.executed.push(script)
     if (script.includes("action: 'verify_locator'")) {
       if (script.includes("field: 'button'")) return buttonVerify()
       state.beforeInputVerify?.()
       return inputVerify()
     }
-    if (script.includes('probeWindowMs')) return differentialResult()
-    return staticResult()
+    return state.staticInputOnly ? staticResult() : staticPairResult()
   }
 }
 
@@ -241,6 +203,10 @@ beforeEach(() => {
   state.tokenCalls = 0
   state.beforeInputVerify = null
   state.viewUrls = {}
+  state.executed = []
+  state.staticInputOnly = false
+  state.buttonPair = true
+  state.bareInputDescriptor = false
   installExecutor()
 })
 
@@ -429,10 +395,11 @@ describe('discoverSelectorsForHost', () => {
     expect(patch.submitMode).toBe('enter_key')
   })
 
-  it('discovers only the fields the renderer reports missing', async () => {
+  it('discovers only the fields the renderer reports missing and pairs with the preserved input', async () => {
     const outcome = await discoverSelectorsForHost('chatgpt.com', {
       submitMode: 'mixed',
       missingFields: ['button'],
+      preservedInput: INPUT_BUNDLE,
       force: true
     })
 
@@ -447,5 +414,106 @@ describe('discoverSelectorsForHost', () => {
     expect(patch.input).toBeUndefined()
     expect(patch.repair?.input).toBeUndefined()
     expect(patch.repair?.button?.selector).toBe('#send')
+  })
+
+  it('does not run an active probe when only the composer is found statically', async () => {
+    state.staticInputOnly = true
+
+    const outcome = await discoverSelectorsForHost('chatgpt.com', { force: true })
+
+    expect(outcome.status).toBe('input_only')
+    expect(state.saves).toHaveLength(0)
+    expect(state.executed.some((script) => script.includes('probeWindowMs'))).toBe(false)
+    expect(state.executed.some((script) => script.includes("action: 'probe_composer'"))).toBe(false)
+  })
+
+  it('derives a verified fingerprint for a preserved default input without one', async () => {
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['button'],
+      preservedInput: { ...INPUT_BUNDLE, fingerprint: null },
+      force: true
+    })
+
+    expect(outcome.status).toBe('detected')
+    expect(outcome.savedFields).toEqual(['button'])
+    expect(state.saves).toHaveLength(1)
+  })
+
+  it('falls back safely when a preserved input identity cannot be proven', async () => {
+    state.bareInputDescriptor = true
+
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['button'],
+      preservedInput: { ...INPUT_BUNDLE, fingerprint: null },
+      force: true
+    })
+
+    expect(outcome.status).toBe('verification_failed')
+    expect(outcome.reason).toBe('identity_insufficient')
+    expect(state.saves).toHaveLength(0)
+  })
+
+  it('verifies a preserved default button against the discovered composer', async () => {
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['input'],
+      preservedButton: BUTTON_BUNDLE,
+      force: true
+    })
+
+    expect(outcome.status).toBe('detected')
+    expect(outcome.savedFields).toEqual(['input'])
+    expect(state.saves).toHaveLength(1)
+    const patch = state.saves[0].patch as {
+      input?: unknown
+      button?: unknown
+      repair?: { input?: { selector?: string }; button?: unknown }
+    }
+    expect(patch.input).toBeUndefined()
+    expect(patch.button).toBeUndefined()
+    expect(patch.repair?.input?.selector).toBe('#composer')
+    expect(patch.repair?.button).toBeUndefined()
+  })
+
+  it('derives a verified fingerprint for a preserved default button without one', async () => {
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['input'],
+      preservedButton: { ...BUTTON_BUNDLE, fingerprint: null },
+      force: true
+    })
+
+    expect(outcome.status).toBe('detected')
+    expect(outcome.savedFields).toEqual(['input'])
+    expect(state.saves).toHaveLength(1)
+  })
+
+  it('refuses a preserved default button from a different composer', async () => {
+    state.buttonPair = false
+
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['input'],
+      preservedButton: BUTTON_BUNDLE,
+      force: true
+    })
+
+    expect(outcome.status).toBe('verification_failed')
+    expect(outcome.reason).toBe('pair_mismatch')
+    expect(state.saves).toHaveLength(0)
+  })
+
+  it('fails closed when only the button is missing and no preserved input is known', async () => {
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['button'],
+      force: true
+    })
+
+    expect(outcome.status).toBe('verification_failed')
+    expect(outcome.reason).toBe('preserved_input_missing')
+    expect(state.saves).toHaveLength(0)
   })
 })

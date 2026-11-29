@@ -574,6 +574,143 @@ describe('aiConfigHandlers', () => {
     ).toMatchObject({ consecutiveSuccessCount: 2 })
   })
 
+  it('keeps an inherited field absent and an explicit waitFor through a manual pick of the other field', async () => {
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        timestamp: 5000,
+        waitFor: '#custom-ready-marker'
+      }
+    }
+
+    const { readAiConfigMap, saveAiConfigPatch } =
+      await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch(
+      'chatgpt.com',
+      { version: 2, input: '#manual-composer', inputCandidates: ['#manual-composer'] },
+      { pickedField: 'input' }
+    )
+    expect(saved).toBe(true)
+
+    const read = await readAiConfigMap()
+    const stored = read['chatgpt.com'] as Record<string, unknown>
+    expect(stored.input).toBe('#manual-composer')
+    expect(stored.waitFor).toBe('#custom-ready-marker')
+    // The untouched button group stays inherited, not null.
+    expect('button' in stored).toBe(false)
+    expect('buttonCandidates' in stored).toBe(false)
+    expect('buttonFingerprint' in stored).toBe(false)
+  })
+
+  it('keeps inherited locator groups absent through a submitMode-only settings save', async () => {
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        timestamp: 5000,
+        waitFor: '#custom-ready-marker',
+        repair: {
+          input: {
+            selector: '#staged-composer',
+            strategy: 'candidate',
+            confidenceScore: 80,
+            confidenceLevel: 'high',
+            firstSeenAt: 1000,
+            lastSeenAt: 1000,
+            successCount: 1,
+            consecutiveSuccessCount: 1
+          }
+        }
+      }
+    }
+
+    const { readAiConfigMap, saveAiConfigPatch } =
+      await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch('chatgpt.com', {
+      version: 2,
+      submitMode: 'click'
+    })
+    expect(saved).toBe(true)
+
+    const read = await readAiConfigMap()
+    const stored = read['chatgpt.com'] as Record<string, unknown>
+    expect(stored.submitMode).toBe('click')
+    expect(stored.waitFor).toBe('#custom-ready-marker')
+    expect('input' in stored).toBe(false)
+    expect('inputCandidates' in stored).toBe(false)
+    expect('button' in stored).toBe(false)
+    expect('buttonCandidates' in stored).toBe(false)
+    expect('buttonFingerprint' in stored).toBe(false)
+    expect((stored.repair as { input?: { selector?: string } }).input?.selector).toBe(
+      '#staged-composer'
+    )
+  })
+
+  it('keeps an explicit null locator and waitFor clear through a settings save', async () => {
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        input: null,
+        waitFor: null,
+        button: '#send',
+        timestamp: 5000
+      }
+    }
+
+    const { readAiConfigMap, saveAiConfigPatch } =
+      await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch('chatgpt.com', {
+      version: 2,
+      submitMode: 'click'
+    })
+    expect(saved).toBe(true)
+
+    const read = await readAiConfigMap()
+    const stored = read['chatgpt.com'] as Record<string, unknown>
+    expect(stored.input).toBeNull()
+    expect(stored.waitFor).toBeNull()
+    expect(stored.button).toBe('#send')
+  })
+
+  it('keeps a staged input alongside a custom waitFor when only the button is picked', async () => {
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        timestamp: 5000,
+        waitFor: '#custom-ready-marker',
+        repair: {
+          input: {
+            selector: '#staged-composer',
+            strategy: 'candidate',
+            confidenceScore: 80,
+            confidenceLevel: 'high',
+            firstSeenAt: 1000,
+            lastSeenAt: 1000,
+            successCount: 1,
+            consecutiveSuccessCount: 1
+          }
+        }
+      }
+    }
+
+    const { readAiConfigMap, saveAiConfigPatch } =
+      await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch(
+      'chatgpt.com',
+      { version: 2, button: '#manual-send', buttonCandidates: ['#manual-send'] },
+      { pickedField: 'button' }
+    )
+    expect(saved).toBe(true)
+
+    const read = await readAiConfigMap()
+    const stored = read['chatgpt.com'] as Record<string, unknown>
+    expect(stored.waitFor).toBe('#custom-ready-marker')
+    expect(stored.button).toBe('#manual-send')
+    expect('input' in stored).toBe(false)
+    expect((stored.repair as { input?: { selector?: string } }).input?.selector).toBe(
+      '#staged-composer'
+    )
+  })
+
   it('does not mark an enter-only config as needs_repick for a missing button', async () => {
     managerState.data = { 'chatgpt.com': { version: 2, timestamp: 5000 } }
 

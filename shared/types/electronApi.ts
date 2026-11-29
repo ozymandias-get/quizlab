@@ -263,6 +263,12 @@ export interface ElectronApi {
           candidates?: string[]
           fingerprint?: AutomationElementFingerprint | null
         } | null
+        /** Effective send button kept while only the composer is discovered. */
+        preservedButton?: {
+          selector: string
+          candidates?: string[]
+          fingerprint?: AutomationElementFingerprint | null
+        } | null
       }
     ) => Promise<{
       status: string

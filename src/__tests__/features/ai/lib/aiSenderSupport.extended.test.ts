@@ -381,6 +381,38 @@ describe('automatic discovery trigger', () => {
     expect(result.config.waitFor).toBe('#base-input')
   })
 
+  it('keeps the default button when only the input is missing', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'detected' })
+    stubApi(discoverSelectors)
+
+    const baseButtonFingerprint = { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
+    await getCachedAiConfig({
+      baseConfig: {
+        button: '#base-button',
+        buttonCandidates: ['#base-button', '#base-button-alt'],
+        buttonFingerprint: baseButtonFingerprint,
+        submitMode: 'mixed'
+      },
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient: makeQueryClient(null),
+      content: makeController()
+    })
+
+    expect(discoverSelectors).toHaveBeenCalledWith(
+      'chatgpt.com',
+      expect.objectContaining({
+        missingFields: ['input'],
+        submitMode: 'mixed',
+        preservedButton: expect.objectContaining({
+          selector: '#base-button',
+          candidates: ['#base-button', '#base-button-alt'],
+          fingerprint: baseButtonFingerprint
+        })
+      })
+    )
+  })
+
   it('retries a failed discovery only after the bounded backoff', async () => {
     const discoverSelectors = vi.fn().mockResolvedValue({ status: 'needs_manual' })
     stubApi(discoverSelectors)

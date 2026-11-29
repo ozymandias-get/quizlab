@@ -52,6 +52,7 @@ import {
   urlPathOf
 } from './selectorIngestTransfer.js'
 import {
+  matchedPairWithComposer,
   PROBE_ELIGIBLE,
   readProbeCleanup,
   readProbeState,
@@ -273,7 +274,8 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         fingerprint: AutomationElementFingerprint | null
         /** `true` when the pair flow already verified these selectors in this document. */
         verified?: boolean
-      } | null
+      } | null,
+      requirePair = false
     ): Promise<
       { ok: true; selector: string; candidates: string[] } | { ok: false; reason: string }
     > => {
@@ -307,6 +309,20 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       }
 
       const verified = verifyPick(rawResult, field, bundle)
+      if (
+        verified.ok &&
+        requirePair &&
+        field === 'button' &&
+        !matchedPairWithComposer(rawResult, verified.selector)
+      ) {
+        // Automatic Chrome discovery can supply a button from another composer
+        // on a page with more than one editor. The Electron DOM has to prove the
+        // relation; a missing relation is never accepted as a pair.
+        deps.logVerificationFailure?.(
+          summarizePickFailure(payload.hostname, field, bundle, 'pair_mismatch', rawResult)
+        )
+        return { ok: false, reason: 'pair_mismatch' }
+      }
 
       // A send button can be absent from the app's view even though Chrome
       // rendered it, because the app's composer is still empty (ChatGPT shows
@@ -404,6 +420,9 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
             }
             const probedPick = verifyPick(probeRaw, field, bundle)
             if (probedPick.ok) {
+              if (requirePair && !matchedPairWithComposer(probeRaw, probedPick.selector)) {
+                return { ok: false, reason: 'pair_mismatch' }
+              }
               const navigation = checkHref(probeRaw)
               if (navigation) return navigation
               return probedPick
@@ -533,11 +552,16 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         return { status: 'verification_failed', reason: 'view_navigated', failedField: 'input' }
       }
 
-      const verifiedButton = await verifyOneField('button', payload.button, {
-        selectors: verifiedInput.candidates,
-        fingerprint: payload.input.fingerprint,
-        verified: true
-      })
+      const verifiedButton = await verifyOneField(
+        'button',
+        payload.button,
+        {
+          selectors: verifiedInput.candidates,
+          fingerprint: payload.input.fingerprint,
+          verified: true
+        },
+        Boolean(payload.discovery)
+      )
       if (!verifiedButton.ok) {
         return {
           status: 'verification_failed',

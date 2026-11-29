@@ -326,6 +326,11 @@ export interface IpcInvokeRequestMap {
           candidates?: string[]
           fingerprint?: AutomationElementFingerprint | null
         } | null
+        preservedButton?: {
+          selector: string
+          candidates?: string[]
+          fingerprint?: AutomationElementFingerprint | null
+        } | null
       } | null
     ]
     result: IpcResult<{
