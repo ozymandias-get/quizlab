@@ -261,6 +261,7 @@ function ApiProviderCard({
               fullWidth
               value={search}
               onChange={setSearch}
+              onClear={() => setSearch('')}
               aria-label={t('api_chat_search_models')}
               className="text-ql-12 min-w-0 flex-1"
             >
@@ -270,6 +271,12 @@ function ApiProviderCard({
                   placeholder={t('api_chat_search_models')}
                   className="text-ql-12 min-w-0 px-1.5"
                 />
+                {search && (
+                  <SearchField.ClearButton
+                    aria-label={t('api_chat_clear_search')}
+                    className="text-muted hover:text-foreground me-1"
+                  />
+                )}
               </SearchField.Group>
             </SearchField>
           </div>

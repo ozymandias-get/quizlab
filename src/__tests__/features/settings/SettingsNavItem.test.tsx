@@ -22,5 +22,6 @@ describe('SettingsNavItem', () => {
     fireEvent.pointerEnter(button)
 
     await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent(label))
+    expect(screen.getByRole('tooltip')).toHaveAttribute('data-placement', 'right')
   })
 })

@@ -128,6 +128,25 @@ describe('AiModelList', () => {
     expect(screen.getByRole('status')).toHaveTextContent('ai_catalog_no_results')
   })
 
+  it('offers the same clear action as every other settings search field', () => {
+    const props = createProps({
+      aiSites: WEB_AI_REGISTRY,
+      modelsList: Object.values(WEB_AI_REGISTRY)
+        .filter((p) => !p.isSite && p.url)
+        .map((p) => p.id)
+    })
+    renderWithTooltip(<AiModelList {...props} />)
+    const search = screen.getByRole('searchbox', { name: 'search_ai_placeholder' })
+
+    fireEvent.change(search, { target: { value: 'POE.COM' } })
+    expect(screen.getAllByRole('switch')).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'api_chat_clear_search' }))
+
+    expect(search).toHaveValue('')
+    expect(screen.getAllByRole('switch')).toHaveLength(50)
+  })
+
   it('highlights a match without shifting the label width', () => {
     const props = createProps({
       aiSites: WEB_AI_REGISTRY,

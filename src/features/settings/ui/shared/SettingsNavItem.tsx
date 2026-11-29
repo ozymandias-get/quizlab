@@ -1,5 +1,5 @@
 import { cn } from '@shared/lib/uiUtils'
-import { Button, WithTooltip } from '@shared/ui/components/primitives'
+import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@shared/ui/components/primitives'
 
 import { memo } from 'react'
 
@@ -77,8 +77,15 @@ const SettingsNavItem = memo(function SettingsNavItem({
 
   // The expanded rail truncates long localised labels, so the bubble is the
   // only way to read one that does not fit; the compact rail has no visible
-  // label at all. Both therefore keep the tooltip.
-  return <WithTooltip label={label}>{item}</WithTooltip>
+  // label at all. Both therefore keep the tooltip. It opens to the side of the
+  // rail: HeroUI's default top placement covered the previous nav row (and the
+  // section label above it) whenever the tooltip matched a focusable control.
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{item}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  )
 })
 
 export default SettingsNavItem

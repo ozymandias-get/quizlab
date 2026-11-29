@@ -181,6 +181,7 @@ const AiModelList = memo(function AiModelList({
           fullWidth
           value={searchQuery}
           onChange={setSearchQuery}
+          onClear={() => setSearchQuery('')}
           aria-label={t('search_ai_placeholder')}
           className="text-ql-12 mb-1"
         >
@@ -190,6 +191,12 @@ const AiModelList = memo(function AiModelList({
               placeholder={t('search_ai_placeholder')}
               className="text-ql-12 min-w-0 px-2"
             />
+            {searchQuery && (
+              <SearchField.ClearButton
+                aria-label={t('api_chat_clear_search')}
+                className="text-muted hover:text-foreground me-1"
+              />
+            )}
           </SearchField.Group>
         </SearchField>
       )}

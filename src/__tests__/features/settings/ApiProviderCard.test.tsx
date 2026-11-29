@@ -68,6 +68,18 @@ describe('ApiProviderCard local-network consent', () => {
   })
 })
 
+describe('ApiProviderCard model search', () => {
+  it('clears the model filter from the standard search action', () => {
+    renderCard({ models: ['llama3', 'mistral'] })
+    const search = screen.getByRole('searchbox')
+
+    fireEvent.change(search, { target: { value: 'llama' } })
+    fireEvent.click(screen.getByRole('button', { name: /clear search/i }))
+
+    expect(search).toHaveValue('')
+  })
+})
+
 describe('ApiProviderCard form accessibility', () => {
   it('keeps the API key visibility control in the keyboard order', () => {
     renderCard({ apiKey: 'sk-test' })
