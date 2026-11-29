@@ -408,6 +408,32 @@ describe('In-page Magic Selector (content/picker.js)', () => {
     expect(sendMessage).toHaveBeenCalledTimes(1)
   })
 
+  it('shows a sign-in requirement as a retryable pick result', async () => {
+    const { textarea, ui, trust } = setupPicker('input', () => ({
+      ok: false,
+      state: 'login_required'
+    }))
+
+    textarea.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
+    ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
+
+    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('oturum açılması'))
+    expect(ui.confirmButton.textContent).toBe('Tekrar Gönder')
+  })
+
+  it('shows a background load failure as a retryable pick result', async () => {
+    const { textarea, ui, trust } = setupPicker('input', () => ({
+      ok: false,
+      state: 'site_load_failed'
+    }))
+
+    textarea.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
+    ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
+
+    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('yüklenemedi'))
+    expect(ui.confirmButton.textContent).toBe('Tekrar Gönder')
+  })
+
   it('cancels on Escape and removes picker host from DOM', () => {
     const { ui, trust, sendMessage } = setupPicker('button')
     window.dispatchEvent(trust(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))

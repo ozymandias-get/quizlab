@@ -43,11 +43,14 @@
     reselectButton: 'Butonu Seç',
     cancel: 'İptal',
     close: 'Kapat',
-    sending: 'QuizLab’da doğrulanıyor…',
+    sending: 'QuizLab’da site hazırlanıyor ve seçim doğrulanıyor…',
     savedInput: 'Mesaj giriş alanı kaydedildi.',
     savedButton: 'Gönderme butonu kaydedildi.',
     savedPair: 'Giriş alanı ve gönderme butonu kaydedildi.',
     siteNotOpen: 'Bu siteyi QuizLab’da aç ve tekrar dene.',
+    loginRequired:
+      'İlgili AI sitesinde oturum açılması gerekiyor. QuizLab’da o siteye giriş yapıp tekrar deneyin.',
+    siteLoadFailed: 'Site zamanında yüklenemedi. QuizLab açıkken tekrar deneyin.',
     verificationFailed: 'Bu element QuizLab’da doğrulanamadı. Önceki selektör korunuyor.',
     verificationNotFound:
       'Seçilen element QuizLab’daki sayfada bulunamadı. Önceki selektör korunuyor.',
@@ -1069,6 +1072,8 @@
       return `${stagePrefix}${response.message}`
     }
     if (state === 'site_not_open') return TEXTS.siteNotOpen
+    if (state === 'login_required') return TEXTS.loginRequired
+    if (state === 'site_load_failed') return TEXTS.siteLoadFailed
     if (state === 'unpaired') return TEXTS.unpaired
     if (state === 'rejected') return `${stagePrefix}${TEXTS.rejected}`
     if (state === 'verification_failed') {
@@ -1418,8 +1423,9 @@
 
       const state = typeof response.state === 'string' ? response.state : 'retry'
       const reason = typeof response.reason === 'string' && response.reason ? response.reason : ''
-      if (state === 'site_not_open') current.confirmButton.textContent = TEXTS.retrySend
-      else if (state === 'retry' || state === 'unreachable') {
+      if (state === 'site_not_open' || state === 'login_required' || state === 'site_load_failed') {
+        current.confirmButton.textContent = TEXTS.retrySend
+      } else if (state === 'retry' || state === 'unreachable') {
         current.confirmButton.textContent = TEXTS.retryConnect
       }
 
@@ -1507,7 +1513,7 @@
     const state = typeof response.state === 'string' ? response.state : 'retry'
     const reason = typeof response.reason === 'string' && response.reason ? response.reason : ''
 
-    if (state === 'site_not_open') {
+    if (state === 'site_not_open' || state === 'login_required' || state === 'site_load_failed') {
       current.confirmButton.textContent = TEXTS.retrySend
     } else if (state === 'retry' || state === 'unreachable') {
       current.confirmButton.textContent = TEXTS.retryConnect

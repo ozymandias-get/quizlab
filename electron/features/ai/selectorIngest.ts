@@ -79,6 +79,12 @@ export interface SelectorLiveView {
   documentToken?: string
 }
 
+/** The answer of the cold-path view opener. */
+export type SelectorViewOpenResult =
+  | { status: 'opened'; view: SelectorLiveView }
+  | { status: 'login_required' }
+  | { status: 'site_load_failed'; reason: string }
+
 /** Everything the ingestion needs from the process, injectable for tests. */
 export interface SelectorIngestDeps {
   loadSites: () => Promise<SelectorSiteTarget[]>
@@ -95,6 +101,17 @@ export interface SelectorIngestDeps {
     site: SelectorSiteTarget,
     sites?: readonly SelectorSiteTarget[]
   ) => Promise<SelectorLiveView | null>
+  /**
+   * Opens a temporary hidden view when the site is not already open.
+   *
+   * The caller owns the returned view and releases it when the ingestion is
+   * done. Omitted by callers that only support the old "site must be open"
+   * contract; the bridge supplies it so a Chrome pick works with no manual step.
+   */
+  openViewForSite?: (
+    site: SelectorSiteTarget,
+    sites?: readonly SelectorSiteTarget[]
+  ) => Promise<SelectorViewOpenResult>
   executeScript: (viewId: string, script: string) => Promise<unknown>
   /** The view's address after the script ran, or null when it is gone. */
   getViewUrl: (viewId: string) => Promise<string | null>
@@ -160,6 +177,8 @@ export type SelectorIngestResult =
   | { status: 'unknown_site' }
   | { status: 'ambiguous_site' }
   | { status: 'site_not_open' }
+  | { status: 'login_required' }
+  | { status: 'site_load_failed'; reason: string }
   | { status: 'verification_failed'; reason: string; failedField?: SelectorField }
   | { status: 'save_failed' }
 
@@ -243,7 +262,12 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       return { status: 'invalid_payload', reason: 'unsupported_field' }
     }
 
-    const view = await deps.findViewForSite(site, sites)
+    let view = await deps.findViewForSite(site, sites)
+    if (!view && deps.openViewForSite) {
+      const opened = await deps.openViewForSite(site, sites)
+      if (opened.status !== 'opened') return opened
+      view = opened.view
+    }
     if (!view) return { status: 'site_not_open' }
 
     const viewHost = normalizeUrlHost(view.url)

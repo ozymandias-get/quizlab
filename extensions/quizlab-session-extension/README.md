@@ -73,11 +73,14 @@ generated from the Electron picker sources with
 `npm run generate:extension-engine`; `npm run ci:check-extension-engine` fails
 when the committed file is stale.
 
-If Quizlab does not have the site open, the transfer is refused
-(`site_not_open`) instead of writing an unverified selector. Open the site in
-Quizlab and send the same pick again. A pick works while **Siteleri Chrome ile
-otomatik eşitle** is off: the selector transfer has its own endpoint and never
-touches the cookie queue.
+If Quizlab does not have the site open, the app opens it in a hidden
+`WebContentsView` using the site's existing session partition, waits for the
+composer, verifies the pick there and closes that temporary view again. The user
+does not have to open the site manually and no active tab, PDF view or focus
+changes. A site that is signed out is reported as `login_required`; a page that
+never becomes ready is `site_load_failed`. A pick works while **Siteleri Chrome
+ile otomatik eşitle** is off: the selector transfer has its own endpoint and
+never touches the cookie queue.
 
 ### Automatic detection and behavioral learning
 

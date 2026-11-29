@@ -1435,3 +1435,84 @@ describe('AiWebContentsViewManager - renderer reload', () => {
     expect(FakeWebContentsView.visibleHistory.at(-1)?.visible).toBe(false)
   })
 })
+
+describe('AiWebContentsViewManager - selector verification views', () => {
+  it('attaches a hidden, fully laid out view outside the user view list', async () => {
+    await reset()
+    await manager.attachAiView(
+      { viewId: 'selector-verify-1', source: CHATGPT },
+      { verificationOwner: 'owner-1' }
+    )
+
+    const entry = manager.getManagedAiView('selector-verify-1')!
+    expect(entry.verificationOwner).toBe('owner-1')
+    // A hidden view must not be offered as "the site is already open", and it
+    // must not be reused by automatic discovery or shown in the extension.
+    expect(manager.listManagedAiViewIds()).not.toContain('selector-verify-1')
+    expect(entry.visible).toBe(false)
+    expect(FakeWebContentsView.visibleHistory.at(-1)?.visible).toBe(false)
+
+    // Real geometry, not 0x0: a zero viewport makes every DOM rect zero and
+    // would make selector verification reject visible elements.
+    const bounds = FakeWebContentsView.boundsHistory.at(-1)?.bounds as {
+      width: number
+      height: number
+    }
+    expect(bounds.width).toBeGreaterThan(0)
+    expect(bounds.height).toBeGreaterThan(0)
+
+    const options = createdViews.at(-1) as {
+      webPreferences: { backgroundThrottling: boolean }
+    }
+    expect(options.webPreferences.backgroundThrottling).toBe(false)
+  })
+
+  it('destroys the temporary view when its owner releases it', async () => {
+    await reset()
+    await manager.attachAiView(
+      { viewId: 'selector-verify-2', source: CHATGPT },
+      { verificationOwner: 'owner-2' }
+    )
+
+    await expect(manager.releaseVerificationAiView('selector-verify-2', 'owner-2')).resolves.toBe(
+      true
+    )
+    expect(manager.getManagedAiView('selector-verify-2')).toBeNull()
+  })
+
+  it('refuses a release from a different owner', async () => {
+    await reset()
+    await manager.attachAiView(
+      { viewId: 'selector-verify-3', source: CHATGPT },
+      { verificationOwner: 'owner-3' }
+    )
+
+    await expect(
+      manager.releaseVerificationAiView('selector-verify-3', 'someone-else')
+    ).resolves.toBe(false)
+    expect(manager.getManagedAiView('selector-verify-3')).not.toBeNull()
+  })
+
+  it('hands a host-claimed verification view to the user instead of destroying it', async () => {
+    await reset()
+    await manager.attachAiView(
+      { viewId: 'selector-verify-4', source: CHATGPT },
+      { verificationOwner: 'owner-4' }
+    )
+    manager.syncAiViewHost(
+      'selector-verify-4',
+      'host-1',
+      { x: 0, y: 0, width: 10, height: 10 },
+      true
+    )
+
+    await expect(manager.releaseVerificationAiView('selector-verify-4', 'owner-4')).resolves.toBe(
+      false
+    )
+    const entry = manager.getManagedAiView('selector-verify-4')!
+    expect(entry).not.toBeNull()
+    // Ownership is gone, so the next list must include it as a normal view.
+    expect(entry.verificationOwner).toBeNull()
+    expect(manager.listManagedAiViewIds()).toContain('selector-verify-4')
+  })
+})

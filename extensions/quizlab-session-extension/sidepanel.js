@@ -714,6 +714,9 @@ const SELECTOR_TEXTS = {
   savedButton: 'Gönderme butonu kaydedildi.',
   savedPair: 'Mesaj giriş alanı ve gönderme butonu doğrulandı ve kaydedildi.',
   siteNotOpen: 'Bu siteyi QuizLab’da aç ve tekrar dene.',
+  loginRequired:
+    'İlgili AI sitesinde oturum açılması gerekiyor. QuizLab’da o siteye giriş yapıp tekrar deneyin.',
+  siteLoadFailed: 'Site zamanında yüklenemedi. QuizLab açıkken tekrar deneyin.',
   verificationFailed: 'Bu element QuizLab’da doğrulanamadı. Önceki selektör korunuyor.',
   verificationEmptyComposer:
     'QuizLab’daki mesaj alanı boş olduğu için gönderme butonu henüz DOM’da görünmüyor. QuizLab’daki mesaj kutusuna deneme metni yazıp (göndermeden) tekrar deneyin.',
@@ -1027,6 +1030,10 @@ async function initSelectorControls() {
       }
     } else if (lastOutcome.state === 'site_not_open') {
       showFeedback(SELECTOR_TEXTS.siteNotOpen, 'error')
+    } else if (lastOutcome.state === 'login_required') {
+      showFeedback(SELECTOR_TEXTS.loginRequired, 'error')
+    } else if (lastOutcome.state === 'site_load_failed') {
+      showFeedback(SELECTOR_TEXTS.siteLoadFailed, 'error')
     } else if (lastOutcome.state === 'verification_failed') {
       showFeedback(formatVerificationFailure(lastOutcome), 'error')
     } else if (lastOutcome.state === 'unpaired') {

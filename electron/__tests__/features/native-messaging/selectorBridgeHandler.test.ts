@@ -37,6 +37,32 @@ const executeAiViewScript = vi.hoisted(() =>
 )
 const listManagedAiViewIds = vi.hoisted(() => vi.fn(() => ['tab-1']))
 const getAiViewUrl = vi.hoisted(() => vi.fn(() => 'https://chatgpt.com/'))
+const releaseVerificationView = vi.hoisted(() => vi.fn(async () => undefined))
+const openSelectorVerificationView = vi.hoisted(() =>
+  vi.fn(
+    async (): Promise<
+      | {
+          status: 'opened'
+          view: {
+            viewId: string
+            url: string
+            documentToken: string
+            release: () => Promise<void>
+          }
+        }
+      | { status: 'login_required' }
+      | { status: 'site_load_failed'; reason: string }
+    > => ({
+      status: 'opened',
+      view: {
+        viewId: 'temp-view',
+        url: 'https://chatgpt.com/',
+        documentToken: '1:1',
+        release: releaseVerificationView
+      }
+    })
+  )
+)
 
 const SITE = {
   siteId: 'chatgpt',
@@ -86,6 +112,11 @@ vi.mock('../../../../electron/features/ai/selectorTargets.js', () => ({
     ) ?? null,
   statusOfSite: () => ({ input: 'ready', button: 'missing' }),
   hostStatusesOfSite: () => undefined
+}))
+
+vi.mock('../../../../electron/features/ai/selectorVerificationView.js', () => ({
+  openSelectorVerificationView,
+  releaseAllSelectorVerificationViews: vi.fn(async () => undefined)
 }))
 
 import {
@@ -216,6 +247,17 @@ describe('selector bridge routes', () => {
     listManagedAiViewIds.mockReturnValue(['tab-1'])
     getAiViewUrl.mockReset()
     getAiViewUrl.mockReturnValue('https://chatgpt.com/')
+    releaseVerificationView.mockClear()
+    openSelectorVerificationView.mockReset()
+    openSelectorVerificationView.mockResolvedValue({
+      status: 'opened',
+      view: {
+        viewId: 'temp-view',
+        url: 'https://chatgpt.com/',
+        documentToken: '1:1',
+        release: releaseVerificationView
+      }
+    })
     MANAGER.markExtensionSeen.mockClear()
     MANAGER.markExtensionPaired.mockClear()
     executeAiViewScript.mockResolvedValue({
@@ -464,8 +506,33 @@ describe('selector bridge routes', () => {
     expect(saveAiConfigPatch).toHaveBeenCalledTimes(1)
   })
 
-  it('does not remember "the site is not open", so opening it allows a retry', async () => {
-    listManagedAiViewIds.mockReturnValueOnce([]).mockReturnValueOnce(['tab-1'])
+  it('opens the site in a background view and saves when no user view is open', async () => {
+    listManagedAiViewIds.mockReturnValue([])
+    const body = payloadBody({ requestId: 'cold-start-request-012345678' })
+    const response = await send(
+      createRequest({
+        method: 'POST',
+        url: SELECTOR_TRANSFER_PATH,
+        headers: {
+          'x-hmac-signature': signPost(body, 'cold-start-request-012345678'),
+          [SELECTOR_REQUEST_ID_HEADER]: 'cold-start-request-012345678'
+        }
+      }),
+      body
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.body).toMatchObject({ status: 'saved', saved: true })
+    expect(openSelectorVerificationView).toHaveBeenCalledTimes(1)
+    expect(executeAiViewScript).toHaveBeenCalled()
+    expect(saveAiConfigPatch).toHaveBeenCalledTimes(1)
+    // The temporary view belongs to the pick; it is gone once the answer is out.
+    expect(releaseVerificationView).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not remember a signed-out refusal, so signing in allows a retry', async () => {
+    listManagedAiViewIds.mockReturnValue([])
+    openSelectorVerificationView.mockResolvedValueOnce({ status: 'login_required' })
     const body = payloadBody({ requestId: 'retry-request-0123456789' })
     const headers = {
       'x-hmac-signature': signPost(body, 'retry-request-0123456789'),
@@ -477,7 +544,8 @@ describe('selector bridge routes', () => {
       body
     )
     expect(first.status).toBe(409)
-    expect(first.body).toMatchObject({ error: 'site_not_open' })
+    expect(first.body).toMatchObject({ error: 'login_required', retryable: true })
+    expect(saveAiConfigPatch).not.toHaveBeenCalled()
 
     const second = await send(
       createRequest({ method: 'POST', url: SELECTOR_TRANSFER_PATH, headers }),
@@ -485,6 +553,56 @@ describe('selector bridge routes', () => {
     )
     expect(second.status).toBe(200)
     expect(saveAiConfigPatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers a background load failure with 504 and writes nothing', async () => {
+    listManagedAiViewIds.mockReturnValue([])
+    openSelectorVerificationView.mockResolvedValueOnce({
+      status: 'site_load_failed',
+      reason: 'composer_not_ready'
+    })
+    const body = payloadBody()
+    const response = await send(
+      createRequest({
+        method: 'POST',
+        url: SELECTOR_TRANSFER_PATH,
+        headers: {
+          'x-hmac-signature': signPost(body),
+          [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
+        }
+      }),
+      body
+    )
+
+    expect(response.status).toBe(504)
+    expect(response.body).toMatchObject({
+      error: 'site_load_failed',
+      reason: 'composer_not_ready',
+      retryable: true
+    })
+    expect(saveAiConfigPatch).not.toHaveBeenCalled()
+  })
+
+  it('releases the temporary view when the ingestion throws', async () => {
+    listManagedAiViewIds.mockReturnValue([])
+    readAiConfigMap.mockRejectedValueOnce(new Error('config store unavailable'))
+    const body = payloadBody()
+    const response = await send(
+      createRequest({
+        method: 'POST',
+        url: SELECTOR_TRANSFER_PATH,
+        headers: {
+          'x-hmac-signature': signPost(body),
+          [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
+        }
+      }),
+      body
+    )
+
+    expect(response.status).toBe(500)
+    expect(openSelectorVerificationView).toHaveBeenCalledTimes(1)
+    expect(releaseVerificationView).toHaveBeenCalledTimes(1)
+    expect(saveAiConfigPatch).not.toHaveBeenCalled()
   })
 
   it('answers a verification failure with 422 and writes nothing', async () => {

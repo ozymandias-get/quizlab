@@ -1562,8 +1562,12 @@ async function handleCookieChange(changeInfo) {
 
 /** The transfer went through and the app stored the selector. */
 const SELECTOR_SAVED = 'saved'
-/** The app verified nothing because the site is not open in QuizLab. */
+/** An older app verified nothing because the site was not open in QuizLab. */
 const SELECTOR_SITE_NOT_OPEN = 'site_not_open'
+/** The app's background view reached the provider's sign-in surface. */
+const SELECTOR_LOGIN_REQUIRED = 'login_required'
+/** The app's background view could not reach a usable composer in time. */
+const SELECTOR_SITE_LOAD_FAILED = 'site_load_failed'
 /** The app refused the selector after checking it in its own view. */
 const SELECTOR_VERIFICATION_FAILED = 'verification_failed'
 /** The app does not accept this build's pairing code. */
@@ -2232,7 +2236,11 @@ async function postSelectorPick(session, payload) {
       method: 'POST',
       headers,
       body,
-      signal: AbortSignal.timeout(12000)
+      // The app may have to open the site in a hidden view and wait for its SPA
+      // composer before it can verify anything. This has to outlast both the
+      // bounded load and readiness budgets (10s + 10s) plus verification and
+      // the config write, while still ending a truly stalled bridge.
+      signal: AbortSignal.timeout(30000)
     })
 
     let result = null
@@ -2267,6 +2275,15 @@ async function postSelectorPick(session, payload) {
     }
     if (response.status === 409 && error === 'site_not_open') {
       return { state: SELECTOR_SITE_NOT_OPEN }
+    }
+    if (response.status === 409 && error === 'login_required') {
+      return { state: SELECTOR_LOGIN_REQUIRED }
+    }
+    if (response.status === 504 && error === 'site_load_failed') {
+      return {
+        state: SELECTOR_SITE_LOAD_FAILED,
+        reason: typeof result?.reason === 'string' ? result.reason : ''
+      }
     }
     if (response.status === 422) {
       return {

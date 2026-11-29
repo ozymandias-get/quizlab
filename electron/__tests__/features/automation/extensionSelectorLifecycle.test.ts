@@ -605,4 +605,46 @@ describe('extension selector transfer — cancellation racing the answer', () =>
     expect(outcomeStates(worker)).toEqual([])
     expect(worker.storage.session.selectorLastOutcome).toBeUndefined()
   })
+
+  it('distinguishes a signed-out site from a page that never loaded', async () => {
+    const pickWith = async (
+      answerSelector: () => { status: number; body: Record<string, unknown> }
+    ) => {
+      const worker = createWorkerSandbox({ answerSelector })
+      const started = await worker.send({ type: 'selector_start', tabId: 7, field: 'input' })
+      const result = await worker.send(
+        {
+          type: 'selector_pick_result',
+          sessionId: started.sessionId,
+          field: 'input',
+          payload: pickPayload()
+        },
+        { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
+      )
+      return { worker, result }
+    }
+
+    const signedOut = await pickWith(() => ({
+      status: 409,
+      body: { error: 'login_required', retryable: true }
+    }))
+    expect(signedOut.result).toMatchObject({
+      ok: false,
+      state: 'login_required',
+      retryable: true
+    })
+    expect(outcomeStates(signedOut.worker)).toEqual(['login_required'])
+
+    const loadFailed = await pickWith(() => ({
+      status: 504,
+      body: { error: 'site_load_failed', reason: 'composer_not_ready', retryable: true }
+    }))
+    expect(loadFailed.result).toMatchObject({
+      ok: false,
+      state: 'site_load_failed',
+      retryable: true,
+      reason: 'composer_not_ready'
+    })
+    expect(outcomeStates(loadFailed.worker)).toEqual(['site_load_failed'])
+  })
 })

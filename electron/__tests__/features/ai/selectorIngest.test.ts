@@ -88,6 +88,11 @@ function createIngest(
     viewUrlSequence?: Array<string | null>
     configs?: Record<string, Record<string, unknown>>
     sites?: SelectorSiteTarget[]
+    openViewForSite?: () => Promise<
+      | { status: 'opened'; view: { viewId: string; url: string } }
+      | { status: 'login_required' }
+      | { status: 'site_load_failed'; reason: string }
+    >
   } = {}
 ) {
   const savePatch = vi.fn(
@@ -114,11 +119,19 @@ function createIngest(
     readConfigs: async () => options.configs ?? {},
     savePatch,
     findViewForSite,
+    ...(options.openViewForSite ? { openViewForSite: options.openViewForSite } : {}),
     executeScript,
     getViewUrl,
     broadcastConfigChanged
   })
-  return { ingest, savePatch, broadcastConfigChanged, executeScript, findViewForSite, getViewUrl }
+  return {
+    ingest,
+    savePatch,
+    broadcastConfigChanged,
+    executeScript,
+    findViewForSite,
+    getViewUrl
+  }
 }
 
 const OPEN_VIEW = { viewId: 'tab-1', url: 'https://chatgpt.com/' }
@@ -770,6 +783,74 @@ describe('selector ingestion', () => {
   it('keeps the old selectors when the site is not open in the app', async () => {
     const deps = createIngest({ view: null })
     await expect(deps.ingest(payload())).resolves.toEqual({ status: 'site_not_open' })
+    expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
+  it('opens a temporary hidden view when the site is not open', async () => {
+    const openViewForSite = vi.fn(async () => ({
+      status: 'opened' as const,
+      view: { viewId: 'temp-view', url: 'https://chatgpt.com/' }
+    }))
+    const deps = createIngest({ view: null, openViewForSite })
+
+    const result = await deps.ingest(payload())
+
+    expect(result).toEqual({ status: 'saved', hostname: 'chatgpt.com', field: 'input' })
+    expect(openViewForSite).toHaveBeenCalledTimes(1)
+    expect(deps.executeScript).toHaveBeenCalledWith('temp-view', expect.any(String))
+  })
+
+  it('refuses a failed verification against a temporary view and writes nothing', async () => {
+    const openViewForSite = vi.fn(async () => ({
+      status: 'opened' as const,
+      view: { viewId: 'temp-view', url: 'https://chatgpt.com/' }
+    }))
+    const deps = createIngest({
+      view: null,
+      openViewForSite,
+      result: verified({ matchedSelector: '#a-twin' })
+    })
+
+    await expect(deps.ingest(payload())).resolves.toEqual({
+      status: 'verification_failed',
+      reason: 'unknown_match'
+    })
+    expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
+  it('does not call the opener when the site is already open', async () => {
+    const openViewForSite = vi.fn()
+    const deps = createIngest({ view: OPEN_VIEW, openViewForSite })
+
+    await expect(deps.ingest(payload())).resolves.toMatchObject({ status: 'saved' })
+    expect(openViewForSite).not.toHaveBeenCalled()
+  })
+
+  it('reports a signed-out temporary view without trying to verify', async () => {
+    const deps = createIngest({
+      view: null,
+      openViewForSite: async () => ({ status: 'login_required' })
+    })
+
+    await expect(deps.ingest(payload())).resolves.toEqual({ status: 'login_required' })
+    expect(deps.executeScript).not.toHaveBeenCalled()
+    expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
+  it('reports a temporary view that never became ready', async () => {
+    const deps = createIngest({
+      view: null,
+      openViewForSite: async () => ({
+        status: 'site_load_failed',
+        reason: 'composer_not_ready'
+      })
+    })
+
+    await expect(deps.ingest(payload())).resolves.toEqual({
+      status: 'site_load_failed',
+      reason: 'composer_not_ready'
+    })
+    expect(deps.executeScript).not.toHaveBeenCalled()
     expect(deps.savePatch).not.toHaveBeenCalled()
   })
 
