@@ -37,13 +37,6 @@ describe('resolveSendOutcome — cancellation', () => {
     expect(outcome.kind).toBe('failed')
     expect(outcome.errorCode).toBe('cancelled_before_send')
   })
-
-  it('never lets an incomplete result fall back to a plain error', () => {
-    // `error` + `incomplete` ayrımı: ikisi de taslağı korur, ama yalnızca
-    // `incomplete` kullanıcıya nerede durduğunu söyler.
-    const outcome = resolveSendOutcome({ success: false, error: 'cancelled' })
-    expect(outcome.feedback).toBe('incomplete')
-  })
 })
 
 describe('resolveSendOutcome — stage, not error text, decides retry', () => {

@@ -378,43 +378,18 @@ describe('local-pdf:// protocol handler', () => {
     })
 
     // The registered id is a capability: Chromium labels these custom-scheme
-    // fetches cross-site and sometimes strips origin/referer entirely.
-    it('accepts a valid-id navigation that Chromium labels cross-site', async () => {
+    // fetches cross-site and sometimes strips origin/referer entirely. The
+    // sec-fetch hints are not part of the decision; each shape must pass.
+    it.each<[string, Record<string, string>]>([
+      ['a cross-site navigation', { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' }],
+      ['a range request', { 'sec-fetch-mode': 'cors' }],
+      ['a top-level navigation', { 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate' }]
+    ])('accepts a valid-id %s with no Origin or Referer', async (_label, headers) => {
       await loadAndRegister()
       const streamUrl = await registerTestPdf('/test/file.pdf', { size: 1000 })
 
       const response = await getProtocolHandler()(
-        makeRequest(
-          streamUrl,
-          { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' },
-          { withOrigin: false }
-        )
-      )
-
-      expect(response.status).toBe(200)
-    })
-
-    it('accepts a valid-id range request with no Origin or Referer', async () => {
-      await loadAndRegister()
-      const streamUrl = await registerTestPdf('/test/file.pdf', { size: 1000 })
-
-      const response = await getProtocolHandler()(
-        makeRequest(streamUrl, { 'sec-fetch-mode': 'cors' }, { withOrigin: false })
-      )
-
-      expect(response.status).toBe(200)
-    })
-
-    it('accepts a top-level navigation with no Origin or Referer', async () => {
-      await loadAndRegister()
-      const streamUrl = await registerTestPdf('/test/file.pdf', { size: 1000 })
-
-      const response = await getProtocolHandler()(
-        makeRequest(
-          streamUrl,
-          { 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate' },
-          { withOrigin: false }
-        )
+        makeRequest(streamUrl, headers, { withOrigin: false })
       )
 
       expect(response.status).toBe(200)
@@ -462,31 +437,18 @@ describe('local-pdf:// protocol handler', () => {
       expect(response.status).toBe(403)
     })
 
-    it('accepts an opaque-origin app request that Chromium labels cross-site', async () => {
+    it.each<[string, Record<string, string>]>([
+      ['a cross-site label', { origin: 'null', 'sec-fetch-site': 'cross-site' }],
+      [
+        'a same-origin label and no referer',
+        { origin: 'null', 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors' }
+      ]
+    ])('accepts an opaque-origin app request with %s', async (_label, headers) => {
       await loadAndRegister()
       const streamUrl = await registerTestPdf('/test/file.pdf', { size: 1000 })
 
       const response = await getProtocolHandler()(
-        makeRequest(
-          streamUrl,
-          { origin: 'null', 'sec-fetch-site': 'cross-site' },
-          { withOrigin: false }
-        )
-      )
-
-      expect(response.status).toBe(200)
-    })
-
-    it('accepts an opaque-origin app request when Chromium omits the referer', async () => {
-      await loadAndRegister()
-      const streamUrl = await registerTestPdf('/test/file.pdf', { size: 1000 })
-
-      const response = await getProtocolHandler()(
-        makeRequest(
-          streamUrl,
-          { origin: 'null', 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors' },
-          { withOrigin: false }
-        )
+        makeRequest(streamUrl, headers, { withOrigin: false })
       )
 
       expect(response.status).toBe(200)

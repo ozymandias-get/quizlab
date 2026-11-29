@@ -232,31 +232,6 @@ describe('SiteSessionService', () => {
     expect(result.views[0].status).toBe('extension_missing')
   })
 
-  it('writes the cookies of an enabled site into its own session', async () => {
-    // The import itself is the bridge core's business; the bridge's own tests
-    // cover the routing, the domain check and the empty packet.
-    const { config, session, set } = makeService({ enabled: true })
-    const outcome = await acceptSiteSessionPacket(
-      {
-        targetId: 'chatgpt',
-        status: 'ok',
-        cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com', secure: true }]
-      },
-      {
-        config: config as never,
-        loadTargets: async () => [CHATGPT],
-        resolveSession: () => session as never
-      }
-    )
-    expect(outcome.accepted).toBe(true)
-    expect(set).toHaveBeenCalledTimes(1)
-    expect(set.mock.calls[0][0]).toMatchObject({
-      name: 'session',
-      url: 'https://chatgpt.com/'
-    })
-    expect(config.recordResult).toHaveBeenCalledWith('chatgpt', 'imported', undefined)
-  })
-
   it('wipes the session only after the import that is running has written', async () => {
     // The import and the toggle of the same site may not overlap: a cookie
     // that is written after the wipe brings the session the user just

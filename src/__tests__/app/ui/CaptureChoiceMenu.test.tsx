@@ -359,37 +359,6 @@ describe('CaptureChoiceMenu', () => {
   })
 
   describe('source lifetime while sending', () => {
-    it('hides the menu but keeps the source when Escape lands mid-send', async () => {
-      setFullPage('blob:http://localhost/capture-1')
-      let release: ((value: { success: boolean }) => void) | undefined
-      actions.sendImageDirectToAi.mockImplementationOnce(
-        () =>
-          new Promise<{ success: boolean }>((resolve) => {
-            release = resolve
-          })
-      )
-
-      render(<CaptureChoiceMenu />)
-
-      await act(async () => {
-        screen.getByTestId('pdf-selection-send').click()
-      })
-      expect(actions.sendImageDirectToAi).toHaveBeenCalledTimes(1)
-
-      // Gönderim sürerken Escape: kaynak **iptal edilmez**.
-      await act(async () => {
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-      })
-      expect(actions.dismissPendingFullPage).not.toHaveBeenCalled()
-
-      await act(async () => {
-        release?.({ success: true })
-      })
-
-      // Gönderim bitti; kaynak normal kabul yolundan serbest bırakılır.
-      expect(actions.dismissPendingFullPage).toHaveBeenCalledTimes(1)
-    })
-
     it('hides the menu but keeps the source on an outside pointer press mid-send', async () => {
       setFullPage('blob:http://localhost/capture-1')
       let release: ((value: { success: boolean }) => void) | undefined

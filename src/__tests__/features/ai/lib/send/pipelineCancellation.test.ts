@@ -62,15 +62,6 @@ describe('per-content cancellation', () => {
       expect(content.executeJavaScript).not.toHaveBeenCalled()
     })
 
-    it('runs script normally when no cancellation flag is set', async () => {
-      const content = createSendContentMock({ success: true })
-      const params = makePipelineParams({ content, scheduledContent: content })
-      const result = await executePipelineStep<SendTextResult>(params)
-
-      expect(result.success).toBe(true)
-      expect(content.executeJavaScript).toHaveBeenCalledTimes(1)
-    })
-
     it('newest request wins - resetting flag allows execution', async () => {
       const content = createSendContentMock({ success: true })
       const flag = getOrCreateCancelFlag(content)
@@ -84,6 +75,7 @@ describe('per-content cancellation', () => {
       const params = makePipelineParams({ content, scheduledContent: content })
       const result = await executePipelineStep<SendTextResult>(params)
       expect(result.success).toBe(true)
+      expect(content.executeJavaScript).toHaveBeenCalledTimes(1)
     })
   })
 })

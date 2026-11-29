@@ -99,17 +99,13 @@ describe('electron/core/logger', () => {
       expect(console.debug).toHaveBeenCalledWith('debug-msg')
     })
 
-    it('suppresses trace in production', async () => {
+    it.each([
+      ['trace', 'silent-trace'],
+      ['debug', 'silent-debug']
+    ] as const)('suppresses %s in production', async (method, message) => {
       process.env.NODE_ENV = 'production'
       const { Logger } = await loadLogger()
-      Logger.trace('silent-trace')
-      expect(console.debug).not.toHaveBeenCalled()
-    })
-
-    it('suppresses debug in production', async () => {
-      process.env.NODE_ENV = 'production'
-      const { Logger } = await loadLogger()
-      Logger.debug('silent-debug')
+      Logger[method](message)
       expect(console.debug).not.toHaveBeenCalled()
     })
   })

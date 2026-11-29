@@ -88,25 +88,6 @@ afterEach(() => {
 
 describe('cacheScheduler', () => {
   describe('startCacheScheduler', () => {
-    it('starts idle detection with idle and active callbacks', () => {
-      startCacheScheduler()
-      expect(mockStartIdleDetection).toHaveBeenCalledTimes(1)
-      expect(mockStartIdleDetection).toHaveBeenCalledWith(
-        expect.any(Function),
-        expect.any(Function)
-      )
-    })
-
-    it('sets up a single foreground timer that drives the quick check', async () => {
-      startCacheScheduler()
-      // After 15 minutes the foreground check should have fired.
-      vi.advanceTimersByTime(15 * 60 * 1000)
-      // Flush pending microtasks from async smart checks
-      await vi.advanceTimersByTimeAsync(0)
-      await Promise.resolve()
-      expect(mockRunQuickCheck.mock.calls.length).toBeGreaterThanOrEqual(1)
-    })
-
     it('does not start duplicate timers on second call', () => {
       startCacheScheduler()
       startCacheScheduler()

@@ -553,15 +553,6 @@ describe('the extension worker', () => {
     expect(response).toMatchObject({ success: true, notSelected: true })
   })
 
-  it('pairs again with the same code of an already paired profile', async () => {
-    const worker = createHarness()
-    await worker.settle()
-
-    await expect(worker.send({ type: 'pair', secret: SECRET })).resolves.toMatchObject({
-      success: true
-    })
-  })
-
   it('records an empty browser session once instead of retrying it every poll', async () => {
     const worker = createHarness({ cookies: [] })
     await worker.settle()

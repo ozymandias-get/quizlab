@@ -127,4 +127,42 @@ describe('HistorySessionItem interaction structure', () => {
 
     await vi.waitFor(() => expect(onConfirmEdit).toHaveBeenCalledTimes(2))
   })
+
+  it('does not save when the blur follows an Escape cancel', () => {
+    const onConfirmEdit = vi.fn()
+    const onCancelEdit = vi.fn()
+    renderItem({
+      editingId: SESSION.id,
+      editTitle: SESSION.title,
+      onConfirmEdit,
+      onCancelEdit
+    })
+
+    const input = screen.getByDisplayValue(SESSION.title)
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(onCancelEdit).toHaveBeenCalledTimes(1)
+
+    // Escape unmounts the input, and the resulting blur used to reach the
+    // save handler. The cancellation latch must swallow it.
+    fireEvent.blur(input)
+
+    expect(onConfirmEdit).not.toHaveBeenCalled()
+  })
+
+  it('saves once when Enter is followed by the input blur', () => {
+    const onConfirmEdit = vi.fn()
+    renderItem({
+      editingId: SESSION.id,
+      editTitle: SESSION.title,
+      onConfirmEdit
+    })
+
+    const input = screen.getByDisplayValue(SESSION.title)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.blur(input)
+
+    expect(onConfirmEdit).toHaveBeenCalledTimes(1)
+    expect(onConfirmEdit).toHaveBeenCalledWith(SESSION.id)
+  })
 })
