@@ -305,24 +305,14 @@ void invalidAutomationArgs
 void _everyChannelMapped
 void _noChannelIsBoth
 
-describe('IPC contract', () => {
-  // The two parity checks above resolve to `true` or the file does not compile;
-  // `RendererCoversContract extends true[]` is already proven by the annotated
-  // consts. This is the runtime witness that keeps those consts from being
-  // elided as unused.
-  //
-  // electronApi.ts is hand-written and keyed by method name, not channel name,
-  // so the mapping is explicit. The rule: the contract's payload must be
-  // assignable to the renderer-facing result. A wider renderer type (the
-  // deliberate `| null` widening documented on ElectronApi) passes; a missing
-  // payload field or a changed payload type does not. Key sets are compared in
-  // both directions as well, because assignability alone cannot see a dropped
-  // *optional* field.
-  it('keeps the renderer-facing result in step with the contract payload', () => {
-    expect(rendererIsNotNarrower).toBe(true)
-    expect(rendererKeysMatch).toBe(true)
-  })
+// The parity checks are compile-time: `RendererCoversContract extends true[]`
+// and `RendererKeysMatchContract extends true[]` are proven by the annotated
+// consts, so there is no runtime branch left to assert. Keep the consts
+// referenced so the checks stay in the program.
+void rendererIsNotNarrower
+void rendererKeysMatch
 
+describe('IPC contract', () => {
   // The four site-session channels are the seam between the main process and
   // the settings UI. Their wire names are part of the contract with the
   // preload, so they are pinned here at runtime as well as at compile time.

@@ -7,7 +7,6 @@ export const mockState = {
     warn: vi.fn()
   },
   mockUsePrompts: vi.fn((): { activePromptText: string | null } => ({ activePromptText: '' })),
-  mockSafeContentPaste: vi.fn(() => true),
   mockUseTextInputMode: vi.fn(
     (): {
       textInputMode: 'auto' | 'paste' | 'typing'

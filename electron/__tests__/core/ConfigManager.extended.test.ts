@@ -264,25 +264,13 @@ describe('ConfigManager - Race Conditions', () => {
 })
 
 describe('ConfigManager - JSON Edge Cases', () => {
-  it('handles empty JSON object', async () => {
+  it.each([
+    ['an empty JSON object', '{}'],
+    ['malformed JSON', '{invalid json'],
+    ['empty file content', '']
+  ])('reads %s as an empty config', async (_label, contents) => {
     const { manager, filePath } = createTempManager()
-    writeFileSync(filePath, '{}', 'utf8')
-
-    const result = await manager.read()
-    expect(result).toEqual({})
-  })
-
-  it('handles malformed JSON gracefully', async () => {
-    const { manager, filePath } = createTempManager()
-    writeFileSync(filePath, '{invalid json', 'utf8')
-
-    const result = await manager.read()
-    expect(result).toEqual({})
-  })
-
-  it('handles empty file content', async () => {
-    const { manager, filePath } = createTempManager()
-    writeFileSync(filePath, '', 'utf8')
+    writeFileSync(filePath, contents, 'utf8')
 
     const result = await manager.read()
     expect(result).toEqual({})

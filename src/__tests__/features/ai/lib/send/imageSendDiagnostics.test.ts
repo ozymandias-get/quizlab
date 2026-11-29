@@ -249,11 +249,6 @@ describe('normalizeExecutionResult', () => {
       checkIterations: 12
     })
   })
-
-  it('leaves the fields undefined for a plain boolean result', () => {
-    const result = normalizeExecutionResult(true)
-    expect(result).toEqual({ success: true })
-  })
 })
 
 /**

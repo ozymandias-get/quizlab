@@ -50,6 +50,7 @@ describe('useAppShellState', () => {
   describe('updateNotice', () => {
     it('close hides the banner', () => {
       const { result } = renderHook(() => useAppShellState())
+      expect(result.current.updateNotice.isVisible).toBe(true)
       act(() => {
         result.current.updateNotice.close()
       })

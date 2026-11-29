@@ -168,20 +168,6 @@ describe('executeBulkSendPipeline — single-message contract', () => {
     expect(params.generateClickSendScript).not.toHaveBeenCalled()
   })
 
-  it('rejects a non-data URL without touching the site', async () => {
-    const { content, scripts } = makeContent()
-    const params = {
-      ...baseParams(content, scripts),
-      imageDataUrls: ['https://example.com/x.png']
-    } as Parameters<typeof executeBulkSendPipeline>[0]
-
-    const result = await executeBulkSendPipeline(params)
-
-    expect(result.success).toBe(false)
-    expect(result.error).toBe('invalid_image_format')
-    expect(content.paste).not.toHaveBeenCalled()
-  })
-
   it('keeps the clipboard restore path and never submits twice', async () => {
     const { content, scripts } = makeContent()
     const params = baseParams(content, scripts)

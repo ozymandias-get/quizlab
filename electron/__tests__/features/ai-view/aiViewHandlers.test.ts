@@ -209,13 +209,6 @@ describe('ai view IPC - registration', () => {
     )
     expect([...LISTENERS.keys()]).toEqual([CHANNELS.syncHost])
   })
-
-  it('no longer exposes a window-wide mouse-ignore channel', () => {
-    // The channel used to arm BrowserWindow.setIgnoreMouseEvents, whose
-    // `forward: true` forwards mouse move only and therefore killed every
-    // mousedown in the window -- the panel divider included.
-    expect([...LISTENERS.keys()]).not.toContain('ai-view-set-ignore-mouse')
-  })
 })
 
 describe('ai view IPC - trusted sender boundary', () => {

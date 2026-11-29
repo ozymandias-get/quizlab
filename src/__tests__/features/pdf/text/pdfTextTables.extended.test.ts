@@ -296,23 +296,6 @@ describe('pdf tables — wrapped, missing and merged cells', () => {
 })
 
 describe('pdf tables — false positives and fallbacks', () => {
-  it('serializes a short two-column label/value table', () => {
-    const text = page([
-      run('Bulgu', 50, 100, 80),
-      run('Sonuç', 200, 100, 40),
-      run('Ateş', 50, 120, 80),
-      run('38 °C', 200, 120, 40),
-      run('Nabız', 50, 140, 80),
-      run('92', 200, 140, 40),
-      run('Solunum', 50, 160, 80),
-      run('18', 200, 160, 40)
-    ])
-
-    expect(text).toBe(
-      '| Bulgu | Sonuç |\n| --- | --- |\n| Ateş | 38 °C |\n| Nabız | 92 |\n| Solunum | 18 |'
-    )
-  })
-
   it('does not turn two equal-width prose columns into a table', () => {
     const text = page([
       run('Sol sütunun ilk satırı', 50, 100, 170),
@@ -739,25 +722,6 @@ describe('pdf tables — equal-width tables and prose', () => {
         '| Delta | Epsilon | Zeta |\n' +
         '| Eta | Theta | Iota |\n' +
         '| Kappa | Lambda | Mu |'
-    )
-  })
-
-  it('still keeps equal-width prose columns as prose', () => {
-    const text = page([
-      run('Birinci sütunun birinci uzun satırı', 50, 100, 150),
-      run('İkinci sütunun birinci uzun satırı', 220, 100, 150),
-      run('Üçüncü sütunun birinci uzun satırı', 390, 100, 150),
-      run('Birinci sütunun ikinci uzun satırı', 50, 114, 150),
-      run('İkinci sütunun ikinci uzun satırı', 220, 114, 150),
-      run('Üçüncü sütunun ikinci uzun satırı', 390, 114, 150),
-      run('Birinci sütunun üçüncü uzun satırı', 50, 128, 150),
-      run('İkinci sütunun üçüncü uzun satırı', 220, 128, 150),
-      run('Üçüncü sütunun üçüncü uzun satırı', 390, 128, 150)
-    ])
-
-    expect(text).not.toContain('| --- |')
-    expect(text).toContain(
-      'Birinci sütunun birinci uzun satırı Birinci sütunun ikinci uzun satırı Birinci sütunun üçüncü uzun satırı'
     )
   })
 

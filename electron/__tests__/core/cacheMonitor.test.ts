@@ -49,6 +49,9 @@ describe('getDirectorySize', () => {
     const nested = await getDirectorySize(tempDir)
     expect(nested.fileCount).toBe(3)
     expect(nested.totalBytes).toBe(18)
+    // The walk used to build a per-file `entrySizes` map that nothing read.
+    // Pin the aggregate-only shape so the dead state cannot come back.
+    expect(Object.keys(nested).sort()).toEqual(['fileCount', 'totalBytes'])
 
     const asFile = await getDirectorySize(path.join(tempDir, 'a.txt'))
     expect(asFile.fileCount).toBe(1)
@@ -59,23 +62,6 @@ describe('getDirectorySize', () => {
     const result = await getDirectorySize('/nonexistent-path-12345')
     expect(result.totalBytes).toBe(0)
     expect(result.fileCount).toBe(0)
-  })
-
-  it('exposes only aggregate totals, with no per-file accumulation', async () => {
-    // The walk used to build an `entrySizes` Map with one entry per file, which
-    // nothing in production read and which cost ~8% of every cache scheduler
-    // tick on a realistic cache tree. The result shape is pinned here so the
-    // dead per-file state cannot quietly come back.
-    const subDir = path.join(tempDir, 'sub')
-    mkdirSync(subDir)
-    writeFileSync(path.join(tempDir, 'a.txt'), 'aaa')
-    writeFileSync(path.join(subDir, 'b.txt'), 'bbbb')
-
-    const result = await getDirectorySize(tempDir)
-
-    expect(Object.keys(result).sort()).toEqual(['fileCount', 'totalBytes'])
-    expect(result.fileCount).toBe(2)
-    expect(result.totalBytes).toBe(7)
   })
 })
 
