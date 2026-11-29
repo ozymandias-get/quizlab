@@ -1,0 +1,197 @@
+/**
+ * The automatic discovery script is the only discovery code that runs inside
+ * the managed Electron view. Its differential mode writes one character, so the
+ * safety rules are proven on a real DOM rather than by string inspection.
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { generateDiscoverComposerScript } from '../../../features/automation/automationScripts/generators/discoverComposer.js'
+
+interface DiscoveryResult {
+  stage: string
+  cancelled: boolean
+  input: { selector: string; candidates: string[] } | null
+  button: { selector: string; candidates: string[] } | null
+  inputEvidence: { score: number; scoreGap: number; rejected: string | null } | null
+  buttonEvidence: { score: number; scoreGap: number; rejected: string | null } | null
+  pairEvidence: { score: number; rejected: boolean } | null
+  differential: {
+    phase: string
+    skipReason: string | null
+    appearedControls: number
+    enabledControls: number
+    cleanedUp: boolean
+    navigated: boolean
+  } | null
+  probeCleanup?: string
+  error?: string
+}
+
+function stubRect(el: Element, top: number, left: number, width: number, height: number): void {
+  el.getBoundingClientRect = () =>
+    ({
+      x: left,
+      y: top,
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      toJSON: () => ({})
+    }) as DOMRect
+}
+
+function buildPage(options: { initialText?: string; buttonOnText?: boolean } = {}) {
+  document.body.innerHTML = ''
+  Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
+  const shell = document.createElement('div')
+  shell.setAttribute('data-composer-body', '')
+  const composer = document.createElement('div')
+  composer.id = 'prompt-textarea'
+  composer.setAttribute('contenteditable', 'true')
+  composer.setAttribute('role', 'textbox')
+  composer.setAttribute('aria-label', 'Ask anything')
+  composer.innerHTML = '<p><br></p>'
+  if (options.initialText) composer.textContent = options.initialText
+  const controls = document.createElement('div')
+  shell.append(composer, controls)
+  document.body.append(shell)
+  stubRect(shell, 700, 0, 800, 120)
+  stubRect(composer, 720, 20, 600, 48)
+  stubRect(controls, 720, 640, 120, 48)
+
+  if (options.buttonOnText !== false) {
+    const sync = () => {
+      const text = composer.textContent || ''
+      const existing = controls.querySelector('[data-testid="send"]')
+      if (text.length > 0 && !existing) {
+        const button = document.createElement('button')
+        button.setAttribute('data-testid', 'send')
+        button.setAttribute('type', 'submit')
+        button.setAttribute('aria-label', 'Send message')
+        stubRect(button, 722, 730, 40, 40)
+        controls.append(button)
+      } else if (text.length === 0 && existing) {
+        existing.remove()
+      }
+    }
+    sync()
+    new MutationObserver(sync).observe(composer, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    })
+  }
+
+  return { composer, controls, shell }
+}
+
+function runStaticScript(): Promise<DiscoveryResult> {
+  return (0, eval)(generateDiscoverComposerScript({ mode: 'static' })) as Promise<DiscoveryResult>
+}
+
+function runDifferentialScript(): Promise<DiscoveryResult> {
+  return (0, eval)(
+    generateDiscoverComposerScript({
+      mode: 'differential',
+      composerSelectors: ['#prompt-textarea'],
+      composerFingerprint: { tag: 'div', role: 'textbox', contentEditable: true },
+      probeWindowMs: 300
+    })
+  ) as Promise<DiscoveryResult>
+}
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+describe('automatic discovery generator', () => {
+  it('finds the composer statically without writing to the page', async () => {
+    const { composer } = buildPage({ buttonOnText: false })
+    const before = composer.textContent
+
+    const result = await runStaticScript()
+
+    expect(result.error).toBeUndefined()
+    expect(result.input?.selector).toBeTruthy()
+    expect(result.inputEvidence?.score).toBeGreaterThanOrEqual(55)
+    expect(result.button).toBeNull()
+    expect(composer.textContent).toBe(before)
+  })
+
+  it('finds the send control by a bounded differential probe and cleans up', async () => {
+    const { composer } = buildPage()
+
+    const result = await runDifferentialScript()
+
+    expect(result.stage).toBe('differential')
+    expect(result.button?.selector).toBeTruthy()
+    expect(result.differential?.phase).toBe('probe_ran')
+    expect(result.differential?.cleanedUp).toBe(true)
+    expect(result.probeCleanup).toBe('cleared')
+    expect(result.differential?.navigated).toBe(false)
+    // The probe character is gone; nothing was submitted.
+    expect(composer.textContent).toBe('')
+    expect(document.querySelector('[data-testid="send"]')).toBeNull()
+  })
+
+  it('refuses to probe a composer that already holds a draft', async () => {
+    const { composer } = buildPage({ initialText: 'yarım kalan mesaj' })
+
+    const result = await runDifferentialScript()
+
+    expect(result.differential?.phase).toBe('probe_skipped')
+    expect(result.differential?.skipReason).toBe('composer_not_empty')
+    expect(composer.textContent).toBe('yarım kalan mesaj')
+  })
+
+  it('refuses to probe a focused composer that the user may be typing into', async () => {
+    const { composer } = buildPage()
+    composer.focus()
+
+    const result = await runDifferentialScript()
+
+    expect(result.differential?.skipReason).toBe('user_interacting')
+    expect(composer.textContent).toBe('')
+  })
+
+  it('never clears text the user added while the probe was running', async () => {
+    const { composer } = buildPage()
+    let edited = false
+    new MutationObserver(() => {
+      if (edited) return
+      if (composer.textContent === '.') {
+        edited = true
+        composer.textContent = '.x'
+      }
+    }).observe(composer, { childList: true, subtree: true, characterData: true })
+
+    const result = await runDifferentialScript()
+
+    expect(result.differential?.phase).toBe('probe_ran')
+    expect(result.differential?.cleanedUp).toBe(false)
+    expect(result.probeCleanup).toBe('content_changed')
+    expect(composer.textContent).toBe('.x')
+  })
+
+  it('stops on an abort signal and reports a cancelled observation', async () => {
+    buildPage()
+    const script = generateDiscoverComposerScript({
+      mode: 'differential',
+      composerSelectors: ['#prompt-textarea'],
+      composerFingerprint: { tag: 'div', role: 'textbox', contentEditable: true },
+      probeWindowMs: 1200
+    })
+    const promise = (0, eval)(script) as Promise<DiscoveryResult>
+    window.setTimeout(() => {
+      ;(
+        window as typeof window & { __quizlabAbortController?: AbortController }
+      ).__quizlabAbortController?.abort()
+    }, 150)
+    const result = await promise
+
+    expect(result.cancelled).toBe(true)
+    expect(result.differential?.navigated).toBe(true)
+  })
+})

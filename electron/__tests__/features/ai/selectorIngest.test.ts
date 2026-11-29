@@ -108,6 +108,125 @@ function depsIngest(ingest: ReturnType<typeof createSelectorIngest>) {
   return ingest(payload())
 }
 
+function autoPair(
+  overrides: {
+    input?: Record<string, unknown>
+    button?: Record<string, unknown>
+    discovery?: Record<string, unknown>
+    configs?: Record<string, unknown>
+  } = {}
+) {
+  return {
+    version: 1,
+    requestId: 'request-0123456789abcdef',
+    hostname: 'chatgpt.com',
+    field: 'pair',
+    input: {
+      selector: '#composer',
+      candidates: ['#composer'],
+      fingerprint: { tag: 'textarea', dataTestId: 'prompt' },
+      sourceUrl: 'https://chatgpt.com/',
+      ...(overrides.input ?? {})
+    },
+    button: {
+      selector: '#send',
+      candidates: ['#send'],
+      fingerprint: { tag: 'button', type: 'submit', ariaLabel: 'Send message' },
+      sourceUrl: 'https://chatgpt.com/',
+      ...(overrides.button ?? {})
+    },
+    discovery: {
+      stage: 'pair',
+      confidence: 90,
+      pairScore: 80,
+      inputGap: 40,
+      buttonGap: 35,
+      probeCleanedUp: true,
+      ...(overrides.discovery ?? {})
+    },
+    sourceUrl: 'https://chatgpt.com/',
+    ...(overrides.configs ? {} : {})
+  }
+}
+
+/**
+ * Automatic pairs must clear a higher bar than manual picks, and a site that
+ * already has both locators is never overwritten by discovery.
+ */
+describe('automatic discovery pair ingest', () => {
+  function createAutoIngest(configs: Record<string, Record<string, unknown>> = {}) {
+    return createIngest({
+      view: OPEN_VIEW,
+      configs,
+      result: (script: string) =>
+        script.includes("field: 'button'")
+          ? verified({
+              field: 'button',
+              action: 'verify_locator',
+              matchedSelector: '#send',
+              descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
+            })
+          : verified({
+              field: 'input',
+              matchedSelector: '#composer',
+              descriptor: { tag: 'textarea', dataTestId: 'prompt' }
+            })
+    })
+  }
+
+  it('accepts a high-confidence automatic pair after the normal verification', async () => {
+    const deps = createAutoIngest()
+    const result = await deps.ingest(autoPair())
+    expect(result).toEqual({ status: 'saved', hostname: 'chatgpt.com', field: 'pair' })
+    expect(deps.savePatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses low-confidence automatic evidence before writing anything', async () => {
+    const deps = createAutoIngest()
+    const result = await deps.ingest(autoPair({ discovery: { confidence: 60, inputGap: 4 } }))
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'discovery_confidence_insufficient'
+    })
+    expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
+  it('refuses an automatic pair whose probe did not clean up', async () => {
+    const deps = createAutoIngest()
+    const result = await deps.ingest(autoPair({ discovery: { probeCleanedUp: false } }))
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'discovery_probe_cleanup_failed'
+    })
+  })
+
+  it('never overwrites a site that already has both locators', async () => {
+    const deps = createAutoIngest({
+      'chatgpt.com': { version: 2, input: '#old-input', button: '#old-button' }
+    })
+    const result = await deps.ingest(autoPair())
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'existing_selector_kept'
+    })
+    expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
+  it('refuses an automatic pair whose fingerprints are bare tags', async () => {
+    const deps = createAutoIngest()
+    const result = await deps.ingest(
+      autoPair({
+        input: { fingerprint: { tag: 'div' } },
+        button: { fingerprint: { tag: 'button' } }
+      })
+    )
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'discovery_identity_insufficient'
+    })
+  })
+})
+
 describe('selector ingestion', () => {
   it('stores the verified pick and announces it', async () => {
     const deps = createIngest({ view: OPEN_VIEW })

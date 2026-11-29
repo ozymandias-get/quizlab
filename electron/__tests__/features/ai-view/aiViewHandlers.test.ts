@@ -126,6 +126,7 @@ const CHANNELS = {
   inputEvent: 'ai-view-send-input-event',
   paste: 'ai-view-paste',
   focus: 'ai-view-focus',
+  discover: 'ai-selector-discover',
   syncHost: 'ai-view-sync-host',
   event: 'ai-view-event'
 }
@@ -204,7 +205,8 @@ describe('ai view IPC - registration', () => {
         CHANNELS.insertText,
         CHANNELS.inputEvent,
         CHANNELS.paste,
-        CHANNELS.focus
+        CHANNELS.focus,
+        CHANNELS.discover
       ].sort()
     )
     expect([...LISTENERS.keys()]).toEqual([CHANNELS.syncHost])
@@ -231,7 +233,8 @@ describe('ai view IPC - trusted sender boundary', () => {
     CHANNELS.insertText,
     CHANNELS.inputEvent,
     CHANNELS.paste,
-    CHANNELS.focus
+    CHANNELS.focus,
+    CHANNELS.discover
   ]
 
   it('returns a failure envelope for an untrusted sender instead of acting', async () => {

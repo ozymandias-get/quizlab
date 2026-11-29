@@ -356,15 +356,37 @@ export async function getCachedAiConfig(options: {
   }
 
   try {
-    const customConfig = (await queryClient.fetchQuery({
+    const api = getElectronApi()
+    let customConfig = (await queryClient.fetchQuery({
       queryKey: AI_CONFIG_KEY(hostname),
       queryFn: () => {
-        const api = getElectronApi()
         if (!api) return null
         return api.getAiConfig(hostname)
       },
       staleTime: 1000 * 60 * 5
     })) as AiConfig | null
+
+    // First-run setup: no stored composer pair yet. Ask the managed view to
+    // discover it automatically; the main process re-verifies every candidate
+    // against this same DOM and refuses to overwrite an existing locator. A
+    // failure simply leaves the manual Magic Selector as the next step.
+    const storedSelectors =
+      customConfig && typeof customConfig === 'object'
+        ? (customConfig as { input?: unknown; button?: unknown })
+        : null
+    const needsDiscovery = !storedSelectors || !storedSelectors.input || !storedSelectors.button
+    if (needsDiscovery && api && typeof api.aiView?.discoverSelectors === 'function') {
+      try {
+        const outcome = await api.aiView.discoverSelectors(hostname)
+        if (outcome?.status === 'detected') {
+          invalidateConfigCaches()
+          await queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY(hostname) })
+          customConfig = (await api.getAiConfig(hostname)) as AiConfig | null
+        }
+      } catch (err) {
+        reportSuppressedError('discoverAiSelectors', { cause: err })
+      }
+    }
 
     const selectorConfig = customConfig && typeof customConfig === 'object' ? customConfig : null
 

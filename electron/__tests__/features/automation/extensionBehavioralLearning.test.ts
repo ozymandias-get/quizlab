@@ -1,0 +1,155 @@
+/**
+ * Behavioral learning reads element identity, never message content.
+ *
+ * The test drives the real generated engine and the real content script with
+ * trusted events, then inspects the only thing that leaves the page: the
+ * transfer message.
+ */
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const EXTENSION_DIR = path.join(process.cwd(), 'extensions/quizlab-session-extension/content')
+const ENGINE_SOURCE = readFileSync(path.join(EXTENSION_DIR, 'selector-engine.js'), 'utf-8')
+const LEARNING_SOURCE = readFileSync(path.join(EXTENSION_DIR, 'learning.js'), 'utf-8')
+
+interface SentMessage {
+  type: string
+  sessionId?: string
+  payload?: Record<string, unknown>
+}
+
+const trustedEvents = new WeakSet<Event>()
+function trusted<T extends Event>(event: T): T {
+  trustedEvents.add(event)
+  return event
+}
+
+function stubRect(el: Element, top: number, left: number, width: number, height: number): void {
+  el.getBoundingClientRect = () =>
+    ({
+      x: left,
+      y: top,
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      toJSON: () => ({})
+    }) as DOMRect
+}
+
+function buildPage() {
+  Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
+  const shell = document.createElement('div')
+  shell.setAttribute('data-composer-body', '')
+  const editor = document.createElement('div')
+  editor.setAttribute('contenteditable', 'true')
+  editor.setAttribute('role', 'textbox')
+  editor.setAttribute('data-testid', 'prompt-textarea')
+  editor.setAttribute('aria-label', 'Message')
+  const send = document.createElement('button')
+  send.setAttribute('type', 'submit')
+  send.setAttribute('aria-label', 'Send message')
+  shell.append(editor, send)
+  const conversation = document.createElement('main')
+  document.body.append(shell, conversation)
+  stubRect(shell, 700, 0, 800, 120)
+  stubRect(editor, 720, 20, 600, 48)
+  stubRect(send, 722, 730, 40, 40)
+  return { editor, send, conversation }
+}
+
+describe('behavioral learning content script', () => {
+  let sent: SentMessage[]
+  let listeners: Array<(message: unknown) => void>
+
+  beforeEach(() => {
+    document.body.replaceChildren()
+    sent = []
+    listeners = []
+    vi.stubGlobal('chrome', {
+      runtime: {
+        sendMessage: (message: SentMessage, callback: (response: unknown) => void) => {
+          sent.push(message)
+          callback({ ok: true })
+        },
+        onMessage: {
+          addListener: (listener: (message: unknown) => void) => listeners.push(listener),
+          removeListener: () => {}
+        },
+        lastError: undefined
+      }
+    })
+    ;(globalThis as { QuizlabSelectorEngine?: unknown }).QuizlabSelectorEngine = new Function(
+      `${ENGINE_SOURCE}\n;return QuizlabSelectorEngine;`
+    )()
+    ;(
+      globalThis as { __quizlabPickerTestTrustedEvents?: WeakSet<Event> }
+    ).__quizlabPickerTestTrustedEvents = trustedEvents
+    new Function(LEARNING_SOURCE)()
+  })
+
+  afterEach(() => {
+    ;(globalThis as { __quizlabLearningCleanup?: () => void }).__quizlabLearningCleanup?.()
+    vi.unstubAllGlobals()
+  })
+
+  it('learns the pair after a real send and never carries the message text', async () => {
+    const { editor, send, conversation } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-1' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+
+    editor.textContent = 'gizli kullanıcı mesajı'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+
+    // The site swaps the mic for a send control while text exists.
+    send.style.display = ''
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+
+    editor.textContent = ''
+    const bubble = document.createElement('div')
+    bubble.textContent = 'assistant reply'
+    conversation.appendChild(bubble)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
+    expect(recorded).toBeTruthy()
+    expect(recorded?.payload?.input).toBeTruthy()
+    expect(recorded?.payload?.button).toBeTruthy()
+    expect(recorded?.payload?.behavioral).toMatchObject({
+      sendControlClicked: true,
+      composerCleared: true,
+      conversationChanged: true
+    })
+    // Privacy: the serialized transfer contains element identity only. The
+    // draft and the assistant reply must not appear anywhere in it.
+    const serialized = JSON.stringify(recorded)
+    expect(serialized).not.toContain('gizli kullanıcı mesajı')
+    expect(serialized).not.toContain('assistant reply')
+  })
+
+  it('does not invent a button after an Enter-only interaction without evidence', async () => {
+    const { editor } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-2' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    editor.dispatchEvent(
+      trusted(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    )
+    editor.textContent = ''
+
+    await new Promise((resolve) => window.setTimeout(resolve, 700))
+
+    expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
+  })
+})

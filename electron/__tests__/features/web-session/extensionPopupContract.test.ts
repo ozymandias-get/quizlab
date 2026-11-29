@@ -470,12 +470,16 @@ describe('extension side panel', () => {
     expect(panelHtml).toContain('id="pick-pair-btn"')
     expect(panelHtml).toContain('id="pick-input-btn"')
     expect(panelHtml).toContain('id="pick-button-btn"')
+    expect(panelHtml).toContain('id="auto-detect-btn"')
+    expect(panelHtml).toContain('id="learn-normal-btn"')
     expect(panelHtml).toContain('id="selector-site"')
     expect(panelHtml).toContain('id="selector-input-status"')
     expect(panelHtml).toContain('id="selector-button-status"')
     expect(panelHtml).toContain('id="selector-preview"')
-    expect(panelJs).toContain("type: 'selector_state'")
-    expect(panelJs).toContain("type: 'selector_start'")
+    expect(panelJs).toContain("'selector_state'")
+    expect(panelJs).toContain("'selector_start'")
+    expect(panelJs).toContain("'selector_autodiscover'")
+    expect(panelJs).toContain("'selector_learn'")
 
     expect(existsSync(path.join(EXT_DIR, 'content/picker.js'))).toBe(true)
     expect(existsSync(path.join(EXT_DIR, 'content/selector-engine.js'))).toBe(true)
@@ -489,6 +493,7 @@ describe('extension side panel', () => {
       'background.js',
       'sidepanel.js',
       'content/picker.js',
+      'content/learning.js',
       'content/selector-engine.js'
     ]) {
       const source = readFileSync(path.join(EXT_DIR, file), 'utf-8')

@@ -309,6 +309,16 @@ export interface IpcInvokeRequestMap {
     result: IpcResult<boolean>
   }
 
+  [IPC_CHANNELS.AI_SELECTOR_DISCOVER]: {
+    args: [hostname: string]
+    result: IpcResult<{
+      status: string
+      hostname?: string
+      savedFields?: Array<'input' | 'button'>
+      reason?: string
+    }>
+  }
+
   // Site session management (per-site Chrome session import)
   [IPC_CHANNELS.SITE_SESSION_LIST]: {
     args: []

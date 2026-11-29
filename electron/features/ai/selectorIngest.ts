@@ -25,6 +25,10 @@ import {
   type SelectorTransferField
 } from '../../../shared/constants/selectorTransfer.js'
 import { canonicalizeHostname } from '../../../shared/selectorConfig.js'
+import {
+  DISCOVERY_MIN_SCORE_GAP,
+  DISCOVERY_PAIR_MIN_SCORE
+} from '../../../shared/selectorDiscovery/index.js'
 import { generateVerifyLocatorScript } from '../automation/automationScripts/generators/verifyLocator.js'
 import { type AiConfigMap, locatorHealthPatch, resolveConfigForHostname } from './aiConfigDomain.js'
 import {
@@ -143,6 +147,22 @@ export type SelectorIngestResult =
   | { status: 'site_not_open' }
   | { status: 'verification_failed'; reason: string; failedField?: SelectorField }
   | { status: 'save_failed' }
+
+/**
+ * True when a fingerprint carries identity beyond its tag. An automatic pair
+ * built from two bare `<div>`/`<button>` tags cannot be told apart from twins and
+ * must go through the staged/manual path instead.
+ */
+function hasDistinctiveDiscoveryIdentity(fingerprint: AutomationElementFingerprint): boolean {
+  return Boolean(
+    fingerprint.contentEditable === true ||
+    fingerprint.ariaLabel ||
+    fingerprint.dataTestId ||
+    fingerprint.safeId ||
+    fingerprint.name ||
+    fingerprint.placeholder
+  )
+}
 
 export function createSelectorIngest(deps: SelectorIngestDeps) {
   return async function ingest(raw: unknown): Promise<SelectorIngestResult> {
@@ -367,6 +387,37 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
     }
 
     if (payload.field === 'pair') {
+      // Automatic discovery is held to a stricter bar than a manual pick: only
+      // a high-confidence, unambiguous pair may be written, the differential
+      // probe must have cleaned up, and a site that already has both locators is
+      // never overwritten. Manual picks keep their existing rules untouched.
+      if (payload.discovery) {
+        const discovery = payload.discovery
+        if (
+          discovery.confidence < 70 ||
+          discovery.pairScore < DISCOVERY_PAIR_MIN_SCORE ||
+          discovery.inputGap < DISCOVERY_MIN_SCORE_GAP ||
+          discovery.buttonGap < DISCOVERY_MIN_SCORE_GAP
+        ) {
+          return { status: 'verification_failed', reason: 'discovery_confidence_insufficient' }
+        }
+        if (discovery.probeCleanedUp === false) {
+          return { status: 'verification_failed', reason: 'discovery_probe_cleanup_failed' }
+        }
+        if (
+          !hasDistinctiveDiscoveryIdentity(payload.input.fingerprint) ||
+          !hasDistinctiveDiscoveryIdentity(payload.button.fingerprint)
+        ) {
+          return { status: 'verification_failed', reason: 'discovery_identity_insufficient' }
+        }
+        const discoveryConfigs = await deps.readConfigs()
+        const discoveryExisting =
+          resolveConfigForHostname(discoveryConfigs, storedHost) ?? undefined
+        if (discoveryExisting?.input && discoveryExisting?.button) {
+          return { status: 'verification_failed', reason: 'existing_selector_kept' }
+        }
+      }
+
       const verifiedInput = await verifyOneField('input', payload.input)
       if (!verifiedInput.ok) {
         return {

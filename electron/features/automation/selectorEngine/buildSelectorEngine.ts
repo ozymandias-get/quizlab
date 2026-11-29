@@ -12,7 +12,10 @@
  * The generated file is committed so the folder Chrome loads is complete, and
  * the drift check fails when it no longer matches this source.
  */
-import { buildInjectedPickerDomHelpers } from '../lib/injectedPickerDom.js'
+import {
+  buildInjectedDiscoveryHelpers,
+  buildInjectedPickerDomHelpers
+} from '../lib/injectedPickerDom.js'
 import { buildPickerTargetingBlock } from '../pickerScript/targeting.js'
 
 /**
@@ -61,7 +64,19 @@ function buildExportsBlock(): string {
       findTextEntryControl: findTextEntryControl,
       isButtonLikeNode: isButtonLikeNode,
       inferSendLikeControl: inferSendLikeControl,
-      deepActiveElement: deepActiveElement
+      deepActiveElement: deepActiveElement,
+      discoverComposerPair: discoveryDiscoverComposerPair,
+      snapshotDiscoveryRegion: discoverySnapshotRegion,
+      diffDiscoveryRegion: discoveryDiffRegion,
+      isComposerEmpty: discoveryComposerIsEmpty,
+      learnedEvidence: discoveryLearnedEvidence,
+      findComposerContainer: discoveryFindComposerContainer,
+      discoveryThresholds: {
+          inputMinScore: DISCOVERY_INPUT_MIN_SCORE,
+          buttonMinScore: DISCOVERY_BUTTON_MIN_SCORE,
+          minScoreGap: DISCOVERY_MIN_SCORE_GAP,
+          pairMinScore: DISCOVERY_PAIR_MIN_SCORE
+      }
   };
 `
 }
@@ -79,6 +94,7 @@ export function buildSelectorEngineSource(): string {
   return `${HEADER}var QuizlabSelectorEngine = (function () {
   'use strict';
 ${buildInjectedPickerDomHelpers()}
+${buildInjectedDiscoveryHelpers()}
   const mainDoc = document;
   let step = 'input';
 ${buildPickerTargetingBlock()}${buildExportsBlock()}})();

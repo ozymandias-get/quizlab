@@ -45,6 +45,7 @@ export const IPC_CHANNELS = {
   AI_VIEW_SEND_INPUT_EVENT: 'ai-view-send-input-event',
   AI_VIEW_PASTE: 'ai-view-paste',
   AI_VIEW_FOCUS: 'ai-view-focus',
+  AI_SELECTOR_DISCOVER: 'ai-selector-discover',
   /** Fire-and-forget: host geometry + visibility, emitted by the single active host. */
   AI_VIEW_SYNC_HOST: 'ai-view-sync-host',
   /** Main -> renderer: lifecycle + console bridge for a managed view. */

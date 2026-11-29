@@ -68,7 +68,18 @@
     wrongKind: 'Bu alan hedef türüyle uyumlu değil. Doğru alanı seçin.',
     noSelector: 'Bu element için güvenilir bir seçici üretilemedi. Farklı bir element deneyin.',
     unsupported: 'Bu element erişilemeyen bir çerçeve veya kapalı Shadow DOM içinde.',
-    detached: 'Seçilen element sayfadan kaldırıldı. Yeniden seçin.'
+    detached: 'Seçilen element sayfadan kaldırıldı. Yeniden seçin.',
+    toolbarAuto: 'Sihirli Seçici · Otomatik tespit',
+    toolbarAutoHint: 'Mesaj alanı ve gönderme butonu aranıyor…',
+    autoReviewTitle: 'Otomatik tespit tamamlandı',
+    autoReviewDetail:
+      'Mesaj giriş alanı ve gönderme butonu otomatik bulundu. QuizLab’da doğrulayıp kaydedebilirsiniz.',
+    autoInputOnly:
+      'Mesaj alanı otomatik bulundu. Gönderme butonu henüz görünmüyor; butonu seçmek için üzerine gelip tıklayın.',
+    autoManual: 'Otomatik tespit yeterli kanıt üretemedi. Manuel seçim gerekiyor.',
+    autoUnsupported: 'Bu sayfada otomatik tespit kullanılamıyor. Manuel seçim gerekiyor.',
+    autoFailed: 'Otomatik tespit tamamlanamadı. Manuel seçim gerekiyor.',
+    autoScoreLabel: 'Otomatik güven'
   }
 
   let active = null
@@ -870,7 +881,11 @@
 
   function updateToolbarForStage(current, hintOverride, isWarning) {
     const { ui } = current
-    if (current.mode === 'guided') {
+    if (current.mode === 'auto') {
+      ui.toolbarTitle.textContent = TEXTS.toolbarAuto
+      ui.toolbarHint.textContent = hintOverride || TEXTS.toolbarAutoHint
+      ui.toolbarNextBtn.style.display = 'none'
+    } else if (current.mode === 'guided') {
       if (current.stage === 'input') {
         ui.toolbarTitle.textContent = TEXTS.toolbarGuidedInput
         ui.toolbarHint.textContent = hintOverride || TEXTS.toolbarHintInput
@@ -1158,7 +1173,7 @@
     focusTextEntry(current.inputElement)
   }
 
-  function enterReviewStage(current) {
+  function enterReviewStage(current, auto) {
     clearTypingTimer(current)
     current.stage = 'review'
     current.frozen = true
@@ -1168,14 +1183,131 @@
     paintPersistentInputBox(current)
     paintSelection(current, current.buttonElement, 'selected')
     showPanel(current, {
-      title: TEXTS.confirmTitlePair,
-      detail: TEXTS.confirmSubtitlePair,
+      title: auto ? TEXTS.autoReviewTitle : TEXTS.confirmTitlePair,
+      detail: auto ? TEXTS.autoReviewDetail : TEXTS.confirmSubtitlePair,
       message: null,
       messageTone: 'info',
-      tech: `${describeElement(current.inputElement)}\n${describeElement(current.buttonElement)}`,
+      tech: `${describeElement(current.inputElement)}\n${describeElement(current.buttonElement)}${
+        auto && current.autoScore ? `\n${TEXTS.autoScoreLabel}: ${current.autoScore}` : ''
+      }`,
       mode: 'confirm',
       iconTone: 'ok'
     })
+  }
+
+  /**
+   * Runs the automatic detection stage inside the page.
+   *
+   * The generated engine owns every rule (semantic scoring, pair analysis,
+   * blocklists). This function only maps its verdict onto the existing guided
+   * flow:
+   *   - both bundles  -> review screen, user confirms the transfer;
+   *   - input only    -> keep the verified input, ask for the button;
+   *   - nothing       -> the unchanged manual Magic Selector.
+   */
+  function runAutoDiscovery(current) {
+    if (!current || current.stage !== 'auto' || active !== current) return
+    if (!ENGINE || typeof ENGINE.discoverComposerPair !== 'function') {
+      showManualFallback(current, TEXTS.autoUnsupported)
+      return
+    }
+
+    let discovered = null
+    try {
+      discovered = ENGINE.discoverComposerPair()
+    } catch {
+      discovered = null
+    }
+    if (!discovered) {
+      showManualFallback(current, TEXTS.autoFailed)
+      return
+    }
+
+    const result =
+      discovered.result && typeof discovered.result === 'object' ? discovered.result : {}
+    const inputElement = discovered.inputElement || null
+    const buttonElement = discovered.buttonElement || null
+    const inputBuilt = inputElement ? buildPayloadForElement(inputElement, 'input') : null
+    const buttonBuilt = buttonElement ? buildPayloadForElement(buttonElement, 'button') : null
+
+    if (inputBuilt && inputBuilt.payload) {
+      current.inputElement = inputElement
+      current.inputPayload = inputBuilt.payload
+    }
+    if (buttonBuilt && buttonBuilt.payload) {
+      current.buttonElement = buttonElement
+      current.buttonPayload = buttonBuilt.payload
+    }
+
+    const inputEvidence = result.inputEvidence || null
+    const buttonEvidence = result.buttonEvidence || null
+    const pairEvidence = result.pairEvidence || null
+    const differential = result.differential || null
+    current.autoScore =
+      inputEvidence && typeof inputEvidence.score === 'number'
+        ? Math.round(inputEvidence.score)
+        : null
+
+    if (current.inputPayload && current.buttonPayload) {
+      const stage =
+        result.stage === 'pair' || result.stage === 'differential' || result.stage === 'behavioral'
+          ? result.stage
+          : 'semantic'
+      current.autoDiscovery = {
+        stage,
+        confidence:
+          inputEvidence && typeof inputEvidence.score === 'number' ? inputEvidence.score : 0,
+        pairScore: pairEvidence && typeof pairEvidence.score === 'number' ? pairEvidence.score : 0,
+        inputGap:
+          inputEvidence && typeof inputEvidence.scoreGap === 'number' ? inputEvidence.scoreGap : 0,
+        buttonGap:
+          buttonEvidence && typeof buttonEvidence.scoreGap === 'number'
+            ? buttonEvidence.scoreGap
+            : 0,
+        ...(differential && differential.phase === 'probe_ran'
+          ? { probeCleanedUp: differential.cleanedUp === true }
+          : {})
+      }
+      current.mode = 'guided'
+      paintPersistentInputBox(current)
+      enterReviewStage(current, true)
+      return
+    }
+
+    current.autoDiscovery = null
+
+    if (current.inputPayload) {
+      // Keep the automatically found composer and let the user supply only the
+      // missing part; re-selecting the input would be unnecessary work.
+      current.mode = 'guided'
+      current.field = 'button'
+      current.stage = 'submit'
+      current.frozen = false
+      current.hovered = null
+      paintPersistentInputBox(current)
+      hidePanel(current)
+      updateToolbarForStage(current, TEXTS.autoInputOnly, true)
+      return
+    }
+
+    showManualFallback(current, TEXTS.autoManual)
+  }
+
+  function showManualFallback(current, message) {
+    if (!current || active !== current) return
+    current.mode = 'guided'
+    current.stage = 'input'
+    current.field = 'input'
+    current.frozen = false
+    current.hovered = null
+    current.inputElement = null
+    current.inputPayload = null
+    current.buttonElement = null
+    current.buttonPayload = null
+    current.autoScore = null
+    current.autoDiscovery = null
+    hidePanel(current)
+    updateToolbarForStage(current, message, true)
   }
 
   async function confirmSelection(current) {
@@ -1235,7 +1367,8 @@
         payload: {
           input: rebuiltInput.payload,
           button: rebuiltButton.payload,
-          sourceUrl: rebuiltButton.payload.sourceUrl || rebuiltInput.payload.sourceUrl
+          sourceUrl: rebuiltButton.payload.sourceUrl || rebuiltInput.payload.sourceUrl,
+          ...(current.autoDiscovery ? { discovery: current.autoDiscovery } : {})
         }
       })
 
@@ -1715,6 +1848,9 @@
     current.frozen = false
     current.element = null
     current.sending = false
+    // A manual re-selection is no longer the automatically detected pair, so
+    // its evidence must not travel with the transfer.
+    current.autoDiscovery = null
     hidePanel(current)
     current.ui.box.style.display = 'none'
     current.ui.label.style.display = 'none'
@@ -1743,13 +1879,18 @@
       return
     }
     disposeSession()
-    const mode = config.mode === 'guided' || config.field === 'pair' ? 'guided' : 'single'
+    const mode =
+      config.mode === 'auto'
+        ? 'auto'
+        : config.mode === 'guided' || config.field === 'pair'
+          ? 'guided'
+          : 'single'
     const field = mode === 'guided' ? 'input' : config.field === 'button' ? 'button' : 'input'
     const ui = createUi(field)
     const current = {
       sessionId: config.sessionId,
       mode,
-      stage: field,
+      stage: mode === 'auto' ? 'auto' : field,
       field,
       ui,
       listeners: [],
@@ -1760,6 +1901,8 @@
       inputPayload: null,
       buttonElement: null,
       buttonPayload: null,
+      autoScore: null,
+      autoDiscovery: null,
       reselectMode: null,
       typingTimer: null,
       pending: null,
@@ -1847,6 +1990,12 @@
       if (!isUserEvent(event)) return
       resetToHover(current, 'button')
     })
+
+    if (mode === 'auto') {
+      // Let the overlay paint first, then measure the page. Discovery is
+      // synchronous and bounded; it never waits for a network response.
+      window.setTimeout(() => runAutoDiscovery(current), 60)
+    }
   }
 
   globalThis.__quizlabPickerCleanup = teardown

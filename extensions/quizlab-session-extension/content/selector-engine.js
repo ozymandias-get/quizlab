@@ -390,6 +390,819 @@ var QuizlabSelectorEngine = (function () {
     fingerprint
   };
 };
+    const DISCOVERY_INPUT_MIN_SCORE = 55;
+    const DISCOVERY_BUTTON_MIN_SCORE = 50;
+    const DISCOVERY_MIN_SCORE_GAP = 15;
+    const DISCOVERY_PAIR_MIN_SCORE = 55;
+    const DISCOVERY_PROBE_MAX_MUTATIONS = 120;
+    const discoveryNormalizeText = function discoveryNormalizeText(value) {
+  return String(value || "").replaceAll(/\s+/g, " ").trim().toLowerCase();
+};
+    const discoveryReadSignals = function discoveryReadSignals(el) {
+  const tag = (el.tagName || "").toLowerCase();
+  const role = discoveryNormalizeText(el.getAttribute("role"));
+  const type = discoveryNormalizeText(el.getAttribute("type"));
+  const aria = discoveryNormalizeText(el.getAttribute("aria-label"));
+  const title = discoveryNormalizeText(el.getAttribute("title"));
+  const testId = discoveryNormalizeText(
+    el.getAttribute("data-testid") || el.getAttribute("data-test-id")
+  );
+  const name = discoveryNormalizeText(el.getAttribute("name"));
+  const placeholder = discoveryNormalizeText(el.getAttribute("placeholder"));
+  const id = discoveryNormalizeText(el.getAttribute("id"));
+  const className = typeof el.className === "string" ? discoveryNormalizeText(el.className) : "";
+  const text = tag === "button" || role === "button" ? discoveryNormalizeText(el.innerText || el.textContent || "").slice(0, 120) : "";
+  const combined = [aria, title, testId, name, placeholder, id, className, text].join(" ");
+  return { tag, role, type, aria, title, testId, name, placeholder, id, className, text, combined };
+};
+    const discoveryIsVisibleElement = function discoveryIsVisibleElement(el) {
+  if (!el || !el.isConnected) return false;
+  let rect;
+  try {
+    rect = el.getBoundingClientRect();
+  } catch {
+    return false;
+  }
+  if (rect.width < 8 || rect.height < 8) return false;
+  if (rect.bottom < -24) return false;
+  if (rect.top > (window.innerHeight || 0) + 120) return false;
+  try {
+    const style = window.getComputedStyle(el);
+    if (style.visibility === "hidden" || style.display === "none") return false;
+    if (style.pointerEvents === "none") return false;
+    if (Number(style.opacity) === 0) return false;
+  } catch {
+  }
+  return true;
+};
+    const discoveryIsEditableHost = function discoveryIsEditableHost(el) {
+  if (!el || !isElementContentEditable(el)) return false;
+  const parent = el.parentElement;
+  return !parent || !isElementContentEditable(parent);
+};
+    const discoveryIsTextEntryControl = function discoveryIsTextEntryControl(el) {
+  if (!el || el.nodeType !== 1) return false;
+  const tag = (el.tagName || "").toLowerCase();
+  if (tag === "textarea") return true;
+  if (tag === "input") {
+    const type = discoveryNormalizeText(el.getAttribute("type") || "text");
+    return ["text", "search", "email", "url", "tel", "number", ""].includes(type);
+  }
+  return discoveryIsEditableHost(el);
+};
+    const discoveryIsBlockedControl = function discoveryIsBlockedControl(el) {
+  if (!el || el.nodeType !== 1) return false;
+  for (const attribute of [
+    "data-start-dictation",
+    "data-cancel-dictation",
+    "data-submit-dictation"
+  ]) {
+    if (el.hasAttribute(attribute)) return true;
+  }
+  const signals = discoveryReadSignals(el);
+  const blocked = /(^|\s|-|_)(mikrofon|sesli|dikte|konuş|konus|mic|microphone|dictate|dictation|voice|speak|speech|talk|record|recording|transcribe|transcription|audio|attach|attachment|upload|file|dosya|ekle|camera|kamera|image|photo|görsel|gorsel|add-file|search|ara|mod[a-zçğıöşü]*|new-chat|newchat|new conversation|yeni sohbet|menu|menü|more options|sidebar|settings|ayarlar|stop|durdur|regenerate|yeniden oluştur|copy|kopyala|feedback|geri bildirim|thumb|rate|close|kapat|dismiss)(\s|-|_|$)/i;
+  return blocked.test(signals.combined);
+};
+    const discoveryHasSendSignal = function discoveryHasSendSignal(el) {
+  if (!el || el.nodeType !== 1) return false;
+  const signals = discoveryReadSignals(el);
+  return /\b(send|gönder|gonder|submit|env(í|i)ar|envoyer|senden|yanıtla|yanitla)\b|send-?message|sendmessage|send_message|composer-?send|send-button|sendbutton|submit_message|message_send|send_/i.test(
+    signals.combined
+  ) || el.hasAttribute("data-composer-submit");
+};
+    const discoveryHasComposerMarker = function discoveryHasComposerMarker(el) {
+  if (!el) return false;
+  try {
+    return Boolean(
+      el.matches(
+        '[data-composer-body], [data-composer-input], [data-composer-layout], [data-composer-footer], [data-testid*="composer" i], [data-testid*="prompt" i], [class*="composer" i], form, [role="form"]'
+      )
+    );
+  } catch {
+    return false;
+  }
+};
+    const discoveryLooksLikeSearchField = function discoveryLooksLikeSearchField(signals) {
+  if (signals.type === "search" || signals.role === "searchbox") return true;
+  const hasSearch = /\b(search|ara|find|filter|filtre)\b/i.test(signals.combined);
+  if (!hasSearch) return false;
+  return !/\b(ask|message|prompt|chat|sor|yaz|composer|send a message)\b/i.test(signals.combined);
+};
+    const discoveryInPageChrome = function discoveryInPageChrome(el) {
+  try {
+    return Boolean(el.closest('header, nav, [role="banner"], [role="navigation"]'));
+  } catch {
+    return false;
+  }
+};
+    const discoveryIsDisabled = function discoveryIsDisabled(el) {
+  if (el.disabled === true) return true;
+  if (el.getAttribute("aria-disabled") === "true") return true;
+  return false;
+};
+    const discoveryResolveTextEntry = function discoveryResolveTextEntry(el) {
+  if (!el || el.nodeType !== 1) return null;
+  if (discoveryIsTextEntryControl(el)) return el;
+  let roleBox = null;
+  try {
+    roleBox = el.closest('[role="textbox"], [role="searchbox"]');
+  } catch {
+    roleBox = null;
+  }
+  if (!roleBox) return null;
+  try {
+    const control = roleBox.querySelector('button, [role="button"], a');
+    if (control && !control.contains(el)) return null;
+  } catch {
+  }
+  try {
+    return roleBox.querySelector('textarea, input, [contenteditable="true"]') || roleBox;
+  } catch {
+    return roleBox;
+  }
+};
+    const discoveryCollectRoots = function discoveryCollectRoots() {
+  const roots = [document];
+  const maxRoots = 8;
+  const walk = (root) => {
+    if (roots.length >= maxRoots) return;
+    let hosts = [];
+    try {
+      hosts = [...root.querySelectorAll("*")].slice(0, 2500);
+    } catch {
+      return;
+    }
+    for (const host of hosts) {
+      if (roots.length >= maxRoots) return;
+      const shadow = host.shadowRoot;
+      if (shadow) {
+        roots.push(shadow);
+        walk(shadow);
+      }
+      const tag = (host.tagName || "").toLowerCase();
+      if (tag === "iframe" || tag === "frame") {
+        let inner = null;
+        try {
+          inner = host.contentDocument;
+        } catch {
+          inner = null;
+        }
+        if (inner) {
+          roots.push(inner);
+          walk(inner);
+        }
+      }
+    }
+  };
+  walk(document);
+  return roots;
+};
+    const discoveryCollectInputCandidates = function discoveryCollectInputCandidates() {
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const root of discoveryCollectRoots()) {
+    let matches = [];
+    try {
+      matches = [
+        ...root.querySelectorAll(
+          'textarea, input, [contenteditable="true"], [role="textbox"], [role="searchbox"]'
+        )
+      ];
+    } catch {
+      continue;
+    }
+    for (const match of matches) {
+      const resolved = discoveryResolveTextEntry(match);
+      if (!resolved || seen.has(resolved)) continue;
+      seen.add(resolved);
+      result.push(resolved);
+    }
+  }
+  return result;
+};
+    const discoveryFindComposerContainer = function discoveryFindComposerContainer(input) {
+  if (!input) return null;
+  const markers = [
+    "[data-composer-body]",
+    "[data-composer-input]",
+    "[data-composer-layout]",
+    "[data-composer-footer]",
+    '[data-testid*="composer" i]',
+    '[data-testid*="prompt" i]',
+    '[class*="composer" i]',
+    "form",
+    '[role="form"]'
+  ];
+  const containsControl = (root) => {
+    try {
+      return Boolean(
+        root.querySelector('button, [role="button"], input[type="submit"], input[type="button"]')
+      );
+    } catch {
+      return false;
+    }
+  };
+  for (const marker of markers) {
+    try {
+      const container = input.closest(marker);
+      if (container && container !== document.body && container !== document.documentElement) {
+        if (containsControl(container)) return container;
+      }
+    } catch {
+    }
+  }
+  let node = input.parentElement;
+  for (let depth = 0; node && depth < 6; depth++) {
+    if (node !== document.body && node !== document.documentElement && containsControl(node)) {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return null;
+};
+    const discoveryScoreInputCandidate = function discoveryScoreInputCandidate(el) {
+  const signals = [];
+  if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: "hidden" };
+  const info = discoveryReadSignals(el);
+  if (discoveryLooksLikeSearchField(info)) {
+    return { score: 0, signals: ["search_fields"], rejected: "search_field" };
+  }
+  if (discoveryInPageChrome(el)) {
+    return { score: 0, signals: ["page_chrome"], rejected: "hidden" };
+  }
+  if (!discoveryIsTextEntryControl(el)) {
+    return { score: 0, signals, rejected: "not_found" };
+  }
+  let score = 0;
+  if (info.tag === "textarea") {
+    score += 32;
+    signals.push("textarea");
+  }
+  if (discoveryIsEditableHost(el)) {
+    score += 28;
+    signals.push("contenteditable_host");
+  }
+  if (info.role === "textbox") {
+    score += 24;
+    signals.push("role_textbox");
+  }
+  if (info.tag === "input" && ["text", "search", ""].includes(info.type)) {
+    score += 16;
+    signals.push("text_input");
+  }
+  if (/\b(message|ask|prompt|type|yaz|sor|chat|composer|mesaj)\b/i.test(info.placeholder)) {
+    score += 20;
+    signals.push("placeholder_semantic");
+  }
+  if (/\b(message|ask|prompt|chat|composer|mesaj)\b/i.test(info.aria)) {
+    score += 16;
+    signals.push("aria_semantic");
+  }
+  if (/(composer|prompt|message|chat|input)/i.test(info.testId)) {
+    score += 14;
+    signals.push("testid_semantic");
+  }
+  if (/(composer|prompt|message|chat|input|editor)/i.test(info.id)) {
+    score += 10;
+    signals.push("id_semantic");
+  }
+  if (/(prosemirror|ql-editor|lexical|slate)/i.test(info.className)) {
+    score += 12;
+    signals.push("editor_family");
+  }
+  if (el.closest('[data-composer-body], [data-composer-input], [data-testid*="composer" i]')) {
+    score += 12;
+    signals.push("composer_marker");
+  }
+  let rect = null;
+  try {
+    rect = el.getBoundingClientRect();
+  } catch {
+    rect = null;
+  }
+  if (rect) {
+    const viewportHeight = window.innerHeight || 800;
+    if (rect.bottom > viewportHeight * 0.55) {
+      score += 12;
+      signals.push("bottom_band");
+    }
+    if (rect.width >= 240) {
+      score += 6;
+      signals.push("wide");
+    }
+  }
+  if (isElementContentEditable(el) && !discoveryIsEditableHost(el)) {
+    return { score: 0, signals: ["nested_editable"], rejected: "nested_editable" };
+  }
+  if (info.tag === "input" && ["password", "email", "number", "hidden", "file"].includes(info.type)) {
+    return { score: 0, signals: ["unsupported_input_type"], rejected: "not_found" };
+  }
+  return { score: Math.min(100, score), signals, rejected: null };
+};
+    const discoveryScoreButtonCandidate = function discoveryScoreButtonCandidate(el, input, withinComposer) {
+  const signals = [];
+  if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: "hidden" };
+  if (discoveryIsBlockedControl(el)) {
+    return { score: 0, signals: ["blocked_control"], rejected: "blocked_control" };
+  }
+  const info = discoveryReadSignals(el);
+  const buttonLike = info.tag === "button" || info.role === "button" || info.tag === "input" && (info.type === "submit" || info.type === "button");
+  if (!buttonLike) return { score: 0, signals, rejected: "not_found" };
+  if (discoveryInPageChrome(el)) {
+    return { score: 0, signals: ["page_chrome"], rejected: "hidden" };
+  }
+  let score = 0;
+  if (info.tag === "button") {
+    score += 18;
+    signals.push("button");
+  }
+  if (info.role === "button") {
+    score += 14;
+    signals.push("role_button");
+  }
+  if (info.type === "submit") {
+    score += 24;
+    signals.push("type_submit");
+  }
+  if (el.hasAttribute("data-composer-submit")) {
+    score += 24;
+    signals.push("composer_submit");
+  }
+  if (discoveryHasSendSignal(el)) {
+    score += 30;
+    signals.push("send_signal");
+  }
+  if (info.tag === "button" && !info.text && !info.aria && !info.title && !info.testId) {
+    score += 8;
+    signals.push("icon_only");
+  }
+  let form = null;
+  try {
+    form = el.closest('form, [role="form"]');
+  } catch {
+    form = null;
+  }
+  if (form) {
+    score += 10;
+    signals.push("in_form");
+  }
+  if (withinComposer) {
+    score += 18;
+    signals.push("in_composer");
+  }
+  if (input) {
+    try {
+      const a = input.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      const dx = Math.max(0, Math.max(a.left - b.right, b.left - a.right));
+      const dy = Math.max(0, Math.max(a.top - b.bottom, b.top - a.bottom));
+      const distance = Math.max(dx, dy);
+      if (distance <= 120) {
+        score += 12;
+        signals.push("near_composer");
+      }
+      if (Math.abs(b.bottom - a.bottom) <= 64) {
+        score += 8;
+        signals.push("same_band");
+      }
+    } catch {
+    }
+  }
+  if (!withinComposer && !signals.includes("near_composer") && !discoveryHasSendSignal(el)) {
+    return { score: 0, signals: ["unrelated_form"], rejected: "pair_mismatch" };
+  }
+  return { score: Math.min(100, score), signals, rejected: null };
+};
+    const discoveryBestCandidate = function discoveryBestCandidate(candidates, scoreOf) {
+  const scored = candidates.map((candidate) => ({ candidate, ...scoreOf(candidate) }));
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0] || null;
+  if (!best) {
+    return {
+      candidate: null,
+      score: 0,
+      scoreGap: 0,
+      candidateCount: 0,
+      signals: [],
+      rejected: "not_found"
+    };
+  }
+  const runnerUp = scored[1];
+  const scoreGap = runnerUp ? best.score - runnerUp.score : best.score;
+  return {
+    candidate: best.candidate,
+    score: best.score,
+    scoreGap: Math.max(0, scoreGap),
+    candidateCount: candidates.length,
+    signals: best.signals,
+    rejected: best.rejected
+  };
+};
+    const discoveryCommonAncestor = function discoveryCommonAncestor(a, b) {
+  if (!a || !b) return null;
+  const ancestors = /* @__PURE__ */ new Set();
+  let node = a;
+  for (let depth = 0; node && depth < 32; depth++) {
+    ancestors.add(node);
+    node = node.parentElement;
+  }
+  node = b;
+  for (let depth = 0; node && depth < 32; depth++) {
+    if (ancestors.has(node)) return node;
+    node = node.parentElement;
+  }
+  return null;
+};
+    const discoveryAncestorDistance = function discoveryAncestorDistance(a, b, ancestor) {
+  const depthOf = (el) => {
+    let depth = 0;
+    let node = el;
+    while (node && node !== ancestor && depth < 32) {
+      node = node.parentElement;
+      depth += 1;
+    }
+    return depth;
+  };
+  return Math.max(depthOf(a), depthOf(b));
+};
+    const discoveryPairEvidenceFor = function discoveryPairEvidenceFor(input, button) {
+  const signals = [];
+  if (!input || !button) {
+    return {
+      score: 0,
+      rejected: true,
+      signals: ["missing_element"],
+      commonAncestorDepth: 99,
+      visualDistance: 9999,
+      sameComposerContainer: false,
+      sameForm: false
+    };
+  }
+  let inputForm = null;
+  let buttonForm = null;
+  try {
+    inputForm = input.closest('form, [role="form"]');
+    buttonForm = button.closest('form, [role="form"]');
+  } catch {
+  }
+  const sameForm = Boolean(inputForm && buttonForm && inputForm === buttonForm);
+  if (inputForm && buttonForm && inputForm !== buttonForm) {
+    return {
+      score: 0,
+      rejected: true,
+      signals: ["different_form"],
+      commonAncestorDepth: 99,
+      visualDistance: 9999,
+      sameComposerContainer: false,
+      sameForm: false
+    };
+  }
+  const ancestor = discoveryCommonAncestor(input, button);
+  const depth = ancestor ? discoveryAncestorDistance(input, button, ancestor) : 99;
+  const inputComposer = discoveryFindComposerContainer(input);
+  const sameComposerContainer = Boolean(
+    inputComposer && (inputComposer === button || inputComposer.contains(button))
+  );
+  let visualDistance = 9999;
+  try {
+    const a = input.getBoundingClientRect();
+    const b = button.getBoundingClientRect();
+    const dx = Math.max(0, Math.max(a.left - b.right, b.left - a.right));
+    const dy = Math.max(0, Math.max(a.top - b.bottom, b.top - a.bottom));
+    visualDistance = Math.round(Math.max(dx, dy));
+  } catch {
+  }
+  let score = 0;
+  if (sameForm) {
+    score += 40;
+    signals.push("same_form");
+  }
+  if (sameComposerContainer) {
+    score += 45;
+    signals.push("same_composer");
+  }
+  if (depth <= 2) {
+    score += 20;
+    signals.push("near_ancestor");
+  } else if (depth <= 5) {
+    score += 10;
+    signals.push("shared_ancestor");
+  } else if (depth <= 8) {
+    score += 8;
+    signals.push("shared_ancestor");
+  }
+  if (discoveryHasComposerMarker(ancestor)) {
+    score += 15;
+    signals.push("composer_ancestor");
+  }
+  if (visualDistance <= 200) {
+    score += 15;
+    signals.push("visual_proximity");
+  } else if (visualDistance <= 420) {
+    score += 6;
+    signals.push("visual_nearby");
+  }
+  const rootLevel = !ancestor || ancestor === document.body || ancestor === document.documentElement;
+  if (!sameComposerContainer && !sameForm && rootLevel && visualDistance > 300) {
+    return {
+      score: 0,
+      rejected: true,
+      signals: [...signals, "unrelated_regions"],
+      commonAncestorDepth: depth,
+      visualDistance,
+      sameComposerContainer,
+      sameForm
+    };
+  }
+  return {
+    score: Math.min(100, score),
+    rejected: false,
+    signals,
+    commonAncestorDepth: depth,
+    visualDistance,
+    sameComposerContainer,
+    sameForm
+  };
+};
+    const discoveryCollectButtonCandidates = function discoveryCollectButtonCandidates(input, scopeToComposer) {
+  const composer = scopeToComposer ? discoveryFindComposerContainer(input) : null;
+  const roots = composer ? [composer] : discoveryCollectRoots();
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const root of roots) {
+    let matches = [];
+    try {
+      matches = [
+        ...root.querySelectorAll(
+          'button, [role="button"], input[type="submit"], input[type="button"], [data-composer-submit]'
+        )
+      ];
+    } catch {
+      continue;
+    }
+    for (const match of matches) {
+      if (seen.has(match)) continue;
+      seen.add(match);
+      result.push(match);
+    }
+  }
+  return result;
+};
+    const discoverySelectorSegment = function discoverySelectorSegment(el) {
+  const tag = el.tagName.toLowerCase();
+  const safeId = getSafeId(el);
+  if (safeId) return "#" + cssEscape(safeId);
+  const testId = el.getAttribute("data-testid");
+  if (testId && testId.length < 256) {
+    return tag + '[data-testid="' + escapeCssStringValue(testId) + '"]';
+  }
+  const nth = getNthChild(el);
+  return nth ? tag + ":nth-child(" + nth + ")" : tag;
+};
+    const discoveryLocalPath = function discoveryLocalPath(el) {
+  const path = [];
+  let current = el;
+  while (current && path.length < 8) {
+    path.unshift(discoverySelectorSegment(current));
+    current = current.parentElement;
+  }
+  return path;
+};
+    const discoveryHostChain = function discoveryHostChain(el) {
+  const chain = [];
+  let root = el.getRootNode();
+  let depth = 0;
+  while (root && "host" in root && root.host instanceof Element && depth < 8) {
+    const host = root.host;
+    chain.unshift({
+      selector: discoverySelectorSegment(host),
+      tag: host.tagName.toLowerCase(),
+      safeId: getSafeId(host),
+      dataTestId: host.getAttribute("data-testid"),
+      classTokens: getSafeClassTokens(host),
+      nthChild: getNthChild(host)
+    });
+    root = host.getRootNode();
+    depth += 1;
+  }
+  return chain;
+};
+    const discoveryBuildBundle = function discoveryBuildBundle(el, kind) {
+  if (!el) return null;
+  const candidates = buildCssCandidates(el, kind);
+  if (!candidates || candidates.length === 0) return null;
+  const tag = el.tagName.toLowerCase();
+  const role = el.getAttribute("role");
+  const type = el.getAttribute("type");
+  const placeholder = el.getAttribute("placeholder");
+  const ariaLabel = el.getAttribute("aria-label");
+  const dataTestId = el.getAttribute("data-testid");
+  const safeId = getSafeId(el);
+  const classTokens = getSafeClassTokens(el);
+  const text = kind === "button" ? String(el.innerText || el.textContent || "").replaceAll(/\s+/g, " ").trim().slice(0, 256) : "";
+  const fingerprint = { tag };
+  if (role) fingerprint.role = role;
+  if (type) fingerprint.type = type;
+  if (kind === "input" && isElementContentEditable(el)) fingerprint.contentEditable = true;
+  if (kind === "button" && text) fingerprint.text = text;
+  if (placeholder) fingerprint.placeholder = placeholder;
+  if (ariaLabel) fingerprint.ariaLabel = ariaLabel;
+  if (dataTestId) fingerprint.dataTestId = dataTestId;
+  if (safeId) fingerprint.safeId = safeId;
+  if (classTokens.length > 0) fingerprint.classTokens = classTokens;
+  fingerprint.localPath = discoveryLocalPath(el);
+  fingerprint.hostChain = discoveryHostChain(el);
+  return { selector: candidates[0], candidates, fingerprint };
+};
+    const discoveryComposerIsEmpty = function discoveryComposerIsEmpty(el) {
+  if (!el) return false;
+  const tag = (el.tagName || "").toLowerCase();
+  let text = "";
+  if (tag === "textarea" || tag === "input") {
+    text = String(el.value || "");
+  } else {
+    text = String(el.innerText || el.textContent || "");
+  }
+  if (text.replaceAll(/[\s\n\r\u200b\u200c\u200d\ufeff]/g, "").length > 0) return false;
+  try {
+    if (el.querySelector("img, figure, picture, video, audio, a[href]")) return false;
+    if (el.querySelector('[data-mention], [data-testid="mention"]')) return false;
+    const nested = el.querySelector('[contenteditable="true"], textarea, input');
+    if (nested && nested !== el) return false;
+  } catch {
+  }
+  return true;
+};
+    const discoverySnapshotRegion = function discoverySnapshotRegion(root) {
+  if (!root) return [];
+  const records = [];
+  let nodes = [];
+  try {
+    nodes = [
+      ...root.querySelectorAll(
+        'button, [role="button"], input, [data-composer-submit], [aria-disabled], [disabled]'
+      )
+    ].slice(0, 120);
+  } catch {
+    return records;
+  }
+  for (const node of nodes) {
+    records.push({
+      tag: (node.tagName || "").toLowerCase(),
+      role: node.getAttribute("role") || "",
+      type: node.getAttribute("type") || "",
+      testId: node.getAttribute("data-testid") || "",
+      ariaLabel: node.getAttribute("aria-label") || "",
+      title: node.getAttribute("title") || "",
+      composerSubmit: node.hasAttribute("data-composer-submit"),
+      disabled: discoveryIsDisabled(node),
+      visible: discoveryIsVisibleElement(node),
+      rect: (() => {
+        try {
+          const r = node.getBoundingClientRect();
+          return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+        } catch {
+          return [0, 0, 0, 0];
+        }
+      })()
+    });
+  }
+  return records;
+};
+    const discoverySnapshotKey = function discoverySnapshotKey(record) {
+  return [
+    record.tag,
+    record.role,
+    record.type,
+    record.testId,
+    record.ariaLabel,
+    record.title,
+    record.composerSubmit ? "submit" : ""
+  ].join("|");
+};
+    const discoveryDiffRegion = function discoveryDiffRegion(before, after) {
+  const beforeMap = /* @__PURE__ */ new Map();
+  for (const record of before) beforeMap.set(discoverySnapshotKey(record), record);
+  const afterMap = /* @__PURE__ */ new Map();
+  for (const record of after) afterMap.set(discoverySnapshotKey(record), record);
+  let appearedControls = 0;
+  let disappearedControls = 0;
+  let enabledControls = 0;
+  let disabledControls = 0;
+  let attributeChanges = 0;
+  for (const [key, record] of afterMap) {
+    const previous = beforeMap.get(key);
+    if (!previous) {
+      appearedControls += 1;
+      continue;
+    }
+    if (previous.disabled === true && record.disabled === false) enabledControls += 1;
+    if (previous.disabled === false && record.disabled === true) disabledControls += 1;
+    if (previous.visible !== record.visible) attributeChanges += 1;
+    if (String(previous.composerSubmit) !== String(record.composerSubmit)) attributeChanges += 1;
+  }
+  for (const key of beforeMap.keys()) {
+    if (!afterMap.has(key)) disappearedControls += 1;
+  }
+  return {
+    appearedControls,
+    disappearedControls,
+    enabledControls,
+    disabledControls,
+    attributeChanges
+  };
+};
+    const discoveryDiscoverComposerPair = function discoveryDiscoverComposerPair() {
+  const href = String(typeof location !== "undefined" && location.href || "");
+  const inputs = discoveryCollectInputCandidates();
+  const inputBest = discoveryBestCandidate(inputs, discoveryScoreInputCandidate);
+  const inputElement = inputBest.candidate;
+  let buttons = discoveryCollectButtonCandidates(inputElement, true);
+  if (buttons.length === 0 && inputElement) {
+    buttons = discoveryCollectButtonCandidates(inputElement, false);
+  }
+  let buttonBest = discoveryBestCandidate(
+    buttons,
+    (el) => discoveryScoreButtonCandidate(
+      el,
+      inputElement,
+      Boolean(discoveryFindComposerContainer(inputElement)?.contains(el))
+    )
+  );
+  let pair = discoveryPairEvidenceFor(inputElement, buttonBest.candidate);
+  if (pair.rejected && inputElement) {
+    const scoped = discoveryCollectButtonCandidates(inputElement, true);
+    if (scoped.length > 0) {
+      const composer = discoveryFindComposerContainer(inputElement);
+      const retry = discoveryBestCandidate(
+        scoped,
+        (el) => discoveryScoreButtonCandidate(el, inputElement, Boolean(composer?.contains(el)))
+      );
+      const retryPair = discoveryPairEvidenceFor(inputElement, retry.candidate);
+      if (!retryPair.rejected) {
+        buttonBest = retry;
+        pair = retryPair;
+      }
+    }
+  }
+  const inputBundle = inputBest.candidate ? discoveryBuildBundle(inputElement, "input") : null;
+  const acceptedInput = inputBundle && inputBest.rejected === null && inputBest.score >= DISCOVERY_INPUT_MIN_SCORE && inputBest.scoreGap >= DISCOVERY_MIN_SCORE_GAP ? inputBundle : null;
+  const buttonElement = buttonBest.candidate;
+  const buttonBundle = buttonElement ? discoveryBuildBundle(buttonElement, "button") : null;
+  const acceptedButton = acceptedInput && buttonBundle && buttonBest.rejected === null && !pair.rejected && buttonBest.score >= DISCOVERY_BUTTON_MIN_SCORE && buttonBest.scoreGap >= DISCOVERY_MIN_SCORE_GAP && pair.score >= DISCOVERY_PAIR_MIN_SCORE ? buttonBundle : null;
+  const result = {
+    stage: "semantic",
+    href,
+    cancelled: false,
+    input: acceptedInput,
+    button: acceptedButton,
+    inputEvidence: {
+      selector: inputBundle ? inputBundle.selector : null,
+      score: inputBest.score,
+      scoreGap: inputBest.scoreGap,
+      candidateCount: inputBest.candidateCount,
+      signals: inputBest.signals,
+      rejected: inputBest.rejected
+    },
+    buttonEvidence: {
+      selector: buttonBundle ? buttonBundle.selector : null,
+      score: buttonBest.score,
+      scoreGap: buttonBest.scoreGap,
+      candidateCount: buttonBest.candidateCount,
+      signals: buttonBest.signals,
+      rejected: pair.rejected ? "pair_mismatch" : buttonBest.rejected
+    },
+    pairEvidence: {
+      score: pair.score,
+      rejected: pair.rejected,
+      signals: pair.signals,
+      commonAncestorDepth: pair.commonAncestorDepth,
+      visualDistance: pair.visualDistance,
+      sameComposerContainer: pair.sameComposerContainer,
+      sameForm: pair.sameForm
+    },
+    differential: null,
+    behavioral: null
+  };
+  return {
+    result,
+    inputElement: acceptedInput ? inputElement : null,
+    buttonElement: acceptedButton ? buttonElement : null
+  };
+};
+    const discoveryLearnedEvidence = function discoveryLearnedEvidence(observation) {
+  const independentSignals = (observation.composerFocused ? 1 : 0) + (observation.composerEdited ? 1 : 0) + (observation.sendControlClicked || observation.enterPressed ? 1 : 0) + (observation.composerCleared ? 1 : 0) + (observation.conversationChanged ? 1 : 0) + (observation.sendControlConfirmed ? 1 : 0);
+  return {
+    composerFocused: observation.composerFocused === true,
+    composerEdited: observation.composerEdited === true,
+    sendControlClicked: observation.sendControlClicked === true,
+    enterPressed: observation.enterPressed === true,
+    composerCleared: observation.composerCleared === true,
+    conversationChanged: observation.conversationChanged === true,
+    sendControlConfirmed: observation.sendControlConfirmed === true,
+    independentSignals
+  };
+};
   const mainDoc = document;
   let step = 'input';
         const getEventContext = (event) => {
@@ -649,6 +1462,18 @@ var QuizlabSelectorEngine = (function () {
       findTextEntryControl: findTextEntryControl,
       isButtonLikeNode: isButtonLikeNode,
       inferSendLikeControl: inferSendLikeControl,
-      deepActiveElement: deepActiveElement
+      deepActiveElement: deepActiveElement,
+      discoverComposerPair: discoveryDiscoverComposerPair,
+      snapshotDiscoveryRegion: discoverySnapshotRegion,
+      diffDiscoveryRegion: discoveryDiffRegion,
+      isComposerEmpty: discoveryComposerIsEmpty,
+      learnedEvidence: discoveryLearnedEvidence,
+      findComposerContainer: discoveryFindComposerContainer,
+      discoveryThresholds: {
+          inputMinScore: DISCOVERY_INPUT_MIN_SCORE,
+          buttonMinScore: DISCOVERY_BUTTON_MIN_SCORE,
+          minScoreGap: DISCOVERY_MIN_SCORE_GAP,
+          pairMinScore: DISCOVERY_PAIR_MIN_SCORE
+      }
   };
 })();

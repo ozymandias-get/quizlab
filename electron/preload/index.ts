@@ -171,6 +171,8 @@ const electronApi: ElectronApi = {
       unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_VIEW_SEND_INPUT_EVENT, request)),
     paste: (request) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_VIEW_PASTE, request)),
     focus: (request) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_VIEW_FOCUS, request)),
+    discoverSelectors: (hostname) =>
+      unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_SELECTOR_DISCOVER, hostname)),
     // Geometry and visibility are fire-and-forget: a resize drag emits them at
     // animation-frame rate and must never queue behind an invoke round trip.
     syncHost: (request) => ipcRenderer.send(IPC_CHANNELS.AI_VIEW_SYNC_HOST, request),

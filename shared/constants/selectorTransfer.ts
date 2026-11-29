@@ -79,6 +79,26 @@ export interface SelectorLocatorBundle {
   fingerprint: AutomationElementFingerprint
 }
 
+/**
+ * Evidence carried by an automatically discovered pair.
+ *
+ * Deliberately small and content-free: scores, a stage name and whether the
+ * differential probe cleaned up. The app uses it to require a higher bar than a
+ * manual pick, not to trust the extension's verdict.
+ */
+export interface SelectorDiscoveryMetadata {
+  stage: 'semantic' | 'pair' | 'differential' | 'behavioral'
+  /** 0..100 semantic score of the composer input. */
+  confidence: number
+  /** 0..100 relation score of the pair. */
+  pairScore: number
+  /** Best-minus-runner-up for the input and the button. */
+  inputGap: number
+  buttonGap: number
+  /** `true` when a differential probe ran and restored the composer. */
+  probeCleanedUp?: boolean
+}
+
 /** The payload one picked element travels in. */
 interface SelectorSingleTransferPayload extends SelectorLocatorBundle {
   version: typeof SELECTOR_TRANSFER_VERSION
@@ -109,6 +129,8 @@ interface SelectorPairTransferPayload {
   button: SelectorLocatorBundle
   /** The full address of the page the elements were picked on. */
   sourceUrl: string
+  /** Present only when the pair was produced by automatic discovery. */
+  discovery?: SelectorDiscoveryMetadata
 }
 
 export type SelectorTransferPayload = SelectorSingleTransferPayload | SelectorPairTransferPayload

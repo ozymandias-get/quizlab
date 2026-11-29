@@ -242,6 +242,7 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
       sendInputEvent: stubReturn(false),
       paste: stubReturn(false),
       focus: stubReturn(false),
+      discoverSelectors: stubReturn({ status: 'site_not_open' }),
       syncHost: () => {},
       onEvent: () => () => {}
     },

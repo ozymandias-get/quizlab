@@ -243,6 +243,16 @@ export interface ElectronApi {
     paste: (request: AiViewTabRequest) => Promise<boolean>
     focus: (request: AiViewTabRequest) => Promise<boolean>
     /**
+     * Runs automatic Magic Selector discovery inside the managed view of a
+     * host. Never writes a locator that existing verification rejects.
+     */
+    discoverSelectors: (hostname: string) => Promise<{
+      status: string
+      hostname?: string
+      savedFields?: Array<'input' | 'button'>
+      reason?: string
+    }>
+    /**
      * Fire-and-forget geometry + visibility sync. Only the active host for a
      * view sends it; the main process dedupes identical rectangles and rejects
      * messages from a superseded host.

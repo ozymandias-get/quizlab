@@ -7,6 +7,7 @@ import { getMainWindow } from '../../app/windowManager.js'
 import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
+import { discoverSelectorsForHost } from '../ai/selectorAutoDiscovery.js'
 import {
   parseDelta,
   parseHostRequest,
@@ -215,6 +216,21 @@ export function registerAiViewHandlers(): void {
     if (!parsed) return
     syncAiViewHost(parsed.viewId, parsed.hostToken, parsed.bounds, parsed.visible)
   })
+
+  registerIpcHandler(
+    IPC_CHANNELS.AI_SELECTOR_DISCOVER,
+    async (_event, hostname: unknown) => {
+      try {
+        return success(await discoverSelectorsForHost(hostname))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        Logger.warn('[SelectorDiscovery] automatic discovery failed:', message)
+        return failure('internal_error', 'discovery_failed')
+      }
+    },
+    requireTrustedIpcSender,
+    failure('unauthorized', 'Not authorized')
+  )
 
   watchForRendererReloads()
 }

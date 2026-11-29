@@ -1,4 +1,45 @@
 import {
+  DISCOVERY_BUTTON_MIN_SCORE,
+  DISCOVERY_INPUT_MIN_SCORE,
+  DISCOVERY_MIN_SCORE_GAP,
+  DISCOVERY_PAIR_MIN_SCORE,
+  DISCOVERY_PROBE_MAX_MUTATIONS
+} from '../../../../shared/selectorDiscovery/policy.js'
+import {
+  discoveryAncestorDistance,
+  discoveryBestCandidate,
+  discoveryBuildBundle,
+  discoveryCollectButtonCandidates,
+  discoveryCollectInputCandidates,
+  discoveryCollectRoots,
+  discoveryCommonAncestor,
+  discoveryComposerIsEmpty,
+  discoveryDiffRegion,
+  discoveryDiscoverComposerPair,
+  discoveryFindComposerContainer,
+  discoveryHasComposerMarker,
+  discoveryHasSendSignal,
+  discoveryHostChain,
+  discoveryInPageChrome,
+  discoveryIsBlockedControl,
+  discoveryIsDisabled,
+  discoveryIsEditableHost,
+  discoveryIsTextEntryControl,
+  discoveryIsVisibleElement,
+  discoveryLearnedEvidence,
+  discoveryLocalPath,
+  discoveryLooksLikeSearchField,
+  discoveryNormalizeText,
+  discoveryPairEvidenceFor,
+  discoveryReadSignals,
+  discoveryResolveTextEntry,
+  discoveryScoreButtonCandidate,
+  discoveryScoreInputCandidate,
+  discoverySelectorSegment,
+  discoverySnapshotKey,
+  discoverySnapshotRegion
+} from './dom/pickerDiscoveryRuntime.js'
+import {
   buildCssCandidates,
   buildHostChain,
   buildLocalPath,
@@ -36,35 +77,80 @@ const INJECTED_DOM_MODULE_PREFIX = [
   `        const SAFE_CLASS_TOKEN_REGEX = ${String(SAFE_CLASS_TOKEN_REGEX)};`
 ].join('\n')
 
+/**
+ * Emits helper functions under stable logical names.
+ *
+ * `fn.toString()` carries whatever name the bundler gave the binding: when two
+ * modules in the same bundle coexist, esbuild renames a local `getSafeId` to
+ * `getSafeId2` so a *free* reference to the global name in another module keeps
+ * its meaning. Emitting `const ${fn.name} = …` then produced a script whose
+ * helpers were called by names that did not exist.
+ *
+ * The emitted engine therefore always uses the logical names below, and every
+ * helper body has its renamed dependency references rewritten back to those
+ * names. This is a build-boundary fix, not a second algorithm: the function
+ * bodies remain the picker's own source.
+ */
+function emitStableFunctions(
+  parts: ReadonlyArray<readonly [stableName: string, fn: (...args: never[]) => unknown]>,
+  dependencies: ReadonlyArray<readonly [stableName: string, fn: (...args: never[]) => unknown]>,
+  indent: string
+): string {
+  const actualToStable = new Map<string, string>()
+  for (const [stableName, fn] of [...dependencies, ...parts]) {
+    const actualName = typeof fn.name === 'string' ? fn.name : ''
+    if (actualName && actualName !== stableName) actualToStable.set(actualName, stableName)
+  }
+  const rewrite = (source: string): string => {
+    let rewritten = source
+    for (const [actual, stable] of actualToStable) {
+      rewritten = rewritten.replaceAll(new RegExp(`\\b${actual}\\b`, 'g'), stable)
+    }
+    return rewritten
+  }
+  return parts
+    .map(([stableName, fn]) => `${indent}const ${stableName} = ${rewrite(fn.toString())};`)
+    .join('\n')
+}
+
+const STABLE_SELECTOR_PARTS = [
+  ['getSafeId', getSafeId],
+  ['getNthChild', getNthChild],
+  ['getSafeClassTokens', getSafeClassTokens],
+  ['pushCandidate', pushCandidate],
+  ['isElementContentEditable', isElementContentEditable],
+  ['cssEscape', cssEscape],
+  ['escapeCssStringValue', escapeCssStringValue],
+  ['buildCssCandidates', buildCssCandidates]
+] as const
+
 export function buildInjectedPickerDomHelpers(): string {
   const parts = [
-    getSafeId,
-    getNthChild,
-    getSafeClassTokens,
-    normalizeText,
-    getVisibleText,
-    pushCandidate,
-    getPrimaryAttribute,
-    isElementContentEditable,
-    cssEscape,
-    escapeCssStringValue,
-    buildSelectorSegment,
-    buildLocalPath,
-    buildHostChain,
-    buildCssCandidates,
+    ['getSafeId', getSafeId],
+    ['getNthChild', getNthChild],
+    ['getSafeClassTokens', getSafeClassTokens],
+    ['normalizeText', normalizeText],
+    ['getVisibleText', getVisibleText],
+    ['pushCandidate', pushCandidate],
+    ['getPrimaryAttribute', getPrimaryAttribute],
+    ['isElementContentEditable', isElementContentEditable],
+    ['cssEscape', cssEscape],
+    ['escapeCssStringValue', escapeCssStringValue],
+    ['buildSelectorSegment', buildSelectorSegment],
+    ['buildLocalPath', buildLocalPath],
+    ['buildHostChain', buildHostChain],
+    ['buildCssCandidates', buildCssCandidates],
     // Verification helpers must precede generateLocatorBundle: the emitted
     // script defines each helper as a const from fn.toString(), so every
     // name referenced inside generateLocatorBundle has to be emitted.
-    safeMatchesSelector,
-    pickVerifiedPrimary,
-    inferSendLikeControl,
-    getElementInfo,
-    generateLocatorBundle
+    ['safeMatchesSelector', safeMatchesSelector],
+    ['pickVerifiedPrimary', pickVerifiedPrimary],
+    ['inferSendLikeControl', inferSendLikeControl],
+    ['getElementInfo', getElementInfo],
+    ['generateLocatorBundle', generateLocatorBundle]
   ] as const
 
-  const indent = '        '
-  const body = parts.map((fn) => `${indent}const ${fn.name} = ${fn.toString()};`).join('\n')
-  return `${INJECTED_DOM_MODULE_PREFIX}\n${body}`
+  return `${INJECTED_DOM_MODULE_PREFIX}\n${emitStableFunctions(parts, parts, '        ')}`
 }
 
 /**
@@ -83,17 +169,65 @@ export function buildInjectedPickerDomHelpers(): string {
  * `normalizeText` from `baseHelpers`.
  */
 export function buildInjectedStableSelectorHelper(): string {
+  return `${INJECTED_DOM_MODULE_PREFIX}\n${emitStableFunctions(STABLE_SELECTOR_PARTS, STABLE_SELECTOR_PARTS, '    ')}`
+}
+
+/**
+ * The automatic discovery block.
+ *
+ * Emitted after the stable-selector helpers: every function below calls
+ * `buildCssCandidates`, `getSafeId` or `isElementContentEditable` and expects
+ * the single implementation from `pickerDomRuntime`. The `DISCOVERY_*`
+ * thresholds are interpolated from `shared/selectorDiscovery/policy.ts`, so the
+ * runtime cannot score with one floor while the acceptance policy uses another.
+ *
+ * The regex constants are intentionally NOT re-emitted here: the caller already
+ * has `INJECTED_DOM_MODULE_PREFIX` from the stable-selector block, and a second
+ * `const` in the same scope would be a syntax error.
+ */
+export function buildInjectedDiscoveryHelpers(): string {
   const parts = [
-    getSafeId,
-    getSafeClassTokens,
-    pushCandidate,
-    isElementContentEditable,
-    cssEscape,
-    escapeCssStringValue,
-    buildCssCandidates
+    ['discoveryNormalizeText', discoveryNormalizeText],
+    ['discoveryReadSignals', discoveryReadSignals],
+    ['discoveryIsVisibleElement', discoveryIsVisibleElement],
+    ['discoveryIsEditableHost', discoveryIsEditableHost],
+    ['discoveryIsTextEntryControl', discoveryIsTextEntryControl],
+    ['discoveryIsBlockedControl', discoveryIsBlockedControl],
+    ['discoveryHasSendSignal', discoveryHasSendSignal],
+    ['discoveryHasComposerMarker', discoveryHasComposerMarker],
+    ['discoveryLooksLikeSearchField', discoveryLooksLikeSearchField],
+    ['discoveryInPageChrome', discoveryInPageChrome],
+    ['discoveryIsDisabled', discoveryIsDisabled],
+    ['discoveryResolveTextEntry', discoveryResolveTextEntry],
+    ['discoveryCollectRoots', discoveryCollectRoots],
+    ['discoveryCollectInputCandidates', discoveryCollectInputCandidates],
+    ['discoveryFindComposerContainer', discoveryFindComposerContainer],
+    ['discoveryScoreInputCandidate', discoveryScoreInputCandidate],
+    ['discoveryScoreButtonCandidate', discoveryScoreButtonCandidate],
+    ['discoveryBestCandidate', discoveryBestCandidate],
+    ['discoveryCommonAncestor', discoveryCommonAncestor],
+    ['discoveryAncestorDistance', discoveryAncestorDistance],
+    ['discoveryPairEvidenceFor', discoveryPairEvidenceFor],
+    ['discoveryCollectButtonCandidates', discoveryCollectButtonCandidates],
+    ['discoverySelectorSegment', discoverySelectorSegment],
+    ['discoveryLocalPath', discoveryLocalPath],
+    ['discoveryHostChain', discoveryHostChain],
+    ['discoveryBuildBundle', discoveryBuildBundle],
+    ['discoveryComposerIsEmpty', discoveryComposerIsEmpty],
+    ['discoverySnapshotRegion', discoverySnapshotRegion],
+    ['discoverySnapshotKey', discoverySnapshotKey],
+    ['discoveryDiffRegion', discoveryDiffRegion],
+    ['discoveryDiscoverComposerPair', discoveryDiscoverComposerPair],
+    ['discoveryLearnedEvidence', discoveryLearnedEvidence]
   ] as const
 
-  const indent = '    '
-  const body = parts.map((fn) => `${indent}const ${fn.name} = ${fn.toString()};`).join('\n')
-  return `${INJECTED_DOM_MODULE_PREFIX}\n${body}`
+  const constants = [
+    `    const DISCOVERY_INPUT_MIN_SCORE = ${DISCOVERY_INPUT_MIN_SCORE};`,
+    `    const DISCOVERY_BUTTON_MIN_SCORE = ${DISCOVERY_BUTTON_MIN_SCORE};`,
+    `    const DISCOVERY_MIN_SCORE_GAP = ${DISCOVERY_MIN_SCORE_GAP};`,
+    `    const DISCOVERY_PAIR_MIN_SCORE = ${DISCOVERY_PAIR_MIN_SCORE};`,
+    `    const DISCOVERY_PROBE_MAX_MUTATIONS = ${DISCOVERY_PROBE_MAX_MUTATIONS};`
+  ].join('\n')
+
+  return `${constants}\n${emitStableFunctions(parts, [...STABLE_SELECTOR_PARTS, ...parts], '    ')}`
 }

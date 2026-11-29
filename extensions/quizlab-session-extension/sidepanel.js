@@ -729,7 +729,13 @@ const SELECTOR_TEXTS = {
     'Doğrulama güvenli biçimde tamamlanamadı. QuizLab’daki mesaj alanını kontrol edip yeniden deneyin. Önceki selektörleriniz korundu.',
   verificationSiteMismatch: 'QuizLab’da açık sayfa bu siteyle eşleşmiyor.',
   rejected: 'Aktarım reddedildi. Site ve hedef alanı kontrol edin.',
-  retry: 'QuizLab bağlantısı kurulamadı.'
+  retry: 'QuizLab bağlantısı kurulamadı.',
+  autoStarted:
+    'Otomatik tespit açıldı: mesaj alanı ve gönderme butonu sayfadan aranıyor. Bulunamazsa manuel seçim sunulur.',
+  autoDetected: 'Otomatik tespit tamamlandı. QuizLab’da doğrulayıp kaydedin.',
+  autoInputOnly: 'Mesaj alanı bulundu. Gönderme butonu için manuel seçim gerekiyor.',
+  learnStarted:
+    'Öğrenme açıldı: bu sekmede normal şekilde mesaj yazıp gönderin. Yalnızca element kimliği öğrenilir; mesaj içeriği okunmaz.'
 }
 
 function readActiveTabId() {
@@ -1149,7 +1155,7 @@ async function initSelectorControls() {
     renderOutcome(response.lastOutcome, nextHost, site)
   }
 
-  const startPick = async (field) => {
+  const startPick = async (field, auto = false, learn = false) => {
     if (pickStartInFlight) return
     if (field !== 'input' && field !== 'button' && field !== 'pair') return
 
@@ -1192,14 +1198,22 @@ async function initSelectorControls() {
 
       clearFeedback()
       hideNextStep()
-      const response = await sendWorkerMessage({ type: 'selector_start', tabId: activeId, field })
+      const response = await sendWorkerMessage({
+        type: learn ? 'selector_learn' : auto ? 'selector_autodiscover' : 'selector_start',
+        tabId: activeId,
+        field
+      })
       if (response && response.success === true) {
         showFeedback(
-          field === 'pair'
-            ? SELECTOR_TEXTS.startedPair
-            : field === 'button'
-              ? SELECTOR_TEXTS.startedButton
-              : SELECTOR_TEXTS.startedInput,
+          learn
+            ? SELECTOR_TEXTS.learnStarted
+            : auto
+              ? SELECTOR_TEXTS.autoStarted
+              : field === 'pair'
+                ? SELECTOR_TEXTS.startedPair
+                : field === 'button'
+                  ? SELECTOR_TEXTS.startedButton
+                  : SELECTOR_TEXTS.startedInput,
           'info'
         )
         renderActiveSession({ sessionId: response.sessionId, field })
@@ -1229,6 +1243,14 @@ async function initSelectorControls() {
 
   pickPairBtn?.addEventListener('click', () => {
     void startPick('pair')
+  })
+  const autoDetectBtn = document.getElementById('auto-detect-btn')
+  autoDetectBtn?.addEventListener('click', () => {
+    void startPick('pair', true)
+  })
+  const learnNormalBtn = document.getElementById('learn-normal-btn')
+  learnNormalBtn?.addEventListener('click', () => {
+    void startPick('pair', false, true)
   })
   pickInputBtn.addEventListener('click', () => {
     void startPick('input')

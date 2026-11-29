@@ -11,6 +11,7 @@ import {
   isSelectorRequestId,
   isSelectorTransferField,
   SELECTOR_TRANSFER_VERSION,
+  type SelectorDiscoveryMetadata,
   type SelectorField,
   type SelectorLocatorBundle,
   type SelectorTransferPayload
@@ -91,6 +92,45 @@ function parseLocatorBundle(
   }
 }
 
+const DISCOVERY_STAGES = new Set(['semantic', 'pair', 'differential', 'behavioral'])
+
+/**
+ * Bounds the automatic-discovery evidence a pair may carry.
+ *
+ * A malformed block is dropped rather than refusing the whole payload: the
+ * manual transfer shape is unchanged, and the app's acceptance rules only get
+ * *stricter* when a valid block is present.
+ */
+function parseDiscoveryMetadata(raw: unknown): SelectorDiscoveryMetadata | null {
+  if (!isRecord(raw)) return null
+  const stage = typeof raw.stage === 'string' && DISCOVERY_STAGES.has(raw.stage) ? raw.stage : null
+  const confidence =
+    typeof raw.confidence === 'number' && Number.isFinite(raw.confidence) ? raw.confidence : null
+  const pairScore =
+    typeof raw.pairScore === 'number' && Number.isFinite(raw.pairScore) ? raw.pairScore : null
+  const inputGap =
+    typeof raw.inputGap === 'number' && Number.isFinite(raw.inputGap) ? raw.inputGap : null
+  const buttonGap =
+    typeof raw.buttonGap === 'number' && Number.isFinite(raw.buttonGap) ? raw.buttonGap : null
+  if (
+    stage === null ||
+    confidence === null ||
+    pairScore === null ||
+    inputGap === null ||
+    buttonGap === null
+  ) {
+    return null
+  }
+  return {
+    stage: stage as SelectorDiscoveryMetadata['stage'],
+    confidence: Math.min(100, Math.max(0, confidence)),
+    pairScore: Math.min(100, Math.max(0, pairScore)),
+    inputGap: Math.max(0, inputGap),
+    buttonGap: Math.max(0, buttonGap),
+    ...(typeof raw.probeCleanedUp === 'boolean' ? { probeCleanedUp: raw.probeCleanedUp } : {})
+  }
+}
+
 /** The path of an https URL, or undefined when it has none. */
 export function urlPathOf(value: string | null | undefined): string | undefined {
   if (!value) return undefined
@@ -160,6 +200,7 @@ export function parseSelectorTransferPayload(
     if ('reason' in inputParsed) return inputParsed
     const buttonParsed = parseLocatorBundle(raw.button, 'button', 'button_')
     if ('reason' in buttonParsed) return buttonParsed
+    const discovery = parseDiscoveryMetadata(raw.discovery)
     return {
       payload: {
         version: SELECTOR_TRANSFER_VERSION,
@@ -169,7 +210,8 @@ export function parseSelectorTransferPayload(
         field: 'pair',
         input: inputParsed.bundle,
         button: buttonParsed.bundle,
-        sourceUrl: raw.sourceUrl.trim()
+        sourceUrl: raw.sourceUrl.trim(),
+        ...(discovery ? { discovery } : {})
       }
     }
   }

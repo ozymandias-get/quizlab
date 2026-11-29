@@ -1991,7 +1991,7 @@ async function resolveSelectorTarget(tabId, field) {
 }
 
 /** Starts one pick: injects the page-side scripts and remembers the session. */
-async function startSelectorPick(tabId, field) {
+async function startSelectorPick(tabId, field, auto = false) {
   const bridge = await resolveSelectorBridge()
   if (bridge.state !== 'ok') {
     return { success: false, error: bridge.state }
@@ -2062,7 +2062,7 @@ async function startSelectorPick(tabId, field) {
   const initMessage = {
     type: 'quizlab_selector_init',
     sessionId,
-    mode: target.field === 'pair' ? 'guided' : 'single',
+    mode: auto ? 'auto' : target.field === 'pair' ? 'guided' : 'single',
     field: target.field,
     startHref: target.url
   }
@@ -2108,6 +2108,74 @@ async function startSelectorPick(tabId, field) {
   }
 }
 
+/** Starts a bounded behavioral-learning session on the tab's current composer. */
+async function startSelectorLearning(tabId) {
+  const bridge = await resolveSelectorBridge()
+  if (bridge.state !== 'ok') return { success: false, error: bridge.state }
+
+  const target = await resolveSelectorTarget(tabId, 'pair')
+  if (target.error) return { success: false, error: target.error }
+
+  let injection = null
+  try {
+    injection = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      files: ['content/selector-engine.js', 'content/learning.js']
+    })
+  } catch (error) {
+    const detail = errorMessage(error)
+    const denied = /cannot access|permission|not allowed|extensions gallery/i.test(detail)
+    return {
+      success: false,
+      error: denied ? 'permission_missing' : 'cannot_inject',
+      hostname: target.host,
+      origins: selectorOriginPatterns(target.host),
+      detail
+    }
+  }
+
+  const result = Array.isArray(injection) ? injection[0] : null
+  if (!result) return { success: false, error: 'cannot_inject', detail: 'no_injection_result' }
+
+  const sessionId = crypto.randomUUID()
+  const requestId = crypto.randomUUID()
+  const session = {
+    sessionId,
+    requestId,
+    tabId,
+    frameId: Number.isInteger(result.frameId) ? result.frameId : 0,
+    documentId: typeof result.documentId === 'string' ? result.documentId : '',
+    hostname: target.host,
+    siteId: target.site.siteId,
+    field: 'pair',
+    startHref: target.url,
+    startedAt: Date.now(),
+    state: 'active',
+    outcome: null,
+    lastSelector: null,
+    lastPayloadDigest: null
+  }
+  await openSelectorSession(session)
+
+  const initMessage = {
+    type: 'quizlab_selector_learn',
+    sessionId,
+    startHref: target.url
+  }
+  try {
+    if (session.documentId) {
+      await chrome.tabs.sendMessage(tabId, initMessage, { documentId: session.documentId })
+    } else {
+      await chrome.tabs.sendMessage(tabId, initMessage)
+    }
+  } catch (error) {
+    await updateSelectorSession(sessionId, { state: 'failed', outcome: 'cannot_inject' })
+    return { success: false, error: 'cannot_inject', detail: errorMessage(error) }
+  }
+
+  return { success: true, sessionId, hostname: target.host }
+}
+
 /** Sends one pick to the app and tells the panel what the app did with it. */
 async function postSelectorPick(session, payload) {
   const secret = bridgeSecret
@@ -2132,7 +2200,10 @@ async function postSelectorPick(session, payload) {
           field: 'pair',
           input: payload.input,
           button: payload.button,
-          sourceUrl: payload.sourceUrl
+          sourceUrl: payload.sourceUrl,
+          ...(payload.discovery && typeof payload.discovery === 'object'
+            ? { discovery: payload.discovery }
+            : {})
         }
       : {
           version: SELECTOR_TRANSFER_VERSION,
@@ -2339,7 +2410,10 @@ async function handleSelectorPickResult(message, sender) {
         fingerprint: stripInputFingerprintText(input.fingerprint)
       },
       button: { ...button },
-      sourceUrl: minimizedSourceUrl
+      sourceUrl: minimizedSourceUrl,
+      ...(payload.discovery && typeof payload.discovery === 'object'
+        ? { discovery: payload.discovery }
+        : {})
     }
     displaySelector = `${input.selector} · ${button.selector}`
   } else {
@@ -2784,6 +2858,53 @@ if (chrome.runtime?.onMessage?.addListener) {
         .then((response) => sendResponse(response))
         .catch((error) => sendResponse({ success: false, error: errorMessage(error) }))
       return true
+    }
+    if (message?.type === 'selector_autodiscover') {
+      startSelectorPick(message.tabId, 'pair', true)
+        .then((response) => sendResponse(response))
+        .catch((error) => sendResponse({ success: false, error: errorMessage(error) }))
+      return true
+    }
+    if (message?.type === 'selector_learn') {
+      startSelectorLearning(message.tabId)
+        .then((response) => sendResponse(response))
+        .catch((error) => sendResponse({ success: false, error: errorMessage(error) }))
+      return true
+    }
+    if (message?.type === 'selector_learned_pair') {
+      handleSelectorPickResult({ ...message, type: 'selector_pick_result', field: 'pair' }, sender)
+        .then((response) => sendResponse(response))
+        .catch(() =>
+          sendResponse({ ok: false, state: SELECTOR_UNREACHABLE, message: errorMessage(null) })
+        )
+      return true
+    }
+    if (
+      message?.type === 'selector_learning_stopped' ||
+      message?.type === 'selector_learning_incomplete'
+    ) {
+      const sessionId = typeof message.sessionId === 'string' ? message.sessionId : ''
+      const reason = typeof message.reason === 'string' ? message.reason : 'learning_stopped'
+      if (sessionId) {
+        void (async () => {
+          await stateReady
+          const session = selectorSessions.find((entry) => entry.sessionId === sessionId)
+          if (!session || session.state === 'saved') return
+          await updateSelectorSession(sessionId, { state: 'failed', outcome: reason })
+          broadcastSelectorOutcome({
+            state: message.type === 'selector_learning_incomplete' ? 'retryable' : 'failed',
+            tabId: session.tabId,
+            hostname: session.hostname,
+            field: session.field,
+            message:
+              message.type === 'selector_learning_incomplete'
+                ? 'Gönderim butonu kanıtı yetersiz. Manuel Sihirli Seçici ile butonu seçin.'
+                : undefined
+          })
+        })()
+      }
+      sendResponse({ ok: true })
+      return false
     }
     if (message?.type === 'selector_pick_result') {
       handleSelectorPickResult(message, sender)

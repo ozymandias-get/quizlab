@@ -79,6 +79,30 @@ Quizlab and send the same pick again. A pick works while **Siteleri Chrome ile
 otomatik eşitle** is off: the selector transfer has its own endpoint and never
 touches the cookie queue.
 
+### Automatic detection and behavioral learning
+
+The selector panel also offers **Otomatik Tespit Et**. It runs the same
+generated engine in read-only mode:
+
+1. semantic scoring of every visible composer and send-control candidate,
+2. pair analysis (same form, same composer shell, common ancestor, distance),
+3. only if the input is strong and the send control is missing, a bounded
+   differential pass may be suggested; the Chrome tab itself never writes.
+
+The result is sent through the existing pair transfer with a bounded `discovery`
+evidence block. Quizlab re-verifies both locators in its own view and applies a
+stricter acceptance bar to an automatic pair (high confidence, score gap, pair
+score, confirmed probe cleanup). A site that already has both locators is never
+overwritten. When the automatic pass cannot produce enough evidence, the
+unchanged manual Magic Selector is offered for the missing element only.
+
+**Normal Kullanımda Öğren** installs `content/learning.js` for at most ten
+minutes on the current tab. It watches trusted focus, input, Enter and click
+events around the detected composer and records only element identity and
+functional transitions. Message text, keystrokes, clipboard data, cookies and
+network traffic are never read or forwarded. The learned pair goes through the
+same verification and transfer path as a manual pick.
+
 ## Develop against the extension
 
 1. Run `npm run dev`. The development app prepares its own folder under the

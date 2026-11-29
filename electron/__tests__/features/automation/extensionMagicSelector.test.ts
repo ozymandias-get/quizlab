@@ -61,7 +61,7 @@ interface Harness {
   init: (options?: {
     sessionId?: string
     field?: 'input' | 'button' | 'pair'
-    mode?: 'single' | 'guided'
+    mode?: 'single' | 'guided' | 'auto'
   }) => void
 }
 
@@ -556,5 +556,93 @@ describe('chrome magic selector content script', () => {
     const ui = (globalThis as { __quizlabPickerTestUi?: { panelMessage?: HTMLElement } })
       .__quizlabPickerTestUi
     expect(ui?.panelMessage?.textContent).toContain('mesaj alanı boş olduğu için')
+  })
+})
+
+function stubAutoRect(el: Element, top: number, left: number, width: number, height: number): void {
+  el.getBoundingClientRect = () =>
+    ({
+      x: left,
+      y: top,
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      toJSON: () => ({})
+    }) as DOMRect
+}
+
+describe('chrome magic selector automatic mode', () => {
+  beforeEach(() => {
+    document.body.replaceChildren()
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
+  })
+
+  afterEach(() => {
+    const cleanup = (globalThis as { __quizlabPickerCleanup?: () => void }).__quizlabPickerCleanup
+    cleanup?.()
+  })
+
+  function buildAutoPage() {
+    const shell = document.createElement('div')
+    shell.setAttribute('data-composer-body', '')
+    const editor = document.createElement('div')
+    editor.setAttribute('contenteditable', 'true')
+    editor.setAttribute('role', 'textbox')
+    editor.setAttribute('data-testid', 'prompt-textarea')
+    editor.setAttribute('aria-label', 'Message')
+    shell.appendChild(editor)
+    const send = document.createElement('button')
+    send.setAttribute('type', 'submit')
+    send.setAttribute('aria-label', 'Send message')
+    send.setAttribute('data-testid', 'send-button')
+    shell.appendChild(send)
+    document.body.appendChild(shell)
+    stubAutoRect(shell, 700, 0, 800, 120)
+    stubAutoRect(editor, 720, 20, 600, 48)
+    stubAutoRect(send, 722, 730, 40, 40)
+    return { editor, send }
+  }
+
+  it('finds the pair without a click and transfers only after confirmation', async () => {
+    const harness = createHarness()
+    buildAutoPage()
+    harness.init({ mode: 'auto', field: 'pair' })
+
+    await new Promise((resolve) => window.setTimeout(resolve, 120))
+
+    const host = pickerHost()
+    expect(host).not.toBeNull()
+    const confirm = shadowButton(host as HTMLElement, 0)
+    clickButton(confirm)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 10))
+    const message = harness.sent.find((entry) => entry.type === 'selector_pick_result')
+    expect(message?.field).toBe('pair')
+    expect(message?.payload?.input?.selector).toBeTruthy()
+    expect(message?.payload?.button?.selector).toBeTruthy()
+    expect((message?.payload as { discovery?: { stage?: string } })?.discovery?.stage).toBeTruthy()
+  })
+
+  it('falls back to the manual picker when no composer can be identified', async () => {
+    const harness = createHarness()
+    document.body.appendChild(document.createElement('div'))
+    harness.init({ mode: 'auto', field: 'pair' })
+
+    await new Promise((resolve) => window.setTimeout(resolve, 120))
+
+    const host = pickerHost()
+    expect(host).not.toBeNull()
+    // The review confirm button must not be offered before a manual pick; the
+    // panel instead shows the manual-selection fallback.
+    const ui = (
+      globalThis as {
+        __quizlabPickerTestUi?: { panel?: HTMLElement; toolbarHint?: HTMLElement }
+      }
+    ).__quizlabPickerTestUi
+    expect(ui?.toolbarHint?.textContent || '').toContain('Manuel seçim')
+    expect(harness.sent.some((entry) => entry.type === 'selector_pick_result')).toBe(false)
   })
 })
