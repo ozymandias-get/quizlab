@@ -1,6 +1,6 @@
 import { Switch } from '@app/components/ui/switch'
 import { cn } from '@shared/lib/uiUtils'
-import { Button, WithTooltip } from '@shared/ui/components/primitives'
+import { Button, InlineSpinner, WithTooltip } from '@shared/ui/components/primitives'
 
 import { AlertCircle, Loader2, RotateCcw, Send, TriangleAlert } from 'lucide-react'
 import { memo } from 'react'
@@ -126,26 +126,30 @@ function DraftSendControls({
       </label>
 
       {canRetry && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="xs"
           onClick={onRetry}
-          className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus text-ql-11 flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 transition-colors focus-visible:ring-1 focus-visible:outline-none"
+          className="text-ql-11 text-muted hover:text-foreground h-5 shrink-0 gap-1 rounded-full px-2 font-medium"
         >
           <RotateCcw className="size-3 shrink-0" aria-hidden />
           {t('ai_send_retry')}
-        </button>
+        </Button>
       )}
 
       {/* Kısmi uygulama: tekrar göndermek mükerrer mesaj üretir. Bunun yerine
           durumu kapatma eylemi sunulur; taslak hiçbir şekilde silinmez. */}
       {isIncomplete && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="xs"
           onClick={onDismiss}
-          className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus text-ql-11 shrink-0 rounded-full px-2 py-0.5 transition-colors focus-visible:ring-1 focus-visible:outline-none"
+          className="text-ql-11 text-muted hover:text-foreground h-5 shrink-0 rounded-full px-2 font-medium"
         >
           {t('ai_send_dismiss')}
-        </button>
+        </Button>
       )}
 
       <span className="flex-1" />
@@ -220,7 +224,7 @@ export function DraftSendButton({
   const label = t(DRAFT_SEND_INTENT_KEYS[intent])
   const isDisabled = isSubmitting || totalItems === 0 || !isDraftSendIntentActionable(intent)
 
-  const SendIcon = intent === 'sending' ? Loader2 : intent === 'retry' ? RotateCcw : Send
+  const SendIcon = intent === 'retry' ? RotateCcw : Send
 
   return (
     // `@container` dar PDF panelinde metni gizleyip ikon butonuna iner;
@@ -236,6 +240,7 @@ export function DraftSendButton({
         // `@max-[330px]` etiketi gizlediğinde düğmenin erişilebilir adı metinden
         // gelmezdi; `aria-label` adı her genişlikte korur.
         aria-label={label}
+        aria-busy={intent === 'sending' || undefined}
         data-testid="ai-draft-send"
         className={cn(
           'text-ql-11 h-7 min-w-[120px] shrink-0 justify-center gap-1.5 rounded-full px-3 font-semibold transition-[background-color,color,box-shadow] @max-[330px]:min-w-0 @max-[330px]:px-2.5',
@@ -244,7 +249,11 @@ export function DraftSendButton({
             : 'bg-foreground text-background hover:bg-foreground/90'
         )}
       >
-        <SendIcon className={cn('size-3.5', intent === 'sending' && 'animate-spin')} aria-hidden />
+        {intent === 'sending' ? (
+          <InlineSpinner size="sm" />
+        ) : (
+          <SendIcon className="size-3.5" aria-hidden />
+        )}
         <span className="@max-[330px]:hidden">{label}</span>
       </Button>
     </WithTooltip>

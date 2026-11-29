@@ -1,7 +1,7 @@
 import { formatSourcePages } from '@app/providers/ai/pdfSource'
 import type { AiDraftItem } from '@app/providers/ai/types'
 import { cn } from '@shared/lib/uiUtils'
-import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
+import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
 import { Image as ImageIcon, Loader2, Type, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react'
@@ -232,14 +232,16 @@ function DraftItemChip({
         )}
         data-testid="ai-draft-item"
       >
-        <button
+        <Button
           ref={registerTrigger}
           type="button"
+          variant="ghost"
+          size="xs"
           onClick={onTogglePreview}
           aria-label={`${previewLabel} — ${accessibleName}`}
           aria-expanded={isPreviewOpen}
           aria-controls={isPreviewOpen ? previewControlsId : undefined}
-          className="focus-visible:ring-focus flex h-full min-w-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-1 text-left focus-visible:ring-1 focus-visible:outline-none"
+          className="flex h-full min-w-0 items-center gap-2 rounded-md px-1 text-left"
         >
           <span
             className="text-muted text-ql-10 bg-surface flex size-4 shrink-0 items-center justify-center rounded-md font-semibold tabular-nums"
@@ -265,7 +267,7 @@ function DraftItemChip({
             </span>
           )}
           <span className="sr-only">{accessibleName}</span>
-        </button>
+        </Button>
         {onRemove && (
           <IconButton
             type="button"

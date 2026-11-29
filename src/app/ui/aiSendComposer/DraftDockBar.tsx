@@ -1,5 +1,5 @@
 import { cn } from '@shared/lib/uiUtils'
-import { Button, WithTooltip } from '@shared/ui/components/primitives'
+import { Button, InlineSpinner, WithTooltip } from '@shared/ui/components/primitives'
 
 import {
   AlertCircle,
@@ -80,7 +80,7 @@ function DraftDockBar({
   const instructionLabel = instructionLabels.join(' · ')
   const instructionsId = useId()
 
-  const SendIcon = intent === 'sending' ? Loader2 : intent === 'retry' ? RotateCcw : Send
+  const SendIcon = intent === 'retry' ? RotateCcw : Send
   // Dar hapta durum metni ikona iner; ikon her genişlikte görünür kalır ve
   // metin `sr-only` olarak duyurulmaya devam eder (kritik hata kaybolmaz).
   const StatusIcon =
@@ -98,14 +98,16 @@ function DraftDockBar({
       data-testid="ai-draft-dock-bar"
       className="motion-normal border-border bg-surface hover:border-border mx-auto flex h-10 max-w-full items-center gap-1 rounded-full border p-1 shadow-[var(--overlay-shadow)] transition-colors"
     >
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="xs"
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-label={isOpen ? t('ai_draft_close') : t('ai_draft_open')}
         aria-describedby={instructionLabel ? instructionsId : undefined}
         data-testid="ai-draft-badge"
-        className="group focus-visible:ring-focus hover:bg-default flex h-full min-w-0 flex-1 items-center gap-2 rounded-full pr-2.5 pl-1 text-left transition-colors focus-visible:ring-1 focus-visible:outline-none"
+        className="group h-full min-w-0 flex-1 justify-start gap-2 rounded-full pr-2.5 pl-1 text-left"
       >
         <span
           style={
@@ -201,7 +203,7 @@ function DraftDockBar({
           className="text-muted/70 group-hover:text-foreground ml-0.5 size-3.5 shrink-0 transition-transform group-hover:-translate-y-px"
           aria-hidden
         />
-      </button>
+      </Button>
 
       {/* İki düğme kardeş, iç içe değil: `<button>` içine `<button>` geçersiz HTML'dir
           ve ekran okuyucular tıklama hedefini kaybeder. */}
@@ -221,10 +223,11 @@ function DraftDockBar({
                 : 'bg-surface-tertiary text-muted hover:bg-surface-tertiary border-0 opacity-100 shadow-none'
             )}
           >
-            <SendIcon
-              className={cn('size-3.5', intent === 'sending' && 'animate-spin')}
-              aria-hidden
-            />
+            {intent === 'sending' ? (
+              <InlineSpinner size="sm" />
+            ) : (
+              <SendIcon className="size-3.5" aria-hidden />
+            )}
             {/* Dar panelde etiket ikona iner; `aria-label` erişilebilir adı her
                 genişlikte korur, gönderim dar PDF panelinde de ulaşılabilir kalır. */}
             <span className="@max-[24rem]:hidden">{sendLabel}</span>
