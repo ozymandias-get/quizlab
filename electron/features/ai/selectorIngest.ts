@@ -426,7 +426,13 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
             'policy_skipped'
           )
         )
-        return { ok: false, reason: 'read_only_verification_failed' }
+        // Surface the verifier's actual reason rather than claiming the button
+        // was missing because of an empty composer. A read-only skip does not
+        // prove that condition.
+        return {
+          ok: false,
+          reason: verified.ok ? 'verification_failed' : verified.reason
+        }
       }
 
       let probed = false

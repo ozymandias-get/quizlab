@@ -418,7 +418,7 @@ describe('dynamic send button on a background verification view', () => {
     // unverified button is never stored as a primary or a staged candidate.
     expect(result).toEqual({
       status: 'verification_failed',
-      reason: 'read_only_verification_failed',
+      reason: 'not_found',
       failedField: 'button'
     })
     expect(savePatch).not.toHaveBeenCalled()

@@ -310,7 +310,7 @@ describe('automatic discovery pair ingest', () => {
 
     expect(result).toEqual({
       status: 'verification_failed',
-      reason: 'read_only_verification_failed',
+      reason: 'button_not_rendered_empty_composer',
       failedField: 'button'
     })
     expect(probeScriptRan(deps.executeScript)).toBe(false)
@@ -323,7 +323,7 @@ describe('automatic discovery pair ingest', () => {
 
     expect(result).toEqual({
       status: 'verification_failed',
-      reason: 'read_only_verification_failed',
+      reason: 'button_not_rendered_empty_composer',
       failedField: 'button'
     })
     expect(probeScriptRan(deps.executeScript)).toBe(false)
@@ -347,7 +347,7 @@ describe('automatic discovery pair ingest', () => {
 
     expect(result).toEqual({
       status: 'verification_failed',
-      reason: 'read_only_verification_failed',
+      reason: 'button_not_rendered_empty_composer',
       failedField: 'button'
     })
     expect(probeScriptRan(deps.executeScript)).toBe(false)
@@ -886,7 +886,7 @@ describe('selector ingestion', () => {
 
     expect(result).toEqual({
       status: 'verification_failed',
-      reason: 'read_only_verification_failed',
+      reason: 'button_not_rendered_empty_composer',
       failedField: 'button'
     })
     expect(

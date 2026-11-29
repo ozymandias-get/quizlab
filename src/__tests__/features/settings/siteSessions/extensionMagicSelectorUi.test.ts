@@ -434,7 +434,7 @@ describe('In-page Magic Selector (content/picker.js)', () => {
     expect(ui.confirmButton.textContent).toBe('Tekrar Gönder')
   })
 
-  it('explains why a dynamic send button could not be verified', async () => {
+  it('does not infer an empty composer from a read-only verification failure', async () => {
     const { sendBtn, ui, trust } = setupPicker('button', () => ({
       ok: false,
       state: 'verification_failed',
@@ -445,8 +445,24 @@ describe('In-page Magic Selector (content/picker.js)', () => {
     sendBtn.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
     ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
 
-    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('taslak'))
-    expect(ui.panelMessage.textContent).toContain('Gönderme butonu')
+    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('doğrulanamadı'))
+    expect(ui.panelMessage.textContent).not.toContain('taslak')
+    expect(ui.panelMessage.textContent).not.toContain('ilgili siteyi')
+    expect(ui.panelTitle.textContent).not.toContain('kaydedildi')
+  })
+
+  it('explains a verification timeout and keeps the previous selectors', async () => {
+    const { textarea, ui, trust } = setupPicker('input', () => ({
+      ok: false,
+      state: 'verification_failed',
+      reason: 'verification_timeout'
+    }))
+
+    textarea.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
+    ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
+
+    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('zaman aşımı'))
+    expect(ui.panelMessage.textContent).toContain('korunuyor')
     expect(ui.panelTitle.textContent).not.toContain('kaydedildi')
   })
 
