@@ -87,6 +87,7 @@ function createIngest(
     viewAfter?: string | null
     viewUrlSequence?: Array<string | null>
     configs?: Record<string, Record<string, unknown>>
+    readConfigs?: () => Promise<Record<string, Record<string, unknown>>>
     sites?: SelectorSiteTarget[]
     openViewForSite?: () => Promise<
       | { status: 'opened'; view: { viewId: string; url: string } }
@@ -116,7 +117,7 @@ function createIngest(
   })
   const ingest = createSelectorIngest({
     loadSites: async () => options.sites ?? [CHATGPT, CLAUDE],
-    readConfigs: async () => options.configs ?? {},
+    readConfigs: options.readConfigs ?? (async () => options.configs ?? {}),
     savePatch,
     findViewForSite,
     ...(options.openViewForSite ? { openViewForSite: options.openViewForSite } : {}),
@@ -797,7 +798,7 @@ describe('selector ingestion', () => {
 
     expect(result).toEqual({ status: 'saved', hostname: 'chatgpt.com', field: 'input' })
     expect(openViewForSite).toHaveBeenCalledTimes(1)
-    expect(deps.executeScript).toHaveBeenCalledWith('temp-view', expect.any(String))
+    expect(deps.executeScript).toHaveBeenCalledWith('temp-view', expect.any(String), undefined)
   })
 
   it('refuses a failed verification against a temporary view and writes nothing', async () => {
@@ -852,6 +853,77 @@ describe('selector ingestion', () => {
     })
     expect(deps.executeScript).not.toHaveBeenCalled()
     expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
+  it('never runs the active probe on a shared background view', async () => {
+    const deps = createIngest({
+      view: null,
+      openViewForSite: async () => ({
+        status: 'opened',
+        view: { viewId: 'temp-view', url: 'https://chatgpt.com/', background: true }
+      }),
+      result: (script: string) => {
+        if (script.includes("field: 'button'")) {
+          return {
+            success: false,
+            action: 'verify_locator',
+            field: 'button',
+            href: 'https://chatgpt.com/',
+            attempts: [],
+            composerState: 'empty_probe_no_button'
+          }
+        }
+        return verified({
+          field: 'input',
+          matchedSelector: '#composer',
+          descriptor: { tag: 'textarea', dataTestId: 'prompt' }
+        })
+      }
+    })
+
+    const result = await deps.ingest(autoPair())
+
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'read_only_verification_failed',
+      failedField: 'button'
+    })
+    expect(
+      deps.executeScript.mock.calls.some(
+        ([, script]) => typeof script === 'string' && script.includes('probe: true')
+      )
+    ).toBe(false)
+    expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
+  it('cancels before the config write and saves nothing', async () => {
+    const controller = new AbortController()
+    const deps = createIngest({
+      view: OPEN_VIEW,
+      readConfigs: async () => {
+        controller.abort()
+        return {}
+      }
+    })
+
+    const result = await deps.ingest(payload(), { signal: controller.signal })
+
+    expect(result).toEqual({ status: 'cancelled' })
+    expect(deps.savePatch).not.toHaveBeenCalled()
+  })
+
+  it('reports an already committed save as saved even if cancellation lands during it', async () => {
+    const controller = new AbortController()
+    const deps = createIngest({ view: OPEN_VIEW })
+    deps.savePatch.mockImplementationOnce(async () => {
+      controller.abort()
+      return true
+    })
+
+    const result = await deps.ingest(payload(), { signal: controller.signal })
+
+    expect(result).toEqual({ status: 'saved', hostname: 'chatgpt.com', field: 'input' })
+    expect(deps.savePatch).toHaveBeenCalledTimes(1)
   })
 
   it('refuses a selector the runtime found outside the submitted candidates', async () => {

@@ -76,6 +76,50 @@ function applyUserAgent(webContents: WebContents): void {
 }
 
 /**
+ * Best-effort teardown for a view whose setup threw before the caller had a
+ * usable entry to destroy.
+ *
+ * If registration already happened, the normal `destroyEntry` path removes the
+ * map slot, native child and listeners. Before registration, only the detached
+ * `WebContents` and any listeners installed so far need to be closed.
+ */
+function cleanupPartialAttach(viewId: string, entry: ManagedAiView): void {
+  if (views.get(viewId) === entry) {
+    try {
+      destroyEntry(viewId)
+    } catch (error) {
+      Logger.warn('[AiView] Failed to retire a partially attached view:', error)
+    }
+    return
+  }
+  try {
+    entry.disposeBridge()
+  } catch (error) {
+    Logger.warn('[AiView] Failed to detach a partial bridge:', error)
+  }
+  try {
+    entry.disposeKeyboardGuard()
+  } catch (error) {
+    Logger.warn('[AiView] Failed to remove a partial keyboard guard:', error)
+  }
+  try {
+    entry.disposeContextMenu()
+  } catch (error) {
+    Logger.warn('[AiView] Failed to remove a partial context menu:', error)
+  }
+  try {
+    entry.view.setVisible(false)
+  } catch {
+    // The view was never registered with the window.
+  }
+  try {
+    if (!entry.webContents.isDestroyed()) entry.webContents.close()
+  } catch (error) {
+    Logger.warn('[AiView] Failed to close a partial WebContents:', error)
+  }
+}
+
+/**
  * The body of an attach, run inside this view's lifecycle slot.
  *
  * Every early return here is a *re-attach* onto a view that is already alive,
@@ -183,78 +227,83 @@ function attachResolved(
     disposeContextMenu: () => {}
   }
 
-  const disposeBridge = bridgeWebContentsEvents({
-    viewId,
-    generation,
-    webContents,
-    emit,
-    onLoadStateChange: (change) => {
-      // A destroyed view's bridge is detached, but a late event could still be
-      // queued; it must not resurrect state in whatever replaced it.
-      if (views.get(viewId)?.generation !== generation) return
-      commitLoadState(entry, change)
-    }
-  })
-  entry.disposeBridge = disposeBridge
-
-  applyUserAgent(webContents)
-  applyRemoteContentSecurity({ webContents, partition: target.partition })
-  // ChatGPT's sidebar toggle is the one guest binding that collides with a
-  // QuizLab shortcut. Only that provider gets a guard; every other site keeps
-  // its own keyboard behaviour. The PDF screenshot accelerator is untouched:
-  // it lives on the PDF context menu in the main renderer, not in a guest view.
-  if (isChatGptViewPartition(target.partition)) {
-    entry.disposeKeyboardGuard = installChatGptShortcutGuard(webContents)
-  }
-  // A guest page has no context menu of its own in Electron, so every managed
-  // view gets the clipboard menu, not just the provider that reported it.
-  entry.disposeContextMenu = installAiViewContextMenu(webContents)
-
-  views.set(viewId, entry)
-  window.contentView.addChildView(view)
-  view.setVisible(false)
-  view.setBounds(
-    verificationOwner === null
-      ? { x: 0, y: 0, width: 0, height: 0 }
-      : { ...VERIFICATION_VIEW_BOUNDS }
-  )
-  // `shown` starts false and applyVisibility() only mutes on a state change,
-  // so an initially hidden view must be muted explicitly. Otherwise a guest
-  // can play audio from attach until its first show (or forever if never shown).
-  if (!webContents.isDestroyed()) {
-    try {
-      webContents.setAudioMuted(true)
-    } catch {
-      // Older Electron builds may not expose muting; degrade gracefully.
-    }
-  }
-
-  webContents.once('destroyed', () => {
-    entry.disposeKeyboardGuard()
-    if (views.get(viewId)?.generation !== generation) return
-    // An unexpected `destroyed` (a guest that closed itself, a renderer teardown
-    // Electron initiated) leaves the native child of the window behind unless it
-    // is retired here. Queue it behind any lifecycle operation already running so
-    // this cleanup cannot race a re-attach for the same id.
-    void enqueueLifecycle(viewId, () => {
-      if (views.get(viewId)?.generation !== generation) return false
-      return destroyEntry(viewId)
+  try {
+    const disposeBridge = bridgeWebContentsEvents({
+      viewId,
+      generation,
+      webContents,
+      emit,
+      onLoadStateChange: (change) => {
+        // A destroyed view's bridge is detached, but a late event could still be
+        // queued; it must not resurrect state in whatever replaced it.
+        if (views.get(viewId)?.generation !== generation) return
+        commitLoadState(entry, change)
+      }
     })
-  })
+    entry.disposeBridge = disposeBridge
 
-  const entryUrl = entry.currentUrl
-  entry.pendingNavigationUrl = entryUrl
-  entry.pendingNavigationStartedAt = Date.now()
-  const initialNavigationEpoch = ++entry.pendingNavigationEpoch
-  void webContents.loadURL(entryUrl).then(
-    () => settlePendingNavigation(entry, initialNavigationEpoch),
-    (error: unknown) => {
-      settlePendingNavigation(entry, initialNavigationEpoch)
-      Logger.warn('[AiView] Initial load failed:', { viewId, error })
+    applyUserAgent(webContents)
+    applyRemoteContentSecurity({ webContents, partition: target.partition })
+    // ChatGPT's sidebar toggle is the one guest binding that collides with a
+    // QuizLab shortcut. Only that provider gets a guard; every other site keeps
+    // its own keyboard behaviour. The PDF screenshot accelerator is untouched:
+    // it lives on the PDF context menu in the main renderer, not in a guest view.
+    if (isChatGptViewPartition(target.partition)) {
+      entry.disposeKeyboardGuard = installChatGptShortcutGuard(webContents)
     }
-  )
+    // A guest page has no context menu of its own in Electron, so every managed
+    // view gets the clipboard menu, not just the provider that reported it.
+    entry.disposeContextMenu = installAiViewContextMenu(webContents)
 
-  return { ...snapshotOf(entry) }
+    views.set(viewId, entry)
+    window.contentView.addChildView(view)
+    view.setVisible(false)
+    view.setBounds(
+      verificationOwner === null
+        ? { x: 0, y: 0, width: 0, height: 0 }
+        : { ...VERIFICATION_VIEW_BOUNDS }
+    )
+    // `shown` starts false and applyVisibility() only mutes on a state change,
+    // so an initially hidden view must be muted explicitly. Otherwise a guest
+    // can play audio from attach until its first show (or forever if never shown).
+    if (!webContents.isDestroyed()) {
+      try {
+        webContents.setAudioMuted(true)
+      } catch {
+        // Older Electron builds may not expose muting; degrade gracefully.
+      }
+    }
+
+    webContents.once('destroyed', () => {
+      entry.disposeKeyboardGuard()
+      if (views.get(viewId)?.generation !== generation) return
+      // An unexpected `destroyed` (a guest that closed itself, a renderer teardown
+      // Electron initiated) leaves the native child of the window behind unless it
+      // is retired here. Queue it behind any lifecycle operation already running so
+      // this cleanup cannot race a re-attach for the same id.
+      void enqueueLifecycle(viewId, () => {
+        if (views.get(viewId)?.generation !== generation) return false
+        return destroyEntry(viewId)
+      })
+    })
+
+    const entryUrl = entry.currentUrl
+    entry.pendingNavigationUrl = entryUrl
+    entry.pendingNavigationStartedAt = Date.now()
+    const initialNavigationEpoch = ++entry.pendingNavigationEpoch
+    void webContents.loadURL(entryUrl).then(
+      () => settlePendingNavigation(entry, initialNavigationEpoch),
+      (error: unknown) => {
+        settlePendingNavigation(entry, initialNavigationEpoch)
+        Logger.warn('[AiView] Initial load failed:', { viewId, error })
+      }
+    )
+
+    return { ...snapshotOf(entry) }
+  } catch (error) {
+    cleanupPartialAttach(viewId, entry)
+    throw error
+  }
 }
 
 export function attachAiView(
@@ -355,14 +404,21 @@ export function destroyAiView(viewId: string): Promise<boolean> {
  * background check.
  */
 export function releaseVerificationAiView(viewId: string, owner: string): Promise<boolean> {
-  const entry = getManagedAiView(viewId)
-  if (!entry || entry.verificationOwner !== owner) return Promise.resolve(false)
-  if (entry.hostToken !== null || entry.visible) {
-    entry.verificationOwner = null
-    Logger.warn('[AiView] A verification view was adopted by a host; keeping it:', { viewId })
-    return Promise.resolve(false)
-  }
-  return destroyAiView(viewId)
+  const id = parseViewId(viewId)
+  if (!id) return Promise.resolve(false)
+  // The ownership check and the destroy run in the same lifecycle slot. A host
+  // claim or a replacement that lands while this is queued is therefore seen at
+  // the moment of destruction, not at enqueue time.
+  return enqueueLifecycle(id, () => {
+    const entry = getManagedAiView(id)
+    if (!entry || entry.verificationOwner !== owner) return false
+    if (entry.hostToken !== null || entry.visible) {
+      entry.verificationOwner = null
+      Logger.warn('[AiView] A verification view was adopted by a host; keeping it:', { id })
+      return false
+    }
+    return destroyEntry(id)
+  })
 }
 
 export function destroyAllAiViews(): Promise<void> {

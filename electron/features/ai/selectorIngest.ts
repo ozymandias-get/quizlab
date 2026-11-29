@@ -77,6 +77,19 @@ export interface SelectorLiveView {
   url: string
   /** Opaque token tied to the view generation and document revision. */
   documentToken?: string
+  /**
+   * `true` for a view opened only for this verification. Such a view must not
+   * receive the active probe that writes a temporary character: concurrent
+   * background checks share it and nobody is watching the composer.
+   */
+  background?: boolean
+  /**
+   * Set by an existing-view readiness check. `false` means the view never
+   * reached a usable composer within its bounded budget and must not be used.
+   */
+  ready?: boolean
+  /** An auth redirect on an existing view that happened after it was selected. */
+  loginRequired?: boolean
 }
 
 /** The answer of the cold-path view opener. */
@@ -84,6 +97,12 @@ export type SelectorViewOpenResult =
   | { status: 'opened'; view: SelectorLiveView }
   | { status: 'login_required' }
   | { status: 'site_load_failed'; reason: string }
+  | { status: 'cancelled' }
+
+/** Per-ingestion cancellation state supplied by the HTTP request. */
+export interface SelectorIngestOptions {
+  signal?: AbortSignal
+}
 
 /** Everything the ingestion needs from the process, injectable for tests. */
 export interface SelectorIngestDeps {
@@ -112,7 +131,7 @@ export interface SelectorIngestDeps {
     site: SelectorSiteTarget,
     sites?: readonly SelectorSiteTarget[]
   ) => Promise<SelectorViewOpenResult>
-  executeScript: (viewId: string, script: string) => Promise<unknown>
+  executeScript: (viewId: string, script: string, signal?: AbortSignal) => Promise<unknown>
   /** The view's address after the script ran, or null when it is gone. */
   getViewUrl: (viewId: string) => Promise<string | null>
   /** The view's document lifecycle token, or null when the view is gone. */
@@ -179,6 +198,7 @@ export type SelectorIngestResult =
   | { status: 'site_not_open' }
   | { status: 'login_required' }
   | { status: 'site_load_failed'; reason: string }
+  | { status: 'cancelled' }
   | { status: 'verification_failed'; reason: string; failedField?: SelectorField }
   | { status: 'save_failed' }
 
@@ -237,12 +257,21 @@ function buildDiscoveredCandidate(
 }
 
 export function createSelectorIngest(deps: SelectorIngestDeps) {
-  return async function ingest(raw: unknown): Promise<SelectorIngestResult> {
+  return async function ingest(
+    raw: unknown,
+    options: SelectorIngestOptions = {}
+  ): Promise<SelectorIngestResult> {
+    const signal = options.signal
+    const isCancelled = () => signal?.aborted === true
+    const cancelled = { status: 'cancelled' as const }
+    if (isCancelled()) return cancelled
+
     const parsed = parseSelectorTransferPayload(raw)
     if ('reason' in parsed) return { status: 'invalid_payload', reason: parsed.reason }
     const payload = parsed.payload
 
     const sites = await deps.loadSites()
+    if (isCancelled()) return cancelled
     const sourcePath = urlPathOf(payload.sourceUrl)
     const sourceMatch = findSelectorSiteMatch(payload.hostname, sites, sourcePath)
     if (!sourceMatch) return { status: 'unknown_site' }
@@ -263,13 +292,18 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
     }
 
     let view = await deps.findViewForSite(site, sites)
+    if (isCancelled()) return cancelled
     if (!view && deps.openViewForSite) {
       const opened = await deps.openViewForSite(site, sites)
       if (opened.status !== 'opened') return opened
       view = opened.view
     }
     if (!view) return { status: 'site_not_open' }
+    if (isCancelled()) return cancelled
+    if (view.loginRequired) return { status: 'login_required' }
+    if (view.ready === false) return { status: 'site_load_failed', reason: 'view_not_ready' }
 
+    const backgroundVerification = view.background === true
     const viewHost = normalizeUrlHost(view.url)
     if (!viewHost) return { status: 'verification_failed', reason: 'invalid_view_url' }
     const viewMatch = findSelectorSiteMatch(viewHost, sites, urlPathOf(view.url))
@@ -304,6 +338,7 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
     ): Promise<
       { ok: true; selector: string; candidates: string[] } | { ok: false; reason: string }
     > => {
+      if (isCancelled()) return { ok: false, reason: 'cancelled' }
       const runScript = (): Promise<unknown> =>
         deps.executeScript(
           view.viewId,
@@ -312,7 +347,8 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
             selectors: bundle.candidates,
             fingerprint: bundle.fingerprint,
             ...(composerInput ? { composerInput } : {})
-          })
+          }),
+          signal
         )
 
       const checkHref = (raw: unknown): { ok: false; reason: string } | null => {
@@ -330,8 +366,9 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       try {
         rawResult = await runScript()
       } catch {
-        return { ok: false, reason: 'verification_threw' }
+        return { ok: false, reason: isCancelled() ? 'cancelled' : 'verification_threw' }
       }
+      if (isCancelled()) return { ok: false, reason: 'cancelled' }
 
       const verified = verifyPick(rawResult, field, bundle)
       if (
@@ -401,11 +438,14 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
                 field: 'input',
                 selectors: composerInput.selectors,
                 fingerprint: composerInput.fingerprint
-              })
+              }),
+              signal
             )
           } catch {
+            if (isCancelled()) return { ok: false, reason: 'cancelled' }
             return verified
           }
+          if (isCancelled()) return { ok: false, reason: 'cancelled' }
           const inputPick = verifyPick(inputRaw, 'input', {
             selector: composerInput.selectors[0] ?? '',
             candidates: composerInput.selectors,
@@ -435,11 +475,13 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
               fingerprint: bundle.fingerprint,
               composerInput: probeComposer,
               probe: true
-            })
+            }),
+            signal
           )
         } catch {
           probeRaw = null
         }
+        if (isCancelled()) return { ok: false, reason: 'cancelled' }
         if (probeRaw) {
           const probeState = readProbeState(probeRaw)
           const cleanup = readProbeCleanup(probeRaw)
@@ -588,21 +630,28 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       // temporary-character probe that Electron automatic discovery no longer
       // uses.
       const automaticDiscovery = Boolean(payload.discovery)
+      // A background/shared verification view is never probed: the probe writes
+      // a character into the composer, and another concurrent pick or an unseen
+      // page observer must not be able to read or act on it.
+      const allowActiveProbe = !automaticDiscovery && !backgroundVerification
 
       const verifiedInput = await verifyOneField(
         'input',
         payload.input,
         undefined,
         false,
-        !automaticDiscovery
+        allowActiveProbe
       )
       if (!verifiedInput.ok) {
-        return {
-          status: 'verification_failed',
-          reason: verifiedInput.reason,
-          failedField: 'input'
-        }
+        return verifiedInput.reason === 'cancelled'
+          ? cancelled
+          : {
+              status: 'verification_failed',
+              reason: verifiedInput.reason,
+              failedField: 'input'
+            }
       }
+      if (isCancelled()) return cancelled
 
       if (!(await isSameDocument())) {
         return { status: 'verification_failed', reason: 'view_navigated', failedField: 'input' }
@@ -617,21 +666,25 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
           verified: true
         },
         automaticDiscovery,
-        !automaticDiscovery
+        allowActiveProbe
       )
       if (!verifiedButton.ok) {
-        return {
-          status: 'verification_failed',
-          reason: verifiedButton.reason,
-          failedField: 'button'
-        }
+        return verifiedButton.reason === 'cancelled'
+          ? cancelled
+          : {
+              status: 'verification_failed',
+              reason: verifiedButton.reason,
+              failedField: 'button'
+            }
       }
+      if (isCancelled()) return cancelled
 
       if (!(await isSameDocument())) {
         return { status: 'verification_failed', reason: 'view_navigated' }
       }
 
       const configMap = deps.readConfigs ? ((await deps.readConfigs()) as AiConfigMap) : undefined
+      if (isCancelled()) return cancelled
       const existing = configMap
         ? (resolveConfigForHostname(configMap, storedHost) ?? undefined)
         : undefined
@@ -768,6 +821,9 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         }
       }
 
+      // Never start a write for an aborted request. A write that already
+      // returned true is reported as saved below, because the commit happened.
+      if (isCancelled()) return cancelled
       const saved = await deps.savePatch(
         storedHost,
         patch,
@@ -788,6 +844,7 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
     const configMapBefore = deps.readConfigs
       ? ((await deps.readConfigs()) as AiConfigMap)
       : undefined
+    if (isCancelled()) return cancelled
     const existingBefore = configMapBefore
       ? (resolveConfigForHostname(configMapBefore, storedHost) ?? undefined)
       : undefined
@@ -807,16 +864,26 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
           }
         : null
 
-    const verified = await verifyOneField(payload.field, payload, existingComposerInput)
+    const verified = await verifyOneField(
+      payload.field,
+      payload,
+      existingComposerInput,
+      false,
+      !backgroundVerification
+    )
     if (!verified.ok) {
-      return { status: 'verification_failed', reason: verified.reason }
+      return verified.reason === 'cancelled'
+        ? cancelled
+        : { status: 'verification_failed', reason: verified.reason }
     }
+    if (isCancelled()) return cancelled
 
     if (!(await isSameDocument())) {
       return { status: 'verification_failed', reason: 'view_navigated' }
     }
 
     const configMap = deps.readConfigs ? ((await deps.readConfigs()) as AiConfigMap) : undefined
+    if (isCancelled()) return cancelled
     const existing = configMap
       ? (resolveConfigForHostname(configMap, storedHost) ?? undefined)
       : undefined
@@ -850,6 +917,10 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       ...locatorHealthPatch(existing, payload.field)
     }
 
+    // Checked immediately before the only write. If the request is cancelled
+    // while `savePatch` is committing, the saved result below wins: a committed
+    // write is never reported as cancelled.
+    if (isCancelled()) return cancelled
     const saved = await deps.savePatch(storedHost, patch, payload.field)
     if (!saved) return { status: 'save_failed' }
 

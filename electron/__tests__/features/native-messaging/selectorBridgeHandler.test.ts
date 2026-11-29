@@ -25,7 +25,7 @@ const REQUEST_ID = 'request-0123456789abcdef'
 const readAiConfigMap = vi.hoisted(() => vi.fn(async () => ({})))
 const saveAiConfigPatch = vi.hoisted(() => vi.fn(async () => true))
 const executeAiViewScript = vi.hoisted(() =>
-  vi.fn(async (): Promise<unknown> => ({
+  vi.fn(async (_viewId: string, _script: string): Promise<unknown> => ({
     success: true,
     action: 'verify_locator',
     field: 'input',
@@ -38,9 +38,16 @@ const executeAiViewScript = vi.hoisted(() =>
 const listManagedAiViewIds = vi.hoisted(() => vi.fn(() => ['tab-1']))
 const getAiViewUrl = vi.hoisted(() => vi.fn(() => 'https://chatgpt.com/'))
 const releaseVerificationView = vi.hoisted(() => vi.fn(async () => undefined))
+const waitForLiveViewComposer = vi.hoisted(() =>
+  vi.fn(async (): Promise<'ready' | 'login_required' | 'not_ready' | 'cancelled'> => 'ready')
+)
 const openSelectorVerificationView = vi.hoisted(() =>
   vi.fn(
-    async (): Promise<
+    async (
+      _site: unknown,
+      _sites: unknown,
+      _signal?: AbortSignal
+    ): Promise<
       | {
           status: 'opened'
           view: {
@@ -52,6 +59,7 @@ const openSelectorVerificationView = vi.hoisted(() =>
         }
       | { status: 'login_required' }
       | { status: 'site_load_failed'; reason: string }
+      | { status: 'cancelled' }
     > => ({
       status: 'opened',
       view: {
@@ -116,6 +124,7 @@ vi.mock('../../../../electron/features/ai/selectorTargets.js', () => ({
 
 vi.mock('../../../../electron/features/ai/selectorVerificationView.js', () => ({
   openSelectorVerificationView,
+  waitForLiveViewComposer,
   releaseAllSelectorVerificationViews: vi.fn(async () => undefined)
 }))
 
@@ -130,6 +139,12 @@ interface ResponseDouble {
   setHeader: ReturnType<typeof vi.fn>
   writeHead: ReturnType<typeof vi.fn>
   end: ReturnType<typeof vi.fn>
+  once: (event: string, listener: (...args: unknown[]) => void) => ResponseDouble
+  removeListener: (event: string, listener: (...args: unknown[]) => void) => ResponseDouble
+  emit: (event: string, ...args: unknown[]) => boolean
+  disconnect: () => void
+  readonly writableEnded: boolean
+  readonly headersSent: boolean
   readonly status: number | null
   readonly body: unknown
 }
@@ -137,12 +152,21 @@ interface ResponseDouble {
 function createResponse(): ResponseDouble {
   let status: number | null = null
   let body: unknown = null
+  let writableEnded = false
+  let headersSent = false
+  const emitter = new EventEmitter()
   const response = {
+    once: emitter.once.bind(emitter),
+    removeListener: emitter.removeListener.bind(emitter),
+    emit: emitter.emit.bind(emitter),
+    disconnect: () => emitter.emit('close'),
     setHeader: vi.fn(),
     writeHead: vi.fn((value: number) => {
       status = value
+      headersSent = true
     }),
     end: vi.fn((chunk?: unknown) => {
+      writableEnded = true
       if (typeof chunk === 'string') {
         try {
           body = JSON.parse(chunk)
@@ -151,6 +175,12 @@ function createResponse(): ResponseDouble {
         }
       }
     }),
+    get writableEnded() {
+      return writableEnded
+    },
+    get headersSent() {
+      return headersSent
+    },
     get status() {
       return status
     },
@@ -213,9 +243,10 @@ const PROFILE = { id: PROFILE_ID, name: 'Test Chrome' }
 
 async function send(
   request: ReturnType<typeof createRequest>,
-  body?: string
+  body?: string,
+  providedResponse?: ResponseDouble
 ): Promise<ResponseDouble> {
-  const response = createResponse()
+  const response = providedResponse ?? createResponse()
   const handled = handleSelectorBridgeRequest(request as never, response as never, MANAGER, PROFILE)
   expect(handled).toBe(true)
   if (body !== undefined) {
@@ -248,6 +279,8 @@ describe('selector bridge routes', () => {
     getAiViewUrl.mockReset()
     getAiViewUrl.mockReturnValue('https://chatgpt.com/')
     releaseVerificationView.mockClear()
+    waitForLiveViewComposer.mockReset()
+    waitForLiveViewComposer.mockResolvedValue('ready')
     openSelectorVerificationView.mockReset()
     openSelectorVerificationView.mockResolvedValue({
       status: 'opened',
@@ -260,14 +293,17 @@ describe('selector bridge routes', () => {
     })
     MANAGER.markExtensionSeen.mockClear()
     MANAGER.markExtensionPaired.mockClear()
-    executeAiViewScript.mockResolvedValue({
-      success: true,
-      action: 'verify_locator',
-      field: 'input',
-      matchedSelector: '#composer',
-      strategy: 'direct',
-      descriptor: { tag: 'textarea', dataTestId: 'prompt' },
-      diagnostics: { input: { ambiguous: false } }
+    executeAiViewScript.mockImplementation(async (_viewId: string, script: string) => {
+      if (script.includes('document.readyState')) return { ready: true, reason: 'ready' }
+      return {
+        success: true,
+        action: 'verify_locator',
+        field: 'input',
+        matchedSelector: '#composer',
+        strategy: 'direct',
+        descriptor: { tag: 'textarea', dataTestId: 'prompt' },
+        diagnostics: { input: { ambiguous: false } }
+      }
     })
   })
 
@@ -605,12 +641,109 @@ describe('selector bridge routes', () => {
     expect(saveAiConfigPatch).not.toHaveBeenCalled()
   })
 
+  it('does not open a background view for an existing view that never becomes ready', async () => {
+    waitForLiveViewComposer.mockResolvedValueOnce('not_ready')
+    const body = payloadBody()
+    const response = await send(
+      createRequest({
+        method: 'POST',
+        url: SELECTOR_TRANSFER_PATH,
+        headers: {
+          'x-hmac-signature': signPost(body),
+          [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
+        }
+      }),
+      body
+    )
+
+    expect(response.status).toBe(504)
+    expect(response.body).toMatchObject({ error: 'site_load_failed', reason: 'view_not_ready' })
+    expect(waitForLiveViewComposer).toHaveBeenCalledWith(
+      'tab-1',
+      expect.objectContaining({ siteId: 'chatgpt' }),
+      expect.any(Array),
+      expect.any(AbortSignal)
+    )
+    expect(openSelectorVerificationView).not.toHaveBeenCalled()
+    expect(saveAiConfigPatch).not.toHaveBeenCalled()
+  })
+
+  it('cancels a pending site load when the client disconnects', async () => {
+    listManagedAiViewIds.mockReturnValue([])
+    openSelectorVerificationView.mockImplementation(
+      async (_site: unknown, _sites: unknown, signal?: AbortSignal) => {
+        if (!signal) return { status: 'cancelled' as const }
+        return new Promise<{ status: 'cancelled' }>((resolve) => {
+          signal.addEventListener('abort', () => resolve({ status: 'cancelled' }), { once: true })
+        })
+      }
+    )
+    const body = payloadBody()
+    const response = createResponse()
+    const pending = send(
+      createRequest({
+        method: 'POST',
+        url: SELECTOR_TRANSFER_PATH,
+        headers: {
+          'x-hmac-signature': signPost(body),
+          [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
+        }
+      }),
+      body,
+      response
+    )
+    await vi.waitFor(() => expect(openSelectorVerificationView).toHaveBeenCalled())
+    response.disconnect()
+
+    await pending
+    expect(response.status).toBe(499)
+    expect(saveAiConfigPatch).not.toHaveBeenCalled()
+    expect(releaseVerificationView).not.toHaveBeenCalled()
+  })
+
+  it('stops verification and saves nothing when the client disconnects', async () => {
+    listManagedAiViewIds.mockReturnValue([])
+    let verificationStarted: (() => void) | null = null
+    const started = new Promise<void>((resolve) => {
+      verificationStarted = resolve
+    })
+    executeAiViewScript.mockImplementation(async (_viewId: string, script: string) => {
+      if (script.includes('document.readyState')) return { ready: true, reason: 'ready' }
+      verificationStarted?.()
+      return new Promise(() => undefined)
+    })
+    const body = payloadBody()
+    const response = createResponse()
+    const pending = send(
+      createRequest({
+        method: 'POST',
+        url: SELECTOR_TRANSFER_PATH,
+        headers: {
+          'x-hmac-signature': signPost(body),
+          [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
+        }
+      }),
+      body,
+      response
+    )
+    await started
+    response.disconnect()
+
+    await pending
+    expect(response.status).toBe(499)
+    expect(saveAiConfigPatch).not.toHaveBeenCalled()
+    expect(releaseVerificationView).toHaveBeenCalledTimes(1)
+  })
+
   it('answers a verification failure with 422 and writes nothing', async () => {
-    executeAiViewScript.mockResolvedValueOnce({
-      success: true,
-      field: 'input',
-      matchedSelector: '#a-twin',
-      strategy: 'direct'
+    executeAiViewScript.mockImplementation(async (_viewId: string, script: string) => {
+      if (script.includes('document.readyState')) return { ready: true, reason: 'ready' }
+      return {
+        success: true,
+        field: 'input',
+        matchedSelector: '#a-twin',
+        strategy: 'direct'
+      }
     })
     const body = payloadBody()
     const request = createRequest({
@@ -624,6 +757,25 @@ describe('selector bridge routes', () => {
     const response = await send(request, body)
     expect(response.status).toBe(422)
     expect(response.body).toMatchObject({ error: 'verification_failed' })
+    expect(saveAiConfigPatch).not.toHaveBeenCalled()
+  })
+
+  it('stops without processing when the request aborts while the body is read', async () => {
+    const request = createRequest({
+      method: 'POST',
+      url: SELECTOR_TRANSFER_PATH,
+      headers: { [SELECTOR_REQUEST_ID_HEADER]: 'aborted-request-0123456789' }
+    })
+    const response = createResponse()
+    expect(handleSelectorBridgeRequest(request as never, response as never, MANAGER, PROFILE)).toBe(
+      true
+    )
+    request.emit('data', Buffer.from('{"version":1'))
+    request.emit('aborted')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(response.status).toBeNull()
+    expect(openSelectorVerificationView).not.toHaveBeenCalled()
     expect(saveAiConfigPatch).not.toHaveBeenCalled()
   })
 

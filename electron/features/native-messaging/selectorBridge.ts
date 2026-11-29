@@ -40,11 +40,11 @@ import type { SelectorVerificationView } from '../ai/selectorVerificationView.js
 /** The success answer of a stored pick. */
 const STATUS_PICK_TOO_LARGE = 413
 
-let ingestFactory: (() => RequestIngest) | null = null
+let ingestFactory: ((signal: AbortSignal) => RequestIngest) | null = null
 
 /** One bridge request's ingestion plus the temporary view it may have opened. */
 interface RequestIngest {
-  ingest: (raw: unknown) => Promise<SelectorIngestResult>
+  ingest: (raw: unknown, options?: { signal?: AbortSignal }) => Promise<SelectorIngestResult>
   release: () => Promise<void>
 }
 
@@ -170,18 +170,52 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body))
 }
 
+/**
+ * Turns a closed client connection into an abort for this request only.
+ *
+ * `res.close` after a normal `end` is completion, not a disconnect, so only a
+ * response that has not finished writing aborts. The request socket can also
+ * close before the body is complete; that is treated the same way.
+ */
+function watchClientDisconnect(
+  req: IncomingMessage,
+  res: ServerResponse,
+  controller: AbortController
+): () => void {
+  const abort = () => {
+    if (!controller.signal.aborted) controller.abort()
+  }
+  const onRequestAborted = () => abort()
+  const onRequestClose = () => {
+    if (!req.complete) abort()
+  }
+  const onResponseClose = () => {
+    if (!res.writableEnded) abort()
+  }
+
+  req.once('aborted', onRequestAborted)
+  req.once('close', onRequestClose)
+  res.once('close', onResponseClose)
+
+  return () => {
+    req.removeListener('aborted', onRequestAborted)
+    req.removeListener('close', onRequestClose)
+    res.removeListener('close', onResponseClose)
+  }
+}
+
 /** Reads a bounded JSON body and hands it back as a string. */
 function readBoundedBody(
   req: IncomingMessage,
   res: ServerResponse
-): Promise<{ body: string } | { tooLarge: true }> {
+): Promise<{ body: string } | { tooLarge: true } | { aborted: true }> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = []
     let size = 0
     let settled = false
     let oversized = false
 
-    const finish = (value: { body: string } | { tooLarge: true }) => {
+    const finish = (value: { body: string } | { tooLarge: true } | { aborted: true }) => {
       if (settled) return
       settled = true
       resolve(value)
@@ -204,7 +238,8 @@ function readBoundedBody(
       }
       size += chunk.length
     })
-    req.on('error', () => finish({ tooLarge: true }))
+    req.on('aborted', () => finish({ aborted: true }))
+    req.on('error', () => finish({ aborted: true }))
     req.on('end', () => {
       if (settled) return
       if (oversized || size > MAX_SELECTOR_BODY_SIZE) {
@@ -313,7 +348,7 @@ export function selectLiveViewForSite(
  * request must never release another request's view. A factory keeps that
  * ownership local without putting per-request state in a module singleton.
  */
-async function getIngestFactory(): Promise<() => RequestIngest> {
+async function getIngestFactory(): Promise<(signal: AbortSignal) => RequestIngest> {
   if (ingestFactory) return ingestFactory
   const [{ createSelectorIngest }, targets, aiConfig, aiView, aiVerification] = await Promise.all([
     import('../ai/selectorIngest.js'),
@@ -323,7 +358,7 @@ async function getIngestFactory(): Promise<() => RequestIngest> {
     import('../ai/selectorVerificationView.js')
   ])
 
-  const findViewForSite = (
+  const selectLiveView = (
     site: SelectorSiteTarget,
     sites?: readonly SelectorSiteTarget[]
   ): SelectorLiveView | null =>
@@ -348,13 +383,47 @@ async function getIngestFactory(): Promise<() => RequestIngest> {
       targets.findSelectorSiteMatch
     )
 
-  ingestFactory = () => {
+  ingestFactory = (signal) => {
     let openedView: SelectorVerificationView | null = null
 
     const release = async (): Promise<void> => {
       const lease = openedView
       openedView = null
       if (lease) await lease.release().catch(() => undefined)
+    }
+
+    const findViewForSite = async (
+      site: SelectorSiteTarget,
+      sites?: readonly SelectorSiteTarget[]
+    ): Promise<SelectorLiveView | null> => {
+      const selected = selectLiveView(site, sites)
+      if (!selected) return null
+      const scoped = sites && sites.length > 0 ? sites : [site]
+      // A view can exist while its first load, a reload or SPA hydration is
+      // still running. One bounded, read-only readiness pass prevents verifying
+      // against that half-built document; an already-ready view answers on the
+      // first probe. The view is never reloaded.
+      const readiness = await aiVerification.waitForLiveViewComposer(
+        selected.viewId,
+        site,
+        scoped,
+        signal
+      )
+      if (readiness === 'cancelled') return selected
+
+      const url = aiView.getAiViewUrl(selected.viewId)
+      if (!url) return { ...selected, ready: false }
+      const token = aiView.getAiViewDocumentToken?.(selected.viewId) ?? null
+      // Refresh the document baseline after the wait: an SPA route change during
+      // readiness must not leave the ingest verifying a stale URL/token pair.
+      const { documentToken: _previousToken, ...base } = selected
+      return {
+        ...base,
+        url,
+        ...(token ? { documentToken: token } : {}),
+        ...(readiness === 'login_required' ? { loginRequired: true } : {}),
+        ...(readiness === 'ready' ? {} : { ready: false })
+      }
     }
 
     const ingest = createSelectorIngest({
@@ -370,7 +439,7 @@ async function getIngestFactory(): Promise<() => RequestIngest> {
             ? { expectedSignature: options.expectedSignature }
             : {})
         }),
-      findViewForSite: async (site, sites) => findViewForSite(site, sites),
+      findViewForSite,
       // Cold path: the site is not open (or is asleep, which destroys its view).
       // A hidden view of the same partition is opened and the request owns its
       // lease until `release()` runs. The active AI tab is never attached to or
@@ -378,7 +447,8 @@ async function getIngestFactory(): Promise<() => RequestIngest> {
       openViewForSite: async (site, sites) => {
         const opened = await aiVerification.openSelectorVerificationView(
           site,
-          sites && sites.length > 0 ? sites : [site]
+          sites && sites.length > 0 ? sites : [site],
+          signal
         )
         if (opened.status !== 'opened') return opened
         openedView = opened.view
@@ -387,11 +457,13 @@ async function getIngestFactory(): Promise<() => RequestIngest> {
           view: {
             viewId: opened.view.viewId,
             url: opened.view.url,
+            background: true,
             ...(opened.view.documentToken ? { documentToken: opened.view.documentToken } : {})
           }
         }
       },
-      executeScript: (viewId, script) => aiView.executeAiViewScript(viewId, script),
+      executeScript: (viewId, script, scriptSignal) =>
+        abortableScript(aiView.executeAiViewScript(viewId, script), scriptSignal ?? signal),
       getViewUrl: async (viewId) => aiView.getAiViewUrl(viewId),
       getViewDocumentToken: async (viewId) => aiView.getAiViewDocumentToken?.(viewId) ?? null,
       broadcastConfigChanged,
@@ -403,6 +475,44 @@ async function getIngestFactory(): Promise<() => RequestIngest> {
     return { ingest, release }
   }
   return ingestFactory
+}
+
+/**
+ * Rejects when the request is cancelled, even if the guest script never settles.
+ *
+ * The script itself belongs to a `WebContents`; the last lease's release closes
+ * that view, which tears the script down. Until then its result is ignored.
+ */
+function abortableScript<T>(task: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    task.catch(() => undefined)
+    return Promise.reject(new Error('aborted'))
+  }
+  return new Promise<T>((resolve, reject) => {
+    let settled = false
+    const cleanup = () => signal.removeEventListener('abort', onAbort)
+    const onAbort = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(new Error('aborted'))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    task.then(
+      (value) => {
+        if (settled) return
+        settled = true
+        cleanup()
+        resolve(value)
+      },
+      (error: unknown) => {
+        if (settled) return
+        settled = true
+        cleanup()
+        reject(error)
+      }
+    )
+  })
 }
 
 /**
@@ -505,7 +615,7 @@ async function handleSelectorTransfer(
   }
 
   const read = await readBoundedBody(req, res)
-  if ('tooLarge' in read) return
+  if ('tooLarge' in read || 'aborted' in read) return
   const body = read.body
 
   const signature = req.headers['x-hmac-signature' as never] as string | undefined
@@ -577,11 +687,16 @@ async function handleSelectorTransfer(
         answer = { status: 400, body: { error: 'invalid_payload', reason: 'request_id_mismatch' } }
         deterministic = false
       } else {
-        const request = (await getIngestFactory())()
+        const disconnect = new AbortController()
+        const stopWatching = watchClientDisconnect(req, res, disconnect)
+        const request = (await getIngestFactory())(disconnect.signal)
         let outcome: SelectorIngestResult
         try {
-          outcome = await request.ingest(parsedBody)
+          outcome = disconnect.signal.aborted
+            ? { status: 'cancelled' }
+            : await request.ingest(parsedBody, { signal: disconnect.signal })
         } finally {
+          stopWatching()
           // A hidden verification view lives only for this request, even when
           // the ingestion threw or the client disconnected while it ran.
           await request.release()
@@ -641,6 +756,13 @@ async function handleSelectorTransfer(
                 retryable: true
               }
             }
+            deterministic = false
+            break
+          case 'cancelled':
+            // The client went away or the app is shutting down. Nothing is
+            // committed (a completed save returns `saved` instead), and the
+            // request id is not remembered so a reconnect can retry.
+            answer = { status: 499, body: { error: 'cancelled', retryable: false } }
             deterministic = false
             break
           case 'verification_failed':

@@ -1515,4 +1515,54 @@ describe('AiWebContentsViewManager - selector verification views', () => {
     expect(entry.verificationOwner).toBeNull()
     expect(manager.listManagedAiViewIds()).toContain('selector-verify-4')
   })
+
+  it('re-checks a host claim inside the release lifecycle slot', async () => {
+    await reset()
+    await manager.attachAiView(
+      { viewId: 'selector-verify-5', source: CHATGPT },
+      { verificationOwner: 'owner-5' }
+    )
+
+    // The release is queued; the claim lands before its slot runs. The check
+    // must see the claim at destroy time, not when release was requested.
+    const release = manager.releaseVerificationAiView('selector-verify-5', 'owner-5')
+    manager.syncAiViewHost(
+      'selector-verify-5',
+      'host-1',
+      { x: 0, y: 0, width: 10, height: 10 },
+      true
+    )
+
+    await expect(release).resolves.toBe(false)
+    const entry = manager.getManagedAiView('selector-verify-5')
+    expect(entry).not.toBeNull()
+    expect(entry!.verificationOwner).toBeNull()
+    expect(entry!.hostToken).toBe('host-1')
+  })
+
+  it('cleans a partially attached view and leaves no map entry behind', async () => {
+    await reset()
+    addChildView.mockImplementationOnce(() => {
+      throw new Error('addChildView failed')
+    })
+
+    await expect(
+      manager.attachAiView(
+        { viewId: 'selector-verify-6', source: CHATGPT },
+        { verificationOwner: 'owner-6' }
+      )
+    ).rejects.toThrow('addChildView failed')
+
+    expect(manager.getManagedAiView('selector-verify-6')).toBeNull()
+    expect(manager.listManagedAiViewIds()).not.toContain('selector-verify-6')
+    expect(removeChildView).toHaveBeenCalled()
+
+    // A retry has to build a fresh view, not attach to a half-retired one.
+    const retry = await manager.attachAiView(
+      { viewId: 'selector-verify-6', source: CHATGPT },
+      { verificationOwner: 'owner-7' }
+    )
+    expect(retry.generation).toBeGreaterThan(0)
+    expect(manager.getManagedAiView('selector-verify-6')!.verificationOwner).toBe('owner-7')
+  })
 })
