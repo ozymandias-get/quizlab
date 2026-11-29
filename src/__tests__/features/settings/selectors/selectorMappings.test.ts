@@ -27,15 +27,24 @@ describe('selectorMappings', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
-  // Only the distinction matters, not the exact Tailwind classes: a design-token
-  // change should not fail a behaviour test.
-  it('renders each health state differently from the healthy one', () => {
+  // Every state's badge is its own tone; that is what tells the user which
+  // health state the card is in. The card border is deliberately shared by the
+  // non-action states now, so only `needs_repick` gets an actionable border.
+  it('gives every health state its own badge tone', () => {
     const ready = getHealthTone('ready')
 
     for (const state of ALL_STATES.filter((value) => value !== 'ready')) {
       const tone = getHealthTone(state)
       expect(tone.badge, `${state} badge should differ from ready`).not.toBe(ready.badge)
-      expect(tone.border, `${state} border should differ from ready`).not.toBe(ready.border)
     }
+  })
+
+  it('reserves the actionable card border for needs_repick', () => {
+    const ready = getHealthTone('ready')
+
+    for (const state of ['migrated', 'repaired', 'missing'] as const) {
+      expect(getHealthTone(state).border, `${state} border should match ready`).toBe(ready.border)
+    }
+    expect(getHealthTone('needs_repick').border).not.toBe(ready.border)
   })
 })

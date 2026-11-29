@@ -1,9 +1,10 @@
 import type { HealthTone, SelectorHealthState } from './types'
 
 /**
- * `border` drives the card surface, so it follows the interactive-card recipe
- * (idle `bg-surface` + `hover:bg-default`) and only the border colour carries the
- * state. `badge` / `icon` stay semantic — they encode health, not decoration.
+ * `badge` / `icon` encode health. `border` is the shared interactive-card
+ * surface for every non-action state; only `needs_repick` changes it, so the
+ * one state that asks for a decision stands out without painting every healthy
+ * card with its own border colour.
  */
 export function getHealthTone(health: SelectorHealthState): HealthTone {
   switch (health) {
