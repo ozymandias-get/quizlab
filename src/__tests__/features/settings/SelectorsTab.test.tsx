@@ -170,7 +170,9 @@ describe('SelectorsTab', () => {
     expect(card.getByText('selectors_saved_host_label')).toBeInTheDocument()
     expect(card.getByText('selectors_saved_host')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'selectors_submit_mode_enter_key' }))
+    // ToggleButtonGroup with `selectionMode="single"` exposes its items as a
+    // radio group (React Aria semantic), not as plain pressed buttons.
+    fireEvent.click(screen.getByRole('radio', { name: 'selectors_submit_mode_enter_key' }))
 
     await waitFor(() => {
       expect(mockSaveAiConfig).toHaveBeenCalledWith({

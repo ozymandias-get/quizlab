@@ -1,5 +1,5 @@
 import { cn } from '@shared/lib/uiUtils'
-import { WithTooltip } from '@shared/ui/components/primitives'
+import { Button, WithTooltip } from '@shared/ui/components/primitives'
 
 import { memo } from 'react'
 
@@ -23,17 +23,18 @@ const SettingsNavItem = memo(function SettingsNavItem({
   compact = false
 }: SettingsNavItemProps) {
   const item = (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       aria-current={isActive ? 'page' : undefined}
       onClick={() => onSelect(tabId)}
-      className={`group focus-visible:ring-focus motion-normal ease-standard relative flex min-h-9 w-full items-center rounded-lg border border-transparent py-2 text-left transition-colors outline-none focus-visible:ring-2 ${
-        compact ? 'justify-center px-0' : 'gap-2.5 px-3'
-      } ${
+      className={cn(
+        'group motion-normal ease-standard relative h-auto min-h-9 w-full justify-start rounded-lg border border-transparent py-2 text-left',
+        compact ? 'justify-center px-0' : 'gap-2.5 px-3',
         isActive
           ? 'bg-default text-foreground'
-          : 'text-muted hover:text-foreground hover:bg-surface-secondary'
-      }`}
+          : 'text-muted hover:bg-surface-secondary hover:text-foreground'
+      )}
     >
       {isActive && (
         <span
@@ -53,7 +54,7 @@ const SettingsNavItem = memo(function SettingsNavItem({
         <Icon
           strokeWidth={1.75}
           className={cn(
-            'size-[18px] transition-colors',
+            'm-0 size-[18px] transition-colors',
             isActive ? '' : 'text-muted group-hover:text-foreground'
           )}
         />
@@ -71,7 +72,7 @@ const SettingsNavItem = memo(function SettingsNavItem({
       >
         {label}
       </span>
-    </button>
+    </Button>
   )
 
   // The expanded rail truncates long localised labels, so the bubble is the

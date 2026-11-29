@@ -1,5 +1,5 @@
 import { cn } from '@shared/lib/uiUtils'
-import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
+import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
 import { ArrowDown, ArrowUp, Check, GripVertical, Pin, Trash2 } from 'lucide-react'
 import { type DragEvent, memo } from 'react'
@@ -71,18 +71,20 @@ export const PromptItem = memo(function PromptItem({
         isDragOver && 'ring-focus/60 ring-2'
       )}
     >
-      <button
+      <Button
         type="button"
+        variant="ghost"
         aria-pressed={isSelected}
         onClick={() => onSelect(prompt.id)}
-        className={`focus-visible:ring-focus flex w-full min-w-0 cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:outline-none ${
+        className={cn(
+          'h-auto w-full min-w-0 items-start justify-start gap-3 rounded-lg px-3 py-2.5 text-left whitespace-normal md:h-auto',
           onMoveUp || onMoveDown ? 'pr-28' : 'pr-16'
-        }`}
+        )}
       >
         {draggable && (
           <GripVertical
             aria-hidden
-            className="text-muted/50 group-hover:text-muted mt-0.5 -ml-1 h-4 w-4 shrink-0 cursor-grab active:cursor-grabbing"
+            className="text-muted/50 group-hover:text-muted m-0 mt-0.5 -ml-1 h-4 w-4 shrink-0 cursor-grab active:cursor-grabbing"
           />
         )}
 
@@ -93,7 +95,7 @@ export const PromptItem = memo(function PromptItem({
               : 'border-border bg-default group-hover:border-border'
           }`}
         >
-          {isSelected && <Check className="h-2.5 w-2.5" />}
+          {isSelected && <Check className="m-0 h-2.5 w-2.5" />}
         </span>
 
         <span className="min-w-0 flex-1">
@@ -108,7 +110,7 @@ export const PromptItem = memo(function PromptItem({
             </span>
           )}
         </span>
-      </button>
+      </Button>
 
       <div className="absolute top-2 right-2 flex items-center gap-1">
         {(onMoveUp || onMoveDown) && (

@@ -13,7 +13,7 @@ import {
   SettingsTabIntro
 } from '@shared/ui/components/primitives'
 
-import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
+import { Radio, RadioGroup, ToggleButton, ToggleButtonGroup } from '@heroui/react'
 import {
   ArrowRight,
   ClipboardPaste,
@@ -120,47 +120,40 @@ const TextInputModeTab = memo(() => {
 
       <div className="space-y-4">
         <SettingsSection icon={<Keyboard className="h-4 w-4" />} title={t('text_input_mode')}>
-          <div
-            className="flex flex-col gap-2"
-            role="radiogroup"
+          <RadioGroup
+            value={textInputMode}
+            onChange={(value) => handleSelect(value as TextInputMode)}
             aria-label={t('text_input_mode_description')}
+            className="flex flex-col gap-2 [&>[data-slot=radio]]:mt-0"
           >
             {TEXT_INPUT_MODE_OPTIONS.map((option) => {
-              const isActive = textInputMode === option.value
               const Icon = option.icon
 
               return (
-                <button
+                <Radio
                   key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={isActive}
-                  onClick={() => handleSelect(option.value)}
+                  value={option.value}
                   className={cn(
-                    'motion-normal ease-standard focus-visible:ring-focus flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
-                    isActive
-                      ? 'border-border bg-default'
-                      : 'border-border hover:bg-surface-secondary bg-transparent'
+                    'group motion-normal ease-standard border-border flex w-full cursor-pointer items-start gap-3 rounded-xl border p-4 text-left transition-colors',
+                    'not-data-[selected]:hover:bg-surface-secondary data-[selected]:border-border data-[selected]:bg-default'
                   )}
                 >
-                  <SettingsRowIcon>
-                    <Icon className="h-4 w-4" />
-                  </SettingsRowIcon>
-                  <SettingsRowHeader>
-                    <SettingsRowTitle>{t(option.labelKey)}</SettingsRowTitle>
-                    <SettingsRowDescription>{t(option.descKey)}</SettingsRowDescription>
-                  </SettingsRowHeader>
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'mt-1 size-4 shrink-0 rounded-full border-2 transition-colors',
-                      isActive ? 'border-accent bg-default' : 'border-border bg-transparent'
-                    )}
-                  />
-                </button>
+                  <Radio.Content className="flex w-full items-start gap-3">
+                    <SettingsRowIcon>
+                      <Icon className="h-4 w-4" />
+                    </SettingsRowIcon>
+                    <SettingsRowHeader>
+                      <SettingsRowTitle>{t(option.labelKey)}</SettingsRowTitle>
+                      <SettingsRowDescription>{t(option.descKey)}</SettingsRowDescription>
+                    </SettingsRowHeader>
+                    <Radio.Control className="mt-1">
+                      <Radio.Indicator />
+                    </Radio.Control>
+                  </Radio.Content>
+                </Radio>
               )
             })}
-          </div>
+          </RadioGroup>
         </SettingsSection>
 
         {/* Two-step working model: the selected mode decides whether a PDF

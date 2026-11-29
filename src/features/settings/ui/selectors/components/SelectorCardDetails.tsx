@@ -1,5 +1,6 @@
 import type { AiSelectorConfig, SubmitMode } from '@shared-core/types'
 
+import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
 import { memo } from 'react'
 
 import { SUBMIT_MODE_OPTIONS } from '../constants'
@@ -62,7 +63,7 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
         </div>
 
         {selectorHealth === 'needs_repick' && (
-          <p className="text-ql-12 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 leading-relaxed text-amber-400">
+          <p className="text-ql-12 border-warning/30 bg-warning-soft text-warning-soft-foreground rounded-lg border px-3 py-2 leading-relaxed">
             {t('selectors_repick_warning')}
           </p>
         )}
@@ -84,33 +85,30 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
           <span aria-hidden className="bg-border h-px flex-1" />
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {SUBMIT_MODE_OPTIONS.map((option) => {
-            const isActive = submitMode === option.value
-            return (
-              <button
-                key={option.value}
-                type="button"
-                disabled={!hasSelectors || isSaving}
-                aria-pressed={isActive}
-                onClick={() =>
-                  selectorEntry && onSubmitModeChange(selectorEntry.hostname, option.value)
-                }
-                className={`focus-visible:ring-focus rounded-lg border px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
-                  isActive
-                    ? 'border-border-secondary bg-surface-tertiary'
-                    : 'text-muted hover:text-foreground hover:bg-surface-tertiary border-transparent'
-                }`}
-              >
-                <span
-                  className={`text-ql-12 ${isActive ? 'text-foreground font-semibold' : 'font-medium'}`}
-                >
-                  {t(option.labelKey)}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+        <ToggleButtonGroup
+          selectionMode="single"
+          disallowEmptySelection
+          isDisabled={!hasSelectors || isSaving}
+          selectedKeys={[submitMode]}
+          onSelectionChange={(keys) => {
+            const next = [...keys][0]
+            if (typeof next === 'string' && selectorEntry) {
+              onSubmitModeChange(selectorEntry.hostname, next as SubmitMode)
+            }
+          }}
+          className="flex w-full flex-wrap justify-start gap-2"
+          aria-label={t('selectors_submit_mode_label')}
+        >
+          {SUBMIT_MODE_OPTIONS.map((option) => (
+            <ToggleButton
+              key={option.value}
+              id={option.value}
+              className="text-ql-12 text-muted data-[selected]:border-border-secondary data-[selected]:bg-surface-tertiary data-[selected]:text-foreground hover:bg-surface-tertiary hover:text-foreground h-auto rounded-lg border border-transparent px-3 py-1.5 font-medium data-[selected]:font-semibold"
+            >
+              {t(option.labelKey)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
       </div>
     </div>
   )

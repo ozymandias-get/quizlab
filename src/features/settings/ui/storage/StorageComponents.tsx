@@ -1,6 +1,6 @@
 import { formatBytes } from '@shared/lib/formatUtils'
 import { cn } from '@shared/lib/uiUtils'
-import { WithTooltip } from '@shared/ui/components/primitives'
+import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
 import { Meter } from '@heroui/react'
 import type { TFunction } from 'i18next'
@@ -24,9 +24,9 @@ const HOVER_AFFORDANCE =
 /** Alert banner shape: a sibling of the section cards, so it carries their radius. */
 const BANNER_SURFACE = 'rounded-2xl border p-4'
 
-/** Alert banner tone. Kept semantic: sky = informational, amber = warning. */
-const TONE_INFO = 'border-sky-500/20 bg-sky-500/10 text-sky-400'
-const TONE_WARN = 'border-amber-500/20 bg-amber-500/10 text-amber-400'
+/** Alert banner tone. Kept semantic: accent = informational, warning = warning. */
+const TONE_INFO = 'border-accent/25 bg-accent-soft text-accent-soft-foreground'
+const TONE_WARN = 'border-warning/25 bg-warning-soft text-warning-soft-foreground'
 
 function appLocale(): 'tr-TR' | 'en-US' {
   return i18next.language === 'tr' ? 'tr-TR' : 'en-US'
@@ -96,7 +96,7 @@ export const PartitionRow = memo(function PartitionRow({
   t: TFunction
 }) {
   const dotColor =
-    category === 'active' ? 'bg-emerald-500' : category === 'passive' ? 'bg-amber-500' : 'bg-muted'
+    category === 'active' ? 'bg-success' : category === 'passive' ? 'bg-warning' : 'bg-muted'
   const categoryLabel =
     category === 'active'
       ? t('storage_category_active')
@@ -120,9 +120,9 @@ export const PartitionRow = memo(function PartitionRow({
                 className={cn(
                   'text-ql-10 shrink-0 rounded-full px-2 py-0.5 font-medium',
                   category === 'active'
-                    ? 'bg-emerald-500/10 text-emerald-400'
+                    ? 'bg-success-soft text-success-soft-foreground'
                     : category === 'passive'
-                      ? 'bg-amber-500/10 text-amber-400'
+                      ? 'bg-warning-soft text-warning-soft-foreground'
                       : 'text-muted bg-default'
                 )}
               >
@@ -143,14 +143,16 @@ export const PartitionRow = memo(function PartitionRow({
         <span className="text-ql-12 text-muted font-mono tabular-nums">{formatBytes(size)}</span>
         {onClear && (
           <WithTooltip label={t('partition_clear_title')}>
-            <button
+            <IconButton
               type="button"
+              size="compact"
+              variant="ghost"
               onClick={onClear}
-              className="group/clear text-muted hover:text-foreground focus-visible:text-foreground hover:bg-default focus-visible:bg-default rounded-lg p-1.5 transition-colors"
+              className="group/clear text-muted hover:text-foreground hover:bg-default rounded-lg p-1.5"
               aria-label={t('partition_clear_aria', { name: label })}
             >
               <svg
-                className={HOVER_AFFORDANCE}
+                className={cn(HOVER_AFFORDANCE, 'm-0 size-3.5')}
                 width="14"
                 height="14"
                 viewBox="0 0 24 24"
@@ -162,7 +164,7 @@ export const PartitionRow = memo(function PartitionRow({
                 <polyline points="3 6 5 6 21 6" />
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
               </svg>
-            </button>
+            </IconButton>
           </WithTooltip>
         )}
       </div>
@@ -244,18 +246,15 @@ export const SmartRecommendationBanner = memo(function SmartRecommendationBanner
           </p>
         </div>
         {onAction && (
-          <button
+          <Button
             type="button"
+            variant="default"
+            size="sm"
             onClick={() => onAction(recommendation.action)}
-            className={cn(
-              'text-ql-12 focus-visible:ring-focus shrink-0 rounded-lg border px-3 py-1.5 font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
-              isCold
-                ? 'border-sky-600 bg-sky-600 text-white hover:bg-sky-700'
-                : 'border-amber-600 bg-amber-600 text-white hover:bg-amber-700'
-            )}
+            className="text-ql-12 shrink-0"
           >
             {t('storage_clean_action')}
-          </button>
+          </Button>
         )}
       </div>
     </div>

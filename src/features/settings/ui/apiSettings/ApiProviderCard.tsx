@@ -5,7 +5,7 @@ import { Input } from '@app/components/ui/input'
 import { Label } from '@app/components/ui/label'
 import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
-import { InputGroup, SearchField } from '@heroui/react'
+import { InputGroup, ListBox, SearchField } from '@heroui/react'
 import { Eye, EyeOff, KeyRound, Sparkles, Trash2 } from 'lucide-react'
 import { memo, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -59,7 +59,6 @@ function ApiProviderCard({
   )
 
   const isTestSuccess = testResult.startsWith('OK')
-  const isDefaultModel = (model: string) => model === provider.defaultModel
   const placeholders = PROVIDER_PLACEHOLDERS[provider.providerType] || DEFAULT_PLACEHOLDERS
 
   return (
@@ -278,24 +277,31 @@ function ApiProviderCard({
             {filteredModels.length === 0 ? (
               <p className="text-ql-11 text-muted px-2 py-1">{t('api_chat_no_models_found')}</p>
             ) : (
-              filteredModels.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => onUpdate(provider.id, { defaultModel: m })}
-                  className={`focus-visible:text-foreground focus-visible:bg-default w-full rounded-md px-2.5 py-1 text-left transition-colors focus-visible:outline-none ${
-                    isDefaultModel(m)
-                      ? 'bg-default text-accent'
-                      : 'text-muted hover:text-foreground hover:bg-default'
-                  }`}
-                >
-                  <span
-                    className={`text-ql-11 font-mono ${isDefaultModel(m) ? 'font-semibold' : ''}`}
+              <ListBox
+                aria-label={t('api_chat_default_model')}
+                selectionMode="single"
+                disallowEmptySelection
+                selectedKeys={provider.defaultModel ? [provider.defaultModel] : []}
+                onSelectionChange={(keys) => {
+                  if (keys === 'all') return
+                  const next = [...keys][0]
+                  if (typeof next === 'string') {
+                    onUpdate(provider.id, { defaultModel: next })
+                  }
+                }}
+                className="gap-0 p-0 [&>*+*]:mt-0"
+              >
+                {filteredModels.map((m) => (
+                  <ListBox.Item
+                    key={m}
+                    id={m}
+                    textValue={m}
+                    className="text-ql-11 text-muted data-[selected]:bg-default data-[selected]:text-accent data-[hovered]:text-foreground min-h-0 rounded-md px-2.5 py-1 font-mono data-[selected]:font-semibold"
                   >
                     {m}
-                  </span>
-                </button>
-              ))
+                  </ListBox.Item>
+                ))}
+              </ListBox>
             )}
           </div>
         </div>
