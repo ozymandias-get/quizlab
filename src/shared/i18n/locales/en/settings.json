@@ -29,8 +29,6 @@
   "prompt_deleted": "Prompt Deleted",
   "prompt_empty_error": "Prompt text cannot be empty",
   "prompt_placeholder": "e.g. Explain this text...",
-  "prompt_text": "Text",
-  "no_prompt_selected": "No Prompt Selected (None)",
   "save_platform": "Save Platform",
   "about": "About",
   "storage": "Storage",

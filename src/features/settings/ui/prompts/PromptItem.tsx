@@ -64,13 +64,16 @@ export const PromptItem = memo(function PromptItem({
       className={cn(
         'group motion-normal ease-standard relative flex w-full items-start rounded-lg border transition-colors',
         isSelected
-          ? 'border-border-secondary bg-surface-secondary'
+          ? 'border-accent/35 bg-default-soft'
           : 'border-border hover:bg-surface-secondary bg-transparent',
         draggable && 'cursor-grab active:cursor-grabbing',
         isDragging && 'opacity-45',
         isDragOver && 'ring-focus/60 ring-2'
       )}
     >
+      {isSelected && (
+        <span aria-hidden className="bg-accent absolute top-2 bottom-2 left-0 w-0.5 rounded-full" />
+      )}
       <Button
         type="button"
         variant="ghost"
@@ -91,8 +94,8 @@ export const PromptItem = memo(function PromptItem({
         <span
           className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
             isSelected
-              ? 'border-accent bg-default text-accent-foreground'
-              : 'border-border bg-default group-hover:border-border'
+              ? 'border-accent bg-accent text-accent-foreground'
+              : 'border-border bg-default group-hover:border-border-secondary'
           }`}
         >
           {isSelected && <Check className="m-0 h-2.5 w-2.5" />}
@@ -104,11 +107,6 @@ export const PromptItem = memo(function PromptItem({
           >
             {prompt.text}
           </span>
-          {prompt.isDefault && (
-            <span className="text-ql-11 text-muted mt-1 inline-block">
-              {t('prompts_ready_badge')}
-            </span>
-          )}
         </span>
       </Button>
 
