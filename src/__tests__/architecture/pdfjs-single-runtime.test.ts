@@ -22,8 +22,8 @@
  *    bump or a well-meaning "let's also try RPV for the annotations" could
  *    silently undo, and nothing else in the tree would notice.
  *
- * The exit plan this implements is the Phase 3B one in
- * `docs/pdfjs-migration-plan.md`.
+ * The exit criterion this implements is the Phase 3B one from the completed
+ * native-viewer migration: the collapse stays collapsed.
  */
 import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'

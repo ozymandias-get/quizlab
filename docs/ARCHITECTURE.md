@@ -6,11 +6,9 @@ the rules that changes must respect. Every claim cites the file it comes from.
 
 It is the structural half of a pair — [CODING_STANDARD.md](CODING_STANDARD.md)
 is the stylistic half (naming, import order, error handling, test conventions).
-History is kept elsewhere: the completed PDF.js migration is recorded in
-[pdfjs-migration-plan.md](pdfjs-migration-plan.md), the installer story in
-[windows-installer.md](windows-installer.md). Neither is restated here.
-[AGENT_HANDOFF.md](AGENT_HANDOFF.md) is the agent working memory — current
-state, decisions and next step — and cites this file rather than repeating it.
+Background is kept elsewhere: the installer story is in
+[windows-installer.md](windows-installer.md) and the release history is in
+`package.json`. Neither is restated here.
 
 ---
 
@@ -402,9 +400,8 @@ exactly at **6.5.438** (`package.json:246`), there is no `overrides` entry for
 it, no `@react-pdf-viewer` package in the tree, and no second copy on disk.
 All of that — plus the absence of a feature flag and of any legacy viewer
 markup — is asserted by `src/__tests__/architecture/pdfjs-single-runtime.test.ts`
-(`PDFJS_VERSION` at `:43`). The migration history behind this is in
-[pdfjs-migration-plan.md](pdfjs-migration-plan.md); nothing described there is
-current code.
+(`PDFJS_VERSION` at `:43`). The current code is the whole migration; there is
+no legacy path left to describe.
 
 ### E.1 The engine boundary
 
