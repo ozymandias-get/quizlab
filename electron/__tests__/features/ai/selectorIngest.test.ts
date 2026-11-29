@@ -929,9 +929,13 @@ describe('selector ingestion', () => {
 
   it('bounds a verification script that never resolves and saves nothing', async () => {
     vi.useFakeTimers()
+    const late: { resolve: ((value: unknown) => void) | null } = { resolve: null }
     const deps = createIngest({
       view: OPEN_VIEW,
-      result: () => new Promise(() => undefined)
+      result: () =>
+        new Promise((resolve) => {
+          late.resolve = resolve
+        })
     })
 
     const pending = deps.ingest(payload())
@@ -941,6 +945,39 @@ describe('selector ingestion', () => {
     expect(result).toEqual({
       status: 'verification_failed',
       reason: 'verification_timeout'
+    })
+    expect(deps.savePatch).not.toHaveBeenCalled()
+    // A result that arrives after the budget must not be able to write later.
+    late.resolve?.(verified())
+    await Promise.resolve()
+    expect(deps.savePatch).not.toHaveBeenCalled()
+    vi.useRealTimers()
+  })
+
+  it('shares one verification budget across the input and button of a pair', async () => {
+    vi.useFakeTimers()
+    const deps = createIngest({
+      view: OPEN_VIEW,
+      result: (script: string) => {
+        if (script.includes("field: 'input'")) {
+          return new Promise((resolve) => {
+            setTimeout(() => resolve(verified({ field: 'input' })), 6000)
+          })
+        }
+        return new Promise(() => undefined)
+      }
+    })
+
+    const pending = deps.ingest(autoPair())
+    await vi.advanceTimersByTimeAsync(6000)
+    await vi.advanceTimersByTimeAsync(3000)
+    const result = await pending
+
+    // The input consumed 6s of the same 8s budget; the button gets the rest.
+    expect(result).toEqual({
+      status: 'verification_failed',
+      reason: 'verification_timeout',
+      failedField: 'button'
     })
     expect(deps.savePatch).not.toHaveBeenCalled()
     vi.useRealTimers()

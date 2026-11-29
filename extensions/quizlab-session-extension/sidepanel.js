@@ -720,6 +720,8 @@ const SELECTOR_TEXTS = {
   verificationFailed: 'Bu element QuizLab’da doğrulanamadı. Önceki selektör korunuyor.',
   verificationEmptyComposer:
     'QuizLab’daki mesaj alanı boş olduğu için gönderme butonu henüz DOM’da görünmüyor. QuizLab’daki mesaj kutusuna deneme metni yazıp (göndermeden) tekrar deneyin.',
+  verificationDynamicButton:
+    'Boş mesaj alanında görünmüyor olabilir. QuizLab’da ilgili siteyi açıp mesaj alanına bir taslak yazın, ardından seçimi yeniden gönderin. Önceki seçiciler korunuyor.',
   verificationNotFound:
     'Seçilen element QuizLab’daki sayfada bulunamadı. Önceki selektör korunuyor.',
   verificationMismatch:
@@ -961,6 +963,9 @@ async function initSelectorControls() {
     const reason = typeof lastOutcome.reason === 'string' ? lastOutcome.reason : ''
     if (reason === 'button_not_rendered_empty_composer') {
       return `${failedField}${SELECTOR_TEXTS.verificationEmptyComposer}`
+    }
+    if (reason === 'read_only_verification_failed') {
+      return `${failedField}${SELECTOR_TEXTS.verificationDynamicButton}`
     }
     if (reason === 'not_found') return `${failedField}${SELECTOR_TEXTS.verificationNotFound}`
     if (reason === 'identity_mismatch')

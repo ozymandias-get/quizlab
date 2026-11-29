@@ -56,6 +56,8 @@
       'Seçilen element QuizLab’daki sayfada bulunamadı. Önceki selektör korunuyor.',
     verificationEmptyComposer:
       'QuizLab’daki mesaj alanı boş olduğu için gönderme butonu henüz DOM’da görünmüyor. QuizLab’daki mesaj kutusuna deneme metni yazıp (göndermeden) tekrar deneyin.',
+    verificationDynamicButton:
+      'Boş mesaj alanında görünmüyor olabilir. QuizLab’da ilgili siteyi açıp mesaj alanına bir taslak yazın, ardından seçimi yeniden gönderin. Önceki seçiciler korunuyor.',
     verificationMismatch:
       'Chrome’daki seçim QuizLab’daki elementle uyuşmuyor (farklı buton/mikrofon/ekleme kontrolü olabilir). Önceki selektör korunuyor.',
     verificationInsufficient:
@@ -1079,6 +1081,9 @@
     if (state === 'verification_failed') {
       if (reason === 'button_not_rendered_empty_composer') {
         return `${stagePrefix}${TEXTS.verificationEmptyComposer}`
+      }
+      if (reason === 'read_only_verification_failed') {
+        return `${stagePrefix}${TEXTS.verificationDynamicButton}`
       }
       if (reason === 'not_found') return `${stagePrefix}${TEXTS.verificationNotFound}`
       if (reason === 'identity_mismatch') return `${stagePrefix}${TEXTS.verificationMismatch}`

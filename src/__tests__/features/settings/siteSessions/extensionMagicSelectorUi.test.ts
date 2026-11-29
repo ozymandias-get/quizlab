@@ -434,6 +434,22 @@ describe('In-page Magic Selector (content/picker.js)', () => {
     expect(ui.confirmButton.textContent).toBe('Tekrar Gönder')
   })
 
+  it('explains why a dynamic send button could not be verified', async () => {
+    const { sendBtn, ui, trust } = setupPicker('button', () => ({
+      ok: false,
+      state: 'verification_failed',
+      reason: 'read_only_verification_failed',
+      failedField: 'button'
+    }))
+
+    sendBtn.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
+    ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
+
+    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('taslak'))
+    expect(ui.panelMessage.textContent).toContain('Gönderme butonu')
+    expect(ui.panelTitle.textContent).not.toContain('kaydedildi')
+  })
+
   it('cancels on Escape and removes picker host from DOM', () => {
     const { ui, trust, sendMessage } = setupPicker('button')
     window.dispatchEvent(trust(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
