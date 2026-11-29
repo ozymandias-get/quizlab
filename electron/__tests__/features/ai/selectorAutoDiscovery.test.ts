@@ -353,6 +353,40 @@ describe('discoverSelectorsForHost', () => {
     expect(patch.repair?.button?.consecutiveSuccessCount).toBe(0)
   })
 
+  it('preserves an existing staged button when only the input is discovered', async () => {
+    state.configs['chatgpt.com'] = {
+      version: 2,
+      repair: {
+        button: {
+          selector: '#send',
+          strategy: 'candidate',
+          confidenceScore: 90,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 2,
+          successCount: 2,
+          consecutiveSuccessCount: 2
+        }
+      }
+    }
+
+    const outcome = await discoverSelectorsForHost('chatgpt.com', { force: true })
+
+    expect(outcome.status).toBe('detected')
+    expect(outcome.savedFields).toEqual(['input'])
+    const patch = state.saves[0].patch as {
+      repair?: {
+        input?: { selector?: string; consecutiveSuccessCount?: number }
+        button?: { selector?: string; consecutiveSuccessCount?: number }
+      }
+    }
+    expect(patch.repair?.button).toMatchObject({
+      selector: '#send',
+      consecutiveSuccessCount: 2
+    })
+    expect(patch.repair?.input?.consecutiveSuccessCount).toBe(0)
+  })
+
   it('uses the exact target view and rejects a different host view', async () => {
     state.viewUrls['view-gemini'] = 'https://gemini.google.com/app'
     const mismatch = await discoverSelectorsForHost('chatgpt.com', {
@@ -379,11 +413,37 @@ describe('discoverSelectorsForHost', () => {
     expect(outcome.status).toBe('detected')
     expect(outcome.savedFields).toEqual(['input'])
     const patch = state.saves[0].patch as {
+      submitMode?: string
       repair?: { input?: { selector?: string }; button?: unknown }
       button?: unknown
+      input?: unknown
     }
     expect(patch.repair?.input?.selector).toBe('#composer')
     expect(patch.repair?.button).toBeUndefined()
     expect(patch.button).toBeUndefined()
+    expect(patch.input).toBeUndefined()
+    // The effective platform mode is recorded with the first config so the
+    // finalized record does not fall back to mixed and start requiring a button.
+    expect(patch.submitMode).toBe('enter_key')
+  })
+
+  it('discovers only the fields the renderer reports missing', async () => {
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'mixed',
+      missingFields: ['button'],
+      force: true
+    })
+
+    expect(outcome.status).toBe('detected')
+    expect(outcome.savedFields).toEqual(['button'])
+    const patch = state.saves[0].patch as {
+      input?: unknown
+      button?: unknown
+      repair?: { input?: unknown; button?: { selector?: string } }
+    }
+    // The working default input is not touched or staged.
+    expect(patch.input).toBeUndefined()
+    expect(patch.repair?.input).toBeUndefined()
+    expect(patch.repair?.button?.selector).toBe('#send')
   })
 })

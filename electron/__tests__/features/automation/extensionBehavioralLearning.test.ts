@@ -250,6 +250,167 @@ describe('behavioral learning content script', () => {
     expect(recorded?.payload?.button).toBeTruthy()
   })
 
+  it('rejects a wrapper whose only role is an assistant turn', async () => {
+    const { editor, send, conversation } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-8' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+    editor.textContent = ''
+
+    const wrapper = document.createElement('div')
+    const assistant = document.createElement('article')
+    assistant.setAttribute('data-message-author-role', 'assistant')
+    assistant.textContent = 'reply'
+    wrapper.appendChild(assistant)
+    conversation.appendChild(wrapper)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
+  })
+
+  it('rejects an unknown-role conversation block', async () => {
+    const { editor, send, conversation } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-9' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+    editor.textContent = ''
+
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-testid', 'conversation-turn')
+    wrapper.textContent = 'bilinmeyen blok'
+    conversation.appendChild(wrapper)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
+  })
+
+  it('does not treat a re-rendered old user turn as a new message', async () => {
+    const { editor, send, conversation } = buildPage()
+    const oldTurn = document.createElement('article')
+    oldTurn.setAttribute('data-message-author-role', 'user')
+    oldTurn.textContent = 'eski mesaj'
+    conversation.appendChild(oldTurn)
+
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-10' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+    editor.textContent = ''
+
+    // Re-render replaces the element but the number of user turns is unchanged.
+    const clone = oldTurn.cloneNode(true)
+    oldTurn.replaceWith(clone)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
+  })
+
+  it('does not attribute a different chat load to the previous attempt', async () => {
+    const { editor, send, conversation } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-11' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+    editor.textContent = ''
+
+    // A different conversation loads several user turns at once.
+    for (const text of ['eski 1', 'eski 2', 'eski 3']) {
+      const turn = document.createElement('article')
+      turn.setAttribute('data-message-author-role', 'user')
+      turn.textContent = text
+      conversation.appendChild(turn)
+    }
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
+  })
+
+  it('learns a clicked control even when static pair evidence says no button', async () => {
+    const { editor, send, conversation } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-12' })
+    }
+
+    // The static pass found the composer but no button, so its pair evidence is
+    // naturally rejected. A real click on the send control must still reach the
+    // fallback path.
+    const engine = (globalThis as { QuizlabSelectorEngine?: Record<string, unknown> })
+      .QuizlabSelectorEngine as {
+      discoverComposerPair: () => {
+        result: Record<string, unknown>
+        inputElement: Element | null
+        buttonElement: Element | null
+      }
+    }
+    const initial = engine.discoverComposerPair()
+    const original = engine.discoverComposerPair
+    engine.discoverComposerPair = () => ({
+      inputElement: initial.inputElement,
+      buttonElement: null,
+      result: {
+        ...initial.result,
+        button: null,
+        buttonEvidence: null,
+        pairEvidence: {
+          score: 0,
+          rejected: true,
+          signals: ['missing_element'],
+          commonAncestorDepth: 99,
+          visualDistance: 9999,
+          sameComposerContainer: false,
+          sameForm: false
+        }
+      }
+    })
+
+    try {
+      editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+      editor.textContent = 'mesaj'
+      editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+      send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+      editor.textContent = ''
+      const userTurn = document.createElement('article')
+      userTurn.setAttribute('data-message-author-role', 'user')
+      userTurn.textContent = 'mesaj'
+      conversation.appendChild(userTurn)
+
+      await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+      const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
+      expect(recorded).toBeTruthy()
+      expect(recorded?.payload?.button).toBeTruthy()
+      const discovery = recorded?.payload?.discovery as { stage?: string } | undefined
+      const behavioral = recorded?.payload?.behavioral as
+        { sendControlClicked?: boolean } | undefined
+      expect(discovery?.stage).toBe('behavioral')
+      expect(behavioral?.sendControlClicked).toBe(true)
+    } finally {
+      engine.discoverComposerPair = original
+    }
+  })
+
   it('keeps click-time button evidence after the site removes the control', async () => {
     const { editor, send, conversation } = buildPage()
     for (const listener of listeners) {

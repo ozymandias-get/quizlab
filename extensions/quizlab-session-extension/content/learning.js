@@ -30,6 +30,8 @@
   const MAX_MUTATIONS = 120
   const TURN_SELECTOR =
     '[data-message-author-role], [data-testid*="conversation-turn" i], article, [role="article"]'
+  const USER_TURN_SELECTOR =
+    '[data-message-author-role="user"], [data-testid*="user-message" i], [data-testid*="human-message" i], [class*="user-message" i], [class*="human-message" i]'
 
   let active = null
 
@@ -141,6 +143,64 @@
     }
   }
 
+  /**
+   * Independent relation evidence for a click-derived fallback button. It is
+   * built from the clicked element and the composer actually in use; the static
+   * pair evidence (usually "no button found") is never reused for a different
+   * control.
+   */
+  function buildFallbackPairEvidence(control, current) {
+    const region = current.composerRegion
+    const inputElement = current.inputElement
+    let sameComposerContainer = false
+    try {
+      sameComposerContainer = Boolean(
+        region && (region === control || region.contains(control)) && region.contains(inputElement)
+      )
+    } catch {
+      sameComposerContainer = false
+    }
+    let sameForm = false
+    try {
+      const inputForm = inputElement && inputElement.closest('form, [role="form"]')
+      const controlForm = control.closest('form, [role="form"]')
+      sameForm = Boolean(inputForm && controlForm && inputForm === controlForm)
+      if (inputForm && controlForm && inputForm !== controlForm) {
+        return {
+          score: 0,
+          rejected: true,
+          signals: ['different_form'],
+          commonAncestorDepth: 99,
+          visualDistance: 9999,
+          sameComposerContainer: false,
+          sameForm: false
+        }
+      }
+    } catch {
+      sameForm = false
+    }
+    if (!sameComposerContainer) {
+      return {
+        score: 0,
+        rejected: true,
+        signals: ['outside_composer'],
+        commonAncestorDepth: 99,
+        visualDistance: 9999,
+        sameComposerContainer: false,
+        sameForm
+      }
+    }
+    return {
+      score: sameForm ? 80 : 70,
+      rejected: false,
+      signals: ['clicked_control', 'same_composer_region', ...(sameForm ? ['same_form'] : [])],
+      commonAncestorDepth: 1,
+      visualDistance: 0,
+      sameComposerContainer: true,
+      sameForm
+    }
+  }
+
   function bundleHasIdentity(bundle) {
     if (!bundle || !bundle.fingerprint) return false
     const fp = bundle.fingerprint
@@ -155,17 +215,49 @@
     )
   }
 
-  /** Structural role of a conversation turn, never its text. */
-  function turnRole(element) {
-    if (!element) return null
+  /** Explicit author roles carried by a turn or its descendants, never its text. */
+  function turnRoles(element) {
+    const roles = new Set()
+    if (!element) return roles
     try {
       if (element.hasAttribute('data-message-author-role')) {
-        return element.getAttribute('data-message-author-role')
+        roles.add(element.getAttribute('data-message-author-role'))
       }
-      const turn = element.closest(TURN_SELECTOR)
-      return turn ? turn.getAttribute('data-message-author-role') : null
+      for (const node of element.querySelectorAll('[data-message-author-role]')) {
+        roles.add(node.getAttribute('data-message-author-role'))
+      }
+      const closest = element.closest('[data-message-author-role]')
+      if (closest) roles.add(closest.getAttribute('data-message-author-role'))
     } catch {
-      return null
+      // Ignore an unsupported selector in this DOM.
+    }
+    return roles
+  }
+
+  function hasAssistantRole(element) {
+    const roles = turnRoles(element)
+    return roles.has('assistant') || roles.has('system')
+  }
+
+  function looksLikeUserTurn(element) {
+    if (!element) return false
+    try {
+      if (element.matches(USER_TURN_SELECTOR) || element.querySelector(USER_TURN_SELECTOR)) {
+        return true
+      }
+      return element.closest('[data-message-author-role="user"]') !== null
+    } catch {
+      return false
+    }
+  }
+
+  function countUserTurns(current) {
+    try {
+      return current.conversationRoot
+        ? current.conversationRoot.querySelectorAll(USER_TURN_SELECTOR).length
+        : 0
+    } catch {
+      return 0
     }
   }
 
@@ -259,14 +351,14 @@
     const directChildren = new Set()
     const turns = new Set()
     const root = current.conversationRoot
-    if (!root) return { directChildren, turns }
+    if (!root) return { directChildren, turns, userTurnCount: 0 }
     for (const child of root.children) directChildren.add(child)
     try {
       for (const turn of root.querySelectorAll(TURN_SELECTOR)) turns.add(turn)
     } catch {
       // Ignore an unsupported selector in this DOM.
     }
-    return { directChildren, turns }
+    return { directChildren, turns, userTurnCount: countUserTurns(current) }
   }
 
   function clearAttempt(current) {
@@ -318,6 +410,7 @@
       windowTimer: null,
       baseline,
       newConversationBlock: false,
+      bulkConversationChange: false,
       inputHadContent: hadContent,
       inputBundle: result.input,
       buttonBundle: result.button || null,
@@ -570,8 +663,8 @@
         const found = discovered && discovered.buttonElement
         const result = discovered && discovered.result
         if (!result || !result.input) return
-        if (result.pairEvidence && result.pairEvidence.rejected) return
         if (found && result.button) {
+          if (result.pairEvidence && result.pairEvidence.rejected) return
           if (found !== control && !control.contains(found) && !found.contains(control)) return
           beginAttempt(current, 'click', discovered)
           if (current.attempt) current.attempt.buttonBundle = result.button
@@ -580,11 +673,15 @@
         // The static algorithm could not score this control (a dynamic or
         // icon-only send control). A real trusted click is additional evidence,
         // but every hard reject still applies and the candidate is only used
-        // after the send produces a new conversation block.
+        // after the send produces a new conversation block. The static pair
+        // evidence is deliberately NOT reused: it describes a candidate the
+        // algorithm could not accept.
         const region = current.composerRegion
         if (!isPlausibleSendControl(control, region, current.inputElement)) return
         const fallbackBundle = bundleFromElement(control)
         if (!fallbackBundle) return
+        const fallbackPair = buildFallbackPairEvidence(control, current)
+        if (fallbackPair.rejected) return
         const synthetic = {
           inputElement: discovered.inputElement || current.inputElement,
           buttonElement: control,
@@ -592,7 +689,7 @@
             ...result,
             button: fallbackBundle,
             buttonEvidence: null,
-            pairEvidence: result.pairEvidence || null
+            pairEvidence: fallbackPair
           }
         }
         beginAttempt(current, 'click', synthetic)
@@ -627,20 +724,19 @@
               insideExistingTurn = false
             }
             if (insideExistingTurn) continue
-            let looksLikeTurn = false
-            try {
-              looksLikeTurn =
-                element.matches(TURN_SELECTOR) || Boolean(element.querySelector(TURN_SELECTOR))
-            } catch {
-              looksLikeTurn = false
+            // A new block is only user-message evidence when it carries an
+            // explicit user turn signal and the number of user turns grew by
+            // exactly one. A re-rendered wrapper, a new assistant turn, a loading
+            // placeholder or a different chat that loads several turns at once
+            // does not qualify. Unknown roles are not treated as user.
+            const assistantTurn = hasAssistantRole(element)
+            const userTurn = looksLikeUserTurn(element)
+            const userTurnCount = countUserTurns(current)
+            const delta = userTurnCount - attempt.baseline.userTurnCount
+            if (delta > 1) attempt.bulkConversationChange = true
+            if (!assistantTurn && userTurn && delta === 1 && !attempt.bulkConversationChange) {
+              attempt.newConversationBlock = true
             }
-            // A fresh top-level block alone is not a sent message: loading
-            // placeholders, errors and unrelated panels also appear there. The
-            // block must look like a conversation turn, and an explicit
-            // assistant/system role is a hard reject.
-            const role = turnRole(element)
-            const assistantTurn = role === 'assistant' || role === 'system'
-            if (looksLikeTurn && !assistantTurn) attempt.newConversationBlock = true
             mutations += 1
             if (mutations >= MAX_MUTATIONS) {
               try {

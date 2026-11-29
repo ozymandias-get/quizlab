@@ -28,7 +28,8 @@ import type {
   AiSelectorConfig,
   AutomationElementFingerprint,
   SelectorRepairCandidate,
-  SelectorRepairState
+  SelectorRepairState,
+  SubmitMode
 } from '@shared-core/types'
 
 import { canonicalizeHostname, normalizeSubmitMode } from '../../../shared/selectorConfig.js'
@@ -95,6 +96,11 @@ interface AutoDiscoveryOptions {
   viewId?: string
   /** Effective submit mode of the platform config (validated here). */
   submitMode?: string
+  /**
+   * Locators the renderer considers genuinely missing (effective config).
+   * Without it, only the stored config can be inspected.
+   */
+  missingFields?: Array<'input' | 'button'>
 }
 
 export interface AutoDiscoveryOutcome {
@@ -187,6 +193,18 @@ function locatorCovered(
   return Boolean(staged && typeof staged.selector === 'string' && staged.selector)
 }
 
+/** The selector the runtime would actually use: primary, then staged candidate. */
+function locatorKnownSelector(
+  config: AiSelectorConfig | null | undefined,
+  field: 'input' | 'button'
+): string | null {
+  const primary = locatorPrimary(config, field)
+  if (primary) return primary
+  const staged = config?.repair?.[field]
+  if (staged && typeof staged.selector === 'string' && staged.selector) return staged.selector
+  return locatorSelectors(config, field)[0] ?? null
+}
+
 /** True when a discovered selector resolves to the field already stored. */
 function preservedMatchesDiscovery(
   config: AiSelectorConfig | null | undefined,
@@ -194,14 +212,13 @@ function preservedMatchesDiscovery(
   discoveredSelector: string
 ): boolean {
   const primary = locatorPrimary(config, field)
-  if (!primary) return false
-  if (primary === discoveredSelector) return true
+  if (primary && primary === discoveredSelector) return true
   const staged = config?.repair?.[field]
   if (staged && staged.selector === discoveredSelector) return true
   return locatorSelectors(config, field).includes(discoveredSelector)
 }
 
-function effectiveSubmitMode(config: AiSelectorConfig | null | undefined): string {
+function effectiveSubmitMode(config: AiSelectorConfig | null | undefined): SubmitMode {
   return normalizeSubmitMode(config?.submitMode) ?? 'mixed'
 }
 
@@ -395,10 +412,17 @@ async function runDiscovery(
   // this process. Use that effective mode when it is a valid value, otherwise
   // fall back to the stored config.
   const submitMode = normalizeSubmitMode(options.submitMode) ?? effectiveSubmitMode(existing)
-  if (
-    locatorCovered(existing, 'input') &&
-    (submitMode === 'enter_key' || locatorCovered(existing, 'button'))
-  ) {
+  const requestedMissing =
+    Array.isArray(options.missingFields) && options.missingFields.length > 0
+      ? new Set(options.missingFields.filter((field) => field === 'input' || field === 'button'))
+      : null
+  const inputIsTarget =
+    !locatorCovered(existing, 'input') && (!requestedMissing || requestedMissing.has('input'))
+  const buttonIsTarget =
+    submitMode !== 'enter_key' &&
+    !locatorCovered(existing, 'button') &&
+    (!requestedMissing || requestedMissing.has('button'))
+  if (!inputIsTarget && !buttonIsTarget) {
     return { status: 'existing_ok', hostname }
   }
 
@@ -469,8 +493,8 @@ async function runDiscovery(
     return { status: 'rejected', hostname, reason: 'incomplete_pair', verdict }
   }
 
-  const missingInput = !locatorPrimary(existing, 'input')
-  const missingButton = submitMode !== 'enter_key' && !locatorPrimary(existing, 'button')
+  const missingInput = inputIsTarget
+  const missingButton = buttonIsTarget
   if (!missingInput && !missingButton) return { status: 'existing_ok', hostname }
 
   let stagedInput: {
@@ -494,21 +518,25 @@ async function runDiscovery(
       return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
     }
     // Verify the button against the composer that will be stored: the
-    // discovered one when this run stages it, the existing one otherwise.
+    // discovered one when this run stages it, the existing/staged one otherwise.
+    const knownComposer = locatorKnownSelector(existing, 'input')
     const composerInput = stagedInput
       ? {
           selector: stagedInput.verified.selector,
           candidates: stagedInput.verified.candidates,
           fingerprint: stagedInput.bundle.fingerprint
         }
-      : existing?.input
+      : knownComposer
         ? {
-            selector: existing.input,
+            selector: knownComposer,
             candidates: [
-              existing.input,
-              ...(Array.isArray(existing.inputCandidates) ? existing.inputCandidates : [])
+              knownComposer,
+              ...(Array.isArray(existing?.inputCandidates) ? existing.inputCandidates : [])
             ],
-            fingerprint: existing.inputFingerprint ?? inputBundle.fingerprint
+            fingerprint:
+              existing?.inputFingerprint ??
+              existing?.repair?.input?.sourceFingerprint ??
+              inputBundle.fingerprint
           }
         : inputBundle
     const verified = await verifyInView(viewId, 'button', buttonBundle, composerInput, {
@@ -534,6 +562,12 @@ async function runDiscovery(
   const latest = resolveConfigForHostname(await readAiConfigMap(), hostname) ?? null
   if (getAiViewDocumentToken(viewId) !== documentToken) {
     return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
+  }
+  const latestSubmitMode = normalizeSubmitMode(latest?.submitMode)
+  if (latestSubmitMode && latestSubmitMode !== submitMode) {
+    // The user changed the submit mode while discovery ran; the button/pair
+    // decision was made for the old mode.
+    return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
   }
 
   if (
@@ -582,7 +616,7 @@ async function runDiscovery(
   // preserved or picked concurrently, the new side has to be the discovered
   // counterpart of it; otherwise nothing is written.
   if (stagedInput && submitMode !== 'enter_key') {
-    const preservedButton = locatorPrimary(latest, 'button')
+    const preservedButton = locatorKnownSelector(latest, 'button')
     if (
       preservedButton &&
       buttonBundle &&
@@ -593,8 +627,10 @@ async function runDiscovery(
   }
   if (stagedButton) {
     const composerUsed =
-      stagedInput?.verified.selector ?? locatorPrimary(existing, 'input') ?? inputBundle.selector
-    const preservedInput = locatorPrimary(latest, 'input')
+      stagedInput?.verified.selector ??
+      locatorKnownSelector(existing, 'input') ??
+      inputBundle.selector
+    const preservedInput = locatorKnownSelector(latest, 'input')
     if (preservedInput && preservedInput !== composerUsed) {
       return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
     }
@@ -637,6 +673,11 @@ async function runDiscovery(
 
   const patch: AiSelectorConfig = {
     version: 2,
+    // Preserve an explicit user submitMode. A first auto-discovery config has no
+    // stored mode, so the effective platform mode is recorded; otherwise the
+    // finalized config would default to mixed and start requiring a button on an
+    // enter-only platform.
+    ...(normalizeSubmitMode(existing?.submitMode) ? {} : { submitMode }),
     repair,
     ...(repairIntent.input || repairIntent.button ? { repairIntent } : {}),
     sourceUrl: viewUrl,
@@ -650,7 +691,8 @@ async function runDiscovery(
 
   const saved = await saveAiConfigPatch(hostname, patch, {
     expectedTimestamp: baseTimestamp,
-    expectedSignature: locatorSnapshotSignature(latest ?? undefined)
+    expectedSignature: locatorSnapshotSignature(latest ?? undefined),
+    preserveAbsentLocators: true
   })
   if (!saved) {
     // The CAS guard refused the write because the config moved after the

@@ -229,6 +229,16 @@ export function registerAiViewHandlers(): void {
                   : {}),
                 ...(typeof (options as { submitMode?: unknown }).submitMode === 'string'
                   ? { submitMode: (options as { submitMode: string }).submitMode }
+                  : {}),
+                ...(Array.isArray((options as { missingFields?: unknown }).missingFields)
+                  ? {
+                      missingFields: (
+                        (options as { missingFields: unknown[] }).missingFields ?? []
+                      ).filter(
+                        (field): field is 'input' | 'button' =>
+                          field === 'input' || field === 'button'
+                      )
+                    }
                   : {})
               }
             : undefined

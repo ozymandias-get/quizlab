@@ -168,56 +168,27 @@ export const composerProbeWriteHelpers = `
             };
 
             /**
-             * Removes exactly the probe character this run prepended, even when
-             * the user typed real text after it. Only the *leading* occurrence is
-             * removed; if the user's own text starts with the same character the
-             * function gives up rather than deleting their content.
+             * A surface where an active write cannot be proven safe.
+             *
+             * A composer inside a real form can be submitted by the browser's
+             * implicit submission or by a listener that was registered before the
+             * probe. A cross-origin/iframe surface likewise cannot be guarded from
+             * this document. In both cases the probe is skipped and discovery
+             * falls back to passive/manual selection.
              */
-            const removeLeadingProbeCharacter = (element, probeText) => {
-                if (!element || !probeText) return false;
-                const tag = (element.tagName || '').toLowerCase();
-                if (tag === 'textarea' || tag === 'input') {
-                    const value = String(element.value || '');
-                    if (!value.startsWith(probeText)) return false;
-                    const next = value.slice(probeText.length);
-                    const setter = resolveNativeValueSetter(element);
-                    if (setter) setter.call(element, next);
-                    else element.value = next;
-                    try {
-                        element.dispatchEvent(new InputEvent('input', {
-                            bubbles: true,
-                            composed: true,
-                            inputType: 'deleteContentBackward'
-                        }));
-                    } catch (_) {
-                        element.dispatchEvent(new Event('input', { bubbles: true }));
-                    }
-                    return true;
+            const probeSurfaceIsSafe = (element) => {
+                if (!element || element.isConnected === false) return false;
+                try {
+                    if (element.closest('form, [role="form"]')) return false;
+                } catch (_) {
+                    return false;
                 }
                 try {
-                    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-                    let node = walker.nextNode();
-                    while (node) {
-                        const text = node.nodeValue || '';
-                        if (text.length > 0) {
-                            if (!text.startsWith(probeText)) return false;
-                            const range = document.createRange();
-                            range.setStart(node, 0);
-                            range.setEnd(node, probeText.length);
-                            range.deleteContents();
-                            try {
-                                element.dispatchEvent(new InputEvent('input', {
-                                    bubbles: true,
-                                    composed: true,
-                                    inputType: 'deleteContentBackward'
-                                }));
-                            } catch (_) {}
-                            return true;
-                        }
-                        node = walker.nextNode();
-                    }
-                } catch (_) {}
-                return false;
+                    if (window.top && window.top !== window.self) return false;
+                } catch (_) {
+                    return false;
+                }
+                return true;
             };
 
             const resolveComposerInput = () => {

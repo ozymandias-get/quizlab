@@ -176,7 +176,7 @@ describe('aiConfigHandlers', () => {
     })
   })
 
-  it('marks incomplete legacy configs as needs_repick during migration', async () => {
+  it('keeps an enter-only legacy config without a button healthy during migration', async () => {
     managerState.data = {
       'claude.ai': {
         input: '#composer',
@@ -202,7 +202,8 @@ describe('aiConfigHandlers', () => {
           submitMode: 'enter_key',
           canonicalHostname: 'claude.ai',
           sourceHostname: 'claude.ai',
-          health: 'needs_repick'
+          // A button is not required in enter-only mode.
+          health: 'migrated'
         }
       }
     })
@@ -428,6 +429,71 @@ describe('aiConfigHandlers', () => {
     }
     expect(stored.input ?? null).toBeNull()
     expect(stored.repair?.input?.selector).toBe('#composer')
+  })
+
+  it('keeps an untouched default locator absent instead of writing null', async () => {
+    managerState.data = { 'chatgpt.com': { version: 2, timestamp: 5000 } }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch(
+      'chatgpt.com',
+      {
+        version: 2,
+        buttonFingerprint: { tag: 'button', type: 'submit', ariaLabel: 'Send message' },
+        repair: {
+          button: {
+            selector: '#send',
+            strategy: 'candidate',
+            confidenceScore: 90,
+            confidenceLevel: 'high',
+            firstSeenAt: 1000,
+            lastSeenAt: 1000,
+            successCount: 0,
+            consecutiveSuccessCount: 0
+          }
+        }
+      },
+      { pickedField: 'pair', expectedTimestamp: 5000, preserveAbsentLocators: true }
+    )
+
+    expect(saved).toBe(true)
+    const stored = managerState.data['chatgpt.com'] as Record<string, unknown>
+    // Omitted, not null: the renderer keeps the platform default input.
+    expect('input' in stored).toBe(false)
+    expect(stored.button ?? null).toBeNull()
+    expect((stored.repair as { button?: { selector?: string } }).button?.selector).toBe('#send')
+  })
+
+  it('does not mark an enter-only config as needs_repick for a missing button', async () => {
+    managerState.data = { 'chatgpt.com': { version: 2, timestamp: 5000 } }
+
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch(
+      'chatgpt.com',
+      {
+        version: 2,
+        submitMode: 'enter_key',
+        inputFingerprint: { tag: 'div', contentEditable: true },
+        repair: {
+          input: {
+            selector: '#composer',
+            strategy: 'candidate',
+            confidenceScore: 90,
+            confidenceLevel: 'high',
+            firstSeenAt: 1000,
+            lastSeenAt: 1000,
+            successCount: 0,
+            consecutiveSuccessCount: 0
+          }
+        }
+      },
+      { pickedField: 'pair', expectedTimestamp: 5000, preserveAbsentLocators: true }
+    )
+
+    expect(saved).toBe(true)
+    const stored = managerState.data['chatgpt.com'] as Record<string, unknown>
+    expect(stored.submitMode).toBe('enter_key')
+    expect(stored.health).not.toBe('needs_repick')
   })
 
   it('prevents a stale auto-repair from overwriting a newer user pick', async () => {

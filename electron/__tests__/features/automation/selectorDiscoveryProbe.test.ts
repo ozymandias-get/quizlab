@@ -219,21 +219,143 @@ describe('automatic discovery generator', () => {
     expect(result.button).toBeNull()
   })
 
-  it('removes only its own leading character when the user types during the probe', async () => {
+  async function runWithUserEdit(edit: (composer: HTMLElement) => void) {
     const { composer } = buildPage()
     const promise = runDifferentialScript()
     window.setTimeout(() => {
-      composer.textContent = '.hello'
-      composer.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }))
+      edit(composer)
+      try {
+        composer.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }))
+      } catch {
+        // The element may have been replaced; the edit itself is the evidence.
+      }
+    }, 120)
+    const result = await promise
+    return { result, composer }
+  }
+
+  it('never deletes a user-authored dot that replaced the probe character', async () => {
+    const { result, composer } = await runWithUserEdit((element) => {
+      element.textContent = '.NET'
+    })
+
+    // The leading dot belongs to the user now (select-all + type/paste). The
+    // probe cannot prove ownership, so it must not delete it.
+    expect(composer.textContent).toBe('.NET')
+    expect(result.probeCleanup).toBe('left_external_edit')
+    expect(result.button).toBeNull()
+  })
+
+  it('never deletes a user-authored lone dot', async () => {
+    const { result, composer } = await runWithUserEdit((element) => {
+      element.textContent = '.'
+    })
+
+    expect(composer.textContent).toBe('.')
+    expect(result.probeCleanup).toBe('left_external_edit')
+    expect(result.button).toBeNull()
+  })
+
+  it('leaves select-all replacement content untouched', async () => {
+    const { result, composer } = await runWithUserEdit((element) => {
+      element.textContent = 'merhaba dünya'
+    })
+
+    expect(composer.textContent).toBe('merhaba dünya')
+    expect(result.probeCleanup).toBe('left_external_edit')
+  })
+
+  it('leaves pasted text starting with a dot untouched', async () => {
+    const { result, composer } = await runWithUserEdit((element) => {
+      element.textContent = '.NET Framework nedir?'
+    })
+
+    expect(composer.textContent).toBe('.NET Framework nedir?')
+    expect(result.probeCleanup).toBe('left_external_edit')
+  })
+
+  it('leaves text appended after the probe character untouched', async () => {
+    const { result, composer } = await runWithUserEdit((element) => {
+      element.textContent = '.hello'
+    })
+
+    expect(composer.textContent).toBe('.hello')
+    expect(result.probeCleanup).toBe('left_external_edit')
+    expect(result.button).toBeNull()
+  })
+
+  it('leaves content unchanged when the caret is moved and edited', async () => {
+    const { result, composer } = await runWithUserEdit((element) => {
+      element.textContent = 'hello.'
+    })
+
+    expect(composer.textContent).toBe('hello.')
+    expect(result.probeCleanup).toBe('left_external_edit')
+  })
+
+  it('does not remove content from a site-replaced editor', async () => {
+    const { composer } = buildPage()
+    const replacement = document.createElement('div')
+    replacement.setAttribute('contenteditable', 'true')
+    replacement.textContent = 'yeni içerik'
+    const promise = runDifferentialScript()
+    window.setTimeout(() => {
+      composer.replaceWith(replacement)
+      replacement.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }))
     }, 120)
     const result = await promise
 
-    // The user's text survives; only the probe's leading dot is removed, and
-    // the observation is never trusted.
-    expect(composer.textContent).toBe('hello')
-    expect(result.probeCleanup).toBe('cleared_user_text')
+    expect(replacement.textContent).toBe('yeni içerik')
+    expect(result.probeCleanup).toBe('element_replaced')
     expect(result.button).toBeNull()
   })
+
+  it('skips an active probe inside a real form', async () => {
+    const { shell, composer } = buildPage()
+    const form = document.createElement('form')
+    document.body.appendChild(form)
+    form.appendChild(shell)
+    let submitted = false
+    form.addEventListener('submit', () => {
+      submitted = true
+    })
+
+    const result = await runDifferentialScript()
+
+    expect(result.differential?.phase).toBe('probe_skipped')
+    expect(result.differential?.skipReason).toBe('site_unsafe')
+    expect(composer.textContent).toBe('')
+    expect(submitted).toBe(false)
+  })
+
+  it('documents that an earlier document capture listener still runs', async () => {
+    // This is the reason form surfaces are skipped: a capture listener that was
+    // registered before the probe runs first. The probe can cancel the default
+    // action, but it cannot undo a custom send the site already performed.
+    const { composer } = buildPage()
+    let earlierListenerRan = false
+    const earlier = () => {
+      earlierListenerRan = true
+    }
+    document.addEventListener('keydown', earlier, true)
+
+    try {
+      const promise = runDifferentialScript()
+      window.setTimeout(() => {
+        composer.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+        )
+      }, 120)
+      const result = await promise
+
+      expect(earlierListenerRan).toBe(true)
+      expect(result.probeCleanup).toBe('cleared_after_interaction')
+      expect(composer.textContent).toBe('')
+    } finally {
+      document.removeEventListener('keydown', earlier, true)
+    }
+  })
+
   it('cancels the probe, removes its character and never submits when the user presses Enter', async () => {
     const { composer } = buildPage()
     let submitted = false

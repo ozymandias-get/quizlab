@@ -90,7 +90,10 @@ export function finalizeStoredConfig(
     candidates: buttonCandidates,
     fingerprint: buttonFingerprint
   })
-  if (!hasInput || !hasButton) {
+  // An enter-only platform never needs a button; its absence is not a broken
+  // selector. mixed/click still require both locators.
+  const requiresButton = submitMode !== 'enter_key'
+  if (!hasInput || (requiresButton && !hasButton)) {
     health = 'needs_repick'
   }
 
@@ -321,6 +324,7 @@ export function locatorSnapshotSignature(config: AiSelectorConfig | undefined): 
     button: config?.button ?? null,
     buttonCandidates: config?.buttonCandidates ?? null,
     buttonFingerprint: config?.buttonFingerprint ?? null,
+    submitMode: config?.submitMode ?? null,
     repair: {
       input: candidate(config?.repair?.input),
       button: candidate(config?.repair?.button)

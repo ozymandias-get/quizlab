@@ -125,6 +125,16 @@ function parseBehavioralMetadata(
   }
   const independentSignals = raw.independentSignals
   if (!isDiscoveryScore(independentSignals, 0, 100)) return null
+  const expectedSignals =
+    (parsed.composerFocused ? 1 : 0) +
+    (parsed.composerEdited ? 1 : 0) +
+    (parsed.sendControlClicked || parsed.enterPressed ? 1 : 0) +
+    (parsed.composerCleared ? 1 : 0) +
+    (parsed.conversationChanged ? 1 : 0) +
+    (parsed.sendControlConfirmed ? 1 : 0)
+  // The metadata must not inflate its own confidence: the reported count has to
+  // match the boolean evidence exactly.
+  if (Math.floor(independentSignals) !== expectedSignals) return null
   return {
     composerFocused: parsed.composerFocused,
     composerEdited: parsed.composerEdited,

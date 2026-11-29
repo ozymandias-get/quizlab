@@ -310,7 +310,14 @@ export interface IpcInvokeRequestMap {
   }
 
   [IPC_CHANNELS.AI_SELECTOR_DISCOVER]: {
-    args: [hostname: string, options?: { viewId?: string; submitMode?: string } | null]
+    args: [
+      hostname: string,
+      options?: {
+        viewId?: string
+        submitMode?: string
+        missingFields?: Array<'input' | 'button'>
+      } | null
+    ]
     result: IpcResult<{
       status: string
       hostname?: string

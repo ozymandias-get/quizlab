@@ -263,7 +263,7 @@ describe('automatic discovery pair ingest', () => {
           composerCleared: true,
           conversationChanged: false,
           sendControlConfirmed: false,
-          independentSignals: 5
+          independentSignals: 4
         }
       }
     })
@@ -282,7 +282,7 @@ describe('automatic discovery pair ingest', () => {
           composerCleared: true,
           conversationChanged: true,
           sendControlConfirmed: true,
-          independentSignals: 5
+          independentSignals: 6
         }
       }
     })
@@ -291,7 +291,59 @@ describe('automatic discovery pair ingest', () => {
       'payload' in parsed &&
         parsed.payload.field === 'pair' &&
         parsed.payload.discovery?.behavioral?.independentSignals
-    ).toBe(5)
+    ).toBe(6)
+
+    const inflated = autoPair({
+      discovery: {
+        stage: 'behavioral',
+        behavioral: {
+          composerFocused: true,
+          composerEdited: true,
+          sendControlClicked: false,
+          enterPressed: true,
+          composerCleared: true,
+          conversationChanged: false,
+          sendControlConfirmed: true,
+          independentSignals: 50
+        }
+      }
+    })
+    expect(parseSelectorTransferPayload(inflated)).toEqual({
+      reason: 'invalid_discovery_behavioral'
+    })
+  })
+
+  it('accepts a behavioral fallback whose button score is zero but evidence is strong', async () => {
+    const deps = createAutoIngest()
+    const result = await deps.ingest(
+      autoPair({
+        discovery: {
+          stage: 'behavioral',
+          confidence: 85,
+          buttonConfidence: 0,
+          pairScore: 0,
+          inputGap: 40,
+          buttonGap: 0,
+          behavioral: {
+            composerFocused: true,
+            composerEdited: true,
+            sendControlClicked: true,
+            enterPressed: false,
+            composerCleared: true,
+            conversationChanged: true,
+            sendControlConfirmed: true,
+            independentSignals: 6
+          }
+        }
+      })
+    )
+
+    expect(result).toEqual({ status: 'saved', hostname: 'chatgpt.com', field: 'pair' })
+    const [, patch] = deps.savePatch.mock.calls[0] as [string, Record<string, unknown>]
+    expect(patch.repair).toMatchObject({
+      input: { selector: '#composer', strategy: 'candidate' },
+      button: { selector: '#send', strategy: 'candidate' }
+    })
   })
 
   it('evaluates input and button scores independently for mixed transfers', async () => {
@@ -2169,8 +2221,8 @@ describe('candidate selection', () => {
     // and only the probe's own character. The unconditional clear that used to
     // wipe a draft typed during the probe must not come back.
     expect(probeScript).toContain('onExternalEdit')
-    expect(probeScript).toContain('removeLeadingProbeCharacter')
     expect(probeScript).toContain('left_external_edit')
+    expect(probeScript).not.toContain('removeLeadingProbeCharacter')
     expect(probeScript).toContain("cleanup = 'element_replaced'")
     expect(probeScript).toContain('removeEventListener')
     expect(probeScript).toContain('document.activeElement === composerEl')

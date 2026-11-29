@@ -245,6 +245,12 @@ export async function saveAiConfigPatch(
      * state itself must still match the snapshot that produced the evidence.
      */
     expectedSignature?: string
+    /**
+     * Automatic discovery may leave a field it did not touch unset instead of
+     * writing an explicit null, so the renderer's base/default locator is not
+     * shadowed. Explicit user clears do not set this.
+     */
+    preserveAbsentLocators?: boolean
   }
 ): Promise<boolean> {
   const normalizedHostname = normalizeHostname(hostname)
@@ -311,6 +317,40 @@ export async function saveAiConfigPatch(
       defaultHealth: existing?.version === CONFIG_VERSION ? existing?.health || 'ready' : 'ready',
       timestamp: Date.now()
     })
+
+    if (options?.preserveAbsentLocators) {
+      const writable = nextConfig as Record<string, unknown>
+      const previousInput = existing?.input ?? null
+      const previousButton = existing?.button ?? null
+      // "No selector, no candidates, no fingerprint" means the field was never
+      // touched by this automatic write. Omit it so `mergeAiConfigs()` keeps the
+      // platform default; a stored `null` would otherwise shadow it.
+      if (
+        !nextConfig.input &&
+        !nextConfig.inputCandidates?.length &&
+        !nextConfig.inputFingerprint &&
+        !previousInput
+      ) {
+        delete writable.input
+        delete writable.waitFor
+      }
+      if (!nextConfig.input && !nextConfig.waitFor) {
+        delete writable.waitFor
+      }
+      if (
+        !nextConfig.button &&
+        !nextConfig.buttonCandidates?.length &&
+        !nextConfig.buttonFingerprint &&
+        !previousButton
+      ) {
+        delete writable.button
+        if (nextConfig.submitMode !== 'enter_key') {
+          // The base config may still provide this button; do not mark the site
+          // broken just because the automatic write did not see it.
+          nextConfig.health = existing?.health ?? 'ready'
+        }
+      }
+    }
 
     return {
       ...migrated,

@@ -248,7 +248,11 @@ export interface ElectronApi {
      */
     discoverSelectors: (
       hostname: string,
-      options?: { viewId?: string; submitMode?: string }
+      options?: {
+        viewId?: string
+        submitMode?: string
+        missingFields?: Array<'input' | 'button'>
+      }
     ) => Promise<{
       status: string
       hostname?: string

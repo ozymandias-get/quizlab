@@ -107,6 +107,20 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                     cleanup: 'not_started'
                 };
             }
+            // A form-hosted or cross-document surface cannot be guarded from an
+            // earlier submit listener; do not write into it.
+            if (!probeSurfaceIsSafe(composerEl)) {
+                return {
+                    success: false,
+                    action: 'probe_composer',
+                    field: '${input.field}',
+                    href: String(location.href || ''),
+                    attempts: [],
+                    composerState: 'unsafe_surface',
+                    probe: 'not_run',
+                    cleanup: 'not_started'
+                };
+            }
             // A focused composer means the user may be typing right now. The
             // probe must not start under their cursor.
             const activeAtStart = probeDeepActiveElement();
@@ -239,8 +253,9 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                     if (!composerEl.isConnected) {
                         cleanup = 'element_replaced';
                     } else if (externalEdit) {
-                        const removedProbe = removeLeadingProbeCharacter(composerEl, probeText);
-                        cleanup = removedProbe ? 'cleared_user_text' : 'left_external_edit';
+                        // Never delete user content after an edit: the probe no
+                        // longer has provable ownership of any character.
+                        cleanup = 'left_external_edit';
                     } else if (
                         normalizeComposerText(composerEl) !== probeText ||
                         hasMeaningfulComposerContent(composerEl)

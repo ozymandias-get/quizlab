@@ -323,6 +323,49 @@ describe('automatic discovery trigger', () => {
     expect(discoverSelectors).not.toHaveBeenCalled()
   })
 
+  it('keeps the default input when only the button is missing', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'detected' })
+    const getAiConfig = vi.fn().mockResolvedValue({
+      version: 2,
+      repair: {
+        button: {
+          selector: '#staged-button',
+          strategy: 'candidate',
+          confidenceScore: 90,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 1,
+          successCount: 0,
+          consecutiveSuccessCount: 0
+        }
+      }
+    })
+    ;(getElectronApi as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      getAiConfig,
+      aiView: { discoverSelectors }
+    })
+    const queryClient = {
+      fetchQuery: vi.fn().mockResolvedValue(null),
+      invalidateQueries: vi.fn().mockResolvedValue(undefined)
+    } as any
+
+    const result = await getCachedAiConfig({
+      baseConfig: { input: '#base-input', submitMode: 'mixed' },
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient,
+      content: makeController()
+    })
+
+    expect(discoverSelectors).toHaveBeenCalledWith(
+      'chatgpt.com',
+      expect.objectContaining({ missingFields: ['button'], submitMode: 'mixed' })
+    )
+    // The stored auto-discovery record has no input key, so the platform default
+    // is preserved instead of being shadowed by a null.
+    expect(result.config.input).toBe('#base-input')
+  })
+
   it('retries a failed discovery only after the bounded backoff', async () => {
     const discoverSelectors = vi.fn().mockResolvedValue({ status: 'needs_manual' })
     stubApi(discoverSelectors)

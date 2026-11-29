@@ -171,6 +171,9 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             if (!discoveryComposerIsProbeable(composerEl)) {
                 return skipDifferential('user_interacting', null);
             }
+            if (!probeSurfaceIsSafe(composerEl)) {
+                return skipDifferential('site_unsafe', null);
+            }
             if (!discoveryComposerIsEmpty(composerEl)) {
                 return skipDifferential('composer_not_empty', null);
             }
@@ -343,12 +346,12 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                     if (!composerEl.isConnected) {
                         cleanup = 'element_replaced';
                     } else if (externalEdit) {
-                        // The user typed while the probe was running. Remove only
-                        // the leading probe character this run prepended; their
-                        // text stays exactly as typed. If ownership cannot be
-                        // proven the composer is left untouched.
-                        const removedProbe = removeLeadingProbeCharacter(composerEl, probeText);
-                        cleanup = removedProbe ? 'cleared_user_text' : 'left_external_edit';
+                        // The user edited while the probe was running. Ownership of
+                        // the probe character can no longer be proven: the edit may
+                        // have deleted it, replaced the whole text or typed the same
+                        // character. Never delete user content; leave the composer
+                        // exactly as the user left it and report the failed cleanup.
+                        cleanup = 'left_external_edit';
                     } else if (
                         normalizeComposerText(composerEl) !== probeText ||
                         hasMeaningfulComposerContent(composerEl)

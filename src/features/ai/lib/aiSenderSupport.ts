@@ -431,7 +431,11 @@ export async function getCachedAiConfig(options: {
           ...(typeof content.viewId === 'string' && content.viewId
             ? { viewId: content.viewId }
             : {}),
-          submitMode: effectiveSubmitMode
+          submitMode: effectiveSubmitMode,
+          missingFields: [
+            ...(needsInput ? (['input'] as const) : []),
+            ...(needsButton ? (['button'] as const) : [])
+          ]
         })
         if (outcome?.status === 'detected') {
           discoveryRetryAt.delete(hostname)
