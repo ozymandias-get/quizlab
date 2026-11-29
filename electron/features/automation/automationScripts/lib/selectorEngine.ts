@@ -267,12 +267,30 @@ export const selectorEngine =
             // reporting that as a recovery would be noise), so the primary is
             // probed before relabelling. The probe only runs when a non-primary
             // selector won, so the common fast path stays untouched.
-            const savedPrimary = lookup && typeof lookup.primary === 'string'
-                ? lookup.primary
+            //
+            // 'primary' is an explicit field in the current serializer: 'null'
+            // means "this locator has no saved primary yet". That is different
+            // from an old lookup object that predates the field, where the
+            // first selector was the primary. Collapsing both to selectors[0]
+            // made a staged candidate look like a primary hit and its recovery
+            // evidence (and promotion counter) was lost.
+            const hasExplicitPrimary = Boolean(
+                lookup && Object.prototype.hasOwnProperty.call(lookup, 'primary')
+            );
+            const savedPrimary = hasExplicitPrimary
+                ? (typeof lookup.primary === 'string' && lookup.primary ? lookup.primary : null)
                 : (lookup && Array.isArray(lookup.selectors) ? lookup.selectors[0] : null);
+            // A staged selector must never overtake a saved primary merely
+            // because its CSS scores higher in the priority sort.
+            if (savedPrimary && lookup && lookup.repairSelector && best.selector === lookup.repairSelector) {
+                const primaryMatch = findUniqueSelectorMatch(savedPrimary, fingerprint);
+                if (primaryMatch.element) {
+                    best = Object.assign({ priority: bestPriority, selector: savedPrimary }, primaryMatch);
+                }
+            }
             const isStagedRepair =
                 Boolean(lookup && lookup.repairSelector && best.selector === lookup.repairSelector) &&
-                (!savedPrimary || best.selector !== savedPrimary);
+                best.selector !== savedPrimary;
             if (isStagedRepair) {
                 // A staged selector is a controlled recovery: it may be used when
                 // no saved primary exists, and it must earn its promotion through

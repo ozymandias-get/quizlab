@@ -245,7 +245,10 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             const guardSubmitKey = (event) => {
                 if (ownWrite) return;
                 if (event.key !== 'Enter' || event.isComposing) return;
-                if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+                // Shift+Enter is a newline. Ctrl/Meta+Enter are send shortcuts on
+                // several sites, so they are cancelled too while the probe owns
+                // the composer.
+                if (event.shiftKey || event.altKey) return;
                 let inside = false;
                 try {
                     const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
@@ -259,21 +262,25 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             };
             const guardSendClick = (event) => {
                 if (ownWrite) return;
-                let control = null;
+                const control = probeControlFromEvent(event);
+                if (!control) return;
+                if (!probeEventInsideRegion(event, composerRegion)) return;
+                if (!isProbeSendControl(control, composerRegion, true)) return;
+                userSendAttempt = true;
+                userInterference = true;
+                event.preventDefault();
+                event.stopPropagation();
+            };
+            const guardFormSubmit = (event) => {
+                if (ownWrite) return;
+                const form = event.target;
+                let submitsComposer = false;
                 try {
-                    const target = event.target;
-                    control = target && target.closest
-                        ? target.closest('button, [role="button"], input[type="submit"]')
-                        : null;
-                } catch (_) {
-                    control = null;
-                }
-                if (!control || !composerRegion.contains(control)) return;
-                const sendLike =
-                    discoveryHasSendSignal(control) ||
-                    control.hasAttribute('data-composer-submit') ||
-                    String(control.getAttribute('type') || '').toLowerCase() === 'submit';
-                if (!sendLike) return;
+                    submitsComposer = Boolean(
+                        form && typeof form.contains === 'function' && form.contains(composerEl)
+                    );
+                } catch (_) {}
+                if (!submitsComposer) return;
                 userSendAttempt = true;
                 userInterference = true;
                 event.preventDefault();
@@ -287,6 +294,7 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             document.addEventListener('keydown', onUserInteraction, true);
             document.addEventListener('keydown', guardSubmitKey, true);
             document.addEventListener('click', guardSendClick, true);
+            document.addEventListener('submit', guardFormSubmit, true);
 
             let cleanup = 'not_started';
             let during = null;
@@ -327,6 +335,7 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                 document.removeEventListener('keydown', onUserInteraction, true);
                 document.removeEventListener('keydown', guardSubmitKey, true);
                 document.removeEventListener('click', guardSendClick, true);
+                document.removeEventListener('submit', guardFormSubmit, true);
                 if (regionObserver) {
                     try { regionObserver.disconnect(); } catch (_) {}
                 }
@@ -334,7 +343,12 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                     if (!composerEl.isConnected) {
                         cleanup = 'element_replaced';
                     } else if (externalEdit) {
-                        cleanup = 'left_external_edit';
+                        // The user typed while the probe was running. Remove only
+                        // the leading probe character this run prepended; their
+                        // text stays exactly as typed. If ownership cannot be
+                        // proven the composer is left untouched.
+                        const removedProbe = removeLeadingProbeCharacter(composerEl, probeText);
+                        cleanup = removedProbe ? 'cleared_user_text' : 'left_external_edit';
                     } else if (
                         normalizeComposerText(composerEl) !== probeText ||
                         hasMeaningfulComposerContent(composerEl)
@@ -362,10 +376,10 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                     if (
                         prevActive &&
                         prevActive !== composerEl &&
-                        document.activeElement === composerEl &&
-                        typeof prevActive.focus === 'function'
+                        document.activeElement === composerEl
                     ) {
-                        prevActive.focus();
+                        if (typeof composerEl.blur === 'function') composerEl.blur();
+                        if (typeof prevActive.focus === 'function') prevActive.focus();
                     }
                 } catch (_) {}
             }

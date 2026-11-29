@@ -113,8 +113,9 @@ describe('behavioral learning content script', () => {
     send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
 
     editor.textContent = ''
-    const bubble = document.createElement('div')
-    bubble.textContent = 'assistant reply'
+    const bubble = document.createElement('article')
+    bubble.setAttribute('data-message-author-role', 'user')
+    bubble.textContent = 'gizli kullanıcı mesajı'
     conversation.appendChild(bubble)
 
     await new Promise((resolve) => window.setTimeout(resolve, 1200))
@@ -153,6 +154,102 @@ describe('behavioral learning content script', () => {
     expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
   })
 
+  it('ignores a new assistant turn and unrelated loading blocks', async () => {
+    const { editor, send, conversation } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-5' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+    editor.textContent = ''
+
+    // A new assistant message and a loading placeholder are not the user's
+    // sent message.
+    const assistantTurn = document.createElement('article')
+    assistantTurn.setAttribute('data-message-author-role', 'assistant')
+    assistantTurn.textContent = 'assistant reply'
+    conversation.appendChild(assistantTurn)
+    const loading = document.createElement('div')
+    loading.setAttribute('class', 'loading-spinner')
+    conversation.appendChild(loading)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
+  })
+
+  it('drops the attempt when the composer element is replaced after the click', async () => {
+    const { editor, send, conversation } = buildPage()
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-6' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    send.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+
+    // The site re-renders the composer (new element, new identity).
+    const replacement = editor.cloneNode(true) as HTMLElement
+    replacement.textContent = ''
+    editor.replaceWith(replacement)
+    const userTurn = document.createElement('article')
+    userTurn.setAttribute('data-message-author-role', 'user')
+    userTurn.textContent = 'mesaj'
+    conversation.appendChild(userTurn)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    expect(sent.some((entry) => entry.type === 'selector_learned_pair')).toBe(false)
+  })
+
+  it('learns an icon-only send control that static discovery could not score', async () => {
+    document.body.replaceChildren()
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
+    const shell = document.createElement('div')
+    shell.setAttribute('data-composer-body', '')
+    const editor = document.createElement('div')
+    editor.setAttribute('contenteditable', 'true')
+    editor.setAttribute('role', 'textbox')
+    editor.setAttribute('data-testid', 'prompt-textarea')
+    editor.setAttribute('aria-label', 'Message')
+    const controls = document.createElement('div')
+    const iconSend = document.createElement('button')
+    const mic = document.createElement('button')
+    mic.setAttribute('aria-label', 'Start voice mode')
+    controls.append(iconSend, mic)
+    shell.append(editor, controls)
+    const conversation = document.createElement('main')
+    document.body.append(shell, conversation)
+    stubRect(shell, 700, 0, 800, 120)
+    stubRect(editor, 720, 20, 600, 48)
+    stubRect(iconSend, 722, 730, 40, 40)
+    stubRect(mic, 722, 690, 40, 40)
+
+    for (const listener of listeners) {
+      listener({ type: 'quizlab_selector_learn', sessionId: 'learn-7' })
+    }
+
+    editor.dispatchEvent(trusted(new FocusEvent('focusin', { bubbles: true })))
+    editor.textContent = 'mesaj'
+    editor.dispatchEvent(trusted(new InputEvent('input', { bubbles: true, composed: true })))
+    iconSend.dispatchEvent(trusted(new MouseEvent('click', { bubbles: true })))
+    editor.textContent = ''
+    const userTurn = document.createElement('article')
+    userTurn.setAttribute('data-message-author-role', 'user')
+    userTurn.textContent = 'mesaj'
+    conversation.appendChild(userTurn)
+
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+
+    const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
+    expect(recorded).toBeTruthy()
+    expect(recorded?.payload?.button).toBeTruthy()
+  })
+
   it('keeps click-time button evidence after the site removes the control', async () => {
     const { editor, send, conversation } = buildPage()
     for (const listener of listeners) {
@@ -167,8 +264,9 @@ describe('behavioral learning content script', () => {
     // The site swaps the send control out again as soon as the composer empties.
     send.remove()
     editor.textContent = ''
-    const bubble = document.createElement('div')
-    bubble.textContent = 'assistant reply'
+    const bubble = document.createElement('article')
+    bubble.setAttribute('data-message-author-role', 'user')
+    bubble.textContent = 'mesaj'
     conversation.appendChild(bubble)
 
     await new Promise((resolve) => window.setTimeout(resolve, 1200))

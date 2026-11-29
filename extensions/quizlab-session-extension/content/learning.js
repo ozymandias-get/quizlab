@@ -155,6 +155,105 @@
     )
   }
 
+  /** Structural role of a conversation turn, never its text. */
+  function turnRole(element) {
+    if (!element) return null
+    try {
+      if (element.hasAttribute('data-message-author-role')) {
+        return element.getAttribute('data-message-author-role')
+      }
+      const turn = element.closest(TURN_SELECTOR)
+      return turn ? turn.getAttribute('data-message-author-role') : null
+    } catch {
+      return null
+    }
+  }
+
+  const BLOCKED_CONTROL_PATTERN =
+    /(^|\s|-|_)(mikrofon|sesli|dikte|konuş|konus|mic|microphone|dictate|dictation|voice|speak|speech|talk|record|recording|transcribe|transcription|audio|attach|attachment|upload|file|dosya|ekle|camera|kamera|image|photo|görsel|gorsel|add-file|search|ara|new-chat|newchat|menu|menü|more options|sidebar|settings|ayarlar|stop|durdur|regenerate|copy|kopyala|feedback|thumb|rate|close|kapat|dismiss)(\s|-|_|$)/i
+
+  function controlSignal(control) {
+    if (!control) return ''
+    return [
+      control.getAttribute('aria-label') || '',
+      control.getAttribute('title') || '',
+      control.getAttribute('data-testid') || '',
+      control.getAttribute('name') || '',
+      control.getAttribute('id') || '',
+      typeof control.className === 'string' ? control.className : '',
+      String(control.innerText || control.textContent || '').slice(0, 160)
+    ].join(' ')
+  }
+
+  /**
+   * A control the user actually clicked may be a send control that the static
+   * discovery could not score (dynamic/icon-only). This is not a hard-reject
+   * bypass: mic/attach/menu/stop controls and disabled controls are still
+   * refused, and the candidate only becomes evidence after a real send.
+   */
+  function isPlausibleSendControl(control, region, inputElement) {
+    if (!control || control.isConnected === false || !region) return false
+    if (control.disabled === true || control.getAttribute('aria-disabled') === 'true') return false
+    try {
+      if (control.closest('[inert]')) return false
+    } catch {
+      return false
+    }
+    let contained = false
+    try {
+      contained = region === control || region.contains(control)
+    } catch {
+      contained = false
+    }
+    if (!contained) return false
+    const signal = controlSignal(control)
+    if (BLOCKED_CONTROL_PATTERN.test(signal)) return false
+    if (ENGINE && typeof ENGINE.inferSendLikeControl === 'function') {
+      try {
+        if (ENGINE.inferSendLikeControl(control)) return true
+      } catch {
+        // Fall through to the structural check.
+      }
+    }
+    // Icon-only fallback: the only usable control in the composer region, next
+    // to a composer that actually holds text.
+    if (!inputElement || ENGINE.isComposerEmpty(inputElement)) return false
+    let usable = 0
+    try {
+      const controls = region.querySelectorAll(
+        'button, [role="button"], input[type="submit"], input[type="button"]'
+      )
+      for (const candidate of controls) {
+        if (candidate.disabled === true) continue
+        if (candidate.getAttribute('aria-disabled') === 'true') continue
+        if (BLOCKED_CONTROL_PATTERN.test(controlSignal(candidate))) continue
+        usable += 1
+        if (usable > 1) break
+      }
+    } catch {
+      return false
+    }
+    return usable === 1
+  }
+
+  function bundleFromElement(element) {
+    if (!element || typeof ENGINE.generateLocatorBundle !== 'function') return null
+    try {
+      const built = ENGINE.generateLocatorBundle(element, 'button')
+      if (!built) return null
+      const selector =
+        typeof built.primarySelector === 'string' && built.primarySelector
+          ? built.primarySelector
+          : Array.isArray(built.candidates)
+            ? built.candidates[0]
+            : null
+      if (!selector || !Array.isArray(built.candidates) || !built.fingerprint) return null
+      return { selector, candidates: built.candidates, fingerprint: built.fingerprint }
+    } catch {
+      return null
+    }
+  }
+
   /** Direct children of the conversation root, used to tell a new block apart. */
   function snapshotConversation(current) {
     const directChildren = new Set()
@@ -196,15 +295,30 @@
   function beginAttempt(current, kind, discovered) {
     const result = discovered && discovered.result
     if (!result || !result.input) return false
+    if (!current.inputElement || !current.inputElement.isConnected) return false
+    // The attempt is only meaningful if the composer actually held user input
+    // when the send started. The content itself is never read or stored.
+    let hadContent = false
+    try {
+      hadContent = !ENGINE.isComposerEmpty(current.inputElement)
+    } catch {
+      hadContent = false
+    }
+    if (!hadContent) return false
     clearAttempt(current)
     const baseline = snapshotConversation(current)
     current.attempt = {
       kind,
       startedAt: Date.now(),
+      startedHref: String(location.href || ''),
+      inputElement: current.inputElement,
+      conversationRoot: current.conversationRoot,
       finished: false,
       timer: null,
+      windowTimer: null,
       baseline,
       newConversationBlock: false,
+      inputHadContent: hadContent,
       inputBundle: result.input,
       buttonBundle: result.button || null,
       inputEvidence: result.inputEvidence || null,
@@ -225,15 +339,29 @@
 
   async function evaluateSend(current, attempt) {
     if (!active || active !== current || current.attempt !== attempt || attempt.finished) return
-    if (String(location.href || '') !== current.startHref && !attempt.newConversationBlock) {
+    if (String(location.href || '') !== attempt.startedHref && !attempt.newConversationBlock) {
       // A URL change without a new conversation block is a real navigation, not
-      // a send. Invalidate the observation state instead of letting it merge
-      // with a different document. A send that both adds the message and
-      // updates the chat URL is accepted on its structural evidence.
-      stopActive('navigated')
+      // a send. Drop the attempt; a later interaction starts from a fresh
+      // baseline. A send that both adds the message and updates the chat URL is
+      // accepted on its structural evidence.
+      clearAttempt(current)
       return
     }
     if (Date.now() - attempt.startedAt > SEND_WINDOW_MS) {
+      clearAttempt(current)
+      return
+    }
+    // Evidence must still describe the same composer and conversation root.
+    if (
+      !attempt.inputElement ||
+      !attempt.inputElement.isConnected ||
+      attempt.inputElement !== current.inputElement ||
+      attempt.conversationRoot !== current.conversationRoot
+    ) {
+      clearAttempt(current)
+      return
+    }
+    if (!attempt.inputHadContent) {
       clearAttempt(current)
       return
     }
@@ -323,6 +451,7 @@
         discovery: {
           stage: 'behavioral',
           confidence: (attempt.inputEvidence && attempt.inputEvidence.score) || 0,
+          buttonConfidence: (attempt.buttonEvidence && attempt.buttonEvidence.score) || 0,
           pairScore: (attempt.pairEvidence && attempt.pairEvidence.score) || 0,
           inputGap: (attempt.inputEvidence && attempt.inputEvidence.scoreGap) || 0,
           buttonGap: (attempt.buttonEvidence && attempt.buttonEvidence.scoreGap) || 0
@@ -440,11 +569,33 @@
         const discovered = ENGINE.discoverComposerPair()
         const found = discovered && discovered.buttonElement
         const result = discovered && discovered.result
-        if (!found || !result || !result.button || !result.input) return
+        if (!result || !result.input) return
         if (result.pairEvidence && result.pairEvidence.rejected) return
-        if (found !== control && !control.contains(found) && !found.contains(control)) return
-        beginAttempt(current, 'click', discovered)
-        if (current.attempt) current.attempt.buttonBundle = result.button
+        if (found && result.button) {
+          if (found !== control && !control.contains(found) && !found.contains(control)) return
+          beginAttempt(current, 'click', discovered)
+          if (current.attempt) current.attempt.buttonBundle = result.button
+          return
+        }
+        // The static algorithm could not score this control (a dynamic or
+        // icon-only send control). A real trusted click is additional evidence,
+        // but every hard reject still applies and the candidate is only used
+        // after the send produces a new conversation block.
+        const region = current.composerRegion
+        if (!isPlausibleSendControl(control, region, current.inputElement)) return
+        const fallbackBundle = bundleFromElement(control)
+        if (!fallbackBundle) return
+        const synthetic = {
+          inputElement: discovered.inputElement || current.inputElement,
+          buttonElement: control,
+          result: {
+            ...result,
+            button: fallbackBundle,
+            buttonEvidence: null,
+            pairEvidence: result.pairEvidence || null
+          }
+        }
+        beginAttempt(current, 'click', synthetic)
       },
       true
     )
@@ -476,21 +627,20 @@
               insideExistingTurn = false
             }
             if (insideExistingTurn) continue
-            let newTurn = false
+            let looksLikeTurn = false
             try {
-              newTurn =
+              looksLikeTurn =
                 element.matches(TURN_SELECTOR) || Boolean(element.querySelector(TURN_SELECTOR))
             } catch {
-              newTurn = false
+              looksLikeTurn = false
             }
-            let topLevel = element
-            while (topLevel.parentElement && topLevel.parentElement !== current.conversationRoot) {
-              topLevel = topLevel.parentElement
-            }
-            const newTopLevel =
-              topLevel.parentElement === current.conversationRoot &&
-              !attempt.baseline.directChildren.has(topLevel)
-            if (newTurn || newTopLevel) attempt.newConversationBlock = true
+            // A fresh top-level block alone is not a sent message: loading
+            // placeholders, errors and unrelated panels also appear there. The
+            // block must look like a conversation turn, and an explicit
+            // assistant/system role is a hard reject.
+            const role = turnRole(element)
+            const assistantTurn = role === 'assistant' || role === 'system'
+            if (looksLikeTurn && !assistantTurn) attempt.newConversationBlock = true
             mutations += 1
             if (mutations >= MAX_MUTATIONS) {
               try {

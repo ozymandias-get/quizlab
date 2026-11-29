@@ -10,6 +10,8 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 
+import type { AiSelectorConfig, AutomationSelectorDiagnostics } from '@shared-core/types'
+
 import type { SelectorSiteTarget } from '../../../features/ai/selectorTargets.js'
 
 import { generateValidateSelectorsScript } from '../../../features/automation/automationScripts/generators/validate.js'
@@ -33,6 +35,61 @@ const HTML = `
 
 function loadDom(): void {
   document.body.innerHTML = HTML
+}
+
+const DYNAMIC_HTML = `
+  <textarea id="composer" data-testid="prompt" placeholder="Ask anything"></textarea>
+  <button id="send" type="submit" aria-label="Send message">Send</button>
+`
+
+function loadStagedDom(): void {
+  document.body.innerHTML = DYNAMIC_HTML
+}
+
+function resetAutomationCache(): void {
+  delete (window as { __quizlabReaderAutomationCache?: unknown }).__quizlabReaderAutomationCache
+}
+
+function stagedConfig(): AiSelectorConfig {
+  const inputFingerprint = {
+    tag: 'textarea',
+    dataTestId: 'prompt',
+    placeholder: 'Ask anything'
+  }
+  const buttonFingerprint = { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
+  return {
+    version: 2,
+    input: null,
+    button: null,
+    inputFingerprint,
+    buttonFingerprint,
+    repair: {
+      input: {
+        selector: '#composer',
+        strategy: 'candidate',
+        confidenceScore: 95,
+        confidenceLevel: 'high',
+        firstSeenAt: 1,
+        lastSeenAt: 1,
+        successCount: 0,
+        consecutiveSuccessCount: 0,
+        baseSelector: null,
+        sourceFingerprint: inputFingerprint
+      },
+      button: {
+        selector: '#send',
+        strategy: 'candidate',
+        confidenceScore: 95,
+        confidenceLevel: 'high',
+        firstSeenAt: 1,
+        lastSeenAt: 1,
+        successCount: 0,
+        consecutiveSuccessCount: 0,
+        baseSelector: null,
+        sourceFingerprint: buttonFingerprint
+      }
+    }
+  }
 }
 
 async function storedPatch() {
@@ -233,5 +290,67 @@ describe('stored pick in the real automation lookup', () => {
       health: 'ready'
     })
     expect(serialized.waitFor.selectors).toEqual(['#new-input'])
+  })
+
+  it('reports a staged-only selector as a recovery, not a primary hit', async () => {
+    loadStagedDom()
+    resetAutomationCache()
+    const config = stagedConfig()
+    const serialized = serializeAutomationConfig(config)
+    expect(serialized.input.primary).toBeNull()
+    expect(serialized.input.repairSelector).toBe('#composer')
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: AutomationSelectorDiagnostics }
+    }
+    expect(result.diagnostics.input).toMatchObject({
+      strategy: 'candidate',
+      recovered: true,
+      stableSelector: '#composer'
+    })
+  })
+
+  it('replays recovery evidence on a cache hit for a staged selector', async () => {
+    loadStagedDom()
+    resetAutomationCache()
+    const config = stagedConfig()
+    const script = generateValidateSelectorsScript(config)
+
+    const first = (await window.eval(script)) as {
+      diagnostics: { input?: AutomationSelectorDiagnostics }
+    }
+    expect(first.diagnostics.input).toMatchObject({
+      strategy: 'candidate',
+      recovered: true,
+      stableSelector: '#composer'
+    })
+
+    const second = (await window.eval(script)) as {
+      diagnostics: { input?: AutomationSelectorDiagnostics }
+    }
+    expect(second.diagnostics.input?.strategy).toBe('cache')
+    // Warm cache must not erase the fact that this is a staged recovery, or the
+    // promotion counter would stop advancing on later sends.
+    expect(second.diagnostics.input?.recovered).toBe(true)
+    expect(second.diagnostics.input?.stableSelector).toBe('#composer')
+  })
+
+  it('does not let a staged selector overtake a working primary', async () => {
+    loadStagedDom()
+    resetAutomationCache()
+    const config: AiSelectorConfig = {
+      ...stagedConfig(),
+      input: 'textarea[data-testid="prompt"]',
+      inputCandidates: ['textarea[data-testid="prompt"]']
+    }
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: AutomationSelectorDiagnostics }
+    }
+    // The staged #composer has a higher CSS priority than the working primary,
+    // but a live primary must still win and stay a direct hit.
+    expect(result.diagnostics.input?.matchedSelector).toBe('textarea[data-testid="prompt"]')
+    expect(result.diagnostics.input?.strategy).toBe('direct')
+    expect(result.diagnostics.input?.recovered).not.toBe(true)
   })
 })

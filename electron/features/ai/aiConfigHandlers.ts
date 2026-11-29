@@ -11,6 +11,7 @@ import type { AiConfigMap } from './aiConfigDomain.js'
 import {
   finalizeStoredConfig,
   locatorHealthPatch,
+  locatorSnapshotSignature,
   mergeConfig,
   readMigratedConfigMap,
   resolveConfigForHostname,
@@ -228,6 +229,7 @@ function filterStaleRepairPatch(
  * picking one field on a subdomain does not shadow the inherited other field,
  * `waitFor`, or `submitMode`.
  */
+/** The selector state that a compare-and-swap write is allowed to replace. */
 export async function saveAiConfigPatch(
   hostname: string,
   config: AiSelectorConfig,
@@ -238,6 +240,11 @@ export async function saveAiConfigPatch(
      * config's timestamp no longer matches the snapshot the caller read.
      */
     expectedTimestamp?: number
+    /**
+     * Additional CAS guard for writes that can share a millisecond: the locator
+     * state itself must still match the snapshot that produced the evidence.
+     */
+    expectedSignature?: string
   }
 ): Promise<boolean> {
   const normalizedHostname = normalizeHostname(hostname)
@@ -264,6 +271,13 @@ export async function saveAiConfigPatch(
         rejectedStale = true
         return migrated
       }
+    }
+    if (
+      options?.expectedSignature !== undefined &&
+      locatorSnapshotSignature(existing) !== options.expectedSignature
+    ) {
+      rejectedStale = true
+      return migrated
     }
 
     let effectivePatch = sanitizedConfig

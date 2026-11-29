@@ -56,6 +56,170 @@ export const composerProbeWriteHelpers = `
                 );
             };
 
+            const probeSendSignalPattern = /\\b(send|gönder|gonder|submit|env(í|i)ar|envoyer|senden|yanıtla|yanitla)\\b|send-?message|sendmessage|send_message|composer-?send|send-button|sendbutton|submit_message|message_send/i;
+            const probeBlockedControlPattern = /(^|\\s|-|_)(mikrofon|sesli|dikte|konuş|konus|mic|microphone|dictate|dictation|voice|speak|speech|talk|record|recording|transcribe|transcription|audio|attach|attachment|upload|file|dosya|ekle|camera|kamera|image|photo|görsel|gorsel|add-file|search|ara|new-chat|newchat|menu|menü|more options|sidebar|settings|ayarlar|stop|durdur|regenerate|copy|kopyala|feedback|thumb|rate|close|kapat|dismiss)(\\s|-|_|$)/i;
+
+            const readProbeControlSignal = (control) => [
+                control.getAttribute('aria-label') || '',
+                control.getAttribute('title') || '',
+                control.getAttribute('data-testid') || '',
+                control.getAttribute('data-test-id') || '',
+                control.getAttribute('name') || '',
+                control.getAttribute('id') || '',
+                typeof control.className === 'string' ? control.className : '',
+                String(control.innerText || control.textContent || '').slice(0, 160)
+            ].join(' ');
+
+            const isProbeControlUsable = (control) => {
+                if (!control || control.isConnected === false) return false;
+                if (control.disabled === true || control.getAttribute('aria-disabled') === 'true') return false;
+                try { if (control.closest('[inert]')) return false; } catch (_) { return false; }
+                return true;
+            };
+
+            /** Resolves the clicked control through shadow roots and retargeting. */
+            const probeControlFromEvent = (event) => {
+                const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+                for (const node of path) {
+                    if (!node || node.nodeType !== 1) continue;
+                    try {
+                        const control = node.closest('button, [role="button"], input[type="submit"], input[type="button"]');
+                        if (control) return control;
+                    } catch (_) {}
+                }
+                const target = event.target;
+                if (target && target.nodeType === 1) {
+                    try {
+                        return target.closest('button, [role="button"], input[type="submit"], input[type="button"]');
+                    } catch (_) {}
+                }
+                return null;
+            };
+
+            /** True when the event path passes through the composer region (shadow-safe). */
+            const probeEventInsideRegion = (event, region) => {
+                if (!region) return false;
+                const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+                for (const node of path) {
+                    if (!node || node.nodeType !== 1) continue;
+                    try {
+                        if (node === region || region.contains(node)) return true;
+                    } catch (_) {}
+                }
+                const target = event.target;
+                if (target && target.nodeType === 1) {
+                    try {
+                        return region === target || region.contains(target);
+                    } catch (_) {}
+                }
+                return false;
+            };
+
+            /**
+             * True when a click on this control is a send action. A label is not
+             * required: an icon-only control that is the only usable control in
+             * the composer region is treated as send-like. Blocklisted controls
+             * (mic, attach, menu, stop, ...) never qualify.
+             */
+            const isProbeSendControl = (control, region, forceContained) => {
+                if (!control || !region || !isProbeControlUsable(control)) return false;
+                if (!forceContained) {
+                    let contained = false;
+                    try { contained = region === control || region.contains(control); } catch (_) {}
+                    if (!contained) return false;
+                }
+                const signal = readProbeControlSignal(control);
+                if (probeBlockedControlPattern.test(signal)) return false;
+                const type = String(control.getAttribute('type') || '').toLowerCase();
+                if (
+                    control.hasAttribute('data-composer-submit') ||
+                    type === 'submit' ||
+                    probeSendSignalPattern.test(signal)
+                ) {
+                    return true;
+                }
+                // Icon-only send controls often carry no label at all. Only the
+                // sole usable control inside the composer region gets this pass.
+                let usable = 0;
+                try {
+                    const controls = region.querySelectorAll('button, [role="button"], input[type="submit"], input[type="button"]');
+                    for (const candidate of controls) {
+                        if (!isProbeControlUsable(candidate)) continue;
+                        if (probeBlockedControlPattern.test(readProbeControlSignal(candidate))) continue;
+                        usable += 1;
+                        if (usable > 1) break;
+                    }
+                } catch (_) {
+                    return false;
+                }
+                return usable === 1;
+            };
+
+            const probeDeepActiveElement = () => {
+                let active = document.activeElement;
+                let depth = 0;
+                while (active && depth < 8) {
+                    const shadow = active.shadowRoot;
+                    if (!shadow || !shadow.activeElement) break;
+                    active = shadow.activeElement;
+                    depth += 1;
+                }
+                return active;
+            };
+
+            /**
+             * Removes exactly the probe character this run prepended, even when
+             * the user typed real text after it. Only the *leading* occurrence is
+             * removed; if the user's own text starts with the same character the
+             * function gives up rather than deleting their content.
+             */
+            const removeLeadingProbeCharacter = (element, probeText) => {
+                if (!element || !probeText) return false;
+                const tag = (element.tagName || '').toLowerCase();
+                if (tag === 'textarea' || tag === 'input') {
+                    const value = String(element.value || '');
+                    if (!value.startsWith(probeText)) return false;
+                    const next = value.slice(probeText.length);
+                    const setter = resolveNativeValueSetter(element);
+                    if (setter) setter.call(element, next);
+                    else element.value = next;
+                    try {
+                        element.dispatchEvent(new InputEvent('input', {
+                            bubbles: true,
+                            composed: true,
+                            inputType: 'deleteContentBackward'
+                        }));
+                    } catch (_) {
+                        element.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                    return true;
+                }
+                try {
+                    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+                    let node = walker.nextNode();
+                    while (node) {
+                        const text = node.nodeValue || '';
+                        if (text.length > 0) {
+                            if (!text.startsWith(probeText)) return false;
+                            const range = document.createRange();
+                            range.setStart(node, 0);
+                            range.setEnd(node, probeText.length);
+                            range.deleteContents();
+                            try {
+                                element.dispatchEvent(new InputEvent('input', {
+                                    bubbles: true,
+                                    composed: true,
+                                    inputType: 'deleteContentBackward'
+                                }));
+                            } catch (_) {}
+                            return true;
+                        }
+                        node = walker.nextNode();
+                    }
+                } catch (_) {}
+                return false;
+            };
+
             const resolveComposerInput = () => {
                 const inputCfg = config.input;
                 if (!inputCfg) return null;

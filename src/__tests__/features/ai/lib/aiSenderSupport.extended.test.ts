@@ -8,6 +8,7 @@ import { getElectronApi } from '@shared/lib/electronApi'
 
 import type { AiConfig } from '@features/ai/lib/aiSenderSupport'
 import {
+  __resetDiscoveryRetryForTests,
   buildPromptText,
   getCachedAiConfig,
   mergeAiConfigs,
@@ -70,6 +71,7 @@ describe('getCachedAiConfig', () => {
 
   beforeEach(() => {
     cache = { key: null, cache: null }
+    __resetDiscoveryRetryForTests()
   })
 
   it('returns base config when content has no getURL method', async () => {
@@ -245,6 +247,7 @@ describe('automatic discovery trigger', () => {
 
   beforeEach(() => {
     cache = { key: null, cache: null }
+    __resetDiscoveryRetryForTests()
   })
 
   function stubApi(discoverSelectors: ReturnType<typeof vi.fn>) {
@@ -318,6 +321,36 @@ describe('automatic discovery trigger', () => {
     })
 
     expect(discoverSelectors).not.toHaveBeenCalled()
+  })
+
+  it('retries a failed discovery only after the bounded backoff', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'needs_manual' })
+    stubApi(discoverSelectors)
+    const queryClient = makeQueryClient(null)
+    const options = {
+      baseConfig: {},
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient,
+      content: makeController()
+    }
+
+    await getCachedAiConfig(options)
+    expect(discoverSelectors).toHaveBeenCalledTimes(1)
+
+    // A cached incomplete config does not probe again inside the window.
+    await getCachedAiConfig(options)
+    expect(discoverSelectors).toHaveBeenCalledTimes(1)
+
+    const now = Date.now()
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(now + 31_000)
+      await getCachedAiConfig(options)
+      expect(discoverSelectors).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

@@ -33,7 +33,7 @@ import type {
 
 import { canonicalizeHostname, normalizeSubmitMode } from '../../../shared/selectorConfig.js'
 import {
-  clampDiscoveryScore,
+  discoveryRepairConfidence,
   type DiscoveryVerdict,
   evaluateDiscoveryResult,
   isDifferentialEvidenceUsable,
@@ -42,9 +42,9 @@ import {
 import { APP_CONFIG } from '../../app/constants.js'
 import { getMainWindow } from '../../app/windowManager.js'
 import { Logger } from '../../core/logger.js'
-import { resolveConfigForHostname } from '../ai/aiConfigDomain.js'
+import { locatorSnapshotSignature, resolveConfigForHostname } from '../ai/aiConfigDomain.js'
 import { readAiConfigMap, saveAiConfigPatch } from '../ai/aiConfigHandlers.js'
-import { verifyPick } from '../ai/selectorPickEvidence.js'
+import { readProbeCleanup, readProbeState, verifyPick } from '../ai/selectorPickEvidence.js'
 import { listManagedAiViewIds } from '../ai-view/aiViewState.js'
 import {
   executeAiViewScript,
@@ -82,11 +82,20 @@ export type AutoDiscoveryStatus =
   | 'rejected'
   | 'cancelled'
   | 'site_not_open'
+  | 'view_mismatch'
   | 'invalid_host'
   | 'verification_failed'
   | 'save_failed'
   | 'cooldown'
   | 'in_flight'
+
+interface AutoDiscoveryOptions {
+  force?: boolean
+  /** The exact managed view the send targets; preferred over host lookup. */
+  viewId?: string
+  /** Effective submit mode of the platform config (validated here). */
+  submitMode?: string
+}
 
 export interface AutoDiscoveryOutcome {
   status: AutoDiscoveryStatus
@@ -223,8 +232,10 @@ async function verifyInView(
   viewId: string,
   field: 'input' | 'button',
   bundle: VerifiedField,
-  composerInput: VerifiedField | null
+  composerInput: VerifiedField | null,
+  options: { probe?: boolean } = {}
 ): Promise<{ ok: true; selector: string; candidates: string[] } | { ok: false; reason: string }> {
+  const useProbe = field === 'button' && options.probe === true
   let raw: unknown
   try {
     raw = await executeAiViewScript(
@@ -240,11 +251,21 @@ async function verifyInView(
                 fingerprint: composerInput.fingerprint
               }
             }
-          : {})
+          : {}),
+        ...(useProbe ? { probe: true } : {})
       })
     )
   } catch {
     return { ok: false, reason: 'verification_threw' }
+  }
+  if (useProbe) {
+    // The probe writes into the user's composer, so its cleanup is part of the
+    // verification contract: evidence from a run that could not prove it left
+    // the composer as it found it must never be stored.
+    if (readProbeState(raw) !== 'ran') return { ok: false, reason: 'probe_not_run' }
+    if (readProbeCleanup(raw) !== 'cleared') {
+      return { ok: false, reason: 'probe_cleanup_failed' }
+    }
   }
   return verifyPick(raw, field, bundle)
 }
@@ -262,14 +283,15 @@ function buildStagedCandidate(
   now: number,
   baseSelector: string | null
 ): SelectorRepairCandidate {
+  const confidence = discoveryRepairConfidence(score)
   return {
     selector: restored.selector,
     strategy: 'candidate',
-    confidenceScore: clampDiscoveryScore(score),
-    // Verification and the strict discovery gates established the identity;
-    // promotion still needs three real successes, so this never grants primary
-    // trust on its own.
-    confidenceLevel: 'high',
+    confidenceScore: confidence.confidenceScore,
+    // Verification and the strict discovery gates established the identity, but
+    // promotion still needs three real successes. A lower-scored candidate stays
+    // usable while staged and simply cannot auto-promote without manual review.
+    confidenceLevel: confidence.confidenceLevel,
     firstSeenAt: now,
     lastSeenAt: now,
     successCount: 0,
@@ -306,12 +328,35 @@ function rememberAttempt(hostname: string, now: number): void {
  */
 export async function discoverSelectorsForHost(
   rawHostname: unknown,
-  options: { force?: boolean } = {}
+  options: AutoDiscoveryOptions = {}
 ): Promise<AutoDiscoveryOutcome> {
   const hostname = normalizeHost(rawHostname)
   if (!hostname) return { status: 'invalid_host' }
 
-  const viewId = findViewForHost(hostname)
+  // Prefer the view the send actually targets. Hostname lookup is only the
+  // fallback for callers that cannot name a view; with several managed views on
+  // the same host it would otherwise inspect a document the send never uses.
+  let viewId: string | null = null
+  if (typeof options.viewId === 'string' && options.viewId.trim()) {
+    const candidateViewId = options.viewId.trim()
+    const url = getAiViewUrl(candidateViewId)
+    if (!url) return { status: 'site_not_open', hostname, reason: 'view_missing' }
+    let viewHost: string | null = null
+    try {
+      viewHost = new URL(url).hostname.toLowerCase()
+    } catch {
+      viewHost = null
+    }
+    if (!viewHost || viewHost !== hostname) {
+      return { status: 'view_mismatch', hostname, reason: 'hostname_view_mismatch' }
+    }
+    if (!getAiViewDocumentToken(candidateViewId)) {
+      return { status: 'site_not_open', hostname, reason: 'view_missing' }
+    }
+    viewId = candidateViewId
+  } else {
+    viewId = findViewForHost(hostname)
+  }
   if (!viewId) return { status: 'site_not_open', hostname }
 
   const runKey = `${hostname}::${viewId}`
@@ -333,7 +378,7 @@ export async function discoverSelectorsForHost(
 async function runDiscovery(
   hostname: string,
   viewId: string,
-  options: { force?: boolean }
+  options: AutoDiscoveryOptions
 ): Promise<AutoDiscoveryOutcome> {
   const now = Date.now()
   if (!options.force) {
@@ -346,7 +391,10 @@ async function runDiscovery(
 
   const configMap = await readAiConfigMap()
   const existing = resolveConfigForHostname(configMap, hostname) ?? null
-  const submitMode = effectiveSubmitMode(existing)
+  // The renderer knows the platform default (the base config), which is not in
+  // this process. Use that effective mode when it is a valid value, otherwise
+  // fall back to the stored config.
+  const submitMode = normalizeSubmitMode(options.submitMode) ?? effectiveSubmitMode(existing)
   if (
     locatorCovered(existing, 'input') &&
     (submitMode === 'enter_key' || locatorCovered(existing, 'button'))
@@ -372,9 +420,11 @@ async function runDiscovery(
   }
 
   let verdict = evaluateDiscoveryResult({ result, hasWorkingConfig: false })
+  const inputOnlySufficient = submitMode === 'enter_key' && verdict === 'input_only'
 
   if (
     verdict === 'input_only' &&
+    !inputOnlySufficient &&
     result.input &&
     isAutoDiscoveryHostAllowed(hostname) &&
     result.input.candidates.length > 0
@@ -404,7 +454,9 @@ async function runDiscovery(
     }
   }
 
-  if (verdict !== 'detected') return { status: verdict, hostname, verdict }
+  if (verdict !== 'detected' && !(submitMode === 'enter_key' && verdict === 'input_only')) {
+    return { status: verdict, hostname, verdict }
+  }
 
   if (getAiViewDocumentToken(viewId) !== documentToken) {
     return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
@@ -412,7 +464,8 @@ async function runDiscovery(
 
   const inputBundle = bundleOf(result.input)
   const buttonBundle = bundleOf(result.button)
-  if (!inputBundle || !buttonBundle) {
+  const needsButton = submitMode !== 'enter_key'
+  if (!inputBundle || (needsButton && !buttonBundle)) {
     return { status: 'rejected', hostname, reason: 'incomplete_pair', verdict }
   }
 
@@ -436,7 +489,7 @@ async function runDiscovery(
     }
     stagedInput = { verified, bundle: inputBundle }
   }
-  if (missingButton) {
+  if (missingButton && buttonBundle) {
     if (getAiViewDocumentToken(viewId) !== documentToken) {
       return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
     }
@@ -458,7 +511,13 @@ async function runDiscovery(
             fingerprint: existing.inputFingerprint ?? inputBundle.fingerprint
           }
         : inputBundle
-    const verified = await verifyInView(viewId, 'button', buttonBundle, composerInput)
+    const verified = await verifyInView(viewId, 'button', buttonBundle, composerInput, {
+      // A button that only exists while the composer has text was discovered by
+      // the differential probe; after cleanup it is gone again. Verify it through
+      // the same bounded probe contract the manual pick path already uses instead
+      // of a read-only lookup that would always miss it.
+      probe: result.stage === 'differential'
+    })
     if (!verified.ok) {
       return { status: 'verification_failed', hostname, reason: verified.reason, verdict }
     }
@@ -493,6 +552,28 @@ async function runDiscovery(
   if (stagedButton && locatorPrimary(latest, 'button')) {
     stagedButton = null
   }
+  // A staged candidate may already exist (another discovery or a repair). Do
+  // not reset its counters: keep the same selector, refuse a different one.
+  if (stagedInput) {
+    const existingCandidate = latest?.repair?.input
+    if (existingCandidate) {
+      if (existingCandidate.selector === stagedInput.verified.selector) {
+        stagedInput = null
+      } else {
+        return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
+      }
+    }
+  }
+  if (stagedButton) {
+    const existingCandidate = latest?.repair?.button
+    if (existingCandidate) {
+      if (existingCandidate.selector === stagedButton.verified.selector) {
+        stagedButton = null
+      } else {
+        return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
+      }
+    }
+  }
   if (!stagedInput && !stagedButton) {
     return { status: 'existing_ok', hostname, verdict }
   }
@@ -500,9 +581,13 @@ async function runDiscovery(
   // The two locators must still form the same composer pair. When one side was
   // preserved or picked concurrently, the new side has to be the discovered
   // counterpart of it; otherwise nothing is written.
-  if (stagedInput) {
+  if (stagedInput && submitMode !== 'enter_key') {
     const preservedButton = locatorPrimary(latest, 'button')
-    if (preservedButton && !preservedMatchesDiscovery(latest, 'button', buttonBundle.selector)) {
+    if (
+      preservedButton &&
+      buttonBundle &&
+      !preservedMatchesDiscovery(latest, 'button', buttonBundle.selector)
+    ) {
       return { status: 'cancelled', hostname, reason: 'config_changed', verdict }
     }
   }
@@ -564,7 +649,8 @@ async function runDiscovery(
   }
 
   const saved = await saveAiConfigPatch(hostname, patch, {
-    expectedTimestamp: baseTimestamp
+    expectedTimestamp: baseTimestamp,
+    expectedSignature: locatorSnapshotSignature(latest ?? undefined)
   })
   if (!saved) {
     // The CAS guard refused the write because the config moved after the

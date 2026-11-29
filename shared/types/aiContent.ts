@@ -17,6 +17,8 @@ export type { AiContentInputEvent }
  * guest element was being mounted.
  */
 export interface AiContentController {
+  /** Main-process view id this controller addresses, when the host exposes it. */
+  viewId?: string
   executeJavaScript(script: string): Promise<unknown>
   loadURL?(url: string): Promise<unknown>
   insertText?(text: string): Promise<unknown>

@@ -152,6 +152,88 @@ describe('automatic discovery generator', () => {
     expect(composer.textContent).toBe('   ')
   })
 
+  it('cancels the probe, removes its character and never submits on Ctrl+Enter', async () => {
+    const { composer } = buildPage()
+    const promise = runDifferentialScript()
+    window.setTimeout(() => {
+      composer.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true
+        })
+      )
+    }, 120)
+    const result = await promise
+
+    expect(result.cancelled).toBe(true)
+    expect(result.differential?.skipReason).toBe('user_interacting')
+    expect(result.probeCleanup).toBe('cleared_after_interaction')
+    expect(composer.textContent).toBe('')
+    expect(result.button).toBeNull()
+  })
+
+  it('cancels a click on an icon-only enough-control during the probe', async () => {
+    // A composer whose only control has no label at all: the guard must still
+    // recognise it as the send action while the probe character is present.
+    document.body.innerHTML = ''
+    Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
+    const shell = document.createElement('div')
+    shell.setAttribute('data-composer-body', '')
+    const composer = document.createElement('div')
+    composer.id = 'prompt-textarea'
+    composer.setAttribute('contenteditable', 'true')
+    composer.setAttribute('role', 'textbox')
+    composer.setAttribute('aria-label', 'Message')
+    composer.innerHTML = '<p><br></p>'
+    const controls = document.createElement('div')
+    shell.append(composer, controls)
+    document.body.append(shell)
+    stubRect(shell, 700, 0, 800, 120)
+    stubRect(composer, 720, 20, 600, 48)
+    stubRect(controls, 720, 640, 120, 48)
+    let iconButton: HTMLButtonElement | null = null
+    new MutationObserver(() => {
+      const text = composer.textContent || ''
+      if (text.length > 0 && !iconButton) {
+        iconButton = document.createElement('button')
+        stubRect(iconButton, 722, 730, 40, 40)
+        controls.append(iconButton)
+      } else if (text.length === 0 && iconButton) {
+        iconButton.remove()
+        iconButton = null
+      }
+    }).observe(composer, { childList: true, subtree: true, characterData: true })
+
+    const promise = runDifferentialScript()
+    window.setTimeout(() => {
+      iconButton?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    }, 120)
+    const result = await promise
+
+    expect(result.cancelled).toBe(true)
+    expect(result.differential?.skipReason).toBe('user_interacting')
+    expect(result.probeCleanup).toBe('cleared_after_interaction')
+    expect(composer.textContent).toBe('')
+    expect(result.button).toBeNull()
+  })
+
+  it('removes only its own leading character when the user types during the probe', async () => {
+    const { composer } = buildPage()
+    const promise = runDifferentialScript()
+    window.setTimeout(() => {
+      composer.textContent = '.hello'
+      composer.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }))
+    }, 120)
+    const result = await promise
+
+    // The user's text survives; only the probe's leading dot is removed, and
+    // the observation is never trusted.
+    expect(composer.textContent).toBe('hello')
+    expect(result.probeCleanup).toBe('cleared_user_text')
+    expect(result.button).toBeNull()
+  })
   it('cancels the probe, removes its character and never submits when the user presses Enter', async () => {
     const { composer } = buildPage()
     let submitted = false

@@ -1258,6 +1258,8 @@
         origin: 'auto_pair',
         confidence:
           inputEvidence && typeof inputEvidence.score === 'number' ? inputEvidence.score : 0,
+        buttonConfidence:
+          buttonEvidence && typeof buttonEvidence.score === 'number' ? buttonEvidence.score : 0,
         pairScore: pairEvidence && typeof pairEvidence.score === 'number' ? pairEvidence.score : 0,
         inputGap:
           inputEvidence && typeof inputEvidence.scoreGap === 'number' ? inputEvidence.scoreGap : 0,
@@ -1287,6 +1289,7 @@
         origin: 'auto_input',
         confidence:
           inputEvidence && typeof inputEvidence.score === 'number' ? inputEvidence.score : 0,
+        buttonConfidence: 0,
         pairScore: 0,
         inputGap:
           inputEvidence && typeof inputEvidence.scoreGap === 'number' ? inputEvidence.scoreGap : 0,
@@ -1870,6 +1873,7 @@
       current.autoDiscovery = {
         ...current.autoDiscovery,
         origin: 'auto_input',
+        buttonConfidence: 0,
         pairScore: 0,
         buttonGap: 0
       }

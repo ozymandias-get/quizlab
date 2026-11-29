@@ -340,6 +340,9 @@ async function getIngest(): Promise<(raw: unknown) => Promise<SelectorIngestResu
         ...(field ? { pickedField: field } : {}),
         ...(options?.expectedTimestamp !== undefined
           ? { expectedTimestamp: options.expectedTimestamp }
+          : {}),
+        ...(options?.expectedSignature !== undefined
+          ? { expectedSignature: options.expectedSignature }
           : {})
       }),
     findViewForSite: async (site, sites) => findViewForSite(site, sites),

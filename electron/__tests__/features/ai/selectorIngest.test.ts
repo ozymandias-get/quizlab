@@ -294,6 +294,46 @@ describe('automatic discovery pair ingest', () => {
     ).toBe(5)
   })
 
+  it('evaluates input and button scores independently for mixed transfers', async () => {
+    const deps = createAutoIngest()
+    const lowButtonScore = await deps.ingest(
+      autoPair({
+        discovery: {
+          origin: 'auto_button',
+          confidence: 90,
+          buttonConfidence: 10,
+          buttonGap: 40,
+          pairScore: 80
+        }
+      })
+    )
+    expect(lowButtonScore).toEqual({
+      status: 'verification_failed',
+      reason: 'discovery_confidence_insufficient'
+    })
+    expect(deps.savePatch).not.toHaveBeenCalled()
+
+    const accepted = await deps.ingest(
+      autoPair({
+        discovery: {
+          origin: 'auto_button',
+          confidence: 90,
+          buttonConfidence: 85,
+          buttonGap: 40,
+          pairScore: 80
+        }
+      })
+    )
+    expect(accepted).toEqual({ status: 'saved', hostname: 'chatgpt.com', field: 'pair' })
+    const [, patch] = deps.savePatch.mock.calls[0] as [string, Record<string, unknown>]
+    // The manual input keeps manual trust; only the automatic button is staged.
+    expect(patch.input).toBe('#composer')
+    expect(patch.button).toBeUndefined()
+    expect(patch.repair).toMatchObject({
+      button: { selector: '#send', strategy: 'candidate' }
+    })
+  })
+
   it('keeps legacy manual pair payloads without discovery metadata compatible', () => {
     const manual = autoPair()
     delete (manual as { discovery?: unknown }).discovery
@@ -301,6 +341,132 @@ describe('automatic discovery pair ingest', () => {
     expect(
       'payload' in parsed && parsed.payload.field === 'pair' && parsed.payload.discovery
     ).toBeUndefined()
+  })
+
+  it('preserves an existing staged candidate and its counters', async () => {
+    const deps = createAutoIngest({
+      'chatgpt.com': {
+        version: 2,
+        repair: {
+          input: {
+            selector: '#composer',
+            strategy: 'candidate',
+            confidenceScore: 90,
+            confidenceLevel: 'high',
+            firstSeenAt: 1,
+            lastSeenAt: 2,
+            successCount: 2,
+            consecutiveSuccessCount: 2
+          }
+        }
+      }
+    })
+    const result = await deps.ingest(autoPair())
+    expect(result).toEqual({ status: 'saved', hostname: 'chatgpt.com', field: 'pair' })
+    const [, patch] = deps.savePatch.mock.calls[0] as [
+      string,
+      {
+        repair?: {
+          input?: { selector?: string; consecutiveSuccessCount?: number }
+          button?: { consecutiveSuccessCount?: number }
+        }
+      }
+    ]
+    expect(patch.repair?.input).toMatchObject({
+      selector: '#composer',
+      consecutiveSuccessCount: 2
+    })
+    expect(patch.repair?.button?.consecutiveSuccessCount).toBe(0)
+  })
+
+  it('rejects evidence when the config changed during verification', async () => {
+    const savePatch = vi.fn(async () => true)
+    const readConfigs = vi
+      .fn()
+      .mockResolvedValueOnce({})
+      .mockResolvedValue({
+        'chatgpt.com': { version: 2, input: '#manual-input', inputCandidates: ['#manual-input'] }
+      })
+    const executeScript = vi.fn(async (_viewId: string, script: string) =>
+      script.includes("field: 'button'")
+        ? verified({
+            field: 'button',
+            action: 'verify_locator',
+            matchedSelector: '#send',
+            descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
+          })
+        : verified({
+            field: 'input',
+            matchedSelector: '#composer',
+            descriptor: { tag: 'textarea', dataTestId: 'prompt' }
+          })
+    )
+    const ingest = createSelectorIngest({
+      loadSites: async () => [CHATGPT],
+      readConfigs,
+      savePatch,
+      findViewForSite: async () => OPEN_VIEW,
+      executeScript,
+      getViewUrl: async () => OPEN_VIEW.url,
+      broadcastConfigChanged: vi.fn()
+    })
+
+    const result = await ingest(autoPair())
+
+    expect(result).toEqual({ status: 'verification_failed', reason: 'config_changed' })
+    expect(savePatch).not.toHaveBeenCalled()
+  })
+
+  it('keeps a newer staged counter when the config moves mid-verification', async () => {
+    const savePatch = vi.fn(async () => true)
+    const readConfigs = vi
+      .fn()
+      .mockResolvedValueOnce({})
+      .mockResolvedValue({
+        'chatgpt.com': {
+          version: 2,
+          repair: {
+            input: {
+              selector: '#composer',
+              strategy: 'candidate',
+              confidenceScore: 90,
+              confidenceLevel: 'high',
+              firstSeenAt: 1,
+              lastSeenAt: 2,
+              successCount: 2,
+              consecutiveSuccessCount: 2
+            }
+          }
+        }
+      })
+    const executeScript = vi.fn(async (_viewId: string, script: string) =>
+      script.includes("field: 'button'")
+        ? verified({
+            field: 'button',
+            action: 'verify_locator',
+            matchedSelector: '#send',
+            descriptor: { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
+          })
+        : verified({
+            field: 'input',
+            matchedSelector: '#composer',
+            descriptor: { tag: 'textarea', dataTestId: 'prompt' }
+          })
+    )
+    const ingest = createSelectorIngest({
+      loadSites: async () => [CHATGPT],
+      readConfigs,
+      savePatch,
+      findViewForSite: async () => OPEN_VIEW,
+      executeScript,
+      getViewUrl: async () => OPEN_VIEW.url,
+      broadcastConfigChanged: vi.fn()
+    })
+
+    const result = await ingest(autoPair())
+
+    expect(result).toEqual({ status: 'verification_failed', reason: 'config_changed' })
+    expect(savePatch).not.toHaveBeenCalled()
   })
 })
 
@@ -2003,7 +2169,8 @@ describe('candidate selection', () => {
     // and only the probe's own character. The unconditional clear that used to
     // wipe a draft typed during the probe must not come back.
     expect(probeScript).toContain('onExternalEdit')
-    expect(probeScript).toContain("cleanup = 'left_external_edit'")
+    expect(probeScript).toContain('removeLeadingProbeCharacter')
+    expect(probeScript).toContain('left_external_edit')
     expect(probeScript).toContain("cleanup = 'element_replaced'")
     expect(probeScript).toContain('removeEventListener')
     expect(probeScript).toContain('document.activeElement === composerEl')

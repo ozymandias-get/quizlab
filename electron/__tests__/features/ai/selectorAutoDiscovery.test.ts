@@ -14,7 +14,8 @@ const state = vi.hoisted(() => ({
   execute: (_script: string): unknown => null,
   sequenceTokens: false,
   tokenCalls: 0,
-  beforeInputVerify: null as null | (() => void)
+  beforeInputVerify: null as null | (() => void),
+  viewUrls: {} as Record<string, string>
 }))
 
 vi.mock('../../../features/ai-view/aiViewState.js', () => ({
@@ -28,7 +29,9 @@ vi.mock('../../../features/ai-view/aiWebContentsViewManager.js', () => ({
     if (state.sequenceTokens) return state.tokenCalls === 1 ? 'doc-1' : 'doc-2'
     return 'doc-1'
   }),
-  getAiViewUrl: vi.fn(() => 'https://chatgpt.com/')
+  getAiViewUrl: vi.fn((viewId: string) =>
+    viewId === 'view-1' ? 'https://chatgpt.com/' : state.viewUrls[viewId]
+  )
 }))
 
 vi.mock('../../../features/ai/aiConfigHandlers.js', () => ({
@@ -185,8 +188,39 @@ function buttonVerify() {
   }
 }
 
+function buttonProbeVerify() {
+  return {
+    success: true,
+    action: 'probe_composer',
+    field: 'button',
+    href: 'https://chatgpt.com/',
+    probe: 'ran',
+    cleanup: 'cleared',
+    composerState: 'empty_probed',
+    attempts: [
+      {
+        selector: '#send',
+        matchedSelector: '#send',
+        strategy: 'direct',
+        elementKey: 2,
+        descriptor: {
+          tag: 'button',
+          type: 'submit',
+          ariaLabel: 'Send message',
+          dataTestId: 'send',
+          dataComposerSubmit: false,
+          hasDictationAttr: false,
+          classTokens: []
+        }
+      }
+    ],
+    diagnostics: { button: { ambiguous: false } }
+  }
+}
+
 function installExecutor() {
   state.execute = (script: string): unknown => {
+    if (script.includes("action: 'probe_composer'")) return buttonProbeVerify()
     if (script.includes("action: 'verify_locator'")) {
       if (script.includes("field: 'button'")) return buttonVerify()
       state.beforeInputVerify?.()
@@ -204,6 +238,7 @@ beforeEach(() => {
   state.sequenceTokens = false
   state.tokenCalls = 0
   state.beforeInputVerify = null
+  state.viewUrls = {}
   installExecutor()
 })
 
@@ -282,5 +317,73 @@ describe('discoverSelectorsForHost', () => {
     expect(outcome.status).toBe('existing_ok')
     expect(state.execute).toBeDefined()
     expect(state.saves).toHaveLength(0)
+  })
+
+  it('preserves an existing staged candidate and its counters', async () => {
+    state.configs['chatgpt.com'] = {
+      version: 2,
+      repair: {
+        input: {
+          selector: '#composer',
+          strategy: 'candidate',
+          confidenceScore: 90,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 2,
+          successCount: 2,
+          consecutiveSuccessCount: 2
+        }
+      }
+    }
+
+    const outcome = await discoverSelectorsForHost('chatgpt.com', { force: true })
+
+    expect(outcome.status).toBe('detected')
+    expect(outcome.savedFields).toEqual(['button'])
+    const patch = state.saves[0].patch as {
+      repair?: {
+        input?: { selector?: string; consecutiveSuccessCount?: number }
+        button?: { consecutiveSuccessCount?: number }
+      }
+    }
+    expect(patch.repair?.input).toMatchObject({
+      selector: '#composer',
+      consecutiveSuccessCount: 2
+    })
+    expect(patch.repair?.button?.consecutiveSuccessCount).toBe(0)
+  })
+
+  it('uses the exact target view and rejects a different host view', async () => {
+    state.viewUrls['view-gemini'] = 'https://gemini.google.com/app'
+    const mismatch = await discoverSelectorsForHost('chatgpt.com', {
+      viewId: 'view-gemini',
+      force: true
+    })
+    expect(mismatch).toMatchObject({ status: 'view_mismatch' })
+    expect(state.saves).toHaveLength(0)
+
+    const missing = await discoverSelectorsForHost('chatgpt.com', {
+      viewId: 'view-missing',
+      force: true
+    })
+    expect(missing).toMatchObject({ status: 'site_not_open', reason: 'view_missing' })
+    expect(state.saves).toHaveLength(0)
+  })
+
+  it('stages only the input for an enter-only platform without probing', async () => {
+    const outcome = await discoverSelectorsForHost('chatgpt.com', {
+      submitMode: 'enter_key',
+      force: true
+    })
+
+    expect(outcome.status).toBe('detected')
+    expect(outcome.savedFields).toEqual(['input'])
+    const patch = state.saves[0].patch as {
+      repair?: { input?: { selector?: string }; button?: unknown }
+      button?: unknown
+    }
+    expect(patch.repair?.input?.selector).toBe('#composer')
+    expect(patch.repair?.button).toBeUndefined()
+    expect(patch.button).toBeUndefined()
   })
 })

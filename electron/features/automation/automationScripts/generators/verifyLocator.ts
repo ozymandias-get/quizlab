@@ -107,6 +107,21 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                     cleanup: 'not_started'
                 };
             }
+            // A focused composer means the user may be typing right now. The
+            // probe must not start under their cursor.
+            const activeAtStart = probeDeepActiveElement();
+            if (activeAtStart && (activeAtStart === composerEl || composerEl.contains(activeAtStart))) {
+                return {
+                    success: false,
+                    action: 'probe_composer',
+                    field: '${input.field}',
+                    href: String(location.href || ''),
+                    attempts: [],
+                    composerState: 'user_interacting',
+                    probe: 'not_run',
+                    cleanup: 'not_started'
+                };
+            }
 
             const prevActive = document.activeElement;
             const probeText = '.';
@@ -142,7 +157,10 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
             const guardSubmitKey = (event) => {
                 if (ownWrite) return;
                 if (event.key !== 'Enter' || event.isComposing) return;
-                if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+                // Shift+Enter inserts a newline; Ctrl/Meta+Enter are send
+                // shortcuts on several sites, so both variants are cancelled
+                // while the probe owns the composer.
+                if (event.shiftKey || event.altKey) return;
                 let inside = false;
                 try {
                     const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
@@ -155,31 +173,32 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
             };
             const guardSendClick = (event) => {
                 if (ownWrite) return;
-                let control = null;
-                try {
-                    const target = event.target;
-                    control = target && target.closest
-                        ? target.closest('button, [role="button"], input[type="submit"]')
-                        : null;
-                } catch (_) {
-                    control = null;
-                }
-                if (!control) return;
                 const region = composerEl.closest('form') || composerEl.parentElement || composerEl;
-                if (!region.contains(control)) return;
-                const sendLike =
-                    control.hasAttribute('data-composer-submit') ||
-                    String(control.getAttribute('type') || '').toLowerCase() === 'submit' ||
-                    /\\b(send|gönder|gonder|submit|env(í|i)ar|envoyer|senden)\\b/i.test(
-                        String(control.getAttribute('aria-label') || '') + ' ' + String(control.getAttribute('title') || '')
+                const control = probeControlFromEvent(event);
+                if (!control) return;
+                if (!probeEventInsideRegion(event, region)) return;
+                if (!isProbeSendControl(control, region, true)) return;
+                userSendAttempt = true;
+                event.preventDefault();
+                event.stopPropagation();
+            };
+            const guardFormSubmit = (event) => {
+                if (ownWrite) return;
+                const form = event.target;
+                let submitsComposer = false;
+                try {
+                    submitsComposer = Boolean(
+                        form && typeof form.contains === 'function' && form.contains(composerEl)
                     );
-                if (!sendLike) return;
+                } catch (_) {}
+                if (!submitsComposer) return;
                 userSendAttempt = true;
                 event.preventDefault();
                 event.stopPropagation();
             };
             document.addEventListener('keydown', guardSubmitKey, true);
             document.addEventListener('click', guardSendClick, true);
+            document.addEventListener('submit', guardFormSubmit, true);
 
             try {
                 ownWrite = true;
@@ -212,6 +231,7 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                 }
                 document.removeEventListener('keydown', guardSubmitKey, true);
                 document.removeEventListener('click', guardSendClick, true);
+                document.removeEventListener('submit', guardFormSubmit, true);
                 // Ownership-safe cleanup: remove the character only when this is
                 // still the same live element, nothing else edited it, and it
                 // holds exactly our probe. Everything else is left untouched.
@@ -219,7 +239,8 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                     if (!composerEl.isConnected) {
                         cleanup = 'element_replaced';
                     } else if (externalEdit) {
-                        cleanup = 'left_external_edit';
+                        const removedProbe = removeLeadingProbeCharacter(composerEl, probeText);
+                        cleanup = removedProbe ? 'cleared_user_text' : 'left_external_edit';
                     } else if (
                         normalizeComposerText(composerEl) !== probeText ||
                         hasMeaningfulComposerContent(composerEl)
@@ -248,10 +269,10 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                     if (
                         prevActive &&
                         prevActive !== composerEl &&
-                        document.activeElement === composerEl &&
-                        typeof prevActive.focus === 'function'
+                        document.activeElement === composerEl
                     ) {
-                        prevActive.focus();
+                        if (typeof composerEl.blur === 'function') composerEl.blur();
+                        if (typeof prevActive.focus === 'function') prevActive.focus();
                     }
                 } catch (_) {}
             }

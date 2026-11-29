@@ -1,7 +1,8 @@
 import type {
   AiSelectorConfig,
   AutomationElementFingerprint,
-  SelectorHealth
+  SelectorHealth,
+  SelectorRepairCandidate
 } from '@shared-core/types'
 
 import {
@@ -295,6 +296,36 @@ export function locatorHealthPatch(
   }
 
   return { health, repair: nextRepair }
+}
+
+/**
+ * The selector state that a compare-and-swap write is allowed to replace.
+ *
+ * Timestamps are millisecond-based, so two writes can share one. This signature
+ * makes the CAS guard depend on the actual locator/candidate state as well.
+ */
+export function locatorSnapshotSignature(config: AiSelectorConfig | undefined): string {
+  const candidate = (value: SelectorRepairCandidate | null | undefined) =>
+    value
+      ? {
+          selector: value.selector ?? null,
+          successCount: value.successCount ?? 0,
+          consecutiveSuccessCount: value.consecutiveSuccessCount ?? 0,
+          lastSeenAt: value.lastSeenAt ?? 0
+        }
+      : null
+  return JSON.stringify({
+    input: config?.input ?? null,
+    inputCandidates: config?.inputCandidates ?? null,
+    inputFingerprint: config?.inputFingerprint ?? null,
+    button: config?.button ?? null,
+    buttonCandidates: config?.buttonCandidates ?? null,
+    buttonFingerprint: config?.buttonFingerprint ?? null,
+    repair: {
+      input: candidate(config?.repair?.input),
+      button: candidate(config?.repair?.button)
+    }
+  })
 }
 
 /**

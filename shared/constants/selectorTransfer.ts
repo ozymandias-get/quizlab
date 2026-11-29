@@ -107,6 +107,8 @@ export interface SelectorDiscoveryMetadata {
   stage: 'semantic' | 'pair' | 'differential' | 'behavioral'
   /** 0..100 semantic score of the composer input. */
   confidence: number
+  /** 0..100 semantic score of the send control, when measured independently. */
+  buttonConfidence?: number
   /** 0..100 relation score of the pair. */
   pairScore: number
   /** Best-minus-runner-up for the input and the button. */

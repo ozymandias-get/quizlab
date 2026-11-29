@@ -219,9 +219,20 @@ export function registerAiViewHandlers(): void {
 
   registerIpcHandler(
     IPC_CHANNELS.AI_SELECTOR_DISCOVER,
-    async (_event, hostname: unknown) => {
+    async (_event, hostname: unknown, options: unknown) => {
       try {
-        return success(await discoverSelectorsForHost(hostname))
+        const parsedOptions =
+          options && typeof options === 'object' && !Array.isArray(options)
+            ? {
+                ...(typeof (options as { viewId?: unknown }).viewId === 'string'
+                  ? { viewId: (options as { viewId: string }).viewId }
+                  : {}),
+                ...(typeof (options as { submitMode?: unknown }).submitMode === 'string'
+                  ? { submitMode: (options as { submitMode: string }).submitMode }
+                  : {})
+              }
+            : undefined
+        return success(await discoverSelectorsForHost(hostname, parsedOptions))
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         Logger.warn('[SelectorDiscovery] automatic discovery failed:', message)

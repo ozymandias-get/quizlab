@@ -319,6 +319,30 @@ export function isContentUsable(
   return content.isDestroyed?.() !== true
 }
 
+/**
+ * Renderer-side retry gate for automatic discovery.
+ *
+ * A failed discovery still caches the merged config (so sends are not blocked),
+ * but the cache must not hide the next safe retry forever. This mirrors the main
+ * process cooldown: within the window the cached config is returned without any
+ * IPC; after it, the cache entry is bypassed once and discovery can run again.
+ */
+const DISCOVERY_RETRY_MS = 30_000
+const discoveryRetryAt = new Map<string, number>()
+
+function configNeedsDiscovery(config: AiConfig): boolean {
+  const submitMode = normalizeSubmitMode(config.submitMode) || 'mixed'
+  const repair = config.repair ?? null
+  const needsInput = !config.input && !repair?.input?.selector
+  const needsButton = submitMode !== 'enter_key' && !config.button && !repair?.button?.selector
+  return needsInput || needsButton
+}
+
+/** Test seam: the retry backoff is per renderer process. */
+export function __resetDiscoveryRetryForTests(): void {
+  discoveryRetryAt.clear()
+}
+
 export async function getCachedAiConfig(options: {
   baseConfig: AiPlatform | AiConfig
   configCache: ConfigCache
@@ -352,7 +376,14 @@ export async function getCachedAiConfig(options: {
   const cacheKey = `${currentUrl}::${currentAI}::${configSignature}::${configCacheEpochValue()}`
 
   if (!queryInvalidated && configCache.key === cacheKey && configCache.cache) {
-    return configCache.cache
+    const retryAt = discoveryRetryAt.get(hostname) ?? 0
+    // Only a previously attempted discovery schedules a retry. Without one, an
+    // incomplete cached config is still a normal cache hit (the caller may be a
+    // unit test or a host with no managed view).
+    const retryPending = retryAt > 0 && Date.now() >= retryAt
+    if (!configNeedsDiscovery(configCache.cache.config) || !retryPending) {
+      return configCache.cache
+    }
   }
 
   try {
@@ -388,17 +419,39 @@ export async function getCachedAiConfig(options: {
     const needsButton =
       effectiveSubmitMode !== 'enter_key' && !effectiveConfig.button && !hasStagedButton
     const needsDiscovery = needsInput || needsButton
-    if (needsDiscovery && api && typeof api.aiView?.discoverSelectors === 'function') {
+    const discoveryAllowed =
+      needsDiscovery &&
+      Boolean(api) &&
+      typeof api?.aiView?.discoverSelectors === 'function' &&
+      content.isDestroyed?.() !== true &&
+      !isContentCancelled(content)
+    if (discoveryAllowed && api) {
       try {
-        const outcome = await api.aiView.discoverSelectors(hostname)
+        const outcome = await api.aiView.discoverSelectors(hostname, {
+          ...(typeof content.viewId === 'string' && content.viewId
+            ? { viewId: content.viewId }
+            : {}),
+          submitMode: effectiveSubmitMode
+        })
         if (outcome?.status === 'detected') {
+          discoveryRetryAt.delete(hostname)
           invalidateConfigCaches()
           await queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY(hostname) })
           customConfig = (await api.getAiConfig(hostname)) as AiConfig | null
+        } else {
+          // Cooldown, in-flight, cancellation and failures all back off. The
+          // cached config is still returned so the send is never blocked.
+          discoveryRetryAt.set(hostname, Date.now() + DISCOVERY_RETRY_MS)
         }
       } catch (err) {
+        discoveryRetryAt.set(hostname, Date.now() + DISCOVERY_RETRY_MS)
         reportSuppressedError('discoverAiSelectors', { cause: err })
       }
+    } else if (needsDiscovery) {
+      // No managed view / no API yet (for example the first render before the
+      // composer exists). Schedule the same bounded retry instead of pinning an
+      // incomplete config in the cache forever.
+      discoveryRetryAt.set(hostname, Date.now() + DISCOVERY_RETRY_MS)
     }
 
     const selectorConfig = customConfig && typeof customConfig === 'object' ? customConfig : null

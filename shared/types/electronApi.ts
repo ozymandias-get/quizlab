@@ -246,7 +246,10 @@ export interface ElectronApi {
      * Runs automatic Magic Selector discovery inside the managed view of a
      * host. Never writes a locator that existing verification rejects.
      */
-    discoverSelectors: (hostname: string) => Promise<{
+    discoverSelectors: (
+      hostname: string,
+      options?: { viewId?: string; submitMode?: string }
+    ) => Promise<{
       status: string
       hostname?: string
       savedFields?: Array<'input' | 'button'>

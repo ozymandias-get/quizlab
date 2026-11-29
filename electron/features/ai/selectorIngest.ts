@@ -31,12 +31,19 @@ import {
 } from '../../../shared/constants/selectorTransfer.js'
 import { canonicalizeHostname } from '../../../shared/selectorConfig.js'
 import {
-  clampDiscoveryScore,
+  DISCOVERY_BUTTON_MIN_SCORE,
+  DISCOVERY_INPUT_MIN_SCORE,
   DISCOVERY_MIN_SCORE_GAP,
-  DISCOVERY_PAIR_MIN_SCORE
+  DISCOVERY_PAIR_MIN_SCORE,
+  discoveryRepairConfidence
 } from '../../../shared/selectorDiscovery/index.js'
 import { generateVerifyLocatorScript } from '../automation/automationScripts/generators/verifyLocator.js'
-import { type AiConfigMap, locatorHealthPatch, resolveConfigForHostname } from './aiConfigDomain.js'
+import {
+  type AiConfigMap,
+  locatorHealthPatch,
+  locatorSnapshotSignature,
+  resolveConfigForHostname
+} from './aiConfigDomain.js'
 import {
   isRecord,
   normalizeUrlHost,
@@ -80,7 +87,7 @@ export interface SelectorIngestDeps {
     hostname: string,
     patch: AiSelectorConfig,
     field?: SelectorTransferField,
-    options?: { expectedTimestamp?: number }
+    options?: { expectedTimestamp?: number; expectedSignature?: string }
   ) => Promise<boolean>
   /** The managed view whose page belongs to this site, or null. */
   findViewForSite: (
@@ -167,7 +174,9 @@ function hasDistinctiveDiscoveryIdentity(fingerprint: AutomationElementFingerpri
     fingerprint.dataTestId ||
     fingerprint.safeId ||
     fingerprint.name ||
-    fingerprint.placeholder
+    fingerprint.placeholder ||
+    (typeof fingerprint.text === 'string' && fingerprint.text.trim().length > 0) ||
+    (Array.isArray(fingerprint.localPath) && fingerprint.localPath.length > 1)
   )
 }
 
@@ -192,11 +201,12 @@ function buildDiscoveredCandidate(
   now: number,
   baseSelector: string | null
 ): SelectorRepairCandidate {
+  const confidence = discoveryRepairConfidence(score)
   return {
     selector: restored.selector,
     strategy: 'candidate',
-    confidenceScore: clampDiscoveryScore(score),
-    confidenceLevel: 'high',
+    confidenceScore: confidence.confidenceScore,
+    confidenceLevel: confidence.confidenceLevel,
     firstSeenAt: now,
     lastSeenAt: now,
     successCount: 0,
@@ -429,6 +439,7 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
     }
 
     if (payload.field === 'pair') {
+      let automaticSnapshot: { timestamp: number; signature: string } | null = null
       // Automatic discovery is held to a stricter bar than a manual pick: only
       // a high-confidence, unambiguous pair may be written, the differential
       // probe must have cleaned up, and a site that already has both locators is
@@ -438,15 +449,27 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         const origin = discovery.origin ?? 'auto_pair'
         const inputIsAutomatic = origin !== 'auto_button'
         const buttonIsAutomatic = origin !== 'auto_input'
+        const inputScore = discovery.confidence
+        const buttonScore = discovery.buttonConfidence ?? discovery.confidence
+        const behavioralStage = discovery.stage === 'behavioral'
         const automaticFieldsStrong =
           origin === 'auto_input'
-            ? discovery.confidence >= 70 && discovery.inputGap >= DISCOVERY_MIN_SCORE_GAP
+            ? inputScore >= DISCOVERY_INPUT_MIN_SCORE &&
+              discovery.inputGap >= DISCOVERY_MIN_SCORE_GAP
             : origin === 'auto_button'
-              ? discovery.buttonGap >= DISCOVERY_MIN_SCORE_GAP
-              : discovery.confidence >= 70 &&
-                discovery.pairScore >= DISCOVERY_PAIR_MIN_SCORE &&
-                discovery.inputGap >= DISCOVERY_MIN_SCORE_GAP &&
+              ? buttonScore >= DISCOVERY_BUTTON_MIN_SCORE &&
                 discovery.buttonGap >= DISCOVERY_MIN_SCORE_GAP
+              : behavioralStage
+                ? // Behavioral evidence is a different evidence class: the pair is
+                  // confirmed by the real interaction and the app still verifies
+                  // both locators in its own DOM. The input still has to be strong.
+                  inputScore >= DISCOVERY_INPUT_MIN_SCORE &&
+                  discovery.inputGap >= DISCOVERY_MIN_SCORE_GAP
+                : inputScore >= DISCOVERY_INPUT_MIN_SCORE &&
+                  buttonScore >= DISCOVERY_BUTTON_MIN_SCORE &&
+                  discovery.pairScore >= DISCOVERY_PAIR_MIN_SCORE &&
+                  discovery.inputGap >= DISCOVERY_MIN_SCORE_GAP &&
+                  discovery.buttonGap >= DISCOVERY_MIN_SCORE_GAP
         if (!automaticFieldsStrong) {
           return { status: 'verification_failed', reason: 'discovery_confidence_insufficient' }
         }
@@ -462,6 +485,18 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         const discoveryConfigs = await deps.readConfigs()
         const discoveryExisting =
           resolveConfigForHostname(discoveryConfigs, storedHost) ?? undefined
+        // Snapshot the state the *verification* is based on. The final write is
+        // CAS-guarded against this, not against a newer read that would let old
+        // evidence be merged into a config changed in the meantime.
+        automaticSnapshot = {
+          timestamp:
+            typeof (discoveryExisting as (AiSelectorConfig & { timestamp?: number }) | undefined)
+              ?.timestamp === 'number'
+              ? ((discoveryExisting as AiSelectorConfig & { timestamp: number })
+                  .timestamp as number)
+              : 0,
+          signature: locatorSnapshotSignature(discoveryExisting)
+        }
         if (discoveryExisting?.input && discoveryExisting?.button) {
           return { status: 'verification_failed', reason: 'existing_selector_kept' }
         }
@@ -522,8 +557,28 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         return { status: 'verification_failed', reason: 'view_navigated' }
       }
 
+      if (payload.discovery && automaticSnapshot) {
+        const postTimestamp =
+          typeof (existing as (AiSelectorConfig & { timestamp?: number }) | undefined)
+            ?.timestamp === 'number'
+            ? ((existing as AiSelectorConfig & { timestamp: number }).timestamp as number)
+            : 0
+        const changedDuringVerification =
+          postTimestamp !== automaticSnapshot.timestamp ||
+          locatorSnapshotSignature(existing) !== automaticSnapshot.signature
+        if (changedDuringVerification) {
+          if (existing?.input && existing?.button) {
+            return { status: 'verification_failed', reason: 'existing_selector_kept' }
+          }
+          // The verification evidence describes the old config/composer. It may
+          // not be combined with a config that changed while it ran.
+          return { status: 'verification_failed', reason: 'config_changed' }
+        }
+      }
+
       let patch: AiSelectorConfig
       let expectedTimestamp: number | undefined
+      let expectedSignature: string | undefined
 
       if (payload.discovery) {
         const origin = payload.discovery.origin ?? 'auto_pair'
@@ -545,35 +600,47 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         const repair: SelectorRepairState = { ...(existing?.repair ?? {}) }
         const repairIntent: NonNullable<AiSelectorConfig['repairIntent']> = {}
         if (stageInput) {
-          repair.input = buildDiscoveredCandidate(
-            verifiedInput,
-            payload.input.fingerprint,
-            payload.discovery.confidence,
-            now,
-            preservedInput
-          )
-          repairIntent.input = 'update'
+          const existingCandidate = existing?.repair?.input
+          if (existingCandidate) {
+            if (existingCandidate.selector !== verifiedInput.selector) {
+              return { status: 'verification_failed', reason: 'existing_selector_kept' }
+            }
+            // Same staged selector: preserve its success counters.
+          } else {
+            repair.input = buildDiscoveredCandidate(
+              verifiedInput,
+              payload.input.fingerprint,
+              payload.discovery.confidence,
+              now,
+              preservedInput
+            )
+            repairIntent.input = 'update'
+          }
         } else if (primaryInput) {
           delete repair.input
         }
         if (stageButton) {
-          repair.button = buildDiscoveredCandidate(
-            verifiedButton,
-            payload.button.fingerprint,
-            payload.discovery.confidence,
-            now,
-            preservedButton
-          )
-          repairIntent.button = 'update'
+          const existingCandidate = existing?.repair?.button
+          if (existingCandidate) {
+            if (existingCandidate.selector !== verifiedButton.selector) {
+              return { status: 'verification_failed', reason: 'existing_selector_kept' }
+            }
+          } else {
+            repair.button = buildDiscoveredCandidate(
+              verifiedButton,
+              payload.button.fingerprint,
+              payload.discovery.buttonConfidence ?? payload.discovery.confidence,
+              now,
+              preservedButton
+            )
+            repairIntent.button = 'update'
+          }
         } else if (primaryButton) {
           delete repair.button
         }
 
-        expectedTimestamp =
-          typeof (existing as (AiSelectorConfig & { timestamp?: number }) | undefined)
-            ?.timestamp === 'number'
-            ? ((existing as AiSelectorConfig & { timestamp: number }).timestamp as number)
-            : 0
+        expectedTimestamp = automaticSnapshot?.timestamp ?? 0
+        expectedSignature = automaticSnapshot?.signature
         if (expectedTimestamp > 0) repairIntent.baseTimestamp = expectedTimestamp
 
         patch = {
@@ -622,7 +689,12 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
         storedHost,
         patch,
         'pair',
-        expectedTimestamp !== undefined ? { expectedTimestamp } : undefined
+        expectedTimestamp !== undefined
+          ? {
+              expectedTimestamp,
+              ...(expectedSignature !== undefined ? { expectedSignature } : {})
+            }
+          : undefined
       )
       if (!saved) return { status: 'save_failed' }
 

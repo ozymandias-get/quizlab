@@ -160,6 +160,9 @@ function parseDiscoveryMetadata(
         : null
   if (origin === null) return { reason: 'invalid_discovery_origin' }
   if (!isDiscoveryScore(raw.confidence, 0, 100)) return { reason: 'invalid_discovery_confidence' }
+  if (raw.buttonConfidence !== undefined && !isDiscoveryScore(raw.buttonConfidence, 0, 100)) {
+    return { reason: 'invalid_discovery_button_confidence' }
+  }
   if (!isDiscoveryScore(raw.pairScore, 0, 100)) return { reason: 'invalid_discovery_pair_score' }
   if (!isDiscoveryScore(raw.inputGap, 0, 100)) return { reason: 'invalid_discovery_input_gap' }
   if (!isDiscoveryScore(raw.buttonGap, 0, 100)) return { reason: 'invalid_discovery_button_gap' }
@@ -199,6 +202,9 @@ function parseDiscoveryMetadata(
     metadata: {
       stage: stage as SelectorDiscoveryMetadata['stage'],
       confidence: Math.round(raw.confidence),
+      ...(typeof raw.buttonConfidence === 'number'
+        ? { buttonConfidence: Math.round(raw.buttonConfidence) }
+        : {}),
       pairScore: Math.round(raw.pairScore),
       inputGap: Math.round(raw.inputGap),
       buttonGap: Math.round(raw.buttonGap),
