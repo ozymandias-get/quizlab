@@ -757,7 +757,8 @@ function sendWorkerMessage(message) {
 
 function statusToneOf(status) {
   if (status === 'ready' || status === 'migrated') return 'ready'
-  if (status === 'repaired' || status === 'candidate' || status === 'needs_repick') return 'warn'
+  if (status === 'repaired' || status === 'candidate') return 'warn'
+  if (status === 'needs_repick') return 'error'
   return 'idle'
 }
 
@@ -766,6 +767,8 @@ async function initSelectorControls() {
   const guidedCard = document.getElementById('selector-guided-card')
   const pickInputBtn = document.getElementById('pick-input-btn')
   const pickButtonBtn = document.getElementById('pick-button-btn')
+  const autoDetectBtn = document.getElementById('auto-detect-btn')
+  const learnNormalBtn = document.getElementById('learn-normal-btn')
   if (!pickInputBtn || !pickButtonBtn || pickInputBtn.dataset.initialized) return
   pickInputBtn.dataset.initialized = 'true'
 
@@ -788,12 +791,27 @@ async function initSelectorControls() {
   const nextStepText = document.getElementById('selector-next-text')
   const nextStepBtn = document.getElementById('selector-next-btn')
   const techDetails = document.getElementById('selector-tech-details')
+  const techSummary = document.getElementById('selector-tech-summary')
+  const techBody = document.getElementById('selector-tech-body')
   const preview = document.getElementById('selector-preview')
+
+  let techOpen = false
+  const setTechOpen = (open) => {
+    techOpen = open
+    if (techDetails) techDetails.dataset.open = open ? 'true' : 'false'
+    if (techSummary) techSummary.setAttribute('aria-expanded', open ? 'true' : 'false')
+    if (techBody) techBody.setAttribute('aria-hidden', open ? 'false' : 'true')
+  }
+
+  techSummary?.addEventListener('click', () => {
+    setTechOpen(!techOpen)
+  })
 
   const setConnection = (text, tone) => {
     if (!connectionPill) return
     connectionPill.textContent = text
     connectionPill.dataset.tone = tone
+    connectionPill.title = text
   }
 
   let emptyActionHandler = null
@@ -843,11 +861,12 @@ async function initSelectorControls() {
     if (!techDetails || !preview) return
     if (text) {
       preview.textContent = text
+      if (techDetails.hidden) setTechOpen(false)
       techDetails.hidden = false
     } else {
       preview.textContent = ''
       techDetails.hidden = true
-      techDetails.open = false
+      setTechOpen(false)
     }
   }
 
@@ -869,12 +888,15 @@ async function initSelectorControls() {
     if (!supported) {
       element.textContent = 'Desteklenmiyor'
       element.dataset.tone = 'idle'
+      element.title = 'Bu site bu alanı desteklemiyor.'
       return
     }
-    element.textContent = status
+    const label = status
       ? SELECTOR_STATUS_TEXTS[status] || SELECTOR_STATUS_TEXTS.missing
       : SELECTOR_STATUS_TEXTS.missing
+    element.textContent = label
     element.dataset.tone = statusToneOf(status)
+    element.title = label
   }
 
   const updateTargetCards = (site, connectionOk) => {
@@ -887,8 +909,8 @@ async function initSelectorControls() {
     renderFieldBadge(inputStatus, inputState, inputSupported)
     renderFieldBadge(buttonStatus, buttonState, buttonSupported)
 
-    const inputCard = pickInputBtn.closest('.target-card')
-    const buttonCard = pickButtonBtn.closest('.target-card')
+    const inputCard = pickInputBtn.closest('.saved-field-row')
+    const buttonCard = pickButtonBtn.closest('.saved-field-row')
     if (inputCard) inputCard.dataset.disabled = inputSupported ? 'false' : 'true'
     if (buttonCard) buttonCard.dataset.disabled = buttonSupported ? 'false' : 'true'
 
@@ -901,6 +923,8 @@ async function initSelectorControls() {
 
     pickInputBtn.disabled = !connectionOk || !inputSupported || pickStartInFlight
     pickButtonBtn.disabled = !connectionOk || !buttonSupported || pickStartInFlight
+    if (autoDetectBtn) autoDetectBtn.disabled = !connectionOk || pickStartInFlight
+    if (learnNormalBtn) learnNormalBtn.disabled = !connectionOk || pickStartInFlight
 
     const pairSupported = inputSupported && buttonSupported
     if (guidedCard) guidedCard.hidden = !pairSupported
@@ -1128,7 +1152,24 @@ async function initSelectorControls() {
     if (pickStartInFlight) return
     if (field !== 'input' && field !== 'button' && field !== 'pair') return
 
+    const triggerButton = auto
+      ? autoDetectBtn
+      : learn
+        ? learnNormalBtn
+        : field === 'pair'
+          ? pickPairBtn
+          : field === 'button'
+            ? pickButtonBtn
+            : pickInputBtn
+    const setBusy = (busy) => {
+      if (!triggerButton) return
+      triggerButton.classList.toggle('is-loading', busy)
+      if (busy) triggerButton.setAttribute('aria-busy', 'true')
+      else triggerButton.removeAttribute('aria-busy')
+    }
+
     pickStartInFlight = true
+    setBusy(true)
     updateTargetCards(currentSite, currentConnection === 'ok')
 
     try {
@@ -1205,6 +1246,7 @@ async function initSelectorControls() {
         }
       }
     } finally {
+      setBusy(false)
       pickStartInFlight = false
       updateTargetCards(currentSite, currentConnection === 'ok')
     }
@@ -1213,11 +1255,9 @@ async function initSelectorControls() {
   pickPairBtn?.addEventListener('click', () => {
     void startPick('pair')
   })
-  const autoDetectBtn = document.getElementById('auto-detect-btn')
   autoDetectBtn?.addEventListener('click', () => {
     void startPick('pair', true)
   })
-  const learnNormalBtn = document.getElementById('learn-normal-btn')
   learnNormalBtn?.addEventListener('click', () => {
     void startPick('pair', false, true)
   })
