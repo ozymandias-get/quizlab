@@ -136,7 +136,8 @@ describe('direct selector transfer', () => {
     expect(hostname).toBe('chatgpt.com')
     expect(patch.input).toBeUndefined()
     expect(patch.inputCandidates).toBeUndefined()
-    expect(patch.inputFingerprint).toEqual(INPUT_FINGERPRINT)
+    // The staged fingerprint lives on the candidate, never on the primary slot.
+    expect(patch.inputFingerprint).toBeUndefined()
     expect(patch.repair).toMatchObject({
       input: {
         selector: '#composer',
@@ -175,12 +176,20 @@ describe('direct selector transfer', () => {
     expect(patch.input).toBeUndefined()
     expect(patch.button).toBeUndefined()
     expect(patch.repair).toMatchObject({
-      input: { selector: '#composer', baseSelector: null },
-      button: { selector: '#send', baseSelector: null }
+      input: {
+        selector: '#composer',
+        baseSelector: null,
+        sourceFingerprint: INPUT_FINGERPRINT
+      },
+      button: {
+        selector: '#send',
+        baseSelector: null,
+        sourceFingerprint: BUTTON_FINGERPRINT
+      }
     })
     expect(patch.repairIntent).toMatchObject({ input: 'update', button: 'update' })
-    expect(patch.inputFingerprint).toEqual(INPUT_FINGERPRINT)
-    expect(patch.buttonFingerprint).toEqual(BUTTON_FINGERPRINT)
+    expect(patch.inputFingerprint).toBeUndefined()
+    expect(patch.buttonFingerprint).toBeUndefined()
   })
 
   it('preserves a working primary and stages the new pick as a candidate', async () => {
@@ -263,7 +272,8 @@ describe('direct selector transfer', () => {
           lastSeenAt: 2,
           successCount: 2,
           consecutiveSuccessCount: 2,
-          baseSelector: '#old-input'
+          baseSelector: '#old-input',
+          sourceFingerprint: INPUT_FINGERPRINT
         }
       }
     })
@@ -272,7 +282,73 @@ describe('direct selector transfer', () => {
 
     expect(result).toMatchObject({ status: 'saved', staged: [] })
     const patch = deps.savePatch.mock.calls[0]![1]
-    expect(patch.repair?.input).toEqual(existing.repair?.input)
+    expect(patch.repair?.input).toMatchObject({
+      selector: '#composer',
+      successCount: 2,
+      consecutiveSuccessCount: 2,
+      origin: 'manual',
+      candidates: ['#composer', 'textarea[data-testid="prompt"]'],
+      sourceFingerprint: INPUT_FINGERPRINT
+    })
+  })
+
+  it('resets success counters when the same CSS selector describes a different identity', async () => {
+    const existing = storedConfig({
+      input: null,
+      inputCandidates: null,
+      inputFingerprint: { tag: 'textarea', dataTestId: 'old-prompt' },
+      repair: {
+        input: {
+          selector: '#composer',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 2,
+          successCount: 2,
+          consecutiveSuccessCount: 2,
+          baseSelector: '#old-input',
+          sourceFingerprint: { tag: 'textarea', dataTestId: 'old-prompt' }
+        }
+      }
+    })
+    const deps = createIngest({ configs: { 'chatgpt.com': existing } })
+    const result = await deps.ingest(payload())
+
+    expect(result).toMatchObject({ status: 'saved', staged: ['input'] })
+    const patch = deps.savePatch.mock.calls[0]![1]
+    expect(patch.repair?.input).toMatchObject({
+      selector: '#composer',
+      successCount: 0,
+      consecutiveSuccessCount: 0,
+      sourceFingerprint: INPUT_FINGERPRINT,
+      origin: 'manual'
+    })
+    expect(patch.inputFingerprint).toBeUndefined()
+  })
+
+  it('keeps bounded alternative selectors inside the staged candidate', async () => {
+    const deps = createIngest()
+    const result = await deps.ingest(
+      payload({
+        candidates: [
+          '#composer',
+          'textarea[data-testid="prompt"]',
+          'textarea[placeholder="Ask anything"]'
+        ]
+      })
+    )
+
+    expect(result).toMatchObject({ status: 'saved', staged: ['input'] })
+    const patch = deps.savePatch.mock.calls[0]![1]
+    expect(patch.repair?.input?.candidates).toEqual([
+      '#composer',
+      'textarea[data-testid="prompt"]',
+      'textarea[placeholder="Ask anything"]'
+    ])
+    // Alternatives stay inside the staged record, never the primary list.
+    expect(patch.inputCandidates).toBeUndefined()
+    expect(patch.input).toBeUndefined()
   })
 
   it('replaces a different, unproven staged candidate with the explicit new pick', async () => {
@@ -421,10 +497,15 @@ describe('automatic discovery evidence', () => {
 
     expect(result).toMatchObject({ status: 'saved', staged: ['input', 'button'] })
     const patch = deps.savePatch.mock.calls[0]![1]
-    expect(patch.repair?.input).toMatchObject({ confidenceScore: 90, confidenceLevel: 'high' })
+    expect(patch.repair?.input).toMatchObject({
+      confidenceScore: 90,
+      confidenceLevel: 'high',
+      origin: 'discovery'
+    })
     expect(patch.repair?.button).toMatchObject({
       confidenceScore: 95,
-      confidenceLevel: 'high'
+      confidenceLevel: 'high',
+      origin: 'manual'
     })
   })
 

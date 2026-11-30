@@ -111,6 +111,22 @@ export interface SelectorRepairCandidate {
   lastSeenAt: number
   successCount: number
   consecutiveSuccessCount: number
+  /**
+   * Where this staged candidate came from.
+   *
+   * `manual` is an explicit Chrome pick and may be preferred over a healthy
+   * primary; `discovery` is automatic and never replaces a working primary.
+   * Older records omit it and are treated as automatic.
+   */
+  origin?: 'manual' | 'discovery'
+  /**
+   * Alternative CSS selectors that share this candidate's fingerprint.
+   *
+   * The verified `selector` is the first entry. They stay inside this repair
+   * record so they can never overwrite the primary or be mistaken for a
+   * separately verified locator.
+   */
+  candidates?: string[] | null
   /** Primary selector this repair streak was observed against, for CAS validation. */
   baseSelector?: string | null
   sourceFingerprint?: AutomationElementFingerprint | null

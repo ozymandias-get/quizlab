@@ -19,6 +19,7 @@ import {
   normalizeLookupStrategy
 } from '../../../shared/selectorRepair/index.js'
 import {
+  MAX_CANDIDATE_COUNT,
   MAX_REPAIR_CONFIDENCE_SCORE,
   MAX_REPAIR_SELECTOR_LENGTH,
   MAX_REPAIR_SUCCESS_COUNT,
@@ -49,6 +50,8 @@ const REPAIR_CANDIDATE_KEYS = new Set([
   'lastSeenAt',
   'successCount',
   'consecutiveSuccessCount',
+  'origin',
+  'candidates',
   'baseSelector',
   'sourceFingerprint'
 ])
@@ -102,6 +105,27 @@ function sanitizeRepairCandidate(value: unknown): SelectorRepairCandidate | null
     if (baseSelector === undefined) return undefined
   }
 
+  let origin: 'manual' | 'discovery' | undefined
+  if (raw.origin !== undefined) {
+    if (raw.origin !== 'manual' && raw.origin !== 'discovery') return undefined
+    origin = raw.origin
+  }
+
+  let candidates: string[] | undefined
+  if (raw.candidates !== undefined && raw.candidates !== null) {
+    if (!Array.isArray(raw.candidates) || raw.candidates.length > MAX_CANDIDATE_COUNT) {
+      return undefined
+    }
+    const normalized: string[] = []
+    for (const candidate of raw.candidates) {
+      const sanitized = sanitizeRepairSelector(candidate)
+      if (!sanitized) return undefined
+      if (!normalized.includes(sanitized)) normalized.push(sanitized)
+    }
+    if (selector && !normalized.includes(selector)) normalized.unshift(selector)
+    candidates = normalized.slice(0, MAX_CANDIDATE_COUNT)
+  }
+
   return {
     selector,
     strategy,
@@ -111,6 +135,8 @@ function sanitizeRepairCandidate(value: unknown): SelectorRepairCandidate | null
     lastSeenAt,
     successCount,
     consecutiveSuccessCount,
+    ...(origin ? { origin } : {}),
+    ...(candidates ? { candidates } : {}),
     ...setIfDefined('baseSelector', baseSelector),
     sourceFingerprint
   }

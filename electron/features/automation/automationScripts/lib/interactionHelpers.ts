@@ -13,6 +13,31 @@ export const interactionHelpers = `    const queryElement = (lookup, kind, diagn
         return resolveWithFallback(lookup, kind, diagnostics, config, timeout, mustBeInteractive, stableBlockedExitMs);
     };
 
+    /**
+     * Read-only composer-pair preflight before any text is written.
+     *
+     * Returns null when no configured button is present yet (dynamic buttons
+     * are checked after insertion), and otherwise the canonical relation:
+     * 'different' must stop the write, while 'unknown' relies on the existing
+     * identity/uniqueness evidence instead of rejecting a form-less but valid
+     * send control.
+     */
+    const composerPairPreflight = (inputElement, config, diagnostics) => {
+        if (!inputElement || !config || config.submitMode === 'enter_key' || !hasLookup(config.button)) {
+            return null;
+        }
+        let buttonElement = null;
+        try {
+            const result = findElement(config.button, 'button', diagnostics, config);
+            buttonElement = result && result.element ? result.element : null;
+        } catch (_) {
+            buttonElement = null;
+        }
+        if (!buttonElement) return null;
+        if (typeof discoveryPairRelation !== 'function') return null;
+        return discoveryPairRelation(inputElement, buttonElement);
+    };
+
     const triggerLifecycleEvents = (element) => {
         const options = { bubbles: true, cancelable: true, composed: true };
         const fire = (name) => {

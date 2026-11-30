@@ -28,6 +28,7 @@ import type {
   AiSelectorConfig,
   AutomationExecutionDiagnostics,
   AutomationLookupStrategy,
+  AutomationSelectorDiagnostics,
   ConfidenceLevel,
   SelectorLastRepair,
   SelectorRepairCandidate,
@@ -60,17 +61,34 @@ const EMPTY_REASONS: Record<SelectorRepairKind, SelectorRepairReason> = {
 }
 
 /**
- * Locator-fingerprint source for a candidate. Only the sanitized subset the
- * identity hash reads is carried over; the full saved fingerprint already lives
- * in `inputFingerprint` / `buttonFingerprint`.
+ * Locator-fingerprint source for a candidate.
+ *
+ * The primary identity lives in `inputFingerprint` / `buttonFingerprint`; a
+ * staged candidate keeps its own identity in `repair[field].sourceFingerprint`.
+ * The two must never substitute for each other.
  */
 function getSourceFingerprint(
   config: AiSelectorConfig,
   kind: SelectorRepairKind,
+  diagnostics: AutomationSelectorDiagnostics | undefined,
   previous?: SelectorRepairCandidate | null
 ): AiSelectorConfig['inputFingerprint'] {
   const primary =
     kind === 'input' ? (config.inputFingerprint ?? null) : (config.buttonFingerprint ?? null)
+  const staged = config.repair?.[kind] ?? null
+  const matchedSelector = diagnostics?.matchedSelector
+  const stagedMatched = Boolean(
+    diagnostics?.recovered === true &&
+    staged &&
+    matchedSelector &&
+    (staged.selector === matchedSelector ||
+      (Array.isArray(staged.candidates) && staged.candidates.includes(matchedSelector)))
+  )
+  // A staged selector carries its own identity. When the runtime resolved that
+  // staged selector, the primary fingerprint must not replace it: the two may
+  // describe different elements and the next send would then reject the staged
+  // selector against the primary's identity.
+  if (stagedMatched && staged?.sourceFingerprint) return staged.sourceFingerprint
   // A first-discovery candidate may be staged before any primary/fingerprint
   // exists. Reusing the candidate's own fingerprint keeps its identity stable so
   // real successes accumulate instead of resetting the streak every send.
@@ -108,9 +126,24 @@ function evaluateLocator(params: {
     normalizeLookupStrategy(locatorDiagnostics.strategy) ?? 'none'
   const confidenceLevel: ConfidenceLevel =
     normalizeConfidenceLevel(locatorDiagnostics.confidenceLevel) ?? 'low'
-  const stableSelector = isPersistableSelector(locatorDiagnostics.stableSelector)
+  const reportedStableSelector = isPersistableSelector(locatorDiagnostics.stableSelector)
     ? (locatorDiagnostics.stableSelector as string)
     : null
+  const matchedSelector = isPersistableSelector(locatorDiagnostics.matchedSelector)
+    ? (locatorDiagnostics.matchedSelector as string)
+    : null
+  const staged = config.repair?.[kind] ?? null
+  const stagedMatched = Boolean(
+    locatorDiagnostics.recovered === true &&
+    staged &&
+    matchedSelector &&
+    (staged.selector === matchedSelector ||
+      (Array.isArray(staged.candidates) && staged.candidates.includes(matchedSelector)))
+  )
+  // The runtime may derive a different stable selector for the same element.
+  // When it actually resolved the staged selector, keep that selector as the
+  // learned identity so the existing streak and its own fingerprint continue.
+  const stableSelector = stagedMatched && matchedSelector ? matchedSelector : reportedStableSelector
 
   const verdict = classifyRepairEligibility({
     kind,
@@ -147,7 +180,7 @@ function evaluateLocator(params: {
   // onto `repairReason`. When only a strategy name is available we keep the
   // reported one and refuse to stage anything we cannot classify.
   const previous = getRepairCandidate(config.repair, kind)
-  const sourceFingerprint = getSourceFingerprint(config, kind, previous)
+  const sourceFingerprint = getSourceFingerprint(config, kind, locatorDiagnostics, previous)
   const candidateId = buildRepairCandidateId({
     selector: stableSelector,
     strategy,

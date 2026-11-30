@@ -761,6 +761,32 @@ export function discoveryPairComposerScope(
   return scope
 }
 
+/**
+ * Three-way relation between an input and a send button.
+ *
+ * `different` is only returned when the DOM proves it: two different forms, a
+ * rejected pair relation, or a shared non-body wrapper that contains another
+ * active composer. `same` means the canonical composer scope was proven.
+ * `unknown` keeps a form-less but visually adjacent button usable; callers must
+ * rely on the remaining identity and uniqueness evidence rather than treat
+ * "cannot prove" as "wrong".
+ */
+export function discoveryPairRelation(
+  composer: Element | null,
+  button: Element | null
+): 'same' | 'different' | 'unknown' {
+  if (!composer || !button) return 'unknown'
+  const evidence = discoveryPairEvidenceFor(composer, button)
+  if (evidence.rejected) return 'different'
+  if (discoveryPairComposerScope(composer, button)) return 'same'
+  const common = discoveryCommonAncestor(composer, button)
+  if (!common || common === document.body || common === document.documentElement) {
+    return 'unknown'
+  }
+  if (discoveryCountOtherActiveComposers(common, composer) > 0) return 'different'
+  return 'unknown'
+}
+
 export function discoveryHasComposerMarker(el: Element | null): boolean {
   if (!el) return false
   try {

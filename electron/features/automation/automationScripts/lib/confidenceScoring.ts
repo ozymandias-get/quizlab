@@ -21,7 +21,17 @@ export const confidenceScoring = `    const CONFIDENCE_THRESHOLD_HIGH = 70;
         // fingerprint's key attributes, give a strong boost. This is the
         // most reliable signal for picking the RIGHT element when multiple
         // candidates share the same selector or semantic pattern.
-        const fingerprint = kind === 'input' ? (config.input && config.input.fingerprint) : (config.button && config.button.fingerprint);
+        const lookup = kind === 'input' ? config.input : config.button;
+        const matchedSelector = candidate && candidate.matchedSelector;
+        const stagedMatch = Boolean(
+            lookup &&
+            matchedSelector &&
+            (matchedSelector === lookup.repairSelector ||
+                (Array.isArray(lookup.repairSelectors) && lookup.repairSelectors.indexOf(matchedSelector) >= 0))
+        );
+        const fingerprint = stagedMatch && lookup.repairFingerprint
+            ? lookup.repairFingerprint
+            : (lookup && lookup.fingerprint);
         if (fingerprint && el) {
             const elAriaLabel = (el.getAttribute && el.getAttribute('aria-label')) || '';
             if (fingerprint.ariaLabel && elAriaLabel && elAriaLabel.toLowerCase() === fingerprint.ariaLabel.toLowerCase()) {

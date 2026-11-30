@@ -253,6 +253,32 @@ describe('candidate identity', () => {
     )
   })
 
+  it('changes when a strong identity field changes', () => {
+    const base = { selector: '#ask', strategy: 'candidate' as const }
+    expect(
+      buildRepairCandidateId({
+        ...base,
+        fingerprint: { tag: 'textarea', name: 'prompt' }
+      })
+    ).not.toBe(
+      buildRepairCandidateId({
+        ...base,
+        fingerprint: { tag: 'textarea', name: 'other' }
+      })
+    )
+    expect(
+      buildRepairCandidateId({
+        ...base,
+        fingerprint: { tag: 'div', contentEditable: true }
+      })
+    ).not.toBe(
+      buildRepairCandidateId({
+        ...base,
+        fingerprint: { tag: 'div', contentEditable: false }
+      })
+    )
+  })
+
   it('changes when the selector changes', () => {
     expect(buildRepairCandidateId({ selector: '#ask', strategy: 'semantic' })).not.toBe(
       buildRepairCandidateId({ selector: '#asker', strategy: 'semantic' })

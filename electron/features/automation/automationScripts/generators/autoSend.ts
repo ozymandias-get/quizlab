@@ -1,5 +1,6 @@
 import type { AutomationConfig, TextInputMode } from '@shared-core/types'
 
+import { buildInjectedComposerPairHelpers } from '../../lib/injectedPickerDom.js'
 import { serializeAutomationConfig } from '../../scripts/config.js'
 import { buildHumanTypingScript } from '../../scripts/humanTyping.js'
 import { buildSetInputValueScript } from '../../scripts/setInputValue.js'
@@ -12,6 +13,29 @@ import { createScriptPreamble } from '../preamble.js'
  * kısa sabit settle korunur; click/mixed zaten `performSubmit` içindeki
  * "buton etkileşime hazır" kapısından geçer (ikinci 500ms yalnızca gecikme).
  */
+/**
+ * Refuses to write into a composer whose already-rendered button belongs to a
+ * provably different composer. A dynamic button that is not rendered yet is
+ * checked after insertion by the submit path; `unknown` keeps form-less valid
+ * send controls working.
+ */
+const buildPairPreflight = (shouldSubmit: boolean) => `
+            if (${shouldSubmit ? 'true' : 'false'}) {
+                const pairRelation = composerPairPreflight(inputElement, config, diagnostics);
+                if (pairRelation === 'different') {
+                    const pairError = 'button_not_found';
+                    diagnostics.submitWrongControl = 'pair_mismatch';
+                    diagnostics.submitOutcome = 'not_attempted';
+                    return {
+                        success: false,
+                        error: pairError,
+                        submitOutcome: 'not_attempted',
+                        diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, pairError)
+                    };
+                }
+            }
+`
+
 const buildSubmitBlock = (shouldSubmit: boolean) => `
             if (!${shouldSubmit}) {
                 return {
@@ -75,6 +99,7 @@ const generateAutoSendScript = (
   if (textInputMode === 'typing') {
     return `
     ${createScriptPreamble('auto_send', serialized, true)}
+${buildInjectedComposerPairHelpers()}
         const APPEND_TEXT_MODE = ${appendMode ? 'true' : 'false'};
 
 ${buildHumanTypingScript()}
@@ -94,6 +119,7 @@ ${performSubmitScript}
                     diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, error)
                 };
             }
+${buildPairPreflight(shouldSubmit)}
 
             const beforeTextVariants = readFieldTextVariants(inputElement);
             await humanType(inputElement, ${safeText}, ${typingSpeed}, ${appendMode ? 'true' : 'false'});
@@ -146,6 +172,7 @@ ${buildSubmitBlock(shouldSubmit)}
   if (textInputMode === 'auto') {
     return `
     ${createScriptPreamble('auto_send', serialized, true)}
+${buildInjectedComposerPairHelpers()}
         const APPEND_TEXT_MODE = ${appendMode ? 'true' : 'false'};
 
 ${buildSetInputValueScript()}
@@ -167,6 +194,7 @@ ${performSubmitScript}
                     diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, error)
                 };
             }
+${buildPairPreflight(shouldSubmit)}
 
             // Doğrulama başarıyı yalnızca GÖZLENEN değişiklikle ilişkilendirir:
             // yerleştirme öncesi içerik yakalanmadan "metin zaten alandaydı"
@@ -240,6 +268,7 @@ ${buildSubmitBlock(shouldSubmit)}
 
   return `
     ${createScriptPreamble('auto_send', serialized, true)}
+${buildInjectedComposerPairHelpers()}
         const APPEND_TEXT_MODE = ${appendMode ? 'true' : 'false'};
 
 ${buildSetInputValueScript()}
@@ -259,6 +288,7 @@ ${performSubmitScript}
                     diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, error)
                 };
             }
+${buildPairPreflight(shouldSubmit)}
 
             // "paste" modu kullanıcının açık tercihi: yazım fallback'i yoktur.
             // Yine de doğrulamasız submit edilmez — metin gerçekten girmediyse

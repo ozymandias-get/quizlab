@@ -41,6 +41,8 @@ import {
   DISCOVERY_PAIR_MIN_SCORE,
   discoveryRepairConfidence
 } from '../../../shared/selectorDiscovery/index.js'
+import { buildRepairCandidateId } from '../../../shared/selectorRepair/index.js'
+import { MAX_CANDIDATE_COUNT } from './aiConfigConstants.js'
 import { type AiConfigMap, locatorSnapshotSignature } from './aiConfigDomain.js'
 import {
   parseSelectorTransferPayload,
@@ -117,6 +119,33 @@ function hasDistinctiveDiscoveryIdentity(fingerprint: AutomationElementFingerpri
 /** Confidence of a manual Chrome pick. It is usable immediately but not proven. */
 const MANUAL_STAGED_CONFIDENCE = { confidenceScore: 95, confidenceLevel: 'high' as const }
 
+type StagedOrigin = 'manual' | 'discovery'
+
+/** The bounded alternative selectors that share this bundle's fingerprint. */
+function candidateSelectors(bundle: SelectorLocatorBundle): string[] {
+  const selectors: string[] = []
+  for (const candidate of [bundle.selector, ...bundle.candidates]) {
+    const normalized = candidate.trim()
+    if (!normalized || selectors.includes(normalized)) continue
+    selectors.push(normalized)
+    if (selectors.length >= MAX_CANDIDATE_COUNT) break
+  }
+  return selectors
+}
+
+/** Identity of a staged candidate under the canonical repair policy. */
+function stagedCandidateId(candidate: {
+  selector: string | null
+  strategy: SelectorRepairCandidate['strategy']
+  sourceFingerprint?: AutomationElementFingerprint | null
+}): string {
+  return buildRepairCandidateId({
+    selector: candidate.selector,
+    strategy: candidate.strategy,
+    fingerprint: candidate.sourceFingerprint
+  })
+}
+
 /**
  * A first-discovery candidate starts at zero real successes: the Chrome
  * extension verified the element exists in its own DOM, but the app has not
@@ -127,7 +156,8 @@ function buildStagedCandidate(
   bundle: SelectorLocatorBundle,
   confidence: { confidenceScore: number; confidenceLevel: 'high' | 'medium' | 'low' },
   now: number,
-  baseSelector: string | null
+  baseSelector: string | null,
+  origin: StagedOrigin
 ): SelectorRepairCandidate {
   return {
     selector: bundle.selector,
@@ -138,6 +168,8 @@ function buildStagedCandidate(
     lastSeenAt: now,
     successCount: 0,
     consecutiveSuccessCount: 0,
+    origin,
+    candidates: candidateSelectors(bundle),
     baseSelector,
     sourceFingerprint: bundle.fingerprint
   }
@@ -148,31 +180,41 @@ function locatorPrimary(config: AiSelectorConfig | undefined, field: SelectorFie
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
 }
 
-function locatorFingerprint(
-  config: AiSelectorConfig | undefined,
+/**
+ * Whether this field of a transfer came from the automatic discovery half.
+ *
+ * A mixed pair keeps the manual half's trust: only the automatically supplied
+ * field carries discovery confidence or automatic origin.
+ */
+function fieldIsAutomatic(
+  discovery: SelectorDiscoveryMetadata | undefined,
   field: SelectorField
-): AutomationElementFingerprint | null {
-  const value = field === 'input' ? config?.inputFingerprint : config?.buttonFingerprint
-  return value ?? null
+): boolean {
+  if (!discovery) return false
+  const origin = discovery.origin ?? 'auto_pair'
+  return (
+    origin === 'auto_pair' ||
+    (origin === 'auto_input' && field === 'input') ||
+    (origin === 'auto_button' && field === 'button')
+  )
 }
 
-/** The score an automatic transfer claims for one field. */
+/** The score a transfer claims for one field. */
 function automaticConfidence(
   discovery: SelectorDiscoveryMetadata | undefined,
   field: SelectorField
 ): { confidenceScore: number; confidenceLevel: 'high' | 'medium' | 'low' } {
-  if (!discovery) return MANUAL_STAGED_CONFIDENCE
-  const origin = discovery.origin ?? 'auto_pair'
-  // A mixed transfer keeps the manual half's trust: only the automatically
-  // supplied field carries the measured discovery confidence.
-  const fieldIsAutomatic =
-    origin === 'auto_pair' ||
-    (origin === 'auto_input' && field === 'input') ||
-    (origin === 'auto_button' && field === 'button')
-  if (!fieldIsAutomatic) return MANUAL_STAGED_CONFIDENCE
+  if (!fieldIsAutomatic(discovery, field) || !discovery) return MANUAL_STAGED_CONFIDENCE
   const score =
     field === 'button' ? (discovery.buttonConfidence ?? discovery.confidence) : discovery.confidence
   return discoveryRepairConfidence(score)
+}
+
+function stagedOrigin(
+  discovery: SelectorDiscoveryMetadata | undefined,
+  field: SelectorField
+): StagedOrigin {
+  return fieldIsAutomatic(discovery, field) ? 'discovery' : 'manual'
 }
 
 /**
@@ -255,38 +297,60 @@ async function readExisting(
  * candidate is replaced by the explicit new pick.
  */
 function applyField(
-  patch: AiSelectorConfig,
   repair: SelectorRepairState,
   repairIntent: NonNullable<AiSelectorConfig['repairIntent']>,
   existing: AiSelectorConfig | undefined,
   field: SelectorField,
   bundle: SelectorLocatorBundle,
   confidence: { confidenceScore: number; confidenceLevel: 'high' | 'medium' | 'low' },
+  origin: StagedOrigin,
   now: number,
   staged: SelectorField[]
 ): void {
   const existingCandidate = existing?.repair?.[field]
-  if (existingCandidate?.selector === bundle.selector) {
-    // The same pick is already staged. Keep its counters and identity.
-    repair[field] = existingCandidate
-    if (!locatorPrimary(existing, field) && !locatorFingerprint(existing, field)) {
-      if (field === 'input') patch.inputFingerprint = bundle.fingerprint
-      else patch.buttonFingerprint = bundle.fingerprint
+  // A CSS string alone is not identity. The same selector can point at a
+  // different element after a site change, so the canonical repair identity
+  // (selector + strategy + fingerprint subset) has to agree before counters are
+  // carried over.
+  const nextId = stagedCandidateId({
+    selector: bundle.selector,
+    strategy: 'candidate',
+    sourceFingerprint: bundle.fingerprint
+  })
+  const sameIdentity = Boolean(existingCandidate && stagedCandidateId(existingCandidate) === nextId)
+
+  if (sameIdentity && existingCandidate) {
+    // Same element identity: keep the earned streak, but refresh the bounded
+    // alternatives and the manual/automatic trust marker.
+    const keepExistingConfidence = existingCandidate.confidenceScore >= confidence.confidenceScore
+    // An automatic discovery must not downgrade a candidate the user picked
+    // manually; the manual trust marker survives a later automatic transfer.
+    const nextOrigin =
+      existingCandidate.origin === 'manual' && origin === 'discovery' ? 'manual' : origin
+    repair[field] = {
+      ...existingCandidate,
+      confidenceScore: keepExistingConfidence
+        ? existingCandidate.confidenceScore
+        : confidence.confidenceScore,
+      confidenceLevel: keepExistingConfidence
+        ? existingCandidate.confidenceLevel
+        : confidence.confidenceLevel,
+      origin: nextOrigin,
+      candidates: candidateSelectors(bundle),
+      sourceFingerprint: bundle.fingerprint
     }
     return
   }
 
-  repair[field] = buildStagedCandidate(bundle, confidence, now, locatorPrimary(existing, field))
+  repair[field] = buildStagedCandidate(
+    bundle,
+    confidence,
+    now,
+    locatorPrimary(existing, field),
+    origin
+  )
   repairIntent[field] = 'update'
   staged.push(field)
-
-  // Only a field without a working primary gets the transfer's fingerprint.
-  // Replacing the fingerprint of a healthy primary would weaken the identity
-  // the runtime already uses to resolve it.
-  if (!locatorPrimary(existing, field)) {
-    if (field === 'input') patch.inputFingerprint = bundle.fingerprint
-    else patch.buttonFingerprint = bundle.fingerprint
-  }
 }
 
 export function createSelectorIngest(deps: SelectorIngestDeps) {
@@ -374,36 +438,36 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
 
     if (payload.field === 'pair') {
       applyField(
-        patch,
         repair,
         repairIntent,
         existing,
         'input',
         payload.input,
         automaticConfidence(discovery, 'input'),
+        stagedOrigin(discovery, 'input'),
         now,
         staged
       )
       applyField(
-        patch,
         repair,
         repairIntent,
         existing,
         'button',
         payload.button,
         automaticConfidence(discovery, 'button'),
+        stagedOrigin(discovery, 'button'),
         now,
         staged
       )
     } else {
       applyField(
-        patch,
         repair,
         repairIntent,
         existing,
         payload.field,
         payload,
         automaticConfidence(discovery, payload.field),
+        stagedOrigin(discovery, payload.field),
         now,
         staged
       )

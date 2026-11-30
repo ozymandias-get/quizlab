@@ -410,6 +410,8 @@ function buildStagedCandidate(
     lastSeenAt: now,
     successCount: 0,
     consecutiveSuccessCount: 0,
+    origin: 'discovery',
+    candidates: restored.candidates,
     baseSelector,
     sourceFingerprint: bundle.fingerprint
   }

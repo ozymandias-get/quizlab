@@ -333,6 +333,13 @@ export function locatorSnapshotSignature(config: AiSelectorConfig | undefined): 
     value
       ? {
           selector: value.selector ?? null,
+          strategy: value.strategy ?? null,
+          confidenceScore: value.confidenceScore ?? 0,
+          confidenceLevel: value.confidenceLevel ?? null,
+          origin: value.origin ?? null,
+          candidates: value.candidates ?? null,
+          baseSelector: value.baseSelector ?? null,
+          sourceFingerprint: value.sourceFingerprint ?? null,
           successCount: value.successCount ?? 0,
           consecutiveSuccessCount: value.consecutiveSuccessCount ?? 0,
           lastSeenAt: value.lastSeenAt ?? 0

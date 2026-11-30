@@ -36,6 +36,7 @@ import {
   discoveryNormalizeText,
   discoveryPairComposerScope,
   discoveryPairEvidenceFor,
+  discoveryPairRelation,
   discoveryReadSignals,
   discoveryResolveTextEntry,
   discoveryScoreButtonCandidate,
@@ -198,7 +199,10 @@ export function buildInjectedComposerPairHelpers(): string {
     ['discoveryCommonAncestor', discoveryCommonAncestor],
     ['discoveryAncestorDistance', discoveryAncestorDistance],
     ['discoveryCountOtherActiveComposers', discoveryCountOtherActiveComposers],
-    ['discoveryPairComposerScope', discoveryPairComposerScope]
+    ['discoveryPairComposerScope', discoveryPairComposerScope],
+    ['discoveryHasComposerMarker', discoveryHasComposerMarker],
+    ['discoveryPairEvidenceFor', discoveryPairEvidenceFor],
+    ['discoveryPairRelation', discoveryPairRelation]
   ] as const
   const dependencies = [...parts, ['isElementContentEditable', isElementContentEditable]] as const
   return emitStableFunctions(parts, dependencies, '        ')

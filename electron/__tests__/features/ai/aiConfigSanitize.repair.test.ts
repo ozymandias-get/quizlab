@@ -65,6 +65,45 @@ describe('sanitizeConfig repair metadata', () => {
     expect('lastRepair' in (withoutRepair as object)).toBe(false)
   })
 
+  it('persists bounded alternative selectors and the manual origin', () => {
+    const result = sanitizeConfig({
+      input: '#ask',
+      repair: {
+        input: {
+          ...VALID_CANDIDATE,
+          origin: 'manual',
+          candidates: [
+            'textarea[data-testid="ask"]',
+            '#ask',
+            'textarea[data-testid="ask"]',
+            'textarea[placeholder="Ask"]'
+          ]
+        }
+      }
+    })
+
+    expect(result).not.toBeNull()
+    expect(result!.repair?.input).toMatchObject({
+      origin: 'manual',
+      candidates: ['textarea[data-testid="ask"]', '#ask', 'textarea[placeholder="Ask"]']
+    })
+  })
+
+  it('rejects invalid origin or alternative selector data', () => {
+    for (const repair of [
+      { input: { ...VALID_CANDIDATE, origin: 'automatic' } },
+      { input: { ...VALID_CANDIDATE, candidates: ['a{}'] } },
+      {
+        input: {
+          ...VALID_CANDIDATE,
+          candidates: Array.from({ length: 13 }, (_, index) => `#ask-${index}`)
+        }
+      }
+    ]) {
+      expect(sanitizeConfig({ input: '#ask', repair })).toBeNull()
+    }
+  })
+
   it('keeps a well-formed lastRepair record', () => {
     const result = sanitizeConfig({
       input: '#ask',
@@ -335,6 +374,43 @@ describe('legacy config migration', () => {
     expect(data['example.com'].health).toBe('ready')
     expect(data['example.com'].repair).toBeNull()
     expect(data['example.com'].lastRepair).toBeNull()
+  })
+
+  it('keeps a staged candidate, its alternatives and counters across a restart', () => {
+    const staged: AiConfigMap = {
+      'example.com': {
+        version: 2,
+        input: null,
+        inputCandidates: null,
+        inputFingerprint: { tag: 'textarea', dataTestId: 'ask' },
+        repair: {
+          input: {
+            selector: '#ask',
+            strategy: 'candidate',
+            confidenceScore: 95,
+            confidenceLevel: 'high',
+            firstSeenAt: 1,
+            lastSeenAt: 2,
+            successCount: 2,
+            consecutiveSuccessCount: 2,
+            origin: 'manual',
+            candidates: ['#ask', 'textarea[data-testid="ask"]'],
+            baseSelector: null,
+            sourceFingerprint: { tag: 'textarea', dataTestId: 'ask' }
+          }
+        }
+      }
+    }
+
+    const { data } = migrateConfigMap(staged)
+    expect(data['example.com'].repair?.input).toMatchObject({
+      selector: '#ask',
+      successCount: 2,
+      consecutiveSuccessCount: 2,
+      origin: 'manual',
+      candidates: ['#ask', 'textarea[data-testid="ask"]'],
+      sourceFingerprint: { tag: 'textarea', dataTestId: 'ask' }
+    })
   })
 
   it('keeps a repaired health across a migration', () => {

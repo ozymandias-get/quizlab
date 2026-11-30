@@ -1,6 +1,10 @@
 /** @file Improved selector engine – priority‑ordered, SPA‑aware, with soft cache invalidation. */
 // Injected into the page, so it cannot import a shared module. This script is
 // the runtime source of truth for selector classification and priority.
+import {
+  NON_SEND_CONTROL_PATTERN,
+  SEND_LIKE_PATTERN
+} from '../../../../../shared/selectorRepair/identityPatterns.js'
 import { fallbackPipeline } from './fallbackPipeline.js'
 
 export const selectorEngine =
@@ -238,48 +242,157 @@ export const selectorEngine =
         };
     };
 
-    /**
-     * First-use identity check for a staged candidate.
-     *
-     * A staged selector was verified by the Chrome extension, not by this DOM.
-     * Before the runtime trusts it, the resolved element must agree with the
-     * fingerprint the transfer carried. One matching identity attribute is
-     * enough; a fingerprint whose attributes all disagree with the element is
-     * a different element and the staged selector is skipped. A fingerprint
-     * with only a tag has no stronger attribute to compare and relies on the
-     * selector's uniqueness.
-     */
-    const __stagedFingerprintAgrees = (element, fingerprint) => {
-        if (!element || !fingerprint) return false;
-        const tag = String(element.tagName || '').toLowerCase();
-        if (fingerprint.tag && tag !== String(fingerprint.tag).toLowerCase()) return false;
-        const matches = [];
-        const pushMatch = (expected, actual) => {
-            if (expected === undefined || expected === null || expected === '') return;
-            matches.push(String(actual || '').toLowerCase() === String(expected).toLowerCase());
-        };
-        const attr = (name) => (element.getAttribute && element.getAttribute(name)) || '';
-        pushMatch(fingerprint.ariaLabel, attr('aria-label'));
-        pushMatch(fingerprint.dataTestId, attr('data-testid') || attr('data-test-id'));
-        pushMatch(fingerprint.name, attr('name'));
-        pushMatch(fingerprint.placeholder, attr('placeholder'));
-        pushMatch(fingerprint.role, attr('role'));
-        pushMatch(fingerprint.type, attr('type'));
-        pushMatch(fingerprint.safeId, element.id);
-        if (fingerprint.text !== undefined && fingerprint.text !== null && String(fingerprint.text).trim()) {
-            const text = String(element.innerText || element.textContent || '').trim();
-            matches.push(text.toLowerCase() === String(fingerprint.text).trim().toLowerCase());
+    const __STAGED_SEND_LIKE_PATTERN = ${SEND_LIKE_PATTERN.toString()};
+    const __STAGED_NON_SEND_CONTROL_PATTERN = ${NON_SEND_CONTROL_PATTERN.toString()};
+
+    const __stagedHasSignal = (pattern, values) => {
+        for (const value of values) {
+            if (typeof value === 'string' && pattern.test(value)) return true;
         }
-        if (typeof fingerprint.contentEditable === 'boolean') {
-            const editable = element.isContentEditable === true || attr('contenteditable') === 'true';
-            matches.push(editable === fingerprint.contentEditable);
-        }
-        if (Array.isArray(fingerprint.classTokens) && fingerprint.classTokens.length > 0 && element.classList) {
-            matches.push(fingerprint.classTokens.some((token) => element.classList.contains(token)));
-        }
-        if (matches.length === 0) return true;
-        return matches.some(Boolean);
+        return false;
     };
+
+    /**
+     * Five-way identity verdict for a staged element.
+     *
+     * This mirrors the canonical compareDescriptorToFingerprint policy in the
+     * main process with the same strong/structural/semantic field groups:
+     *
+     *   strong_match     a stable identity (data-testid/id/name) agrees
+     *   semantic_match   the field-specific label/editor identity agrees
+     *   strong_conflict  a stable/structural field is present on both sides and differs
+     *   insufficient     only generic tag/role/type/class evidence is available
+     *   ambiguous        generic evidence agrees while a semantic label disagrees
+     *
+     * Only the two match verdicts may be used; generic attribute agreement alone
+     * is never enough.
+     */
+    const __stagedFingerprintVerdict = (element, fingerprint, kind) => {
+        if (!element || !fingerprint) return 'insufficient';
+        const expectedTag = String(fingerprint.tag || '').toLowerCase();
+        const actualTag = String(element.tagName || '').toLowerCase();
+        if (!expectedTag) return 'insufficient';
+        if (!actualTag || actualTag !== expectedTag) return 'strong_conflict';
+
+        const attr = (name) => (element.getAttribute && element.getAttribute(name)) || '';
+        const normalize = (value) => String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+        let strongMatches = 0;
+        const strongFields = [
+            [fingerprint.dataTestId, attr('data-testid') || attr('data-test-id')],
+            [fingerprint.safeId, element.id],
+            [fingerprint.name, attr('name')]
+        ];
+        for (const [expected, actual] of strongFields) {
+            const expectedValue = normalize(expected);
+            const actualValue = normalize(actual);
+            if (!expectedValue || !actualValue) continue;
+            if (expectedValue !== actualValue) return 'strong_conflict';
+            strongMatches += 1;
+        }
+
+        const structuralFields = [
+            [fingerprint.role, attr('role')],
+            [fingerprint.type, attr('type')]
+        ];
+        for (const [expected, actual] of structuralFields) {
+            const expectedValue = normalize(expected);
+            const actualValue = normalize(actual);
+            if (!expectedValue || !actualValue) continue;
+            if (expectedValue !== actualValue) return 'strong_conflict';
+        }
+
+        const isEditable =
+            element.isContentEditable === true || attr('contenteditable') === 'true';
+        if (fingerprint.contentEditable === true && !isEditable) return 'strong_conflict';
+
+        let semanticMatches = 0;
+        let semanticConflicts = 0;
+        const compareSemantic = (expected, actual) => {
+            const expectedValue = normalize(expected);
+            const actualValue = normalize(actual);
+            if (!expectedValue || !actualValue) return;
+            if (
+                expectedValue === actualValue &&
+                expectedValue.length >= 2 &&
+                expectedValue !== expectedTag
+            ) {
+                semanticMatches += 1;
+            } else if (expectedValue !== actualValue) {
+                semanticConflicts += 1;
+            }
+        };
+        if (kind === 'input') {
+            compareSemantic(fingerprint.ariaLabel, attr('aria-label'));
+            compareSemantic(fingerprint.placeholder, attr('placeholder'));
+        } else {
+            compareSemantic(fingerprint.ariaLabel, attr('aria-label') || attr('title'));
+            compareSemantic(fingerprint.text, element.innerText || element.textContent || '');
+        }
+
+        if (kind === 'button') {
+            const actualSignals = [
+                attr('aria-label'),
+                attr('title'),
+                attr('data-testid'),
+                attr('name'),
+                element.innerText || element.textContent || ''
+            ];
+            const expectedSignals = [
+                fingerprint.ariaLabel,
+                fingerprint.dataTestId,
+                fingerprint.name,
+                fingerprint.text,
+                ...(Array.isArray(fingerprint.classTokens) ? fingerprint.classTokens : [])
+            ];
+            const actualIsNonSend = __stagedHasSignal(
+                __STAGED_NON_SEND_CONTROL_PATTERN,
+                actualSignals
+            );
+            const actualIsSend = __stagedHasSignal(__STAGED_SEND_LIKE_PATTERN, actualSignals);
+            if (actualIsNonSend && !actualIsSend) return 'strong_conflict';
+            if (
+                semanticMatches === 0 &&
+                actualIsSend &&
+                __stagedHasSignal(__STAGED_SEND_LIKE_PATTERN, expectedSignals)
+            ) {
+                semanticMatches += 1;
+            }
+        }
+
+        // Cross-language editor identity for a composer without a stable id.
+        // It only applies when no semantic label disagreed: two compatible
+        // editor shells are not proof when one of them says something else.
+        if (
+            kind === 'input' &&
+            strongMatches === 0 &&
+            semanticMatches === 0 &&
+            semanticConflicts === 0
+        ) {
+            const sharedClasses = Array.isArray(fingerprint.classTokens)
+                ? fingerprint.classTokens.some((token) => element.classList && element.classList.contains(token))
+                : false;
+            const bothTextbox =
+                normalize(attr('role')) === 'textbox' && normalize(fingerprint.role) === 'textbox';
+            const bothEditable = fingerprint.contentEditable === true && isEditable;
+            if (
+                (bothEditable && bothTextbox && sharedClasses) ||
+                (actualTag === 'textarea' && sharedClasses)
+            ) {
+                semanticMatches += 1;
+            }
+        }
+
+        if (strongMatches > 0) return 'strong_match';
+        if (semanticMatches > 0) return 'semantic_match';
+        if (semanticConflicts > 0) return 'ambiguous';
+        return 'insufficient';
+    };
+
+    const __stagedVerdictAccepted = (verdict) =>
+        verdict === 'strong_match' || verdict === 'semantic_match';
+    const __stagedVerdictRank = (verdict) =>
+        verdict === 'strong_match' ? 2 : verdict === 'semantic_match' ? 1 : 0;
 
     const queryElementWithPipeline = (lookup, kind, diagnostics, config, fallbackDepth = 0) => {
         const cached = getCachedElement(kind, lookup, diagnostics);
@@ -288,31 +401,129 @@ export const selectorEngine =
         }
 
         const selectors = __sortSelectorsByPriority(lookup && lookup.selectors);
-        const fingerprint = lookup && lookup.fingerprint;
+        const primaryFingerprint = lookup && lookup.fingerprint;
+        const hasExplicitPrimary = Boolean(
+            lookup && Object.prototype.hasOwnProperty.call(lookup, 'primary')
+        );
+        const savedPrimary = hasExplicitPrimary
+            ? (typeof lookup.primary === 'string' && lookup.primary ? lookup.primary : null)
+            : (lookup && Array.isArray(lookup.selectors) ? lookup.selectors[0] : null);
+        const primarySelectors = new Set(
+            Array.isArray(lookup && lookup.primarySelectors)
+                ? lookup.primarySelectors.filter((selector) => typeof selector === 'string')
+                : savedPrimary
+                  ? [savedPrimary]
+                  : []
+        );
+        const stagedSelectors = new Set();
+        if (lookup && Array.isArray(lookup.repairSelectors)) {
+            for (const selector of lookup.repairSelectors) {
+                if (typeof selector === 'string' && selector) stagedSelectors.add(selector);
+            }
+        }
+        if (lookup && typeof lookup.repairSelector === 'string' && lookup.repairSelector) {
+            stagedSelectors.add(lookup.repairSelector);
+        }
+        const stagedFingerprint =
+            lookup && (lookup.repairFingerprint || (!savedPrimary ? lookup.fingerprint : null));
+        const isStagedSelector = (selector) =>
+            stagedSelectors.has(selector) &&
+            selector !== savedPrimary &&
+            !primarySelectors.has(selector);
+
         let best = null;
         let bestPriority = -1;
+        const stagedByElement = new Map();
+
         for (const selector of selectors) {
-            const matched = findUniqueSelectorMatch(selector, fingerprint);
-            if (
-                matched.element &&
-                lookup &&
-                lookup.repairSelector &&
-                selector === lookup.repairSelector &&
-                selector !== lookup.primary &&
-                !__stagedFingerprintAgrees(matched.element, fingerprint)
-            ) {
-                // The element this staged selector resolved is not the element
-                // the transfer described. Skip it; the normal fallback pipeline
-                // may still recover a trustworthy element.
+            const staged = isStagedSelector(selector);
+            const matched = findUniqueSelectorMatch(
+                selector,
+                staged ? stagedFingerprint : primaryFingerprint
+            );
+            if (!matched.element) continue;
+
+            if (staged) {
+                const verdict = __stagedFingerprintVerdict(matched.element, stagedFingerprint, kind);
+                if (!__stagedVerdictAccepted(verdict)) continue;
+                const candidate = {
+                    element: matched.element,
+                    matchedSelector: matched.matchedSelector || selector,
+                    selector,
+                    priority: __selectorPriority(selector),
+                    verdict
+                };
+                const previous = stagedByElement.get(matched.element);
+                if (
+                    !previous ||
+                    __stagedVerdictRank(candidate.verdict) > __stagedVerdictRank(previous.verdict) ||
+                    (__stagedVerdictRank(candidate.verdict) === __stagedVerdictRank(previous.verdict) &&
+                        candidate.priority > previous.priority)
+                ) {
+                    stagedByElement.set(matched.element, candidate);
+                }
                 continue;
             }
-            if (matched.element) {
-                const p = __selectorPriority(selector);
-                if (!best || p > bestPriority) {
-                    best = Object.assign({ priority: p, selector: selector }, matched);
-                    bestPriority = p;
-                }
-                if (p >= __SELECTOR_PRIORITY.id) break;
+
+            if (primaryFingerprint) {
+                const primaryVerdict = __stagedFingerprintVerdict(
+                    matched.element,
+                    primaryFingerprint,
+                    kind
+                );
+                // A saved primary or one of its fallback candidates that
+                // resolves to an element with a contradictory stable identity
+                // is no longer healthy; let a staged candidate (or the normal
+                // fallback pipeline) take over.
+                if (primaryVerdict === 'strong_conflict') continue;
+            }
+
+            const p = __selectorPriority(selector);
+            if (!best || p > bestPriority) {
+                best = Object.assign({ priority: p, selector: selector }, matched);
+                bestPriority = p;
+            }
+            if (p >= __SELECTOR_PRIORITY.id) break;
+        }
+
+        // Staged alternatives must agree on one element. Two distinct strong or
+        // semantic matches are ambiguous; fail safe instead of array order.
+        const stagedMatches = Array.from(stagedByElement.values());
+        const strongStaged = stagedMatches.filter(
+            (candidate) => candidate.verdict === 'strong_match'
+        );
+        const semanticStaged = stagedMatches.filter(
+            (candidate) => candidate.verdict === 'semantic_match'
+        );
+        let chosenStaged = null;
+        if (strongStaged.length === 1) chosenStaged = strongStaged[0];
+        else if (strongStaged.length === 0 && semanticStaged.length === 1) {
+            chosenStaged = semanticStaged[0];
+        }
+
+        if (chosenStaged) {
+            let useStaged = !best;
+            if (!useStaged && lookup && lookup.repairManual === true) {
+                // An explicit manual pick may be preferred, but only when it has
+                // at least as much identity evidence as the primary. Automatic
+                // staged candidates never take this path.
+                const primaryVerdict =
+                    best.selector === savedPrimary && primaryFingerprint
+                        ? __stagedFingerprintVerdict(best.element, primaryFingerprint, kind)
+                        : 'insufficient';
+                useStaged =
+                    chosenStaged.verdict === 'strong_match' ||
+                    primaryVerdict !== 'strong_match';
+            }
+            if (useStaged) {
+                best = {
+                    element: chosenStaged.element,
+                    matchedSelector: chosenStaged.matchedSelector,
+                    strategy: 'candidate',
+                    selector: chosenStaged.selector,
+                    priority: chosenStaged.priority
+                };
+                bestPriority = chosenStaged.priority;
             }
         }
 
@@ -323,37 +534,13 @@ export const selectorEngine =
             // reporting that as a recovery would be noise), so the primary is
             // probed before relabelling. The probe only runs when a non-primary
             // selector won, so the common fast path stays untouched.
-            //
-            // 'primary' is an explicit field in the current serializer: 'null'
-            // means "this locator has no saved primary yet". That is different
-            // from an old lookup object that predates the field, where the
-            // first selector was the primary. Collapsing both to selectors[0]
-            // made a staged candidate look like a primary hit and its recovery
-            // evidence (and promotion counter) was lost.
-            const hasExplicitPrimary = Boolean(
-                lookup && Object.prototype.hasOwnProperty.call(lookup, 'primary')
-            );
-            const savedPrimary = hasExplicitPrimary
-                ? (typeof lookup.primary === 'string' && lookup.primary ? lookup.primary : null)
-                : (lookup && Array.isArray(lookup.selectors) ? lookup.selectors[0] : null);
-            // A staged selector must never overtake a saved primary merely
-            // because its CSS scores higher in the priority sort.
-            if (savedPrimary && lookup && lookup.repairSelector && best.selector === lookup.repairSelector) {
-                const primaryMatch = findUniqueSelectorMatch(savedPrimary, fingerprint);
-                if (primaryMatch.element) {
-                    best = Object.assign({ priority: bestPriority, selector: savedPrimary }, primaryMatch);
-                }
-            }
-            const isStagedRepair =
-                Boolean(lookup && lookup.repairSelector && best.selector === lookup.repairSelector) &&
-                best.selector !== savedPrimary;
-            if (isStagedRepair) {
-                // A staged selector is a controlled recovery: it may be used when
-                // no saved primary exists, and it must earn its promotion through
-                // real successes rather than count as a direct hit.
-                best.strategy = 'candidate';
-            } else if (savedPrimary && best.selector && best.selector !== savedPrimary) {
-                const primaryMatch = findUniqueSelectorMatch(savedPrimary, fingerprint);
+            if (
+                best.strategy !== 'candidate' &&
+                savedPrimary &&
+                best.selector &&
+                best.selector !== savedPrimary
+            ) {
+                const primaryMatch = findUniqueSelectorMatch(savedPrimary, primaryFingerprint);
                 if (!primaryMatch.element) {
                     best.strategy = 'candidate';
                 }
@@ -368,7 +555,9 @@ export const selectorEngine =
             return best;
         }
 
-        const fingerprintMatch = findElementByFingerprint(lookup && lookup.fingerprint);
+        const fingerprintMatch = findElementByFingerprint(
+            savedPrimary ? primaryFingerprint : stagedFingerprint || primaryFingerprint
+        );
         if (fingerprintMatch && fingerprintMatch.element) {
             diagnostics.strategy = 'fingerprint';
             diagnostics.matchedSelector = fingerprintMatch.matchedSelector;

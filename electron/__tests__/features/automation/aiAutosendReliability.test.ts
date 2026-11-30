@@ -896,6 +896,7 @@ describe('aiAutosendReliability', () => {
       `
       const clicks = vi.fn()
       document.getElementById('send')?.addEventListener('click', clicks)
+      const composer = document.getElementById('composer') as HTMLElement
 
       const result = await window.eval(
         generateAutoSendScript(
@@ -914,6 +915,8 @@ describe('aiAutosendReliability', () => {
       expect(result.error).toBe('button_not_found')
       expect(result.submitOutcome).toBe('not_attempted')
       expect(result.diagnostics.submitWrongControl).toBe('pair_mismatch')
+      // The preflight stops before writing; the user's draft is untouched.
+      expect(composer.textContent).toBe('')
     }, 5000)
 
     it('does not click a button from a second composer in the same form', async () => {
@@ -959,6 +962,100 @@ describe('aiAutosendReliability', () => {
       expect(result.success).toBe(false)
       expect(result.error).toBe('button_not_found')
       expect(result.diagnostics.submitWrongControl).toBe('pair_mismatch')
+      expect((document.getElementById('composer') as HTMLElement).textContent).toBe('')
+    }, 5000)
+
+    it('blocks a mixed-mode pair from another form before writing the draft', async () => {
+      document.body.innerHTML = `
+        <form id="form-a">
+          <div role="textbox" contenteditable="true" id="composer"></div>
+        </form>
+        <form id="form-b">
+          <button id="send" type="submit">Send</button>
+        </form>
+      `
+      const clicks = vi.fn()
+      document.getElementById('send')?.addEventListener('click', clicks)
+      const composer = document.getElementById('composer') as HTMLElement
+
+      const result = await window.eval(
+        generateAutoSendScript(
+          { input: '#composer', button: '#send', submitMode: 'mixed' },
+          'merhaba',
+          true,
+          false,
+          'auto',
+          30,
+          FAST_BUDGET
+        )
+      )
+
+      expect(clicks).not.toHaveBeenCalled()
+      expect(result.success).toBe(false)
+      expect(result.error).toBe('button_not_found')
+      expect(result.diagnostics.submitWrongControl).toBe('pair_mismatch')
+      expect(composer.textContent).toBe('')
+    }, 5000)
+
+    it('does not apply the button preflight in enter-only mode', async () => {
+      document.body.innerHTML = `
+        <form id="form-a">
+          <div role="textbox" contenteditable="true" id="composer"></div>
+        </form>
+        <form id="form-b">
+          <button id="send" type="submit">Send</button>
+        </form>
+      `
+      const composer = document.getElementById('composer') as HTMLElement
+
+      await window.eval(
+        generateAutoSendScript(
+          { input: '#composer', button: '#send', submitMode: 'enter_key' },
+          'merhaba',
+          true,
+          false,
+          'auto',
+          30,
+          FAST_BUDGET
+        )
+      )
+
+      // Enter-only sites do not use the button locator; a stale button in
+      // another form must not block writing into the verified composer.
+      expect(composer.textContent).toBe('merhaba')
+    }, 5000)
+
+    it('allows a form-less send button that shares one composer wrapper', async () => {
+      document.body.innerHTML = `
+        <main>
+          <div id="composer-shell">
+            <div role="textbox" contenteditable="true" id="composer"></div>
+            <button id="send" type="button">Send</button>
+          </div>
+        </main>
+      `
+      const composer = document.getElementById('composer') as HTMLElement
+      const send = document.getElementById('send') as HTMLButtonElement
+      const clicks = vi.fn()
+      send.addEventListener('click', clicks)
+      makeSendButtonDeliver(send, composer)
+
+      const result = await window.eval(
+        generateAutoSendScript(
+          { input: '#composer', button: '#send', submitMode: 'click' },
+          'merhaba',
+          true,
+          false,
+          'auto',
+          30,
+          FAST_BUDGET
+        )
+      )
+
+      expect(clicks).toHaveBeenCalledTimes(1)
+      expect(result.success).toBe(true)
+      expect(result.submitMethod).toBe('button_click')
+      expect(composer.textContent).toBe('')
     }, 5000)
   })
 })

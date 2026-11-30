@@ -11,13 +11,12 @@
 import type { AutomationElementFingerprint } from '@shared-core/types'
 
 import { type SelectorField } from '../../../shared/constants/selectorTransfer.js'
+import {
+  hasNonSendControlSignal,
+  hasSendLikeSignal
+} from '../../../shared/selectorRepair/identityPatterns.js'
 import { sanitizeFingerprint } from './aiConfigFingerprint.js'
 import { isRecord } from './selectorIngestTransfer.js'
-
-const SEND_LIKE_PATTERN =
-  /\b(send|gönder|gonder|submit|reply|yanıtla|yanitla)\b|send-?message|sendmessage|send_message|composer-?send|send-button|sendbutton|submit_message|message_send|send_/i
-const NON_SEND_CONTROL_PATTERN =
-  /(^|\s|-|_)(mikrofon|sesli|dikte|konuş|konus|mic|microphone|dictate|dictation|voice|speak|speech|talk|record|recording|transcribe|transcription|audio|attach|attachment|upload|file|dosya|ekle|camera|kamera|image|photo|görsel|gorsel|add-file)(\s|-|_|$)/i
 
 interface VerificationDescriptor {
   tag?: unknown
@@ -85,14 +84,6 @@ function isDistinctiveSemanticValue(value: string, expectedTag: string): boolean
 function stringListOf(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-}
-
-function hasSendLikeSignal(values: Array<string | null | undefined>): boolean {
-  return values.some((value) => typeof value === 'string' && SEND_LIKE_PATTERN.test(value))
-}
-
-function hasNonSendControlSignal(values: Array<string | null | undefined>): boolean {
-  return values.some((value) => typeof value === 'string' && NON_SEND_CONTROL_PATTERN.test(value))
 }
 
 function isRealTextEntryDescriptor(descriptor: VerificationDescriptor, tag: string): boolean {

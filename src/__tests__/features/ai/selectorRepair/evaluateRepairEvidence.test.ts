@@ -151,6 +151,49 @@ describe('evaluateSelectorRepairEvidence', () => {
     expect(result?.patch.input).toBe('textarea[data-testid="ask"]')
   })
 
+  it('keeps the staged fingerprint when a healthy primary has its own identity', () => {
+    const stagedFingerprint = { tag: 'textarea', dataTestId: 'ask' }
+    const primaryFingerprint = { tag: 'textarea', dataTestId: 'primary-ask' }
+    const config: AiSelectorConfig = {
+      ...BASE_CONFIG,
+      input: '#primary-ask',
+      inputFingerprint: primaryFingerprint,
+      repair: {
+        input: {
+          selector: 'textarea[data-testid="ask"]',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: NOW,
+          lastSeenAt: NOW,
+          successCount: 1,
+          consecutiveSuccessCount: 1,
+          baseSelector: '#primary-ask',
+          sourceFingerprint: stagedFingerprint
+        }
+      }
+    }
+
+    const result = evaluateSelectorRepairEvidence({
+      config,
+      diagnostics: executionDiagnostics({
+        matchedSelector: 'textarea[data-testid="ask"]',
+        stableSelector: 'div.ProseMirror-editor',
+        strategy: 'candidate',
+        recovered: true,
+        operationSucceeded: true
+      }),
+      now: NOW + 1
+    })
+
+    expect(result?.patch.repair?.input).toMatchObject({
+      sourceFingerprint: stagedFingerprint,
+      consecutiveSuccessCount: 2
+    })
+    // The primary identity is not copied onto the staged candidate.
+    expect(result?.patch.repair?.input?.sourceFingerprint).not.toEqual(primaryFingerprint)
+  })
+
   it('persists every staged success so the streak can actually reach the threshold', () => {
     // Replays the real write/read cycle instead of hand-crafting `count = 2`.
     // Skipping a write here used to pin the persisted counter at 1 forever, so

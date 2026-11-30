@@ -289,64 +289,9 @@ ${inputRepairCredit('                ')}`
         };
 
         // A transferred pair can come from Chrome while the app's DOM has more
-        // than one composer. The click path is the dangerous one: a send button
-        // from another form/composer would discard or misroute the draft.
-        const __pairComposerActive = (el) => {
-            if (!el || el.nodeType !== 1) return false;
-            if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') return false;
-            if (el.disabled === true) return false;
-            if (el.getAttribute && el.getAttribute('aria-disabled') === 'true') return false;
-            const tag = String(el.tagName || '').toLowerCase();
-            if (tag === 'textarea' || tag === 'input') {
-                if (el.readOnly === true) return false;
-            } else if (!(el.isContentEditable === true || (el.getAttribute && el.getAttribute('contenteditable') === 'true'))) {
-                return false;
-            }
-            try {
-                const rect = el.getBoundingClientRect();
-                if (rect.width < 8 || rect.height < 8) return false;
-                const style = getComputedStyle(el);
-                if (style.display === 'none' || style.visibility === 'hidden') return false;
-            } catch (_) {
-                return false;
-            }
-            return true;
-        };
-
-        const __submitPairMismatch = (input, button) => {
-            if (!input || !button) return false;
-            try {
-                const inputForm = input.closest('form, [role="form"]');
-                const buttonForm = button.closest('form, [role="form"]');
-                if (inputForm && buttonForm && inputForm !== buttonForm) return true;
-            } catch (_) {}
-            let common = null;
-            try {
-                let node = input;
-                for (let depth = 0; node && depth < 16; depth++) {
-                    if (typeof node.contains === 'function' && node.contains(button)) {
-                        common = node;
-                        break;
-                    }
-                    node = node.parentElement;
-                }
-            } catch (_) {
-                common = null;
-            }
-            if (!common) return true;
-            // A shared document root does not prove a wrong composer by itself:
-            // many sites place the composer and its button as direct children of
-            // the body. Only a narrower shared wrapper can prove the relation.
-            if (common === document.body || common === document.documentElement) return false;
-            try {
-                const others = common.querySelectorAll('textarea, input, [contenteditable="true"]');
-                for (const el of others) {
-                    if (el === input || input.contains(el) || el.contains(input)) continue;
-                    if (__pairComposerActive(el)) return true;
-                }
-            } catch (_) {}
-            return false;
-        };
+        // than one composer. The canonical discovery relation is injected by the
+        // caller; a 'different' answer is proof, 'unknown' keeps form-less valid
+        // send controls working.
 
         const performSubmit = async (${options.includeInputLookupForEnter ? '' : 'inputElement'}) => {
             const start = now();
@@ -396,7 +341,11 @@ ${buildResolveSendButtonScript(buttonBudget)}
 
                 if (button) {
                     const submitInput = __resolveSubmitInput();
-                    if (submitInput && __submitPairMismatch(submitInput, button)) {
+                    const pairRelation =
+                        submitInput && typeof discoveryPairRelation === 'function'
+                            ? discoveryPairRelation(submitInput, button)
+                            : 'unknown';
+                    if (submitInput && pairRelation === 'different') {
                         // The button was found, but it belongs to another form or
                         // another composer than the input that holds this message.
                         // Never click it. Click mode fails safely; mixed mode may

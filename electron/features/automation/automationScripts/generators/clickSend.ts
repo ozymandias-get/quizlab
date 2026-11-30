@@ -1,5 +1,6 @@
 import type { AutomationConfig } from '@shared-core/types'
 
+import { buildInjectedComposerPairHelpers } from '../../lib/injectedPickerDom.js'
 import { serializeAutomationConfig } from '../../scripts/config.js'
 import { buildPerformSubmitScript, type SubmitBudgetOptions } from '../../scripts/submit.js'
 import { createScriptPreamble } from '../preamble.js'
@@ -21,6 +22,7 @@ const generateClickSendScript = (
 
   return `
     ${createScriptPreamble('click_send', serialized, true)}
+${buildInjectedComposerPairHelpers()}
 ${performSubmitScript}
 
         try {

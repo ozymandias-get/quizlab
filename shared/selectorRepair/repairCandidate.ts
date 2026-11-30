@@ -35,7 +35,11 @@ export function buildRepairCandidateId(params: {
         fingerprint.ariaLabel,
         fingerprint.dataTestId,
         fingerprint.safeId,
-        fingerprint.placeholder
+        fingerprint.name,
+        fingerprint.placeholder,
+        typeof fingerprint.contentEditable === 'boolean'
+          ? String(fingerprint.contentEditable)
+          : null
       ]
         .filter((part) => typeof part === 'string' && part.length > 0)
         .join('|')

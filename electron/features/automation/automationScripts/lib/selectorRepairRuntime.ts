@@ -106,12 +106,15 @@ export const selectorRepairRuntime =
      * fingerprint's host chain, which is the only accepted evidence for a
      * send button that carries no text of its own (icon-only buttons).
      */
-    const __isLikelySendButton = (el, lookup) => {
+    const __isLikelySendButton = (el, lookup, fingerprintOverride) => {
         if (!el || el.disabled) return false;
         const text = String(
             (el.getAttribute && (el.getAttribute('aria-label') || el.getAttribute('title'))) ||
             el.innerText || el.textContent || ''
         ).toLowerCase().trim();
+        const fingerprint =
+            fingerprintOverride ||
+            (lookup && lookup.fingerprint);
 
         if (text && __isBlockedSendLabel(text)) return false;
         if (/\\b(send|g(ö|o)nder|submit|env(í|i)ar|envoyer|senden)\\b/i.test(text)) return true;
@@ -119,8 +122,7 @@ export const selectorRepairRuntime =
             try {
                 const inForm = el.closest && el.closest('form, [role="form"]');
                 const hasHostChain = Boolean(
-                    lookup && lookup.fingerprint && lookup.fingerprint.hostChain &&
-                    lookup.fingerprint.hostChain.length
+                    fingerprint && fingerprint.hostChain && fingerprint.hostChain.length
                 );
                 return Boolean(inForm && hasHostChain);
             } catch (_) {
@@ -130,8 +132,7 @@ export const selectorRepairRuntime =
         try {
             const inForm = el.closest && el.closest('form, [role="form"]');
             const hasHostChain = Boolean(
-                lookup && lookup.fingerprint && lookup.fingerprint.hostChain &&
-                lookup.fingerprint.hostChain.length
+                fingerprint && fingerprint.hostChain && fingerprint.hostChain.length
             );
             return Boolean(inForm && hasHostChain);
         } catch (_) {
@@ -282,6 +283,19 @@ export const selectorRepairRuntime =
         const unstable = __isGeneratedClassSelector(stableSelector);
         diagnostics.unstableSelector = unstable;
 
+        const buttonLookup = config && config.button;
+        const matchedSelector = result.matchedSelector;
+        const stagedButtonMatch = Boolean(
+            buttonLookup &&
+            matchedSelector &&
+            (matchedSelector === buttonLookup.repairSelector ||
+                (Array.isArray(buttonLookup.repairSelectors) &&
+                    buttonLookup.repairSelectors.indexOf(matchedSelector) >= 0))
+        );
+        const buttonLookupFingerprint = stagedButtonMatch && buttonLookup.repairFingerprint
+            ? buttonLookup.repairFingerprint
+            : (buttonLookup && buttonLookup.fingerprint);
+
         let reason = 'eligible';
         if (!stableSelector) {
             reason = 'no_stable_selector';
@@ -292,7 +306,11 @@ export const selectorRepairRuntime =
             reason = 'unstable_selector';
         } else if (priority < requiredPriority) {
             reason = 'no_stable_selector';
-        } else if (kind === 'button' && !__isLikelySendButton(result.element, config && config.button)) {
+        } else if (kind === 'button' && !__isLikelySendButton(
+            result.element,
+            buttonLookup,
+            buttonLookupFingerprint
+        )) {
             reason = 'blocked_send_control';
         } else if (confidence.level === 'low') {
             reason = 'low_confidence';

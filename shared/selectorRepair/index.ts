@@ -31,6 +31,12 @@
  */
 export type { SelectorRepairEvidence } from './evidenceTypes.js'
 export {
+  hasNonSendControlSignal,
+  hasSendLikeSignal,
+  NON_SEND_CONTROL_PATTERN,
+  SEND_LIKE_PATTERN
+} from './identityPatterns.js'
+export {
   MAX_REPAIR_CANDIDATE_COUNT,
   MIN_AUTO_REPAIR_SCORE_GAP,
   REPAIR_FLAP_WINDOW_MS,

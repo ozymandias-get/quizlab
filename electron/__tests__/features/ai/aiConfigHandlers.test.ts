@@ -1204,7 +1204,8 @@ describe('aiConfigHandlers', () => {
       'stage.example',
       {
         version: 2,
-        inputFingerprint: fingerprint,
+        // Direct transfer keeps the staged fingerprint on the candidate only;
+        // it must not create or shadow the primary locator group.
         repair: {
           input: {
             selector: '#composer',
@@ -1241,9 +1242,10 @@ describe('aiConfigHandlers', () => {
     // `repair: null`, which belongs to a manual primary pick.
     expect(stored.repair?.input).toMatchObject({
       selector: '#composer',
-      consecutiveSuccessCount: 0
+      consecutiveSuccessCount: 0,
+      sourceFingerprint: fingerprint
     })
-    expect(stored.inputFingerprint).toEqual(fingerprint)
+    expect(stored.inputFingerprint).toBeUndefined()
     expect(stored.input ?? null).toBeNull()
   })
 })

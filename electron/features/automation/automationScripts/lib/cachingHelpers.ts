@@ -21,7 +21,13 @@ export const cachingHelpers = `    const CACHE_TTL_MS = 86400000;
 
     const getLookupCacheKey = (lookup) => JSON.stringify({
         selectors: uniqueStrings(lookup && lookup.selectors),
-        fingerprint: lookup && lookup.fingerprint ? lookup.fingerprint : null
+        fingerprint: lookup && lookup.fingerprint ? lookup.fingerprint : null,
+        primary: lookup && lookup.primary ? lookup.primary : null,
+        primarySelectors: uniqueStrings(lookup && lookup.primarySelectors),
+        repairSelector: lookup && lookup.repairSelector ? lookup.repairSelector : null,
+        repairSelectors: uniqueStrings(lookup && lookup.repairSelectors),
+        repairFingerprint: lookup && lookup.repairFingerprint ? lookup.repairFingerprint : null,
+        repairManual: Boolean(lookup && lookup.repairManual)
     });
 
     const getCacheEntry = (kind, lookup) => {
