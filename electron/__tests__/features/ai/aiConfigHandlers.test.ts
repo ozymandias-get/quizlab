@@ -1,3 +1,5 @@
+import type { SelectorRepairCandidate } from '@shared-core/types'
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { APP_CONFIG } from '../../../app/constants.js'
@@ -573,6 +575,72 @@ describe('aiConfigHandlers', () => {
     expect(
       (stored.repair as { button?: { consecutiveSuccessCount?: number } }).button
     ).toMatchObject({ consecutiveSuccessCount: 2 })
+  })
+
+  it('persists same-identity candidate refreshes without a repairIntent marker', async () => {
+    const oldFingerprint = { tag: 'textarea', dataTestId: 'prompt' }
+    const newFingerprint = {
+      tag: 'textarea',
+      dataTestId: 'prompt',
+      placeholder: 'Ask anything'
+    }
+    const existingRepair: SelectorRepairCandidate = {
+      selector: '#composer',
+      strategy: 'candidate',
+      confidenceScore: 80,
+      confidenceLevel: 'medium',
+      firstSeenAt: 1000,
+      lastSeenAt: 1000,
+      successCount: 2,
+      consecutiveSuccessCount: 2,
+      origin: 'discovery',
+      candidates: ['#composer'],
+      sourceFingerprint: oldFingerprint
+    }
+    const nextRepair: SelectorRepairCandidate = {
+      ...existingRepair,
+      confidenceScore: 95,
+      confidenceLevel: 'high',
+      origin: 'manual',
+      candidates: ['#composer', 'textarea[data-testid="prompt"]'],
+      sourceFingerprint: newFingerprint
+    }
+    managerState.data = {
+      'chatgpt.com': {
+        version: 2,
+        timestamp: 5000,
+        repair: { input: existingRepair }
+      }
+    }
+
+    const { readAiConfigMap, saveAiConfigPatch } =
+      await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch(
+      'chatgpt.com',
+      { version: 2, repair: { input: nextRepair } },
+      {
+        expectedTimestamp: 5000,
+        expectedSignature: locatorSnapshotSignature(
+          managerState.data['chatgpt.com'] as Parameters<typeof locatorSnapshotSignature>[0]
+        )
+      }
+    )
+    expect(saved).toBe(true)
+
+    // Re-read the persisted map, the way the app does after a restart.
+    const read = await readAiConfigMap()
+    const stored = read['chatgpt.com']
+    expect(stored?.repair?.input).toMatchObject({
+      selector: '#composer',
+      confidenceScore: 95,
+      confidenceLevel: 'high',
+      origin: 'manual',
+      successCount: 2,
+      consecutiveSuccessCount: 2,
+      candidates: ['#composer', 'textarea[data-testid="prompt"]'],
+      sourceFingerprint: newFingerprint
+    })
+    expect(managerState.writes.length).toBe(1)
   })
 
   it('keeps an inherited field absent and an explicit waitFor through a manual pick of the other field', async () => {

@@ -103,6 +103,31 @@ function getLocatorDiagnostics(
 }
 
 /**
+ * Identity equality under the canonical repair policy. A selector string alone
+ * is not identity: the same CSS selector can describe a different element after
+ * a site change, and a changed fingerprint must be able to repair it.
+ */
+function sameFingerprintIdentity(
+  a: AiSelectorConfig['inputFingerprint'],
+  b: AiSelectorConfig['inputFingerprint']
+): boolean {
+  const key = (fingerprint: AiSelectorConfig['inputFingerprint']) =>
+    buildRepairCandidateId({
+      selector: '',
+      strategy: 'candidate',
+      fingerprint: fingerprint ?? null
+    })
+  return key(a) === key(b)
+}
+
+function getLocatorFingerprint(
+  config: AiSelectorConfig,
+  kind: SelectorRepairKind
+): AiSelectorConfig['inputFingerprint'] {
+  return kind === 'input' ? (config.inputFingerprint ?? null) : (config.buttonFingerprint ?? null)
+}
+
+/**
  * Evaluates one locator's repair evidence against the current staged state.
  * Returns the next candidate plus whether the reason blocks staging entirely.
  */
@@ -140,10 +165,15 @@ function evaluateLocator(params: {
     (staged.selector === matchedSelector ||
       (Array.isArray(staged.candidates) && staged.candidates.includes(matchedSelector)))
   )
-  // The runtime may derive a different stable selector for the same element.
-  // When it actually resolved the staged selector, keep that selector as the
-  // learned identity so the existing streak and its own fingerprint continue.
-  const stableSelector = stagedMatched && matchedSelector ? matchedSelector : reportedStableSelector
+  // The runtime may resolve any bounded alternative of the same staged bundle.
+  // The candidate's declared selector is the stable identity for the streak;
+  // using the particular alternative that won this send would reset the
+  // counter every time the browser picked a different alias for one element.
+  const stagedIdentitySelector =
+    stagedMatched && staged?.selector && isPersistableSelector(staged.selector)
+      ? staged.selector
+      : null
+  const stableSelector = stagedIdentitySelector ?? reportedStableSelector
 
   const verdict = classifyRepairEligibility({
     kind,
@@ -170,8 +200,19 @@ function evaluateLocator(params: {
   // The recovery resolved to the selector that is already the primary: there is
   // nothing to heal, so nothing is staged. This is the steady state after a
   // promotion and must not keep the counter alive forever.
+  //
+  // The exception is the same CSS selector under a new identity: the user
+  // re-picked the locator and the element's fingerprint changed. Selector-string
+  // equality must not hide that repair, or the stale primary fingerprint would
+  // keep rejecting the element at runtime.
+  const previous = getRepairCandidate(config.repair, kind)
+  const sourceFingerprint = getSourceFingerprint(config, kind, locatorDiagnostics, previous)
   const primaryKey = getLocatorSelectorKeys(kind).primary
-  if (config[primaryKey] === stableSelector) {
+  const primarySelector = config[primaryKey] === stableSelector
+  const primaryFingerprint = getLocatorFingerprint(config, kind)
+  const identityChanged =
+    stagedMatched && !sameFingerprintIdentity(sourceFingerprint, primaryFingerprint)
+  if (primarySelector && !identityChanged) {
     return { candidate: null, reason: 'selector_unchanged', shouldPersist: false }
   }
 
@@ -179,8 +220,6 @@ function evaluateLocator(params: {
   // strategy travels in the evidence snapshot, which the runtime also mirrors
   // onto `repairReason`. When only a strategy name is available we keep the
   // reported one and refuse to stage anything we cannot classify.
-  const previous = getRepairCandidate(config.repair, kind)
-  const sourceFingerprint = getSourceFingerprint(config, kind, locatorDiagnostics, previous)
   const candidateId = buildRepairCandidateId({
     selector: stableSelector,
     strategy,
@@ -230,14 +269,19 @@ function promoteLocator(params: {
   const keys = getLocatorSelectorKeys(kind)
   const currentPrimary = config[keys.primary] ?? null
   const currentCandidates = config[keys.candidates] ?? null
+  const currentFingerprint = getLocatorFingerprint(config, kind)
 
   if (!isPromotionEligible(candidate, kind)) {
     return { patch: {}, promoted: false, blocked: false }
   }
 
-  if (currentPrimary === candidate.selector) {
-    // Already the persisted primary (re-promotion after a restart). Nothing to
-    // rewrite; the repair marker is already on disk from the first promotion.
+  if (
+    currentPrimary === candidate.selector &&
+    sameFingerprintIdentity(candidate.sourceFingerprint, currentFingerprint)
+  ) {
+    // Already the persisted primary with the same identity (re-promotion after a
+    // restart). Nothing to rewrite; the repair marker is already on disk from
+    // the first promotion.
     return { patch: {}, promoted: false, blocked: false }
   }
 
@@ -258,8 +302,14 @@ function promoteLocator(params: {
   const promoted = buildPromotedSelectors({
     currentPrimary,
     currentCandidates,
-    repairSelector: candidate.selector as string
+    repairSelector: candidate.selector as string,
+    // The bounded alternatives were verified against the same element in
+    // Chrome. Promotion must carry them with the new primary instead of
+    // leaving only the old primary chain behind.
+    repairCandidates: candidate.candidates ?? null
   })
+  const fingerprintKey: 'inputFingerprint' | 'buttonFingerprint' =
+    kind === 'input' ? 'inputFingerprint' : 'buttonFingerprint'
 
   // Record the promotion. `lastRepair` is the only durable trace of it, and two
   // things depend on it: the flapping guard on the *next* drift, and the
@@ -285,6 +335,10 @@ function promoteLocator(params: {
     patch: {
       [keys.primary]: promoted.primary,
       [keys.candidates]: promoted.candidates,
+      // The new primary keeps the identity it was verified with. Leaving the
+      // old primary's fingerprint here would make the runtime reject the very
+      // selector that just earned three successes.
+      [fingerprintKey]: candidate.sourceFingerprint ?? null,
       health: 'repaired',
       lastRepair
     },

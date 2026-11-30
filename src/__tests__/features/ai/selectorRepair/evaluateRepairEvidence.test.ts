@@ -272,6 +272,108 @@ describe('evaluateSelectorRepairEvidence', () => {
     expect(result?.patch.repair).toBeNull()
   })
 
+  it('accumulates one streak across the bounded alternatives of one candidate', () => {
+    const fingerprint = { tag: 'textarea', dataTestId: 'ask' }
+    const primarySelector = 'textarea[data-testid="ask"]'
+    const alternativeSelector = '#ask'
+    const staged: AiSelectorConfig = {
+      ...BASE_CONFIG,
+      input: '#gone',
+      inputCandidates: ['#gone'],
+      inputFingerprint: fingerprint,
+      repair: {
+        input: {
+          selector: primarySelector,
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: NOW,
+          lastSeenAt: NOW,
+          successCount: 1,
+          consecutiveSuccessCount: 1,
+          candidates: [primarySelector, alternativeSelector],
+          sourceFingerprint: fingerprint
+        }
+      }
+    }
+
+    // First send resolves the alternative, second resolves the staged primary.
+    const second = evaluateSelectorRepairEvidence({
+      config: staged,
+      diagnostics: executionDiagnostics({
+        matchedSelector: alternativeSelector,
+        stableSelector: alternativeSelector
+      }),
+      now: NOW + 1
+    })
+
+    expect(second?.promoted).toBe(false)
+    expect(second?.patch.repair?.input).toMatchObject({
+      selector: primarySelector,
+      successCount: 2,
+      consecutiveSuccessCount: 2
+    })
+
+    const persistedAfterSecond: AiSelectorConfig = { ...staged, ...second?.patch }
+    const third = evaluateSelectorRepairEvidence({
+      config: persistedAfterSecond,
+      diagnostics: executionDiagnostics({
+        matchedSelector: primarySelector,
+        stableSelector: primarySelector
+      }),
+      now: NOW + 5000
+    })
+
+    expect(third?.promoted).toBe(true)
+    expect(third?.patch.input).toBe(primarySelector)
+    // Promotion keeps the verified alternative and moves the old primary to the
+    // tail instead of dropping the staged bundle.
+    expect(third?.patch.inputCandidates).toEqual([primarySelector, alternativeSelector, '#gone'])
+    expect(third?.patch.inputFingerprint).toEqual(fingerprint)
+    expect(third?.patch.repair).toBeNull()
+  })
+
+  it('repairs the primary fingerprint when the same selector earns a new identity', () => {
+    const oldFingerprint = { tag: 'textarea', dataTestId: 'old-ask' }
+    const newFingerprint = { tag: 'textarea', dataTestId: 'ask' }
+    const config: AiSelectorConfig = {
+      ...BASE_CONFIG,
+      input: '#composer',
+      inputCandidates: ['#composer'],
+      inputFingerprint: oldFingerprint,
+      repair: {
+        input: {
+          selector: '#composer',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: NOW,
+          lastSeenAt: NOW,
+          successCount: SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD - 1,
+          consecutiveSuccessCount: SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD - 1,
+          candidates: ['#composer'],
+          sourceFingerprint: newFingerprint
+        }
+      }
+    }
+
+    const result = evaluateSelectorRepairEvidence({
+      config,
+      diagnostics: executionDiagnostics({
+        matchedSelector: '#composer',
+        stableSelector: '#composer'
+      }),
+      now: NOW + 5000
+    })
+
+    // The selector string already is the primary, but its identity is not. The
+    // stale fingerprint must be replaced, not treated as a no-op.
+    expect(result?.promoted).toBe(true)
+    expect(result?.patch.input).toBe('#composer')
+    expect(result?.patch.inputFingerprint).toEqual(newFingerprint)
+    expect(result?.patch.repair).toBeNull()
+  })
+
   it('resets the streak when a different candidate appears', () => {
     const staged: AiSelectorConfig = {
       ...BASE_CONFIG,

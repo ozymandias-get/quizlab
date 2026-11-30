@@ -30,6 +30,26 @@ export const cachingHelpers = `    const CACHE_TTL_MS = 86400000;
         repairManual: Boolean(lookup && lookup.repairManual)
     });
 
+    /**
+     * Which identity must a cached node still satisfy? A staged recovery keeps
+     * its own fingerprint; validating it against the primary fingerprint would
+     * either reject the recovered element or, when the primary is generic, skip
+     * the identity check entirely.
+     */
+    const getCacheEntryFingerprint = (lookup, matchedSelector, repairEvidence) => {
+        if (!repairEvidence) return lookup && lookup.fingerprint;
+        const staged = Boolean(
+            lookup &&
+            matchedSelector &&
+            (matchedSelector === lookup.repairSelector ||
+                (Array.isArray(lookup.repairSelectors) &&
+                    lookup.repairSelectors.indexOf(matchedSelector) >= 0))
+        );
+        return staged && lookup.repairFingerprint
+            ? lookup.repairFingerprint
+            : (lookup && lookup.fingerprint);
+    };
+
     const getCacheEntry = (kind, lookup) => {
         const cache = getAutomationCache();
         const key = kind + '::' + getLookupCacheKey(lookup);
@@ -221,7 +241,11 @@ export const cachingHelpers = `    const CACHE_TTL_MS = 86400000;
         // Marker selectors (fingerprint:…, semantic:auto, …) are not CSS and
         // are skipped — they never invalidate on uncertainty.
         try {
-            const functional = isCacheFunctionallyValid(element, entry.matchedSelector, lookup && lookup.fingerprint);
+            const functional = isCacheFunctionallyValid(
+                element,
+                entry.matchedSelector,
+                getCacheEntryFingerprint(lookup, entry.matchedSelector, entry.repairEvidence)
+            );
             if (!functional) {
                 invalidateCacheEntry(kind, lookup, diagnostics);
                 return null;

@@ -292,6 +292,43 @@ describe('direct selector transfer', () => {
     })
   })
 
+  it('does not rewrite an identical repeated transfer', async () => {
+    const existing = storedConfig({
+      sourceUrl: 'https://chatgpt.com/',
+      repair: {
+        input: {
+          selector: '#composer',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 2,
+          successCount: 2,
+          consecutiveSuccessCount: 2,
+          origin: 'manual',
+          candidates: ['#composer', 'textarea[data-testid="prompt"]'],
+          baseSelector: '#old-input',
+          // Stored fingerprints come back from the sanitizer in its canonical
+          // key order; the comparison signs the persisted shape, not the
+          // order a caller happened to build.
+          sourceFingerprint: {
+            tag: 'textarea',
+            placeholder: 'Ask anything',
+            dataTestId: 'prompt'
+          }
+        }
+      }
+    })
+    const deps = createIngest({ configs: { 'chatgpt.com': existing } })
+    const result = await deps.ingest(payload())
+
+    expect(result).toMatchObject({ status: 'saved', hostname: 'chatgpt.com', staged: [] })
+    // No locator state changed, so there is nothing to persist and no reason to
+    // invalidate a concurrent reader's CAS timestamp.
+    expect(deps.savePatch).not.toHaveBeenCalled()
+    expect(deps.broadcastConfigChanged).not.toHaveBeenCalled()
+  })
+
   it('resets success counters when the same CSS selector describes a different identity', async () => {
     const existing = storedConfig({
       input: null,

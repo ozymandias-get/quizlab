@@ -559,6 +559,290 @@ describe('direct transfer in the real automation lookup', () => {
     expect(result.diagnostics.input?.strategy).not.toBe('candidate')
   })
 
+  it('evaluates the same selector under a new staged identity when the primary fingerprint conflicts', async () => {
+    document.body.innerHTML = '<textarea id="composer" data-testid="prompt"></textarea>'
+    resetAutomationCache()
+
+    const primaryFingerprint = { tag: 'textarea', dataTestId: 'old-prompt' }
+    const stagedFingerprint = { tag: 'textarea', dataTestId: 'prompt' }
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      input: '#composer',
+      inputCandidates: ['#composer'],
+      inputFingerprint: primaryFingerprint,
+      repair: {
+        input: {
+          selector: '#composer',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 1,
+          successCount: 0,
+          consecutiveSuccessCount: 0,
+          origin: 'discovery',
+          candidates: ['#composer'],
+          baseSelector: '#composer',
+          sourceFingerprint: stagedFingerprint
+        }
+      }
+    }
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: { strategy?: string; matchedSelector?: string | null } }
+    }
+
+    // Same CSS selector, two identities: the old primary fingerprint conflicts,
+    // but the staged one describes the element that is really there. The string
+    // alone must not make the staged candidate invisible.
+    expect(result.diagnostics.input).toMatchObject({
+      matchedSelector: '#composer',
+      strategy: 'candidate'
+    })
+  })
+
+  it('still reaches a manual candidate that sorts after a healthy id primary', async () => {
+    document.body.innerHTML = `
+      <textarea id="primary-composer" data-testid="primary"></textarea>
+      <textarea data-testid="prompt"></textarea>
+    `
+    resetAutomationCache()
+
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      input: '#primary-composer',
+      inputCandidates: ['#primary-composer'],
+      inputFingerprint: { tag: 'textarea', dataTestId: 'primary' },
+      repair: {
+        input: {
+          selector: 'textarea[data-testid="prompt"]',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 1,
+          successCount: 0,
+          consecutiveSuccessCount: 0,
+          origin: 'manual',
+          candidates: ['textarea[data-testid="prompt"]'],
+          baseSelector: '#primary-composer',
+          sourceFingerprint: { tag: 'textarea', dataTestId: 'prompt' }
+        }
+      }
+    }
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: { strategy?: string; matchedSelector?: string | null } }
+    }
+
+    // `#primary-composer` has id priority and would normally end the scan;
+    // the manual pick still has to be evaluated and preferred.
+    expect(result.diagnostics.input).toMatchObject({
+      matchedSelector: 'textarea[data-testid="prompt"]',
+      strategy: 'candidate'
+    })
+  })
+
+  it('keeps an automatic candidate behind a healthy id primary even after the early scan exit', async () => {
+    document.body.innerHTML = `
+      <textarea id="primary-composer" data-testid="primary"></textarea>
+      <textarea data-testid="prompt"></textarea>
+    `
+    resetAutomationCache()
+
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      input: '#primary-composer',
+      inputCandidates: ['#primary-composer'],
+      inputFingerprint: { tag: 'textarea', dataTestId: 'primary' },
+      repair: {
+        input: {
+          selector: 'textarea[data-testid="prompt"]',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 1,
+          successCount: 0,
+          consecutiveSuccessCount: 0,
+          origin: 'discovery',
+          candidates: ['textarea[data-testid="prompt"]'],
+          baseSelector: '#primary-composer',
+          sourceFingerprint: { tag: 'textarea', dataTestId: 'prompt' }
+        }
+      }
+    }
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: { strategy?: string; matchedSelector?: string | null } }
+    }
+
+    expect(result.diagnostics.input).toMatchObject({
+      matchedSelector: '#primary-composer',
+      strategy: 'direct'
+    })
+  })
+
+  it('revalidates the staged fingerprint on a warm cache hit', async () => {
+    document.body.innerHTML = '<textarea id="composer" data-testid="prompt"></textarea>'
+    resetAutomationCache()
+
+    const fingerprint = { tag: 'textarea', dataTestId: 'prompt' }
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      inputFingerprint: fingerprint,
+      repair: {
+        input: {
+          selector: '#composer',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 1,
+          successCount: 0,
+          consecutiveSuccessCount: 0,
+          candidates: ['#composer'],
+          sourceFingerprint: fingerprint
+        }
+      }
+    }
+    type ValidateResult = {
+      diagnostics: { input?: { strategy?: string; cacheHits?: number } }
+    }
+
+    const first = (await window.eval(generateValidateSelectorsScript(config))) as ValidateResult
+    expect(first.diagnostics.input?.strategy).toBe('candidate')
+
+    document.getElementById('composer')?.setAttribute('data-testid', 'other')
+    const second = (await window.eval(generateValidateSelectorsScript(config))) as ValidateResult
+
+    // The cached node no longer satisfies the staged fingerprint. A warm hit
+    // would keep trusting the old element; it must be invalidated and resolved
+    // (or rejected) again.
+    expect(second.diagnostics.input?.cacheHits ?? 0).toBe(0)
+    expect(second.diagnostics.input?.strategy).not.toBe('cache')
+  }, 15000)
+
+  it('fails safe when staged alternatives resolve to two different elements', async () => {
+    document.body.innerHTML = `
+      <textarea id="composer-a" data-testid="prompt"></textarea>
+      <textarea id="composer-b" data-testid="prompt"></textarea>
+    `
+    resetAutomationCache()
+
+    const fingerprint = { tag: 'textarea', dataTestId: 'prompt' }
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      inputFingerprint: fingerprint,
+      repair: {
+        input: {
+          selector: '#composer-a',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 1,
+          successCount: 0,
+          consecutiveSuccessCount: 0,
+          candidates: ['#composer-a', '#composer-b'],
+          sourceFingerprint: fingerprint
+        }
+      }
+    }
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: { strategy?: string; matchedSelector?: string | null } }
+    }
+
+    // Both twins match the same strong identity, so neither may win by array
+    // order. A fingerprint fallback that cannot disambiguate must not pretend
+    // one of the rejected candidates was safe.
+    expect(result.diagnostics.input?.strategy).not.toBe('candidate')
+    expect(result.diagnostics.input?.strategy).not.toBe('fingerprint')
+  }, 15000)
+
+  it('does not let a generic fingerprint fallback revive a rejected staged identity', async () => {
+    document.body.innerHTML = '<textarea id="composer"></textarea>'
+    resetAutomationCache()
+
+    const generic = { tag: 'textarea' }
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      inputFingerprint: generic,
+      repair: {
+        input: {
+          selector: '#composer',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 1,
+          successCount: 0,
+          consecutiveSuccessCount: 0,
+          candidates: ['#composer'],
+          sourceFingerprint: generic
+        }
+      }
+    }
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: { strategy?: string; matchedSelector?: string | null } }
+    }
+
+    // The selector scan refused this identity as insufficient. The fingerprint
+    // path must not wave the same element through on tag agreement alone.
+    expect(result.diagnostics.input?.strategy).not.toBe('fingerprint')
+    expect(result.diagnostics.input?.strategy).not.toBe('candidate')
+  })
+
+  it('keeps a strong staged fingerprint fallback when the staged selector itself is stale', async () => {
+    document.body.innerHTML = '<textarea id="composer" data-testid="prompt"></textarea>'
+    resetAutomationCache()
+
+    const fingerprint = { tag: 'textarea', dataTestId: 'prompt' }
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      inputFingerprint: fingerprint,
+      repair: {
+        input: {
+          selector: '#missing-composer',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 1,
+          successCount: 0,
+          consecutiveSuccessCount: 0,
+          candidates: ['#missing-composer'],
+          sourceFingerprint: fingerprint
+        }
+      }
+    }
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: { strategy?: string; matchedSelector?: string | null } }
+    }
+
+    expect(result.diagnostics.input).toMatchObject({
+      strategy: 'fingerprint',
+      matchedSelector: 'textarea[data-testid="prompt"]'
+    })
+  })
+
   it('keeps a staged candidate usable when the other locator fails to resolve', async () => {
     const patch = await directPatch()
     document.body.innerHTML = '<textarea id="composer" data-testid="prompt"></textarea>'

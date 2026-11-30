@@ -74,13 +74,24 @@ export function buildPromotedSelectors(params: {
   currentPrimary: string | null | undefined
   currentCandidates: string[] | null | undefined
   repairSelector: string
+  /**
+   * Bounded alternatives that were verified against the same element as
+   * `repairSelector`. They stay with the promoted primary so a renamed or
+   * shifted locator can still be reached through an alias.
+   */
+  repairCandidates?: string[] | null
   maxCount?: number
 }): PromotedSelectors {
-  const { currentPrimary, currentCandidates, repairSelector } = params
+  const { currentPrimary, currentCandidates, repairSelector, repairCandidates } = params
   const maxCount = params.maxCount ?? MAX_REPAIR_CANDIDATE_COUNT
   const ordered: string[] = []
 
-  for (const entry of [repairSelector, currentPrimary, ...(currentCandidates ?? [])]) {
+  for (const entry of [
+    repairSelector,
+    ...(repairCandidates ?? []),
+    currentPrimary,
+    ...(currentCandidates ?? [])
+  ]) {
     if (typeof entry !== 'string') continue
     const normalized = entry.trim()
     if (!normalized) continue

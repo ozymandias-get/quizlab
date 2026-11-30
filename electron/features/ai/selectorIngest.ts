@@ -479,9 +479,26 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       patch.repairIntent = repairIntent
     }
 
-    // Never start a write for an aborted request. A write that already returned
-    // true is reported as saved below, because the commit happened.
+    // Never report success for an aborted request, even when the state it
+    // carried happened to be a no-op.
     if (isCancelled()) return cancelled
+
+    // A repeated transfer with exactly the same locator state is not a config
+    // change. Skipping the write keeps its timestamp stable for any concurrent
+    // CAS snapshot while still reporting the transfer as saved.
+    const mergedForComparison: AiSelectorConfig = {
+      ...(existing ?? {}),
+      ...patch,
+      ...(repair.input || repair.button ? { repair } : {})
+    }
+    const locatorUnchanged =
+      Boolean(existing) &&
+      locatorSnapshotSignature(mergedForComparison) === snapshot.signature &&
+      storedSource === (existing?.sourceUrl ?? null)
+    if (locatorUnchanged) {
+      return { status: 'saved', hostname, field: payload.field, staged }
+    }
+
     const saved = await deps.savePatch(storedHost, patch, {
       expectedTimestamp: snapshot.timestamp,
       expectedSignature: snapshot.signature,

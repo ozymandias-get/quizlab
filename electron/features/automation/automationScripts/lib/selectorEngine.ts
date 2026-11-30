@@ -426,10 +426,19 @@ export const selectorEngine =
         }
         const stagedFingerprint =
             lookup && (lookup.repairFingerprint || (!savedPrimary ? lookup.fingerprint : null));
-        const isStagedSelector = (selector) =>
-            stagedSelectors.has(selector) &&
-            selector !== savedPrimary &&
-            !primarySelectors.has(selector);
+        // A selector can legitimately appear in both lists: the user re-picked
+        // the same CSS locator, but the element now has a new identity (new
+        // fingerprint). Selector-string equality is not identity equality, so
+        // both trust contexts are evaluated and the staged one keeps its own
+        // fingerprint.
+        const isStagedSelector = (selector) => stagedSelectors.has(selector);
+        const isPrimarySelector = (selector) =>
+            selector === savedPrimary || primarySelectors.has(selector);
+        // Staged selectors are a bounded, usually tiny set. When a high-priority
+        // primary short-circuits the scan, these still have to be visited: a
+        // manual pick could otherwise sort after the primary and never be seen.
+        const pendingStaged = new Set(stagedSelectors);
+        let primaryLocked = false;
 
         let best = null;
         let bestPriority = -1;
@@ -437,14 +446,47 @@ export const selectorEngine =
 
         for (const selector of selectors) {
             const staged = isStagedSelector(selector);
-            const matched = findUniqueSelectorMatch(
-                selector,
-                staged ? stagedFingerprint : primaryFingerprint
-            );
-            if (!matched.element) continue;
+            const primary = !staged || isPrimarySelector(selector);
+            if (staged) pendingStaged.delete(selector);
 
-            if (staged) {
-                const verdict = __stagedFingerprintVerdict(matched.element, stagedFingerprint, kind);
+            if (primary && !primaryLocked) {
+                const matched = findUniqueSelectorMatch(selector, primaryFingerprint);
+                if (matched.element) {
+                    let accepted = true;
+                    if (primaryFingerprint) {
+                        const primaryVerdict = __stagedFingerprintVerdict(
+                            matched.element,
+                            primaryFingerprint,
+                            kind
+                        );
+                        // A saved primary or one of its fallback candidates that
+                        // resolves to an element with a contradictory stable
+                        // identity is no longer healthy; let a staged candidate
+                        // (or the normal fallback pipeline) take over.
+                        if (primaryVerdict === 'strong_conflict') accepted = false;
+                    }
+                    if (accepted) {
+                        const p = __selectorPriority(selector);
+                        if (!best || p > bestPriority) {
+                            best = Object.assign({ priority: p, selector: selector }, matched);
+                            bestPriority = p;
+                        }
+                        if (p >= __SELECTOR_PRIORITY.id) {
+                            primaryLocked = true;
+                            if (pendingStaged.size === 0) break;
+                        }
+                    }
+                }
+            }
+
+            if (staged && stagedFingerprint) {
+                const matched = findUniqueSelectorMatch(selector, stagedFingerprint);
+                if (!matched.element) continue;
+                const verdict = __stagedFingerprintVerdict(
+                    matched.element,
+                    stagedFingerprint,
+                    kind
+                );
                 if (!__stagedVerdictAccepted(verdict)) continue;
                 const candidate = {
                     element: matched.element,
@@ -462,28 +504,7 @@ export const selectorEngine =
                 ) {
                     stagedByElement.set(matched.element, candidate);
                 }
-                continue;
             }
-
-            if (primaryFingerprint) {
-                const primaryVerdict = __stagedFingerprintVerdict(
-                    matched.element,
-                    primaryFingerprint,
-                    kind
-                );
-                // A saved primary or one of its fallback candidates that
-                // resolves to an element with a contradictory stable identity
-                // is no longer healthy; let a staged candidate (or the normal
-                // fallback pipeline) take over.
-                if (primaryVerdict === 'strong_conflict') continue;
-            }
-
-            const p = __selectorPriority(selector);
-            if (!best || p > bestPriority) {
-                best = Object.assign({ priority: p, selector: selector }, matched);
-                bestPriority = p;
-            }
-            if (p >= __SELECTOR_PRIORITY.id) break;
         }
 
         // Staged alternatives must agree on one element. Two distinct strong or
@@ -499,6 +520,19 @@ export const selectorEngine =
         if (strongStaged.length === 1) chosenStaged = strongStaged[0];
         else if (strongStaged.length === 0 && semanticStaged.length === 1) {
             chosenStaged = semanticStaged[0];
+        }
+
+        // The same *selector* evaluated under both trust contexts describes one
+        // node; keep the healthy primary so the shared string does not turn the
+        // common path into a recovery. A different manual selector for the same
+        // element is an explicit user preference and keeps its own policy below.
+        if (
+            chosenStaged &&
+            best &&
+            chosenStaged.element === best.element &&
+            chosenStaged.selector === best.selector
+        ) {
+            chosenStaged = null;
         }
 
         if (chosenStaged) {
@@ -555,10 +589,35 @@ export const selectorEngine =
             return best;
         }
 
+        // Only a real staged candidate contributes its own fallback identity.
+        // When no primary selector exists, the staged fingerprint falls back to
+        // the config's primary fingerprint; that is primary evidence, not a
+        // staged identity the selector scan already refused.
+        const hasStagedIdentity = Boolean(
+            !savedPrimary &&
+            lookup &&
+            lookup.repairFingerprint &&
+            (lookup.repairSelector ||
+                (Array.isArray(lookup.repairSelectors) && lookup.repairSelectors.length > 0))
+        );
+        const usesStagedFingerprint = hasStagedIdentity;
         const fingerprintMatch = findElementByFingerprint(
             savedPrimary ? primaryFingerprint : stagedFingerprint || primaryFingerprint
         );
-        if (fingerprintMatch && fingerprintMatch.element) {
+        // The selector scan just rejected this staged identity. The fingerprint
+        // fallback is a different path to an element, not a second chance for an
+        // identity the scan already refused: a generic tag-only fingerprint
+        // could otherwise return the same twin unconditionally. The ordinary
+        // fallback pipeline below is independent evidence and stays available.
+        const fingerprintRejected = Boolean(
+            usesStagedFingerprint &&
+            fingerprintMatch &&
+            fingerprintMatch.element &&
+            !__stagedVerdictAccepted(
+                __stagedFingerprintVerdict(fingerprintMatch.element, stagedFingerprint, kind)
+            )
+        );
+        if (fingerprintMatch && fingerprintMatch.element && !fingerprintRejected) {
             diagnostics.strategy = 'fingerprint';
             diagnostics.matchedSelector = fingerprintMatch.matchedSelector;
             const fingerprintEvidence = __annotateSelectorResolution(
