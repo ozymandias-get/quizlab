@@ -1,6 +1,6 @@
 import { cn } from '@shared/lib/uiUtils'
 
-import { Hand } from 'lucide-react'
+import { Hand } from '@phosphor-icons/react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 

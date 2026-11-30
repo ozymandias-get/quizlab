@@ -162,7 +162,7 @@ Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
 | PDF motoru              | `pdfjs-dist@6.5.438` + uygulamaya ait native görüntüleyici, worker `pdf.worker.min.mjs`   |
 | Stil                    | HeroUI semantik token'ları ile Tailwind CSS 4 ve az sayıda CSS modülü                     |
 | Durum                   | Bileşenler arası durum için Zustand 5, IPC üzerinden okumalar için TanStack React Query 5 |
-| Arayüz primitifleri     | HeroUI v3 (React Aria), Lucide ikonlar                                                    |
+| Arayüz primitifleri     | HeroUI v3 (React Aria), Phosphor ikonlar                                                  |
 | Animasyon / efekt       | CSS geçişleri ve keyframe'ler, HeroUI yerleşik animasyonları, Inter Variable (Fontsource) |
 | i18n                    | i18next + react-i18next                                                                   |
 | Test                    | Vitest 5 + Testing Library                                                                |

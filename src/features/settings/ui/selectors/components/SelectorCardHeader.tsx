@@ -1,8 +1,7 @@
 import { Button } from '@shared/ui/components/primitives'
-import { CheckIcon, ExternalLinkIcon, GlobeIcon } from '@ui/components/Icons'
 
 import { Disclosure } from '@heroui/react'
-import { ChevronRight } from 'lucide-react'
+import { ArrowSquareOut, CaretRight, Check, Globe } from '@phosphor-icons/react'
 import { memo } from 'react'
 
 import { getAiPlatformIcon, getAiPlatformLabel } from '../../shared/aiPlatformPresentation'
@@ -42,12 +41,12 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
             <div
               className={`flex size-8 items-center justify-center rounded-lg border transition-colors ${tone.icon} `}
             >
-              {getAiPlatformIcon(ai, key, <GlobeIcon className="h-4 w-4" />)}
+              {getAiPlatformIcon(ai, key, <Globe className="h-4 w-4" />)}
             </div>
 
             {hasSelectors && selectorHealth === 'ready' && (
               <div className="border-surface-secondary absolute -top-1 -right-1 rounded-full border-2 bg-emerald-500 p-[1px]">
-                <CheckIcon className="h-2.5 w-2.5 text-black" strokeWidth={4} />
+                <Check weight="bold" className="h-2.5 w-2.5 text-black" />
               </div>
             )}
           </div>
@@ -78,7 +77,7 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
           onClick={() => onOpenSite(key, cardId)}
           className="gap-1.5 rounded-lg"
         >
-          <ExternalLinkIcon />
+          <ArrowSquareOut />
           <span className="text-ql-11 font-semibold">{t('selectors_open_site')}</span>
         </Button>
 
@@ -87,7 +86,7 @@ const SelectorCardHeader = memo(function SelectorCardHeader({
           className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus/70 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
           <Disclosure.Indicator className="ms-0 size-4 shrink-0 data-[expanded=true]:rotate-90">
-            <ChevronRight className="size-4" />
+            <CaretRight className="size-4" />
           </Disclosure.Indicator>
         </Disclosure.Trigger>
       </div>

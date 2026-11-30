@@ -1,6 +1,6 @@
 import { Button } from '@shared/ui/components/primitives'
 
-import { Plus, X } from 'lucide-react'
+import { Plus, X } from '@phosphor-icons/react'
 import { memo } from 'react'
 
 interface SettingsAddToggleButtonProps {

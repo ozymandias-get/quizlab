@@ -2,7 +2,7 @@ import { MagicCard } from '@app/components/ui/magic-card'
 import { Button } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight } from '@phosphor-icons/react'
 import {
   type CSSProperties,
   type DragEvent,

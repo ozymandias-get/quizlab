@@ -3,7 +3,7 @@ import type { NativePdfController } from '@features/pdf/native/useNativePdfContr
 import { cn } from '@shared/lib/uiUtils'
 
 import { ScrollShadow, Skeleton } from '@heroui/react'
-import { FileText } from 'lucide-react'
+import { FileText } from '@phosphor-icons/react'
 import { type CSSProperties, memo, useCallback, useEffect, useRef, useState } from 'react'
 
 /** Logical width the page is rasterised at; CSS scales it down to the rail. */

@@ -18,10 +18,6 @@ vi.mock('@app/providers', () => ({
     })
 }))
 
-vi.mock('@ui/components/Icons', () => ({
-  LanguageIcon: () => <div data-testid="icon-language" />
-}))
-
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
 }))

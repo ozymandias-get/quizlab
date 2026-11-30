@@ -18,8 +18,8 @@ import {
 
 import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
 import { SettingsTabIcon, SettingsTabIntro } from '@shared/ui/components/primitives'
-import { RefreshIcon } from '@ui/components/Icons'
 
+import { ArrowsClockwise } from '@phosphor-icons/react'
 import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -154,7 +154,7 @@ const StorageTab = memo(function StorageTab() {
       <SettingsTabIntro
         icon={
           <SettingsTabIcon>
-            <RefreshIcon className="h-5 w-5" />
+            <ArrowsClockwise className="h-5 w-5" />
           </SettingsTabIcon>
         }
         description={`${t('storage_description')} ${t('smart_cache_desc')}`}

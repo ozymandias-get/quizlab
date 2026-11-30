@@ -5,8 +5,8 @@ import {
   SettingsTabIcon,
   SettingsTabIntro
 } from '@shared/ui/components/primitives'
-import { GlobeIcon, XIcon } from '@ui/components/Icons'
 
+import { Globe, X } from '@phosphor-icons/react'
 import { memo } from 'react'
 
 import { ExtensionPairingDialog, ExtensionProfileSelector, ExtensionStatusCard } from './components'
@@ -16,7 +16,7 @@ import { useSiteSessionsState } from './useSiteSessionsState'
 
 const SITE_SESSIONS_ICON = (
   <SettingsTabIcon>
-    <GlobeIcon className="h-5 w-5" />
+    <Globe className="h-5 w-5" />
   </SettingsTabIcon>
 )
 
@@ -77,7 +77,7 @@ const SiteSessionsTab = memo(() => {
             disabled={isBusy || !canClearAll}
             className="gap-2"
           >
-            {clearProgress ? <InlineSpinner className="size-3.5" /> : <XIcon className="h-4 w-4" />}
+            {clearProgress ? <InlineSpinner className="size-3.5" /> : <X className="h-4 w-4" />}
             <span className="text-ql-12 font-semibold">
               {clearProgress
                 ? t('ws_clear_all_progress', {

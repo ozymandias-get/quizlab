@@ -22,14 +22,6 @@ vi.mock('@app/providers', () => ({
   })
 }))
 
-vi.mock('@ui/components/Icons', () => ({
-  EyeIcon: () => <div data-testid="icon-eye" />,
-
-  SelectionIcon: () => <div data-testid="icon-selection" />,
-  SliderIcon: () => <div data-testid="icon-slider" />,
-  MagicWandIcon: () => <div data-testid="icon-magic-wand" />
-}))
-
 vi.mock('@features/settings/ui/ColorPicker', () => ({
   default: ({ label, color, onChange }: any) => (
     <div data-testid="color-picker">

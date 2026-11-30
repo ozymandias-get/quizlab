@@ -6,7 +6,7 @@ import { cn } from '@shared/lib/uiUtils'
 import { TabStripHomeButton, ToolbarButton } from '@shared/ui/components/primitives'
 import { TAB_STRIP_BAR_CLASS, TAB_STRIP_ROW_CLASS } from '@shared/ui/tabStripChrome'
 
-import { Plus } from 'lucide-react'
+import { Plus } from '@phosphor-icons/react'
 import {
   memo,
   type MouseEvent as ReactMouseEvent,

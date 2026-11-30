@@ -6,8 +6,8 @@ import {
 
 import { useToastActions } from '@shared/stores/toastStore'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
-import { ImportIcon, LoaderIcon } from '@ui/components/Icons'
 
+import { CircleNotch, FileArrowDown } from '@phosphor-icons/react'
 import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -52,7 +52,7 @@ const ShellIntegrationCard = memo(() => {
 
   return (
     <SettingsSection
-      icon={<ImportIcon className="h-4 w-4" />}
+      icon={<FileArrowDown className="h-4 w-4" />}
       title={t('shell_integration_title')}
       detail={t('shell_integration_description')}
       action={
@@ -86,7 +86,7 @@ const ShellIntegrationCard = memo(() => {
               size="sm"
               className="w-full gap-2 sm:flex-1"
             >
-              {pending && <LoaderIcon className="h-3.5 w-3.5 animate-spin" />}
+              {pending && <CircleNotch className="h-3.5 w-3.5 animate-spin" />}
               <span className="text-ql-12 font-medium">{t('shell_integration_repair')}</span>
             </Button>
             <Button
@@ -97,7 +97,7 @@ const ShellIntegrationCard = memo(() => {
               size="sm"
               className="w-full gap-2 sm:flex-1"
             >
-              {pending && <LoaderIcon className="h-3.5 w-3.5 animate-spin" />}
+              {pending && <CircleNotch className="h-3.5 w-3.5 animate-spin" />}
               <span className="text-ql-12 font-medium">{t('shell_integration_remove')}</span>
             </Button>
           </>
@@ -110,7 +110,7 @@ const ShellIntegrationCard = memo(() => {
             size="sm"
             className="w-full gap-2"
           >
-            {pending && <LoaderIcon className="h-3.5 w-3.5 animate-spin" />}
+            {pending && <CircleNotch className="h-3.5 w-3.5 animate-spin" />}
             <span className="text-ql-12 font-medium">{t('shell_integration_install')}</span>
           </Button>
         )}

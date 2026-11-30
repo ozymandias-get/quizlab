@@ -1,6 +1,6 @@
 import { Button } from '@shared/ui/components/primitives'
 
-import { ChevronDown } from 'lucide-react'
+import { CaretDown } from '@phosphor-icons/react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,7 +24,7 @@ const ScrollToBottom = memo(function ScrollToBottom({
       onClick={onClick}
       className="text-ql-11 border-border bg-overlay text-foreground hover:bg-default hover:text-foreground absolute right-4 bottom-4 z-10 rounded-full border shadow-[var(--overlay-shadow)]"
     >
-      <ChevronDown className="h-3.5 w-3.5" />
+      <CaretDown className="h-3.5 w-3.5" />
       {t('api_chat_scroll_to_bottom')}
       {count > 0 && (
         <span

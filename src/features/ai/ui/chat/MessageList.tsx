@@ -2,7 +2,7 @@ import type { ApiChatMessage } from '@shared-core/types'
 
 import { Button } from '@shared/ui/components/primitives'
 
-import { ChevronUp } from 'lucide-react'
+import { CaretUp } from '@phosphor-icons/react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -200,7 +200,7 @@ const MessageList = memo(function MessageList({
           title={t('api_chat_scroll_to_top')}
           className="text-ql-11 border-border bg-surface text-foreground hover:bg-default hover:text-foreground absolute right-4 bottom-16 z-10 gap-1 rounded-full border shadow-[var(--surface-shadow)]"
         >
-          <ChevronUp className="h-3.5 w-3.5" />
+          <CaretUp className="h-3.5 w-3.5" />
           <span className="max-sm:sr-only">{t('api_chat_scroll_to_top')}</span>
         </Button>
       )}

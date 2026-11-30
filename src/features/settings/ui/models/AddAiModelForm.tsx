@@ -8,7 +8,7 @@ import { parseHttpUrl, validateHttpUrl } from '@shared/lib/urlUtils'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
 
 import { Disclosure } from '@heroui/react'
-import { Loader2, Plus } from 'lucide-react'
+import { CircleNotch, Plus } from '@phosphor-icons/react'
 import { type FormEvent, memo, useId, useState } from 'react'
 
 import { useSettingsDirty } from '../modal/settingsDirtyGuard'
@@ -178,7 +178,7 @@ const AddAiModelForm = memo(function AddAiModelForm({
               >
                 {isAdding ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <CircleNotch className="h-3.5 w-3.5 animate-spin" />
                     <span>{t('adding')}</span>
                   </>
                 ) : (

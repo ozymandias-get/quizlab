@@ -2,7 +2,7 @@ import { MagicCard } from '@app/components/ui/magic-card'
 import { Button, IconButton } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
-import { Clock3, FileText, X } from 'lucide-react'
+import { Clock, FileText, X } from '@phosphor-icons/react'
 import {
   memo,
   type MouseEvent as ReactMouseEvent,
@@ -210,7 +210,7 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
                           title={lastUsed.absolute ?? undefined}
                           className="text-ql-10 text-muted ml-auto flex shrink-0 items-center gap-0.5"
                         >
-                          <Clock3 aria-hidden className="h-3 w-3" />
+                          <Clock aria-hidden className="h-3 w-3" />
                           {lastUsed.relative}
                         </span>
                       </div>

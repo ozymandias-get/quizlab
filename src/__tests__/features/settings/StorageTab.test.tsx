@@ -58,10 +58,6 @@ vi.mock('react-i18next', () => ({
   })
 }))
 
-vi.mock('@ui/components/Icons', () => ({
-  RefreshIcon: () => <div data-testid="icon-refresh" />
-}))
-
 function setCacheInfo(overrides: Record<string, unknown> = {}) {
   cacheInfo.current = {
     breakdown: {

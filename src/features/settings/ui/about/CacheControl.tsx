@@ -1,7 +1,7 @@
 import { Button, SettingsRowIcon } from '@shared/ui/components/primitives'
 
+import { Check, CircleNotch, Database, Trash } from '@phosphor-icons/react'
 import type { TFunction } from 'i18next'
-import { Check, DatabaseZap, Loader2, Trash2 } from 'lucide-react'
 import { memo } from 'react'
 
 import { formatTimeAgo } from '../storage/storageUtils'
@@ -45,7 +45,7 @@ const CacheControl = memo(
         description={description}
         leading={
           <SettingsRowIcon>
-            <DatabaseZap className="h-4 w-4" />
+            <Database className="h-4 w-4" />
           </SettingsRowIcon>
         }
         trailing={
@@ -60,9 +60,9 @@ const CacheControl = memo(
                 className="gap-1.5"
               >
                 {isDeepCleaning ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <CircleNotch className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash className="h-3.5 w-3.5" />
                 )}
                 <span className="text-ql-12 font-medium">{t('deep_clean')}</span>
               </Button>
@@ -77,7 +77,7 @@ const CacheControl = memo(
             >
               {isClearing ? (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <CircleNotch className="h-3.5 w-3.5 animate-spin" />
                   <span className="text-ql-12 font-medium">{t('clearing')}</span>
                 </>
               ) : isClearSuccess ? (
@@ -87,7 +87,7 @@ const CacheControl = memo(
                 </>
               ) : (
                 <>
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash className="h-3.5 w-3.5" />
                   <span className="text-ql-12 font-medium">{t('clear_cache')}</span>
                 </>
               )}

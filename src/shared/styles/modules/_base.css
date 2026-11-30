@@ -10,13 +10,6 @@ html {
   font-size: 15px;
 }
 
-/* One stroke weight for every Lucide glyph, regardless of the size class the
-   call site picked. CSS wins over the SVG presentation attribute. */
-
-svg.lucide {
-  stroke-width: 1.75;
-}
-
 body {
   font-family: var(--font-sans);
   background-color: var(--background);

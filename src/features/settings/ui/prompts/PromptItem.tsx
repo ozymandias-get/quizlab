@@ -1,7 +1,7 @@
 import { cn } from '@shared/lib/uiUtils'
 import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
-import { ArrowDown, ArrowUp, Check, GripVertical, Pin, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, DotsSixVertical, PushPin, Trash } from '@phosphor-icons/react'
 import { type DragEvent, memo } from 'react'
 
 interface PromptItemProps {
@@ -85,7 +85,7 @@ export const PromptItem = memo(function PromptItem({
         )}
       >
         {draggable && (
-          <GripVertical
+          <DotsSixVertical
             aria-hidden
             className="text-muted/50 group-hover:text-muted m-0 mt-0.5 -ml-1 h-4 w-4 shrink-0 cursor-grab active:cursor-grabbing"
           />
@@ -152,7 +152,7 @@ export const PromptItem = memo(function PromptItem({
               className="text-muted hover:text-accent -mt-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
               aria-label={t('pin_to_top')}
             >
-              <Pin className="h-3.5 w-3.5" />
+              <PushPin className="h-3.5 w-3.5" />
             </IconButton>
           </WithTooltip>
         )}
@@ -167,7 +167,7 @@ export const PromptItem = memo(function PromptItem({
               className="text-muted hover:bg-danger/10 hover:text-danger -mt-0.5 -mr-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
               aria-label={t('delete')}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash className="h-3.5 w-3.5" />
             </IconButton>
           </WithTooltip>
         )}

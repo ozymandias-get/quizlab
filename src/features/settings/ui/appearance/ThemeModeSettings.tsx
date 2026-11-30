@@ -3,7 +3,7 @@ import { THEME_MODES, type ThemeMode } from '@shared/stores/appearanceStore'
 import { SettingsSection } from '@shared/ui/components/primitives'
 
 import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
-import { Monitor, Moon, Palette, Sun } from 'lucide-react'
+import { Monitor, Moon, Palette, Sun } from '@phosphor-icons/react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'

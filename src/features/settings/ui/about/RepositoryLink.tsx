@@ -2,7 +2,7 @@ import { APP_CONSTANTS } from '@shared/constants/appConstants'
 import { SettingsRowIcon } from '@shared/ui/components/primitives'
 import { GithubIcon } from '@ui/components/Icons'
 
-import { ExternalLink } from 'lucide-react'
+import { ArrowSquareOut } from '@phosphor-icons/react'
 import { memo } from 'react'
 
 import AboutActionCard from './AboutActionCard'
@@ -28,7 +28,7 @@ const RepositoryLink = memo(({ t }: RepositoryLinkProps) => {
       }
       trailing={
         <span className="text-muted group-hover:text-foreground flex shrink-0 items-center gap-1">
-          <ExternalLink className="size-3.5 transition-colors" aria-hidden />
+          <ArrowSquareOut className="size-3.5 transition-colors" aria-hidden />
         </span>
       }
     />

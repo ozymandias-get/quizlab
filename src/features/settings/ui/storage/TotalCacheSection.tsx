@@ -7,8 +7,8 @@ import { formatBytes } from '@shared/lib/formatUtils'
 import { cn } from '@shared/lib/uiUtils'
 import { SettingsSection } from '@shared/ui/components/primitives'
 
+import { HardDrives, Sparkle } from '@phosphor-icons/react'
 import type { TFunction } from 'i18next'
-import { HardDrive, Sparkles } from 'lucide-react'
 import { memo } from 'react'
 
 import type { CachePressureLevel } from './cacheUsageSummary'
@@ -122,7 +122,7 @@ export const TotalCacheSection = memo(function TotalCacheSection({
 }) {
   return (
     <SettingsSection
-      icon={<HardDrive className="h-4 w-4" />}
+      icon={<HardDrives className="h-4 w-4" />}
       title={t('total_cache')}
       action={
         <span
@@ -166,7 +166,7 @@ export const TotalCacheSection = memo(function TotalCacheSection({
             aria-hidden
             className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkle className="h-4 w-4" />
           </span>
           <div className="min-w-0">
             <p className="text-ql-12 text-foreground font-medium">{t('cache_auto_clean')}</p>

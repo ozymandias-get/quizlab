@@ -6,9 +6,8 @@ import {
   SettingsRowIcon,
   WithTooltip
 } from '@shared/ui/components/primitives'
-import { GridIcon, RefreshIcon, TrashIcon } from '@ui/components/Icons'
 
-import { CircleCheck, Star } from 'lucide-react'
+import { ArrowsClockwise, CheckCircle, SquaresFour, Star, Trash } from '@phosphor-icons/react'
 import { memo, type MouseEvent, type ReactNode } from 'react'
 
 import { getAiPlatformIcon, getAiPlatformLabel } from '../shared/aiPlatformPresentation'
@@ -122,7 +121,7 @@ const AiModelRow = memo(function AiModelRow({
         <div className="flex min-w-0 items-center gap-3">
           <div className="relative shrink-0">
             <SettingsRowIcon>
-              {getAiPlatformIcon(site, modelKey, <GridIcon className="h-5 w-5" />)}
+              {getAiPlatformIcon(site, modelKey, <SquaresFour className="h-5 w-5" />)}
             </SettingsRowIcon>
           </div>
 
@@ -175,7 +174,7 @@ const AiModelRow = memo(function AiModelRow({
                   onToggleFavorite(modelKey)
                 }}
               >
-                <Star fill={isFavorite ? 'currentColor' : 'none'} />
+                <Star weight={isFavorite ? 'fill' : 'duotone'} />
               </IconButton>
             </WithTooltip>
           )}
@@ -197,7 +196,7 @@ const AiModelRow = memo(function AiModelRow({
                 }`}
                 aria-label={isDefault ? t('is_default_model') : t('set_as_default')}
               >
-                <CircleCheck className="transition-transform group-hover/star:scale-110" />
+                <CheckCircle className="transition-transform group-hover/star:scale-110" />
               </IconButton>
             </WithTooltip>
           )}
@@ -220,7 +219,7 @@ const AiModelRow = memo(function AiModelRow({
                 className={isCurrentlyClearing ? 'opacity-100' : HOVER_AFFORDANCE}
                 aria-label={t('clear_ai_model_data')}
               >
-                {isCurrentlyClearing ? <InlineSpinner /> : <RefreshIcon />}
+                {isCurrentlyClearing ? <InlineSpinner /> : <ArrowsClockwise />}
               </IconButton>
             </WithTooltip>
           )}
@@ -238,7 +237,7 @@ const AiModelRow = memo(function AiModelRow({
                 }`}
                 aria-label={t('delete_custom_ai')}
               >
-                {isCurrentlyDeleting ? <InlineSpinner /> : <TrashIcon />}
+                {isCurrentlyDeleting ? <InlineSpinner /> : <Trash />}
               </IconButton>
             </WithTooltip>
           )}

@@ -9,7 +9,7 @@ import {
 } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
-import { MoreHorizontal, X } from 'lucide-react'
+import { DotsThree, X } from '@phosphor-icons/react'
 import {
   memo,
   type MouseEvent as ReactMouseEvent,
@@ -99,7 +99,7 @@ function AiOverflowMenu({
     <div ref={overflowRef} className="relative ml-auto shrink-0">
       <ToolbarButton
         ref={triggerRef}
-        icon={MoreHorizontal}
+        icon={DotsThree}
         tooltip={tr('tab_more', 'More tabs')}
         tooltipSide="top"
         isActive={isOverflowOpen}

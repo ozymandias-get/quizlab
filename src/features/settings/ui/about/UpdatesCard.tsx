@@ -1,7 +1,7 @@
 import type { UpdateInfo } from '@app/providers'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
-import { DownloadIcon, LoaderIcon, RefreshIcon } from '@ui/components/Icons'
 
+import { ArrowsClockwise, CircleNotch, DownloadSimple } from '@phosphor-icons/react'
 import { memo, type ReactNode } from 'react'
 
 type UpdateStatus = 'idle' | 'checking' | 'available' | 'latest' | 'error'
@@ -69,7 +69,7 @@ function renderUpdateStatusContent(
     case 'checking':
       return (
         <div className="text-ql-12 text-muted flex items-center gap-2.5">
-          <LoaderIcon className="h-3.5 w-3.5 animate-spin" />
+          <CircleNotch className="h-3.5 w-3.5 animate-spin" />
           {t('checking_updates')}
         </div>
       )
@@ -135,7 +135,7 @@ const UpdatesCard = memo(
 
     return (
       <SettingsSection
-        icon={<RefreshIcon className="h-4 w-4" />}
+        icon={<ArrowsClockwise className="h-4 w-4" />}
         title={t('updates')}
         action={
           showDownloadButton ? (
@@ -158,7 +158,7 @@ const UpdatesCard = memo(
             >
               {updateStatus === 'checking' ? (
                 <>
-                  <LoaderIcon className="h-3.5 w-3.5 animate-spin" />
+                  <CircleNotch className="h-3.5 w-3.5 animate-spin" />
                   {t('checking_updates')}
                 </>
               ) : (
@@ -171,7 +171,7 @@ const UpdatesCard = memo(
             <UpdatesActionButton
               onClick={openReleasesPage}
               tone="success"
-              icon={<DownloadIcon className="h-4 w-4" />}
+              icon={<DownloadSimple className="h-4 w-4" />}
             >
               {t('download_from_github')}
             </UpdatesActionButton>

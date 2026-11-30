@@ -6,7 +6,7 @@ import { Textarea } from '@app/components/ui/textarea'
 import { cn } from '@shared/lib/uiUtils'
 import { Button } from '@shared/ui/components/primitives'
 
-import { Check, Pencil, RotateCcw } from 'lucide-react'
+import { ArrowCounterClockwise, Check, PencilSimple } from '@phosphor-icons/react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -115,7 +115,7 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
                 onClick={handleReset}
                 className="text-muted hover:text-foreground shrink-0 gap-1 px-1.5"
               >
-                <RotateCcw className="h-3 w-3" />
+                <ArrowCounterClockwise className="h-3 w-3" />
                 <span className="text-ql-10">{t('reset')}</span>
               </Button>
             )}
@@ -127,7 +127,7 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
               onClick={() => setIsEditing(true)}
               className="text-muted hover:text-foreground shrink-0 gap-1 px-2"
             >
-              <Pencil className="h-3 w-3" />
+              <PencilSimple className="h-3 w-3" />
               <span className="text-ql-10">{t('preset_edit')}</span>
             </Button>
           </div>
@@ -193,7 +193,7 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
                 onClick={handleReset}
                 className="text-muted hover:text-foreground h-7 shrink-0 gap-1.5 px-3"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <ArrowCounterClockwise className="h-3.5 w-3.5" />
                 <span className="text-ql-11">{t('reset')}</span>
               </Button>
             )}

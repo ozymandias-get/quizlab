@@ -1,7 +1,7 @@
 import { EmptyState } from '@shared/ui/components/primitives'
 
 import { ScrollShadow } from '@heroui/react'
-import { CircleOff, Loader2 } from 'lucide-react'
+import { CircleNotch, Prohibit } from '@phosphor-icons/react'
 import type { CSSProperties, RefObject, UIEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -182,12 +182,12 @@ function HistorySessionList({
           aria-live="polite"
           className="text-muted flex h-full items-center justify-center gap-2"
         >
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <CircleNotch className="h-4 w-4 animate-spin" />
           <span className="text-ql-13">{t('api_chat_searching')}</span>
         </div>
       ) : (
         <EmptyState
-          icon={CircleOff}
+          icon={Prohibit}
           title={t('api_chat_no_results_title')}
           description={
             isSearchActive ? t('api_chat_no_search_results') : t('api_chat_no_history_yet')

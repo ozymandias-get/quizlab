@@ -1,6 +1,6 @@
 import { Button } from '@shared/ui/components/primitives'
 
-import { AlertTriangle, DownloadCloud, Monitor } from 'lucide-react'
+import { CloudArrowDown, Monitor, Warning } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 
 function BrowserFallback() {
@@ -11,7 +11,7 @@ function BrowserFallback() {
       <div className="animate-surface-in border-border bg-surface relative z-10 flex w-full max-w-md flex-col items-center rounded-2xl border p-8 text-center shadow-[var(--overlay-shadow)]">
         <div className="border-accent/20 bg-default text-accent relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border shadow-[var(--surface-shadow)]">
           <Monitor className="h-8 w-8" />
-          <AlertTriangle className="absolute -right-1.5 -bottom-1.5 h-6 w-6 rounded-md border border-amber-500/30 bg-amber-500/15 p-1 text-amber-400" />
+          <Warning className="absolute -right-1.5 -bottom-1.5 h-6 w-6 rounded-md border border-amber-500/30 bg-amber-500/15 p-1 text-amber-400" />
         </div>
 
         <h1 className="text-ql-20 text-foreground tracking-ql-tight mb-2 font-bold">
@@ -34,7 +34,7 @@ function BrowserFallback() {
             }}
             className="w-full gap-2"
           >
-            <DownloadCloud className="h-4 w-4" />
+            <CloudArrowDown className="h-4 w-4" />
             <span>{t('browser_fallback_download')}</span>
           </Button>
           <Button

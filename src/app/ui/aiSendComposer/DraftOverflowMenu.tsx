@@ -3,7 +3,7 @@ import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { useConfirmDialog } from '@shared/hooks/useConfirmDialog'
 import { IconButton } from '@shared/ui/components/primitives'
 
-import { MoreHorizontal, Trash2 } from 'lucide-react'
+import { DotsThree, Trash } from '@phosphor-icons/react'
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
@@ -172,7 +172,7 @@ function DraftOverflowMenu({
         data-testid="ai-draft-overflow"
         className="text-muted hover:text-foreground hover:bg-default"
       >
-        <MoreHorizontal className="size-4" aria-hidden />
+        <DotsThree className="size-4" aria-hidden />
       </IconButton>
 
       {isOpen && (
@@ -192,7 +192,7 @@ function DraftOverflowMenu({
             aria-label={t('ai_send_clear_all')}
             disabled={disabled || totalItems === 0}
             danger
-            icon={<Trash2 />}
+            icon={<Trash />}
             onClick={handleRequestClear}
           >
             {t('ai_send_clear_all')}

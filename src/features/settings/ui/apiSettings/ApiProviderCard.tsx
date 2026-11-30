@@ -6,7 +6,7 @@ import { Label } from '@app/components/ui/label'
 import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
 import { InputGroup, ListBox, SearchField } from '@heroui/react'
-import { Eye, EyeOff, KeyRound, Sparkles, Trash2 } from 'lucide-react'
+import { Eye, EyeSlash, Key, Sparkle, Trash } from '@phosphor-icons/react'
 import { memo, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -87,7 +87,7 @@ function ApiProviderCard({
             aria-label={t('delete')}
             className="text-muted hover:bg-danger/10 hover:text-danger -mr-1 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100 pointer-coarse:opacity-100"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash className="h-3.5 w-3.5" />
           </IconButton>
         </WithTooltip>
       </div>
@@ -155,7 +155,7 @@ function ApiProviderCard({
           </Label>
           <InputGroup variant="secondary" className="text-ql-12 h-8.5 rounded-lg font-mono">
             <InputGroup.Prefix className="ps-2.5 pe-0">
-              <KeyRound className="text-muted size-3.5" />
+              <Key className="text-muted size-3.5" />
             </InputGroup.Prefix>
             <InputGroup.Input
               id={apiKeyId}
@@ -174,7 +174,7 @@ function ApiProviderCard({
                 className="text-muted hover:text-foreground"
                 aria-label={showApiKey ? t('api_chat_hide_api_key') : t('api_chat_show_api_key')}
               >
-                {showApiKey ? <EyeOff /> : <Eye />}
+                {showApiKey ? <EyeSlash /> : <Eye />}
               </IconButton>
             </InputGroup.Suffix>
           </InputGroup>
@@ -185,7 +185,7 @@ function ApiProviderCard({
           </Label>
           <InputGroup variant="secondary" className="text-ql-12 h-8.5 rounded-lg font-mono">
             <InputGroup.Prefix className="ps-2.5 pe-0">
-              <Sparkles className="text-muted size-3.5" />
+              <Sparkle className="text-muted size-3.5" />
             </InputGroup.Prefix>
             <InputGroup.Input
               id={defaultModelId}

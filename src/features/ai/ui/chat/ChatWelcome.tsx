@@ -4,7 +4,7 @@ import { MagicCard } from '@app/components/ui/magic-card'
 import { Button } from '@shared/ui/components/primitives'
 import { AiIcon } from '@ui/components/icons/AiIcon'
 
-import { AlertTriangle, Box, Code, Info, PenTool } from 'lucide-react'
+import { Code, Cube, Info, PenNib, Warning } from '@phosphor-icons/react'
 import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -21,7 +21,7 @@ const PROMPT_KEYS = [
   'api_chat_sugg_3',
   'api_chat_sugg_4'
 ] as const
-const ICONS = [Info, Code, PenTool, Box]
+const ICONS = [Info, Code, PenNib, Cube]
 
 const ChatWelcome = memo(function ChatWelcome({
   hasProvider,
@@ -117,7 +117,7 @@ const ChatWelcome = memo(function ChatWelcome({
 
         {!hasProvider && (
           <div className="border-border bg-surface mt-4 flex max-w-sm items-center gap-2.5 rounded-xl border p-3.5 text-left">
-            <AlertTriangle className="text-warning h-4 w-4 shrink-0" />
+            <Warning className="text-warning h-4 w-4 shrink-0" />
             <p className="text-ql-12 text-muted leading-normal">{t('api_chat_no_provider')}</p>
           </div>
         )}

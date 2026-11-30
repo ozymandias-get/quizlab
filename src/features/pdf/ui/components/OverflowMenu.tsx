@@ -9,7 +9,7 @@ import {
   TooltipTrigger
 } from '@shared/ui/components/primitives'
 
-import { MoreHorizontal, X } from 'lucide-react'
+import { DotsThree, X } from '@phosphor-icons/react'
 import {
   memo,
   type MouseEvent as ReactMouseEvent,
@@ -118,7 +118,7 @@ function OverflowMenu({
     <div ref={overflowRef} className="relative ml-auto shrink-0">
       <ToolbarButton
         ref={triggerRef}
-        icon={MoreHorizontal}
+        icon={DotsThree}
         tooltip={tr('tab_more', 'More tabs')}
         isActive={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}

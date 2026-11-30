@@ -3,7 +3,7 @@ import { FOCUS_DEFER_MS } from '@shared/constants/timingConstants'
 import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
-import { Check, Loader2, MessageSquare, Pencil, Trash2, X } from 'lucide-react'
+import { ChatText, Check, CircleNotch, PencilSimple, Trash, X } from '@phosphor-icons/react'
 import { memo, Suspense, useCallback, useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -116,9 +116,9 @@ const HistorySessionItem = memo(function HistorySessionItem({
       }`}
     >
       {modelIcon ? (
-        <Suspense fallback={<MessageSquare className="h-4 w-4" />}>{modelIcon}</Suspense>
+        <Suspense fallback={<ChatText className="h-4 w-4" />}>{modelIcon}</Suspense>
       ) : (
-        <MessageSquare className="h-4 w-4" />
+        <ChatText className="h-4 w-4" />
       )}
     </div>
   )
@@ -126,7 +126,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
   const metadata = (
     <div className="text-ql-11 text-muted mt-1 flex min-w-0 items-center gap-2 tabular-nums select-none">
       <span className="border-border bg-default flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5">
-        <MessageSquare className="h-3 w-3 shrink-0" />
+        <ChatText className="h-3 w-3 shrink-0" />
         {t('api_chat_msg_count', { count: String(msgCount) })}
       </span>
       <span className="shrink-0 opacity-30">•</span>
@@ -177,7 +177,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
                 title={t('api_chat_save')}
                 className="text-success hover:bg-success-soft hover:text-success shrink-0 disabled:opacity-40"
               >
-                {isSavingEdit ? <Loader2 className="animate-spin" /> : <Check />}
+                {isSavingEdit ? <CircleNotch className="animate-spin" /> : <Check />}
               </IconButton>
               <IconButton
                 type="button"
@@ -248,7 +248,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
               className="text-muted hover:text-foreground hover:bg-default rounded-full"
               aria-label={t('api_chat_rename_tooltip')}
             >
-              <Pencil />
+              <PencilSimple />
             </IconButton>
           </WithTooltip>
         )}
@@ -265,7 +265,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
             className="text-muted hover:bg-danger/10 hover:text-danger rounded-full"
             aria-label={t('api_chat_delete_tooltip')}
           >
-            {isDeleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
+            {isDeleting ? <CircleNotch className="animate-spin" /> : <Trash />}
           </IconButton>
         </WithTooltip>
       </div>

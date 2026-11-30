@@ -2,7 +2,7 @@ import type { Tab } from '@app/providers/ai-context'
 import { Button } from '@shared/ui/components/primitives'
 
 import { SearchField } from '@heroui/react'
-import { MousePointerClick } from 'lucide-react'
+import { CursorClick } from '@phosphor-icons/react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -171,7 +171,7 @@ const AiHomeHero = memo(function AiHomeHero({
 
         {tabs.length === 0 && !searchQuery && (
           <div className="text-muted flex items-center gap-2 pt-0.5">
-            <MousePointerClick
+            <CursorClick
               className="h-3.5 w-3.5 shrink-0"
               style={{ color: 'var(--selection-color-source, currentColor)' }}
             />

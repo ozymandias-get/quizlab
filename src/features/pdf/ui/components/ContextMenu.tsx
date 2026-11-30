@@ -2,13 +2,13 @@ import { MenuItem, MenuSeparator, MenuSurface } from '@app/components/ui/menu'
 import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
 import { fitMenuElementToViewport } from '@shared/lib/menuPosition'
 
-import type { LucideIcon } from 'lucide-react'
+import type { Icon } from '@phosphor-icons/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 export interface MenuItem {
   label: string
-  icon?: LucideIcon
+  icon?: Icon
   onClick: () => void
   shortcut?: string
   danger?: boolean
@@ -97,7 +97,6 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
               icon={
                 Icon && (
                   <Icon
-                    strokeWidth={2}
                     className={`motion-normal transition-colors ${
                       item.disabled
                         ? 'text-muted'

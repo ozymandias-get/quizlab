@@ -2,16 +2,16 @@ import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { useLocalStorage } from '@shared/hooks/useLocalStorage'
 
 import {
+  ArrowCounterClockwise,
   BookOpen,
   Cpu,
   FileText,
-  HelpCircle,
-  Layers,
-  type LucideIcon,
-  RotateCcw,
-  Sparkles,
+  type Icon,
+  Question,
+  Sparkle,
+  Stack,
   Stethoscope
-} from 'lucide-react'
+} from '@phosphor-icons/react'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -22,7 +22,7 @@ interface QuickPresetConfig {
   key: QuickPresetKey
   defaultLabelKey: string
   defaultValueKey: string
-  icon: LucideIcon
+  icon: Icon
   isPrimary: boolean
 }
 
@@ -31,7 +31,7 @@ const QUICK_PRESET_CONFIGS: QuickPresetConfig[] = [
     key: 'explain',
     defaultLabelKey: 'ai_preset_explain',
     defaultValueKey: 'ai_preset_explain_value',
-    icon: Sparkles,
+    icon: Sparkle,
     isPrimary: true
   },
   {
@@ -45,14 +45,14 @@ const QUICK_PRESET_CONFIGS: QuickPresetConfig[] = [
     key: 'quiz',
     defaultLabelKey: 'ai_preset_quiz',
     defaultValueKey: 'ai_preset_quiz_value',
-    icon: HelpCircle,
+    icon: Question,
     isPrimary: true
   },
   {
     key: 'flashcard',
     defaultLabelKey: 'ai_preset_flashcard',
     defaultValueKey: 'ai_preset_flashcard_value',
-    icon: Layers,
+    icon: Stack,
     isPrimary: false
   },
   {
@@ -80,7 +80,7 @@ const QUICK_PRESET_CONFIGS: QuickPresetConfig[] = [
     key: 'review',
     defaultLabelKey: 'ai_preset_review',
     defaultValueKey: 'ai_preset_review_value',
-    icon: RotateCcw,
+    icon: ArrowCounterClockwise,
     isPrimary: false
   }
 ]
@@ -103,7 +103,7 @@ export interface QuickPresetItem {
   defaultValue: string
   isCustomized: boolean
   isPrimary: boolean
-  icon: LucideIcon
+  icon: Icon
 }
 
 export function useQuickAiPresets() {

@@ -13,20 +13,7 @@
  *   vi.mock('@ui/components/Icons', async () =>
  *     (await import('./selectorsTabHarness')).selectorsTabIconStubs)
  */
-const stub =
-  (label: string) =>
-  ({ className }: { className?: string }) => <span className={className}>{label}</span>
-
 export const selectorsTabIconStubs = {
-  CheckIcon: stub('CheckIcon'),
-  ChevronRightIcon: stub('ChevronRightIcon'),
-  ExternalLinkIcon: stub('ExternalLinkIcon'),
-  GlobeIcon: stub('GlobeIcon'),
-  LoaderIcon: stub('LoaderIcon'),
-  MagicWandIcon: stub('MagicWandIcon'),
-  RefreshIcon: stub('RefreshIcon'),
-  SelectorIcon: stub('SelectorIcon'),
-  TrashIcon: stub('TrashIcon'),
   getAiIcon: vi.fn((_icon: string) => null)
 }
 

@@ -9,7 +9,16 @@ import { useDialogBehavior } from '@shared/hooks'
 import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
 import { Toolbar } from '@heroui/react'
-import { Copy, Download, Maximize2, Minus, Pencil, Plus, RefreshCw, X } from 'lucide-react'
+import {
+  ArrowsClockwise,
+  ArrowsOut,
+  Copy,
+  DownloadSimple,
+  Minus,
+  PencilSimple,
+  Plus,
+  X
+} from '@phosphor-icons/react'
 import { memo, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -317,7 +326,7 @@ const MessageBubble = memo(function MessageBubble({
                   onClick={showActualSize}
                   className="text-ql-11 hover:bg-default h-auto rounded-full px-2.5 py-1 font-medium text-white/80 hover:text-white"
                 >
-                  <Maximize2 className="size-3" aria-hidden />
+                  <ArrowsOut className="size-3" aria-hidden />
                   100%
                 </Button>
                 <span aria-hidden className="bg-default mx-0.5 h-4 w-px" />
@@ -341,7 +350,7 @@ const MessageBubble = memo(function MessageBubble({
                   title={t('save_image')}
                   className="hover:bg-default text-white/80 hover:text-white"
                 >
-                  <Download />
+                  <DownloadSimple />
                 </IconButton>
               </Toolbar>
             </div>,
@@ -409,7 +418,7 @@ const MessageBubble = memo(function MessageBubble({
                         className="text-ql-10 text-muted"
                         aria-label={t('api_chat_edit')}
                       >
-                        <Pencil />
+                        <PencilSimple />
                       </IconButton>
                     </WithTooltip>
                   )}
@@ -443,7 +452,7 @@ const MessageBubble = memo(function MessageBubble({
                         className="text-ql-10 text-muted"
                         aria-label={t('api_chat_regenerate_tooltip')}
                       >
-                        <RefreshCw />
+                        <ArrowsClockwise />
                       </IconButton>
                     </WithTooltip>
                   )}

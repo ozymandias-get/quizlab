@@ -16,7 +16,7 @@ import {
 import Slider from '@ui/components/Slider'
 
 import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
-import { Layers, Moon, Timer } from 'lucide-react'
+import { Moon, Stack, Timer } from '@phosphor-icons/react'
 import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -91,7 +91,7 @@ const AiLifecycleTab = memo(() => {
 
       {/* Max Alive Tabs */}
       <SettingsSection
-        icon={<Layers className="h-4 w-4" />}
+        icon={<Stack className="h-4 w-4" />}
         title={t('max_alive_tabs')}
         detail={t('max_alive_tabs_description')}
       >

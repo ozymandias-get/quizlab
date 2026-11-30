@@ -2,7 +2,13 @@ import { Switch } from '@app/components/ui/switch'
 import { cn } from '@shared/lib/uiUtils'
 import { Button, InlineSpinner, WithTooltip } from '@shared/ui/components/primitives'
 
-import { AlertCircle, Loader2, RotateCcw, Send, TriangleAlert } from 'lucide-react'
+import {
+  ArrowCounterClockwise,
+  CircleNotch,
+  PaperPlaneTilt,
+  Warning,
+  WarningCircle
+} from '@phosphor-icons/react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -76,7 +82,7 @@ function DraftSendControls({
           ? t('ai_send_error')
           : null
 
-  const StatusIcon = feedback === 'sending' ? Loader2 : isIncomplete ? TriangleAlert : AlertCircle
+  const StatusIcon = feedback === 'sending' ? CircleNotch : isIncomplete ? Warning : WarningCircle
 
   const statusTone = isIncomplete
     ? 'text-warning'
@@ -133,7 +139,7 @@ function DraftSendControls({
           onClick={onRetry}
           className="text-ql-11 text-muted hover:text-foreground h-5 shrink-0 gap-1 rounded-full px-2 font-medium"
         >
-          <RotateCcw className="size-3 shrink-0" aria-hidden />
+          <ArrowCounterClockwise className="size-3 shrink-0" aria-hidden />
           {t('ai_send_retry')}
         </Button>
       )}
@@ -224,7 +230,7 @@ export function DraftSendButton({
   const label = t(DRAFT_SEND_INTENT_KEYS[intent])
   const isDisabled = isSubmitting || totalItems === 0 || !isDraftSendIntentActionable(intent)
 
-  const SendIcon = intent === 'retry' ? RotateCcw : Send
+  const SendIcon = intent === 'retry' ? ArrowCounterClockwise : PaperPlaneTilt
 
   return (
     // `@container` dar PDF panelinde metni gizleyip ikon butonuna iner;

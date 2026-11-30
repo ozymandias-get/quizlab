@@ -1,6 +1,6 @@
 import { ToolbarButton } from '@shared/ui/components/primitives'
 
-import { Pin } from 'lucide-react'
+import { PushPin } from '@phosphor-icons/react'
 import { memo } from 'react'
 
 interface AiTabStripPinButtonProps {
@@ -17,7 +17,7 @@ const AiTabStripPinButton = memo(function AiTabStripPinButton({
   return (
     <div className="flex shrink-0">
       <ToolbarButton
-        icon={Pin}
+        icon={PushPin}
         disabled={disabled}
         tooltip={title}
         tooltipSide="top"

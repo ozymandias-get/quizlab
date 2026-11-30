@@ -8,7 +8,7 @@ import { Button } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
 import { Radio, RadioGroup } from '@heroui/react'
-import { ArrowLeft, Pin } from 'lucide-react'
+import { ArrowLeft, PushPin } from '@phosphor-icons/react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -184,7 +184,7 @@ const PinAiProjectDialog = function PinAiProjectDialog({
           />
           {selectedTab && (
             <div className="text-ql-11 text-muted mt-2 flex items-center gap-1.5">
-              <Pin aria-hidden className="h-3 w-3" />
+              <PushPin aria-hidden className="h-3 w-3" />
               {getTabLabel(selectedTab, aiSites)}
             </div>
           )}
@@ -214,7 +214,7 @@ const PinAiProjectDialog = function PinAiProjectDialog({
               {t('cancel')}
             </Button>
             <Button size="sm" onClick={() => void handleSave()} disabled={!name.trim() || isSaving}>
-              <Pin className="h-3.5 w-3.5" />
+              <PushPin className="h-3.5 w-3.5" />
               {t('ai_home.pin_save')}
             </Button>
           </>

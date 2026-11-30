@@ -1,5 +1,6 @@
 import { SettingsSection } from '@shared/ui/components/primitives'
-import { CheckIcon, InfoIcon } from '@ui/components/Icons'
+
+import { Check, Info } from '@phosphor-icons/react'
 
 interface SiteSessionRiskNoticeProps {
   t: (key: string) => string
@@ -10,7 +11,7 @@ interface SiteSessionRiskNoticeProps {
 function SiteSessionRiskNotice({ t, riskItems, mitigationItems }: SiteSessionRiskNoticeProps) {
   return (
     <SettingsSection
-      icon={<InfoIcon className="h-4 w-4" />}
+      icon={<Info className="h-4 w-4" />}
       title={t('ws_warning_title')}
       detail={t('ws_warning_intro')}
     >
@@ -53,7 +54,7 @@ function SiteSessionRiskNotice({ t, riskItems, mitigationItems }: SiteSessionRis
                   aria-hidden
                   className="flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400"
                 >
-                  <CheckIcon className="h-3 w-3" />
+                  <Check className="h-3 w-3" />
                 </span>
                 <span className="text-ql-12 text-muted leading-relaxed">{item}</span>
               </li>

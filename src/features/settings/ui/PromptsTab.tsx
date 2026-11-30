@@ -12,7 +12,7 @@ import {
 } from '@shared/ui/components/primitives'
 
 import { Accordion } from '@heroui/react'
-import { Check, ChevronDown, Library, Plus, WandSparkles, X, Zap } from 'lucide-react'
+import { Books, CaretDown, Check, Lightning, MagicWand, Plus, X } from '@phosphor-icons/react'
 import { type FormEvent, memo, type ReactNode, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -77,7 +77,7 @@ const PromptSectionHeader = memo(function PromptSectionHeader({
           className="text-muted group-hover:text-foreground group-hover:bg-default flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
         >
           <Accordion.Indicator className="ms-0 h-4 w-4">
-            <ChevronDown />
+            <CaretDown />
           </Accordion.Indicator>
         </span>
       </Accordion.Trigger>
@@ -150,7 +150,7 @@ const PromptsTab = memo(() => {
       <SettingsTabIntro
         icon={
           <SettingsTabIcon>
-            <WandSparkles className="h-5 w-5" />
+            <MagicWand className="h-5 w-5" />
           </SettingsTabIcon>
         }
         description={t('prompts_description')}
@@ -165,7 +165,7 @@ const PromptsTab = memo(() => {
           className="border-border bg-surface hover:border-border-secondary overflow-hidden rounded-2xl border border-solid transition-colors"
         >
           <PromptSectionHeader
-            icon={<Zap className="h-4 w-4" />}
+            icon={<Lightning className="h-4 w-4" />}
             title={t('prompts_quick_title')}
             description={t('prompts_quick_desc')}
           />
@@ -181,7 +181,7 @@ const PromptsTab = memo(() => {
           className="border-border bg-surface hover:border-border-secondary overflow-hidden rounded-2xl border border-solid transition-colors"
         >
           <PromptSectionHeader
-            icon={<Library className="h-4 w-4" />}
+            icon={<Books className="h-4 w-4" />}
             title={t('prompts_title')}
             description={t('prompts_library_desc')}
             count={allPrompts.length}

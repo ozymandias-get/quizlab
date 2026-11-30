@@ -1,6 +1,6 @@
 import { SettingsSection } from '@shared/ui/components/primitives'
-import { SelectionIcon } from '@ui/components/Icons'
 
+import { Selection } from '@phosphor-icons/react'
 import { type CSSProperties, memo, useMemo } from 'react'
 
 import ColorPicker from '../ColorPicker'
@@ -20,7 +20,7 @@ const SelectionColorSettings = memo(
 
     return (
       <SettingsSection
-        icon={<SelectionIcon className="h-4 w-4" />}
+        icon={<Selection className="h-4 w-4" />}
         title={t('selection_color_settings')}
         detail={t('selection_color_desc')}
       >

@@ -2,15 +2,15 @@ import { cn } from '@shared/lib/uiUtils'
 import { Button, InlineSpinner, WithTooltip } from '@shared/ui/components/primitives'
 
 import {
-  AlertCircle,
-  ChevronUp,
+  ArrowCounterClockwise,
+  CaretUp,
+  CircleNotch,
   FileText,
-  Loader2,
-  RotateCcw,
-  Send,
-  Sparkles,
-  TriangleAlert
-} from 'lucide-react'
+  PaperPlaneTilt,
+  Sparkle,
+  Warning,
+  WarningCircle
+} from '@phosphor-icons/react'
 import { memo, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -80,11 +80,11 @@ function DraftDockBar({
   const instructionLabel = instructionLabels.join(' · ')
   const instructionsId = useId()
 
-  const SendIcon = intent === 'retry' ? RotateCcw : Send
+  const SendIcon = intent === 'retry' ? ArrowCounterClockwise : PaperPlaneTilt
   // Dar hapta durum metni ikona iner; ikon her genişlikte görünür kalır ve
   // metin `sr-only` olarak duyurulmaya devam eder (kritik hata kaybolmaz).
   const StatusIcon =
-    statusTone === 'error' ? AlertCircle : statusTone === 'warning' ? TriangleAlert : Loader2
+    statusTone === 'error' ? WarningCircle : statusTone === 'warning' ? Warning : CircleNotch
 
   const toneClasses =
     statusTone === 'error'
@@ -126,9 +126,9 @@ function DraftDockBar({
           aria-hidden
         >
           {isSending ? (
-            <Loader2 className="size-3.5 animate-spin" />
+            <CircleNotch className="size-3.5 animate-spin" />
           ) : (
-            <Sparkles className="size-3.5" />
+            <Sparkle className="size-3.5" />
           )}
         </span>
 
@@ -199,7 +199,7 @@ function DraftDockBar({
           </span>
         )}
 
-        <ChevronUp
+        <CaretUp
           className="text-muted/70 group-hover:text-foreground ml-0.5 size-3.5 shrink-0 transition-transform group-hover:-translate-y-px"
           aria-hidden
         />

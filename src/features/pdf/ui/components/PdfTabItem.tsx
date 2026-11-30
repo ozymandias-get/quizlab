@@ -11,7 +11,7 @@ import {
 } from '@shared/ui/components/primitives'
 import { TAB_ACTIVE_CLASS, TAB_IDLE_CLASS } from '@shared/ui/tabStripChrome'
 
-import { X } from 'lucide-react'
+import { X } from '@phosphor-icons/react'
 import { memo, type MouseEvent as ReactMouseEvent, useCallback } from 'react'
 
 type PdfTabDropSide = 'before' | 'after'

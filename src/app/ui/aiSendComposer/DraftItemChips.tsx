@@ -3,7 +3,7 @@ import type { AiDraftItem } from '@app/providers/ai/types'
 import { cn } from '@shared/lib/uiUtils'
 import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
-import { Image as ImageIcon, Loader2, Type, X } from 'lucide-react'
+import { CircleNotch, Image as ImageIcon, TextT, X } from '@phosphor-icons/react'
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -255,7 +255,7 @@ function DraftItemChip({
             aria-hidden
           >
             {item.type === 'text' ? (
-              <Type className="size-3.5" />
+              <TextT className="size-3.5" />
             ) : (
               <ImageIcon className="size-3.5" />
             )}
@@ -341,7 +341,7 @@ function DraftItemPreview({ id, item }: { id: string; item: AiDraftItem }) {
         <>
           {imageState === 'loading' && (
             <p className="text-ql-11 text-muted flex items-center gap-1.5">
-              <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+              <CircleNotch className="size-3.5 shrink-0 animate-spin" aria-hidden />
               {t('ai_draft_preview_preparing')}
             </p>
           )}

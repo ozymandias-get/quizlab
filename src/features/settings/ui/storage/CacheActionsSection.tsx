@@ -7,8 +7,8 @@
 import { formatBytes } from '@shared/lib/formatUtils'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
 
+import { ArrowCounterClockwise, Check, CircleNotch, Sparkle, Trash } from '@phosphor-icons/react'
 import type { TFunction } from 'i18next'
-import { Check, Loader2, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 import { memo } from 'react'
 
 import { formatTimeAgo } from './storageUtils'
@@ -55,7 +55,7 @@ export const CacheActionsSection = memo(function CacheActionsSection({
 }) {
   return (
     <SettingsSection
-      icon={<Trash2 className="h-4 w-4" />}
+      icon={<Trash className="h-4 w-4" />}
       title={t('clear_cache_title')}
       detail={t('clear_cache_desc')}
     >
@@ -70,7 +70,7 @@ export const CacheActionsSection = memo(function CacheActionsSection({
         >
           {isClearing ? (
             <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <CircleNotch className="h-3.5 w-3.5 animate-spin" />
               {t('clearing')}
             </>
           ) : isClearSuccess ? (
@@ -80,7 +80,7 @@ export const CacheActionsSection = memo(function CacheActionsSection({
             </>
           ) : (
             <>
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash className="h-3.5 w-3.5" />
               {t('clear_cache')}
             </>
           )}
@@ -95,9 +95,9 @@ export const CacheActionsSection = memo(function CacheActionsSection({
           className="gap-1.5"
         >
           {isDeepCleaning ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <CircleNotch className="h-3.5 w-3.5 animate-spin" />
           ) : (
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash className="h-3.5 w-3.5" />
           )}
           <span className="text-ql-12">{t('deep_clean')}</span>
         </Button>
@@ -112,9 +112,9 @@ export const CacheActionsSection = memo(function CacheActionsSection({
             className="gap-1.5"
           >
             {isSmartCleaning ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <CircleNotch className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkle className="h-3.5 w-3.5" />
             )}
             <span className="text-ql-12">{smartCleanLabel}</span>
           </Button>
@@ -127,7 +127,7 @@ export const CacheActionsSection = memo(function CacheActionsSection({
           size="sm"
           className="ml-auto gap-1.5"
         >
-          <RotateCcw className="h-3.5 w-3.5" />
+          <ArrowCounterClockwise className="h-3.5 w-3.5" />
           <span className="text-ql-12">{t('refresh')}</span>
         </Button>
       </div>

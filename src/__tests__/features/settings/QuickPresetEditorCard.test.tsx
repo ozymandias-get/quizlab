@@ -1,7 +1,7 @@
 import { QuickPresetEditorCard } from '@features/settings/ui/prompts/QuickPresetEditorCard'
 
 import { fireEvent, render, screen } from '@testing-library/react'
-import { Sparkles } from 'lucide-react'
+import { Sparkle } from '@phosphor-icons/react'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({
@@ -16,7 +16,7 @@ const preset = {
   defaultValue: 'Explain this content',
   isCustomized: false,
   isPrimary: true,
-  icon: Sparkles
+  icon: Sparkle
 }
 
 describe('QuickPresetEditorCard', () => {

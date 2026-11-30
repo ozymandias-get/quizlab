@@ -43,16 +43,15 @@ const SettingsNavItem = memo(function SettingsNavItem({
           className="bg-focus pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full"
         />
       )}
-      {/* One icon contract for the whole rail: same 18px box, same 1.75
-          stroke. The active glyph takes the user's selection colour — the same
-          source as the tab-intro chip and the sliders — while the fill and
-          label weight stay quiet. */}
+      {/* One icon contract for the whole rail: same 18px box and the Phosphor
+          regular weight. The active glyph takes the user's selection colour —
+          the same source as the tab-intro chip and the sliders — while the
+          label weight stays quiet. */}
       <div
         className="flex size-[18px] shrink-0 items-center justify-center rounded-md transition-colors"
         style={isActive ? { color: 'var(--selection-color-source, var(--accent))' } : undefined}
       >
         <Icon
-          strokeWidth={1.75}
           className={cn(
             'm-0 size-[18px] transition-colors',
             isActive ? '' : 'text-muted group-hover:text-foreground'
