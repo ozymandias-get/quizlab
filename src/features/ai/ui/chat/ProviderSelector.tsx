@@ -1,7 +1,7 @@
 import type { ApiConfig } from '@shared-core/types'
 
 import { ListBox, Select } from '@heroui/react'
-import { Database } from '@phosphor-icons/react'
+import { Database } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 

@@ -8,8 +8,8 @@ import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
 import type { UpdateInfo } from '@app/providers'
 import { formatBytes } from '@shared/lib/formatUtils'
 import { SettingsTabIcon, SettingsTabIntro } from '@shared/ui/components/primitives'
+import { InfoIcon } from '@ui/components/Icons'
 
-import { Info } from '@phosphor-icons/react'
 import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -68,7 +68,7 @@ const AboutTab = memo(
         <SettingsTabIntro
           icon={
             <SettingsTabIcon>
-              <Info className="h-5 w-5" />
+              <InfoIcon className="h-5 w-5" />
             </SettingsTabIcon>
           }
           description={t('configure_settings')}

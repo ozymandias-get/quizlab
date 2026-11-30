@@ -11,7 +11,7 @@ import { ensureErrorMessage } from '@shared/lib/errorUtils'
 import { AiIcon } from '@shared/ui/components/icons/AiIcon'
 import { Button, SettingsTabIcon, SettingsTabIntro } from '@shared/ui/components/primitives'
 
-import { CircleNotch } from '@phosphor-icons/react'
+import { Loader2 } from 'lucide-react'
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -230,7 +230,7 @@ export default memo(function ApiSettingsTab() {
           >
             {saving ? (
               <>
-                <CircleNotch className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 {t('saving')}
               </>
             ) : (

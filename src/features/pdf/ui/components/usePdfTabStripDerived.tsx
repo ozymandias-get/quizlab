@@ -2,7 +2,7 @@ import type { PdfTab } from '@features/pdf/hooks/types'
 
 import { getAiIcon } from '@ui/components/Icons'
 
-import { FileText } from '@phosphor-icons/react'
+import { FileText } from 'lucide-react'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 

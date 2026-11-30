@@ -1,4 +1,4 @@
-import { Check } from '@phosphor-icons/react'
+import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { CodeBlock, Table } from './parseMessageContentComponents'

@@ -1,6 +1,6 @@
 import { EmptyState } from '@shared/ui/components/primitives'
 
-import { Globe } from '@phosphor-icons/react'
+import { Globe } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 

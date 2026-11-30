@@ -5,7 +5,7 @@ import { useToastActions } from '@shared/stores/toastStore'
 import { Button, SettingsRowIcon } from '@shared/ui/components/primitives'
 
 import { Disclosure } from '@heroui/react'
-import { Bug, CircleNotch, Copy } from '@phosphor-icons/react'
+import { Bug, Copy, Loader2 } from 'lucide-react'
 import { memo, useCallback, useMemo, useState } from 'react'
 
 import AboutActionCard from './AboutActionCard'
@@ -129,7 +129,7 @@ const IssueReportCard = memo(({ t, appVersion }: IssueReportCardProps) => {
             className="gap-1.5"
           >
             {isCopying ? (
-              <CircleNotch className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Copy className="h-3.5 w-3.5" />
             )}

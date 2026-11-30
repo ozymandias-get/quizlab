@@ -1,5 +1,5 @@
 import { Accordion } from '@heroui/react'
-import { CaretDown } from '@phosphor-icons/react'
+import { ChevronDown } from 'lucide-react'
 import { memo, type ReactNode } from 'react'
 
 interface AiHomeSectionProps {
@@ -58,7 +58,7 @@ const AiHomeSection = memo(function AiHomeSection({
               </div>
             </div>
             <Accordion.Indicator className="text-muted group-hover/trigger:text-foreground h-4 w-4 shrink-0 transition-colors">
-              <CaretDown />
+              <ChevronDown />
             </Accordion.Indicator>
           </Accordion.Trigger>
         </Accordion.Heading>

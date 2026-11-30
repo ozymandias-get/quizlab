@@ -1,14 +1,7 @@
 import { Button } from '@shared/ui/components/primitives'
 
 import { Accordion } from '@heroui/react'
-import {
-  ClockCounterClockwise,
-  Globe,
-  MagnifyingGlass,
-  PushPin,
-  Sparkle,
-  Star
-} from '@phosphor-icons/react'
+import { Globe, History, Pin, Search, Sparkles, Star } from 'lucide-react'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -24,11 +17,11 @@ import AiHomeSection from './home/AiHomeSection'
 /** Stable icon refs — hoisted outside the component so that `memo` on
  *  `AiHomeSection` actually works (inline JSX creates a new element on
  *  every render of the parent, breaking shallow comparison). */
-const MODELS_SECTION_ICON = <Sparkle className="h-4 w-4" />
+const MODELS_SECTION_ICON = <Sparkles className="h-4 w-4" />
 const SITES_SECTION_ICON = <Globe className="h-4 w-4" />
 const FAVORITES_SECTION_ICON = <Star className="h-4 w-4 text-amber-500" />
-const RECENT_SECTION_ICON = <ClockCounterClockwise className="h-4 w-4" />
-const PINNED_SECTION_ICON = <PushPin className="h-4 w-4" />
+const RECENT_SECTION_ICON = <History className="h-4 w-4" />
+const PINNED_SECTION_ICON = <Pin className="h-4 w-4" />
 
 /** Every section starts collapsed so the home page opens as a compact list. */
 const DEFAULT_EXPANDED_SECTIONS: string[] = []
@@ -149,7 +142,7 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
               {filteredResults.total === 0 ? (
                 <div className="border-border/80 bg-surface flex flex-col items-center justify-center gap-3 rounded-2xl border px-6 py-12 text-center">
                   <div className="border-border bg-default text-muted flex size-10 items-center justify-center rounded-xl border">
-                    <MagnifyingGlass aria-hidden className="h-4 w-4" />
+                    <Search aria-hidden className="h-4 w-4" />
                   </div>
                   <p className="text-ql-13 text-muted">
                     {t('ai_home.search_empty', { query: searchQuery.trim() })}

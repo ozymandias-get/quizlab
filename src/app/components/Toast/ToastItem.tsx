@@ -3,7 +3,7 @@ import { getElectronApi } from '@shared/lib/electronApi'
 import { cn } from '@shared/lib/uiUtils'
 
 import { Toast as HeroToast } from '@heroui/react'
-import { ArrowSquareOut, Check, Info, Warning, XCircle } from '@phosphor-icons/react'
+import { AlertTriangle, Check, ExternalLink, Info, XCircle } from 'lucide-react'
 import { memo, type ReactNode, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -27,7 +27,7 @@ export function toastVariant(type: ToastType): ToastVariant {
 const ICONS: Record<ToastType, ReactNode> = {
   success: <Check className="size-4" />,
   error: <XCircle className="size-4" />,
-  warning: <Warning className="size-4" />,
+  warning: <AlertTriangle className="size-4" />,
   info: <Info className="size-4" />
 }
 
@@ -97,7 +97,7 @@ function renderToastMessage(text: string, openExternal: (url: string) => void): 
           className="text-accent focus-visible:ring-focus inline-flex items-center gap-0.5 break-all underline underline-offset-2 hover:opacity-80 focus-visible:rounded focus-visible:ring-2 focus-visible:outline-none"
         >
           {value}
-          <ArrowSquareOut className="size-3 shrink-0" aria-hidden />
+          <ExternalLink className="size-3 shrink-0" aria-hidden />
         </button>
       )
       if (punctuation) nodes.push(punctuation)

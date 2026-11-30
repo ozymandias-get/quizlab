@@ -10,7 +10,7 @@ import { useConfirmDialog, useDebouncedValue, useDialogBehavior } from '@shared/
 import { useToastActions } from '@shared/stores/toastStore'
 import { Button, IconButton } from '@shared/ui/components/primitives'
 
-import { Clock, Trash, X } from '@phosphor-icons/react'
+import { Clock, Trash2, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -459,7 +459,7 @@ const HistoryModal = memo(function HistoryModal({ isOpen, onClose, tabId }: Hist
                   disabled={isClearingAll}
                   className="text-ql-11 active:scale-98"
                 >
-                  <Trash />
+                  <Trash2 />
                   <span>{t('api_chat_clear_all')}</span>
                 </Button>
               )}

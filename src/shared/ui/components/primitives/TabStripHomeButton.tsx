@@ -1,4 +1,4 @@
-import { House } from '@phosphor-icons/react'
+import { Home } from 'lucide-react'
 
 import { ToolbarButton } from './ToolbarButton'
 
@@ -22,7 +22,7 @@ export function TabStripHomeButton({
   return (
     <div className="flex shrink-0">
       <ToolbarButton
-        icon={House}
+        icon={Home}
         isActive={isActive}
         tooltip={tooltip}
         tooltipSide={tooltipSide}

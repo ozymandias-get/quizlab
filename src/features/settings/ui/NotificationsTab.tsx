@@ -11,7 +11,7 @@ import {
   SettingsTabIntro
 } from '@shared/ui/components/primitives'
 
-import { Bell, Check, Info, Warning, XCircle } from '@phosphor-icons/react'
+import { AlertTriangle, Bell, Check, Info, XCircle } from 'lucide-react'
 import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
@@ -105,7 +105,7 @@ const NotificationsTab = memo(() => {
     {
       type: 'warning',
       variant: 'warning',
-      icon: Warning,
+      icon: AlertTriangle,
       isEnabled: warningEnabled,
       setIsEnabled: setWarningEnabled,
       testKey: 'notification_test_warning',

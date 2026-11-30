@@ -11,10 +11,7 @@ import {
 } from '@shared/ui/components/primitives'
 
 import { Popover, Toolbar } from '@heroui/react'
-import {
-  MagnifyingGlassMinus as ZoomOutIcon,
-  MagnifyingGlassPlus as ZoomInIcon
-} from '@phosphor-icons/react'
+import { ZoomIn as ZoomInIcon, ZoomOut as ZoomOutIcon } from 'lucide-react'
 import { type ComponentType, memo, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 

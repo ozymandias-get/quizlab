@@ -11,7 +11,7 @@ import {
 import { TAB_ACTIVE_CLASS, TAB_IDLE_CLASS } from '@shared/ui/tabStripChrome'
 import { getAiIcon } from '@ui/components/Icons'
 
-import { X } from '@phosphor-icons/react'
+import { X } from 'lucide-react'
 import { memo, type MouseEvent as ReactMouseEvent, useCallback, useRef } from 'react'
 
 type AiTabDropSide = 'before' | 'after'

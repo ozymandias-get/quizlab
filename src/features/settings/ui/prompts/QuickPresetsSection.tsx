@@ -3,7 +3,7 @@ import { type QuickPresetKey, useQuickAiPresets } from '@features/ai'
 import { useToastActions } from '@app/providers'
 import { Button } from '@shared/ui/components/primitives'
 
-import { ArrowCounterClockwise } from '@phosphor-icons/react'
+import { RotateCcw } from 'lucide-react'
 import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -42,7 +42,7 @@ export const QuickPresetsSection = memo(function QuickPresetsSection() {
             onClick={handleResetAll}
             className="shrink-0 gap-1 px-2"
           >
-            <ArrowCounterClockwise className="h-3 w-3" />
+            <RotateCcw className="h-3 w-3" />
             <span className="text-ql-11">{t('quick_preset_reset_all')}</span>
           </Button>
         )}

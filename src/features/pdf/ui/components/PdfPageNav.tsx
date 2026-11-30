@@ -9,7 +9,7 @@ import {
   TooltipTrigger
 } from '@shared/ui/components/primitives'
 
-import { CaretDown, CaretLeft, CaretRight, CaretUp } from '@phosphor-icons/react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -188,7 +188,7 @@ function PdfPageNav({
             className="text-muted"
             aria-label={t('prev_page')}
           >
-            <CaretLeft className="size-3.5" />
+            <ChevronLeft className="size-3.5" />
           </IconButton>
         </TooltipTrigger>
         <TooltipContent>{t('prev_page')}</TooltipContent>
@@ -245,7 +245,7 @@ function PdfPageNav({
               aria-label={t('page_step_up')}
               className="text-muted hover:text-foreground hover:bg-default flex h-3.5 w-5 items-center justify-center rounded-sm disabled:pointer-events-none disabled:opacity-30"
             >
-              <CaretUp className="size-2.5" />
+              <ChevronUp className="size-2.5" />
             </button>
             <button
               type="button"
@@ -256,7 +256,7 @@ function PdfPageNav({
               aria-label={t('page_step_down')}
               className="text-muted hover:text-foreground hover:bg-default flex h-3.5 w-5 items-center justify-center rounded-sm disabled:pointer-events-none disabled:opacity-30"
             >
-              <CaretDown className="size-2.5" />
+              <ChevronDown className="size-2.5" />
             </button>
           </span>
           {isPageInvalid && (
@@ -310,7 +310,7 @@ function PdfPageNav({
             className="text-muted"
             aria-label={t('next_page')}
           >
-            <CaretRight className="size-3.5" />
+            <ChevronRight className="size-3.5" />
           </IconButton>
         </TooltipTrigger>
         <TooltipContent>{t('next_page')}</TooltipContent>

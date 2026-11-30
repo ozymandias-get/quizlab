@@ -16,9 +16,10 @@ import {
   SettingsTabIcon,
   SettingsTabIntro
 } from '@shared/ui/components/primitives'
+import { GridIcon, SliderIcon } from '@ui/components/Icons'
 import Slider from '@ui/components/Slider'
 
-import { ArrowDown, ArrowUp, SlidersHorizontal, SquaresFour } from '@phosphor-icons/react'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { memo, type ReactNode, useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
@@ -55,7 +56,7 @@ const ROW_IDLE =
 
 const BOTTOM_BAR_ICON = (
   <SettingsTabIcon>
-    <SlidersHorizontal className="h-5 w-5" />
+    <SliderIcon className="h-5 w-5" />
   </SettingsTabIcon>
 )
 
@@ -175,7 +176,7 @@ const BottomBarSettingsTab = memo(() => {
       <SettingsTabIntro icon={BOTTOM_BAR_ICON} description={t('bottom_bar_description')} />
 
       <SettingsSection
-        icon={<SlidersHorizontal className="h-4 w-4" />}
+        icon={<SliderIcon className="h-4 w-4" />}
         title={t('tools_visibility')}
         detail={t('tools_visibility_desc')}
       >
@@ -232,7 +233,7 @@ const BottomBarSettingsTab = memo(() => {
       </SettingsSection>
 
       <SettingsSection
-        icon={<SlidersHorizontal className="h-4 w-4" />}
+        icon={<SliderIcon className="h-4 w-4" />}
         title={t('bottom_bar_max_icons')}
         detail={t('bottom_bar_max_icons_desc')}
       >
@@ -260,7 +261,7 @@ const BottomBarSettingsTab = memo(() => {
       </SettingsSection>
 
       <SettingsSection
-        icon={<SquaresFour className="h-4 w-4" />}
+        icon={<GridIcon className="h-4 w-4" />}
         title={t('model_visibility')}
         detail={t('model_visibility_desc')}
       >

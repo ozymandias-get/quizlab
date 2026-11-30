@@ -43,7 +43,7 @@ export const EmptyState = ({
             sizeConfig.iconSize
           )}
         >
-          <Icon weight="duotone" className={sizeConfig.iconInner} />
+          <Icon className={sizeConfig.iconInner} />
         </div>
       )}
       <h3 className="text-ql-14 text-foreground mb-1 font-semibold tracking-tight">{title}</h3>

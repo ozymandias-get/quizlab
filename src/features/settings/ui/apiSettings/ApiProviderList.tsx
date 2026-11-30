@@ -2,7 +2,7 @@ import type { ApiProviderConfig } from '@shared-core/types'
 
 import { Button, EmptyState, SettingsSection } from '@shared/ui/components/primitives'
 
-import { HardDrives, Plus } from '@phosphor-icons/react'
+import { Plus, Server } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -42,10 +42,7 @@ function ApiProviderList({
   const { t } = useTranslation()
 
   return (
-    <SettingsSection
-      icon={<HardDrives className="h-4 w-4" />}
-      title={t('api_chat_providers_title')}
-    >
+    <SettingsSection icon={<Server className="h-4 w-4" />} title={t('api_chat_providers_title')}>
       {/* Provider labels stay at 11px; the button itself is the compact `xs` size. */}
       <div className="flex flex-wrap items-center justify-start gap-1.5">
         {Object.keys(DEFAULT_PROVIDER_TEMPLATES).map((key) => (
@@ -77,7 +74,7 @@ function ApiProviderList({
         <EmptyState
           bare
           size="sm"
-          icon={HardDrives}
+          icon={Server}
           title={t('api_chat_no_providers')}
           className="py-4"
         />

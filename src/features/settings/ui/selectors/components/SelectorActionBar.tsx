@@ -1,6 +1,6 @@
 import { Button } from '@shared/ui/components/primitives'
+import { LoaderIcon, RefreshIcon, TrashIcon } from '@ui/components/Icons'
 
-import { ArrowsClockwise, CircleNotch, Trash } from '@phosphor-icons/react'
 import { memo } from 'react'
 
 import type { SelectorEntry, TranslateFn, ValidationState } from '../types'
@@ -42,9 +42,9 @@ const SelectorActionBar = memo(function SelectorActionBar({
         className="gap-2 rounded-lg"
       >
         {validation.status === 'loading' ? (
-          <CircleNotch className="h-3.5 w-3.5 animate-spin" />
+          <LoaderIcon className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <ArrowsClockwise className="h-3.5 w-3.5" />
+          <RefreshIcon className="h-3.5 w-3.5" />
         )}
         <span className="text-ql-11 font-semibold">
           {t(canTestOnCurrentTab ? 'selectors_test_current_tab' : 'selectors_open_tab_and_test')}
@@ -61,7 +61,7 @@ const SelectorActionBar = memo(function SelectorActionBar({
           aria-label={t('delete_selectors')}
           className="gap-2 rounded-lg"
         >
-          <Trash className="h-3.5 w-3.5" />
+          <TrashIcon className="h-3.5 w-3.5" />
           <span className="text-ql-11 font-semibold">{t('reset')}</span>
         </Button>
       )}

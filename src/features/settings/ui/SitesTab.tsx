@@ -6,8 +6,8 @@ import { useAiModelActions, useAiModelsCatalog } from '@app/providers/ai-context
 import { useConfirmDialog } from '@shared/hooks'
 import { Logger } from '@shared/lib/logger'
 import { SettingsTabIcon } from '@shared/ui/components/primitives'
+import { GridIcon } from '@ui/components/Icons'
 
-import { SquaresFour } from '@phosphor-icons/react'
 import { memo, type MouseEvent, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -18,7 +18,7 @@ import SettingsCollectionTabShell from './shared/SettingsCollectionTabShell'
 
 const SITES_ICON = (
   <SettingsTabIcon>
-    <SquaresFour className="h-5 w-5" />
+    <GridIcon className="h-5 w-5" />
   </SettingsTabIcon>
 )
 

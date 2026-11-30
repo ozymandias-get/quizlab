@@ -1,7 +1,7 @@
 import { useClipboard } from '@shared/hooks/useClipboard'
 import { Button } from '@shared/ui/components/primitives'
 
-import { Check, Copy } from '@phosphor-icons/react'
+import { Check, Copy } from 'lucide-react'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 

@@ -1,7 +1,7 @@
 import { useAppearance } from '@app/providers'
 import { setDockHovered } from '@shared/stores/dockHoverStore'
 
-import { DotsSixVertical } from '@phosphor-icons/react'
+import { GripVertical } from 'lucide-react'
 import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -50,13 +50,13 @@ const HANDLE_CLASS =
  */
 const handlebarAboveDock = (
   <div className={`${HANDLE_CLASS} resizer-handle--above`}>
-    <DotsSixVertical className="text-muted h-3.5 w-3.5" />
+    <GripVertical className="text-muted h-3.5 w-3.5" />
   </div>
 )
 
 const handlebarBelowDock = (
   <div className={`${HANDLE_CLASS} resizer-handle--below`}>
-    <DotsSixVertical className="text-muted h-3.5 w-3.5" />
+    <GripVertical className="text-muted h-3.5 w-3.5" />
   </div>
 )
 

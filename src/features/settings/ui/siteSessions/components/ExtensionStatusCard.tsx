@@ -8,8 +8,9 @@ import {
 import { useClipboard } from '@shared/hooks/useClipboard'
 import { getElectronApi } from '@shared/lib/electronApi'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
+import { SettingsIcon } from '@ui/components/Icons'
 
-import { Check, CircleNotch, Copy, FolderOpen, Gear, Key } from '@phosphor-icons/react'
+import { Check, Copy, FolderInput, KeyRound, Loader2 } from 'lucide-react'
 import { memo, useCallback, useState } from 'react'
 
 interface ExtensionStatusCardProps {
@@ -99,7 +100,7 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
   const isDevBuild = extensionInfo?.environment === 'dev'
 
   return (
-    <SettingsSection icon={<Gear className="h-4 w-4" />} title={t('ws_extension_title')}>
+    <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_extension_title')}>
       <div className="border-border bg-surface @container flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <span
@@ -144,9 +145,9 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
             className="gap-1.5 @max-[420px]:flex-1"
           >
             {isInstalling ? (
-              <CircleNotch className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <FolderOpen className="h-3.5 w-3.5" />
+              <FolderInput className="h-3.5 w-3.5" />
             )}
             <span className="text-ql-11 font-semibold">{t('ws_extension_install_btn')}</span>
           </Button>
@@ -156,7 +157,7 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
             onClick={onShowPairing}
             className="gap-1.5 @max-[420px]:flex-1"
           >
-            <Key className="h-3.5 w-3.5" />
+            <KeyRound className="h-3.5 w-3.5" />
             <span className="text-ql-11 font-semibold">{t('ws_extension_pair_btn')}</span>
           </Button>
         </div>

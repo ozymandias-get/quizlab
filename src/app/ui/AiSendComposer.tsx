@@ -4,7 +4,7 @@ import { useLocalStorage } from '@shared/hooks'
 import { cn } from '@shared/lib/uiUtils'
 import { IconButton } from '@shared/ui/components/primitives'
 
-import { CaretDown, CircleNotch, Sparkle } from '@phosphor-icons/react'
+import { ChevronDown, Loader2, Sparkles } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -451,9 +451,9 @@ function AiSendComposer({
                 aria-hidden
               >
                 {isSending ? (
-                  <CircleNotch className="size-3.5 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <Sparkle className="size-3.5" />
+                  <Sparkles className="size-3.5" />
                 )}
               </span>
               <p className="text-ql-12 text-foreground tracking-ql-tight shrink-0 font-semibold">
@@ -493,7 +493,7 @@ function AiSendComposer({
                 aria-controls="ai-draft-dock-body"
                 className="text-muted hover:text-foreground"
               >
-                <CaretDown className="size-3.5" aria-hidden />
+                <ChevronDown className="size-3.5" aria-hidden />
               </IconButton>
             </header>
 

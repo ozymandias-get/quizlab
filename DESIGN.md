@@ -6,7 +6,7 @@ the central theme. Do not solve it locally.
 
 - **Library:** HeroUI v3 (`@heroui/react` + `@heroui/styles`, pinned `3.2.8`)
 - **Styling:** Tailwind CSS v4 with HeroUI semantic tokens
-- **Icons:** Phosphor Icons (`@phosphor-icons/react`)
+- **Icons:** Lucide React
 - **Animation:** HeroUI built-ins, CSS transitions and CSS keyframes only
 - **Theme source of truth:** `src/shared/styles/modules/_theme.css`
 - **App extensions (type scale, z-index, motion aliases):** `src/shared/styles/index.css`
@@ -220,11 +220,8 @@ xl/2xl` from it in rem, so the rendered values scale with the root font size
 - Control heights: xs 24px, sm 28px, default 34px, lg 36px, icon 32px.
   Buttons and fields share the defaults so adjacent edges align. Menu rows use
   `min-h-8` (32px); the toolbar is 48px with 32px controls.
-- Icon sizes: 14px inline, 16px toolbar, 18px nav, 20px hero. Phosphor Icons
-  use `duotone` as the application default; `fill` marks toggled/selected
-  states (favorites, stop). `bold` is limited to tiny status badges. The global
-  default lives in the root `IconContext`, so call sites only override when a
-  state needs a different weight.
+- Icon sizes: 14px inline, 16px toolbar, 18px nav, 20px hero. Lucide stroke is
+  globally `1.75`.
 - Minimum supported window: 1000×600 (`APP_CONFIG.WINDOW.MIN_*`). Test Turkish
   and English long strings at that size.
 - Root font size: 15px, stepping to 14/13/12px below 1280/1024/768px. HeroUI

@@ -1,7 +1,7 @@
 import { useClipboard } from '@shared/hooks/useClipboard'
 import { Button } from '@shared/ui/components/primitives'
 
-import { Check } from '@phosphor-icons/react'
+import { Check } from 'lucide-react'
 import { memo } from 'react'
 
 interface AppInfoSectionProps {

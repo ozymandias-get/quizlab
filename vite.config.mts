@@ -139,7 +139,7 @@ function createManualChunks(id: string) {
     id.includes('@internationalized')
   )
     return 'vendor-heroui'
-  if (id.includes('@phosphor-icons/react')) return 'vendor-phosphor'
+  if (id.includes('lucide-react')) return 'vendor-lucide'
   if (id.includes('react-colorful')) return 'vendor-colorful'
   if (id.includes('pdfjs-dist')) return 'vendor-pdf'
   if (id.includes('zustand')) return 'vendor-state'
@@ -188,7 +188,7 @@ export default defineConfig({
               test: /@heroui|react-aria|react-stately|@internationalized/,
               name: 'vendor-heroui'
             },
-            { test: /@phosphor-icons\/react/, name: 'vendor-phosphor' },
+            { test: /lucide-react/, name: 'vendor-lucide' },
             { test: /react-colorful/, name: 'vendor-colorful' },
             { test: /pdfjs-dist/, name: 'vendor-pdf' },
             { test: /zustand/, name: 'vendor-state' },

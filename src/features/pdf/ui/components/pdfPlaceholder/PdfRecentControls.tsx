@@ -1,8 +1,8 @@
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
 import { ListBox, SearchField, Select } from '@heroui/react'
-import { ArrowsDownUp, ClockCounterClockwise, MagnifyingGlass, Trash } from '@phosphor-icons/react'
 import type { TFunction } from 'i18next'
+import { ArrowUpDown, History, Search, Trash2 } from 'lucide-react'
 import { memo, useCallback } from 'react'
 
 import type { SortMode } from './types'
@@ -44,7 +44,7 @@ function PdfRecentControls({
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="border-border/80 bg-default/70 text-muted flex size-7 shrink-0 items-center justify-center rounded-lg border">
-            <ClockCounterClockwise className="h-3.5 w-3.5" />
+            <History className="h-3.5 w-3.5" />
           </span>
           <h3 className="text-ql-13 text-foreground truncate font-semibold">
             {t('resume_reading')}
@@ -68,7 +68,7 @@ function PdfRecentControls({
               className="text-muted hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/20"
               aria-label={t('clear_recent')}
             >
-              <Trash className="h-3.5 w-3.5" />
+              <Trash2 className="h-3.5 w-3.5" />
             </IconButton>
           </WithTooltip>
         )}
@@ -87,7 +87,7 @@ function PdfRecentControls({
             className="text-muted @min-[440px]:hidden"
             aria-label={t('search_recent')}
           >
-            <MagnifyingGlass className="h-3.5 w-3.5" />
+            <Search className="h-3.5 w-3.5" />
           </IconButton>
 
           <div
@@ -115,7 +115,7 @@ function PdfRecentControls({
             aria-label={t('sort_recent_list')}
           >
             <Select.Trigger className="border-border/80 bg-default/40 hover:bg-default/70 hover:border-border-secondary text-foreground text-ql-12 h-8 min-h-8 shrink-0 items-center gap-1.5 rounded-lg border py-0 ps-2.5 pe-7 transition-colors [&_svg]:size-3.5">
-              <ArrowsDownUp className="text-muted pointer-events-none shrink-0" />
+              <ArrowUpDown className="text-muted pointer-events-none shrink-0" />
               <Select.Value />
               <Select.Indicator />
             </Select.Trigger>

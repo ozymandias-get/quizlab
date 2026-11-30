@@ -1,15 +1,7 @@
 import { useClipboard } from '@shared/hooks/useClipboard'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
-import {
-  Check,
-  Copy,
-  SpeakerHigh,
-  Square,
-  ThumbsDown,
-  ThumbsUp,
-  Trash
-} from '@phosphor-icons/react'
+import { Check, Copy, Square, ThumbsDown, ThumbsUp, Trash2, Volume2 } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -144,10 +136,10 @@ export const TtsButton = memo(function TtsButton({
         {isSpeaking ? (
           <span className="relative flex size-3.5 items-center justify-center" aria-hidden>
             <span className="bg-default-hover absolute inset-0 animate-ping rounded-full" />
-            <Square weight="fill" className="relative size-3.5" />
+            <Square className="relative size-3.5" />
           </span>
         ) : (
-          <SpeakerHigh />
+          <Volume2 />
         )}
       </IconButton>
     </WithTooltip>
@@ -207,7 +199,7 @@ export const DeleteButton = memo(function DeleteButton({
         className="text-ql-10 text-muted hover:bg-danger/10 hover:text-danger"
         aria-label={t('api_chat_delete')}
       >
-        <Trash />
+        <Trash2 />
       </IconButton>
     </WithTooltip>
   )

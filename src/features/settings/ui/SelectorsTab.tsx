@@ -1,6 +1,6 @@
 import { SettingsTabIcon, SettingsTabIntro } from '@shared/ui/components/primitives'
+import { SelectorIcon } from '@ui/components/Icons'
 
-import { CursorClick } from '@phosphor-icons/react'
 import { memo, useCallback } from 'react'
 
 import SelectorsList from './selectors/components/SelectorsList'
@@ -9,7 +9,7 @@ import type { SelectorsTabProps } from './selectors/types'
 
 const SELECTORS_ICON = (
   <SettingsTabIcon>
-    <CursorClick className="h-5 w-5" />
+    <SelectorIcon className="h-5 w-5" />
   </SettingsTabIcon>
 )
 

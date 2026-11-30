@@ -1,7 +1,7 @@
 import { Textarea } from '@app/components/ui/textarea'
 import { SettingsRowIcon } from '@shared/ui/components/primitives'
 
-import { Brain, Terminal, UserCircle } from '@phosphor-icons/react'
+import { Brain, Terminal, UserRound } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -52,7 +52,7 @@ const PromptSettingsSection = memo(function PromptSettingsSection({
       <div className="text-ql-12 flex flex-col gap-2">
         <div className="flex items-start gap-3">
           <SettingsRowIcon>
-            <UserCircle className="h-4 w-4" />
+            <UserRound className="h-4 w-4" />
           </SettingsRowIcon>
           <div className="min-w-0 flex-1">
             <h3 className="text-ql-13 text-foreground font-semibold">

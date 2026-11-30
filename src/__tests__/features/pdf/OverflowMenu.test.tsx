@@ -3,7 +3,7 @@ import type { PdfTab } from '@features/pdf/hooks/types'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
 import { fireEvent, render, screen } from '@testing-library/react'
-import { FileText } from '@phosphor-icons/react'
+import { FileText } from 'lucide-react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const tabs: PdfTab[] = [

@@ -4,7 +4,7 @@ import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
 import { Button } from '@shared/ui/components/primitives'
 
-import { FileText, UploadSimple } from '@phosphor-icons/react'
+import { FileText, Upload } from 'lucide-react'
 import { memo, useCallback } from 'react'
 
 import PdfRecentControls from './pdfPlaceholder/PdfRecentControls'
@@ -84,7 +84,7 @@ function PdfPlaceholder({
                       'color-mix(in srgb, var(--selection-color-source, var(--accent)) 25%, transparent)'
                   }}
                 >
-                  <UploadSimple className="h-6 w-6" />
+                  <Upload className="h-6 w-6" />
                 </span>
 
                 <div className="space-y-1.5">

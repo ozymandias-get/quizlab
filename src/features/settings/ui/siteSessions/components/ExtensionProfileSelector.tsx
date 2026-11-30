@@ -11,8 +11,9 @@ import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
 import { useConfirmDialog } from '@shared/hooks/useConfirmDialog'
 import { useToastActions } from '@shared/stores/toastStore'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
+import { SettingsIcon } from '@ui/components/Icons'
 
-import { Check, Gear, Laptop, Trash } from '@phosphor-icons/react'
+import { Check, Laptop, Trash2 } from 'lucide-react'
 import { memo, useCallback, useRef, useState } from 'react'
 
 interface ExtensionProfileSelectorProps {
@@ -202,7 +203,7 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
   if (profiles.length === 0) return null
 
   return (
-    <SettingsSection icon={<Gear className="h-4 w-4" />} title={t('ws_profile_title')}>
+    <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_profile_title')}>
       <div className="flex flex-col gap-3">
         <p className="text-ql-12 text-muted leading-relaxed">{t('ws_profile_desc')}</p>
 
@@ -249,7 +250,7 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
                     aria-label={`${t('ws_profile_remove_btn')} ${profile.name}`}
                     title={t('ws_profile_remove_btn')}
                   >
-                    <Trash className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                   <Button
                     type="button"

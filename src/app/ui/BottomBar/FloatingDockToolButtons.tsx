@@ -12,7 +12,7 @@ import { useAppearance } from '@app/providers'
 import { useAiModelsCatalog, useAiTabActions, useAiTabsSliceState } from '@app/providers/ai-context'
 import { getAiIcon } from '@ui/components/Icons'
 
-import { ArrowsLeftRight, ArrowsOut, Gear, Globe, Sparkle } from '@phosphor-icons/react'
+import { ArrowLeftRight, Globe, Maximize2, Settings, Sparkles } from 'lucide-react'
 import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -28,7 +28,7 @@ export const SettingsToolButton = memo(function SettingsToolButton({
 
   return (
     <FloatingDockIcon id="tour-target-tool-settings" title={t('settings')} onClick={handleClick}>
-      <Gear className="h-5 w-5" />
+      <Settings className="h-5 w-5" />
     </FloatingDockIcon>
   )
 })
@@ -44,7 +44,7 @@ export const SwapToolButton = memo(function SwapToolButton() {
       onClick={toggleLayoutSwap}
       isActive={isLayoutSwapped}
     >
-      <ArrowsLeftRight
+      <ArrowLeftRight
         className={`motion-slow h-5 w-5 transition-transform ${isLayoutSwapped ? 'rotate-180' : 'rotate-0'}`}
       />
     </FloatingDockIcon>
@@ -75,7 +75,7 @@ export const PdfFocusToolButton = memo(function PdfFocusToolButton() {
       onClick={handleClick}
       disabled={!isPdfFocusable}
     >
-      <ArrowsOut className="h-5 w-5" />
+      <Maximize2 className="h-5 w-5" />
     </FloatingDockIcon>
   )
 })
@@ -87,7 +87,7 @@ export const AiFocusToolButton = memo(function AiFocusToolButton() {
 
   return (
     <FloatingDockIcon id="tour-target-tool-ai-focus" title={t('ai_focus')} onClick={handleClick}>
-      <Sparkle className="h-5 w-5" />
+      <Sparkles className="h-5 w-5" />
     </FloatingDockIcon>
   )
 })

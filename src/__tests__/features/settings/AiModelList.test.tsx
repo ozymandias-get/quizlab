@@ -13,6 +13,13 @@ function renderWithTooltip(ui: ReactNode) {
 }
 
 vi.mock('@ui/components/Icons', () => ({
+  GridIcon: ({ className }: { className?: string }) => <span className={className}>GridIcon</span>,
+  TrashIcon: ({ className }: { className?: string }) => (
+    <span className={className}>TrashIcon</span>
+  ),
+  RefreshIcon: ({ className }: { className?: string }) => (
+    <span className={className}>RefreshIcon</span>
+  ),
   getAiIcon: vi.fn((icon: string) => (icon === 'chatgpt' ? <span>ChatGptIcon</span> : null))
 }))
 
@@ -80,6 +87,7 @@ describe('AiModelList', () => {
     expect(screen.getByText('ChatGPT Translated')).toBeInTheDocument()
     expect(screen.getByText('Custom Display')).toBeInTheDocument()
     expect(screen.getByText('ChatGptIcon')).toBeInTheDocument()
+    expect(screen.getByText('GridIcon')).toBeInTheDocument()
   })
 
   it('favorites a disabled model separately from enabling or choosing the default model', () => {
@@ -179,7 +187,7 @@ describe('AiModelList', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete custom AI' }))
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Delete custom AI' })).toBeInTheDocument()
+      expect(screen.getByText('TrashIcon')).toBeInTheDocument()
     })
 
     expect(handleDeleteAi).toHaveBeenCalledWith(expect.any(Object), 'custom-model', 'Custom Name')

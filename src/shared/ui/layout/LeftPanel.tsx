@@ -11,8 +11,8 @@ import type {
 import { useSharedDragDrop } from '@shared/hooks/useSharedDragDrop'
 import { InlineSpinner } from '@shared/ui/components/primitives'
 import ErrorBoundary from '@ui/components/ErrorBoundary'
+import { ImportIcon } from '@ui/components/Icons'
 
-import { FileArrowDown } from '@phosphor-icons/react'
 import { lazy, memo, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -58,7 +58,7 @@ const DropOverlay = ({ isVisible, t }: { isVisible: boolean; t: (key: string) =>
     <div className="z-overlay animate-surface-in motion-normal bg-background/80 absolute inset-0 flex items-center justify-center p-6">
       <div className="border-border bg-surface relative flex w-full max-w-xs flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed p-6 text-center shadow-[var(--overlay-shadow)]">
         <div className="border-border bg-default text-foreground flex h-12 w-12 items-center justify-center rounded-xl border">
-          <FileArrowDown className="h-6 w-6" />
+          <ImportIcon className="h-6 w-6" />
         </div>
         <div>
           <h3 className="text-ql-13 text-foreground font-semibold tracking-tight">

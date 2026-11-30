@@ -1,6 +1,6 @@
 import { Avatar, AvatarFallback } from '@app/components/ui/avatar'
 
-import { Robot, User } from '@phosphor-icons/react'
+import { Bot, User } from 'lucide-react'
 import { memo } from 'react'
 
 import { formatTime } from './chatUtils'
@@ -10,7 +10,7 @@ export const AiAvatar = memo(function AiAvatar() {
     <div className="relative shrink-0">
       <Avatar className="border-accent/20 bg-default size-7.5 rounded-lg border select-none [&>span]:rounded-lg">
         <AvatarFallback className="text-accent rounded-lg bg-transparent">
-          <Robot className="size-4" />
+          <Bot className="size-4" />
         </AvatarFallback>
       </Avatar>
       <span className="absolute -right-0.5 -bottom-0.5 flex h-2 w-2">

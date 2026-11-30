@@ -1,7 +1,7 @@
 import SettingsNavItem from '@features/settings/ui/shared/SettingsNavItem'
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { Gear } from '@phosphor-icons/react'
+import { Settings } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 
 describe('SettingsNavItem', () => {
@@ -10,7 +10,7 @@ describe('SettingsNavItem', () => {
     render(
       <SettingsNavItem
         label={label}
-        icon={Gear}
+        icon={Settings}
         tabId="site-sessions"
         isActive={false}
         onSelect={vi.fn()}

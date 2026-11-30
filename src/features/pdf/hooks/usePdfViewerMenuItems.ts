@@ -1,6 +1,6 @@
 import type { PdfActionPoint } from '@shared-core/types'
 
-import { ArrowsClockwise, Crop, Image as ImageIcon, TextT } from '@phosphor-icons/react'
+import { Crop, Image as ImageIcon, RefreshCw, Type } from 'lucide-react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import { useCallback, useMemo } from 'react'
 
@@ -80,7 +80,7 @@ export function usePdfViewerMenuItems(input: MenuItemsInput): MenuItemsOutput {
     () => [
       {
         label: tt('pdf_add_current_page_text_to_ai'),
-        icon: TextT,
+        icon: Type,
         onClick: handleAddCurrentPageTextToAi
       },
       { label: tt('pdf_send_page_as_image'), icon: ImageIcon, onClick: handleSendPageAsImageToAi },
@@ -88,7 +88,7 @@ export function usePdfViewerMenuItems(input: MenuItemsInput): MenuItemsOutput {
       { separator: true, label: '', onClick: () => {} },
       {
         label: t('ctx_reload'),
-        icon: ArrowsClockwise,
+        icon: RefreshCw,
         onClick: handleReload,
         danger: true
       }

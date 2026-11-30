@@ -1,7 +1,6 @@
 import { cn } from '@shared/lib/uiUtils'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
-
-import { X } from '@phosphor-icons/react'
+import { XIcon } from '@ui/components/Icons'
 
 interface FocusCloseButtonProps extends React.ComponentProps<typeof IconButton> {
   label: string
@@ -24,7 +23,7 @@ const FocusCloseButton = ({ label, className, ...rest }: FocusCloseButtonProps) 
           )}
           {...rest}
         >
-          <X />
+          <XIcon />
         </IconButton>
       </WithTooltip>
     </div>

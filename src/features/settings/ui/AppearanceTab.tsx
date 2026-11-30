@@ -1,7 +1,7 @@
 import { useAppearance } from '@app/providers'
 import { SettingsTabIcon, SettingsTabIntro } from '@shared/ui/components/primitives'
+import { EyeIcon } from '@ui/components/Icons'
 
-import { Eye } from '@phosphor-icons/react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
@@ -13,7 +13,7 @@ import ThemeModeSettings from './appearance/ThemeModeSettings'
 
 const APPEARANCE_ICON = (
   <SettingsTabIcon>
-    <Eye className="h-5 w-5" />
+    <EyeIcon className="h-5 w-5" />
   </SettingsTabIcon>
 )
 

@@ -6,7 +6,7 @@ import { useToastActions } from '@shared/stores/toastStore'
 import { EmptyState } from '@shared/ui/components/primitives'
 
 import { SearchField } from '@heroui/react'
-import { Globe } from '@phosphor-icons/react'
+import { Globe } from 'lucide-react'
 import { memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
 
 import AiModelRow from './AiModelRow'

@@ -3,8 +3,8 @@ import { DialogBackdrop } from '@app/components/ui/dialog'
 import { Separator } from '@app/components/ui/separator'
 import { useConfirmDialog, useDialogBehavior } from '@shared/hooks'
 import { Button } from '@shared/ui/components/primitives'
+import { CloseIcon, SettingsIcon } from '@ui/components/Icons'
 
-import { Gear, X } from '@phosphor-icons/react'
 import { memo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -91,7 +91,7 @@ const SettingsModal = memo(function SettingsModal({
           <header className="flex shrink-0 items-center justify-between px-4 py-3">
             <div className="flex items-center gap-3">
               <div className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border">
-                <Gear className="h-4 w-4" />
+                <SettingsIcon className="h-4 w-4" />
               </div>
               <div className="space-y-0.5">
                 <h1
@@ -113,7 +113,7 @@ const SettingsModal = memo(function SettingsModal({
               aria-label={t('tab_close')}
               className="text-muted hover:bg-default hover:text-foreground rounded-lg"
             >
-              <X className="h-3.5 w-3.5" />
+              <CloseIcon className="h-3.5 w-3.5" />
             </Button>
           </header>
 

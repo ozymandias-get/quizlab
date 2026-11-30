@@ -8,7 +8,7 @@ import {
 } from '@shared/ui/components/primitives'
 
 import { SearchField, ToggleButton } from '@heroui/react'
-import { FileText, MagnifyingGlass, X } from '@phosphor-icons/react'
+import { FileText, Search, X } from 'lucide-react'
 import { type KeyboardEvent, memo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -113,7 +113,7 @@ function PdfSearchBar({
 
           <div className="flex items-center gap-1.5 @max-[190px]:hidden">
             <div className="text-muted group-hover:text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors">
-              <MagnifyingGlass className="h-3.5 w-3.5" />
+              <Search className="h-3.5 w-3.5" />
             </div>
           </div>
         </Button>
@@ -217,7 +217,7 @@ function PdfSearchBar({
                     onClick={() => keyword.trim() && onSearch()}
                     aria-label={t('search')}
                   >
-                    <MagnifyingGlass className="size-3.5" />
+                    <Search className="size-3.5" />
                   </IconButton>
                 </TooltipTrigger>
                 <TooltipContent>{t('search')}</TooltipContent>

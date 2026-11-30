@@ -1,7 +1,7 @@
 import { Button, WithTooltip } from '@shared/ui/components/primitives'
 import { AiIcon } from '@ui/components/icons/AiIcon'
 
-import { Clock, Plus } from '@phosphor-icons/react'
+import { Clock, Plus } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 

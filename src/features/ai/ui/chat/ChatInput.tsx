@@ -8,7 +8,7 @@ import { Textarea } from '@app/components/ui/textarea'
 import { formatBytes } from '@shared/lib/formatUtils'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
-import { Image as ImageIcon, PaperPlaneTilt, Square, Trash, X } from '@phosphor-icons/react'
+import { Image as ImageIcon, Send, Square, Trash2, X } from 'lucide-react'
 import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -246,7 +246,7 @@ const ChatInput = memo(function ChatInput({
                     className="hover:bg-danger/10 hover:border-danger/30 hover:text-danger"
                     aria-label={t('api_chat_clear')}
                   >
-                    <Trash />
+                    <Trash2 />
                   </IconButton>
                 </WithTooltip>
               )}
@@ -260,7 +260,7 @@ const ChatInput = memo(function ChatInput({
                     onClick={onStop}
                     aria-label={t('api_chat_stop')}
                   >
-                    <Square weight="fill" />
+                    <Square className="fill-current" />
                   </IconButton>
                 </WithTooltip>
               ) : (
@@ -278,7 +278,7 @@ const ChatInput = memo(function ChatInput({
                     }
                     aria-label={t('api_chat_send')}
                   >
-                    <PaperPlaneTilt />
+                    <Send />
                   </IconButton>
                 </WithTooltip>
               )}

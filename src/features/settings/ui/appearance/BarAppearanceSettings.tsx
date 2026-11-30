@@ -1,7 +1,7 @@
 import { SettingsSection } from '@shared/ui/components/primitives'
+import { SliderIcon } from '@ui/components/Icons'
 import Slider from '@ui/components/Slider'
 
-import { SlidersHorizontal } from '@phosphor-icons/react'
 import { memo, useCallback } from 'react'
 
 interface BarAppearanceSettingsProps {
@@ -30,7 +30,7 @@ const BarAppearanceSettings = memo(
     )
     return (
       <SettingsSection
-        icon={<SlidersHorizontal className="h-4 w-4" />}
+        icon={<SliderIcon className="h-4 w-4" />}
         title={t('bar_appearance')}
         detail={t('opacity_scale')}
       >

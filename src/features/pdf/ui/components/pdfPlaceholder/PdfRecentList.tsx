@@ -2,7 +2,7 @@ import { usePdfTabStore } from '@features/pdf/store/usePdfTabStore'
 
 import { Button, EmptyState } from '@shared/ui/components/primitives'
 
-import { ClockCounterClockwise, MagnifyingGlass } from '@phosphor-icons/react'
+import { History, SearchX } from 'lucide-react'
 import { memo } from 'react'
 
 import PdfRecentListItem from './PdfRecentListItem'
@@ -49,7 +49,7 @@ function PdfRecentList({
     return (
       <div className="flex flex-1 items-center justify-center py-6">
         <EmptyState
-          icon={ClockCounterClockwise}
+          icon={History}
           title={t('resume_empty_title')}
           description={t('resume_empty_desc')}
           size="sm"
@@ -63,7 +63,7 @@ function PdfRecentList({
     return (
       <div className="flex flex-1 items-center justify-center py-6">
         <EmptyState
-          icon={MagnifyingGlass}
+          icon={SearchX}
           title={t('search_no_results')}
           description={t('search_no_results_desc')}
           size="sm"

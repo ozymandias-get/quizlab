@@ -2,7 +2,7 @@ import { MagicCard } from '@app/components/ui/magic-card'
 import { Button, IconButton } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
-import { Link, PushPin, X } from '@phosphor-icons/react'
+import { Link2, Pin, X } from 'lucide-react'
 import { memo, type MouseEvent as ReactMouseEvent, Suspense, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -118,13 +118,13 @@ const AiHomePinnedProjects = memo(function AiHomePinnedProjects({
                         >
                           {project.name}
                         </h3>
-                        <PushPin aria-hidden className="text-accent/70 ml-auto h-3 w-3 shrink-0" />
+                        <Pin aria-hidden className="text-accent/70 ml-auto h-3 w-3 shrink-0" />
                       </div>
                       <p
                         className="text-ql-11 text-muted mt-0.5 flex min-w-0 items-center gap-1.5"
                         title={siteName}
                       >
-                        <Link aria-hidden className="h-3 w-3 shrink-0" />
+                        <Link2 aria-hidden className="h-3 w-3 shrink-0" />
                         <span className="truncate">{siteName}</span>
                       </p>
                     </div>

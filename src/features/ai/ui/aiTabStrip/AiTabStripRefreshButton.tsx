@@ -1,6 +1,6 @@
 import { ToolbarButton } from '@shared/ui/components/primitives'
 
-import { ArrowsClockwise } from '@phosphor-icons/react'
+import { RefreshCw } from 'lucide-react'
 import { memo } from 'react'
 
 interface AiTabStripRefreshButtonProps {
@@ -17,7 +17,7 @@ const AiTabStripRefreshButton = memo(function AiTabStripRefreshButton({
   return (
     <div className="flex shrink-0">
       <ToolbarButton
-        icon={ArrowsClockwise}
+        icon={RefreshCw}
         disabled={disabled}
         tooltip={title}
         tooltipSide="top"

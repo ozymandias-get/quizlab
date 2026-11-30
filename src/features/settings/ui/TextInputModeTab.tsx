@@ -16,14 +16,14 @@ import {
 import { Radio, RadioGroup, ToggleButton, ToggleButtonGroup } from '@heroui/react'
 import {
   ArrowRight,
-  ChatText,
-  Clipboard,
+  ClipboardPaste,
   FileText,
   Gauge,
   Keyboard,
-  PencilLine,
-  Sparkle
-} from '@phosphor-icons/react'
+  MessageSquare,
+  PenLine,
+  Sparkles
+} from 'lucide-react'
 import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -37,19 +37,19 @@ const TEXT_INPUT_MODE_OPTIONS: {
     value: 'auto',
     labelKey: 'text_input_mode_auto',
     descKey: 'text_input_mode_auto_desc',
-    icon: Sparkle
+    icon: Sparkles
   },
   {
     value: 'paste',
     labelKey: 'text_input_mode_paste',
     descKey: 'text_input_mode_paste_desc',
-    icon: Clipboard
+    icon: ClipboardPaste
   },
   {
     value: 'typing',
     labelKey: 'text_input_mode_typing',
     descKey: 'text_input_mode_typing_desc',
-    icon: PencilLine
+    icon: PenLine
   }
 ]
 
@@ -170,7 +170,7 @@ const TextInputModeTab = memo(() => {
             />
             <ArrowRight className="text-muted/50 size-3.5 shrink-0" aria-hidden />
             <FlowStep
-              icon={ChatText}
+              icon={MessageSquare}
               label={t('api_chat_title')}
               caption={t('text_input_flow_chat')}
             />

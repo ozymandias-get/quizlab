@@ -10,8 +10,8 @@ import {
 import { useConfirmDialog } from '@shared/hooks'
 import { Logger } from '@shared/lib/logger'
 import { SettingsSection, SettingsTabIcon } from '@shared/ui/components/primitives'
+import { GridIcon } from '@ui/components/Icons'
 
-import { SquaresFour } from '@phosphor-icons/react'
 import { memo, type MouseEvent, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -21,7 +21,7 @@ import SettingsCollectionTabShell from './shared/SettingsCollectionTabShell'
 
 const MODELS_ICON = (
   <SettingsTabIcon>
-    <SquaresFour className="h-5 w-5" />
+    <GridIcon className="h-5 w-5" />
   </SettingsTabIcon>
 )
 
@@ -157,7 +157,7 @@ const ModelsTab = memo(() => {
           />
         }
         list={
-          <SettingsSection icon={<SquaresFour className="h-4 w-4" />} title={t('models')}>
+          <SettingsSection icon={<GridIcon className="h-4 w-4" />} title={t('models')}>
             <AiModelList
               modelsList={modelsList}
               enabledModels={enabledModels}

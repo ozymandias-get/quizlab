@@ -1,7 +1,7 @@
 import { Logger } from '@shared/lib/logger'
 
-import { ArrowsClockwise, Copy, Warning } from '@phosphor-icons/react'
 import i18next from 'i18next'
+import { AlertTriangle, Copy, RefreshCw } from 'lucide-react'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 
 /** Catches subtree render errors and shows a recovery UI. */
@@ -161,7 +161,7 @@ function ErrorPanel({ error, componentStack, title, onRetry, onCopy }: ErrorPane
         <div className="err-markWrap" aria-hidden="true">
           <div className="err-markGlow" />
           <div className="err-mark">
-            <Warning className="size-7" />
+            <AlertTriangle className="size-7" />
           </div>
         </div>
 
@@ -186,7 +186,7 @@ function ErrorPanel({ error, componentStack, title, onRetry, onCopy }: ErrorPane
             className="err-btn-primary"
             data-testid="error-boundary-retry"
           >
-            <ArrowsClockwise className="size-4" />
+            <RefreshCw className="size-4" />
             {translate('try_again')}
           </button>
           <button

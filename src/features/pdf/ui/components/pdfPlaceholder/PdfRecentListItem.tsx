@@ -10,7 +10,7 @@ import {
   WithTooltip
 } from '@shared/ui/components/primitives'
 
-import { FileText, FolderOpen, Play, Trash } from '@phosphor-icons/react'
+import { FileText, FolderOpen, Play, Trash2 } from 'lucide-react'
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
@@ -286,7 +286,7 @@ function PdfRecentListItem({
                     className="text-muted/70 motion-normal hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/20 ease-standard opacity-70 transition-[opacity,background-color,color] group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
                     aria-label={t('remove_from_history')}
                   >
-                    <Trash className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </IconButton>
                 </WithTooltip>
               )}

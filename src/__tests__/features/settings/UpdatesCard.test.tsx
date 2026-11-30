@@ -4,10 +4,23 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps, ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+vi.mock('@ui/components/Icons', () => ({
+  RefreshIcon: ({ className }: { className?: string }) => (
+    <span className={className}>RefreshIcon</span>
+  ),
+  InfoIcon: ({ className }: { className?: string }) => <span className={className}>InfoIcon</span>,
+  DownloadIcon: ({ className }: { className?: string }) => (
+    <span className={className}>DownloadIcon</span>
+  ),
+  LoaderIcon: ({ className }: { className?: string }) => (
+    <span className={className}>LoaderIcon</span>
+  )
+}))
+
 // Only the tooltip is stubbed: it renders through a portal, so a click on the
-// wrapped control never reaches the trigger from this test. The primitive barrel
-// re-exports this module, so the stub defines every name it exports —
-// `WithTooltip` included — or the barrel's own initialisation fails.
+// wrapped control never reaches the trigger from this test. The barrel re-exports
+// this module, so the stub has to define every name it exports — `WithTooltip`
+// included — or the barrel's own initialisation fails.
 vi.mock('@shared/ui/components/primitives/tooltip', () => ({
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
   TooltipTrigger: ({ children, ...props }: any) => <span {...props}>{children}</span>,

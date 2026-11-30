@@ -159,7 +159,7 @@ Appearance — hub opacity and scale, and the selection colour:
 | PDF engine       | `pdfjs-dist@6.5.438` with QuizLab's own native viewer, worker `pdf.worker.min.mjs` |
 | Styling          | Tailwind CSS 4 with HeroUI semantic tokens, plus a small number of CSS modules     |
 | State            | Zustand 5 for cross-component state, TanStack React Query 5 for IPC-backed reads   |
-| UI primitives    | HeroUI v3 (React Aria), Phosphor icons                                             |
+| UI primitives    | HeroUI v3 (React Aria), Lucide icons                                               |
 | Motion / effects | CSS transitions and keyframes, HeroUI built-ins, Inter Variable (Fontsource)       |
 | i18n             | i18next + react-i18next                                                            |
 | Tests            | Vitest 5 + Testing Library                                                         |

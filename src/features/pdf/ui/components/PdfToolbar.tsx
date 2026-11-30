@@ -8,15 +8,15 @@ import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
 import { ToggleButton, Toolbar } from '@heroui/react'
 import {
-  ArrowsClockwise,
-  DotsThree,
   Hand,
-  MagnifyingGlassMinus as ZoomOutIcon,
-  MagnifyingGlassPlus as ZoomInIcon,
-  Rows,
-  SidebarSimple,
-  Square
-} from '@phosphor-icons/react'
+  MoreHorizontal,
+  PanelLeft,
+  RefreshCw,
+  Rows3,
+  Square,
+  ZoomIn as ZoomInIcon,
+  ZoomOut as ZoomOutIcon
+} from 'lucide-react'
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
@@ -363,7 +363,7 @@ function PdfToolbar({
                 className="text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0"
                 data-testid="pdf-thumbnails-toggle"
               >
-                <SidebarSimple className="size-3.5" aria-hidden="true" />
+                <PanelLeft className="size-3.5" aria-hidden="true" />
               </ToggleButton>
             </WithTooltip>
           )}
@@ -382,7 +382,7 @@ function PdfToolbar({
                 {wheelPageTurnEnabled ? (
                   <Square className="size-3.5" aria-hidden="true" />
                 ) : (
-                  <Rows className="size-3.5" aria-hidden="true" />
+                  <Rows3 className="size-3.5" aria-hidden="true" />
                 )}
               </ToggleButton>
             </WithTooltip>
@@ -412,7 +412,7 @@ function PdfToolbar({
                 className={cn(TOGGLE_IDLE, 'motion-normal transition-colors')}
                 data-testid="pdf-toolbar-reload"
               >
-                <ArrowsClockwise className="size-3.5" aria-hidden="true" />
+                <RefreshCw className="size-3.5" aria-hidden="true" />
               </IconButton>
             </WithTooltip>
           )}
@@ -434,7 +434,7 @@ function PdfToolbar({
               className={cn(TOGGLE_IDLE, 'motion-normal transition-colors')}
               data-testid="pdf-toolbar-more"
             >
-              <DotsThree className="size-3.5" aria-hidden="true" />
+              <MoreHorizontal className="size-3.5" aria-hidden="true" />
             </IconButton>
           </WithTooltip>
           {isCompactMenuOpen && (
@@ -448,7 +448,7 @@ function PdfToolbar({
             >
               {onToggleThumbnailRail && (
                 <MenuItem
-                  icon={<SidebarSimple />}
+                  icon={<PanelLeft />}
                   aria-pressed={thumbnailRailOpen}
                   onClick={() => {
                     onToggleThumbnailRail()
@@ -460,7 +460,7 @@ function PdfToolbar({
               )}
               {onToggleWheelPageTurn && (
                 <MenuItem
-                  icon={wheelPageTurnEnabled ? <Square /> : <Rows />}
+                  icon={wheelPageTurnEnabled ? <Square /> : <Rows3 />}
                   aria-pressed={wheelPageTurnEnabled}
                   onClick={() => {
                     onToggleWheelPageTurn()
@@ -482,7 +482,7 @@ function PdfToolbar({
               </MenuItem>
               {onReload && (
                 <MenuItem
-                  icon={<ArrowsClockwise />}
+                  icon={<RefreshCw />}
                   onClick={() => {
                     onReload()
                     closeCompactMenu(true)

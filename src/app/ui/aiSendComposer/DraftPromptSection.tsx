@@ -4,7 +4,7 @@ import { usePrompts, useQuickAiPresets } from '@features/ai'
 import { cn } from '@shared/lib/uiUtils'
 
 import { ListBox, Select } from '@heroui/react'
-import { Check, FileText, Lightning } from '@phosphor-icons/react'
+import { Check, FileText, Zap } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -131,7 +131,7 @@ function DraftPromptSection({
               aria-hidden
             />
           ) : (
-            <Lightning className="size-3.5 shrink-0" aria-hidden />
+            <Zap className="size-3.5 shrink-0" aria-hidden />
           )}
           <Select.Value>
             {selectedPreset ? selectedPreset.label : t('ai_draft_quick_action_placeholder')}

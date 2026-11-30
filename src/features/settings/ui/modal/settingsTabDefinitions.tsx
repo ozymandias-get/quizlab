@@ -1,20 +1,20 @@
+import type { LucideIcon } from 'lucide-react'
 import {
-  ArrowsLeftRight,
-  BellRinging,
-  ChatsCircle,
-  CursorClick,
-  HardDrives,
-  type Icon,
+  Activity,
+  ArrowLeftRight,
+  BellRing,
+  Bot,
+  HardDrive,
   Info,
   Keyboard,
-  MagicWand,
+  Languages,
+  LayoutGrid,
+  MessagesSquare,
+  MousePointerClick,
   Palette,
-  Pulse,
-  Robot,
-  Rows,
-  SquaresFour,
-  Translate
-} from '@phosphor-icons/react'
+  PanelBottom,
+  WandSparkles
+} from 'lucide-react'
 
 export const SETTINGS_SIDEBAR_GROUP_ORDER = [
   'workspace',
@@ -30,7 +30,7 @@ interface SettingsTabMeta {
   group: SettingsTabGroup
   labelKey: string
   descriptionKey: string
-  icon: Icon
+  icon: LucideIcon
   accent: string
   glow: string
 }
@@ -41,7 +41,7 @@ export const SETTINGS_TABS = [
     group: 'workspace',
     labelKey: 'prompts',
     descriptionKey: 'prompts_description',
-    icon: MagicWand,
+    icon: WandSparkles,
     accent: 'from-amber-300/28 via-orange-200/12 to-transparent',
     glow: '#f59e0b'
   },
@@ -50,7 +50,7 @@ export const SETTINGS_TABS = [
     group: 'workspace',
     labelKey: 'models',
     descriptionKey: 'models_description',
-    icon: Robot,
+    icon: Bot,
     accent: 'from-sky-300/28 via-cyan-200/12 to-transparent',
     glow: '#38bdf8'
   },
@@ -59,7 +59,7 @@ export const SETTINGS_TABS = [
     group: 'workspace',
     labelKey: 'ai_sites',
     descriptionKey: 'sites_description',
-    icon: SquaresFour,
+    icon: LayoutGrid,
     accent: 'from-emerald-300/28 via-teal-200/12 to-transparent',
     glow: '#34d399'
   },
@@ -68,7 +68,7 @@ export const SETTINGS_TABS = [
     group: 'workspace',
     labelKey: 'ai_lifecycle',
     descriptionKey: 'ai_lifecycle_description',
-    icon: Pulse,
+    icon: Activity,
     accent: 'from-violet-300/28 via-purple-200/12 to-transparent',
     glow: '#8b5cf6'
   },
@@ -86,7 +86,7 @@ export const SETTINGS_TABS = [
     group: 'integration',
     labelKey: 'api_chat_settings_title',
     descriptionKey: 'api_chat_settings_desc',
-    icon: ChatsCircle,
+    icon: MessagesSquare,
     accent: 'from-amber-300/28 via-amber-200/12 to-transparent',
     glow: '#f59e0b'
   },
@@ -95,7 +95,7 @@ export const SETTINGS_TABS = [
     group: 'integration',
     labelKey: 'ws_title',
     descriptionKey: 'ws_description',
-    icon: ArrowsLeftRight,
+    icon: ArrowLeftRight,
     accent: 'from-violet-300/28 via-indigo-200/12 to-transparent',
     glow: '#8b5cf6'
   },
@@ -104,7 +104,7 @@ export const SETTINGS_TABS = [
     group: 'integration',
     labelKey: 'selectors',
     descriptionKey: 'selectors_description_simple',
-    icon: CursorClick,
+    icon: MousePointerClick,
     accent: 'from-default via-border-secondary to-transparent',
     glow: '#d4d4d8'
   },
@@ -113,7 +113,7 @@ export const SETTINGS_TABS = [
     group: 'preferences',
     labelKey: 'notifications',
     descriptionKey: 'notifications_description',
-    icon: BellRinging,
+    icon: BellRing,
     accent: 'from-emerald-300/28 via-teal-200/12 to-transparent',
     glow: '#34d399'
   },
@@ -131,7 +131,7 @@ export const SETTINGS_TABS = [
     group: 'preferences',
     labelKey: 'bottom_bar',
     descriptionKey: 'bottom_bar_description',
-    icon: Rows,
+    icon: PanelBottom,
     accent: 'from-sky-300/28 via-cyan-200/12 to-transparent',
     glow: '#38bdf8'
   },
@@ -140,7 +140,7 @@ export const SETTINGS_TABS = [
     group: 'preferences',
     labelKey: 'language',
     descriptionKey: 'language_description',
-    icon: Translate,
+    icon: Languages,
     accent: 'from-lime-300/24 via-emerald-200/10 to-transparent',
     glow: '#84cc16'
   },
@@ -158,7 +158,7 @@ export const SETTINGS_TABS = [
     group: 'app',
     labelKey: 'storage',
     descriptionKey: 'storage_description',
-    icon: HardDrives,
+    icon: HardDrive,
     accent: 'from-cyan-300/28 via-teal-200/12 to-transparent',
     glow: '#22d3ee'
   }

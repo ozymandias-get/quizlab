@@ -3,7 +3,7 @@ import type { ApiConfig } from '@shared-core/types'
 import { InlineSelector } from '@app/components/ui/inline-selector'
 
 import { InputGroup, ScrollShadow, TextField } from '@heroui/react'
-import { CaretDown, Check, MagnifyingGlass, Sparkle } from '@phosphor-icons/react'
+import { Check, ChevronDown, Search, Sparkles } from 'lucide-react'
 import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -175,7 +175,7 @@ const ModelSelector = memo(function ModelSelector({
             aria-controls={listboxId}
             data-state={isOpen ? 'open' : 'closed'}
           >
-            <Sparkle className="text-accent/80 h-3 w-3 shrink-0" />
+            <Sparkles className="text-accent/80 h-3 w-3 shrink-0" />
 
             <span
               className="text-foreground max-w-[140px] min-w-0 truncate font-medium"
@@ -183,7 +183,7 @@ const ModelSelector = memo(function ModelSelector({
             >
               {currentDisplayName}
             </span>
-            <CaretDown className="text-muted motion-slow h-3 w-3 shrink-0 opacity-60 transition-transform group-data-[state=open]/btn:rotate-180" />
+            <ChevronDown className="text-muted motion-slow h-3 w-3 shrink-0 opacity-60 transition-transform group-data-[state=open]/btn:rotate-180" />
           </button>
         }
       >
@@ -191,7 +191,7 @@ const ModelSelector = memo(function ModelSelector({
           <TextField aria-label={t('api_chat_search_models')} className="w-full">
             <InputGroup variant="secondary" className="h-8 rounded-lg">
               <InputGroup.Prefix className="ps-2 pe-0">
-                <MagnifyingGlass className="text-muted/60 size-3" />
+                <Search className="text-muted/60 size-3" />
               </InputGroup.Prefix>
               <InputGroup.Input
                 // eslint-disable-next-line jsx-a11y/no-autofocus -- focus search input when popover opens

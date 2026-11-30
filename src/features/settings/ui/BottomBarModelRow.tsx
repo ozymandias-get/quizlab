@@ -2,7 +2,7 @@ import type { AiPlatform } from '@shared-core/types'
 
 import { getAiIcon } from '@ui/components/Icons'
 
-import { DotsSixVertical } from '@phosphor-icons/react'
+import { GripVertical } from 'lucide-react'
 import { memo } from 'react'
 
 import SettingsToggleSwitch from './shared/SettingsToggleSwitch'
@@ -43,7 +43,7 @@ const BottomBarModelRow = memo(function BottomBarModelRow({
       className={`${ROW_BASE} ${isVisible ? ROW_ACTIVE : ROW_IDLE}`}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <DotsSixVertical
+        <GripVertical
           aria-hidden
           className="text-muted group-hover:text-foreground/70 h-4 w-4 shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:opacity-100"
         />

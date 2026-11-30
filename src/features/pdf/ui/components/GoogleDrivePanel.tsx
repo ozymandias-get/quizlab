@@ -3,10 +3,10 @@ import { useIsAnyDialogOpen } from '@shared/hooks'
 import { useManagedContentView } from '@shared/hooks/aiContent/useManagedContentView'
 import { useDockHovered } from '@shared/stores/dockHoverStore'
 import { Button } from '@shared/ui/components/primitives'
-import { getAiIcon } from '@ui/components/Icons'
+import { getAiIcon, RefreshIcon } from '@ui/components/Icons'
 
 import { Skeleton } from '@heroui/react'
-import { ArrowsClockwise, Warning } from '@phosphor-icons/react'
+import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -89,7 +89,7 @@ function GoogleDrivePanel({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={reload} className="text-ql-12">
-            <ArrowsClockwise className="h-3.5 w-3.5" />
+            <RefreshIcon className="h-3.5 w-3.5" />
             {reloadLabel}
           </Button>
         </div>
@@ -143,11 +143,11 @@ function GoogleDrivePanel({
 
         {error && (
           <div className="bg-surface absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 p-6 text-center">
-            <Warning className="h-5 w-5 text-amber-500" aria-hidden />
+            <AlertTriangle className="h-5 w-5 text-amber-500" aria-hidden />
             <p className="text-ql-12 text-muted max-w-sm break-words">{error}</p>
             {handleRetry && (
               <Button type="button" variant="outline" size="sm" onClick={handleRetry}>
-                <ArrowsClockwise className="h-3.5 w-3.5" />
+                <RefreshCw className="h-3.5 w-3.5" />
                 {reloadLabel}
               </Button>
             )}

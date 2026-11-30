@@ -7,8 +7,8 @@ import { cn } from '@shared/lib/uiUtils'
 import { SettingsSection } from '@shared/ui/components/primitives'
 
 import { Disclosure } from '@heroui/react'
-import { Stack, TreeStructure } from '@phosphor-icons/react'
 import type { TFunction } from 'i18next'
+import { FolderTree, Layers } from 'lucide-react'
 import { memo } from 'react'
 
 import type { PartitionCacheRow } from './cacheUsageSummary'
@@ -84,7 +84,7 @@ export const RootCacheSection = memo(function RootCacheSection({
   t: TFunction
 }) {
   return (
-    <SettingsSection icon={<TreeStructure className="h-4 w-4" />} title={t('root_caches')}>
+    <SettingsSection icon={<FolderTree className="h-4 w-4" />} title={t('root_caches')}>
       <div className={cn(INSET_LIST, 'space-y-3 p-4')}>
         <RootCacheRow label={t('browser_cache')} size={chromiumCache} />
         <RootCacheRow label={t('code_cache')} size={codeCache} />
@@ -107,7 +107,7 @@ export const PartitionCacheSection = memo(function PartitionCacheSection({
   const groups = groupPartitionCacheRows(rows, t)
   return (
     <SettingsSection
-      icon={<Stack className="h-4 w-4" />}
+      icon={<Layers className="h-4 w-4" />}
       title={t('storage_services_count', { count: groups.length })}
     >
       <div className={cn(INSET_LIST, 'divide-border divide-y overflow-hidden')}>

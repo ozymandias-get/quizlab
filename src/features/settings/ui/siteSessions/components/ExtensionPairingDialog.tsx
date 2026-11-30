@@ -8,7 +8,7 @@ import { Dialog } from '@app/components/ui/dialog'
 import { useClipboard } from '@shared/hooks/useClipboard'
 import { Button } from '@shared/ui/components/primitives'
 
-import { Check, CircleNotch, Copy, FolderOpen } from '@phosphor-icons/react'
+import { Check, Copy, FolderInput, Loader2 } from 'lucide-react'
 import { memo, useCallback, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -84,9 +84,9 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
             className="w-full gap-2"
           >
             {isInstalling ? (
-              <CircleNotch className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <FolderOpen className="h-4 w-4" />
+              <FolderInput className="h-4 w-4" />
             )}
             <span className="text-ql-12 font-semibold">{t('ws_extension_install_btn')}</span>
           </Button>
@@ -174,7 +174,7 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
             >
               {isLoading ? (
                 <>
-                  <CircleNotch className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                   <span className="sr-only">{t('loading')}</span>
                 </>
               ) : (

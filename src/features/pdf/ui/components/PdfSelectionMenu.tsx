@@ -1,6 +1,6 @@
 import { BlurFade } from '@app/components/ui/blur-fade'
 
-import { BookmarkSimple, CircleNotch, Info, PaperPlaneTilt } from '@phosphor-icons/react'
+import { BookmarkPlus, Info, Loader2, Send } from 'lucide-react'
 import { type KeyboardEvent, memo, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -165,7 +165,7 @@ function PdfSelectionMenu({
             className="bg-danger/12 text-danger flex size-7 shrink-0 items-center justify-center rounded-lg"
             aria-hidden
           >
-            <Info className="size-4" />
+            <Info className="size-4" strokeWidth={2} />
           </span>
         ),
         text: t('ai_send_error'),
@@ -255,9 +255,9 @@ function PdfSelectionMenu({
             >
               <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
                 {feedback === 'working' ? (
-                  <CircleNotch className="size-3.5 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <PaperPlaneTilt className="size-3.5" />
+                  <Send className="size-3.5" strokeWidth={2.2} />
                 )}
               </span>
               <span className="truncate">{t('send_to_ai')}</span>
@@ -276,7 +276,7 @@ function PdfSelectionMenu({
                 className="text-accent flex size-4 shrink-0 items-center justify-center transition-colors"
                 aria-hidden
               >
-                <BookmarkSimple className="size-3.5" />
+                <BookmarkPlus className="size-3.5" strokeWidth={2} />
               </span>
               <span className="truncate">
                 {t('pdf_add_to_draft', { defaultValue: 'Taslağa Ekle' })}

@@ -59,6 +59,14 @@ vi.mock('react-dom', async () => {
 })
 
 vi.mock('@ui/components/Icons', () => ({
+  AiHubIcon: (props: any) => <svg {...props} data-testid="ai-hub" />,
+  SettingsIcon: (props: any) => <svg {...props} data-testid="settings-icon" />,
+  SwapIcon: (props: any) => <svg {...props} data-testid="swap-icon" />,
+  ExpandIcon: (props: any) => <svg {...props} data-testid="expand-icon" />,
+  SparklesExpandIcon: (props: any) => <svg {...props} data-testid="sparkles-expand-icon" />,
+  MagicWandIcon: (props: any) => <svg {...props} data-testid="magic-wand" />,
+  GlobeIcon: (props: any) => <svg {...props} data-testid="globe-icon" />,
+  LoaderIcon: (props: any) => <svg {...props} data-testid="loader-icon" />,
   getAiIcon: () => null
 }))
 
@@ -82,7 +90,7 @@ describe('BottomBar', () => {
     // only the pill is observable in the DOM.
     expect(container.querySelectorAll('.resizer-drag-area')).toHaveLength(2)
     expect(container.querySelectorAll('.resizer-handle')).toHaveLength(2)
-    expect(container.querySelectorAll('.resizer-handle svg')).toHaveLength(2)
+    expect(container.querySelectorAll('[class*="lucide-grip-vertical"]')).toHaveLength(2)
   })
 
   it('opens and closes the settings modal from the dock', () => {

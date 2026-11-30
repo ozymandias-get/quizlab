@@ -1,6 +1,6 @@
 import { BlurFade } from '@app/components/ui/blur-fade'
 
-import { Moon } from '@phosphor-icons/react'
+import { Moon } from 'lucide-react'
 import { memo } from 'react'
 
 interface SleepPlaceholderViewProps {

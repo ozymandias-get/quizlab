@@ -24,12 +24,8 @@ import { hydratePreferenceStores } from '@shared/stores/hydratePreferenceStores'
 import { useLanguageInit } from '@shared/stores/languageStore'
 import ErrorBoundary from '@ui/components/ErrorBoundary'
 
-import { IconContext } from '@phosphor-icons/react'
 import i18next from 'i18next'
 import { createRoot } from 'react-dom/client'
-
-/** One weight language for every Phosphor glyph; state-specific overrides live at the call site. */
-const APP_ICON_CONTEXT = { color: 'currentColor', size: '1em', weight: 'duotone' } as const
 
 function InitWrapper({ children }: { children: React.ReactNode }) {
   useLanguageInit()
@@ -103,22 +99,16 @@ async function bootstrap() {
   }
 
   if (!isElectron && !isWebDevMode) {
-    root.render(
-      <IconContext.Provider value={APP_ICON_CONTEXT}>
-        <BrowserFallback />
-      </IconContext.Provider>
-    )
+    root.render(<BrowserFallback />)
   } else {
     root.render(
-      <IconContext.Provider value={APP_ICON_CONTEXT}>
-        <AppProviders>
-          <InitWrapper>
-            <ErrorBoundary>
-              <App />
-            </ErrorBoundary>
-          </InitWrapper>
-        </AppProviders>
-      </IconContext.Provider>
+      <AppProviders>
+        <InitWrapper>
+          <ErrorBoundary>
+            <App />
+          </ErrorBoundary>
+        </InitWrapper>
+      </AppProviders>
     )
   }
 }

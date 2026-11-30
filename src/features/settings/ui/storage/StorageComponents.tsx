@@ -3,9 +3,9 @@ import { cn } from '@shared/lib/uiUtils'
 import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
 import { Meter } from '@heroui/react'
-import { Lightbulb, Warning } from '@phosphor-icons/react'
 import type { TFunction } from 'i18next'
 import i18next from 'i18next'
+import { AlertTriangle, Lightbulb } from 'lucide-react'
 import { memo } from 'react'
 
 import { pressureLabel } from './storageUtils'
@@ -199,7 +199,7 @@ export const SmartRecommendationBanner = memo(function SmartRecommendationBanner
               aria-hidden
               className="bg-default flex size-8 shrink-0 items-center justify-center rounded-lg"
             >
-              <Warning className="h-4 w-4" />
+              <AlertTriangle className="h-4 w-4" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-ql-12 font-semibold">
@@ -219,7 +219,7 @@ export const SmartRecommendationBanner = memo(function SmartRecommendationBanner
 
   const isCold = recommendation.action.includes('cold') || recommendation.action.includes('clean')
   const tone = isCold ? TONE_INFO : TONE_WARN
-  const Glyph = isCold ? Lightbulb : Warning
+  const Glyph = isCold ? Lightbulb : AlertTriangle
   return (
     <div className={cn(BANNER_SURFACE, tone)}>
       <div className="flex items-start gap-3">
