@@ -1560,20 +1560,18 @@ async function handleCookieChange(changeInfo) {
  *      deduplicates a retried request instead of writing twice.
  * ---------------------------------------------------------------------- */
 
-/** The transfer went through and the app stored the selector. */
+/** The transfer went through and the app stored the selector candidates. */
 const SELECTOR_SAVED = 'saved'
-/** An older app verified nothing because the site was not open in QuizLab. */
-const SELECTOR_SITE_NOT_OPEN = 'site_not_open'
-/** The app's background view reached the provider's sign-in surface. */
-const SELECTOR_LOGIN_REQUIRED = 'login_required'
-/** The app's background view could not reach a usable composer in time. */
-const SELECTOR_SITE_LOAD_FAILED = 'site_load_failed'
-/** The app refused the selector after checking it in its own view. */
-const SELECTOR_VERIFICATION_FAILED = 'verification_failed'
+/** The local bridge accepted the request but could not finish it in time. */
+const SELECTOR_TIMEOUT = 'timeout'
 /** The app does not accept this build's pairing code. */
 const SELECTOR_UNPAIRED = 'unpaired'
-/** The app refused the request for good. */
+/** The app refused the request for good (payload, site or request id). */
 const SELECTOR_REJECTED = 'rejected'
+/** The config store refused the write; nothing was committed. */
+const SELECTOR_SAVE_FAILED = 'save_failed'
+/** The app accepted the request but failed while processing it. */
+const SELECTOR_INTERNAL_ERROR = 'internal_error'
 /** The bridge did not answer. */
 const SELECTOR_UNREACHABLE = 'unreachable'
 /** The app predates the selector feature. */
@@ -1651,6 +1649,7 @@ function normalizeSelectorStatus(value) {
     value === 'ready' ||
     value === 'migrated' ||
     value === 'repaired' ||
+    value === 'candidate' ||
     value === 'needs_repick' ||
     value === 'missing' ||
     value === 'unknown'
@@ -2236,11 +2235,10 @@ async function postSelectorPick(session, payload) {
       method: 'POST',
       headers,
       body,
-      // The app may have to open the site in a hidden view and wait for its SPA
-      // composer before it can verify anything. This has to outlast both the
-      // bounded load and readiness budgets (10s + 10s) plus verification and
-      // the config write, while still ending a truly stalled bridge.
-      signal: AbortSignal.timeout(30000)
+      // The transfer is now only a signed HTTP hop plus one local config write.
+      // Ten seconds is far above that path while still ending a stalled bridge;
+      // it is deliberately not extended to cover work the app no longer does.
+      signal: AbortSignal.timeout(10000)
     })
 
     let result = null
@@ -2265,39 +2263,37 @@ async function postSelectorPick(session, payload) {
     if (response.status === 401) return { state: SELECTOR_UNPAIRED }
     if (response.status === 409 && error === 'duplicate_request') {
       // An older bridge answers a retry with this and no outcome. Claiming the
-      // pick was saved would be a false success: the first attempt may have
-      // been refused. The user re-picks while the site is open.
+      // pick was saved would be a false success, and reusing the id would hit
+      // the same answer again. The user starts a fresh pick instead.
       return {
         state: SELECTOR_REJECTED,
-        message:
-          'Bu seçimin önceki sonucu bilinmiyor. Siteyi QuizLab’da açıp seçimi yeniden gönderin.'
+        message: 'Bu seçim oturumu tamamlandı. Seçimi kapatıp yeniden başlatın.'
       }
     }
-    if (response.status === 409 && error === 'site_not_open') {
-      return { state: SELECTOR_SITE_NOT_OPEN }
+    if (response.status === 504 && error === 'request_timeout') {
+      return { state: SELECTOR_TIMEOUT }
     }
-    if (response.status === 409 && error === 'login_required') {
-      return { state: SELECTOR_LOGIN_REQUIRED }
+    if (error === 'save_failed') {
+      // The payload was accepted but the config write did not commit. This is
+      // not a connection failure and must not be shown as one.
+      return { state: SELECTOR_SAVE_FAILED }
     }
-    if (response.status === 504 && error === 'site_load_failed') {
-      return {
-        state: SELECTOR_SITE_LOAD_FAILED,
-        reason: typeof result?.reason === 'string' ? result.reason : ''
-      }
-    }
-    if (response.status === 422) {
-      return {
-        state: SELECTOR_VERIFICATION_FAILED,
-        reason: typeof result?.reason === 'string' ? result.reason : '',
-        ...(typeof result?.failedField === 'string' && result.failedField
-          ? { failedField: result.failedField }
-          : {})
-      }
+    if (response.status >= 500 && error === 'internal_error') {
+      // The app is reachable but its own processing failed. A retry can work,
+      // and it is not the same user action as reconnecting to a closed app.
+      return { state: SELECTOR_INTERNAL_ERROR }
     }
     if (response.status === 404) return { state: SELECTOR_REJECTED }
     if (response.status >= 500) return { state: SELECTOR_UNREACHABLE }
     return { state: SELECTOR_REJECTED, reason: error || `status_${response.status}` }
   } catch (error) {
+    // AbortSignal.timeout rejects with a TimeoutError, not a network error.
+    // Mixing the two told the user QuizLab was closed while it was still
+    // working, and hid the one actionable difference: retry versus reconnect.
+    if (error && error.name === 'TimeoutError') {
+      console.warn('[Quizlab Bridge] The pick timed out')
+      return { state: SELECTOR_TIMEOUT }
+    }
     console.warn('[Quizlab Bridge] The pick could not be sent:', errorMessage(error))
     return { state: SELECTOR_UNREACHABLE }
   }
@@ -2341,7 +2337,10 @@ async function computeSelectorPayloadDigest(session, payload) {
           field: 'pair',
           input: payload.input,
           button: payload.button,
-          sourceUrl: payload.sourceUrl || ''
+          sourceUrl: payload.sourceUrl || '',
+          ...(payload.discovery && typeof payload.discovery === 'object'
+            ? { discovery: payload.discovery }
+            : {})
         })
       : JSON.stringify({
           version: SELECTOR_TRANSFER_VERSION,
@@ -2555,7 +2554,6 @@ async function handleSelectorPickResult(message, sender) {
       selector: displaySelector,
       at: Date.now(),
       ...(outcome.reason ? { reason: outcome.reason } : {}),
-      ...(outcome.failedField ? { failedField: outcome.failedField } : {}),
       ...(outcome.message ? { message: outcome.message } : {})
     }
     await updateSelectorSession(sessionId, { state: finalState, outcome: outcome.state })
@@ -2570,7 +2568,6 @@ async function handleSelectorPickResult(message, sender) {
       state: outcome.state,
       retryable: finalState === 'retryable',
       ...(outcome.reason ? { reason: outcome.reason } : {}),
-      ...(outcome.failedField ? { failedField: outcome.failedField } : {}),
       ...(outcome.message ? { message: outcome.message } : {})
     }
   })()

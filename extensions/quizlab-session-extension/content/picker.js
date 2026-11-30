@@ -6,9 +6,13 @@
  * and removes every listener, overlay and piece of state on completion or cancel.
  *
  * Supports two modes:
- *   - `single`: pick & verify one locator (`input` or `button`) for re-picks;
+ *   - `single`: pick one locator (`input` or `button`) for re-picks;
  *   - `guided`: Master-parity 3-stage setup (`input` -> safe `typing` -> `submit` -> `review`)
- *     that transfers both verified locators together without ever submitting test text.
+ *     that transfers both locators together without ever submitting test text.
+ *
+ * The picker verifies uniqueness, identity and the composer relation on this
+ * page. QuizLab stores the pair as staged candidates and verifies it again on
+ * the first real send; no AI site is opened for the transfer.
  */
 ;(() => {
   'use strict'
@@ -32,8 +36,8 @@
     confirmTitleInput: 'Mesaj giriş alanı seçildi',
     confirmTitleButton: 'Gönderme butonu seçildi',
     confirmTitlePair: 'Kurulum tamamlanmaya hazır',
-    confirmSubtitle: 'Seçilen alanı QuizLab’a gönderip doğrulayabilirsiniz.',
-    confirmSubtitlePair: 'İki seçim doğrulandıktan sonra birlikte kaydedilir.',
+    confirmSubtitle: 'Seçilen alanı QuizLab’a aktarabilirsiniz.',
+    confirmSubtitlePair: 'İki seçim birlikte QuizLab’a aktarılır.',
     confirm: 'QuizLab’a Gönder',
     confirmPair: 'QuizLab’a Aktar',
     retrySend: 'Tekrar Gönder',
@@ -43,32 +47,18 @@
     reselectButton: 'Butonu Seç',
     cancel: 'İptal',
     close: 'Kapat',
-    sending: 'QuizLab’da site hazırlanıyor ve seçim doğrulanıyor…',
-    savedInput: 'Mesaj giriş alanı kaydedildi.',
-    savedButton: 'Gönderme butonu kaydedildi.',
-    savedPair: 'Giriş alanı ve gönderme butonu kaydedildi.',
-    siteNotOpen: 'Bu siteyi QuizLab’da aç ve tekrar dene.',
-    loginRequired:
-      'İlgili AI sitesinde oturum açılması gerekiyor. QuizLab’da o siteye giriş yapıp tekrar deneyin.',
-    siteLoadFailed: 'Site zamanında yüklenemedi. QuizLab açıkken tekrar deneyin.',
-    verificationFailed: 'Bu element QuizLab’da doğrulanamadı. Önceki selektör korunuyor.',
-    verificationNotFound:
-      'Seçilen element QuizLab’daki sayfada bulunamadı. Önceki selektör korunuyor.',
-    verificationEmptyComposer:
-      'QuizLab’daki mesaj alanı boş olduğu için gönderme butonu henüz DOM’da görünmüyor. QuizLab’daki mesaj kutusuna deneme metni yazıp (göndermeden) tekrar deneyin.',
-    verificationTimeout:
-      'Doğrulama zaman aşımına uğradı. Önceki seçiciler korunuyor. Lütfen tekrar deneyin.',
-    verificationMismatch:
-      'Chrome’daki seçim QuizLab’daki elementle uyuşmuyor (farklı buton/mikrofon/ekleme kontrolü olabilir). Önceki selektör korunuyor.',
-    verificationInsufficient:
-      'Elementin kimliği QuizLab’da yeterince doğrulanamadı. Daha belirgin bir alan seçin.',
-    verificationAmbiguous: 'QuizLab’da birden fazla benzer element eşleşti; seçim ayırt edilemedi.',
-    verificationNavigated: 'Doğrulama sırasında QuizLab sayfası değişti. Tekrar deneyin.',
-    verificationCleanupFailed:
-      'Doğrulama güvenli biçimde tamamlanamadı. QuizLab’daki mesaj alanını kontrol edip yeniden deneyin. Önceki selektörleriniz korundu.',
-    verificationSiteMismatch: 'QuizLab’da açık sayfa bu siteyle eşleşmiyor.',
+    sending: 'QuizLab’a aktarılıyor…',
+    savedInput: 'Mesaj giriş alanı QuizLab’a aktarıldı.',
+    savedButton: 'Gönderme butonu QuizLab’a aktarıldı.',
+    savedPair: 'Seçiciler QuizLab’a aktarıldı.',
+    firstUseVerification: 'Seçiciler ilk kullanımda doğrulanacak.',
+    timeout: 'Aktarım zaman aşımına uğradı. QuizLab açıkken tekrar deneyin.',
+    saveFailed: 'Seçiciler kaydedilemedi. QuizLab açıkken tekrar deneyin.',
+    internalError: 'Seçim QuizLab tarafından işlenemedi. Tekrar deneyin.',
+    pairMismatch:
+      'Seçilen giriş alanı ve gönderme butonu aynı mesaj alanına ait değil. İki elementi aynı mesaj kutusunda yeniden seçin.',
     unpaired: 'QuizLab ile eşleştirme gerekli. Yan panelden eşleştirin.',
-    rejected: 'Aktarım QuizLab tarafından reddedildi.',
+    rejected: 'Aktarım QuizLab tarafından reddedildi. Seçilen elementi ve siteyi kontrol edin.',
     retry: 'QuizLab bağlantısı kurulamadı.',
     wrongKind: 'Bu alan hedef türüyle uyumlu değil. Doğru alanı seçin.',
     noSelector: 'Bu element için güvenilir bir seçici üretilemedi. Farklı bir element deneyin.',
@@ -78,7 +68,7 @@
     toolbarAutoHint: 'Mesaj alanı ve gönderme butonu aranıyor…',
     autoReviewTitle: 'Otomatik tespit tamamlandı',
     autoReviewDetail:
-      'Mesaj giriş alanı ve gönderme butonu otomatik bulundu. QuizLab’da doğrulayıp kaydedebilirsiniz.',
+      'Mesaj giriş alanı ve gönderme butonu otomatik bulundu. QuizLab’a aktarın; ilk kullanımda doğrulanacak.',
     autoInputOnly:
       'Mesaj alanı otomatik bulundu. Gönderme butonu henüz görünmüyor; butonu seçmek için üzerine gelip tıklayın.',
     autoManual: 'Otomatik tespit yeterli kanıt üretemedi. Manuel seçim gerekiyor.',
@@ -1058,47 +1048,16 @@
 
   function formatTransferError(response) {
     const state = typeof response.state === 'string' ? response.state : 'retry'
-    const reason = typeof response.reason === 'string' && response.reason ? response.reason : ''
-    const failedField =
-      response.failedField === 'input' || response.failedField === 'button'
-        ? response.failedField
-        : ''
-    const stagePrefix =
-      failedField === 'input'
-        ? '[Mesaj giriş alanı] '
-        : failedField === 'button'
-          ? '[Gönderme butonu] '
-          : ''
 
     if (typeof response.message === 'string' && response.message) {
-      return `${stagePrefix}${response.message}`
+      return response.message
     }
-    if (state === 'site_not_open') return TEXTS.siteNotOpen
-    if (state === 'login_required') return TEXTS.loginRequired
-    if (state === 'site_load_failed') return TEXTS.siteLoadFailed
+    if (state === 'timeout') return TEXTS.timeout
+    if (state === 'save_failed') return TEXTS.saveFailed
+    if (state === 'internal_error') return TEXTS.internalError
     if (state === 'unpaired') return TEXTS.unpaired
-    if (state === 'rejected') return `${stagePrefix}${TEXTS.rejected}`
-    if (state === 'verification_failed') {
-      if (reason === 'button_not_rendered_empty_composer') {
-        return `${stagePrefix}${TEXTS.verificationEmptyComposer}`
-      }
-      if (reason === 'read_only_verification_failed') {
-        return `${stagePrefix}${TEXTS.verificationFailed}`
-      }
-      if (reason === 'verification_timeout') {
-        return `${stagePrefix}${TEXTS.verificationTimeout}`
-      }
-      if (reason === 'not_found') return `${stagePrefix}${TEXTS.verificationNotFound}`
-      if (reason === 'identity_mismatch') return `${stagePrefix}${TEXTS.verificationMismatch}`
-      if (reason === 'identity_insufficient')
-        return `${stagePrefix}${TEXTS.verificationInsufficient}`
-      if (reason === 'ambiguous') return `${stagePrefix}${TEXTS.verificationAmbiguous}`
-      if (reason === 'view_navigated') return TEXTS.verificationNavigated
-      if (reason === 'probe_cleanup_failed')
-        return `${stagePrefix}${TEXTS.verificationCleanupFailed}`
-      if (reason === 'view_site_mismatch') return TEXTS.verificationSiteMismatch
-      return `${stagePrefix}${TEXTS.verificationFailed}`
-    }
+    if (state === 'rejected') return TEXTS.rejected
+    if (state === 'pair_mismatch') return TEXTS.pairMismatch
     return TEXTS.retry
   }
 
@@ -1372,6 +1331,34 @@
       current.inputPayload = rebuiltInput.payload
       current.buttonPayload = rebuiltButton.payload
 
+      // The app no longer re-opens the AI site to prove the pair. The relation
+      // has to be proven here, on the page that actually holds both elements:
+      // a button from another form or another composer is never transferable.
+      const pairEvidence =
+        typeof ENGINE.verifyComposerPair === 'function'
+          ? ENGINE.verifyComposerPair(current.inputElement, current.buttonElement)
+          : null
+      const pairScope =
+        typeof ENGINE.verifyComposerScope === 'function'
+          ? ENGINE.verifyComposerScope(current.inputElement, current.buttonElement)
+          : null
+      // The manual flow is user-confirmed, so the strict discovery score is not
+      // re-applied here. The composer scope is still required: a button from
+      // another form, another composer shell, or a shared wrapper holding two
+      // editors is not the same pair.
+      if (!pairEvidence || pairEvidence.rejected || !pairScope) {
+        showPanel(current, {
+          title: TEXTS.confirmTitlePair,
+          detail: TEXTS.confirmSubtitlePair,
+          message: TEXTS.pairMismatch,
+          messageTone: 'error',
+          tech: `${describeElement(current.inputElement)}\n${describeElement(current.buttonElement)}`,
+          mode: 'error',
+          iconTone: 'error'
+        })
+        return
+      }
+
       current.sending = true
       const token = (current.sendToken += 1)
       current.confirmButton.disabled = true
@@ -1416,7 +1403,7 @@
         paintSelection(current, current.buttonElement, 'saved')
         showPanel(current, {
           title: TEXTS.savedPair,
-          detail: TEXTS.confirmSubtitlePair,
+          detail: TEXTS.firstUseVerification,
           message: null,
           messageTone: 'success',
           tech: `Giriş: ${rebuiltInput.payload.selector}\nButon: ${rebuiltButton.payload.selector}`,
@@ -1431,7 +1418,7 @@
 
       const state = typeof response.state === 'string' ? response.state : 'retry'
       const reason = typeof response.reason === 'string' && response.reason ? response.reason : ''
-      if (state === 'site_not_open' || state === 'login_required' || state === 'site_load_failed') {
+      if (state === 'timeout' || state === 'save_failed' || state === 'internal_error') {
         current.confirmButton.textContent = TEXTS.retrySend
       } else if (state === 'retry' || state === 'unreachable') {
         current.confirmButton.textContent = TEXTS.retryConnect
@@ -1505,7 +1492,7 @@
       paintSelection(current, current.element, 'saved')
       showPanel(current, {
         title: current.field === 'button' ? TEXTS.savedButton : TEXTS.savedInput,
-        detail: humanSummary(current.element, current.field),
+        detail: TEXTS.firstUseVerification,
         message: null,
         messageTone: 'success',
         tech: `${techSummary}\n${built.payload.selector}`,
@@ -1521,7 +1508,7 @@
     const state = typeof response.state === 'string' ? response.state : 'retry'
     const reason = typeof response.reason === 'string' && response.reason ? response.reason : ''
 
-    if (state === 'site_not_open' || state === 'login_required' || state === 'site_load_failed') {
+    if (state === 'timeout' || state === 'save_failed' || state === 'internal_error') {
       current.confirmButton.textContent = TEXTS.retrySend
     } else if (state === 'retry' || state === 'unreachable') {
       current.confirmButton.textContent = TEXTS.retryConnect

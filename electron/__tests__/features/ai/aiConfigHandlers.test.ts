@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { APP_CONFIG } from '../../../app/constants.js'
+import { locatorSnapshotSignature } from '../../../features/ai/aiConfigDomain.js'
 
 const ipcHandle = vi.fn()
 const trustedSender = { id: 1, getURL: vi.fn(() => 'http://localhost:5173') }
@@ -1193,5 +1194,56 @@ describe('aiConfigHandlers', () => {
     const saved = managerState.data['clear.example'] as { repair: Record<string, unknown> }
     expect(saved.repair.input).toBeNull()
     expect(saved.repair.button).toMatchObject({ selector: '#updated-btn-cand' })
+  })
+
+  it('persists a staged single-field transfer without turning it into a primary pick', async () => {
+    const now = Date.now()
+    const fingerprint = { tag: 'textarea', dataTestId: 'prompt' }
+    const { saveAiConfigPatch } = await import('../../../features/ai/aiConfigHandlers.js')
+    const saved = await saveAiConfigPatch(
+      'stage.example',
+      {
+        version: 2,
+        inputFingerprint: fingerprint,
+        repair: {
+          input: {
+            selector: '#composer',
+            strategy: 'candidate',
+            confidenceScore: 95,
+            confidenceLevel: 'high',
+            firstSeenAt: now,
+            lastSeenAt: now,
+            successCount: 0,
+            consecutiveSuccessCount: 0,
+            baseSelector: null,
+            sourceFingerprint: fingerprint
+          }
+        },
+        repairIntent: { input: 'update' },
+        sourceUrl: 'https://stage.example/',
+        sourceHostname: 'stage.example',
+        canonicalHostname: 'stage.example'
+      },
+      {
+        expectedTimestamp: 0,
+        expectedSignature: locatorSnapshotSignature(undefined),
+        preserveAbsentLocators: true
+      }
+    )
+
+    expect(saved).toBe(true)
+    const stored = managerState.data['stage.example'] as {
+      input?: string | null
+      inputFingerprint?: unknown
+      repair?: { input?: { selector?: string; consecutiveSuccessCount?: number } }
+    }
+    // The explicit staged write must not be replaced by locatorHealthPatch's
+    // `repair: null`, which belongs to a manual primary pick.
+    expect(stored.repair?.input).toMatchObject({
+      selector: '#composer',
+      consecutiveSuccessCount: 0
+    })
+    expect(stored.inputFingerprint).toEqual(fingerprint)
+    expect(stored.input ?? null).toBeNull()
   })
 })

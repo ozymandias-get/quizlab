@@ -166,8 +166,8 @@ export type SelectorTransferPayload = SelectorSingleTransferPayload | SelectorPa
 
 /** The selector status of one site, as the settings store knows it. */
 export interface SelectorSiteStatus {
-  input: 'ready' | 'migrated' | 'repaired' | 'needs_repick' | 'missing' | 'unknown'
-  button: 'ready' | 'migrated' | 'repaired' | 'needs_repick' | 'missing' | 'unknown'
+  input: 'ready' | 'migrated' | 'repaired' | 'candidate' | 'needs_repick' | 'missing' | 'unknown'
+  button: 'ready' | 'migrated' | 'repaired' | 'candidate' | 'needs_repick' | 'missing' | 'unknown'
 }
 
 /** One site a pick may target. */

@@ -22,8 +22,9 @@ import type {
   SelectorSiteEntry,
   SelectorSiteStatus
 } from '../../../shared/constants/selectorTransfer.js'
-import { canonicalizeHostname } from '../../../shared/selectorConfig.js'
+import { canonicalizeHostname, normalizeSubmitMode } from '../../../shared/selectorConfig.js'
 import type { AiPlatform } from '../../../shared/types/ai.js'
+import type { SubmitMode } from '../../../shared/types/automation.js'
 import { type AiConfigMap, resolveConfigForHostname } from './aiConfigDomain.js'
 import { AI_REGISTRY, INACTIVE_PLATFORMS } from './aiManager.js'
 import { readCustomPlatforms } from './customPlatformStore.js'
@@ -34,6 +35,14 @@ const SELECTOR_TARGET_FIELDS: readonly SelectorField[] = ['input', 'button'] as 
 /** A site entry plus the identity the ingestion needs. */
 export interface SelectorSiteTarget extends SelectorSiteEntry {
   canonicalHostname: string
+  /**
+   * The platform's effective submit mode.
+   *
+   * A direct transfer writes the selector config before the renderer has merged
+   * the platform default, so the first stored config needs the effective mode;
+   * otherwise an enter-only site would be shadowed as `mixed`.
+   */
+  submitMode?: SubmitMode
   /** The entry path when the site lives below the host root (`/chat`). */
   pathPrefix?: string
 }
@@ -78,6 +87,8 @@ function usableEntry(
   // on those pages is legitimate. Only a user-added site's entry path is an
   // identity, because two custom sites can share one host.
   const pathPrefix = useEntryPath ? entryPathPrefix(parsed.pathname) : undefined
+  const submitMode =
+    normalizeSubmitMode(platform.submitMode) ?? normalizeSubmitMode(platform.meta?.submitMode)
   return {
     siteId,
     displayName: displayName.slice(0, 120),
@@ -85,6 +96,7 @@ function usableEntry(
     hosts: [hostname],
     fields: [...SELECTOR_TARGET_FIELDS],
     canonicalHostname,
+    ...(submitMode ? { submitMode } : {}),
     ...(pathPrefix ? { pathPrefix } : {})
   }
 }
@@ -304,10 +316,16 @@ export function statusOfSite(
 
   const pick = (field: 'input' | 'button'): SelectorSiteStatus['input'] => {
     const selector = typeof config[field] === 'string' ? config[field] : ''
-    if (!selector) return 'missing'
+    const repair = config.repair
+    if (!selector) {
+      // A Chrome transfer stages a verified-in-Chrome locator before the app
+      // has resolved it. It is not a primary yet, but it is also not missing:
+      // the first real send will validate it.
+      const staged = repair?.[field] as { selector?: unknown } | null | undefined
+      return typeof staged?.selector === 'string' && staged.selector ? 'candidate' : 'missing'
+    }
 
     const other: 'input' | 'button' = field === 'input' ? 'button' : 'input'
-    const repair = config.repair
     const lastRepair = config.lastRepair
     const thisRepaired = lastRepair?.[`${field}Selector`] === selector
     const otherRepaired =

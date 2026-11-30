@@ -4,7 +4,7 @@
   "no_selectors": "No Selectors Yet",
   "selectors": "Selectors",
   "selectors_active": "SELECTORS ACTIVE",
-  "selectors_chrome_hint": "Pick elements with the Magic Selector in the Chrome extension: open the site in Chrome, click the extension icon, choose the target field and mark the element. The selector is stored only after this app verifies it; this screen keeps managing, testing and resetting selectors.",
+  "selectors_chrome_hint": "Pick elements with the Magic Selector in the Chrome extension: open the site in Chrome, click the extension icon, choose the target field and mark the element. The pick is transferred to this app immediately and verified the first time you send a message; this screen keeps managing, testing and resetting selectors.",
   "selectors_description_simple": "View and manage custom selectors for your AI sites. Selectors allow the app to automatically input text and click buttons. Regular websites do not support selector saving.",
   "selectors_health_ready": "Ready",
   "selectors_health_migrated": "Migrated",

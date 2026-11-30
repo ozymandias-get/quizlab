@@ -394,76 +394,58 @@ describe('In-page Magic Selector (content/picker.js)', () => {
     expect(ui.techDetails.open).toBe(false)
   })
 
-  it('keeps selection on site_not_open and allows retry', async () => {
+  it('keeps the selection and allows retry after a config save failure', async () => {
     const { textarea, ui, trust, sendMessage } = setupPicker('input', () => ({
       ok: false,
-      state: 'site_not_open'
+      state: 'save_failed'
     }))
 
     textarea.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
     ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
 
-    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('QuizLab’da aç'))
+    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('kaydedilemedi'))
     expect(ui.confirmButton.textContent).toBe('Tekrar Gönder')
     expect(sendMessage).toHaveBeenCalledTimes(1)
   })
 
-  it('shows a sign-in requirement as a retryable pick result', async () => {
+  it('reports a transfer timeout as retryable', async () => {
     const { textarea, ui, trust } = setupPicker('input', () => ({
       ok: false,
-      state: 'login_required'
-    }))
-
-    textarea.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
-    ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
-
-    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('oturum açılması'))
-    expect(ui.confirmButton.textContent).toBe('Tekrar Gönder')
-  })
-
-  it('shows a background load failure as a retryable pick result', async () => {
-    const { textarea, ui, trust } = setupPicker('input', () => ({
-      ok: false,
-      state: 'site_load_failed'
-    }))
-
-    textarea.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
-    ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
-
-    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('yüklenemedi'))
-    expect(ui.confirmButton.textContent).toBe('Tekrar Gönder')
-  })
-
-  it('does not infer an empty composer from a read-only verification failure', async () => {
-    const { sendBtn, ui, trust } = setupPicker('button', () => ({
-      ok: false,
-      state: 'verification_failed',
-      reason: 'read_only_verification_failed',
-      failedField: 'button'
-    }))
-
-    sendBtn.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
-    ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
-
-    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('doğrulanamadı'))
-    expect(ui.panelMessage.textContent).not.toContain('taslak')
-    expect(ui.panelMessage.textContent).not.toContain('ilgili siteyi')
-    expect(ui.panelTitle.textContent).not.toContain('kaydedildi')
-  })
-
-  it('explains a verification timeout and keeps the previous selectors', async () => {
-    const { textarea, ui, trust } = setupPicker('input', () => ({
-      ok: false,
-      state: 'verification_failed',
-      reason: 'verification_timeout'
+      state: 'timeout'
     }))
 
     textarea.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
     ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
 
     await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('zaman aşımı'))
-    expect(ui.panelMessage.textContent).toContain('korunuyor')
-    expect(ui.panelTitle.textContent).not.toContain('kaydedildi')
+    expect(ui.confirmButton.textContent).toBe('Tekrar Gönder')
+  })
+
+  it('reports a rejected payload without claiming success', async () => {
+    const { textarea, ui, trust } = setupPicker('input', () => ({
+      ok: false,
+      state: 'rejected'
+    }))
+
+    textarea.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
+    ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
+
+    await vi.waitFor(() => expect(ui.panelMessage.textContent).toContain('reddedildi'))
+    expect(ui.panelTitle.textContent).not.toContain('aktarıldı')
+  })
+
+  it('shows the transferred message and the first-use note on success', async () => {
+    const { textarea, ui, trust } = setupPicker('input', () => ({
+      ok: true,
+      state: 'saved'
+    }))
+
+    textarea.dispatchEvent(trust(new Event('pointerdown', { bubbles: true })))
+    ui.confirmButton.dispatchEvent(trust(new MouseEvent('click', { bubbles: true })))
+
+    await vi.waitFor(() => expect(ui.panelTitle.textContent).toContain('aktarıldı'))
+    expect(ui.panel.textContent).toContain('ilk kullanımda doğrulanacak')
+    expect(ui.panel.textContent).not.toContain('doğrulandı ve kaydedildi')
   })
 
   it('cancels on Escape and removes picker host from DOM', () => {

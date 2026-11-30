@@ -177,6 +177,17 @@ describe('selector site catalogue', () => {
       }
     })
     expect(unattributed).toEqual({ input: 'unknown', button: 'unknown' })
+
+    const staged = statusOfSite(chatgpt, {
+      'chatgpt.com': {
+        health: 'ready',
+        repair: {
+          input: { selector: '#composer' },
+          button: { selector: '#send' }
+        }
+      }
+    })
+    expect(staged).toEqual({ input: 'candidate', button: 'candidate' })
   })
 
   it('never targets a login or account page', () => {

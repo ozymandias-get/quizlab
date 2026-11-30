@@ -288,6 +288,66 @@ ${inputRepairCredit('                ')}`
             return null;
         };
 
+        // A transferred pair can come from Chrome while the app's DOM has more
+        // than one composer. The click path is the dangerous one: a send button
+        // from another form/composer would discard or misroute the draft.
+        const __pairComposerActive = (el) => {
+            if (!el || el.nodeType !== 1) return false;
+            if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') return false;
+            if (el.disabled === true) return false;
+            if (el.getAttribute && el.getAttribute('aria-disabled') === 'true') return false;
+            const tag = String(el.tagName || '').toLowerCase();
+            if (tag === 'textarea' || tag === 'input') {
+                if (el.readOnly === true) return false;
+            } else if (!(el.isContentEditable === true || (el.getAttribute && el.getAttribute('contenteditable') === 'true'))) {
+                return false;
+            }
+            try {
+                const rect = el.getBoundingClientRect();
+                if (rect.width < 8 || rect.height < 8) return false;
+                const style = getComputedStyle(el);
+                if (style.display === 'none' || style.visibility === 'hidden') return false;
+            } catch (_) {
+                return false;
+            }
+            return true;
+        };
+
+        const __submitPairMismatch = (input, button) => {
+            if (!input || !button) return false;
+            try {
+                const inputForm = input.closest('form, [role="form"]');
+                const buttonForm = button.closest('form, [role="form"]');
+                if (inputForm && buttonForm && inputForm !== buttonForm) return true;
+            } catch (_) {}
+            let common = null;
+            try {
+                let node = input;
+                for (let depth = 0; node && depth < 16; depth++) {
+                    if (typeof node.contains === 'function' && node.contains(button)) {
+                        common = node;
+                        break;
+                    }
+                    node = node.parentElement;
+                }
+            } catch (_) {
+                common = null;
+            }
+            if (!common) return true;
+            // A shared document root does not prove a wrong composer by itself:
+            // many sites place the composer and its button as direct children of
+            // the body. Only a narrower shared wrapper can prove the relation.
+            if (common === document.body || common === document.documentElement) return false;
+            try {
+                const others = common.querySelectorAll('textarea, input, [contenteditable="true"]');
+                for (const el of others) {
+                    if (el === input || input.contains(el) || el.contains(input)) continue;
+                    if (__pairComposerActive(el)) return true;
+                }
+            } catch (_) {}
+            return false;
+        };
+
         const performSubmit = async (${options.includeInputLookupForEnter ? '' : 'inputElement'}) => {
             const start = now();
             const mode = config.submitMode;
@@ -336,37 +396,51 @@ ${buildResolveSendButtonScript(buttonBudget)}
 
                 if (button) {
                     const submitInput = __resolveSubmitInput();
-                    const beforeClick = __submitFingerprint(submitInput, button);
-                    button.click();
-                    diagnostics.submitMethod = 'button_click';
-                    // Click üzerinde de Enter ile AYNI dürüstlük sözleşmesi
-                    // geçerli: tetiklemek gönderim girişimidir, teslimat
-                    // ancak arayüzde beklenen etki GÖZLEMLENDİĞİDE kanıttır.
-                    // Etkisiz bir tıklama (en sık nedeni yanlış öğe: gönder
-                    // butonu gizliyken bulunan mikrofon) başarı diye
-                    // raporlanırsa kullanıcı hiç gitmemiş bir mesaj için
-                    // "gönderildi" görür.
-                    diagnostics.submitObserved = await __observeSubmitEffect(submitInput, button, beforeClick);
-                    success = diagnostics.submitObserved === true;
-                    if (success) {
-                        diagnostics.submitOutcome = 'observed';
-                        diagnostics.submitWrongControl = null;
-                        // Gözlenen bir etki, butonun gerçek kullanımıdır:
-                        // onarım kredisi yalnızca burada verilir.
-                        __finalizeSelectorRepair(diagnostics.button, 'button', true);
-                    } else {
-                        diagnostics.submitOutcome = 'delivery_unconfirmed';
-                        // Tıklanan öğenin bir dikte/kayıt kontrolü olması
-                        // yanlış butonun seçildiğinin kesin kanıtıdır; günlükte
-                        // hangi kontrolün hedef olduğunu adıyla yazar.
-                        diagnostics.submitWrongControl = __submitWrongControl(button);
-                        // Metin editörde durduğu için taslak kaybolmaz, ama
-                        // mükerrer gönderim riski nedeniyle sınıflandırıcı bu
-                        // hatada otomatik tekrarı yasaklar (\`retry: 'never'\`).
-                        error = 'submit_unverified';
-                        // Hiçbir etki üretmeyen bir tıklama locator'ın doğru
-                        // olduğunu KANITLAMAZ: onarım kredisi verilmez.
+                    if (submitInput && __submitPairMismatch(submitInput, button)) {
+                        // The button was found, but it belongs to another form or
+                        // another composer than the input that holds this message.
+                        // Never click it. Click mode fails safely; mixed mode may
+                        // still use the verified Enter path below.
+                        diagnostics.submitWrongControl = 'pair_mismatch';
+                        diagnostics.submitOutcome = 'not_attempted';
+                        notReadyReason = 'pair_mismatch';
                         __finalizeSelectorRepair(diagnostics.button, 'button', false);
+                        if (mode === 'click') {
+                            error = resolveLookupError(config.button, 'button_not_found', config.health);
+                        }
+                    } else {
+                        const beforeClick = __submitFingerprint(submitInput, button);
+                        button.click();
+                        diagnostics.submitMethod = 'button_click';
+                        // Click üzerinde de Enter ile AYNI dürüstlük sözleşmesi
+                        // geçerli: tetiklemek gönderim girişimidir, teslimat
+                        // ancak arayüzde beklenen etki GÖZLEMLENDİĞİDE kanıttır.
+                        // Etkisiz bir tıklama (en sık nedeni yanlış öğe: gönder
+                        // butonu gizliyken bulunan mikrofon) başarı diye
+                        // raporlanırsa kullanıcı hiç gitmemiş bir mesaj için
+                        // "gönderildi" görür.
+                        diagnostics.submitObserved = await __observeSubmitEffect(submitInput, button, beforeClick);
+                        success = diagnostics.submitObserved === true;
+                        if (success) {
+                            diagnostics.submitOutcome = 'observed';
+                            diagnostics.submitWrongControl = null;
+                            // Gözlenen bir etki, butonun gerçek kullanımıdır:
+                            // onarım kredisi yalnızca burada verilir.
+                            __finalizeSelectorRepair(diagnostics.button, 'button', true);
+                        } else {
+                            diagnostics.submitOutcome = 'delivery_unconfirmed';
+                            // Tıklanan öğenin bir dikte/kayıt kontrolü olması
+                            // yanlış butonun seçildiğinin kesin kanıtıdır; günlükte
+                            // hangi kontrolün hedef olduğunu adıyla yazar.
+                            diagnostics.submitWrongControl = __submitWrongControl(button);
+                            // Metin editörde durduğu için taslak kaybolmaz, ama
+                            // mükerrer gönderim riski nedeniyle sınıflandırıcı bu
+                            // hatada otomatik tekrarı yasaklar (\`retry: 'never'\`).
+                            error = 'submit_unverified';
+                            // Hiçbir etki üretmeyen bir tıklama locator'ın doğru
+                            // olduğunu KANITLAMAZ: onarım kredisi verilmez.
+                            __finalizeSelectorRepair(diagnostics.button, 'button', false);
+                        }
                     }
                 } else {
                     notReadyReason = buttonResult.notReadyReason || null;

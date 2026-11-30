@@ -9,9 +9,8 @@
  * Replay handling is deliberately narrow. A request id is remembered only after
  * the signature proved the caller holds the pairing code, and only for an
  * outcome that is deterministic (stored, refused, malformed). A retryable
- * refusal — a background load that timed out, a signed-out site, a verification
- * that found nothing — is *not* remembered: nothing was written, and the same
- * pick may be sent again once the page or the user's session is ready.
+ * refusal — a config write that lost its CAS race or failed — is *not*
+ * remembered: nothing was committed, and the same pick may be sent again.
  */
 import crypto from 'crypto'
 import { BrowserWindow } from 'electron'
@@ -33,20 +32,22 @@ import {
 } from '../../../shared/constants/selectorTransfer.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { Logger } from '../../core/logger.js'
-import type { SelectorIngestResult, SelectorLiveView } from '../ai/selectorIngest.js'
-import { findSelectorSiteMatch, type SelectorSiteTarget } from '../ai/selectorTargets.js'
-import type { SelectorVerificationView } from '../ai/selectorVerificationView.js'
+import type { SelectorIngestOptions, SelectorIngestResult } from '../ai/selectorIngest.js'
 
 /** The success answer of a stored pick. */
 const STATUS_PICK_TOO_LARGE = 413
 
-let ingestFactory: ((signal: AbortSignal) => RequestIngest) | null = null
+/**
+ * Direct selector ingestion: validate the signed payload and write the staged
+ * candidates. No AI site is loaded, so the app has no phase budget to protect;
+ * the extension's fetch timeout is the only outer guard.
+ */
+type SelectorIngest = (
+  raw: unknown,
+  options?: SelectorIngestOptions
+) => Promise<SelectorIngestResult>
 
-/** One bridge request's ingestion plus the temporary view it may have opened. */
-interface RequestIngest {
-  ingest: (raw: unknown, options?: { signal?: AbortSignal }) => Promise<SelectorIngestResult>
-  release: () => Promise<void>
-}
+let ingestFactory: SelectorIngest | null = null
 
 interface RequestProfile {
   id: string | undefined
@@ -260,259 +261,36 @@ function broadcastConfigChanged(hostname: string): void {
   }
 }
 
-export interface ViewSelectionDeps {
-  listManagedAiViewIds: () => string[]
-  getAiViewUrl: (viewId: string) => string | null
-  getAiViewDocumentToken?: (viewId: string) => string | null
-  getViewRuntimeState?: (viewId: string) => {
-    visible: boolean
-    isLoading: boolean
-    hasError: boolean
-    generation: number
-  } | null
-}
-
 /**
- * Selects the best live managed view for `site`.
+ * Builds the direct ingestion.
  *
- * Candidates are validated against `findSelectorSiteMatch` (rejecting login/
- * account paths, wrong paths, sibling sites on a shared canonical domain, and
- * ambiguous matches) and ranked deterministically by exact host, health,
- * load state, visibility, and generation.
+ * The first request pays the module load; after that the factory is cached. A
+ * pick never opens a view, so there is no per-request lease to release.
  */
-export function selectLiveViewForSite(
-  site: SelectorSiteTarget,
-  sites: readonly SelectorSiteTarget[],
-  deps: ViewSelectionDeps,
-  matchSite: typeof findSelectorSiteMatch = findSelectorSiteMatch
-): SelectorLiveView | null {
-  interface RankedView {
-    view: SelectorLiveView
-    exactHost: boolean
-    healthy: boolean
-    settled: boolean
-    visible: boolean
-    generation: number
-  }
-
-  const candidates: RankedView[] = []
-  for (const viewId of deps.listManagedAiViewIds()) {
-    const url = deps.getAiViewUrl(viewId)
-    if (!url) continue
-    let parsed: URL
-    try {
-      parsed = new URL(url)
-    } catch {
-      continue
-    }
-    if (parsed.protocol !== 'https:') continue
-    const host = parsed.hostname.toLowerCase()
-    if (!host) continue
-
-    const match = matchSite(host, sites, parsed.pathname)
-    if (!match || match.ambiguous || match.site.siteId !== site.siteId) continue
-
-    const runtime = deps.getViewRuntimeState ? deps.getViewRuntimeState(viewId) : undefined
-    if (deps.getViewRuntimeState && runtime === null) continue
-
-    candidates.push({
-      view: {
-        viewId,
-        url,
-        documentToken: deps.getAiViewDocumentToken?.(viewId) ?? undefined
-      },
-      exactHost: host === site.hostname,
-      healthy: !(runtime?.hasError ?? false),
-      settled: !(runtime?.isLoading ?? false),
-      visible: runtime?.visible ?? false,
-      generation: runtime?.generation ?? 0
-    })
-  }
-
-  if (candidates.length === 0) return null
-  candidates.sort((a, b) => {
-    if (a.healthy !== b.healthy) return a.healthy ? -1 : 1
-    if (a.exactHost !== b.exactHost) return a.exactHost ? -1 : 1
-    if (a.settled !== b.settled) return a.settled ? -1 : 1
-    if (a.visible !== b.visible) return a.visible ? -1 : 1
-    if (a.generation !== b.generation) return b.generation - a.generation
-    return a.view.viewId < b.view.viewId ? -1 : a.view.viewId > b.view.viewId ? 1 : 0
-  })
-  return candidates[0].view
-}
-
-/**
- * Builds a fresh ingestion per request.
- *
- * The verification deps are shared, but the temporary view lease is not: one
- * request must never release another request's view. A factory keeps that
- * ownership local without putting per-request state in a module singleton.
- */
-async function getIngestFactory(): Promise<(signal: AbortSignal) => RequestIngest> {
+async function getIngest(): Promise<SelectorIngest> {
   if (ingestFactory) return ingestFactory
-  const [{ createSelectorIngest }, targets, aiConfig, aiView, aiVerification] = await Promise.all([
+  const [{ createSelectorIngest }, targets, aiConfig] = await Promise.all([
     import('../ai/selectorIngest.js'),
     import('../ai/selectorTargets.js'),
-    import('../ai/aiConfigHandlers.js'),
-    import('../ai-view/aiWebContentsViewManager.js'),
-    import('../ai/selectorVerificationView.js')
+    import('../ai/aiConfigHandlers.js')
   ])
 
-  const selectLiveView = (
-    site: SelectorSiteTarget,
-    sites?: readonly SelectorSiteTarget[]
-  ): SelectorLiveView | null =>
-    selectLiveViewForSite(
-      site,
-      sites && sites.length > 0 ? sites : [site],
-      {
-        listManagedAiViewIds: aiView.listManagedAiViewIds,
-        getAiViewUrl: aiView.getAiViewUrl,
-        getAiViewDocumentToken: aiView.getAiViewDocumentToken,
-        getViewRuntimeState: (viewId) => {
-          const entry = aiView.getManagedAiView?.(viewId)
-          if (!entry) return null
-          return {
-            visible: entry.visible,
-            isLoading: entry.isLoading,
-            hasError: entry.loadError !== null,
-            generation: entry.generation
-          }
-        }
-      },
-      targets.findSelectorSiteMatch
-    )
-
-  ingestFactory = (signal) => {
-    let openedView: SelectorVerificationView | null = null
-
-    const release = async (): Promise<void> => {
-      const lease = openedView
-      openedView = null
-      if (lease) await lease.release().catch(() => undefined)
-    }
-
-    const findViewForSite = async (
-      site: SelectorSiteTarget,
-      sites?: readonly SelectorSiteTarget[]
-    ): Promise<SelectorLiveView | null> => {
-      const selected = selectLiveView(site, sites)
-      if (!selected) return null
-      const scoped = sites && sites.length > 0 ? sites : [site]
-      // A view can exist while its first load, a reload or SPA hydration is
-      // still running. One bounded, read-only readiness pass prevents verifying
-      // against that half-built document; an already-ready view answers on the
-      // first probe. The view is never reloaded.
-      const readiness = await aiVerification.waitForLiveViewComposer(
-        selected.viewId,
-        site,
-        scoped,
-        signal
-      )
-      if (readiness === 'cancelled') return selected
-
-      const url = aiView.getAiViewUrl(selected.viewId)
-      if (!url) return { ...selected, ready: false }
-      const token = aiView.getAiViewDocumentToken?.(selected.viewId) ?? null
-      // Refresh the document baseline after the wait: an SPA route change during
-      // readiness must not leave the ingest verifying a stale URL/token pair.
-      const { documentToken: _previousToken, ...base } = selected
-      return {
-        ...base,
-        url,
-        ...(token ? { documentToken: token } : {}),
-        ...(readiness === 'login_required' ? { loginRequired: true } : {}),
-        ...(readiness === 'ready' ? {} : { ready: false })
-      }
-    }
-
-    const ingest = createSelectorIngest({
-      loadSites: targets.buildSelectorSiteTargets,
-      readConfigs: aiConfig.readAiConfigMap,
-      savePatch: (hostname, patch, field, options) =>
-        aiConfig.saveAiConfigPatch(hostname, patch, {
-          ...(field ? { pickedField: field } : {}),
-          ...(options?.expectedTimestamp !== undefined
-            ? { expectedTimestamp: options.expectedTimestamp }
-            : {}),
-          ...(options?.expectedSignature !== undefined
-            ? { expectedSignature: options.expectedSignature }
-            : {})
-        }),
-      findViewForSite,
-      // Cold path: the site is not open (or is asleep, which destroys its view).
-      // A hidden view of the same partition is opened and the request owns its
-      // lease until `release()` runs. The active AI tab is never attached to or
-      // touched, so nothing on screen and no user view changes.
-      openViewForSite: async (site, sites) => {
-        const opened = await aiVerification.openSelectorVerificationView(
-          site,
-          sites && sites.length > 0 ? sites : [site],
-          signal
-        )
-        if (opened.status !== 'opened') return opened
-        openedView = opened.view
-        return {
-          status: 'opened',
-          view: {
-            viewId: opened.view.viewId,
-            url: opened.view.url,
-            background: true,
-            ...(opened.view.documentToken ? { documentToken: opened.view.documentToken } : {})
-          }
-        }
-      },
-      executeScript: (viewId, script, scriptSignal) =>
-        abortableScript(aiView.executeAiViewScript(viewId, script), scriptSignal ?? signal),
-      getViewUrl: async (viewId) => aiView.getAiViewUrl(viewId),
-      getViewDocumentToken: async (viewId) => aiView.getAiViewDocumentToken?.(viewId) ?? null,
-      broadcastConfigChanged,
-      logVerificationFailure: (details) => {
-        Logger.warn('[NativeMessaging] Selector verification failed:', JSON.stringify(details))
-      }
-    })
-
-    return { ingest, release }
-  }
-  return ingestFactory
-}
-
-/**
- * Rejects when the request is cancelled, even if the guest script never settles.
- *
- * The script itself belongs to a `WebContents`; the last lease's release closes
- * that view, which tears the script down. Until then its result is ignored.
- */
-function abortableScript<T>(task: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) {
-    task.catch(() => undefined)
-    return Promise.reject(new Error('aborted'))
-  }
-  return new Promise<T>((resolve, reject) => {
-    let settled = false
-    const cleanup = () => signal.removeEventListener('abort', onAbort)
-    const onAbort = () => {
-      if (settled) return
-      settled = true
-      cleanup()
-      reject(new Error('aborted'))
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    task.then(
-      (value) => {
-        if (settled) return
-        settled = true
-        cleanup()
-        resolve(value)
-      },
-      (error: unknown) => {
-        if (settled) return
-        settled = true
-        cleanup()
-        reject(error)
-      }
-    )
+  ingestFactory = createSelectorIngest({
+    loadSites: targets.buildSelectorSiteTargets,
+    readConfigs: aiConfig.readAiConfigMap,
+    savePatch: (hostname, patch, options) =>
+      aiConfig.saveAiConfigPatch(hostname, patch, {
+        ...(options?.expectedTimestamp !== undefined
+          ? { expectedTimestamp: options.expectedTimestamp }
+          : {}),
+        ...(options?.expectedSignature !== undefined
+          ? { expectedSignature: options.expectedSignature }
+          : {}),
+        preserveAbsentLocators: options?.preserveAbsentLocators === true
+      }),
+    broadcastConfigChanged
   })
+  return ingestFactory
 }
 
 /**
@@ -595,7 +373,7 @@ async function handleSelectorSites(
   }
 }
 
-/** Answers one picked element: verified and stored, or refused with a reason. */
+/** Answers one picked element: validated and staged, or refused with a reason. */
 async function handleSelectorTransfer(
   req: IncomingMessage,
   res: ServerResponse,
@@ -689,18 +467,19 @@ async function handleSelectorTransfer(
       } else {
         const disconnect = new AbortController()
         const stopWatching = watchClientDisconnect(req, res, disconnect)
-        const request = (await getIngestFactory())(disconnect.signal)
+        const startedAt = Date.now()
         let outcome: SelectorIngestResult
         try {
+          const ingest = await getIngest()
           outcome = disconnect.signal.aborted
             ? { status: 'cancelled' }
-            : await request.ingest(parsedBody, { signal: disconnect.signal })
+            : await ingest(parsedBody, { signal: disconnect.signal })
         } finally {
           stopWatching()
-          // A hidden verification view lives only for this request, even when
-          // the ingestion threw or the client disconnected while it ran.
-          await request.release()
         }
+        Logger.debug(
+          `[NativeMessaging] Selector transfer ${outcome.status} in ${Date.now() - startedAt}ms`
+        )
         switch (outcome.status) {
           case 'saved':
             answer = {
@@ -709,7 +488,8 @@ async function handleSelectorTransfer(
                 status: 'saved',
                 saved: true,
                 hostname: outcome.hostname,
-                field: outcome.field
+                field: outcome.field,
+                staged: outcome.staged
               }
             }
             deterministic = true
@@ -732,54 +512,17 @@ async function handleSelectorTransfer(
             answer = { status: 403, body: { error: 'ambiguous_site', retryable: false } }
             deterministic = true
             break
-          case 'site_not_open':
-            // Older callers only look for a live view. The current app opens a
-            // temporary hidden one instead, so this is only a fallback.
-            // Not remembered: the same pick may be sent again.
-            answer = { status: 409, body: { error: 'site_not_open', retryable: true } }
-            deterministic = false
-            break
-          case 'login_required':
-            // The background view reached the provider's own sign-in surface.
-            // Nothing is circumvented and nothing is written.
-            answer = { status: 409, body: { error: 'login_required', retryable: true } }
-            deterministic = false
-            break
-          case 'site_load_failed':
-            // The temporary view could not reach a usable composer in time.
-            // Nothing is written, so a retry is safe and not replayed.
-            answer = {
-              status: 504,
-              body: {
-                error: 'site_load_failed',
-                reason: outcome.reason,
-                retryable: true
-              }
-            }
-            deterministic = false
-            break
           case 'cancelled':
-            // The client went away or the app is shutting down. Nothing is
+            // The client went away before the write started. Nothing is
             // committed (a completed save returns `saved` instead), and the
             // request id is not remembered so a reconnect can retry.
             answer = { status: 499, body: { error: 'cancelled', retryable: false } }
             deterministic = false
             break
-          case 'verification_failed':
-            // Not remembered either: the DOM may settle, and a retry is harmless
-            // because nothing was written.
-            answer = {
-              status: 422,
-              body: {
-                error: 'verification_failed',
-                reason: outcome.reason,
-                ...(outcome.failedField ? { failedField: outcome.failedField } : {})
-              }
-            }
-            deterministic = false
-            break
           case 'save_failed':
-            answer = { status: 500, body: { error: 'save_failed' } }
+            // The config write lost its CAS race or failed. Never answer with
+            // success; the same pick may be retried under the same request id.
+            answer = { status: 500, body: { error: 'save_failed', retryable: true } }
             deterministic = false
             break
         }

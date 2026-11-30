@@ -844,6 +844,96 @@ var QuizlabSelectorEngine = (function () {
   };
   return Math.max(depthOf(a), depthOf(b));
 };
+    const discoveryIsActiveComposer = function discoveryIsActiveComposer(el) {
+  if (!el || el.nodeType !== 1) return false;
+  if (el === document.body || el === document.documentElement) return false;
+  const tag = (el.tagName || "").toLowerCase();
+  if (tag === "textarea" || tag === "input") {
+    if (discoveryIsDisabled(el)) return false;
+    if (el.readOnly === true) return false;
+  }
+  if (el.getAttribute("aria-hidden") === "true") return false;
+  if (!discoveryIsTextEntryControl(el)) return false;
+  if (!discoveryIsVisibleElement(el)) return false;
+  if (!discoveryIsEditableHost(el) && tag !== "textarea" && tag !== "input") return false;
+  return true;
+};
+    const discoveryCountOtherActiveComposers = function discoveryCountOtherActiveComposers(root, owner) {
+  if (!root) return 0;
+  const selector = 'textarea, input, [contenteditable="true"]';
+  const seen = /* @__PURE__ */ new Set();
+  const ownedByComposer = (el) => {
+    if (!owner) return false;
+    let node = el;
+    for (let depth = 0; node && depth < 16; depth += 1) {
+      if (node === owner) return true;
+      const rootNode = typeof node.getRootNode === "function" ? node.getRootNode() : null;
+      node = rootNode && rootNode.nodeType === 11 && rootNode.host ? rootNode.host : null;
+    }
+    return false;
+  };
+  let count = 0;
+  const consider = (el) => {
+    if (seen.has(el)) return;
+    seen.add(el);
+    if (ownedByComposer(el)) return;
+    if (discoveryIsActiveComposer(el)) count += 1;
+  };
+  const scan = (parent, depth) => {
+    try {
+      for (const el of parent.querySelectorAll(selector)) consider(el);
+      if (depth >= 4) return;
+      for (const host of parent.querySelectorAll("*")) {
+        const shadow = host.shadowRoot;
+        if (shadow) scan(shadow, depth + 1);
+      }
+    } catch {
+    }
+  };
+  scan(root, 0);
+  return count;
+};
+    const discoveryPairComposerScope = function discoveryPairComposerScope(composer, button) {
+  if (!composer || !button || composer === button) return null;
+  try {
+    if (composer.contains(button) || button.contains(composer)) return null;
+  } catch {
+    return null;
+  }
+  let composerForm = null;
+  let buttonForm = null;
+  try {
+    composerForm = composer.closest('form, [role="form"]');
+    buttonForm = button.closest('form, [role="form"]');
+  } catch {
+    composerForm = null;
+    buttonForm = null;
+  }
+  if (composerForm && buttonForm && composerForm !== buttonForm) return null;
+  let scope = null;
+  const shell = discoveryFindComposerContainer(composer);
+  if (shell) {
+    try {
+      if (shell.contains(button)) scope = shell;
+    } catch {
+      scope = null;
+    }
+  }
+  if (!scope) {
+    const common = discoveryCommonAncestor(composer, button);
+    if (!common || common === document.body || common === document.documentElement) return null;
+    if (discoveryAncestorDistance(composer, button, common) > 3) return null;
+    scope = common;
+  }
+  if (!scope || scope === document.body || scope === document.documentElement) return null;
+  try {
+    if (!scope.contains(button)) return null;
+  } catch {
+    return null;
+  }
+  if (discoveryCountOtherActiveComposers(scope, composer) > 0) return null;
+  return scope;
+};
     const discoveryPairEvidenceFor = function discoveryPairEvidenceFor(input, button, composerHint) {
   const signals = [];
   if (!input || !button) {
@@ -1508,6 +1598,12 @@ var QuizlabSelectorEngine = (function () {
       inferSendLikeControl: inferSendLikeControl,
       deepActiveElement: deepActiveElement,
       discoverComposerPair: discoveryDiscoverComposerPair,
+      // Manual guided picks use the same relation evidence the automatic
+      // discovery does, so a button from another composer is refused before
+      // anything is transferred to the app. The scope check is the strict one:
+      // a shared form with two editors is not one composer.
+      verifyComposerPair: discoveryPairEvidenceFor,
+      verifyComposerScope: discoveryPairComposerScope,
       snapshotDiscoveryRegion: discoverySnapshotRegion,
       diffDiscoveryRegion: discoveryDiffRegion,
       isComposerEmpty: discoveryComposerIsEmpty,

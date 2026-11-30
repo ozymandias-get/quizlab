@@ -5,8 +5,8 @@
  * Two gates live here, and both are pure functions of the verifier's answer:
  * the descriptor comparison decides whether an attempt agrees with the stored
  * fingerprint, and `verifyPick` applies that comparison across every attempt
- * the runtime resolved. No state is read or written; the ingestion pipeline
- * owns the views, the writes and the logging.
+ * the runtime resolved. No state is read or written; the automatic in-app
+ * discovery owns the view, the staged write and the logging.
  */
 import type { AutomationElementFingerprint } from '@shared-core/types'
 
@@ -448,18 +448,6 @@ export function matchedPairWithComposer(raw: unknown, matchedSelector: string): 
   )
 }
 
-/**
- * The address a verifier reports it ran on.
- *
- * The verifier is generated source, so the field is read defensively; an older
- * verifier simply has no `href` and the live view check above remains.
- */
-export function readResultHref(raw: unknown): string | null {
-  if (!isRecord(raw)) return null
-  const href = raw.href
-  return typeof href === 'string' && href ? href : null
-}
-
 /** Mirrors `__SELECTOR_PRIORITY` in `selectorEngine.ts` so stored order matches runtime lookup. */
 export function selectorPriority(selector: string): number {
   const s = selector.trim()
@@ -507,55 +495,16 @@ function isEmptyComposerButtonFailure(raw: unknown, field: SelectorField): boole
 }
 
 /**
- * Verdicts worth a composer probe.
- *
- * `ambiguous` is deliberately excluded: the app already found two elements that
- * could be the pick, and typing into the composer could produce the same
- * ambiguity after mutating the user's composer — a worse trade than refusing.
- * `view_navigated`, `verification_threw` and `field_mismatch` are terminal.
- */
-export const PROBE_ELIGIBLE = new Set([
-  'not_found',
-  'button_not_rendered_empty_composer',
-  'identity_mismatch',
-  'identity_insufficient'
-])
-
-/** Whether the probe script ran, and why it may not have. */
-export function readProbeState(
-  raw: unknown
-): 'ran' | 'non_empty' | 'no_input' | 'not_run' | 'unknown' {
-  if (!isRecord(raw)) return 'unknown'
-  if (raw.probe === 'ran') return 'ran'
-  if (raw.composerState === 'non_empty') return 'non_empty'
-  if (raw.composerState === 'no_input') return 'no_input'
-  if (raw.probe === 'not_run') return 'not_run'
-  return 'unknown'
-}
-
-/**
- * How the probe left the composer.
- *
- * `cleared` is the only outcome that proves the probe removed exactly what it
- * wrote. `element_replaced`, `left_external_edit`, `content_changed` and
- * `failed` all mean the app cannot prove the state it left behind.
- */
-export function readProbeCleanup(raw: unknown): string | null {
-  if (!isRecord(raw)) return null
-  return typeof raw.cleanup === 'string' && raw.cleanup ? raw.cleanup : null
-}
-
-/**
- * Runs the generated verifier and decides whether the pick is trustworthy.
+ * Runs the generated verifier and decides whether the discovery is trustworthy.
  *
  * Every candidate the verifier resolved is considered, in the order the pick
  * submitted them. The runtime orders candidates by its own priority, so the
  * first resolved candidate can be a twin of the intended element (ChatGPT's
- * send and voice buttons share the composer classes). The pick is accepted only
- * when some attempt agrees with the fingerprint; that attempt's selector is
- * stored as the primary, because it is the one the app can actually resolve.
- * A selector outside the submitted candidates means the runtime fell back to
- * fingerprint/semantic recovery, which is not evidence for a stored primary.
+ * send and voice buttons share the composer classes). The discovery is accepted
+ * only when some attempt agrees with the fingerprint; that attempt's selector is
+ * the one the app can actually resolve. A selector outside the submitted
+ * candidates means the runtime fell back to fingerprint/semantic recovery, which
+ * is not evidence for a stored candidate.
  */
 export function verifyPick(
   raw: unknown,

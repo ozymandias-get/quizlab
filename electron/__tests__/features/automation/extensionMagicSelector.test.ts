@@ -386,7 +386,7 @@ describe('chrome magic selector content script', () => {
 
     const shadow = (globalThis as { __quizlabPickerTestUi?: { shadow?: ShadowRoot } })
       .__quizlabPickerTestUi?.shadow
-    expect(shadow?.textContent).toContain('kaydedildi')
+    expect(shadow?.textContent).toContain('aktarıldı')
   })
 
   it('ignores a synthetic pointerdown from a page script', () => {
@@ -446,7 +446,7 @@ describe('chrome magic selector content script', () => {
     ).__quizlabPickerTestUi
     // The new session is still running and did not inherit the old success.
     expect(ui?.panel?.style.display).toBe('none')
-    expect(ui?.shadow?.textContent).not.toContain('kaydedildi')
+    expect(ui?.shadow?.textContent).not.toContain('aktarıldı')
     expect(pickerHost()).not.toBeNull()
   })
 
@@ -464,7 +464,10 @@ describe('chrome magic selector content script', () => {
       sendBtn.setAttribute('aria-label', 'Mesaj gönder')
       const pageSendClick = vi.fn()
       sendBtn.addEventListener('click', pageSendClick)
-      document.body.append(composer, sendBtn)
+      const shell = document.createElement('div')
+      shell.setAttribute('data-composer-body', '')
+      shell.append(composer, sendBtn)
+      document.body.append(shell)
 
       harness.init({ field: 'pair', mode: 'guided' })
 
@@ -537,7 +540,7 @@ describe('chrome magic selector content script', () => {
     expect(result?.payload?.selector).toBe('textarea[placeholder="Ask anything"]')
   })
 
-  it('shows a clear stage message when Electron composer is empty and button is not rendered yet', async () => {
+  it('reports a config save failure without claiming the selectors were stored', async () => {
     const harness = createHarness()
     const sendBtn = document.createElement('button')
     sendBtn.setAttribute('data-testid', 'send-button')
@@ -546,16 +549,80 @@ describe('chrome magic selector content script', () => {
     harness.init({ field: 'button' })
     pointerDown(sendBtn)
     clickButton(shadowActionButton('confirm'))
-    harness.respond({
-      ok: false,
-      state: 'verification_failed',
-      reason: 'button_not_rendered_empty_composer'
-    })
+    harness.respond({ ok: false, state: 'save_failed' })
     await Promise.resolve()
 
     const ui = (globalThis as { __quizlabPickerTestUi?: { panelMessage?: HTMLElement } })
       .__quizlabPickerTestUi
-    expect(ui?.panelMessage?.textContent).toContain('mesaj alanı boş olduğu için')
+    expect(ui?.panelMessage?.textContent).toContain('kaydedilemedi')
+    expect(ui?.panelMessage?.textContent).not.toContain('aktarıldı')
+  })
+
+  it('refuses a manual pair whose button belongs to another form', () => {
+    vi.useFakeTimers()
+    try {
+      const harness = createHarness()
+      const firstForm = document.createElement('form')
+      const composer = document.createElement('textarea')
+      composer.setAttribute('data-testid', 'prompt')
+      firstForm.appendChild(composer)
+      const secondForm = document.createElement('form')
+      const sendBtn = document.createElement('button')
+      sendBtn.setAttribute('data-testid', 'send-button')
+      secondForm.appendChild(sendBtn)
+      document.body.append(firstForm, secondForm)
+
+      harness.init({ field: 'pair', mode: 'guided' })
+      pointerDown(composer)
+      vi.advanceTimersByTime(200)
+      pointerDown(sendBtn)
+      clickButton(shadowActionButton('confirm'))
+
+      const ui = (globalThis as { __quizlabPickerTestUi?: { panelMessage?: HTMLElement } })
+        .__quizlabPickerTestUi
+      expect(ui?.panelMessage?.textContent).toContain('aynı mesaj alanına ait değil')
+      expect(harness.sent.some((message) => message.type === 'selector_pick_result')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('refuses a same-form pair whose button belongs to a second composer', () => {
+    vi.useFakeTimers()
+    try {
+      const harness = createHarness()
+      const form = document.createElement('form')
+      const firstShell = document.createElement('div')
+      firstShell.setAttribute('data-composer-body', '')
+      const composer = document.createElement('textarea')
+      composer.setAttribute('data-testid', 'prompt')
+      firstShell.appendChild(composer)
+      const secondShell = document.createElement('div')
+      secondShell.setAttribute('data-composer-body', '')
+      const otherComposer = document.createElement('textarea')
+      otherComposer.setAttribute('data-testid', 'other-prompt')
+      const sendBtn = document.createElement('button')
+      sendBtn.setAttribute('data-testid', 'send-button')
+      secondShell.append(otherComposer, sendBtn)
+      form.append(firstShell, secondShell)
+      document.body.appendChild(form)
+      stubAutoRect(composer, 700, 20, 600, 48)
+      stubAutoRect(otherComposer, 800, 20, 600, 48)
+      stubAutoRect(sendBtn, 802, 650, 40, 40)
+
+      harness.init({ field: 'pair', mode: 'guided' })
+      pointerDown(composer)
+      vi.advanceTimersByTime(200)
+      pointerDown(sendBtn)
+      clickButton(shadowActionButton('confirm'))
+
+      const ui = (globalThis as { __quizlabPickerTestUi?: { panelMessage?: HTMLElement } })
+        .__quizlabPickerTestUi
+      expect(ui?.panelMessage?.textContent).toContain('aynı mesaj alanına ait değil')
+      expect(harness.sent.some((message) => message.type === 'selector_pick_result')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

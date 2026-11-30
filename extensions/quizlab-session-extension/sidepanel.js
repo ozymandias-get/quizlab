@@ -682,13 +682,14 @@ const SELECTOR_STATUS_TEXTS = {
   ready: 'Hazır',
   migrated: 'Taşındı',
   repaired: 'Otomatik onarıldı',
+  candidate: 'İlk kullanımda doğrulanacak',
   needs_repick: 'Yeniden seçim gerekli',
   missing: 'Ayarlanmadı',
   unknown: 'Durum bilinmiyor'
 }
 
 /** Statuses that count as having a registered selector (separate from verified health). */
-const REGISTERED_STATUSES = new Set(['ready', 'migrated', 'repaired'])
+const REGISTERED_STATUSES = new Set(['ready', 'migrated', 'repaired', 'candidate'])
 
 const SELECTOR_TEXTS = {
   checking: 'Kontrol ediliyor',
@@ -710,34 +711,16 @@ const SELECTOR_TEXTS = {
   startedButton: 'Seçim modu açıldı: Gönderme butonu. Sayfada elementi seçin; ESC ile iptal edin.',
   startedPair:
     'Tam kurulum açıldı: Önce mesaj giriş alanını seçin, deneme metni yazın, sonra gönderme butonunu seçin.',
-  savedInput: 'Mesaj giriş alanı kaydedildi.',
-  savedButton: 'Gönderme butonu kaydedildi.',
-  savedPair: 'Mesaj giriş alanı ve gönderme butonu doğrulandı ve kaydedildi.',
-  siteNotOpen: 'Bu siteyi QuizLab’da aç ve tekrar dene.',
-  loginRequired:
-    'İlgili AI sitesinde oturum açılması gerekiyor. QuizLab’da o siteye giriş yapıp tekrar deneyin.',
-  siteLoadFailed: 'Site zamanında yüklenemedi. QuizLab açıkken tekrar deneyin.',
-  verificationFailed: 'Bu element QuizLab’da doğrulanamadı. Önceki selektör korunuyor.',
-  verificationEmptyComposer:
-    'QuizLab’daki mesaj alanı boş olduğu için gönderme butonu henüz DOM’da görünmüyor. QuizLab’daki mesaj kutusuna deneme metni yazıp (göndermeden) tekrar deneyin.',
-  verificationTimeout:
-    'Doğrulama zaman aşımına uğradı. Önceki seçiciler korunuyor. Lütfen tekrar deneyin.',
-  verificationNotFound:
-    'Seçilen element QuizLab’daki sayfada bulunamadı. Önceki selektör korunuyor.',
-  verificationMismatch:
-    'Chrome’daki seçim QuizLab’daki elementle uyuşmuyor (farklı buton/mikrofon/ekleme kontrolü olabilir). Önceki selektör korunuyor.',
-  verificationInsufficient:
-    'Elementin kimliği QuizLab’da yeterince doğrulanamadı. Daha belirgin bir alan seçin.',
-  verificationAmbiguous: 'QuizLab’da birden fazla benzer element eşleşti; seçim ayırt edilemedi.',
-  verificationNavigated: 'Doğrulama sırasında QuizLab sayfası değişti. Tekrar deneyin.',
-  verificationCleanupFailed:
-    'Doğrulama güvenli biçimde tamamlanamadı. QuizLab’daki mesaj alanını kontrol edip yeniden deneyin. Önceki selektörleriniz korundu.',
-  verificationSiteMismatch: 'QuizLab’da açık sayfa bu siteyle eşleşmiyor.',
+  savedInput: 'Mesaj giriş alanı QuizLab’a aktarıldı. İlk kullanımda doğrulanacak.',
+  savedButton: 'Gönderme butonu QuizLab’a aktarıldı. İlk kullanımda doğrulanacak.',
+  savedPair: 'Seçiciler QuizLab’a aktarıldı. İlk kullanımda doğrulanacak.',
+  timeout: 'Aktarım zaman aşımına uğradı. QuizLab açıkken tekrar deneyin.',
+  saveFailed: 'Seçiciler kaydedilemedi. QuizLab açıkken tekrar deneyin.',
+  internalError: 'Seçim QuizLab tarafından işlenemedi. Tekrar deneyin.',
   rejected: 'Aktarım reddedildi. Site ve hedef alanı kontrol edin.',
   retry: 'QuizLab bağlantısı kurulamadı.',
   autoStarted:
     'Otomatik tespit açıldı: mesaj alanı ve gönderme butonu sayfadan aranıyor. Bulunamazsa manuel seçim sunulur.',
-  autoDetected: 'Otomatik tespit tamamlandı. QuizLab’da doğrulayıp kaydedin.',
   autoInputOnly: 'Mesaj alanı bulundu. Gönderme butonu için manuel seçim gerekiyor.',
   learnStarted:
     'Öğrenme açıldı: bu sekmede normal şekilde mesaj yazıp gönderin. Yalnızca element kimliği öğrenilir; mesaj içeriği okunmaz.'
@@ -774,7 +757,7 @@ function sendWorkerMessage(message) {
 
 function statusToneOf(status) {
   if (status === 'ready' || status === 'migrated') return 'ready'
-  if (status === 'repaired' || status === 'needs_repick') return 'warn'
+  if (status === 'repaired' || status === 'candidate' || status === 'needs_repick') return 'warn'
   return 'idle'
 }
 
@@ -953,37 +936,6 @@ async function initSelectorControls() {
     }
   }
 
-  const formatVerificationFailure = (lastOutcome) => {
-    const failedField =
-      lastOutcome.failedField === 'input'
-        ? '[Mesaj giriş alanı] '
-        : lastOutcome.failedField === 'button'
-          ? '[Gönderme butonu] '
-          : ''
-    const reason = typeof lastOutcome.reason === 'string' ? lastOutcome.reason : ''
-    if (reason === 'button_not_rendered_empty_composer') {
-      return `${failedField}${SELECTOR_TEXTS.verificationEmptyComposer}`
-    }
-    if (reason === 'read_only_verification_failed') {
-      return `${failedField}${SELECTOR_TEXTS.verificationFailed}`
-    }
-    if (reason === 'verification_timeout') {
-      return `${failedField}${SELECTOR_TEXTS.verificationTimeout}`
-    }
-    if (reason === 'not_found') return `${failedField}${SELECTOR_TEXTS.verificationNotFound}`
-    if (reason === 'identity_mismatch')
-      return `${failedField}${SELECTOR_TEXTS.verificationMismatch}`
-    if (reason === 'identity_insufficient') {
-      return `${failedField}${SELECTOR_TEXTS.verificationInsufficient}`
-    }
-    if (reason === 'ambiguous') return `${failedField}${SELECTOR_TEXTS.verificationAmbiguous}`
-    if (reason === 'view_navigated') return SELECTOR_TEXTS.verificationNavigated
-    if (reason === 'probe_cleanup_failed')
-      return `${failedField}${SELECTOR_TEXTS.verificationCleanupFailed}`
-    if (reason === 'view_site_mismatch') return SELECTOR_TEXTS.verificationSiteMismatch
-    return `${failedField}${SELECTOR_TEXTS.verificationFailed}`
-  }
-
   const renderOutcome = (lastOutcome, hostname, site) => {
     hideNextStep()
     if (!lastOutcome || typeof lastOutcome !== 'object') return
@@ -1036,16 +988,18 @@ async function initSelectorControls() {
           nextStepCard.hidden = false
         }
       }
-    } else if (lastOutcome.state === 'site_not_open') {
-      showFeedback(SELECTOR_TEXTS.siteNotOpen, 'error')
-    } else if (lastOutcome.state === 'login_required') {
-      showFeedback(SELECTOR_TEXTS.loginRequired, 'error')
-    } else if (lastOutcome.state === 'site_load_failed') {
-      showFeedback(SELECTOR_TEXTS.siteLoadFailed, 'error')
-    } else if (lastOutcome.state === 'verification_failed') {
-      showFeedback(formatVerificationFailure(lastOutcome), 'error')
+    } else if (typeof lastOutcome.message === 'string' && lastOutcome.message) {
+      showFeedback(lastOutcome.message, 'error')
+    } else if (lastOutcome.state === 'save_failed') {
+      showFeedback(SELECTOR_TEXTS.saveFailed, 'error')
+    } else if (lastOutcome.state === 'internal_error') {
+      showFeedback(SELECTOR_TEXTS.internalError, 'error')
+    } else if (lastOutcome.state === 'timeout') {
+      showFeedback(SELECTOR_TEXTS.timeout, 'error')
     } else if (lastOutcome.state === 'unpaired') {
       showFeedback(SELECTOR_TEXTS.unpaired, 'error')
+    } else if (lastOutcome.state === 'rejected') {
+      showFeedback(SELECTOR_TEXTS.rejected, 'error')
     } else {
       showFeedback(SELECTOR_TEXTS.retry, 'error')
     }

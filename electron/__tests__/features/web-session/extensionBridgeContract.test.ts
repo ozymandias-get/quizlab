@@ -1882,12 +1882,12 @@ describe('extension magic selector', () => {
     expect(outcome.retryable).toBe(false)
   })
 
-  it('lets the same pick be retried after the site was opened in QuizLab', async () => {
+  it('lets the same pick be retried after the config write failed', async () => {
     const harness = createHarness()
     await harness.settle()
     harness.setSelectorResponse({
-      status: 409,
-      body: { error: 'site_not_open', retryable: true }
+      status: 500,
+      body: { error: 'save_failed', retryable: true }
     })
     const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
     const pick = () =>
@@ -1906,15 +1906,15 @@ describe('extension magic selector', () => {
         { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
       )
 
-    expect(await pick()).toMatchObject({ ok: false, state: 'site_not_open', retryable: true })
+    expect(await pick()).toMatchObject({ ok: false, state: 'save_failed', retryable: true })
 
     harness.setSelectorResponse({ status: 200, body: { status: 'saved', saved: true } })
     expect(await pick()).toMatchObject({ ok: true, state: 'saved' })
     const ids = harness.selectorPosts.map(
       (post) => (JSON.parse(post.body) as { requestId: string }).requestId
     )
-    // The retry is the same request (the bridge did not store the open-site
-    // answer), so it can be processed once the site is open.
+    // The retry is the same request id: the bridge did not remember a failed
+    // config write, so the retried pick can be processed.
     expect(ids[1]).toBe(ids[0])
   })
 
@@ -1922,8 +1922,8 @@ describe('extension magic selector', () => {
     const harness = createHarness()
     await harness.settle()
     harness.setSelectorResponse({
-      status: 422,
-      body: { error: 'verification_failed', reason: 'identity_insufficient' }
+      status: 500,
+      body: { error: 'save_failed', retryable: true }
     })
     const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
     const send = (selector: string) =>
@@ -1956,7 +1956,7 @@ describe('extension magic selector', () => {
     expect(ids[2]).not.toBe(ids[0])
   })
 
-  it('supports guided pair transfer with failedField propagation', async () => {
+  it('supports a guided pair transfer and sanitizes its source url', async () => {
     const harness = createHarness()
     await harness.settle()
     const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'pair' })
@@ -1971,15 +1971,7 @@ describe('extension magic selector', () => {
       }
     })
 
-    harness.setSelectorResponse({
-      status: 422,
-      body: {
-        error: 'verification_failed',
-        reason: 'button_not_rendered_empty_composer',
-        failedField: 'button'
-      }
-    })
-    const failedOutcome = await harness.messageFromTab(
+    const savedOutcome = await harness.messageFromTab(
       {
         type: 'selector_pick_result',
         sessionId: String(started.sessionId),
@@ -2001,12 +1993,7 @@ describe('extension magic selector', () => {
       { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
     )
 
-    expect(failedOutcome).toMatchObject({
-      ok: false,
-      state: 'verification_failed',
-      reason: 'button_not_rendered_empty_composer',
-      failedField: 'button'
-    })
+    expect(savedOutcome).toMatchObject({ ok: true, state: 'saved' })
     const sentBody = JSON.parse(harness.selectorPosts[0].body) as {
       field: string
       input: { fingerprint: Record<string, unknown> }

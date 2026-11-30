@@ -16,7 +16,6 @@ import {
   commitLoadState,
   emit,
   enqueueLifecycle,
-  getManagedAiView,
   isAlive,
   lifecycleTails,
   type ManagedAiView,
@@ -36,30 +35,6 @@ import { type AiViewTarget, resolveAiViewTarget, resolveEntryUrl } from './aiVie
  * about to create. The queue itself lives in the state module; this one only
  * describes what an attach and a teardown do once it is their turn.
  */
-
-/**
- * Options only the main process can pass to an attach.
- *
- * The IPC contract builds its attach request from `viewId`, `source` and
- * `restoredUrl` only, so a renderer cannot mark its own view as a verification
- * view or opt out of background throttling through this path.
- */
-export interface AiViewAttachOptions {
-  /** Non-null makes the view a temporary, host-less verification surface. */
-  verificationOwner?: string
-}
-
-/**
- * Geometry given to a verification view.
- *
- * A hidden `WebContentsView` still lays out its document, but only at a real
- * size. The zero-sized bounds used for a not-yet-attached view collapse every
- * `getBoundingClientRect()` to zero, which makes the selector verifier and the
- * composer discovery treat every element as invisible. The view itself stays
- * hidden (`setVisible(false)`), so this rectangle is never painted; it only
- * gives the page a normal desktop viewport to render into.
- */
-const VERIFICATION_VIEW_BOUNDS = { x: 0, y: 0, width: 1280, height: 800 } as const
 
 /**
  * Chrome's desktop user agent keeps provider sites on their desktop layout,
@@ -131,11 +106,9 @@ function cleanupPartialAttach(viewId: string, entry: ManagedAiView): void {
 function attachResolved(
   viewId: string,
   request: AiViewAttachRequest,
-  target: AiViewTarget,
-  options: AiViewAttachOptions
+  target: AiViewTarget
 ): AiViewAttachResponse {
   const sourceKey = sourceKeyOf(request.source)
-  const verificationOwner = options.verificationOwner ?? null
   const current = views.get(viewId)
   const existing = isAlive(current) ? current : null
   if (existing && existing.sourceKey === sourceKey && existing.partition === target.partition) {
@@ -185,12 +158,7 @@ function attachResolved(
       experimentalFeatures: false,
       spellcheck: false,
       navigateOnDragDrop: false,
-      plugins: false,
-      // A verification view is never painted, but it still has to hydrate and
-      // render its SPA. Throttling a hidden view would delay the very composer
-      // readiness the verification waits for; normal user views keep Electron's
-      // default to preserve their battery behaviour.
-      backgroundThrottling: verificationOwner === null
+      plugins: false
     }
   })
 
@@ -218,7 +186,6 @@ function attachResolved(
     appliedBorderRadius: null,
     radiusFailureLogged: null,
     hostToken: null,
-    verificationOwner,
     pendingNavigationUrl: null,
     pendingNavigationStartedAt: 0,
     pendingNavigationEpoch: 0,
@@ -258,11 +225,7 @@ function attachResolved(
     views.set(viewId, entry)
     window.contentView.addChildView(view)
     view.setVisible(false)
-    view.setBounds(
-      verificationOwner === null
-        ? { x: 0, y: 0, width: 0, height: 0 }
-        : { ...VERIFICATION_VIEW_BOUNDS }
-    )
+    view.setBounds({ x: 0, y: 0, width: 0, height: 0 })
     // `shown` starts false and applyVisibility() only mutes on a state change,
     // so an initially hidden view must be muted explicitly. Otherwise a guest
     // can play audio from attach until its first show (or forever if never shown).
@@ -306,17 +269,14 @@ function attachResolved(
   }
 }
 
-export function attachAiView(
-  request: AiViewAttachRequest,
-  options: AiViewAttachOptions = {}
-): Promise<AiViewAttachResponse> {
+export function attachAiView(request: AiViewAttachRequest): Promise<AiViewAttachResponse> {
   const viewId = parseViewId(request?.viewId)
   if (!viewId) return Promise.reject(new Error('invalid_view_id'))
 
   return enqueueLifecycle(viewId, async () => {
     const target = await resolveAiViewTarget(request.source)
     if (!target) throw new Error('unknown_view_target')
-    return attachResolved(viewId, request, target, options)
+    return attachResolved(viewId, request, target)
   })
 }
 
@@ -392,33 +352,6 @@ export function destroyAiView(viewId: string): Promise<boolean> {
   const id = parseViewId(viewId)
   if (!id) return Promise.resolve(false)
   return enqueueLifecycle(id, () => destroyEntry(id))
-}
-
-/**
- * Ends a verification-only view.
- *
- * The owner check is what prevents a stale verification from closing a view it
- * no longer owns. A host claim (however unlikely for an id the renderer never
- * received) flips the view into user-owned territory: it is released from the
- * verification owner and kept, exactly like a user view is never destroyed by a
- * background check.
- */
-export function releaseVerificationAiView(viewId: string, owner: string): Promise<boolean> {
-  const id = parseViewId(viewId)
-  if (!id) return Promise.resolve(false)
-  // The ownership check and the destroy run in the same lifecycle slot. A host
-  // claim or a replacement that lands while this is queued is therefore seen at
-  // the moment of destruction, not at enqueue time.
-  return enqueueLifecycle(id, () => {
-    const entry = getManagedAiView(id)
-    if (!entry || entry.verificationOwner !== owner) return false
-    if (entry.hostToken !== null || entry.visible) {
-      entry.verificationOwner = null
-      Logger.warn('[AiView] A verification view was adopted by a host; keeping it:', { id })
-      return false
-    }
-    return destroyEntry(id)
-  })
 }
 
 export function destroyAllAiViews(): Promise<void> {

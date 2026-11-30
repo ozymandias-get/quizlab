@@ -7,7 +7,6 @@ import { runStartupCleanup } from '../core/cacheCleanup/index.js'
 import { startCacheScheduler, stopCacheScheduler } from '../core/cacheScheduler.js'
 import { createIssueLogReport, flushToDisk, initLogger, Logger } from '../core/logger.js'
 import { initUpdater } from '../core/updater.js'
-import { disposeSelectorVerificationViews } from '../features/ai/selectorVerificationView.js'
 import { disposeAiViewHandlers } from '../features/ai-view/aiViewHandlers.js'
 import {
   clearAllPdfPaths,
@@ -234,9 +233,6 @@ async function initializeApp() {
     stopPdfCleanupInterval()
     stopCacheScheduler()
     clearAllPdfPaths()
-    // Cancel pending selector verifications before their views are torn down,
-    // so no readiness loop keeps running and no late result can write config.
-    await disposeSelectorVerificationViews()
     await disposeAiViewHandlers()
     await shutdownNativeMessaging()
     await flushToDisk()

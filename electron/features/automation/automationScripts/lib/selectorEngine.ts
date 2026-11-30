@@ -238,6 +238,49 @@ export const selectorEngine =
         };
     };
 
+    /**
+     * First-use identity check for a staged candidate.
+     *
+     * A staged selector was verified by the Chrome extension, not by this DOM.
+     * Before the runtime trusts it, the resolved element must agree with the
+     * fingerprint the transfer carried. One matching identity attribute is
+     * enough; a fingerprint whose attributes all disagree with the element is
+     * a different element and the staged selector is skipped. A fingerprint
+     * with only a tag has no stronger attribute to compare and relies on the
+     * selector's uniqueness.
+     */
+    const __stagedFingerprintAgrees = (element, fingerprint) => {
+        if (!element || !fingerprint) return false;
+        const tag = String(element.tagName || '').toLowerCase();
+        if (fingerprint.tag && tag !== String(fingerprint.tag).toLowerCase()) return false;
+        const matches = [];
+        const pushMatch = (expected, actual) => {
+            if (expected === undefined || expected === null || expected === '') return;
+            matches.push(String(actual || '').toLowerCase() === String(expected).toLowerCase());
+        };
+        const attr = (name) => (element.getAttribute && element.getAttribute(name)) || '';
+        pushMatch(fingerprint.ariaLabel, attr('aria-label'));
+        pushMatch(fingerprint.dataTestId, attr('data-testid') || attr('data-test-id'));
+        pushMatch(fingerprint.name, attr('name'));
+        pushMatch(fingerprint.placeholder, attr('placeholder'));
+        pushMatch(fingerprint.role, attr('role'));
+        pushMatch(fingerprint.type, attr('type'));
+        pushMatch(fingerprint.safeId, element.id);
+        if (fingerprint.text !== undefined && fingerprint.text !== null && String(fingerprint.text).trim()) {
+            const text = String(element.innerText || element.textContent || '').trim();
+            matches.push(text.toLowerCase() === String(fingerprint.text).trim().toLowerCase());
+        }
+        if (typeof fingerprint.contentEditable === 'boolean') {
+            const editable = element.isContentEditable === true || attr('contenteditable') === 'true';
+            matches.push(editable === fingerprint.contentEditable);
+        }
+        if (Array.isArray(fingerprint.classTokens) && fingerprint.classTokens.length > 0 && element.classList) {
+            matches.push(fingerprint.classTokens.some((token) => element.classList.contains(token)));
+        }
+        if (matches.length === 0) return true;
+        return matches.some(Boolean);
+    };
+
     const queryElementWithPipeline = (lookup, kind, diagnostics, config, fallbackDepth = 0) => {
         const cached = getCachedElement(kind, lookup, diagnostics);
         if (cached) {
@@ -250,6 +293,19 @@ export const selectorEngine =
         let bestPriority = -1;
         for (const selector of selectors) {
             const matched = findUniqueSelectorMatch(selector, fingerprint);
+            if (
+                matched.element &&
+                lookup &&
+                lookup.repairSelector &&
+                selector === lookup.repairSelector &&
+                selector !== lookup.primary &&
+                !__stagedFingerprintAgrees(matched.element, fingerprint)
+            ) {
+                // The element this staged selector resolved is not the element
+                // the transfer described. Skip it; the normal fallback pipeline
+                // may still recover a trustworthy element.
+                continue;
+            }
             if (matched.element) {
                 const p = __selectorPriority(selector);
                 if (!best || p > bestPriority) {

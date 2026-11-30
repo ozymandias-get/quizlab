@@ -66,6 +66,12 @@ function buildExportsBlock(): string {
       inferSendLikeControl: inferSendLikeControl,
       deepActiveElement: deepActiveElement,
       discoverComposerPair: discoveryDiscoverComposerPair,
+      // Manual guided picks use the same relation evidence the automatic
+      // discovery does, so a button from another composer is refused before
+      // anything is transferred to the app. The scope check is the strict one:
+      // a shared form with two editors is not one composer.
+      verifyComposerPair: discoveryPairEvidenceFor,
+      verifyComposerScope: discoveryPairComposerScope,
       snapshotDiscoveryRegion: discoverySnapshotRegion,
       diffDiscoveryRegion: discoveryDiffRegion,
       isComposerEmpty: discoveryComposerIsEmpty,

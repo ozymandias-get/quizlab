@@ -297,7 +297,7 @@ describe('extension selector transfer lifecycle', () => {
     const worker = createWorkerSandbox({
       answerSelector: () => {
         attempt += 1
-        if (attempt === 1) return { status: 409, body: { error: 'site_not_open' } }
+        if (attempt === 1) return { status: 500, body: { error: 'save_failed', retryable: true } }
         return { status: 200, body: { status: 'saved', saved: true } }
       }
     })
@@ -348,7 +348,7 @@ describe('extension selector transfer lifecycle', () => {
 
   it('rotates requestId when selector is unchanged but fingerprint changes', async () => {
     const worker = createWorkerSandbox({
-      answerSelector: () => ({ status: 409, body: { error: 'site_not_open' } })
+      answerSelector: () => ({ status: 500, body: { error: 'save_failed', retryable: true } })
     })
     const started = await worker.send({ type: 'selector_start', tabId: 7, field: 'button' })
     const sender = { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
@@ -386,7 +386,7 @@ describe('extension selector transfer lifecycle', () => {
 
   it('persists cancellation and retryable requestId across service worker restart', async () => {
     const worker = createWorkerSandbox({
-      answerSelector: () => ({ status: 409, body: { error: 'site_not_open' } })
+      answerSelector: () => ({ status: 500, body: { error: 'save_failed', retryable: true } })
     })
     const retryableSession = await worker.send({ type: 'selector_start', tabId: 7, field: 'input' })
     const cancelledSession = await worker.send({ type: 'selector_start', tabId: 8, field: 'input' })
@@ -560,7 +560,7 @@ describe('extension selector transfer — cancellation racing the answer', () =>
       { tab: { id: 7 } }
     )
 
-    release({ status: 409, body: { error: 'site_not_open' } })
+    release({ status: 500, body: { error: 'save_failed', retryable: true } })
     const result = await pick
 
     expect(result).toMatchObject({
@@ -606,7 +606,7 @@ describe('extension selector transfer — cancellation racing the answer', () =>
     expect(worker.storage.session.selectorLastOutcome).toBeUndefined()
   })
 
-  it('distinguishes a signed-out site from a page that never loaded', async () => {
+  it('distinguishes a config save failure from a timeout and a connection failure', async () => {
     const pickWith = async (
       answerSelector: () => { status: number; body: Record<string, unknown> }
     ) => {
@@ -624,27 +624,44 @@ describe('extension selector transfer — cancellation racing the answer', () =>
       return { worker, result }
     }
 
-    const signedOut = await pickWith(() => ({
-      status: 409,
-      body: { error: 'login_required', retryable: true }
+    const saveFailed = await pickWith(() => ({
+      status: 500,
+      body: { error: 'save_failed', retryable: true }
     }))
-    expect(signedOut.result).toMatchObject({
+    expect(saveFailed.result).toMatchObject({
       ok: false,
-      state: 'login_required',
+      state: 'save_failed',
       retryable: true
     })
-    expect(outcomeStates(signedOut.worker)).toEqual(['login_required'])
+    expect(outcomeStates(saveFailed.worker)).toEqual(['save_failed'])
 
-    const loadFailed = await pickWith(() => ({
+    const timedOut = await pickWith(() => ({
       status: 504,
-      body: { error: 'site_load_failed', reason: 'composer_not_ready', retryable: true }
+      body: { error: 'request_timeout', retryable: true }
     }))
-    expect(loadFailed.result).toMatchObject({
+    expect(timedOut.result).toMatchObject({
       ok: false,
-      state: 'site_load_failed',
-      retryable: true,
-      reason: 'composer_not_ready'
+      state: 'timeout',
+      retryable: true
     })
-    expect(outcomeStates(loadFailed.worker)).toEqual(['site_load_failed'])
+    expect(outcomeStates(timedOut.worker)).toEqual(['timeout'])
+
+    const internal = await pickWith(() => ({
+      status: 500,
+      body: { error: 'internal_error' }
+    }))
+    expect(internal.result).toMatchObject({
+      ok: false,
+      state: 'internal_error',
+      retryable: true
+    })
+
+    const unreachable = await pickWith(() => {
+      throw new Error('connect ECONNREFUSED 127.0.0.1')
+    })
+    expect(unreachable.result).toMatchObject({
+      ok: false,
+      state: 'unreachable'
+    })
   })
 })

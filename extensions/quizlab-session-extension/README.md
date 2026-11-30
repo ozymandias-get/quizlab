@@ -62,8 +62,9 @@ is part of this extension; there is no second extension and no extra build.
    the page: no message is sent, no file dialog opens and no link is followed.
    `Esc` cancels.
 4. Confirm the pick in the page panel. The selector is sent to Quizlab, which
-   verifies it in its own view of the same site and stores it. The old selector
-   stays untouched until that verification succeeds.
+   validates it and stores it as a staged candidate. The first real send
+   verifies it in Quizlab's own DOM; a working primary selector stays untouched
+   until the staged candidate earns promotion through real successes.
 
 The page-side picker is injected on demand (`content/picker.js` plus the
 generated `content/selector-engine.js`) and removes every listener and overlay
@@ -73,14 +74,14 @@ generated from the Electron picker sources with
 `npm run generate:extension-engine`; `npm run ci:check-extension-engine` fails
 when the committed file is stale.
 
-If Quizlab does not have the site open, the app opens it in a hidden
-`WebContentsView` using the site's existing session partition, waits for the
-composer, verifies the pick there and closes that temporary view again. The user
-does not have to open the site manually and no active tab, PDF view or focus
-changes. A site that is signed out is reported as `login_required`; a page that
-never becomes ready is `site_load_failed`. A pick works while **Siteleri Chrome
-ile otomatik eşitle** is off: the selector transfer has its own endpoint and
-never touches the cookie queue.
+The transfer never opens the AI site in Quizlab. The app only validates the
+signed payload and writes the staged candidates, so no view, active tab, PDF
+surface or focus changes and the target site does not have to be open. The
+selectors are verified the first time the user sends a real message, and the
+existing three-success policy decides promotion. A config write failure is
+reported separately from a timeout or a broken bridge connection. A pick works
+while **Siteleri Chrome ile otomatik eşitle** is off: the selector transfer has
+its own endpoint and never touches the cookie queue.
 
 ### Automatic detection and behavioral learning
 
@@ -89,22 +90,23 @@ generated engine in read-only mode:
 
 1. semantic scoring of every visible composer and send-control candidate,
 2. pair analysis (same form, same composer shell, common ancestor, distance),
-3. only if the input is strong and the send control is missing, a bounded
-   differential pass may be suggested; the Chrome tab itself never writes.
+3. no probe character or test message is written; a send control that appears
+   only after the user's text is left for the first real send.
 
-The result is sent through the existing pair transfer with a bounded `discovery`
-evidence block. Quizlab re-verifies both locators in its own view and applies a
-stricter acceptance bar to an automatic pair (high confidence, score gap, pair
-score, confirmed probe cleanup). A site that already has both locators is never
-overwritten. When the automatic pass cannot produce enough evidence, the
-unchanged manual Magic Selector is offered for the missing element only.
+The result is sent through the same pair transfer with a bounded `discovery`
+evidence block. Quizlab validates that evidence, keeps a working primary and
+stages the new locators as candidates without opening the site. A send control
+that only appears after text insertion is therefore still transferable: the
+first real send resolves it in the app's own DOM. When the automatic pass cannot
+produce enough evidence, the unchanged manual Magic Selector is offered for the
+missing element only.
 
 **Normal Kullanımda Öğren** installs `content/learning.js` for at most ten
 minutes on the current tab. It watches trusted focus, input, Enter and click
 events around the detected composer and records only element identity and
 functional transitions. Message text, keystrokes, clipboard data, cookies and
 network traffic are never read or forwarded. The learned pair goes through the
-same verification and transfer path as a manual pick.
+same staged transfer path as a manual pick.
 
 ## Develop against the extension
 

@@ -3,8 +3,9 @@
  *
  * Origin, environment and profile handling are shared with the cookie bridge
  * and tested there; this suite pins what is specific to a pick: the signed
- * payload, the idempotency key, the body bound and the answers that tell the
- * extension whether the app stored anything.
+ * payload, the idempotency key, the body bound, the direct staged write and the
+ * one regression the new architecture depends on — no managed view is created
+ * or touched for a transfer.
  */
 import { createHmac } from 'node:crypto'
 import { EventEmitter } from 'node:events'
@@ -17,61 +18,37 @@ import {
   selectorSitesSigningPayload,
   selectorTransferSigningPayload
 } from '../../../../shared/constants/selectorTransfer.js'
-import { SELECTOR_VERIFICATION_SCRIPT_BUDGET_MS } from '../../../../electron/features/ai/selectorIngest.js'
 
 const SECRET = 'selector-bridge-secret'
 const PROFILE_ID = 'test-profile-1234'
 const REQUEST_ID = 'request-0123456789abcdef'
 
 const readAiConfigMap = vi.hoisted(() => vi.fn(async () => ({})))
-const saveAiConfigPatch = vi.hoisted(() => vi.fn(async () => true))
-const executeAiViewScript = vi.hoisted(() =>
-  vi.fn(async (_viewId: string, _script: string): Promise<unknown> => ({
-    success: true,
-    action: 'verify_locator',
-    field: 'input',
-    matchedSelector: '#composer',
-    strategy: 'direct',
-    descriptor: { tag: 'textarea', dataTestId: 'prompt' },
-    diagnostics: { input: { ambiguous: false } }
-  }))
-)
-const listManagedAiViewIds = vi.hoisted(() => vi.fn(() => ['tab-1']))
-const getAiViewUrl = vi.hoisted(() => vi.fn(() => 'https://chatgpt.com/'))
-const releaseVerificationView = vi.hoisted(() => vi.fn(async () => undefined))
-const waitForLiveViewComposer = vi.hoisted(() =>
-  vi.fn(async (): Promise<'ready' | 'login_required' | 'not_ready' | 'cancelled'> => 'ready')
-)
-const openSelectorVerificationView = vi.hoisted(() =>
+const saveAiConfigPatch = vi.hoisted(() =>
   vi.fn(
     async (
-      _site: unknown,
-      _sites: unknown,
-      _signal?: AbortSignal
-    ): Promise<
-      | {
-          status: 'opened'
-          view: {
-            viewId: string
-            url: string
-            documentToken: string
-            release: () => Promise<void>
-          }
-        }
-      | { status: 'login_required' }
-      | { status: 'site_load_failed'; reason: string }
-      | { status: 'cancelled' }
-    > => ({
-      status: 'opened',
-      view: {
-        viewId: 'temp-view',
-        url: 'https://chatgpt.com/',
-        documentToken: '1:1',
-        release: releaseVerificationView
-      }
-    })
+      _hostname: string,
+      _patch: Record<string, unknown>,
+      _options?: Record<string, unknown>
+    ) => true
   )
 )
+const buildSelectorSiteTargets = vi.hoisted(() =>
+  vi.fn(async () => [
+    {
+      siteId: 'chatgpt',
+      displayName: 'ChatGPT',
+      hostname: 'chatgpt.com',
+      hosts: ['chatgpt.com', 'openai.com'],
+      fields: ['input', 'button'],
+      canonicalHostname: 'openai.com',
+      submitMode: 'mixed'
+    }
+  ])
+)
+const listManagedAiViewIds = vi.hoisted(() => vi.fn(() => []))
+const getAiViewUrl = vi.hoisted(() => vi.fn(() => null))
+const attachAiView = vi.hoisted(() => vi.fn(async () => ({})))
 
 const SITE = {
   siteId: 'chatgpt',
@@ -79,7 +56,8 @@ const SITE = {
   hostname: 'chatgpt.com',
   hosts: ['chatgpt.com', 'openai.com'],
   fields: ['input', 'button'] as Array<'input' | 'button'>,
-  canonicalHostname: 'openai.com'
+  canonicalHostname: 'openai.com',
+  submitMode: 'mixed' as const
 }
 
 vi.mock('electron', () => ({
@@ -89,15 +67,7 @@ vi.mock('electron', () => ({
 vi.mock('../../../../electron/features/ai-view/aiWebContentsViewManager.js', () => ({
   listManagedAiViewIds,
   getAiViewUrl,
-  executeAiViewScript,
-  getAiViewDocumentToken: () => '1:1',
-  getManagedAiView: (viewId: string) => ({
-    viewId,
-    visible: true,
-    isLoading: false,
-    loadError: null,
-    generation: 1
-  })
+  attachAiView
 }))
 
 vi.mock('../../../../electron/features/ai/aiConfigHandlers.js', () => ({
@@ -106,10 +76,11 @@ vi.mock('../../../../electron/features/ai/aiConfigHandlers.js', () => ({
 }))
 
 vi.mock('../../../../electron/features/ai/selectorTargets.js', () => ({
-  buildSelectorSiteTargets: async () => [SITE],
+  buildSelectorSiteTargets,
   hostBelongsToSelectorSite: (host: string, site: typeof SITE) =>
     site.hosts.some((allowed) => host === allowed || host.endsWith(`.${allowed}`)),
-  findSelectorSiteMatch: (host: string, sites: Array<typeof SITE>) => {
+  findSelectorSiteMatch: (host: string, sites: Array<typeof SITE>, pathname?: string) => {
+    if (pathname && /^\/(?:auth|login|signin|account|oauth)(?:\/|$)/i.test(pathname)) return null
     const site = sites.find((entry) =>
       entry.hosts.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))
     )
@@ -123,16 +94,7 @@ vi.mock('../../../../electron/features/ai/selectorTargets.js', () => ({
   hostStatusesOfSite: () => undefined
 }))
 
-vi.mock('../../../../electron/features/ai/selectorVerificationView.js', () => ({
-  openSelectorVerificationView,
-  waitForLiveViewComposer,
-  releaseAllSelectorVerificationViews: vi.fn(async () => undefined)
-}))
-
-import {
-  handleSelectorBridgeRequest as importBridgeHandler,
-  selectLiveViewForSite
-} from '../../../../electron/features/native-messaging/selectorBridge.js'
+import { handleSelectorBridgeRequest as importBridgeHandler } from '../../../../electron/features/native-messaging/selectorBridge.js'
 
 let handleSelectorBridgeRequest: typeof importBridgeHandler
 
@@ -254,9 +216,6 @@ async function send(
     request.emit('data', Buffer.from(body))
     request.emit('end')
   }
-  // The handler answers after a few asynchronous hops (body read, dynamic
-  // module load, verification). Wait for the answer instead of guessing a
-  // number of microtask turns, so one test cannot leak work into the next.
   const startedAt = Date.now()
   while (response.status === null && Date.now() - startedAt < 2000) {
     await new Promise((resolve) => setTimeout(resolve, 5))
@@ -266,46 +225,22 @@ async function send(
 
 describe('selector bridge routes', () => {
   beforeEach(async () => {
-    // The bridge remembers answered request ids and caches its ingestion for
-    // the life of the process; each test starts from a fresh module, exactly
-    // like a restarted bridge.
     vi.resetModules()
     ;({ handleSelectorBridgeRequest } =
       await import('../../../../electron/features/native-messaging/selectorBridge.js'))
-    readAiConfigMap.mockClear()
-    saveAiConfigPatch.mockClear()
-    executeAiViewScript.mockClear()
+    readAiConfigMap.mockReset()
+    readAiConfigMap.mockResolvedValue({})
+    saveAiConfigPatch.mockReset()
+    saveAiConfigPatch.mockResolvedValue(true)
+    buildSelectorSiteTargets.mockReset()
+    buildSelectorSiteTargets.mockResolvedValue([SITE])
     listManagedAiViewIds.mockReset()
-    listManagedAiViewIds.mockReturnValue(['tab-1'])
+    listManagedAiViewIds.mockReturnValue([])
     getAiViewUrl.mockReset()
-    getAiViewUrl.mockReturnValue('https://chatgpt.com/')
-    releaseVerificationView.mockClear()
-    waitForLiveViewComposer.mockReset()
-    waitForLiveViewComposer.mockResolvedValue('ready')
-    openSelectorVerificationView.mockReset()
-    openSelectorVerificationView.mockResolvedValue({
-      status: 'opened',
-      view: {
-        viewId: 'temp-view',
-        url: 'https://chatgpt.com/',
-        documentToken: '1:1',
-        release: releaseVerificationView
-      }
-    })
+    getAiViewUrl.mockReturnValue(null)
+    attachAiView.mockClear()
     MANAGER.markExtensionSeen.mockClear()
     MANAGER.markExtensionPaired.mockClear()
-    executeAiViewScript.mockImplementation(async (_viewId: string, script: string) => {
-      if (script.includes('document.readyState')) return { ready: true, reason: 'ready' }
-      return {
-        success: true,
-        action: 'verify_locator',
-        field: 'input',
-        matchedSelector: '#composer',
-        strategy: 'direct',
-        descriptor: { tag: 'textarea', dataTestId: 'prompt' },
-        diagnostics: { input: { ambiguous: false } }
-      }
-    })
   })
 
   it('ignores paths that are not selector endpoints', () => {
@@ -350,7 +285,7 @@ describe('selector bridge routes', () => {
     expect(MANAGER.markExtensionPaired).not.toHaveBeenCalled()
   })
 
-  it('stores a signed pick and reports it as saved', async () => {
+  it('stores a signed pick as staged candidates without creating a view', async () => {
     const body = payloadBody()
     const request = createRequest({
       method: 'POST',
@@ -363,13 +298,27 @@ describe('selector bridge routes', () => {
     const response = await send(request, body)
 
     expect(response.status).toBe(200)
-    expect(response.body).toMatchObject({ status: 'saved', saved: true, field: 'input' })
+    expect(response.body).toMatchObject({
+      status: 'saved',
+      saved: true,
+      field: 'input',
+      staged: ['input']
+    })
     expect(saveAiConfigPatch).toHaveBeenCalledTimes(1)
-    expect(saveAiConfigPatch).toHaveBeenCalledWith(
-      'chatgpt.com',
-      expect.objectContaining({ input: '#composer' }),
-      { pickedField: 'input' }
-    )
+    const [hostname, patch, options] = saveAiConfigPatch.mock.calls[0]!
+    expect(hostname).toBe('chatgpt.com')
+    expect(patch).toMatchObject({
+      repair: { input: { selector: '#composer', strategy: 'candidate' } }
+    })
+    expect(patch.input).toBeUndefined()
+    expect(options).toMatchObject({
+      expectedTimestamp: 0,
+      expectedSignature: expect.any(String),
+      preserveAbsentLocators: true
+    })
+    expect(options).not.toHaveProperty('pickedField')
+    // The acceptance criterion: transfer never opens or touches a managed view.
+    expect(attachAiView).not.toHaveBeenCalled()
   })
 
   it('rejects a body whose signature does not match', async () => {
@@ -386,7 +335,7 @@ describe('selector bridge routes', () => {
 
     expect(response.status).toBe(401)
     expect(saveAiConfigPatch).not.toHaveBeenCalled()
-    expect(executeAiViewScript).not.toHaveBeenCalled()
+    expect(attachAiView).not.toHaveBeenCalled()
   })
 
   it('requires an idempotency key before it reads the body', async () => {
@@ -417,7 +366,6 @@ describe('selector bridge routes', () => {
       createRequest({ method: 'POST', url: SELECTOR_TRANSFER_PATH, headers }),
       body
     )
-    // The retry gets the first attempt's real answer, not a bare "duplicate".
     expect(second.status).toBe(200)
     expect(second.body).toMatchObject({ status: 'saved', saved: true })
     expect(saveAiConfigPatch).toHaveBeenCalledTimes(1)
@@ -543,63 +491,17 @@ describe('selector bridge routes', () => {
     expect(saveAiConfigPatch).toHaveBeenCalledTimes(1)
   })
 
-  it('opens the site in a background view and saves when no user view is open', async () => {
-    listManagedAiViewIds.mockReturnValue([])
-    const body = payloadBody({ requestId: 'cold-start-request-012345678' })
-    const response = await send(
-      createRequest({
-        method: 'POST',
-        url: SELECTOR_TRANSFER_PATH,
-        headers: {
-          'x-hmac-signature': signPost(body, 'cold-start-request-012345678'),
-          [SELECTOR_REQUEST_ID_HEADER]: 'cold-start-request-012345678'
-        }
-      }),
-      body
+  it('cancels before the write when the client disconnects', async () => {
+    const gate: { release: (() => void) | null } = { release: null }
+    buildSelectorSiteTargets.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          gate.release = () => resolve([SITE])
+        })
     )
-
-    expect(response.status).toBe(200)
-    expect(response.body).toMatchObject({ status: 'saved', saved: true })
-    expect(openSelectorVerificationView).toHaveBeenCalledTimes(1)
-    expect(executeAiViewScript).toHaveBeenCalled()
-    expect(saveAiConfigPatch).toHaveBeenCalledTimes(1)
-    // The temporary view belongs to the pick; it is gone once the answer is out.
-    expect(releaseVerificationView).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not remember a signed-out refusal, so signing in allows a retry', async () => {
-    listManagedAiViewIds.mockReturnValue([])
-    openSelectorVerificationView.mockResolvedValueOnce({ status: 'login_required' })
-    const body = payloadBody({ requestId: 'retry-request-0123456789' })
-    const headers = {
-      'x-hmac-signature': signPost(body, 'retry-request-0123456789'),
-      [SELECTOR_REQUEST_ID_HEADER]: 'retry-request-0123456789'
-    }
-
-    const first = await send(
-      createRequest({ method: 'POST', url: SELECTOR_TRANSFER_PATH, headers }),
-      body
-    )
-    expect(first.status).toBe(409)
-    expect(first.body).toMatchObject({ error: 'login_required', retryable: true })
-    expect(saveAiConfigPatch).not.toHaveBeenCalled()
-
-    const second = await send(
-      createRequest({ method: 'POST', url: SELECTOR_TRANSFER_PATH, headers }),
-      body
-    )
-    expect(second.status).toBe(200)
-    expect(saveAiConfigPatch).toHaveBeenCalledTimes(1)
-  })
-
-  it('answers a background load failure with 504 and writes nothing', async () => {
-    listManagedAiViewIds.mockReturnValue([])
-    openSelectorVerificationView.mockResolvedValueOnce({
-      status: 'site_load_failed',
-      reason: 'composer_not_ready'
-    })
     const body = payloadBody()
-    const response = await send(
+    const response = createResponse()
+    const pending = send(
       createRequest({
         method: 'POST',
         url: SELECTOR_TRANSFER_PATH,
@@ -608,21 +510,20 @@ describe('selector bridge routes', () => {
           [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
         }
       }),
-      body
+      body,
+      response
     )
+    await vi.waitFor(() => expect(buildSelectorSiteTargets).toHaveBeenCalled())
+    response.disconnect()
+    gate.release?.()
 
-    expect(response.status).toBe(504)
-    expect(response.body).toMatchObject({
-      error: 'site_load_failed',
-      reason: 'composer_not_ready',
-      retryable: true
-    })
+    await pending
+    expect(response.status).toBe(499)
     expect(saveAiConfigPatch).not.toHaveBeenCalled()
   })
 
-  it('releases the temporary view when the ingestion throws', async () => {
-    listManagedAiViewIds.mockReturnValue([])
-    readAiConfigMap.mockRejectedValueOnce(new Error('config store unavailable'))
+  it('answers a config write failure as save_failed, never as success', async () => {
+    saveAiConfigPatch.mockResolvedValueOnce(false)
     const body = payloadBody()
     const response = await send(
       createRequest({
@@ -637,162 +538,8 @@ describe('selector bridge routes', () => {
     )
 
     expect(response.status).toBe(500)
-    expect(openSelectorVerificationView).toHaveBeenCalledTimes(1)
-    expect(releaseVerificationView).toHaveBeenCalledTimes(1)
-    expect(saveAiConfigPatch).not.toHaveBeenCalled()
-  })
-
-  it('does not open a background view for an existing view that never becomes ready', async () => {
-    waitForLiveViewComposer.mockResolvedValueOnce('not_ready')
-    const body = payloadBody()
-    const response = await send(
-      createRequest({
-        method: 'POST',
-        url: SELECTOR_TRANSFER_PATH,
-        headers: {
-          'x-hmac-signature': signPost(body),
-          [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
-        }
-      }),
-      body
-    )
-
-    expect(response.status).toBe(504)
-    expect(response.body).toMatchObject({ error: 'site_load_failed', reason: 'view_not_ready' })
-    expect(waitForLiveViewComposer).toHaveBeenCalledWith(
-      'tab-1',
-      expect.objectContaining({ siteId: 'chatgpt' }),
-      expect.any(Array),
-      expect.any(AbortSignal)
-    )
-    expect(openSelectorVerificationView).not.toHaveBeenCalled()
-    expect(saveAiConfigPatch).not.toHaveBeenCalled()
-  })
-
-  it('cancels a pending site load when the client disconnects', async () => {
-    listManagedAiViewIds.mockReturnValue([])
-    openSelectorVerificationView.mockImplementation(
-      async (_site: unknown, _sites: unknown, signal?: AbortSignal) => {
-        if (!signal) return { status: 'cancelled' as const }
-        return new Promise<{ status: 'cancelled' }>((resolve) => {
-          signal.addEventListener('abort', () => resolve({ status: 'cancelled' }), { once: true })
-        })
-      }
-    )
-    const body = payloadBody()
-    const response = createResponse()
-    const pending = send(
-      createRequest({
-        method: 'POST',
-        url: SELECTOR_TRANSFER_PATH,
-        headers: {
-          'x-hmac-signature': signPost(body),
-          [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
-        }
-      }),
-      body,
-      response
-    )
-    await vi.waitFor(() => expect(openSelectorVerificationView).toHaveBeenCalled())
-    response.disconnect()
-
-    await pending
-    expect(response.status).toBe(499)
-    expect(saveAiConfigPatch).not.toHaveBeenCalled()
-    expect(releaseVerificationView).not.toHaveBeenCalled()
-  })
-
-  it('stops verification and saves nothing when the client disconnects', async () => {
-    listManagedAiViewIds.mockReturnValue([])
-    let verificationStarted: (() => void) | null = null
-    const started = new Promise<void>((resolve) => {
-      verificationStarted = resolve
-    })
-    executeAiViewScript.mockImplementation(async (_viewId: string, script: string) => {
-      if (script.includes('document.readyState')) return { ready: true, reason: 'ready' }
-      verificationStarted?.()
-      return new Promise(() => undefined)
-    })
-    const body = payloadBody()
-    const response = createResponse()
-    const pending = send(
-      createRequest({
-        method: 'POST',
-        url: SELECTOR_TRANSFER_PATH,
-        headers: {
-          'x-hmac-signature': signPost(body),
-          [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
-        }
-      }),
-      body,
-      response
-    )
-    await started
-    response.disconnect()
-
-    await pending
-    expect(response.status).toBe(499)
-    expect(saveAiConfigPatch).not.toHaveBeenCalled()
-    expect(releaseVerificationView).toHaveBeenCalledTimes(1)
-  })
-
-  it('bounds a verification script even while the client stays connected', async () => {
-    listManagedAiViewIds.mockReturnValue([])
-    executeAiViewScript.mockImplementation(async (_viewId: string, script: string) => {
-      if (script.includes('document.readyState')) return { ready: true, reason: 'ready' }
-      return new Promise(() => undefined)
-    })
-    vi.useFakeTimers()
-    const body = payloadBody()
-    const response = createResponse()
-    const request = createRequest({
-      method: 'POST',
-      url: SELECTOR_TRANSFER_PATH,
-      headers: {
-        'x-hmac-signature': signPost(body),
-        [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
-      }
-    })
-    expect(handleSelectorBridgeRequest(request as never, response as never, MANAGER, PROFILE)).toBe(
-      true
-    )
-    request.emit('data', Buffer.from(body))
-    request.emit('end')
-
-    await vi.advanceTimersByTimeAsync(SELECTOR_VERIFICATION_SCRIPT_BUDGET_MS + 1000)
-    expect(response.status).toBe(422)
-    expect(response.body).toMatchObject({
-      error: 'verification_failed',
-      reason: 'verification_timeout'
-    })
-    expect(saveAiConfigPatch).not.toHaveBeenCalled()
-    expect(releaseVerificationView).toHaveBeenCalledTimes(1)
-    vi.useRealTimers()
-  })
-
-  it('answers a verification failure with 422 and writes nothing', async () => {
-    executeAiViewScript.mockImplementation(async (_viewId: string, script: string) => {
-      if (script.includes('document.readyState')) return { ready: true, reason: 'ready' }
-      return {
-        success: true,
-        field: 'input',
-        matchedSelector: '#a-twin',
-        strategy: 'direct'
-      }
-    })
-    const body = payloadBody()
-    const request = createRequest({
-      method: 'POST',
-      url: SELECTOR_TRANSFER_PATH,
-      headers: {
-        'x-hmac-signature': signPost(body),
-        [SELECTOR_REQUEST_ID_HEADER]: REQUEST_ID
-      }
-    })
-    const response = await send(request, body)
-    expect(response.status).toBe(422)
-    expect(response.body).toMatchObject({ error: 'verification_failed' })
-    expect(saveAiConfigPatch).not.toHaveBeenCalled()
+    expect(response.body).toMatchObject({ error: 'save_failed', retryable: true })
+    expect(attachAiView).not.toHaveBeenCalled()
   })
 
   it('stops without processing when the request aborts while the body is read', async () => {
@@ -810,8 +557,8 @@ describe('selector bridge routes', () => {
     await new Promise((resolve) => setTimeout(resolve, 10))
 
     expect(response.status).toBeNull()
-    expect(openSelectorVerificationView).not.toHaveBeenCalled()
     expect(saveAiConfigPatch).not.toHaveBeenCalled()
+    expect(attachAiView).not.toHaveBeenCalled()
   })
 
   it('refuses a body that is larger than the transfer allows', async () => {
@@ -827,117 +574,5 @@ describe('selector bridge routes', () => {
     const response = await send(request, body)
     expect(response.status).toBe(413)
     expect(saveAiConfigPatch).not.toHaveBeenCalled()
-  })
-})
-
-describe('selectLiveViewForSite', () => {
-  const realMatch = (host: string, sites: readonly (typeof SITE)[], pathname?: string) => {
-    if (pathname && /^\/(?:auth|login|signin|account|oauth)(?:\/|$)/i.test(pathname)) {
-      return null
-    }
-    const exact = sites.find((s) => s.hostname === host)
-    if (exact) return { site: exact, ambiguous: false }
-    const sibling = sites.find((s) => s.hosts.some((h) => host === h || host.endsWith(`.${h}`)))
-    return sibling ? { site: sibling, ambiguous: false } : null
-  }
-
-  it('skips a login view and selects the second valid chat view', () => {
-    const selected = selectLiveViewForSite(
-      SITE,
-      [SITE],
-      {
-        listManagedAiViewIds: () => ['view-login', 'view-chat'],
-        getAiViewUrl: (id) =>
-          id === 'view-login' ? 'https://chatgpt.com/auth/login' : 'https://chatgpt.com/c/123',
-        getAiViewDocumentToken: (id) => (id === 'view-chat' ? '2:1' : '1:1')
-      },
-      realMatch
-    )
-    expect(selected).toEqual({
-      viewId: 'view-chat',
-      url: 'https://chatgpt.com/c/123',
-      documentToken: '2:1'
-    })
-  })
-
-  it('ignores a sibling site under the same canonical domain', () => {
-    const gemini = {
-      siteId: 'gemini',
-      displayName: 'Gemini',
-      hostname: 'gemini.google.com',
-      hosts: ['gemini.google.com'],
-      fields: ['input', 'button'] as Array<'input' | 'button'>,
-      canonicalHostname: 'google.com'
-    }
-    const aistudio = {
-      siteId: 'aistudio',
-      displayName: 'AI Studio',
-      hostname: 'aistudio.google.com',
-      hosts: ['aistudio.google.com'],
-      fields: ['input', 'button'] as Array<'input' | 'button'>,
-      canonicalHostname: 'google.com'
-    }
-    const selected = selectLiveViewForSite(
-      gemini,
-      [gemini, aistudio],
-      {
-        listManagedAiViewIds: () => ['view-studio', 'view-gemini'],
-        getAiViewUrl: (id) =>
-          id === 'view-studio'
-            ? 'https://aistudio.google.com/prompts/new'
-            : 'https://gemini.google.com/app'
-      },
-      realMatch
-    )
-    expect(selected?.viewId).toBe('view-gemini')
-  })
-
-  it('deterministically prefers healthy, settled, visible views when multiple are valid', () => {
-    const selected = selectLiveViewForSite(
-      SITE,
-      [SITE],
-      {
-        listManagedAiViewIds: () => ['view-hidden', 'view-visible'],
-        getAiViewUrl: () => 'https://chatgpt.com/',
-        getViewRuntimeState: (id) =>
-          id === 'view-visible'
-            ? { visible: true, isLoading: false, hasError: false, generation: 2 }
-            : { visible: false, isLoading: false, hasError: false, generation: 5 }
-      },
-      realMatch
-    )
-    expect(selected?.viewId).toBe('view-visible')
-  })
-
-  it('skips a view that closes during selection and returns null when none remain', () => {
-    const selected = selectLiveViewForSite(
-      SITE,
-      [SITE],
-      {
-        listManagedAiViewIds: () => ['view-closing'],
-        getAiViewUrl: () => 'https://chatgpt.com/',
-        getViewRuntimeState: () => null
-      },
-      realMatch
-    )
-    expect(selected).toBeNull()
-  })
-
-  it('prefers a healthy sibling view over an errored exact-host view', () => {
-    const selected = selectLiveViewForSite(
-      SITE,
-      [SITE],
-      {
-        listManagedAiViewIds: () => ['view-exact-errored', 'view-sibling-healthy'],
-        getAiViewUrl: (id) =>
-          id === 'view-exact-errored' ? 'https://chatgpt.com/' : 'https://openai.com/',
-        getViewRuntimeState: (id) =>
-          id === 'view-exact-errored'
-            ? { visible: true, isLoading: false, hasError: true, generation: 2 }
-            : { visible: true, isLoading: false, hasError: false, generation: 1 }
-      },
-      realMatch
-    )
-    expect(selected?.viewId).toBe('view-sibling-healthy')
   })
 })

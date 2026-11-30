@@ -68,15 +68,6 @@ export interface ManagedAiView {
   /** Token of the host placeholder currently allowed to move this view. */
   hostToken: string | null
   /**
-   * Owner token of a view opened only to verify a Chrome pick.
-   *
-   * Such a view has no renderer host and is not part of the user's AI tabs: it
-   * never counts against `maxAliveTabs`, is never selected as an already-open
-   * site, and is destroyed by its owner when the verification ends. A null value
-   * is every normal user-visible view.
-   */
-  verificationOwner: string | null
-  /**
    * URL of a renderer-requested navigation whose load has not settled yet.
    *
    * Two hosts can process the same one-shot "open this conversation" request
@@ -183,13 +174,7 @@ export function getManagedAiView(viewId: string): ManagedAiView | null {
 }
 
 export function listManagedAiViewIds(): string[] {
-  // Verification-only views are deliberately invisible to the rest of the AI
-  // surface: they must not be selected as "the site is already open", must not
-  // appear in the extension's live-view status and must not be reused by
-  // automatic discovery while their owner is still checking a pick.
-  return [...views.values()]
-    .filter((entry) => entry.verificationOwner === null)
-    .map((entry) => entry.viewId)
+  return [...views.values()].map((entry) => entry.viewId)
 }
 
 /**

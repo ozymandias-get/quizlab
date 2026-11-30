@@ -10,7 +10,7 @@
  *   - only booleans ("was the composer edited", "did it become empty") and
  *     element identity attributes are kept;
  *   - nothing is sent anywhere except the existing QuizLab bridge transfer,
- *     which re-verifies the pair in the app;
+ *     which stores the pair as staged candidates for first-use validation;
  *   - the session ends on timeout, navigation, cancel or a successful send.
  *
  * Evidence is bound to ONE send attempt. Each attempt snapshots the composer

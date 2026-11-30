@@ -883,4 +883,82 @@ describe('aiAutosendReliability', () => {
       }
     }, 5000)
   })
+
+  describe('E — the send button must belong to the message composer', () => {
+    it('does not click a button from another form', async () => {
+      document.body.innerHTML = `
+        <form id="form-a">
+          <div role="textbox" contenteditable="true" id="composer"></div>
+        </form>
+        <form id="form-b">
+          <button id="send" type="submit">Send</button>
+        </form>
+      `
+      const clicks = vi.fn()
+      document.getElementById('send')?.addEventListener('click', clicks)
+
+      const result = await window.eval(
+        generateAutoSendScript(
+          { input: '#composer', button: '#send', submitMode: 'click' },
+          'merhaba',
+          true,
+          false,
+          'auto',
+          30,
+          FAST_BUDGET
+        )
+      )
+
+      expect(clicks).not.toHaveBeenCalled()
+      expect(result.success).toBe(false)
+      expect(result.error).toBe('button_not_found')
+      expect(result.submitOutcome).toBe('not_attempted')
+      expect(result.diagnostics.submitWrongControl).toBe('pair_mismatch')
+    }, 5000)
+
+    it('does not click a button from a second composer in the same form', async () => {
+      document.body.innerHTML = `
+        <form id="shared-form">
+          <div id="composer-a">
+            <div role="textbox" contenteditable="true" id="composer"></div>
+          </div>
+          <div id="composer-b">
+            <div role="textbox" contenteditable="true" id="other-composer"></div>
+            <button id="send" type="submit">Send</button>
+          </div>
+        </form>
+      `
+      const clicks = vi.fn()
+      document.getElementById('send')?.addEventListener('click', clicks)
+      const otherComposer = document.getElementById('other-composer') as HTMLElement
+      vi.spyOn(otherComposer, 'getBoundingClientRect').mockReturnValue({
+        left: 20,
+        top: 700,
+        right: 620,
+        bottom: 760,
+        width: 600,
+        height: 60,
+        x: 20,
+        y: 700,
+        toJSON: () => ({})
+      })
+
+      const result = await window.eval(
+        generateAutoSendScript(
+          { input: '#composer', button: '#send', submitMode: 'click' },
+          'merhaba',
+          true,
+          false,
+          'auto',
+          30,
+          FAST_BUDGET
+        )
+      )
+
+      expect(clicks).not.toHaveBeenCalled()
+      expect(result.success).toBe(false)
+      expect(result.error).toBe('button_not_found')
+      expect(result.diagnostics.submitWrongControl).toBe('pair_mismatch')
+    }, 5000)
+  })
 })
