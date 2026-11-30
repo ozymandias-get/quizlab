@@ -426,17 +426,13 @@ export const selectorEngine =
         }
         const stagedFingerprint =
             lookup && (lookup.repairFingerprint || (!savedPrimary ? lookup.fingerprint : null));
-        // A selector can legitimately appear in both lists: the user re-picked
-        // the same CSS locator, but the element now has a new identity (new
-        // fingerprint). Selector-string equality is not identity equality, so
-        // both trust contexts are evaluated and the staged one keeps its own
-        // fingerprint.
+        // One selector can appear in both lists: same CSS, new identity. Both
+        // trust contexts are evaluated with their own fingerprint.
         const isStagedSelector = (selector) => stagedSelectors.has(selector);
         const isPrimarySelector = (selector) =>
             selector === savedPrimary || primarySelectors.has(selector);
-        // Staged selectors are a bounded, usually tiny set. When a high-priority
-        // primary short-circuits the scan, these still have to be visited: a
-        // manual pick could otherwise sort after the primary and never be seen.
+        // Staged selectors are bounded; a manual pick can sort after a
+        // high-priority primary, so it still has to be visited.
         const pendingStaged = new Set(stagedSelectors);
         let primaryLocked = false;
 
@@ -445,6 +441,9 @@ export const selectorEngine =
         const stagedByElement = new Map();
 
         for (const selector of selectors) {
+            // Primary locked and every staged selector seen: nothing can change.
+            if (primaryLocked && pendingStaged.size === 0) break;
+
             const staged = isStagedSelector(selector);
             const primary = !staged || isPrimarySelector(selector);
             if (staged) pendingStaged.delete(selector);
@@ -473,7 +472,8 @@ export const selectorEngine =
                         }
                         if (p >= __SELECTOR_PRIORITY.id) {
                             primaryLocked = true;
-                            if (pendingStaged.size === 0) break;
+                            // A shared selector still needs its staged pass.
+                            if (pendingStaged.size === 0 && !staged) break;
                         }
                     }
                 }
@@ -601,21 +601,28 @@ export const selectorEngine =
                 (Array.isArray(lookup.repairSelectors) && lookup.repairSelectors.length > 0))
         );
         const usesStagedFingerprint = hasStagedIdentity;
-        const fingerprintMatch = findElementByFingerprint(
-            savedPrimary ? primaryFingerprint : stagedFingerprint || primaryFingerprint
-        );
-        // The selector scan just rejected this staged identity. The fingerprint
-        // fallback is a different path to an element, not a second chance for an
-        // identity the scan already refused: a generic tag-only fingerprint
-        // could otherwise return the same twin unconditionally. The ordinary
-        // fallback pipeline below is independent evidence and stays available.
+        const fallbackFingerprint = savedPrimary
+            ? primaryFingerprint
+            : stagedFingerprint || primaryFingerprint;
+        const fingerprintMatch = findElementByFingerprint(fallbackFingerprint);
+        // The selector scan rejected this identity as a strong conflict. The
+        // fallback must not revive it: a unique data-testid selector does not
+        // check role/type/contentEditable itself. Staged identities need a
+        // positive match; legacy generic primary fingerprints stay usable.
+        const fingerprintVerdict =
+            fingerprintMatch && fingerprintMatch.element && fallbackFingerprint
+                ? __stagedFingerprintVerdict(
+                      fingerprintMatch.element,
+                      fallbackFingerprint,
+                      kind
+                  )
+                : null;
         const fingerprintRejected = Boolean(
-            usesStagedFingerprint &&
             fingerprintMatch &&
             fingerprintMatch.element &&
-            !__stagedVerdictAccepted(
-                __stagedFingerprintVerdict(fingerprintMatch.element, stagedFingerprint, kind)
-            )
+            (usesStagedFingerprint
+                ? !__stagedVerdictAccepted(fingerprintVerdict)
+                : fingerprintVerdict === 'strong_conflict')
         );
         if (fingerprintMatch && fingerprintMatch.element && !fingerprintRejected) {
             diagnostics.strategy = 'fingerprint';

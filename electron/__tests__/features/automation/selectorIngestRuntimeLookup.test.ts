@@ -603,6 +603,146 @@ describe('direct transfer in the real automation lookup', () => {
     })
   })
 
+  it('evaluates the staged identity of a shared selector before the scan can stop', async () => {
+    // Duplicate ids are invalid HTML but real pages produce them; the selector
+    // alone is ambiguous and only the fingerprint can tell the twins apart.
+    document.body.innerHTML = `
+      <textarea id="composer" placeholder="weak"></textarea>
+      <textarea id="composer" data-testid="prompt"></textarea>
+    `
+    resetAutomationCache()
+
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      input: '#composer',
+      inputCandidates: ['#composer'],
+      inputFingerprint: { tag: 'textarea', placeholder: 'weak' },
+      repair: {
+        input: {
+          selector: '#composer',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 1,
+          successCount: 0,
+          consecutiveSuccessCount: 0,
+          origin: 'manual',
+          candidates: ['#composer'],
+          baseSelector: '#composer',
+          sourceFingerprint: { tag: 'textarea', dataTestId: 'prompt' }
+        }
+      }
+    }
+
+    const serialized = serializeAutomationConfig(config)
+    // One shared selector, but two different trust contexts.
+    expect(serialized.input.selectors.filter((entry) => entry === '#composer')).toHaveLength(1)
+    expect(serialized.input.primary).toBe('#composer')
+    expect(serialized.input.repairSelector).toBe('#composer')
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: { strategy?: string; matchedSelector?: string | null } }
+    }
+
+    // The primary fingerprint picks the weak twin and has id priority. The scan
+    // must still evaluate the stronger staged identity before stopping.
+    expect(result.diagnostics.input).toMatchObject({
+      matchedSelector: '#composer',
+      strategy: 'candidate'
+    })
+  }, 15000)
+
+  it('keeps a shared selector direct when primary and staged identities agree', async () => {
+    document.body.innerHTML =
+      '<textarea id="composer" data-testid="prompt" placeholder="Ask anything"></textarea>'
+    resetAutomationCache()
+
+    const fingerprint = { tag: 'textarea', dataTestId: 'prompt' }
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      input: '#composer',
+      inputCandidates: ['#composer'],
+      inputFingerprint: fingerprint,
+      repair: {
+        input: {
+          selector: '#composer',
+          strategy: 'candidate',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: 1,
+          lastSeenAt: 1,
+          successCount: 2,
+          consecutiveSuccessCount: 2,
+          origin: 'manual',
+          candidates: ['#composer'],
+          baseSelector: '#composer',
+          sourceFingerprint: fingerprint
+        }
+      }
+    }
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: { strategy?: string; matchedSelector?: string | null } }
+    }
+
+    // Same selector, same element, same identity: no recovery, no promotion.
+    expect(result.diagnostics.input).toMatchObject({
+      matchedSelector: '#composer',
+      strategy: 'direct'
+    })
+  }, 15000)
+
+  it('does not revive a strongly conflicting primary element through fingerprint fallback', async () => {
+    document.body.innerHTML = '<div id="composer" data-testid="prompt" role="button"></div>'
+    resetAutomationCache()
+
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      input: '#composer',
+      inputCandidates: ['#composer'],
+      inputFingerprint: { tag: 'div', dataTestId: 'prompt', role: 'textbox' }
+    }
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: { strategy?: string; matchedSelector?: string | null } }
+    }
+
+    // The selector path rejects the role conflict. The fingerprint selector
+    // `div[data-testid="prompt"]` would still resolve the same node, so the
+    // fallback has to apply the same strong-conflict rule.
+    expect(result.diagnostics.input?.strategy).not.toBe('fingerprint')
+  }, 15000)
+
+  it('keeps a valid primary fingerprint fallback working', async () => {
+    document.body.innerHTML = '<textarea data-testid="prompt"></textarea>'
+    resetAutomationCache()
+
+    const config: AutomationConfig = {
+      version: 2,
+      submitMode: 'mixed',
+      health: 'ready',
+      input: '#missing-composer',
+      inputCandidates: ['#missing-composer'],
+      inputFingerprint: { tag: 'textarea', dataTestId: 'prompt' }
+    }
+
+    const result = (await window.eval(generateValidateSelectorsScript(config))) as {
+      diagnostics: { input?: { strategy?: string; matchedSelector?: string | null } }
+    }
+
+    expect(result.diagnostics.input).toMatchObject({
+      strategy: 'fingerprint',
+      matchedSelector: 'textarea[data-testid="prompt"]'
+    })
+  }, 15000)
+
   it('still reaches a manual candidate that sorts after a healthy id primary', async () => {
     document.body.innerHTML = `
       <textarea id="primary-composer" data-testid="primary"></textarea>
