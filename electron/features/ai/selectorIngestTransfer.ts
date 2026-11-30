@@ -34,7 +34,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
-export function normalizeUrlHost(value: string): string | null {
+function normalizeUrlHost(value: string): string | null {
   try {
     const parsed = new URL(value)
     if (parsed.protocol !== 'https:') return null

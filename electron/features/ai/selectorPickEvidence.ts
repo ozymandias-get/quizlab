@@ -38,7 +38,7 @@ interface VerificationDescriptor {
   text?: unknown
 }
 
-export interface VerificationResult {
+interface VerificationResult {
   success?: unknown
   field?: unknown
   href?: unknown
@@ -53,7 +53,7 @@ export interface VerificationResult {
   diagnostics?: Record<string, { ambiguous?: unknown } | undefined>
 }
 
-export interface VerificationAttempt {
+interface VerificationAttempt {
   selector?: unknown
   matchedSelector?: unknown
   strategy?: unknown
@@ -463,7 +463,7 @@ export function selectorPriority(selector: string): number {
  * Both shapes carry the same three fields per candidate, so the decision below
  * does not need two code paths.
  */
-export function verificationAttempts(result: VerificationResult): VerificationAttempt[] {
+function verificationAttempts(result: VerificationResult): VerificationAttempt[] {
   if (Array.isArray(result.attempts)) {
     return result.attempts.filter((attempt): attempt is VerificationAttempt => isRecord(attempt))
   }

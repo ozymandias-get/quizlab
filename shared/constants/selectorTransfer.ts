@@ -92,7 +92,7 @@ export interface SelectorLocatorBundle {
  * Only functional booleans, never text. The app re-evaluates them with the same
  * policy used for in-page learning; the extension's verdict is not trusted.
  */
-export interface SelectorDiscoveryBehavioralMetadata {
+interface SelectorDiscoveryBehavioralMetadata {
   composerFocused: boolean
   composerEdited: boolean
   sendControlClicked: boolean

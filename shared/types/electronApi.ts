@@ -2,6 +2,7 @@
 // the renderer's spelling of this same tree (docs/CODING_STANDARD.md:117), and
 // a cross-process module depending on a renderer alias would be resolvable
 // only because the renderer tsconfigs happen to declare it.
+import type { SelectorDiscoveryRequestOptions } from '../selectorDiscovery/types.js'
 import type {
   AiRegistryResponse,
   ClearAiModelDataInput,
@@ -22,12 +23,7 @@ import type {
   AiViewTextRequest
 } from './aiView.js'
 import type { ApiChatMessage, ApiConfig } from './apiChat.js'
-import type {
-  AiSelectorConfig,
-  AutomationConfig,
-  AutomationElementFingerprint,
-  TextInputMode
-} from './automation.js'
+import type { AiSelectorConfig, AutomationConfig, TextInputMode } from './automation.js'
 import type {
   NativeMessagingExtensionInfo,
   NativeMessagingExtensionInstallResult,
@@ -253,23 +249,7 @@ export interface ElectronApi {
      */
     discoverSelectors: (
       hostname: string,
-      options?: {
-        viewId?: string
-        submitMode?: string
-        missingFields?: Array<'input' | 'button'>
-        /** Effective locator the send will preserve (bounded identity only). */
-        preservedInput?: {
-          selector: string
-          candidates?: string[]
-          fingerprint?: AutomationElementFingerprint | null
-        } | null
-        /** Effective send button kept while only the composer is discovered. */
-        preservedButton?: {
-          selector: string
-          candidates?: string[]
-          fingerprint?: AutomationElementFingerprint | null
-        } | null
-      }
+      options?: SelectorDiscoveryRequestOptions
     ) => Promise<{
       status: string
       hostname?: string

@@ -59,9 +59,3 @@ export const SelectorIcon = (props: IconProps) => (
     <path d="M12 4C7.58172 4 4 7.58172 4 12C4 16.4183 7.58172 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4Z" />
   </SvgIcon>
 )
-
-export const ChevronRightIcon = (props: IconProps) => (
-  <SvgIcon size="default" {...props}>
-    <path d="M10 8L14 12L10 16" />
-  </SvgIcon>
-)

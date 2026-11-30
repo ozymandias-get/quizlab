@@ -12,7 +12,6 @@ export {
 } from './icons/IconsAction'
 export { GithubIcon } from './icons/IconsAI'
 export {
-  ChevronRightIcon,
   EyeIcon,
   GlobeIcon,
   GridIcon,

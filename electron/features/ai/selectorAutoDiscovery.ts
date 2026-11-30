@@ -38,6 +38,7 @@ import {
   discoveryRepairConfidence,
   type DiscoveryVerdict,
   evaluateDiscoveryResult,
+  type SelectorDiscoveryRequestOptions,
   type SelectorDiscoveryResult
 } from '../../../shared/selectorDiscovery/index.js'
 import { isPersistableSelector } from '../../../shared/selectorRepair/selectorValidation.js'
@@ -80,7 +81,7 @@ const lastAttemptAt = new Map<string, number>()
  */
 const inFlightByView = new Map<string, Promise<AutoDiscoveryOutcome>>()
 
-export type AutoDiscoveryStatus =
+type AutoDiscoveryStatus =
   | 'existing_ok'
   | 'detected'
   | 'input_only'
@@ -96,36 +97,9 @@ export type AutoDiscoveryStatus =
   | 'cooldown'
   | 'in_flight'
 
-interface AutoDiscoveryOptions {
+interface AutoDiscoveryOptions extends SelectorDiscoveryRequestOptions {
+  /** Bypass the per-host discovery cooldown. */
   force?: boolean
-  /** The exact managed view the send targets; preferred over host lookup. */
-  viewId?: string
-  /** Effective submit mode of the platform config (validated here). */
-  submitMode?: string
-  /**
-   * Locators the renderer considers genuinely missing (effective config).
-   * Without it, only the stored config can be inspected.
-   */
-  missingFields?: Array<'input' | 'button'>
-  /**
-   * The effective composer locator the send will keep when only the button is
-   * missing. Bounded identity only; validated in the managed view.
-   */
-  preservedInput?: {
-    selector: string
-    candidates?: string[]
-    fingerprint?: AutomationElementFingerprint | null
-  } | null
-  /**
-   * The effective send button the send will keep when only the input is
-   * missing. Verified in the managed view and paired with the discovered
-   * composer before the input is stored.
-   */
-  preservedButton?: {
-    selector: string
-    candidates?: string[]
-    fingerprint?: AutomationElementFingerprint | null
-  } | null
 }
 
 export interface AutoDiscoveryOutcome {

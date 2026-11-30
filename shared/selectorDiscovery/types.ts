@@ -17,18 +17,49 @@
  */
 import type { AutomationElementFingerprint } from '../types/automation.js'
 
+/** Locator identity kept while the other half of a pair is discovered. */
+interface DiscoveryPreservedLocator {
+  selector: string
+  candidates?: string[]
+  fingerprint?: AutomationElementFingerprint | null
+}
+
+/** Options accepted by a managed-view automatic discovery request. */
+export interface SelectorDiscoveryRequestOptions {
+  /** The exact managed view the send targets; preferred over host lookup. */
+  viewId?: string
+  /** Effective submit mode of the platform config (validated by the caller). */
+  submitMode?: string
+  /**
+   * Locators the renderer considers genuinely missing (effective config).
+   * Without it, only the stored config can be inspected.
+   */
+  missingFields?: Array<'input' | 'button'>
+  /**
+   * The effective composer locator the send will keep when only the button is
+   * missing. Bounded identity only; validated in the managed view.
+   */
+  preservedInput?: DiscoveryPreservedLocator | null
+  /**
+   * The effective send button the send will keep when only the input is
+   * missing. Verified in the managed view and paired with the discovered
+   * composer before the input is stored.
+   */
+  preservedButton?: DiscoveryPreservedLocator | null
+}
+
 /** Which stage produced an observation. */
-export type SelectorDiscoveryStage = 'semantic' | 'pair' | 'differential' | 'behavioral' | 'manual'
+type SelectorDiscoveryStage = 'semantic' | 'pair' | 'differential' | 'behavioral' | 'manual'
 
 /** A locator bundle exactly in the shape the existing transfer already uses. */
-export interface DiscoveryLocatorBundle {
+interface DiscoveryLocatorBundle {
   selector: string
   candidates: string[]
   fingerprint: AutomationElementFingerprint
 }
 
 /** Why a candidate was rejected, kept as a bounded enum for diagnostics. */
-export type DiscoveryRejectReason =
+type DiscoveryRejectReason =
   | 'not_found'
   | 'hidden'
   | 'blocked_control'
@@ -41,7 +72,7 @@ export type DiscoveryRejectReason =
   | 'detached'
 
 /** One scored candidate. `score` is 0..100 after clamping. */
-export interface DiscoveryCandidateEvidence {
+interface DiscoveryCandidateEvidence {
   /** The resolved selector of the element, when one could be built. */
   selector: string | null
   score: number
@@ -109,7 +140,7 @@ export interface DiscoveryDifferentialEvidence {
 }
 
 /** Behavioral evidence accumulated from real, trusted user interaction. */
-export interface DiscoveryBehavioralEvidence {
+interface DiscoveryBehavioralEvidence {
   /** Trusted focus landed inside the resolved composer. */
   composerFocused: boolean
   /** Trusted input/IME activity happened in the composer. */

@@ -36,17 +36,11 @@ export const DISCOVERY_PAIR_MIN_SCORE = 55
 /** Maximum mutations the bounded probe observer records before it stops. */
 export const DISCOVERY_PROBE_MAX_MUTATIONS = 120
 
-/** How long the differential probe observes the composer region. */
-export const DISCOVERY_PROBE_WINDOW_MS = 1200
-
-/** How long a behavioral learning session may stay installed. */
-export const DISCOVERY_LEARNING_SESSION_MS = 10 * 60 * 1000
-
 /** Independent evidence groups required before behavioral promotion. */
 export const DISCOVERY_BEHAVIOR_MIN_SIGNALS = 2
 
 /** Score assigned to a candidate that passed every gate (0..100). */
-export function clampDiscoveryScore(value: number): number {
+function clampDiscoveryScore(value: number): number {
   if (!Number.isFinite(value)) return 0
   if (value < 0) return 0
   if (value > 100) return 100
@@ -57,7 +51,7 @@ export function clampDiscoveryScore(value: number): number {
  * A candidate is usable only when its own score clears the floor, it is not
  * ambiguous against a twin, and it was not rejected by a safety rule.
  */
-export function isDiscoveryCandidateStrong(params: {
+function isDiscoveryCandidateStrong(params: {
   score: number
   scoreGap: number
   rejected: boolean
@@ -69,7 +63,7 @@ export function isDiscoveryCandidateStrong(params: {
 }
 
 /** A pair is usable only when the relation evidence independently agrees. */
-export function isDiscoveryPairStrong(evidence: DiscoveryPairEvidence | null): boolean {
+function isDiscoveryPairStrong(evidence: DiscoveryPairEvidence | null): boolean {
   if (!evidence) return false
   if (evidence.rejected) return false
   return evidence.score >= DISCOVERY_PAIR_MIN_SCORE
