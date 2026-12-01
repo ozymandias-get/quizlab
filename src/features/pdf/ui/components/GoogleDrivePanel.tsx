@@ -21,8 +21,6 @@ interface GoogleDrivePanelProps {
   description: string
   reloadLabel: string
   isInteractionBlocked: boolean
-  /** True while the panels are still animating out under an open focus shell. */
-  isBehindFocusShell?: boolean
 }
 
 /**
@@ -39,8 +37,7 @@ function GoogleDrivePanel({
   title,
   description,
   reloadLabel,
-  isInteractionBlocked,
-  isBehindFocusShell = false
+  isInteractionBlocked
 }: GoogleDrivePanelProps) {
   const { t } = useTranslation()
   const viewId = `gdrive:${tabId}`
@@ -67,12 +64,7 @@ function GoogleDrivePanel({
     // drive this: it also covers "the dock is hovered", which used to blank the
     // whole panel every time the pointer crossed the divider.
     //
-    // `isBehindFocusShell` is the same occlusion one surface up: the workspace
-    // keeps its DOM for the exit animation, and a Drive view painted above the
-    // focus overlay (or holding the claim the focus host needs) is worse than a
-    // dark panel for those frames. Ownership stays on so this host can publish
-    // the `visible: false` that releases the claim.
-    visible: !isDialogOpen && !isBehindFocusShell
+    visible: !isDialogOpen
   })
 
   return (

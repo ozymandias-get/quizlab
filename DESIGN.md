@@ -495,8 +495,8 @@ is themed. Do not add transforms, filters or `contain` to the viewer container.
 - A focused portalled popup owns Tab while it is open; the dialog trap resumes
   when focus returns to the panel.
 - Native view visibility is driven by the dialog registry
-  (`useIsAnyDialogOpen`) and `isBehindFocusShell`/`isRevealInProgress` flags.
-  Do not reimplement it in a visual component.
+  (`useIsAnyDialogOpen`) and the `isRevealInProgress` flag. Do not reimplement
+  it in a visual component.
 - Never raise a DOM `z-index` and expect it to cover a native view. Hide the
   native view instead.
 - **Custom Dialog is the documented HeroUI Modal exception.** `Dialog`

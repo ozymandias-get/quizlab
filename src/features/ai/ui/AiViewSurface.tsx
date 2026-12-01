@@ -48,7 +48,6 @@ interface AiViewSurfaceProps {
    * would keep painting the AI site on top of the focus overlay (including the
    * PDF-only shell, which mounts no host of its own to hide it).
    */
-  isBehindFocusShell?: boolean
   surfaceState: AiViewSurfaceState
 }
 
@@ -63,7 +62,6 @@ function AiViewSurface({
   isResizing,
   isSurfaceActive,
   isRevealInProgress = false,
-  isBehindFocusShell = false,
   surfaceState
 }: AiViewSurfaceProps) {
   const { tabs, activeTabId } = useAiTabsSliceState()
@@ -122,9 +120,7 @@ function AiViewSurface({
   // overlay — or any dialog anywhere in the app — has to be able to hide it.
   // `isRevealInProgress` is the same rule for the focus shell's clip-path
   // expansion: `clip-path` cannot clip a view that is not in the DOM tree.
-  // `isBehindFocusShell` extends it to a workspace that is still animating out
-  // under an open shell.
-  const isOverlayActive = showHome || isDialogOpen || isBehindFocusShell
+  const isOverlayActive = showHome || isDialogOpen
 
   // Briefly cover the native view while a different AI tab takes over: the
   // outgoing WebContentsView paints its last frame above the DOM, so without
@@ -170,7 +166,6 @@ function AiViewSurface({
             isActive={isActive}
             isSurfaceActive={isSurfaceActive}
             isOverlayActive={overlayBlocksViews}
-            isBehindFocusShell={isBehindFocusShell}
             restoredUrl={getRestoredUrl(tab.id, tab.modelId)}
             urlRequest={tabUrlRequests[tab.id]}
             onUrlRequestHandled={clearTabUrlRequest}
@@ -185,7 +180,6 @@ function AiViewSurface({
       activeTabId,
       showHome,
       isSurfaceActive,
-      isBehindFocusShell,
       overlayBlocksViews,
       getRestoredUrl,
       tabUrlRequests,

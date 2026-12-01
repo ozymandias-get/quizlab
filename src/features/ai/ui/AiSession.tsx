@@ -54,7 +54,6 @@ interface AiSessionProps {
    * token over instead of letting it expire with its unmount — the surface that
    * took over is rejected while a stale token is held.
    */
-  isBehindFocusShell?: boolean
   /** Last URL before cold unmount; must match current model (parent validates). */
   restoredUrl?: string
   /** One-shot "open this conversation" request coming from AI Home. */
@@ -78,7 +77,6 @@ const AiSession = memo(
     isActive,
     isSurfaceActive,
     isOverlayActive,
-    isBehindFocusShell = false,
     restoredUrl,
     urlRequest,
     onUrlRequestHandled,
@@ -172,12 +170,7 @@ const AiSession = memo(
       // last rectangle would stay painted over whatever is now on top. Keeping
       // ownership lets an inactive tab hide itself, which is what makes AI Home
       // and tab switching clear the view instead of stranding it.
-      //
-      // `isBehindFocusShell` follows the same rule for a workspace that is still
-      // animating out under the focus overlay: it may not position the view
-      // (`visible` is already false via `isOverlayActive`), but it has to be able
-      // to release the claim so the focus host can take over.
-      isHostOwner: canHostRemoteView && (isSurfaceActive || isBehindFocusShell),
+      isHostOwner: canHostRemoteView && isSurfaceActive,
       visible: canHostRemoteView && isActive && isSurfaceActive && !isOverlayActive,
       revealAfterFirstLoad: true,
       hideWhenError: true,

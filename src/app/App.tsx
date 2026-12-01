@@ -153,7 +153,6 @@ function App() {
           isInteractionBlocked={isInteractionBlocked}
           isPanelResizing={isPanelResizing}
           isAiSurfaceActive={!isAiFocusSurface}
-          isBehindFocusShell={false}
           aiViewSurfaceState={aiViewSurfaceState}
         />
       )}

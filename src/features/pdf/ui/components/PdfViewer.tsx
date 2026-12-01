@@ -13,6 +13,7 @@ import { useAppToolActions } from '@app/providers/AppToolContext'
 import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { pdfDocumentId } from '../hooks/pdfDocumentIdentity'
 import GoogleDrivePanel from './GoogleDrivePanel'
 import PdfPlaceholder from './PdfPlaceholder'
 import PdfViewerDocument from './PdfViewerDocument'
@@ -31,12 +32,6 @@ interface PdfViewerProps {
   lastReadingInfo?: LastReadingInfo[] | null
   isInteractionBlocked?: boolean
   isPanelResizing?: boolean
-  /**
-   * True while this viewer is still mounted under an open focus shell. The
-   * embedded Drive page is a native view and must release the surface instead
-   * of painting over the shell while the panels animate out.
-   */
-  isBehindFocusShell?: boolean
 }
 
 function PdfViewer({
@@ -52,15 +47,13 @@ function PdfViewer({
   onReadingProgressChange,
   lastReadingInfo,
   isInteractionBlocked = false,
-  isPanelResizing = false,
-  isBehindFocusShell = false
+  isPanelResizing = false
 }: PdfViewerProps) {
   const { startScreenshot, offerFullPageCapture } = useAppToolActions()
   const { t: contextT } = useTranslation()
   const t = propT || contextT || ((k: string) => k)
 
   const [persistentFile, setPersistentFile] = useState<PdfFile | null>(null)
-  const [persistentUrl, setPersistentUrl] = useState<string | null | undefined>(null)
   const [persistentInitialPage, setPersistentInitialPage] = useState<number | undefined>(undefined)
   const [hasEverLoaded, setHasEverLoaded] = useState(false)
   const lastAppliedFileKeyRef = useRef<string | null>(null)
@@ -72,7 +65,7 @@ function PdfViewer({
 
   useEffect(() => {
     if (pdfFile) {
-      const fileKey = pdfFileKey(pdfFile)
+      const fileKey = pdfDocumentId(pdfFile)
       // initialPage reflects the live reading progress and therefore changes
       // on every page turn. Only a new (or re-opened) document may consume
       // it — otherwise the resume jump key changes mid-viewing and the
@@ -83,7 +76,6 @@ function PdfViewer({
       }
 
       setPersistentFile(pdfFile)
-      setPersistentUrl(pdfFile.streamUrl)
       setHasEverLoaded(true)
     } else {
       // Tab closed — clear persistent state so the viewer unloads immediately.
@@ -91,7 +83,6 @@ function PdfViewer({
       // zoom glitch. The placeholder fades in via its own CSS animation.
       lastAppliedFileKeyRef.current = null
       setPersistentFile(null)
-      setPersistentUrl(null)
       setPersistentInitialPage(undefined)
     }
   }, [pdfFile, initialPage])
@@ -100,14 +91,14 @@ function PdfViewer({
 
   return (
     <div className="relative h-full w-full">
-      {hasEverLoaded && persistentFile && persistentUrl && (
+      {hasEverLoaded && persistentFile && persistentFile.streamUrl && (
         <div
           className="absolute inset-0 h-full w-full"
           style={{ display: isViewerVisible ? 'block' : 'none' }}
         >
           <PdfViewerDocument
             pdfFile={persistentFile}
-            pdfUrl={persistentUrl}
+            pdfUrl={persistentFile.streamUrl}
             activePdfTab={activePdfTab}
             t={t}
             initialPage={persistentInitialPage}
@@ -128,7 +119,6 @@ function PdfViewer({
           description={t('gdrive_pdf_desc')}
           reloadLabel={t('ctx_reload')}
           isInteractionBlocked={isInteractionBlocked}
-          isBehindFocusShell={isBehindFocusShell}
         />
       )}
 
@@ -148,18 +138,13 @@ function PdfViewer({
   )
 }
 
-function pdfFileKey(a: PdfFile | null): string | null {
-  return a ? `${a.path}::${a.streamUrl}::${a.name}::${a.size}` : null
-}
-
 export default memo(PdfViewer, (prev, next) => {
-  const prevKey = pdfFileKey(prev.pdfFile)
-  const nextKey = pdfFileKey(next.pdfFile)
+  const prevKey = pdfDocumentId(prev.pdfFile)
+  const nextKey = pdfDocumentId(next.pdfFile)
   if (prevKey !== nextKey) return false
   if (prev.activePdfTab?.kind !== next.activePdfTab?.kind) return false
   if (prev.isInteractionBlocked !== next.isInteractionBlocked) return false
   if (prev.isPanelResizing !== next.isPanelResizing) return false
-  if (prev.isBehindFocusShell !== next.isBehindFocusShell) return false
 
   const isSameVisiblePdf =
     prevKey !== null && prev.activePdfTab?.kind !== 'drive' && next.activePdfTab?.kind !== 'drive'
