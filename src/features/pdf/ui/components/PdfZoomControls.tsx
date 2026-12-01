@@ -80,7 +80,7 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
         <CurrentScale>
           {(props) => {
             const pct = Math.round(props.scale * 100)
-            const label = t('zoom_level', { value: pct }) || `${pct}%`
+            const label = t('zoom_level', { value: pct })
             const presets = [50, 100, 150]
             return (
               <Popover>

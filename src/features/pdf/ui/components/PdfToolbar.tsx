@@ -364,7 +364,7 @@ function PdfToolbar({
           <CurrentScale>
             {(props: { scale: number }) => {
               const pct = Math.round(props.scale * 100)
-              const label = t('zoom_level', { value: pct }) || `${pct}%`
+              const label = t('zoom_level', { value: pct })
               return (
                 <span
                   className="text-ql-10 text-foreground border-border bg-surface min-w-[36px] rounded-full border px-1.5 py-0.5 text-center font-medium tabular-nums select-none"

@@ -88,8 +88,6 @@ export function usePdfSelectionMenu({
   const requestIdRef = useRef(0)
   const menuRef = useRef<TextSelectionSnapshot | null>(null)
   menuRef.current = menu
-  const feedbackRef = useRef(feedback)
-  feedbackRef.current = feedback
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const clearFeedbackTimer = useCallback(() => {

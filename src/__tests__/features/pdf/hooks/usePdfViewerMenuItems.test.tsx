@@ -40,13 +40,19 @@ describe('usePdfViewerMenuItems', () => {
     contextMenuPointRef.current = null
   })
 
-  it('forwards text and image actions to their refs', () => {
+  it('forwards text and image menu actions to their refs', () => {
     const { result } = setup()
+    const textItem = result.current.menuItems.find(
+      (item) => item.label === 'pdf_add_current_page_text_to_ai'
+    )
+    const imageItem = result.current.menuItems.find(
+      (item) => item.label === 'pdf_send_page_as_image'
+    )
 
-    expect(result.current.handleAddCurrentPageTextToAi()).toBe('page text')
+    textItem?.onClick()
     expect(extractCurrentPageText).toHaveBeenCalledTimes(1)
 
-    result.current.handleSendPageAsImageToAi()
+    imageItem?.onClick()
     expect(handleFullPageScreenshot).toHaveBeenCalledTimes(1)
   })
 

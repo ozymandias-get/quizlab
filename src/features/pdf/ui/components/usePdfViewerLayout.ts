@@ -8,7 +8,7 @@ const PANEL_RESIZE_THROTTLE_MS = 50
  *
  * Accepts optional guards to skip noisy resize events:
  * - `lastNavigationTimeRef` – ignores resizes within `NAVIGATION_CONTAINER_SIZE_LOCK_MS`
- *   of a page navigation, preventing Viewer re-render during transitions.
+ *   of a page navigation, preventing a viewer re-render during transitions.
  * - `isPanelResizing` – when `true`, resize events are throttled to `PANEL_RESIZE_THROTTLE_MS`
  *   instead of being skipped entirely, so the PDF continuously refits during drag.
  *   The final size is captured after the drag ends via manual measurement.
@@ -40,7 +40,7 @@ export function useContainerSize(
           lastUpdateRef.current = now
         } else {
           // Suppress resize updates during page navigation to avoid
-          // triggering a Viewer re-render via fitScale change.
+          // triggering a viewer re-render via fitScale change.
           if (lastNavigationTimeRef && lastNavigationTimeRef.current > 0) {
             const elapsed = Date.now() - lastNavigationTimeRef.current
             if (elapsed < NAVIGATION_CONTAINER_SIZE_LOCK_MS) {
@@ -78,9 +78,8 @@ const FIT_SCALE_PRECISION = 100
  * Quantizes a scale value to 1 % granularity.
  *
  * This prevents sub-pixel container-size noise from producing a different
- * fitScale, which would otherwise trigger a full PDF re-paint through the
- * `<Viewer defaultScale>` prop every time ResizeObserver fires with a
- * ±1px fluctuation.
+ * fitScale, which would otherwise trigger a full PDF re-paint every time
+ * ResizeObserver fires with a ±1px fluctuation.
  *
  * The dead-zone is 0.5 % of the current scale (half the bucket). Changes
  * smaller than ~0.5 % are rounded away — a 1 px fluctuation on any

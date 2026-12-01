@@ -4,7 +4,6 @@
 @import './modules/_theme.css';
 @import './modules/_base.css' layer(base);
 @import './modules/_pdf-viewer.css' layer(components);
-@import './modules/_pdf-placeholder.css' layer(components);
 @import './modules/_resizer.css' layer(components);
 @import './modules/_animations.css' layer(components);
 @import './modules/_error-boundary.css' layer(components);

@@ -26,8 +26,6 @@ interface MenuItemsInput {
 }
 
 interface MenuItemsOutput {
-  handleAddCurrentPageTextToAi: () => void
-  handleSendPageAsImageToAi: () => void
   handleReload: () => void
   handleCloseContextMenu: () => void
   menuItems: MenuItem[]
@@ -104,8 +102,6 @@ export function usePdfViewerMenuItems(input: MenuItemsInput): MenuItemsOutput {
   )
 
   return {
-    handleAddCurrentPageTextToAi,
-    handleSendPageAsImageToAi,
     handleReload,
     handleCloseContextMenu,
     menuItems

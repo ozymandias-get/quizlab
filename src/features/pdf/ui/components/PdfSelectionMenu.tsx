@@ -46,8 +46,8 @@ const EDGE_MARGIN = 8
  * - Açık/koyu temada uyumlu; hover ve `focus-visible` halkası belirgin.
  * - Hareket yalnızca açılışta kısa opaklık + 3px yukarı geçişi; konum
  * sabit kalır. `prefers-reduced-motion` altında geçiş tamamen düşer.
- * - Geri bildirim (eklendi / gönderildi / hazırlandı / hata) aynı yüzeyde
- * satır içinde gösterilir; menü konumundan kaymaz.
+ * - Geri bildirim (çalışma / hata) aynı yüzeyde satır içinde gösterilir;
+ * menü konumundan kaymaz.
  *
  * Ölçüler sabittir (`DEFAULT_SELECTION_MENU_SIZE`) ve ilk konumlandırma bu
  * ölçüyü kullanır; gerçek DOM yüzeyi ayrıca ölçülür ve viewport taşmasına karşı

@@ -113,11 +113,7 @@ interface ReadingProgressState {
   recentReadingInfo: LastReadingInfo[]
 }
 
-interface ReadingProgressActions {
-  setRecentReadingInfo: (items: LastReadingInfo[]) => void
-}
-
-type ReadingProgressStore = ReadingProgressState & ReadingProgressActions
+type ReadingProgressStore = ReadingProgressState
 
 const syncRef = (items: LastReadingInfo[]): void => {
   recentReadingInfoRef.current = items
@@ -300,17 +296,13 @@ export const resetReadingProgressStore = (): void => {
  * — we intentionally do not use zustand's `persist` middleware here because
  * the repository already sanitizes / clamps the data.
  */
-const useReadingProgressStore = create<ReadingProgressStore>((set) => {
+const useReadingProgressStore = create<ReadingProgressStore>(() => {
   // Run migration on first load
   migrateReadingHistory()
   const initial = readReadingHistory()
   syncRef(initial)
   return {
-    recentReadingInfo: initial,
-    setRecentReadingInfo: (items) => {
-      syncRef(items)
-      set({ recentReadingInfo: items })
-    }
+    recentReadingInfo: initial
   }
 })
 

@@ -102,7 +102,7 @@ function PdfSearchBar({
 
           <div className="flex min-w-0 flex-1 flex-col justify-center @max-[80px]:hidden">
             <span className="text-ql-10 text-muted tracking-ql-label hidden truncate leading-none font-semibold uppercase sm:block">
-              {t('reading_now') === 'reading_now' ? 'READING' : t('reading_now')}
+              {t('reading_now')}
             </span>
             <span className="text-ql-12 text-foreground block w-full truncate leading-tight font-medium">
               {fileName || t('pdf_document')}

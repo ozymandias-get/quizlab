@@ -5,8 +5,9 @@
  *
  * Document load, one page, one canvas, the PDF.js text layer and annotation layer over
  * it, search with its highlight overlay, internal and external links, page state, scale
- * state, fit scale, reload, cancellation and cleanup. Still absent, and deliberately so:
- * capture, progress architecture, context menu — all of which stay on the legacy path.
+ * state, fit scale, reload, cancellation and cleanup. Capture, reading progress and the
+ * shared context menu are composed by `PdfViewerDocument`/`usePdfViewerState`; this
+ * component owns only the canvas page and its layers.
  *
  * ## The page box
  *
