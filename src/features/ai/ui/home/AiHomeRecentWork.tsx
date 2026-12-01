@@ -1,22 +1,14 @@
-import { MagicCard } from '@app/components/ui/magic-card'
-import { Button, IconButton } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
-import { Clock3, FileText, X } from 'lucide-react'
-import {
-  memo,
-  type MouseEvent as ReactMouseEvent,
-  Suspense,
-  useCallback,
-  useEffect,
-  useRef,
-  useState
-} from 'react'
+import { Clock3, FileText } from 'lucide-react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isValidLastUsedAt, type RecentAiWorkEntry } from '../../lib/recentWork'
 import type { AiSiteMap } from '../../model/home'
 import { safeAiAccentColor } from '../../model/home'
+import HomeCardShell from './HomeCardShell'
+import { useHomeCardRemove } from './useHomeCardRemove'
 
 interface AiHomeRecentWorkProps {
   aiSites: AiSiteMap
@@ -106,32 +98,7 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
     [onOpen]
   )
 
-  const handleRemove = useCallback(
-    (event: ReactMouseEvent<HTMLButtonElement>, id: string, index: number) => {
-      // Mouse clicks should not cause an artificial focus jump.
-      if (event.detail !== 0) {
-        onRemove(id)
-        return
-      }
-      // Capture the section toggle before `onRemove` unmounts this list on the last item.
-      const sectionToggle =
-        gridRef.current
-          ?.closest('section')
-          ?.querySelector<HTMLButtonElement>('button[aria-expanded]') ?? null
-      onRemove(id)
-      requestAnimationFrame(() => {
-        const buttons = gridRef.current?.querySelectorAll<HTMLButtonElement>('[data-recent-open]')
-        if (buttons && buttons.length > 0) {
-          buttons[Math.min(index, buttons.length - 1)]?.focus()
-          return
-        }
-        if (sectionToggle?.isConnected) {
-          sectionToggle.focus()
-        }
-      })
-    },
-    [onRemove]
-  )
+  const handleRemove = useHomeCardRemove(gridRef, 'data-recent-open', onRemove)
 
   return (
     <div ref={gridRef} className="grid grid-cols-1 gap-2.5 @min-[640px]:grid-cols-2">
@@ -162,85 +129,33 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
         )
 
         return (
-          <div key={entry.id} className="group relative rounded-xl">
-            <div className="h-full">
-              <MagicCard className="h-full rounded-xl">
-                <div className="relative">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    data-recent-open=""
-                    onClick={() => handleOpen(entry)}
-                    aria-label={t('ai_home.recent_open', {
-                      name: displayName,
-                      document: documentName
-                    })}
-                    className="relative flex h-auto w-full items-center justify-start gap-3 overflow-hidden rounded-xl border border-transparent bg-transparent p-3 pr-12 text-left hover:bg-transparent md:h-auto"
-                  >
-                    <span
-                      aria-hidden
-                      className="motion-normal pointer-events-none absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:hidden"
-                      style={{
-                        background: `radial-gradient(140px circle at 18% 50%, color-mix(in srgb, ${accent} 10%, transparent), transparent 72%)`
-                      }}
-                    />
-                    <div
-                      className="motion-normal relative flex size-8 shrink-0 items-center justify-center rounded-lg"
-                      style={{
-                        color: accent,
-                        backgroundColor: `color-mix(in srgb, ${accent} 13%, transparent)`
-                      }}
-                    >
-                      {icon ? (
-                        <Suspense fallback={letterFallback}>{icon}</Suspense>
-                      ) : (
-                        letterFallback
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <h3
-                          className="text-ql-13 text-foreground truncate font-semibold"
-                          title={displayName}
-                        >
-                          {displayName}
-                        </h3>
-                        <span
-                          title={lastUsed.absolute ?? undefined}
-                          className="text-ql-10 text-muted ml-auto flex shrink-0 items-center gap-0.5"
-                        >
-                          <Clock3 aria-hidden className="h-3 w-3" />
-                          {lastUsed.relative}
-                        </span>
-                      </div>
-                      <p className="text-ql-11 text-muted mt-0.5 flex min-w-0 items-center gap-1.5">
-                        <FileText aria-hidden className="h-3 w-3 shrink-0" />
-                        <span className="truncate" title={documentName}>
-                          {documentName}
-                        </span>
-                      </p>
-                    </div>
-                  </Button>
-
-                  {/* Always visible at 40% muted: `pr-12` on the open button
-                      reserves exactly this control (8px inset + 28px + 12px),
-                      so it is space in use, not dead padding. */}
-                  <IconButton
-                    type="button"
-                    size="compact"
-                    variant="ghost"
-                    onClick={(event) => handleRemove(event, entry.id, index)}
-                    aria-label={t('ai_home.recent_remove', { document: documentName })}
-                    title={t('ai_home.recent_remove', { document: documentName })}
-                    className="text-muted/40 hover:bg-danger/10 hover:text-danger absolute top-1/2 right-2 -translate-y-1/2"
-                  >
-                    <X aria-hidden className="h-3.5 w-3.5" />
-                  </IconButton>
-                </div>
-              </MagicCard>
-            </div>
-          </div>
+          <HomeCardShell
+            key={entry.id}
+            accent={accent}
+            icon={icon}
+            fallback={letterFallback}
+            title={displayName}
+            titleAccessory={
+              <span
+                title={lastUsed.absolute ?? undefined}
+                className="text-ql-10 text-muted ml-auto flex shrink-0 items-center gap-0.5"
+              >
+                <Clock3 aria-hidden className="h-3 w-3" />
+                {lastUsed.relative}
+              </span>
+            }
+            metaIcon={<FileText aria-hidden className="h-3 w-3 shrink-0" />}
+            metaText={documentName}
+            openLabel={t('ai_home.recent_open', {
+              name: displayName,
+              document: documentName
+            })}
+            removeLabel={t('ai_home.recent_remove', { document: documentName })}
+            openAttribute="data-recent-open"
+            index={index}
+            onOpen={() => handleOpen(entry)}
+            onRemove={(event, cardIndex) => handleRemove(event, entry.id, cardIndex)}
+          />
         )
       })}
     </div>

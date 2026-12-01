@@ -345,9 +345,7 @@ export function useComposerSendAction({
   // is never bypassed.
   return {
     sendFeedback,
-    setSendFeedback,
     lastError,
-    setLastError,
     isResendSafe,
     isOutcomeDismissed,
     handleSend,

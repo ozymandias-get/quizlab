@@ -4,50 +4,15 @@ import MessageContent from '@features/ai/lib/parseMessageContent'
 
 import { BlurFade } from '@app/components/ui/blur-fade'
 import { Textarea } from '@app/components/ui/textarea'
-import { useToastActions } from '@app/providers'
-import { useDialogBehavior } from '@shared/hooks'
 import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
-import { Toolbar } from '@heroui/react'
-import { Copy, Download, Maximize2, Minus, Pencil, Plus, RefreshCw, X } from 'lucide-react'
-import { memo, useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { Pencil, RefreshCw } from 'lucide-react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Timestamp } from './Avatars'
 import { CopyButton, DeleteButton, FeedbackButtons, TtsButton } from './MessageActions'
-
-/** Re-encode any clipboard-supported image to PNG (the only type Chromium accepts). */
-function toPngBlob(blob: Blob): Promise<Blob> {
-  if (blob.type === 'image/png') return Promise.resolve(blob)
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob)
-    const image = new window.Image()
-    image.onload = () => {
-      try {
-        const canvas = document.createElement('canvas')
-        canvas.width = image.naturalWidth
-        canvas.height = image.naturalHeight
-        const context = canvas.getContext('2d')
-        if (!context) throw new Error('no 2d context')
-        context.drawImage(image, 0, 0)
-        canvas.toBlob(
-          (png) => (png ? resolve(png) : reject(new Error('png encode failed'))),
-          'image/png'
-        )
-      } catch (error) {
-        reject(error)
-      } finally {
-        URL.revokeObjectURL(url)
-      }
-    }
-    image.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(new Error('image decode failed'))
-    }
-    image.src = url
-  })
-}
+import MessageImagePreview from './MessageImagePreview'
 
 interface MessageBubbleProps {
   message: ApiChatMessage
@@ -79,7 +44,6 @@ const MessageBubble = memo(function MessageBubble({
   onKeepAliveChange
 }: MessageBubbleProps) {
   const { t } = useTranslation()
-  const { showError } = useToastActions()
   // The transcript is model prose: a message that happens to begin with
   // "Error:" or "Hata:" is still a normal answer. Only the explicit flag that
   // `buildErrorReply` sets may paint the destructive shell.
@@ -88,57 +52,10 @@ const MessageBubble = memo(function MessageBubble({
   const [isEditing, setIsEditing] = useState(false)
   const [editVal, setEditVal] = useState(message.content)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
-  const [previewZoom, setPreviewZoom] = useState(1)
   const editAreaRef = useRef<HTMLTextAreaElement>(null)
-  const previewDialogRef = useRef<HTMLDivElement>(null)
-  const previewCloseRef = useRef<HTMLButtonElement>(null)
-  const previewImgRef = useRef<HTMLImageElement>(null)
-  const previewTitleId = useId()
 
-  const openPreview = (src: string) => {
-    setPreviewZoom(1)
-    setPreviewImage(src)
-  }
-
+  const openPreview = (src: string) => setPreviewImage(src)
   const closePreview = () => setPreviewImage(null)
-
-  const zoomPreview = (delta: number) => {
-    setPreviewZoom((zoom) => Math.min(4, Math.max(0.5, Number((zoom + delta).toFixed(2)))))
-  }
-
-  const showActualSize = () => {
-    const image = previewImgRef.current
-    const container = image?.parentElement
-    if (!image || !container || !image.naturalWidth) return
-    setPreviewZoom(
-      Math.min(4, Math.max(0.5, Number((image.naturalWidth / container.clientWidth).toFixed(2))))
-    )
-  }
-
-  const copyPreviewImage = async () => {
-    if (!previewImage) return
-    try {
-      const blob = await (await fetch(previewImage)).blob()
-      // Chromium's async clipboard only accepts image/png; JPEG/WebP photos
-      // have to be re-encoded before they can be written.
-      const png = await toPngBlob(blob)
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
-    } catch {
-      showError('toast_clipboard_failed')
-    }
-  }
-
-  const savePreviewImage = () => {
-    if (!previewImage) return
-    const mime = /^data:image\/([a-zA-Z0-9.+-]+)/.exec(previewImage)?.[1]?.toLowerCase()
-    const extension = mime === 'jpeg' ? 'jpg' : (mime?.split('+')[0] ?? 'png')
-    const link = document.createElement('a')
-    link.href = previewImage
-    link.download = `quizlab-image-${Date.now()}.${extension}`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-  }
 
   // A virtualized list unmounts off-screen rows. Editing text and active TTS
   // must survive that scroll, so the list pins this row while either is true.
@@ -146,13 +63,6 @@ const MessageBubble = memo(function MessageBubble({
     onKeepAliveChange?.(message.id, isEditing || isSpeaking)
     return () => onKeepAliveChange?.(message.id, false)
   }, [isEditing, isSpeaking, message.id, onKeepAliveChange])
-
-  useDialogBehavior({
-    isOpen: previewImage !== null,
-    onClose: () => setPreviewImage(null),
-    dialogRef: previewDialogRef,
-    initialFocusRef: previewCloseRef
-  })
 
   useEffect(() => {
     if (isEditing && editAreaRef.current) {
@@ -213,140 +123,7 @@ const MessageBubble = memo(function MessageBubble({
           </div>
         )}
 
-        {previewImage &&
-          createPortal(
-            <div
-              ref={previewDialogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={previewTitleId}
-              className="z-modal fixed inset-0 flex cursor-zoom-out items-center justify-center overflow-hidden bg-black/70 p-6"
-              onClick={(event) => {
-                if (event.target === event.currentTarget) closePreview()
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  closePreview()
-                }
-              }}
-            >
-              <h2 id={previewTitleId} className="sr-only">
-                {t('api_chat_open_image')}
-              </h2>
-              <IconButton
-                ref={previewCloseRef}
-                type="button"
-                size="compact"
-                variant="ghost"
-                onClick={closePreview}
-                aria-label={t('api_chat_close_image')}
-                className="border-border absolute top-4 right-4 z-20 size-9 rounded-full border bg-black/40 text-white/90 hover:bg-black/60 hover:text-white"
-              >
-                <X />
-              </IconButton>
-
-              <div
-                role="presentation"
-                className="custom-scrollbar flex h-full w-full cursor-auto items-start justify-start overflow-auto px-2 pt-14 pb-24"
-                onClick={(event) => {
-                  // Only the empty backdrop closes; clicks on the image or the
-                  // control bar must keep the preview open.
-                  if (event.target === event.currentTarget) closePreview()
-                }}
-              >
-                <img
-                  ref={previewImgRef}
-                  src={previewImage}
-                  alt=""
-                  style={
-                    previewZoom === 1
-                      ? undefined
-                      : { width: `${previewZoom * 100}%`, maxWidth: 'none' }
-                  }
-                  className={`m-auto cursor-default rounded-lg object-contain shadow-[var(--overlay-shadow)] ${previewZoom === 1 ? 'max-h-full max-w-full' : 'h-auto'}`}
-                />
-              </div>
-
-              {/* Floating control bar: zoom, actual size, copy and save. */}
-              <Toolbar
-                aria-label={t('api_chat_open_image')}
-                className="border-border absolute bottom-5 left-1/2 z-20 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1 rounded-full border bg-black/55 px-2 py-1.5 text-white/90 shadow-[var(--overlay-shadow)]"
-              >
-                <IconButton
-                  type="button"
-                  size="compact"
-                  variant="ghost"
-                  onClick={() => zoomPreview(-0.25)}
-                  aria-label={t('zoom_out')}
-                  title={t('zoom_out')}
-                  className="hover:bg-default text-white/80 hover:text-white disabled:opacity-40"
-                  disabled={previewZoom <= 0.5}
-                >
-                  <Minus />
-                </IconButton>
-                <span className="text-ql-11 w-12 shrink-0 text-center font-mono tabular-nums select-none">
-                  {Math.round(previewZoom * 100)}%
-                </span>
-                <IconButton
-                  type="button"
-                  size="compact"
-                  variant="ghost"
-                  onClick={() => zoomPreview(0.25)}
-                  aria-label={t('zoom_in')}
-                  title={t('zoom_in')}
-                  className="hover:bg-default text-white/80 hover:text-white disabled:opacity-40"
-                  disabled={previewZoom >= 4}
-                >
-                  <Plus />
-                </IconButton>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => setPreviewZoom(1)}
-                  className="text-ql-11 hover:bg-default h-auto rounded-full px-2.5 py-1 font-medium text-white/80 hover:text-white"
-                >
-                  {t('fit_to_screen')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={showActualSize}
-                  className="text-ql-11 hover:bg-default h-auto rounded-full px-2.5 py-1 font-medium text-white/80 hover:text-white"
-                >
-                  <Maximize2 className="size-3" aria-hidden />
-                  100%
-                </Button>
-                <span aria-hidden className="bg-default mx-0.5 h-4 w-px" />
-                <IconButton
-                  type="button"
-                  size="compact"
-                  variant="ghost"
-                  onClick={() => void copyPreviewImage()}
-                  aria-label={t('copy_image')}
-                  title={t('copy_image')}
-                  className="hover:bg-default text-white/80 hover:text-white"
-                >
-                  <Copy />
-                </IconButton>
-                <IconButton
-                  type="button"
-                  size="compact"
-                  variant="ghost"
-                  onClick={savePreviewImage}
-                  aria-label={t('save_image')}
-                  title={t('save_image')}
-                  className="hover:bg-default text-white/80 hover:text-white"
-                >
-                  <Download />
-                </IconButton>
-              </Toolbar>
-            </div>,
-            document.body
-          )}
+        {previewImage && <MessageImagePreview src={previewImage} onClose={closePreview} />}
 
         {isEditing ? (
           <div className="relative z-10 -mx-1 flex flex-col gap-2 py-1">

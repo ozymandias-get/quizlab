@@ -5,8 +5,7 @@ import { Check, Copy, Square, ThumbsDown, ThumbsUp, Trash2, Volume2 } from 'luci
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-// Module-scope regex so V8 doesn't re-evaluate the literal for every TTS
-// trigger. Exported so tests can import it if needed.
+// Module-scope regex so V8 doesn't re-evaluate the literal for every TTS trigger.
 const TURKISH_CHAR_REGEX = /[ÇÖÜçöüĞğİıŞş]/
 
 /**

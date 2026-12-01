@@ -83,23 +83,16 @@ const GridCard = memo<GridCardProps>(function GridCard({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (!onMove || !event.altKey || event.ctrlKey || event.metaKey) return
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      onMove(itemId, -1)
-      requestAnimationFrame(() => {
-        if (buttonRef.current && document.activeElement !== buttonRef.current) {
-          buttonRef.current.focus()
-        }
-      })
-    } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      event.preventDefault()
-      onMove(itemId, 1)
-      requestAnimationFrame(() => {
-        if (buttonRef.current && document.activeElement !== buttonRef.current) {
-          buttonRef.current.focus()
-        }
-      })
-    }
+    const isPrevious = event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+    const isNext = event.key === 'ArrowRight' || event.key === 'ArrowDown'
+    if (!isPrevious && !isNext) return
+    event.preventDefault()
+    onMove(itemId, isPrevious ? -1 : 1)
+    requestAnimationFrame(() => {
+      if (buttonRef.current && document.activeElement !== buttonRef.current) {
+        buttonRef.current.focus()
+      }
+    })
   }
 
   return (

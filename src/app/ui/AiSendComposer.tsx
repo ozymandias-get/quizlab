@@ -24,7 +24,7 @@ const DRAFT_OPEN_PREF_KEY = 'aiDraftOpen'
 /**
  * Dock'a ait, DOM'u dock'un dışında render edilen yüzeyler.
  *
- * Radix, açılır listeleri / ipuçlarını / diyalogları `<body>` altına portal
+ * HeroUI, açılır listeleri / ipuçlarını / diyalogları `<body>` altına portal
  * eder. Tıklama-dışı kapatma bunları "dışarı" saymasın diye tanımlanır.
  *
  * `data-draft-portal` yalnızca **bu dock'un** portalladığı yüzeylerde bulunur
