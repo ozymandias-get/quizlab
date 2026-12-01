@@ -20,5 +20,7 @@ export const STORAGE_KEYS = {
   PINNED_AI_PROJECTS: 'pinnedAiProjects',
   TEXT_INPUT_MODE: 'textInputMode',
   TYPING_SPEED: 'typingSpeed',
-  QUICK_AI_PRESETS: 'quickAiPresets'
+  QUICK_AI_PRESETS: 'quickAiPresets',
+  /** API chat transcripts; read/written by the AI store, not a `useLocalStorage` preference. */
+  API_CHAT_SESSIONS: 'quizlab_api_chat_sessions_v2'
 } as const

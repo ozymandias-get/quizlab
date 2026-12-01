@@ -7,13 +7,14 @@
  * lives in `apiChatPersistence`.
  */
 
+import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { getStorageItem } from '@shared/hooks/localStorageUtils'
 import { Logger } from '@shared/lib/logger'
 
 import { readSessionsFromIndexedDb } from './apiChatIndexedDb'
 import type { ChatSession } from './apiChatSessionUtils'
 
-export const LOCAL_STORAGE_KEY = 'quizlab_api_chat_sessions_v2'
+export const LOCAL_STORAGE_KEY = STORAGE_KEYS.API_CHAT_SESSIONS
 
 export function isChatSession(value: unknown): value is ChatSession {
   if (typeof value !== 'object' || value === null) return false

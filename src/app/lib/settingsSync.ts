@@ -3,7 +3,7 @@ import { TOAST_DURATION } from '@shared/constants/appConstants'
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { getElectronApi, hasElectronApi } from '@shared/lib/electronApi'
 import { Logger } from '@shared/lib/logger'
-import { QUERY_KEYS } from '@shared/query/queryKeys'
+import { invalidateQueriesForStorageKey } from '@shared/lib/storageQueryInvalidation'
 import { useToastStore } from '@shared/stores/toastStore'
 
 import i18next from 'i18next'
@@ -137,31 +137,7 @@ function notifySettingsSyncFailure(key: string): void {
 // corresponding React Query cache, otherwise a stale in-memory copy (e.g. an
 // open composer holding the old prompt list) will overwrite the fresh value
 // when it next writes to disk.
-const SESSIONS_STORAGE_KEY = 'quizlab_api_chat_sessions_v2'
-
-function invalidateQueriesForStorageKey(key: string): void {
-  try {
-    if (key === SESSIONS_STORAGE_KEY) {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.AI.SESSIONS })
-      return
-    }
-    // Fast-path: most storage-backed queries use [storageKey] as their key.
-    // This uses TanStack's built-in prefix match (cheaper than a predicate scan).
-    queryClient.invalidateQueries({ queryKey: [key] } as never)
-    // Fallback: invalidate any query where the key appears beyond the first segment
-    // (legacy). Check only first element via predicate — cheaper than `includes` over
-    // the whole key array for every query in the cache.
-    queryClient.invalidateQueries({
-      predicate: (query: { queryKey: unknown[] }) =>
-        Array.isArray(query.queryKey) &&
-        query.queryKey.length > 1 &&
-        query.queryKey[0] !== key &&
-        (query.queryKey as unknown[]).includes(key)
-    } as unknown as never)
-  } catch {
-    // Never break storage sync due to query errors
-  }
-}
+const SESSIONS_STORAGE_KEY = STORAGE_KEYS.API_CHAT_SESSIONS
 
 export function isSyncableSettingKey(key: string): boolean {
   return SYNC_KEY_SET.has(key)
@@ -275,18 +251,18 @@ export function installSettingsSync(): () => void {
   // a freshly added prompt when the composer next writes.
   const handleExternalStorage = (e: StorageEvent) => {
     if (e.key && (isSyncableSettingKey(e.key) || e.key === SESSIONS_STORAGE_KEY)) {
-      invalidateQueriesForStorageKey(e.key)
+      invalidateQueriesForStorageKey(queryClient, e.key)
     } else if (e.key === null) {
       // `clear()` — invalidate all known sync keys
-      for (const k of SETTINGS_SYNC_KEYS) invalidateQueriesForStorageKey(k)
-      invalidateQueriesForStorageKey(SESSIONS_STORAGE_KEY)
+      for (const k of SETTINGS_SYNC_KEYS) invalidateQueriesForStorageKey(queryClient, k)
+      invalidateQueriesForStorageKey(queryClient, SESSIONS_STORAGE_KEY)
     }
   }
 
   const handleLocalSyncEvent = (e: Event) => {
     const detail = (e as CustomEvent<{ key: string; value: string }>).detail
     if (detail?.key && (isSyncableSettingKey(detail.key) || detail.key === SESSIONS_STORAGE_KEY)) {
-      invalidateQueriesForStorageKey(detail.key)
+      invalidateQueriesForStorageKey(queryClient, detail.key)
     }
   }
 

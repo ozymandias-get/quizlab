@@ -1,5 +1,5 @@
 import { Logger } from '@shared/lib/logger'
-import { QUERY_KEYS } from '@shared/query/queryKeys'
+import { invalidateQueriesForStorageKey } from '@shared/lib/storageQueryInvalidation'
 
 import { QueryClientContext } from '@tanstack/react-query'
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
@@ -18,44 +18,6 @@ import {
   safeStringify,
   setStorageItem
 } from './localStorageUtils'
-
-/**
- * Maps storage keys to their React Query keys for automatic invalidation.
- * When a storage key mutates externally (other tab / other hook instance),
- * the corresponding query cache must be refreshed to avoid stale-state overwrite.
- */
-function getQueryKeysForStorageKey(key: string): unknown[][] {
-  // Sessions — the only localStorage-backed React Query cache with a dedicated key
-  if (key === 'quizlab_api_chat_sessions_v2') {
-    return [QUERY_KEYS.AI.SESSIONS as unknown as unknown[]]
-  }
-  // Generic fallback: any query that was keyed by the raw storage key
-  return [[key]]
-}
-
-function invalidateQueriesForStorageKey(
-  client: { invalidateQueries: (filters: unknown) => void } | null,
-  key: string
-): void {
-  if (!client) return
-  try {
-    const keys = getQueryKeysForStorageKey(key)
-    for (const qk of keys) {
-      client.invalidateQueries({ queryKey: qk } as never)
-    }
-    // Fallback for legacy/test queryKeys where storage key is not the first segment.
-    // Most prod queries are [storageKey] and already handled above — predicate
-    // skips them via length>1 check to avoid full array scan per query.
-    client.invalidateQueries({
-      predicate: (query: { queryKey: unknown[] }) =>
-        Array.isArray(query.queryKey) &&
-        query.queryKey.length > 1 &&
-        (query.queryKey as unknown[]).includes(key)
-    } as never)
-  } catch {
-    // Never let query invalidation break storage sync
-  }
-}
 
 /**
  * Base logic for all local storage hooks to avoid code duplication.
