@@ -66,10 +66,6 @@ function estimateMessageHeight(message: ApiChatMessage): number {
   )
 }
 
-export function buildMessageRows(groups: readonly MessageGroupEntry[]): MessageRowModel[] {
-  return buildMessageRowsCache(null, groups).rows
-}
-
 /** Appends the rows of one group, reusing the same key/estimate rules. */
 function appendGroupRows(group: MessageGroupEntry, rows: MessageRowModel[]): void {
   if (group.kind === 'date') {

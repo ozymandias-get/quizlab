@@ -5,6 +5,7 @@ import { CodeBlock, Table } from './parseMessageContentComponents'
 import { formatInline } from './parseMessageContentInline'
 import {
   BLOCKQUOTE_REGEX,
+  CODE_BLOCK_REGEX,
   HEADING_PREFIX_REGEX,
   HEADING_REGEX,
   HEADING_SIZES,
@@ -12,13 +13,13 @@ import {
   HR_REGEX,
   ORDERED_LIST_PREFIX_REGEX,
   ORDERED_LIST_REGEX,
+  TABLE_SEPARATOR_REGEX,
   TASK_CHECKED_REGEX,
   TASK_LIST_REGEX,
   TASK_PREFIX_REGEX,
   UNORDERED_LIST_PREFIX_REGEX,
   UNORDERED_LIST_REGEX
 } from './parseMessageContentRegex'
-import { CODE_BLOCK_REGEX, TABLE_SEPARATOR_REGEX } from './parseMessageContentRegex'
 
 function renderLine(line: string, lineIndex: number): ReactNode {
   const trimmed = line.trim()

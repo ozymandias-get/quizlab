@@ -97,14 +97,6 @@ export function useAiViewSurfaceState({
   )
   const requestNonceRef = useRef(0)
   const urlCacheRef = useRef<Record<string, { url: string; modelId: string }>>({})
-  const isMountedRef = useRef(true)
-
-  useEffect(() => {
-    isMountedRef.current = true
-    return () => {
-      isMountedRef.current = false
-    }
-  }, [])
 
   const recordTabUrl = useCallback((tabId: string, modelId: string, url: string) => {
     urlCacheRef.current[tabId] = { url, modelId }
@@ -167,8 +159,6 @@ export function useAiViewSurfaceState({
   //   slot. Activating API Chat used to evict the least recent real site and
   //   destroy its live conversation for no memory saving whatsoever.
   useEffect(() => {
-    if (!isMountedRef.current) return
-
     const currentTabIds = new Set(tabIds)
 
     setAliveTabIds((prev) => {

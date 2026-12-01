@@ -32,14 +32,6 @@ export function useAiTabs({
   const hasInitializedTabsRef = useRef(false)
   const tabsRef = useRef<Tab[]>([])
   const activeTabIdRef = useRef('')
-  const isMountedRef = useRef(true)
-
-  useEffect(() => {
-    isMountedRef.current = true
-    return () => {
-      isMountedRef.current = false
-    }
-  }, [])
 
   useEffect(() => {
     tabsRef.current = tabs
@@ -47,7 +39,7 @@ export function useAiTabs({
   }, [tabs, activeTabId])
 
   useEffect(() => {
-    if (!isRegistryLoaded || hasInitializedTabsRef.current || !isMountedRef.current) return
+    if (!isRegistryLoaded || hasInitializedTabsRef.current) return
 
     const fallbackModelId = allAiIds.includes(defaultAiModel)
       ? defaultAiModel

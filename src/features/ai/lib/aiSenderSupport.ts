@@ -116,22 +116,6 @@ export async function classifyAiSendError(raw: unknown): Promise<AiErrorClassifi
 }
 
 /**
- * Bir `SendTextResult` veya `SendImageResult` üzerindeki `error` alanını
- * alıp sınıflandırılmış nesneye dönüştürür. Hata yoksa `null` döner.
- *
- * Kullanım:
- *   const cls = classifyResultError(sendResult)
- *   if (cls && cls.retry === 'after-backoff') scheduleRetry()
- *   if (cls && cls.isUserActionable) showRepickDialog()
- */
-export async function classifyResultError(
-  sendResult: SendTextResult | SendImageResult | null | undefined
-): Promise<AiErrorClassification | null> {
-  if (!sendResult || !sendResult.error) return null
-  return classifyAiSendError(sendResult.error)
-}
-
-/**
  * Per-content iptal bayrağı kaynağı. `getOrCreateCancelFlag` ile aynı
  * content için paylaşılan bir `{cancelled: boolean}` nesnesi döner; bu
  * nesne `cancelContentSends` ile set edilince sıradaki `executePipelineStep`
@@ -194,7 +178,7 @@ export function mergeAiConfigs(base: AiConfig, override: AiConfig | null | undef
       if (key === 'appendPromptAfterPaste') {
         merged[key] = val !== false
       } else {
-        ;(merged as any)[key] = val
+        Object.assign(merged, { [key]: val })
       }
     }
   }

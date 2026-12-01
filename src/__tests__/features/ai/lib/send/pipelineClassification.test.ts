@@ -1,6 +1,6 @@
-import { classifyAiSendError, classifyResultError } from '@features/ai/lib/aiSenderSupport'
+import { classifyAiSendError } from '@features/ai/lib/aiSenderSupport'
 import { executePipelineStep } from '@features/ai/lib/send/pipelineUtils'
-import type { SendImageResult, SendTextResult } from '@features/ai/model/types'
+import type { SendTextResult } from '@features/ai/model/types'
 
 import { describe, expect, it, vi } from 'vitest'
 
@@ -31,26 +31,6 @@ describe('pipeline error classification integration', () => {
     it('preserves the original code', async () => {
       const cls = await classifyAiSendError('upload_timed_out')
       expect(cls.code).toBe('upload_timed_out')
-    })
-  })
-
-  describe('classifyResultError', () => {
-    it('returns null for successful results', async () => {
-      const ok: SendTextResult = { success: true, mode: 'click' }
-      expect(await classifyResultError(ok)).toBeNull()
-    })
-
-    it('returns null for null/undefined input', async () => {
-      expect(await classifyResultError(null)).toBeNull()
-      expect(await classifyResultError(undefined)).toBeNull()
-    })
-
-    it('classifies errors on a result with error field', async () => {
-      const err: SendImageResult = { success: false, error: 'button_not_found' }
-      const cls = await classifyResultError(err)
-      expect(cls).not.toBeNull()
-      expect(cls!.category).toBe('selector')
-      expect(cls!.retry).toBe('after-repick')
     })
   })
 

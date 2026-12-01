@@ -5,11 +5,7 @@
 import type { ApiChatMessage } from '@shared-core/types'
 
 import MessageList from '@features/ai/ui/chat/MessageList'
-import {
-  buildMessageRows,
-  buildMessageRowsCache,
-  useMessageListWindow
-} from '@features/ai/ui/chat/messageListWindow'
+import { buildMessageRowsCache, useMessageListWindow } from '@features/ai/ui/chat/messageListWindow'
 
 import { render, screen } from '@testing-library/react'
 import { useRef } from 'react'
@@ -124,12 +120,13 @@ function renderList(options: { count: number; isScrolledUp: boolean; sameRole?: 
 
 describe('message list window math', () => {
   it('uses measured heights and falls back to the estimate', () => {
-    const rows = buildMessageRows(
+    const rows = buildMessageRowsCache(
+      null,
       Array.from({ length: 50 }, (_, index) => ({
         kind: 'messages' as const,
         messages: [message(index)]
       }))
-    )
+    ).rows
     const heights = new Map([
       [rows[0].key, 10],
       [rows[1].key, 100]
@@ -152,12 +149,13 @@ describe('message list window math', () => {
   })
 
   it('windows from the tail while the reader is pinned to the bottom', () => {
-    const rows = buildMessageRows(
+    const rows = buildMessageRowsCache(
+      null,
       Array.from({ length: 200 }, (_, index) => ({
         kind: 'messages' as const,
         messages: [message(index)]
       }))
-    )
+    ).rows
     render(<WindowProbe rows={rows} pinnedToBottom />)
 
     const output = screen.getByTestId('window')
@@ -169,7 +167,9 @@ describe('message list window math', () => {
   })
 
   it('splits one long same-role group into per-message rows', () => {
-    const rows = buildMessageRows([{ kind: 'messages', messages: sameRoleMessages(300) }])
+    const rows = buildMessageRowsCache(null, [
+      { kind: 'messages', messages: sameRoleMessages(300) }
+    ]).rows
     expect(rows).toHaveLength(300)
 
     render(<WindowProbe rows={rows} pinnedToBottom={false} />)

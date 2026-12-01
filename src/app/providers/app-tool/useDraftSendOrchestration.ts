@@ -1,4 +1,4 @@
-import type { AiSendOptions, SendStage } from '@features/ai'
+import type { AiSendOptions } from '@features/ai'
 import { resolveAutoSend } from '@features/ai'
 
 import { Logger } from '@shared/lib/logger'
@@ -111,17 +111,13 @@ export function useDraftSendOrchestration({
             ...sourceDocument
           })) ?? NO_SEND_RESULT
         if (!sendResult.success) {
-          if ((sendResult as { error?: string }).error !== 'webview_not_ready') {
+          if (sendResult.error !== 'webview_not_ready') {
             Logger.warn('[DraftOrchestration] Single-message text send failed', sendResult)
           }
           return { result: sendResult, sentItemIds: [] }
         }
         return {
-          result: {
-            success: true,
-            mode: (sendResult as { mode?: string }).mode,
-            stage: (sendResult as { stage?: SendStage }).stage
-          },
+          result: { success: true, mode: sendResult.mode, stage: sendResult.stage },
           sentItemIds: plan.itemIds
         }
       }
@@ -165,17 +161,13 @@ export function useDraftSendOrchestration({
         })) ?? NO_SEND_RESULT
 
       if (!sendResult.success) {
-        if ((sendResult as { error?: string }).error !== 'webview_not_ready') {
+        if (sendResult.error !== 'webview_not_ready') {
           Logger.warn('[DraftOrchestration] Single-message bulk send failed', sendResult)
         }
         return { result: sendResult, sentItemIds: [] }
       }
       return {
-        result: {
-          success: true,
-          mode: (sendResult as { mode?: string }).mode,
-          stage: (sendResult as { stage?: SendStage }).stage
-        },
+        result: { success: true, mode: sendResult.mode, stage: sendResult.stage },
         sentItemIds: plan.itemIds
       }
     },
@@ -206,7 +198,7 @@ export function useDraftSendOrchestration({
           setPendingAiItems((current) => current.filter((draft) => !sentIdSet.has(draft.id)))
         }
 
-        if (!result.success && (result as { error?: string }).error !== 'webview_not_ready') {
+        if (!result.success && result.error !== 'webview_not_ready') {
           Logger.error('[DraftOrchestration] Failed to send pending items:', result)
         }
 

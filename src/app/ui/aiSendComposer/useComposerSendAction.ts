@@ -122,6 +122,21 @@ export function useComposerSendAction({
     [clearFeedbackTimer]
   )
 
+  /**
+   * The visible error text for one send-outcome code.
+   *
+   * A code with no translation stays as the raw code (useful in a dev build),
+   * while `unknown_error` becomes `error_unknown_error` and is localized.
+   */
+  const setLocalizedError = useCallback(
+    (code: string | null | undefined) => {
+      const key = code ? toErrorI18nKey(code) : 'unknown_error'
+      const localized = t(key)
+      setLastError(localized === key && code ? code : localized)
+    },
+    [t]
+  )
+
   const noteTextRef = useRef(noteText)
   noteTextRef.current = noteText
   const effectiveAutoSendRef = useRef(effectiveAutoSend)
@@ -196,20 +211,14 @@ export function useComposerSendAction({
           clearFeedbackTimer()
           setSendFeedback('incomplete')
           setIsOutcomeDismissed(false)
-          const code = outcome.errorCode
-          const key = code ? toErrorI18nKey(code) : 'unknown_error'
-          const localized = t(key)
-          setLastError(localized === key && code ? code : localized)
+          setLocalizedError(outcome.errorCode)
           setIsExpanded(true)
           setStoredExpanded(true)
         } else if (outcome.feedback === 'error') {
           clearFeedbackTimer()
           setSendFeedback('error')
           setIsOutcomeDismissed(false)
-          const code = outcome.errorCode
-          const key = code ? toErrorI18nKey(code) : 'unknown_error'
-          const localized = t(key)
-          setLastError(localized === key && code ? code : localized)
+          setLocalizedError(outcome.errorCode)
           // Hata panelde görünür olmalı: dock kapalıyken yalnızca kısa bir rozet
           // kalır ve kullanıcı nedenini göremez.
           setIsExpanded(true)
@@ -241,7 +250,7 @@ export function useComposerSendAction({
         setSendFeedback('incomplete')
         setIsOutcomeDismissed(false)
         setIsResendSafe(false)
-        setLastError('unknown_error')
+        setLocalizedError('unknown_error')
         setIsExpanded(true)
         setStoredExpanded(true)
       } finally {
@@ -258,7 +267,7 @@ export function useComposerSendAction({
       setIsExpanded,
       setStoredExpanded,
       setIsSubmitting,
-      t
+      setLocalizedError
     ]
   )
 

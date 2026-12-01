@@ -74,21 +74,14 @@ export function useAiModelPreferences({
   )
   const [storedTabs, setStoredTabs] = useLocalStorage<StoredAiTab[]>(STORAGE_KEYS.AI_TABS, [])
 
-  // Use refs to access latest values inside effects without dep cycles
+  // Read the latest enabled list without re-running the seeding effect when the
+  // user changes it: only a registry load or a structure change may re-seed.
   const enabledModelsRef = useRef(enabledModels)
   enabledModelsRef.current = enabledModels
-  const isMountedRef = useRef(true)
-
-  useEffect(() => {
-    isMountedRef.current = true
-    return () => {
-      isMountedRef.current = false
-    }
-  }, [])
 
   // Seed an empty profile once; never re-enable a model the user switched off.
   useEffect(() => {
-    if (!isRegistryLoaded || allAiIds.length === 0 || !isMountedRef.current) return
+    if (!isRegistryLoaded || allAiIds.length === 0) return
 
     const validIds = new Set(allAiIds)
     const fallbackModelId = validIds.has(defaultAiModel)

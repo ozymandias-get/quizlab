@@ -1,3 +1,4 @@
+import type { AiPlatform } from '@shared-core/types'
 import type { AiContentController } from '@shared-core/types/aiContent'
 
 import type { AiSendOptions } from '@features/ai'
@@ -23,9 +24,6 @@ import type {
   Tab
 } from '../ai/types'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyRecord = Record<string, any>
-
 interface UseAiProviderContextsParams {
   tabs: Tab[]
   activeTabId: string
@@ -33,7 +31,7 @@ interface UseAiProviderContextsParams {
   aiViewRequestNonce: number
   isRegistryLoaded: boolean
   chromeUserAgent: string
-  aiRegistry: AnyRecord
+  aiRegistry: Record<string, AiPlatform>
   enabledModels: string[]
   favoriteModels: string[]
   defaultAiModel: string

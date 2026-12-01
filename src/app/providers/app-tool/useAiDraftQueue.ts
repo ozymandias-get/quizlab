@@ -276,6 +276,19 @@ export function useAiDraftQueue(onReject?: () => void) {
     [commit]
   )
 
+  /**
+   * Capacity check for both queues. `itemsRef` is read synchronously so a
+   * second add in the same event sees the count the first one already applied.
+   */
+  const rejectIfFull = useCallback((kind: 'text' | 'image'): boolean => {
+    if (itemsRef.current.length < MAX_QUEUE_SIZE) return false
+    Logger.warn(
+      `[DraftQueue] Queue full (${MAX_QUEUE_SIZE}); new ${kind} item rejected, existing items kept`
+    )
+    onRejectRef.current?.()
+    return true
+  }, [])
+
   const queueTextForAi = useCallback(
     (text: string, meta?: QueuedTextMeta | PdfSourceMeta | null): boolean => {
       const normalized = text.trim()
@@ -287,15 +300,7 @@ export function useAiDraftQueue(onReject?: () => void) {
           ? (meta as PdfSourceMeta)
           : ((meta as QueuedTextMeta | null)?.source ?? null)
 
-      // Kapasite kontrolü `itemsRef` üzerinden: aynı olayda ikinci bir ekleme
-      // zaten uygulanmış sayıyı görür. Mevcut öğeler sessizce silinmez.
-      if (itemsRef.current.length >= MAX_QUEUE_SIZE) {
-        Logger.warn(
-          `[DraftQueue] Queue full (${MAX_QUEUE_SIZE}); new text item rejected, existing items kept`
-        )
-        onRejectRef.current?.()
-        return false
-      }
+      if (rejectIfFull('text')) return false
 
       const draft: AiDraftItem = {
         id: buildPendingId('text'),
@@ -307,7 +312,7 @@ export function useAiDraftQueue(onReject?: () => void) {
       commit([...itemsRef.current, draft])
       return true
     },
-    [commit]
+    [commit, rejectIfFull]
   )
 
   /**
@@ -365,13 +370,7 @@ export function useAiDraftQueue(onReject?: () => void) {
       // 2) Kapasite kontrolü, **hiçbir kaynak üretilmeden** yapılır. Reddedilen
       //    bir öğe için base64 decode + Blob + createObjectURL + revoke
       //    döngüsüne girilmez; çağıranın blob'u da onun sahipliğinde kalır.
-      if (itemsRef.current.length >= MAX_QUEUE_SIZE) {
-        Logger.warn(
-          `[DraftQueue] Queue full (${MAX_QUEUE_SIZE}); new image item rejected, existing items kept`
-        )
-        onRejectRef.current?.()
-        return false
-      }
+      if (rejectIfFull('image')) return false
 
       const draftId = buildPendingId('image')
       const dataUrl = isDataSource ? imageUri : undefined
@@ -423,7 +422,7 @@ export function useAiDraftQueue(onReject?: () => void) {
 
       return true
     },
-    [commit, resolveLargePreview]
+    [commit, rejectIfFull, resolveLargePreview]
   )
 
   const removePendingAiItem = useCallback(
