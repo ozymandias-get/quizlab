@@ -198,7 +198,7 @@ function AiProvider({ children }: { children: ReactNode }) {
   })
 
   return (
-    <AiSitesContext.Provider value={contextValues.aiSitesValue}>
+    <AiSitesContext.Provider value={aiRegistry}>
       <AiTabsListContext.Provider value={contextValues.tabsListValue}>
         <AiTabFocusContext.Provider value={contextValues.tabFocusValue}>
           <AiViewRequestNonceContext.Provider value={contextValues.viewRequestNonceValue}>

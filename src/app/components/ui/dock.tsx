@@ -5,7 +5,6 @@ import React from 'react'
 interface DockProps {
   className?: string
   style?: React.CSSProperties
-  direction?: 'top' | 'middle' | 'bottom'
   /** Axis the rail runs along. Vertical docks are used by the reader rail. */
   orientation?: 'horizontal' | 'vertical'
   children: React.ReactNode
@@ -22,7 +21,7 @@ interface DockProps {
  * reduced-motion rule.
  */
 const Dock = React.forwardRef<HTMLDivElement, DockProps>(function Dock(
-  { className, children, direction = 'middle', orientation = 'horizontal', ...props },
+  { className, children, orientation = 'horizontal', ...props },
   ref
 ) {
   return (
@@ -33,8 +32,6 @@ const Dock = React.forwardRef<HTMLDivElement, DockProps>(function Dock(
       className={cn(
         'flex w-max items-center justify-center gap-1',
         orientation === 'vertical' ? 'flex-col' : 'flex-row',
-        direction === 'top' && 'items-start',
-        direction === 'bottom' && 'items-end',
         className
       )}
     >

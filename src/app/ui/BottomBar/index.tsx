@@ -6,8 +6,8 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
-  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -63,9 +63,55 @@ const handlebarBelowDock = (
 /** Vertical room a handle needs outside the visual dock: 40px pill + 6px gap + padding. */
 const DOCK_HANDLE_CLEARANCE = 48
 
+interface ResizerDragAreaProps {
+  panelWidthPercent: number
+  label: string
+  handlebar: ReactNode
+  onPointerDown?: (event: ReactPointerEvent) => void
+  onPointerMove?: (event: ReactPointerEvent) => void
+  onPointerUp?: (event: ReactPointerEvent) => void
+  onLostPointerCapture?: (event: ReactPointerEvent) => void
+  onDoubleClick?: () => void
+  onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void
+}
+
+/** One of the two drag strips around the dock; both carry identical semantics. */
+function ResizerDragArea({
+  panelWidthPercent,
+  label,
+  handlebar,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onLostPointerCapture,
+  onDoubleClick,
+  onKeyDown
+}: ResizerDragAreaProps) {
+  return (
+    <div
+      role="separator"
+      aria-label={label}
+      aria-orientation="vertical"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(panelWidthPercent)}
+      aria-keyshortcuts="ArrowLeft ArrowRight Home"
+      tabIndex={0}
+      className="resizer-drag-area"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onLostPointerCapture={onLostPointerCapture}
+      onDoubleClick={onDoubleClick}
+      onKeyDown={onKeyDown}
+    >
+      {handlebar}
+    </div>
+  )
+}
+
 function BottomBar({
   onHoverChange,
-  onMouseDown,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -138,45 +184,6 @@ function BottomBar({
     [dockMetrics, shellStyle]
   )
 
-  const handleResizerMouseDown = useCallback(
-    (e: ReactMouseEvent) => {
-      onMouseDown?.(e)
-    },
-    [onMouseDown]
-  )
-
-  const handleResizerPointerDown = useCallback(
-    (e: ReactPointerEvent) => {
-      onPointerDown?.(e)
-    },
-    [onPointerDown]
-  )
-
-  const handleResizerPointerMove = useCallback(
-    (e: ReactPointerEvent) => {
-      onPointerMove?.(e)
-    },
-    [onPointerMove]
-  )
-
-  const handleResizerPointerUp = useCallback(
-    (e: ReactPointerEvent) => {
-      onPointerUp?.(e)
-    },
-    [onPointerUp]
-  )
-
-  const handleResizerLostPointerCapture = useCallback(
-    (e: ReactPointerEvent) => {
-      onLostPointerCapture?.(e)
-    },
-    [onLostPointerCapture]
-  )
-
-  const handleResizerDoubleClick = useCallback(() => {
-    onDoubleClick?.()
-  }, [onDoubleClick])
-
   const handleResizerKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home') return
@@ -222,26 +229,17 @@ function BottomBar({
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >
-        <div
-          role="separator"
-          aria-label={t('resize')}
-          aria-orientation="vertical"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(panelWidthPercent)}
-          aria-keyshortcuts="ArrowLeft ArrowRight Home"
-          tabIndex={0}
-          className="resizer-drag-area"
-          onMouseDown={handleResizerMouseDown}
-          onPointerDown={handleResizerPointerDown}
-          onPointerMove={handleResizerPointerMove}
-          onPointerUp={handleResizerPointerUp}
-          onLostPointerCapture={handleResizerLostPointerCapture}
-          onDoubleClick={handleResizerDoubleClick}
+        <ResizerDragArea
+          panelWidthPercent={panelWidthPercent}
+          label={t('resize')}
+          handlebar={handlebarAboveDock}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onLostPointerCapture={onLostPointerCapture}
+          onDoubleClick={onDoubleClick}
           onKeyDown={handleResizerKeyDown}
-        >
-          {handlebarAboveDock}
-        </div>
+        />
 
         <div
           ref={stackRef}
@@ -251,26 +249,17 @@ function BottomBar({
           <FloatingDockInner onOpenSettings={openSettings} />
         </div>
 
-        <div
-          role="separator"
-          aria-label={t('resize')}
-          aria-orientation="vertical"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(panelWidthPercent)}
-          aria-keyshortcuts="ArrowLeft ArrowRight Home"
-          tabIndex={0}
-          className="resizer-drag-area"
-          onMouseDown={handleResizerMouseDown}
-          onPointerDown={handleResizerPointerDown}
-          onPointerMove={handleResizerPointerMove}
-          onPointerUp={handleResizerPointerUp}
-          onLostPointerCapture={handleResizerLostPointerCapture}
-          onDoubleClick={handleResizerDoubleClick}
+        <ResizerDragArea
+          panelWidthPercent={panelWidthPercent}
+          label={t('resize')}
+          handlebar={handlebarBelowDock}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onLostPointerCapture={onLostPointerCapture}
+          onDoubleClick={onDoubleClick}
           onKeyDown={handleResizerKeyDown}
-        >
-          {handlebarBelowDock}
-        </div>
+        />
       </div>
 
       <SettingsModalPortal

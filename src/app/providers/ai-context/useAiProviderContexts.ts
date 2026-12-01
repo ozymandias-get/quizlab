@@ -108,8 +108,6 @@ export function useAiProviderContexts(params: UseAiProviderContextsParams) {
     [isRegistryLoaded, chromeUserAgent]
   )
 
-  const aiSitesValue = useMemo(() => aiRegistry, [aiRegistry])
-
   const modelsCatalogValue = useMemo<AiModelsCatalogSliceState>(
     () => ({ enabledModels, favoriteModels, defaultAiModel, aiSites: aiRegistry }),
     [enabledModels, favoriteModels, defaultAiModel, aiRegistry]
@@ -171,7 +169,6 @@ export function useAiProviderContexts(params: UseAiProviderContextsParams) {
     tabFocusValue,
     viewRequestNonceValue,
     registryMetaValue,
-    aiSitesValue,
     modelsCatalogValue,
     sessionUiPrefsSliceValue,
     contentValue,

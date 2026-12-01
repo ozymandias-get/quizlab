@@ -118,12 +118,12 @@ describe('BottomBar', () => {
     }
   })
 
-  it('fires onMouseDown when drag area is clicked', () => {
-    const onMouseDown = vi.fn()
-    const { container } = renderBar({ onMouseDown })
+  it('fires onPointerDown when a drag area is pressed', () => {
+    const onPointerDown = vi.fn()
+    const { container } = renderBar({ onPointerDown })
     const dragAreas = container.querySelectorAll('.resizer-drag-area')
-    fireEvent.mouseDown(dragAreas[0])
-    expect(onMouseDown).toHaveBeenCalledTimes(1)
+    fireEvent.pointerDown(dragAreas[0])
+    expect(onPointerDown).toHaveBeenCalledTimes(1)
   })
 
   it('fires onHoverChange on mouse enter/leave', () => {

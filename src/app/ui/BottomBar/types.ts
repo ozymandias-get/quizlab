@@ -1,9 +1,7 @@
-import type { MouseEvent, PointerEvent } from 'react'
+import type { PointerEvent } from 'react'
 
 export interface BottomBarProps {
   onHoverChange?: (isHovering: boolean) => void
-  /** Legacy mouse handler; prefer the pointer events below. */
-  onMouseDown?: (e: MouseEvent) => void
   onPointerDown?: (e: PointerEvent) => void
   onPointerMove?: (e: PointerEvent) => void
   onPointerUp?: (e: PointerEvent) => void

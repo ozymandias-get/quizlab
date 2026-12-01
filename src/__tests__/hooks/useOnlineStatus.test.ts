@@ -16,44 +16,25 @@ vi.mock('@shared/stores/toastStore', () => ({
 describe('useOnlineStatus', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    Object.defineProperty(navigator, 'onLine', { value: true, writable: true })
   })
 
-  it('should return initial online status', () => {
-    const { result } = renderHook(() => useOnlineStatus())
-    expect(result.current).toBe(true)
-  })
-
-  it('should update status and show warning when going offline', () => {
-    const { result } = renderHook(() => useOnlineStatus())
+  it('shows a warning when going offline', () => {
+    renderHook(() => useOnlineStatus())
 
     act(() => {
       window.dispatchEvent(new Event('offline'))
     })
 
-    expect(result.current).toBe(false)
     expect(mockShowWarning).toHaveBeenCalledWith('connection_lost')
   })
 
-  it('should update status and show success when coming back online', () => {
-    const { result } = renderHook(() => useOnlineStatus())
-
-    act(() => {
-      window.dispatchEvent(new Event('offline'))
-    })
-    expect(result.current).toBe(false)
+  it('shows a success when coming back online', () => {
+    renderHook(() => useOnlineStatus())
 
     act(() => {
       window.dispatchEvent(new Event('online'))
     })
 
-    expect(result.current).toBe(true)
     expect(mockShowSuccess).toHaveBeenCalledWith('connection_restored')
-  })
-
-  it('should initialize with correct status if offline initially', () => {
-    Object.defineProperty(navigator, 'onLine', { value: false, writable: true })
-    const { result } = renderHook(() => useOnlineStatus())
-    expect(result.current).toBe(false)
   })
 })

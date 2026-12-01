@@ -1,19 +1,22 @@
 import { useToastActions } from '@shared/stores/toastStore'
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
-export function useOnlineStatus() {
-  const [isOnline, setIsOnline] = useState(navigator.onLine)
+/**
+ * Reports connection transitions as toasts.
+ *
+ * The app has no UI that reads the current online flag, so the hook does not
+ * keep one: storing it would re-render the whole shell on every network blip.
+ */
+export function useOnlineStatus(): void {
   const { showWarning, showSuccess } = useToastActions()
 
   useEffect(() => {
     const handleOnline = () => {
-      setIsOnline(true)
       showSuccess('connection_restored')
     }
 
     const handleOffline = () => {
-      setIsOnline(false)
       showWarning('connection_lost')
     }
 
@@ -25,6 +28,4 @@ export function useOnlineStatus() {
       window.removeEventListener('offline', handleOffline)
     }
   }, [showSuccess, showWarning])
-
-  return isOnline
 }

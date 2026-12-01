@@ -123,8 +123,6 @@ interface ToastItemProps {
   toast: Toast
   /** Closes the owning HeroUI queue entry; the queue then removes the store row. */
   onRemove: (id: string) => void
-  /** Electron bridge for URLs embedded in diagnostic messages. */
-  onOpenExternal?: (url: string) => void
 }
 
 /**
@@ -133,7 +131,7 @@ interface ToastItemProps {
  * Toast.Provider; this component only renders content and reports the two
  * user decisions (`onDismiss`, `onAction`) the store contract exposes.
  */
-const ToastItem = memo(({ toast, onRemove, onOpenExternal }: ToastItemProps) => {
+const ToastItem = memo(({ toast, onRemove }: ToastItemProps) => {
   const { t } = useTranslation()
   const isError = toast.type === 'error'
 
@@ -159,13 +157,9 @@ const ToastItem = memo(({ toast, onRemove, onOpenExternal }: ToastItemProps) => 
     }
   }, [onRemove, toast])
 
-  const handleOpenExternal = useCallback(
-    (url: string) => {
-      if (onOpenExternal) onOpenExternal(url)
-      else void getElectronApi()?.openExternal(url)
-    },
-    [onOpenExternal]
-  )
+  const handleOpenExternal = useCallback((url: string) => {
+    void getElectronApi()?.openExternal(url)
+  }, [])
 
   return (
     <>
