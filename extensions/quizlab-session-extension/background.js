@@ -1700,13 +1700,6 @@ function normalizeSelectorSessions(value) {
   return sessions.slice(-MAX_SELECTOR_SESSIONS)
 }
 
-/** Whether a host belongs to a site (the site's own host or a subdomain). */
-function hostBelongsToSelectorSite(host, site) {
-  const normalized = typeof host === 'string' ? host.trim().toLowerCase() : ''
-  if (!normalized) return false
-  return site.hosts.some((allowed) => normalized === allowed || normalized.endsWith(`.${allowed}`))
-}
-
 /** Pages that are never a pick target (login, account, OAuth). */
 const EXCLUDED_SELECTOR_PATH_PATTERNS =
   /^\/(?:auth|login|signin|sign-in|signup|sign-up|register|account|accounts|oauth|sso|session)(?:\/|$)/i
@@ -1779,12 +1772,6 @@ function findSelectorSiteMatch(host, pathname) {
         entry.site.siteId !== best.site.siteId
     )
   return { site: best.site, ambiguous }
-}
-
-/** The site a hostname belongs to, or null when it is absent or ambiguous. */
-function findSelectorSite(host, pathname) {
-  const match = findSelectorSiteMatch(host, pathname)
-  return match && !match.ambiguous ? match.site : null
 }
 
 /** What the extension signs when it asks for the selector sites. */

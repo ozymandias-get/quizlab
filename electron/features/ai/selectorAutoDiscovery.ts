@@ -263,6 +263,36 @@ export async function discoverSelectorsForHost(
   }
 }
 
+type PreservedLocator = NonNullable<SelectorDiscoveryRequestOptions['preservedInput']>
+
+/**
+ * Verifies the locator that stays untouched when only the other field is
+ * discovered. The stored primary/staged locator wins over the preserved one;
+ * the preserved locator is still validated before use so an invalid renderer
+ * payload cannot silently fall back to a different element.
+ */
+async function verifyCounterpartLocator(params: {
+  viewId: string
+  field: 'input' | 'button'
+  config: AiSelectorConfig | null
+  preserved: PreservedLocator | null | undefined
+  composerInput: VerifiedField | null
+}): Promise<{ ok: true; verified: VerifiedField } | { ok: false; reason: string }> {
+  let requested = storedLocatorOf(params.config, params.field)
+  if (params.preserved) {
+    const parsed = preservedLocatorOf(params.preserved)
+    if (!parsed) {
+      return { ok: false, reason: `preserved_${params.field}_invalid` }
+    }
+    requested = requested ?? parsed
+  }
+  if (!requested) {
+    return { ok: false, reason: `preserved_${params.field}_missing` }
+  }
+  const verified = await verifyInView(params.viewId, params.field, requested, params.composerInput)
+  return verified.ok ? { ok: true, verified } : verified
+}
+
 async function runDiscovery(
   hostname: string,
   viewId: string,
@@ -361,37 +391,22 @@ async function runDiscovery(
     // belongs to it. The stored primary/staged button is what the runtime uses;
     // an inherited default is only the fallback when nothing is stored.
     if (submitMode !== 'enter_key' && !buttonIsTarget) {
-      let requested = storedLocatorOf(existing, 'button')
-      if (options.preservedButton) {
-        const parsed = preservedLocatorOf(options.preservedButton)
-        if (!parsed) {
-          return {
-            status: 'verification_failed',
-            hostname,
-            reason: 'preserved_button_invalid',
-            verdict
-          }
-        }
-        requested = requested ?? parsed
-      }
-      if (!requested) {
+      const counterpart = await verifyCounterpartLocator({
+        viewId,
+        field: 'button',
+        config: existing,
+        preserved: options.preservedButton,
+        composerInput: verified
+      })
+      if (!counterpart.ok) {
         return {
           status: 'verification_failed',
           hostname,
-          reason: 'preserved_button_missing',
+          reason: counterpart.reason,
           verdict
         }
       }
-      const verifiedButton = await verifyInView(viewId, 'button', requested, verified)
-      if (!verifiedButton.ok) {
-        return {
-          status: 'verification_failed',
-          hostname,
-          reason: verifiedButton.reason,
-          verdict
-        }
-      }
-      preservedButton = verifiedButton
+      preservedButton = counterpart.verified
     }
   }
   if (buttonIsTarget && buttonBundle) {
@@ -403,37 +418,22 @@ async function runDiscovery(
     } else {
       // The runtime uses a stored primary or staged composer over an inherited
       // platform default. Verify that exact locator, not a different one.
-      let requested = storedLocatorOf(existing, 'input')
-      if (options.preservedInput) {
-        const parsed = preservedLocatorOf(options.preservedInput)
-        if (!parsed) {
-          return {
-            status: 'verification_failed',
-            hostname,
-            reason: 'preserved_input_invalid',
-            verdict
-          }
-        }
-        requested = requested ?? parsed
-      }
-      if (!requested) {
+      const counterpart = await verifyCounterpartLocator({
+        viewId,
+        field: 'input',
+        config: existing,
+        preserved: options.preservedInput,
+        composerInput: null
+      })
+      if (!counterpart.ok) {
         return {
           status: 'verification_failed',
           hostname,
-          reason: 'preserved_input_missing',
+          reason: counterpart.reason,
           verdict
         }
       }
-      const verified = await verifyInView(viewId, 'input', requested, null)
-      if (!verified.ok) {
-        return {
-          status: 'verification_failed',
-          hostname,
-          reason: verified.reason,
-          verdict
-        }
-      }
-      preservedInput = verified
+      preservedInput = counterpart.verified
     }
 
     const verified = await verifyInView(viewId, 'button', buttonBundle, preservedInput)
