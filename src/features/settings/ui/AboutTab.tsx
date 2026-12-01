@@ -19,6 +19,7 @@ import IssueReportCard from './about/IssueReportCard'
 import RepositoryLink from './about/RepositoryLink'
 import ShellIntegrationCard from './about/ShellIntegrationCard'
 import UpdatesCard from './about/UpdatesCard'
+import { groupPartitionCacheRows, resolvePartitionCacheRows } from './storage/cacheUsageSummary'
 import { useDeepCleanConfirm } from './storage/useDeepCleanConfirm'
 
 interface AboutTabProps {
@@ -52,8 +53,12 @@ const AboutTab = memo(
       deepCleanCache()
     }, [deepCleanCache, resetClear])
 
+    const groups = useMemo(
+      () => groupPartitionCacheRows(resolvePartitionCacheRows(cacheInfo, t), t),
+      [cacheInfo, t]
+    )
     const { requestDeepClean, confirmProps: deepCleanConfirmProps } = useDeepCleanConfirm({
-      cacheInfo,
+      groups,
       t,
       onConfirm: handleDeepCleanConfirmed
     })
