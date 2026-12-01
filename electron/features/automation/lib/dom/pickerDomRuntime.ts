@@ -182,8 +182,12 @@ export function getElementInfo(el: PickerElement): PickerElementInfo {
  * hand-copied duplicate (which had already drifted in pattern spelling) into a
  * single source of truth.
  */
-export const GENERATED_TOKEN_REGEX = /(^--)|(^\d{5,}$)|([\da-z]{15,})|([a-z]+[_-]\d{5,}$)/i
-export const SAFE_CLASS_TOKEN_REGEX = /^[A-Za-z][\w-]{0,63}$/
+const GENERATED_TOKEN_REGEX = /(^--)|(^\d{5,}$)|([\da-z]{15,})|([a-z]+[_-]\d{5,}$)/i
+const SAFE_CLASS_TOKEN_REGEX = /^[A-Za-z][\w-]{0,63}$/
+
+// Export the local bindings separately so CommonJS keeps references in the
+// serialized functions local. There is no CommonJS exports object in the guest.
+export { GENERATED_TOKEN_REGEX, SAFE_CLASS_TOKEN_REGEX }
 
 export function escapeCssStringValue(str: string): string {
   if (typeof str !== 'string' || !str) return ''

@@ -1,3 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+
+import { ModuleKind, ScriptTarget, transpileModule } from 'typescript'
+
 import type { PickerElement } from '@electron/features/automation/lib/dom/pickerTypes'
 
 import {
@@ -11,6 +16,36 @@ import {
 } from '@electron/features/automation/lib/dom/pickerDomRuntime'
 
 import { describe, expect, it } from 'vitest'
+
+it('runs the compiled selector helpers in a guest without CommonJS bindings', () => {
+  const source = readFileSync('electron/features/automation/lib/dom/pickerDomRuntime.ts', 'utf8')
+  const { outputText } = transpileModule(source, {
+    compilerOptions: { module: ModuleKind.CommonJS, target: ScriptTarget.ES2022 }
+  })
+  const element = document.createElement('button')
+  element.id = 'composer-send'
+  element.className = 'composer-control block_12345'
+
+  const result: unknown = runInNewContext(
+    `
+      const compiled = ((exports) => {
+        ${outputText}
+        return exports;
+      })({});
+      const guest = new Function('element', [
+        'const GENERATED_TOKEN_REGEX = ' + compiled.GENERATED_TOKEN_REGEX,
+        'const SAFE_CLASS_TOKEN_REGEX = ' + compiled.SAFE_CLASS_TOKEN_REGEX,
+        compiled.getSafeId.toString(),
+        compiled.getSafeClassTokens.toString(),
+        'return [getSafeId(element), getSafeClassTokens(element)]'
+      ].join('\\n'));
+      guest(element);
+    `,
+    { element }
+  )
+
+  expect(result).toEqual(['composer-send', ['composer-control']])
+})
 
 describe('escapeCssStringValue', () => {
   it('escapes backslashes and double quotes, and passes plain text through', () => {
