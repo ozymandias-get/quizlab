@@ -6,44 +6,48 @@ import {
   DISCOVERY_PROBE_MAX_MUTATIONS
 } from '../../../../shared/selectorDiscovery/policy.js'
 import {
-  discoveryAncestorDistance,
-  discoveryBestCandidate,
-  discoveryBuildBundle,
   discoveryCollectButtonCandidates,
   discoveryCollectInputCandidates,
   discoveryCollectRoots,
-  discoveryCommonAncestor,
-  discoveryComposerIsEmpty,
-  discoveryComposerIsProbeable,
-  discoveryCountOtherActiveComposers,
-  discoveryDeepActiveElement,
-  discoveryDiffRegion,
-  discoveryDiscoverComposerPair,
   discoveryFindComposerContainer,
-  discoveryHasComposerMarker,
   discoveryHasSendSignal,
-  discoveryHostChain,
   discoveryInPageChrome,
-  discoveryIsActiveComposer,
   discoveryIsBlockedControl,
   discoveryIsDisabled,
   discoveryIsEditableHost,
   discoveryIsTextEntryControl,
   discoveryIsVisibleElement,
-  discoveryLearnedEvidence,
-  discoveryLocalPath,
   discoveryLooksLikeSearchField,
   discoveryNormalizeText,
-  discoveryPairComposerScope,
-  discoveryPairEvidenceFor,
-  discoveryPairRelation,
   discoveryReadSignals,
   discoveryResolveTextEntry,
   discoveryScoreButtonCandidate,
-  discoveryScoreInputCandidate,
-  discoverySelectorSegment,
+  discoveryScoreInputCandidate
+} from './dom/pickerDiscoveryCandidates.js'
+import {
+  discoveryComposerIsEmpty,
+  discoveryComposerIsProbeable,
+  discoveryDeepActiveElement,
+  discoveryDiffRegion,
+  discoveryLearnedEvidence,
   discoverySnapshotKey,
   discoverySnapshotRegion
+} from './dom/pickerDiscoveryProbe.js'
+import {
+  discoveryAncestorDistance,
+  discoveryBestCandidate,
+  discoveryBuildBundle,
+  discoveryCommonAncestor,
+  discoveryCountOtherActiveComposers,
+  discoveryDiscoverComposerPair,
+  discoveryHasComposerMarker,
+  discoveryHostChain,
+  discoveryIsActiveComposer,
+  discoveryLocalPath,
+  discoveryPairComposerScope,
+  discoveryPairEvidenceFor,
+  discoveryPairRelation,
+  discoverySelectorSegment
 } from './dom/pickerDiscoveryRuntime.js'
 import {
   buildCssCandidates,

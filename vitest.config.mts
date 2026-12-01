@@ -81,7 +81,7 @@ export default defineConfig({
         'node_modules/**',
         // Emitted verbatim into page scripts and executed by the browser, not
         // by the Node test harness; V8 cannot attribute its lines here.
-        'electron/features/automation/lib/dom/pickerDiscoveryRuntime.ts'
+        'electron/features/automation/lib/dom/pickerDiscovery{Candidates,Probe,Runtime}.ts'
       ],
       reporter: ['text', 'lcov'],
       thresholds: {
