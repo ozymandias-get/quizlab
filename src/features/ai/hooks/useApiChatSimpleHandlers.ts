@@ -11,7 +11,7 @@ import { getActiveChatRequestId } from '../queries/activeChatRequests'
 import { useChatUiStore } from '../store/chatUiStore'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type AnyFn = (...args: any[]) => any
+type AnyFn = (...args: any[]) => any
 
 export interface UseApiChatSimpleHandlersDeps {
   tabId: string
