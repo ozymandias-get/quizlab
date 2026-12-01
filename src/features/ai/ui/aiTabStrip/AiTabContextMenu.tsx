@@ -1,9 +1,9 @@
 import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
 import type { Tab } from '@app/providers/ai-context'
-import { fitMenuElementToViewport } from '@shared/lib/menuPosition'
+import { useContextMenuPosition } from '@shared/hooks'
 
-import { memo, type RefObject, useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { memo, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { ContextMenuState } from './types'
@@ -29,31 +29,11 @@ function AiTabContextMenu({
   onCloseTab,
   onDismiss
 }: AiTabContextMenuProps) {
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
   const setContextMenuRef = useMenuKeyboardNavigation(contextMenuRef, {
     onClose: onDismiss,
     triggerRef
   })
-
-  // Measure the real menu instead of assuming a fixed width/height, then keep
-  // it inside the viewport. Translations and display scaling change its size.
-  // The shared helper reads the layout box, so the entrance scale animation
-  // cannot make the clamp use a temporarily smaller menu.
-  const positionMenu = useCallback(() => {
-    const el = contextMenuRef.current
-    if (!contextMenu || !el) return
-    setPosition(fitMenuElementToViewport(el, contextMenu.x, contextMenu.y))
-  }, [contextMenu, contextMenuRef])
-
-  useLayoutEffect(positionMenu, [positionMenu])
-
-  // The menu stays open through a window resize; keep it inside the new
-  // viewport instead of leaving it clipped off the edge.
-  useEffect(() => {
-    if (!contextMenu) return
-    window.addEventListener('resize', positionMenu)
-    return () => window.removeEventListener('resize', positionMenu)
-  }, [contextMenu, positionMenu])
+  const position = useContextMenuPosition(contextMenu, contextMenuRef)
 
   if (!contextMenu || !contextMenuTab) {
     return null

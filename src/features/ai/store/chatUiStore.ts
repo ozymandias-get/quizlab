@@ -57,18 +57,25 @@ function bumpAttachmentRevision(
   }
 }
 
+/** Fresh empty state, so reset never shares the mutable maps with the initial store. */
+function emptyChatUiState(): ChatUiState {
+  return {
+    activeSessionIdByTab: {},
+    inputValueByTab: {},
+    attachmentsByTab: {},
+    attachmentsRevisionByTab: {},
+    selectedModelByTab: {},
+    activeProviderByTab: {},
+    isStreamingByTab: {},
+    activeStreamingContentByTab: {},
+    generalPrompt: '',
+    memoryPrompt: '',
+    characterPrompt: ''
+  }
+}
+
 export const useChatUiStore = create<ChatUiStore>((set) => ({
-  activeSessionIdByTab: {},
-  inputValueByTab: {},
-  attachmentsByTab: {},
-  attachmentsRevisionByTab: {},
-  selectedModelByTab: {},
-  activeProviderByTab: {},
-  isStreamingByTab: {},
-  activeStreamingContentByTab: {},
-  generalPrompt: '',
-  memoryPrompt: '',
-  characterPrompt: '',
+  ...emptyChatUiState(),
 
   setActiveSessionId: (tabId, sessionId) =>
     set((s) => ({
@@ -159,18 +166,5 @@ export const useChatUiStore = create<ChatUiStore>((set) => ({
       }
     }),
 
-  resetAll: () =>
-    set({
-      activeSessionIdByTab: {},
-      inputValueByTab: {},
-      attachmentsByTab: {},
-      attachmentsRevisionByTab: {},
-      selectedModelByTab: {},
-      activeProviderByTab: {},
-      isStreamingByTab: {},
-      activeStreamingContentByTab: {},
-      generalPrompt: '',
-      memoryPrompt: '',
-      characterPrompt: ''
-    })
+  resetAll: () => set(emptyChatUiState())
 }))

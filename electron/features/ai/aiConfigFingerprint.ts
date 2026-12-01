@@ -14,41 +14,26 @@ import {
   MAX_PATH_SEGMENTS,
   MAX_SEGMENT_LENGTH
 } from './aiConfigConstants.js'
-import { sanitizeSelector, sanitizeString, setIfDefined } from './aiConfigScalars.js'
+import {
+  sanitizeSelector,
+  sanitizeString,
+  sanitizeStringList,
+  setIfDefined
+} from './aiConfigScalars.js'
 
 function sanitizeClassTokens(value: unknown): string[] | null | undefined {
-  if (value === undefined) return undefined
-  if (value === null) return null
-  if (!Array.isArray(value)) return undefined
-
-  const normalized: string[] = []
-  for (const entry of value) {
-    if (typeof entry !== 'string') continue
-    const token = entry.trim()
-    if (!token || token.length > MAX_CLASS_TOKEN_LENGTH) continue
-    if (normalized.includes(token)) continue
-    normalized.push(token)
-    if (normalized.length >= MAX_CLASS_TOKENS) break
-  }
-
-  return normalized
+  return sanitizeStringList(value, {
+    maxLength: MAX_CLASS_TOKEN_LENGTH,
+    maxCount: MAX_CLASS_TOKENS,
+    dedupe: true
+  })
 }
 
 function sanitizePathSegments(value: unknown): string[] | null | undefined {
-  if (value === undefined) return undefined
-  if (value === null) return null
-  if (!Array.isArray(value)) return undefined
-
-  const normalized: string[] = []
-  for (const entry of value) {
-    if (typeof entry !== 'string') continue
-    const segment = entry.trim()
-    if (!segment || segment.length > MAX_SEGMENT_LENGTH) continue
-    normalized.push(segment)
-    if (normalized.length >= MAX_PATH_SEGMENTS) break
-  }
-
-  return normalized
+  return sanitizeStringList(value, {
+    maxLength: MAX_SEGMENT_LENGTH,
+    maxCount: MAX_PATH_SEGMENTS
+  })
 }
 
 function sanitizeHostDescriptor(value: unknown): AutomationHostDescriptor | null {

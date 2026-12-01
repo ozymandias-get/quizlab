@@ -1,5 +1,11 @@
 import type { PdfTab } from '@features/pdf/hooks/types'
 
+import {
+  desiredTabWidth,
+  resolveVisibleTabCount,
+  selectVisibleTabIds
+} from '@shared/lib/tabStripUtils'
+
 export interface ContextMenuState {
   tabId: string
   x: number
@@ -45,7 +51,7 @@ export function getMaxVisibleTabs(
 
 /** Width one pill wants after layout, capped at the pill's own max width. */
 export function getDesiredPdfTabWidth(renderedWidth: number, clippedText: number): number {
-  return Math.min(PDF_TAB_MAX_WIDTH, Math.max(0, renderedWidth + clippedText))
+  return desiredTabWidth(renderedWidth, clippedText, PDF_TAB_MAX_WIDTH)
 }
 
 interface PdfTabCapacityInput {
@@ -62,17 +68,16 @@ export function resolveVisiblePdfTabCount({
   availableWidth,
   hasOverflow
 }: PdfTabCapacityInput): number {
-  const required =
-    tabWidths.reduce((sum, width) => sum + width, 0) +
-    Math.max(0, tabWidths.length - 1) * PDF_TAB_GAP
-
-  if (required > availableWidth) return Math.max(0, current - 1)
-
-  if (hasOverflow && availableWidth - required >= PDF_TAB_MAX_WIDTH + PDF_TAB_GAP) {
-    return current + 1
-  }
-
-  return current
+  return resolveVisibleTabCount({
+    current,
+    tabWidths,
+    availableWidth,
+    hasOverflow,
+    gap: PDF_TAB_GAP,
+    incrementReserveWidth: PDF_TAB_MAX_WIDTH,
+    minReserveWidth: PDF_TAB_MAX_WIDTH,
+    maxReserveWidth: PDF_TAB_MAX_WIDTH
+  })
 }
 
 interface TabVisibilityResult {
@@ -85,21 +90,7 @@ export function computeTabVisibility(
   activeTabId: string,
   maxVisibleTabs: number
 ): TabVisibilityResult {
-  const visibleTabIds = (() => {
-    if (!tabs) return new Set<string>()
-    const max = maxVisibleTabs
-    if (tabs.length <= max) {
-      return new Set(tabs.map((tab) => tab.id))
-    }
-    const activeIndex = Math.max(
-      0,
-      tabs.findIndex((tab) => tab.id === activeTabId)
-    )
-    const half = Math.floor((max - 1) / 2)
-    // Shift the window at either end so it always fills the measured capacity.
-    const start = Math.min(Math.max(0, tabs.length - max), Math.max(0, activeIndex - half))
-    return new Set(tabs.slice(start, start + max).map((tab) => tab.id))
-  })()
+  const visibleTabIds = selectVisibleTabIds(tabs, activeTabId, maxVisibleTabs)
 
   const nextVisibleTabs: PdfTab[] = []
   const nextOverflowTabs: PdfTab[] = []

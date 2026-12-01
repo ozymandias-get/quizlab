@@ -2,17 +2,9 @@ import type { PdfTab } from '@features/pdf/hooks/types'
 
 import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
-import { fitMenuElementToViewport } from '@shared/lib/menuPosition'
+import { useContextMenuPosition } from '@shared/hooks'
 
-import {
-  memo,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState
-} from 'react'
+import { memo, type RefObject, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 interface TabContextMenuProps {
@@ -33,24 +25,8 @@ function TabContextMenu({
   triggerRef
 }: TabContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null)
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
   const setMenuRef = useMenuKeyboardNavigation(menuRef, { onClose: onDismiss, triggerRef })
-
-  const positionMenu = useCallback(() => {
-    const el = menuRef.current
-    if (!contextMenu || !el) return
-    setPosition(fitMenuElementToViewport(el, contextMenu.x, contextMenu.y))
-  }, [contextMenu])
-
-  useLayoutEffect(positionMenu, [positionMenu])
-
-  // Unlike the PDF selection menu this one does not close on resize, so it has
-  // to be pulled back inside when the window shrinks under it.
-  useEffect(() => {
-    if (!contextMenu) return
-    window.addEventListener('resize', positionMenu)
-    return () => window.removeEventListener('resize', positionMenu)
-  }, [contextMenu, positionMenu])
+  const position = useContextMenuPosition(contextMenu, menuRef)
 
   if (!contextMenu || !tab) return null
 

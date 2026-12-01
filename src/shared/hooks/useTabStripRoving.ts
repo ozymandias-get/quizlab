@@ -1,23 +1,33 @@
 import { useCallback, useRef } from 'react'
 
-interface UsePdfTabStripRovingOptions<T extends { id: string }> {
+interface UseTabStripRovingOptions<T extends { id: string }> {
   visibleTabs: T[]
   activeTabId: string
   onSetActiveTab: (tabId: string) => void
+  /**
+   * When a tab nests another control (the AI close button), keys pressed inside
+   * that control must not navigate the strip. PDF tabs keep the close control
+   * outside the tab, so they leave this false.
+   */
+  requireDirectTabTarget?: boolean
+  /** Resolves the focusable element for a tab; defaults to the registered refs. */
+  getTabElement?: (tabId: string, index: number) => HTMLElement | null
 }
 
 /**
  * WAI-ARIA tabs roving tabindex: the active tab is the single tab stop and
  * ArrowLeft/ArrowRight/Home/End move focus and activation along the strip.
  */
-export function usePdfTabStripRoving<T extends { id: string }>({
+export function useTabStripRoving<T extends { id: string }>({
   visibleTabs,
   activeTabId,
-  onSetActiveTab
-}: UsePdfTabStripRovingOptions<T>) {
+  onSetActiveTab,
+  requireDirectTabTarget = false,
+  getTabElement
+}: UseTabStripRovingOptions<T>) {
   const tabButtonRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
-  const setTabButtonRef = useCallback((el: HTMLButtonElement | null, tabId: string) => {
-    tabButtonRefs.current.set(tabId, el)
+  const setTabButtonRef = useCallback((element: HTMLButtonElement | null, tabId: string) => {
+    tabButtonRefs.current.set(tabId, element)
   }, [])
 
   const handleRowKeyDown = useCallback(
@@ -30,15 +40,13 @@ export function usePdfTabStripRoving<T extends { id: string }>({
       ) {
         return
       }
-      // Arrow keys stay inside the strip and only move tab focus.
       if (visibleTabs.length === 0) return
-      // The row also contains the home/add/overflow controls and each tab's
-      // close button. Only a real tab pill owns roving navigation; otherwise
-      // Arrow/Home/End on those controls would change the active tab.
+
       const target = event.target
       if (!(target instanceof Element)) return
       const targetTab = target.closest('[role="tab"]')
       if (!targetTab || !event.currentTarget.contains(targetTab)) return
+      if (requireDirectTabTarget && target !== targetTab) return
 
       event.preventDefault()
 
@@ -56,9 +64,11 @@ export function usePdfTabStripRoving<T extends { id: string }>({
       const nextTab = visibleTabs[nextIndex]
       if (!nextTab) return
       onSetActiveTab(nextTab.id)
-      tabButtonRefs.current.get(nextTab.id)?.focus()
+      const element =
+        getTabElement?.(nextTab.id, nextIndex) ?? tabButtonRefs.current.get(nextTab.id) ?? null
+      element?.focus()
     },
-    [visibleTabs, activeTabId, onSetActiveTab]
+    [visibleTabs, activeTabId, onSetActiveTab, requireDirectTabTarget, getTabElement]
   )
 
   return { setTabButtonRef, handleRowKeyDown }

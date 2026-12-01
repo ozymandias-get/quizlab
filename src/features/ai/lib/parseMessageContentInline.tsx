@@ -2,6 +2,21 @@ import type { ReactNode } from 'react'
 
 import { INLINE_REGEX, isSafeUrl } from './parseMessageContentRegex'
 
+function renderLink(key: string, href: string, label: string, fallback: string): ReactNode {
+  if (!isSafeUrl(href)) return <span key={key}>{fallback}</span>
+  return (
+    <a
+      key={key}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-accent decoration-primary/30 hover:decoration-primary/60 underline underline-offset-2 transition-colors"
+    >
+      {label}
+    </a>
+  )
+}
+
 export function formatInline(text: string): ReactNode[] {
   const parts: ReactNode[] = []
   const regex = INLINE_REGEX
@@ -43,41 +58,12 @@ export function formatInline(text: string): ReactNode[] {
     } else if (match[5]) {
       const isBareUrl = !match[5].includes('](')
       if (isBareUrl) {
-        const url = match[5]
-        if (!isSafeUrl(url)) {
-          parts.push(<span key={`a-${match.index}`}>{match[5]}</span>)
-        } else {
-          parts.push(
-            <a
-              key={`a-${match.index}`}
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent decoration-primary/30 hover:decoration-primary/60 underline underline-offset-2 transition-colors"
-            >
-              {url}
-            </a>
-          )
-        }
+        parts.push(renderLink(`a-${match.index}`, match[5], match[5], match[5]))
       } else {
         const urlEnd = match[5].indexOf('](')
         const linkText = match[5].slice(1, urlEnd)
         const linkUrl = match[5].slice(urlEnd + 2, -1)
-        if (!isSafeUrl(linkUrl)) {
-          parts.push(<span key={`a-${match.index}`}>{match[5]}</span>)
-        } else {
-          parts.push(
-            <a
-              key={`a-${match.index}`}
-              href={linkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent decoration-primary/30 hover:decoration-primary/60 underline underline-offset-2 transition-colors"
-            >
-              {linkText}
-            </a>
-          )
-        }
+        parts.push(renderLink(`a-${match.index}`, linkUrl, linkText, match[5]))
       }
     }
     lastIndex = match.index + match[0].length

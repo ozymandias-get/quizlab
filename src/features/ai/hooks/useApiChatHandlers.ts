@@ -1,4 +1,4 @@
-import type { ApiChatMessage, ApiConfig } from '@shared-core/types'
+import type { ApiConfig } from '@shared-core/types'
 
 import { useToastActions } from '@shared/stores/toastStore'
 
@@ -6,40 +6,15 @@ import { useCallback, useRef } from 'react'
 
 import { prepareImageForUpload } from '../lib/imageDownscale'
 import { useChatUiStore } from '../store/chatUiStore'
-import { useApiChatSimpleHandlers } from './useApiChatSimpleHandlers'
+import {
+  useApiChatSimpleHandlers,
+  type UseApiChatSimpleHandlersDeps
+} from './useApiChatSimpleHandlers'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyFn = (...args: any[]) => any
-
-interface UseApiChatHandlersDeps {
-  tabId: string
-  activeSessionId: string | undefined
-  messages: ApiChatMessage[]
-  inputValueRef: React.RefObject<string>
-  attachmentsRef: React.RefObject<string[]>
-  activeProviderIdRef: React.RefObject<string | undefined>
-  selectedModelRef: React.RefObject<string | undefined>
+interface UseApiChatHandlersDeps extends UseApiChatSimpleHandlersDeps {
   /** The provider the composer currently points at, for a synchronous model check. */
   activeProvider: ApiConfig['providers'][number] | null
-  messagesRef: React.RefObject<ApiChatMessage[]>
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>
-  messagesEndRef: React.RefObject<HTMLDivElement | null>
-  addAttachment: (tabId: string, data: string) => void
-  removeAttachment: (tabId: string, index: number) => void
-  updateInput: (tabId: string, val: string) => void
-  setSelectedModel: (tabId: string, model: string) => void
-  setActiveProvider: (tabId: string, id: string) => void
-  setActiveSessionId: (tabId: string, sessionId: string) => void
-  setIsDragging: React.Dispatch<React.SetStateAction<boolean>>
   setIsHistoryModalOpen: React.Dispatch<React.SetStateAction<boolean>>
-  scrollToBottom: (smooth?: boolean) => void
-  t: (key: string) => string
-  sendMsgMutation: AnyFn
-  regenerateMutation: AnyFn
-  editAndRegenMutation: AnyFn
-  deleteMsgMutation: AnyFn
-  createSessionMutation: AnyFn
-  clearSessionMutation: AnyFn
 }
 
 export function useApiChatHandlers(deps: UseApiChatHandlersDeps) {

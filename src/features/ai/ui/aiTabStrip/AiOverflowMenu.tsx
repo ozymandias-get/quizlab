@@ -1,5 +1,6 @@
 import { MenuSurface } from '@app/components/ui/menu'
 import type { Tab } from '@app/providers/ai-context'
+import { useTabOverflowMenu } from '@shared/hooks'
 import {
   IconButton,
   ToolbarButton,
@@ -10,15 +11,7 @@ import {
 import { getAiIcon } from '@ui/components/Icons'
 
 import { MoreHorizontal, X } from 'lucide-react'
-import {
-  memo,
-  type MouseEvent as ReactMouseEvent,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState
-} from 'react'
+import { memo, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
 
 interface AiOverflowMenuProps {
   overflowTabs: Tab[]
@@ -48,48 +41,8 @@ function AiOverflowMenu({
   onContextMenu,
   onCloseTab
 }: AiOverflowMenuProps) {
-  const surfaceRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const wasOpenRef = useRef(false)
-  const [menuPlacement, setMenuPlacement] = useState<'top' | 'bottom'>('bottom')
-  const [menuMaxHeight, setMenuMaxHeight] = useState(224)
-
-  useEffect(() => {
-    if (!isOverflowOpen) return
-    surfaceRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus()
-  }, [isOverflowOpen])
-
-  // Keep the panel inside the visible band: prefer below, flip above when the
-  // trigger sits near the bottom, and cap the height to the chosen side.
-  useLayoutEffect(() => {
-    if (!isOverflowOpen) return
-    const trigger = triggerRef.current
-    const menu = surfaceRef.current
-    if (!trigger || !menu || window.innerHeight <= 0) return
-
-    const rect = trigger.getBoundingClientRect()
-    const margin = 8
-    const desired = Math.min(menu.scrollHeight || 224, 224)
-    const spaceBelow = window.innerHeight - rect.bottom - margin
-    const spaceAbove = rect.top - margin
-    const openUp = spaceBelow < desired && spaceAbove > spaceBelow
-
-    setMenuPlacement(openUp ? 'top' : 'bottom')
-    setMenuMaxHeight(Math.max(96, Math.min(224, openUp ? spaceAbove : spaceBelow)))
-  }, [isOverflowOpen])
-
-  useEffect(() => {
-    if (isOverflowOpen) {
-      wasOpenRef.current = true
-      return
-    }
-    if (!wasOpenRef.current) return
-    wasOpenRef.current = false
-    const active = document.activeElement
-    if (!active || active === document.body || !active.isConnected) {
-      triggerRef.current?.focus()
-    }
-  }, [isOverflowOpen])
+  const { surfaceRef, triggerRef, menuPlacement, menuMaxHeight } =
+    useTabOverflowMenu(isOverflowOpen)
 
   if (overflowTabs.length === 0) {
     return null

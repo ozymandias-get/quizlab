@@ -1,4 +1,9 @@
 import type { Tab } from '@app/providers/ai-context'
+import {
+  desiredTabWidth,
+  resolveVisibleTabCount,
+  selectVisibleTabIds
+} from '@shared/lib/tabStripUtils'
 
 /** Smallest comfortable AI tab pill; used to derive how many fit. */
 export const AI_TAB_MIN_WIDTH = 132
@@ -79,7 +84,7 @@ export function getInitialVisibleAiTabs(
  * wider than the whole strip and hide itself.
  */
 export function getDesiredAiTabWidth(renderedWidth: number, clippedText: number): number {
-  return Math.min(AI_TAB_MAX_WIDTH, Math.max(0, renderedWidth + clippedText))
+  return desiredTabWidth(renderedWidth, clippedText, AI_TAB_MAX_WIDTH)
 }
 
 interface AiTabCapacityInput {
@@ -110,18 +115,16 @@ export function resolveVisibleAiTabCount({
   hasOverflow,
   incrementReserveWidth = AI_TAB_MAX_WIDTH
 }: AiTabCapacityInput): number {
-  const required =
-    tabWidths.reduce((sum, width) => sum + width, 0) +
-    Math.max(0, tabWidths.length - 1) * AI_TAB_GAP
-
-  if (required > availableWidth) return Math.max(0, current - 1)
-
-  const reserve = Math.max(AI_TAB_MIN_WIDTH, Math.min(AI_TAB_MAX_WIDTH, incrementReserveWidth))
-  if (hasOverflow && availableWidth - required >= reserve + AI_TAB_GAP) {
-    return current + 1
-  }
-
-  return current
+  return resolveVisibleTabCount({
+    current,
+    tabWidths,
+    availableWidth,
+    hasOverflow,
+    gap: AI_TAB_GAP,
+    incrementReserveWidth,
+    minReserveWidth: AI_TAB_MIN_WIDTH,
+    maxReserveWidth: AI_TAB_MAX_WIDTH
+  })
 }
 
 /**
@@ -134,18 +137,5 @@ export function getVisibleTabIds(
   activeTabId: string,
   maxVisibleTabs = 3
 ): Set<string> {
-  const max = Math.max(0, maxVisibleTabs)
-  if (max === 0) return new Set()
-  if (tabs.length <= max) {
-    return new Set(tabs.map((tab) => tab.id))
-  }
-
-  const activeIndex = Math.max(
-    0,
-    tabs.findIndex((tab) => tab.id === activeTabId)
-  )
-  const half = Math.floor((max - 1) / 2)
-  // Shift the window at either end so it always fills the measured capacity.
-  const start = Math.min(Math.max(0, tabs.length - max), Math.max(0, activeIndex - half))
-  return new Set(tabs.slice(start, start + max).map((tab) => tab.id))
+  return selectVisibleTabIds(tabs, activeTabId, maxVisibleTabs)
 }

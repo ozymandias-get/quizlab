@@ -1,7 +1,7 @@
 import type { PdfTab } from '@features/pdf/hooks/types'
 
 import { useAppearance } from '@app/providers'
-import { useTabStripReorder } from '@shared/hooks'
+import { useTabStripReorder, useTabStripRoving } from '@shared/hooks'
 import { cn } from '@shared/lib/uiUtils'
 import { TabStripHomeButton, ToolbarButton } from '@shared/ui/components/primitives'
 import { TAB_STRIP_BAR_CLASS, TAB_STRIP_ROW_CLASS } from '@shared/ui/tabStripChrome'
@@ -30,7 +30,6 @@ import {
 } from './pdfTabStripUtils'
 import TabContextMenu from './TabContextMenu'
 import { usePdfTabStripDerived } from './usePdfTabStripDerived'
-import { usePdfTabStripRoving } from './usePdfTabStripRoving'
 
 interface PdfTabStripProps {
   tabs: PdfTab[]
@@ -168,7 +167,7 @@ function PdfTabStrip({
 
   const { draggedId, dropTarget, rowDragHandlers } = useTabStripReorder({ onReorder: onMoveTab })
 
-  const { setTabButtonRef, handleRowKeyDown } = usePdfTabStripRoving({
+  const { setTabButtonRef, handleRowKeyDown } = useTabStripRoving({
     visibleTabs,
     activeTabId,
     onSetActiveTab

@@ -1,6 +1,7 @@
 import type { PdfTab } from '@features/pdf/hooks/types'
 
 import { MenuSurface } from '@app/components/ui/menu'
+import { useTabOverflowMenu } from '@shared/hooks'
 import {
   IconButton,
   ToolbarButton,
@@ -15,7 +16,6 @@ import {
   type MouseEvent as ReactMouseEvent,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState
 } from 'react'
@@ -40,17 +40,13 @@ function OverflowMenu({
   onOpenContextMenu
 }: OverflowMenuProps) {
   const overflowRef = useRef<HTMLDivElement>(null)
-  const surfaceRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const wasOpenRef = useRef(false)
   const [isOpen, setIsOpen] = useState(false)
-  const [menuPlacement, setMenuPlacement] = useState<'top' | 'bottom'>('bottom')
-  const [menuMaxHeight, setMenuMaxHeight] = useState(224)
+  const { surfaceRef, triggerRef, menuPlacement, menuMaxHeight } = useTabOverflowMenu(isOpen)
 
   const closeAndRestoreFocus = useCallback(() => {
     setIsOpen(false)
     triggerRef.current?.focus()
-  }, [])
+  }, [triggerRef])
 
   useEffect(() => {
     if (!isOpen) return
@@ -68,9 +64,6 @@ function OverflowMenu({
       }
     }
 
-    const surface = surfaceRef.current
-    surface?.querySelector<HTMLElement>('button:not([disabled])')?.focus()
-
     document.addEventListener('mousedown', handlePointerDown)
     // Escape is captured on `window` so it runs before React Aria's global
     // tooltip handler, which stops keydown propagation at `document` while a
@@ -81,38 +74,6 @@ function OverflowMenu({
       window.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [isOpen, closeAndRestoreFocus])
-
-  // Keep the panel inside the visible band: prefer below, flip above when the
-  // trigger sits near the bottom, and cap the height to the chosen side.
-  useLayoutEffect(() => {
-    if (!isOpen) return
-    const trigger = triggerRef.current
-    const menu = surfaceRef.current
-    if (!trigger || !menu || window.innerHeight <= 0) return
-
-    const rect = trigger.getBoundingClientRect()
-    const margin = 8
-    const desired = Math.min(menu.scrollHeight || 224, 224)
-    const spaceBelow = window.innerHeight - rect.bottom - margin
-    const spaceAbove = rect.top - margin
-    const openUp = spaceBelow < desired && spaceAbove > spaceBelow
-
-    setMenuPlacement(openUp ? 'top' : 'bottom')
-    setMenuMaxHeight(Math.max(96, Math.min(224, openUp ? spaceAbove : spaceBelow)))
-  }, [isOpen])
-
-  useEffect(() => {
-    if (isOpen) {
-      wasOpenRef.current = true
-      return
-    }
-    if (!wasOpenRef.current) return
-    wasOpenRef.current = false
-    const active = document.activeElement
-    if (!active || active === document.body || !active.isConnected) {
-      triggerRef.current?.focus()
-    }
-  }, [isOpen])
 
   return (
     <div ref={overflowRef} className="relative ml-auto shrink-0">

@@ -6,7 +6,7 @@ import {
   useAiTabActions,
   useAiTabsSliceState
 } from '@app/providers/ai-context'
-import { useTabStripReorder } from '@shared/hooks'
+import { useTabStripReorder, useTabStripRoving } from '@shared/hooks'
 import { cn } from '@shared/lib/uiUtils'
 import { TabStripHomeButton } from '@shared/ui/components/primitives'
 import {
@@ -15,7 +15,7 @@ import {
   TAB_STRIP_ROW_CLASS
 } from '@shared/ui/tabStripChrome'
 
-import { type KeyboardEvent as ReactKeyboardEvent, memo, useCallback, useState } from 'react'
+import { memo, useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
@@ -74,50 +74,20 @@ function AiTabStrip({
     [setActiveTab, onHideHome]
   )
 
-  // WAI-ARIA tabs roving tabindex, the same contract as the PDF strip: only the
-  // active pill is in the tab order, and Arrow/Home/End move focus and
-  // activation along the visible pills. The AI pill nests its close control, so
-  // a key pressed there (`target !== targetTab`) must not change tabs.
-  const handleRowKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (
-        event.key !== 'ArrowLeft' &&
-        event.key !== 'ArrowRight' &&
-        event.key !== 'Home' &&
-        event.key !== 'End'
-      ) {
-        return
-      }
-      if (state.visibleTabs.length === 0) return
-
-      const target = event.target
-      if (!(target instanceof Element)) return
-      const targetTab = target.closest('[role="tab"]')
-      if (!targetTab || !event.currentTarget.contains(targetTab)) return
-      if (target !== targetTab) return
-
-      event.preventDefault()
-
-      const currentIndex = state.visibleTabs.findIndex((tab) => tab.id === activeTabId)
-      let nextIndex: number
-      if (event.key === 'Home') {
-        nextIndex = 0
-      } else if (event.key === 'End') {
-        nextIndex = state.visibleTabs.length - 1
-      } else {
-        const step = event.key === 'ArrowRight' ? 1 : -1
-        nextIndex = Math.max(0, Math.min(state.visibleTabs.length - 1, currentIndex + step))
-      }
-
-      const nextTab = state.visibleTabs[nextIndex]
-      if (!nextTab) return
-      handleSelectTab(nextTab.id)
-      // The pills render in `visibleTabs` order; focus the matching DOM node
-      // without waiting for the activation state update.
-      rowRef.current?.querySelectorAll<HTMLElement>('[data-ai-tab]')[nextIndex]?.focus()
-    },
-    [activeTabId, handleSelectTab, rowRef, state.visibleTabs]
+  // The AI pill nests its close control, so a key pressed there must not
+  // navigate the strip; the shared roving helper owns the rest of the contract.
+  const getTabElement = useCallback(
+    (_tabId: string, index: number) =>
+      rowRef.current?.querySelectorAll<HTMLElement>('[data-ai-tab]')[index] ?? null,
+    [rowRef]
   )
+  const { handleRowKeyDown } = useTabStripRoving({
+    visibleTabs: state.visibleTabs,
+    activeTabId,
+    onSetActiveTab: handleSelectTab,
+    requireDirectTabTarget: true,
+    getTabElement
+  })
 
   const handleOverflowSelectTab = useCallback(
     (tabId: string) => {

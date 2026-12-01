@@ -223,7 +223,6 @@ export function useApiChatPage(tabId: string): UseApiChatPageReturn {
     activeProvider,
     messagesRef,
     textareaRef,
-    messagesEndRef,
     addAttachment,
     removeAttachment,
     updateInput,

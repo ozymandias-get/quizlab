@@ -40,21 +40,33 @@ export function sanitizeString(value: unknown, maxLength: number): string | null
   return normalized
 }
 
-export function sanitizeCssSelectors(value: unknown): string[] | null | undefined {
+/** Bounded string-list sanitizer shared by selector, class and path lists. */
+export function sanitizeStringList(
+  value: unknown,
+  options: { maxLength: number; maxCount: number; dedupe?: boolean }
+): string[] | null | undefined {
   if (value === undefined) return undefined
   if (value === null) return null
   if (!Array.isArray(value)) return undefined
 
   const normalized: string[] = []
   for (const entry of value) {
-    const selector = sanitizeSelector(entry)
-    if (!selector) continue
-    if (normalized.includes(selector)) continue
-    normalized.push(selector)
-    if (normalized.length >= MAX_CANDIDATE_COUNT) break
+    const item = sanitizeString(entry, options.maxLength)
+    if (!item) continue
+    if (options.dedupe && normalized.includes(item)) continue
+    normalized.push(item)
+    if (normalized.length >= options.maxCount) break
   }
 
   return normalized
+}
+
+export function sanitizeCssSelectors(value: unknown): string[] | null | undefined {
+  return sanitizeStringList(value, {
+    maxLength: MAX_SELECTOR_LENGTH,
+    maxCount: MAX_CANDIDATE_COUNT,
+    dedupe: true
+  })
 }
 
 export function sanitizeSourceUrl(value: unknown): string | null | undefined {

@@ -28,7 +28,6 @@ function renderHandlers() {
       } as never,
       messagesRef: ref([]),
       textareaRef: ref(null),
-      messagesEndRef: ref(null),
       addAttachment: vi.fn(),
       removeAttachment: vi.fn(),
       updateInput: vi.fn(),
