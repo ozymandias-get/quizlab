@@ -44,10 +44,6 @@ const AboutTab = memo(
     const { mutate: deepCleanCache, isPending: isDeepCleaning } = useDeepCleanCache()
     const { data: cacheInfo } = useCacheInfo()
 
-    const handleClearCache = useCallback(() => {
-      clearCache()
-    }, [clearCache])
-
     const handleDeepCleanConfirmed = useCallback(() => {
       resetClear()
       deepCleanCache()
@@ -97,7 +93,7 @@ const AboutTab = memo(
           <CacheControl
             t={t}
             language={language}
-            handleClearCache={handleClearCache}
+            handleClearCache={clearCache}
             isClearing={isClearing}
             isClearSuccess={isClearSuccess}
             handleDeepClean={requestDeepClean}

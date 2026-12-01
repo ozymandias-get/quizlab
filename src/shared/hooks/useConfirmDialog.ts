@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 /**
  * The prop contract this hook produces, declared here rather than imported
@@ -33,25 +33,27 @@ interface ConfirmOptions {
 export function useConfirmDialog() {
   const [isOpen, setIsOpen] = useState(false)
   const [options, setOptions] = useState<ConfirmOptions | null>(null)
-  const [resolvePromise, setResolvePromise] = useState<((value: boolean) => void) | null>(null)
+  // The resolver is not rendered; a ref avoids a second render and keeps the
+  // callbacks stable.
+  const resolveRef = useRef<((value: boolean) => void) | null>(null)
 
   const confirm = useCallback((newOptions: ConfirmOptions) => {
     setOptions(newOptions)
     setIsOpen(true)
     return new Promise<boolean>((resolve) => {
-      setResolvePromise(() => resolve)
+      resolveRef.current = resolve
     })
   }, [])
 
-  const handleConfirm = useCallback(() => {
+  const settle = useCallback((value: boolean) => {
     setIsOpen(false)
-    resolvePromise?.(true)
-  }, [resolvePromise])
+    const resolve = resolveRef.current
+    resolveRef.current = null
+    resolve?.(value)
+  }, [])
 
-  const handleCancel = useCallback(() => {
-    setIsOpen(false)
-    resolvePromise?.(false)
-  }, [resolvePromise])
+  const handleConfirm = useCallback(() => settle(true), [settle])
+  const handleCancel = useCallback(() => settle(false), [settle])
 
   const props: ConfirmDialogProps = {
     isOpen,

@@ -1,3 +1,4 @@
+import { writeClipboardText } from '@shared/lib/clipboard'
 import { Logger } from '@shared/lib/logger'
 
 import i18next from 'i18next'
@@ -92,7 +93,6 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 
   handleCopyDetails = async () => {
     const { error, errorInfo } = this.state
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return
 
     const lines = [
       `${translate('error_boundary_title')}: ${this.props.title ?? ''}`.trim(),
@@ -104,10 +104,8 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
       `Component stack:\n${errorInfo?.componentStack ?? '(none)'}`
     ]
 
-    try {
-      await navigator.clipboard.writeText(lines.join('\n'))
-    } catch (copyError) {
-      Logger.warn('[ErrorBoundary] Clipboard copy failed:', copyError)
+    if (!(await writeClipboardText(lines.join('\n')))) {
+      Logger.warn('[ErrorBoundary] Clipboard copy failed')
     }
   }
 

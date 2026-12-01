@@ -51,4 +51,4 @@ export const SETTINGS_TAB_COMPONENTS: Record<SettingsTabId, ComponentType<Settin
   about: AboutTabWrapper,
   'api-chat': ApiChatTab,
   storage: StorageTab
-} as unknown as Record<SettingsTabId, ComponentType<SettingsContext>>
+}

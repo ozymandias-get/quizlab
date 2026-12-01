@@ -7,12 +7,10 @@
 // actually scores and validates selectors at runtime via the
 // generateValidateSelectorsScript IPC. Re-exporting a second copy here would
 // only suggest a single source of truth that does not exist.
-import { canonicalizeHostname, toAutomationConfig } from '@shared-core/selectorConfig'
+import { canonicalizeHostname } from '@shared-core/selectorConfig'
 import type { AiPlatform, AiSelectorConfig } from '@shared-core/types'
 
 import type { SelectorEntry, ValidationState } from './types'
-
-export { toAutomationConfig }
 
 /**
  * Identity of the selector data a validation result belongs to.

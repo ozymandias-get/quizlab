@@ -25,8 +25,10 @@ export function useSettingsModalState({ isOpen, initialTab }: UseSettingsModalSt
     }
   }, [isOpen, initialTab])
 
-  const tabDefs = useMemo(() => buildSettingsTabDefs(t), [t])
-  const sidebarSections = useMemo(() => buildSettingsSidebarSections(t), [t])
+  const { tabDefs, sidebarSections } = useMemo(() => {
+    const defs = buildSettingsTabDefs(t)
+    return { tabDefs: defs, sidebarSections: buildSettingsSidebarSections(t, defs) }
+  }, [t])
 
   const activeTabMeta = useMemo<TabDef | null>(() => {
     if (!activeTabState) return null

@@ -2,6 +2,8 @@ import type { PdfSelection, PdfSelectOptions } from '@shared-core/types'
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
+import { useTranslation } from 'react-i18next'
+
 import { useElectronMutation } from '../useElectron'
 
 /**
@@ -21,10 +23,11 @@ export function getDroppedFilePath(file: File): string {
  * User interaction is required (file dialog), so this is a mutation.
  */
 export function useSelectPdf() {
+  const { t } = useTranslation()
   return useElectronMutation<PdfSelection | null, PdfSelectOptions>(
     (api, options) => api.selectPdf(options),
     {
-      errorMessage: 'Failed to select PDF'
+      errorMessage: t('error_pdf_load')
     }
   )
 }
@@ -33,10 +36,11 @@ export function useSelectPdf() {
  * Used for drag-and-drop or resuming last session
  */
 export function useRegisterPdfPath() {
+  const { t } = useTranslation()
   return useElectronMutation<PdfSelection | null, string>(
     (api, filePath) => api.registerPdfPath(filePath),
     {
-      errorMessage: 'Failed to register PDF path'
+      errorMessage: t('error_pdf_load')
     }
   )
 }

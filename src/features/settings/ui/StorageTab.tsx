@@ -46,10 +46,6 @@ const StorageTab = memo(function StorageTab() {
   const { mutate: clearPartition } = useClearPartitionCache()
   const { mutate: setAutoClean } = useSetCacheAutoClean()
 
-  const handleClear = useCallback(() => {
-    clearCache()
-  }, [clearCache])
-
   const partitionRows = useMemo(() => resolvePartitionCacheRows(cacheInfo, t), [cacheInfo, t])
   const groups = useMemo(() => groupPartitionCacheRows(partitionRows, t), [partitionRows, t])
 
@@ -70,17 +66,6 @@ const StorageTab = memo(function StorageTab() {
       smartAction('clean_cold')
     },
     [requestDeepClean, smartAction]
-  )
-
-  const handleRefresh = useCallback(() => {
-    void refetchCache()
-  }, [refetchCache])
-
-  const handleToggleAutoClean = useCallback(
-    (checked: boolean) => {
-      setAutoClean(checked)
-    },
-    [setAutoClean]
   )
 
   const handleClearPartition = useCallback(
@@ -174,7 +159,7 @@ const StorageTab = memo(function StorageTab() {
         barColor={pressure.barColor}
         segments={cacheSegments}
         autoCleanEnabled={smart?.autoClean.enabled ?? true}
-        onToggleAutoClean={handleToggleAutoClean}
+        onToggleAutoClean={setAutoClean}
         t={t}
       />
 
@@ -200,10 +185,10 @@ const StorageTab = memo(function StorageTab() {
             : t('smart_clean_cold')
         }
         lastCleanup={cleanupReadout}
-        onClear={handleClear}
+        onClear={clearCache}
         onDeepClean={requestDeepClean}
         onSmartClean={handleSmartCleanRecommended}
-        onRefresh={handleRefresh}
+        onRefresh={refetchCache}
         language={i18n.language}
         t={t}
       />

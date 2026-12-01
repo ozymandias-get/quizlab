@@ -1,6 +1,5 @@
-import { getElectronApi, hasElectronApi } from '@shared/lib/electronApi'
-import { ensureErrorMessage } from '@shared/lib/errorUtils'
-import { createIssueLogReport, Logger } from '@shared/lib/logger'
+import { useClipboard } from '@shared/hooks/useClipboard'
+import { createIssueLogReport } from '@shared/lib/logger'
 import { useToastActions } from '@shared/stores/toastStore'
 import { Button, SettingsRowIcon } from '@shared/ui/components/primitives'
 
@@ -15,73 +14,11 @@ interface IssueReportCardProps {
   appVersion: string | null
 }
 
-/**
- * Küçük bir gecikme — transient activation'ın sıfırlanmasına veya
- * event loop'un temizlenmesine zaman tanır.
- */
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-async function copyToClipboard(text: string): Promise<void> {
-  const errors: string[] = []
-
-  // ── Strateji 1: navigator.clipboard.writeText ─────────────────────
-  // En basit ve en doğrudan API. Hem Electron'da hem tarayıcıda çalışır.
-  // Güvenli context (https/localhost) ve kullanıcı jesti (click) gerektirir.
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text)
-      return
-    } catch (error) {
-      errors.push(`navigator.clipboard error: ${ensureErrorMessage(error)}`)
-    }
-  }
-
-  // ── Strateji 2: document.execCommand('copy') ─────────────────────
-  // navigator.clipboard'tan farklı bir mekanizma kullanır; transient
-  // activation veya Permissions API gerektirmez. Tarayıcı uyumluluğu
-  // daha geniştir ancak Electron'un güvenlik kısıtlamalarına takılabilir.
-  // Hafif bir gecikme, bir önceki stratejinin olası kilitlenmelerinden
-  // kurtulmaya yardımcı olur.
-  await delay(10)
-  try {
-    const textarea = document.createElement('textarea')
-    textarea.value = text
-    textarea.setAttribute('readonly', 'true')
-    textarea.style.position = 'absolute'
-    textarea.style.left = '-9999px'
-    document.body.appendChild(textarea)
-    textarea.select()
-    const copied = document.execCommand('copy')
-    document.body.removeChild(textarea)
-    if (copied) return
-    errors.push('document.execCommand returned false')
-  } catch (error) {
-    errors.push(`execCommand error: ${ensureErrorMessage(error)}`)
-  }
-
-  // ── Strateji 3: IPC (Electron main process) ──────────────────────
-  // Renderer işlemindeki DOM/güvenlik kısıtlamalarını aşar, doğrudan
-  // main process'te clipboard.writeText() çağırır. Sadece gerçek
-  // Electron'da çalışır (browser stub'larda bu strateji yok sayılır).
-  const electronApi = hasElectronApi() ? getElectronApi() : null
-  if (electronApi) {
-    await delay(10)
-    try {
-      const copied = await electronApi.copyTextToClipboard(text)
-      if (copied) return
-      errors.push('IPC returned false')
-    } catch (error) {
-      errors.push(`IPC error: ${ensureErrorMessage(error)}`)
-    }
-  }
-
-  throw new Error(errors.join(' | ') || 'clipboard copy failed')
-}
-
 const IssueReportCard = memo(({ t, appVersion }: IssueReportCardProps) => {
   const [isCopying, setIsCopying] = useState(false)
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
-  const { showSuccess, showError } = useToastActions()
+  const { copy } = useClipboard()
+  const { showSuccess } = useToastActions()
 
   // The exact text that will be written to the clipboard, so the disclosure
   // below can show it before the user commits.
@@ -99,15 +36,15 @@ const IssueReportCard = memo(({ t, appVersion }: IssueReportCardProps) => {
     setIsCopying(true)
 
     try {
-      await copyToClipboard(report)
-      showSuccess(t('toast_logs_copied'), t('toast_system_title'))
-    } catch (error) {
-      Logger.error('[IssueReportCard] Clipboard copy failed:', error)
-      showError(t('error_clipboard_failed'), t('toast_system_title'))
+      // `useClipboard` owns the Electron -> Clipboard API -> execCommand
+      // fallback ladder and its failure toast; this card only reports success.
+      if (await copy(report)) {
+        showSuccess(t('toast_logs_copied'), t('toast_system_title'))
+      }
     } finally {
       setIsCopying(false)
     }
-  }, [isCopying, report, showError, showSuccess, t])
+  }, [copy, isCopying, report, showSuccess, t])
 
   return (
     <>

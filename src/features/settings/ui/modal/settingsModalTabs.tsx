@@ -17,13 +17,13 @@ export function buildSettingsTabDefs(t: (key: string) => string): TabDef[] {
   }))
 }
 
-export function buildSettingsSidebarSections(t: (key: string) => string): SettingsSidebarSection[] {
-  const tabDefs = buildSettingsTabDefs(t)
-  const byId = new Map(tabDefs.map((def) => [def.id, def]))
-
+export function buildSettingsSidebarSections(
+  t: (key: string) => string,
+  tabDefs: TabDef[] = buildSettingsTabDefs(t)
+): SettingsSidebarSection[] {
   return SETTINGS_SIDEBAR_GROUP_ORDER.map((groupId) => ({
     id: groupId,
     label: t(`settings_group_${groupId}`),
-    tabs: SETTINGS_TABS.filter((tab) => tab.group === groupId).map((tab) => byId.get(tab.id)!)
+    tabs: tabDefs.filter((tab) => tab.group === groupId)
   }))
 }

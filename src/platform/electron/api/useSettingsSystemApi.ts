@@ -1,4 +1,4 @@
-import { useToastActions } from '@shared/stores/toastStore'
+﻿import { useToastActions } from '@shared/stores/toastStore'
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useElectronMutation, useElectronQuery } from '../useElectron'
 
 const SYSTEM_VERSION_KEY = ['system', 'version']
+const SYSTEM_CACHE_INFO_KEY = ['system', 'cache-info']
 
 async function requireCacheSuccess(operation: Promise<boolean>): Promise<boolean> {
   if (!(await operation)) throw new Error('cache_operation_failed')
@@ -30,7 +31,7 @@ export function useClearCache() {
   return useElectronMutation<boolean, void>((api) => requireCacheSuccess(api.clearCache()), {
     errorMessage: t('toast_cache_cleared_failed'),
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ['system', 'cache-info'] })
+      void queryClient.invalidateQueries({ queryKey: SYSTEM_CACHE_INFO_KEY })
     },
     onSuccess: () => {
       showSuccess(t('toast_cache_cleared'), t('toast_system_title'))
@@ -46,7 +47,7 @@ export function useDeepCleanCache() {
   return useElectronMutation<boolean, void>((api) => requireCacheSuccess(api.deepCleanCache()), {
     errorMessage: t('toast_cache_cleared_failed'),
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ['system', 'cache-info'] })
+      void queryClient.invalidateQueries({ queryKey: SYSTEM_CACHE_INFO_KEY })
     },
     onSuccess: () => {
       showSuccess(t('toast_cache_cleared'), t('toast_system_title'))
@@ -56,7 +57,7 @@ export function useDeepCleanCache() {
 
 export function useCacheInfo() {
   return useElectronQuery({
-    key: ['system', 'cache-info'],
+    key: SYSTEM_CACHE_INFO_KEY,
     queryFn: (api) => api.getCacheInfo(),
     options: {
       staleTime: 30 * 1000,
@@ -73,7 +74,7 @@ export function useSetCacheAutoClean() {
     {
       errorMessage: t('toast_cache_cleared_failed'),
       onSettled: () => {
-        void queryClient.invalidateQueries({ queryKey: ['system', 'cache-info'] })
+        void queryClient.invalidateQueries({ queryKey: SYSTEM_CACHE_INFO_KEY })
       }
     }
   )
@@ -88,7 +89,7 @@ export function useSmartCacheAction() {
     {
       errorMessage: t('toast_cache_cleared_failed'),
       onSettled: () => {
-        void queryClient.invalidateQueries({ queryKey: ['system', 'cache-info'] })
+        void queryClient.invalidateQueries({ queryKey: SYSTEM_CACHE_INFO_KEY })
       },
       onSuccess: () => {
         showSuccess(t('toast_cache_cleared'), t('toast_system_title'))
@@ -113,7 +114,7 @@ export function useClearPartitionCache() {
     {
       errorMessage: t('toast_cache_cleared_failed'),
       onSettled: () => {
-        void queryClient.invalidateQueries({ queryKey: ['system', 'cache-info'] })
+        void queryClient.invalidateQueries({ queryKey: SYSTEM_CACHE_INFO_KEY })
       },
       onSuccess: () => {
         showSuccess(t('toast_cache_cleared'), t('toast_system_title'))

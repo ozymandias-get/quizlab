@@ -1,4 +1,4 @@
-import { normalizeSubmitMode } from '@shared-core/selectorConfig'
+import { normalizeSubmitMode, toAutomationConfig } from '@shared-core/selectorConfig'
 import type { SubmitMode } from '@shared-core/types'
 import type { AiContentController } from '@shared-core/types/aiContent'
 
@@ -29,8 +29,7 @@ import { useTranslation } from 'react-i18next'
 import {
   getSelectorConfigSignature,
   hasSelectorLocator,
-  normalizeSelectorsData,
-  toAutomationConfig
+  normalizeSelectorsData
 } from '../selectorUtils'
 import type { AiEntry, SelectorEntry, ValidationState } from '../types'
 
