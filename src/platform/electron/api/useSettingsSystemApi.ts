@@ -1,4 +1,4 @@
-﻿import { useToastActions } from '@shared/stores/toastStore'
+import { useToastActions } from '@shared/stores/toastStore'
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'

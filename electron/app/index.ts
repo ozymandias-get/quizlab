@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron'
-import { existsSync, promises as fs } from 'fs'
+import { existsSync, mkdirSync, promises as fs, writeFileSync } from 'fs'
 import path from 'path'
 
 import { registerCleanup, runCleanup } from '../core/appCleanup.js'
@@ -334,7 +334,9 @@ function handleSeriousError(type: string, error: unknown) {
 async function saveCrashReport(type: string, error: unknown): Promise<void> {
   const userDataPath = app.getPath('userData')
   const logsDir = path.join(userDataPath, 'logs')
-  await fs.mkdir(logsDir, { recursive: true })
+  // The report must be on disk before the quit/dialog path continues; an async
+  // fire-and-forget write could lose it when a startup failure quits at once.
+  mkdirSync(logsDir, { recursive: true })
 
   const errorMessage = error instanceof Error ? error.message : String(error)
   const errorStack = error instanceof Error ? error.stack : ''
@@ -356,7 +358,7 @@ async function saveCrashReport(type: string, error: unknown): Promise<void> {
   ].join('\n')
 
   const crashFile = path.join(logsDir, `crash-${now.replaceAll(/[.:]/g, '-')}.md`)
-  await fs.writeFile(crashFile, crashReport, 'utf-8')
+  writeFileSync(crashFile, crashReport, 'utf-8')
 }
 
 function isRemoteNavigationError(error: unknown): boolean {

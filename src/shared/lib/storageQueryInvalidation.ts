@@ -35,6 +35,7 @@ export function invalidateQueriesForStorageKey(client: QueryInvalidator | null, 
       predicate: (query: { queryKey: unknown[] }) =>
         Array.isArray(query.queryKey) &&
         query.queryKey.length > 1 &&
+        query.queryKey[0] !== key &&
         (query.queryKey as unknown[]).includes(key)
     })
   } catch {
