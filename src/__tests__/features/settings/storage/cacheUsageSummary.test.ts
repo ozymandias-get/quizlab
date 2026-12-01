@@ -1,7 +1,7 @@
+import { MAX_TOTAL_CACHE_BYTES } from '@shared-core/constants/cacheLimits'
 import type { CacheInfoResponse } from '@shared-core/types'
 
 import {
-  MAX_TOTAL_CACHE_BYTES,
   groupPartitionCacheRows,
   resolveCachePressure,
   resolvePartitionCacheRows

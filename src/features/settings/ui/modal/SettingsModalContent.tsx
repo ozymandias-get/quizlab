@@ -15,15 +15,10 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { SETTINGS_TAB_COMPONENTS } from './settingsTabComponents'
-import {
-  SETTINGS_MODAL_MAIN_PANEL_ID,
-  type SettingsTabId,
-  type TabDef
-} from './settingsTabDefinitions'
+import { SETTINGS_MODAL_MAIN_PANEL_ID, type SettingsTabId } from './settingsTabDefinitions'
 
 interface SettingsModalContentProps {
   activeTab: SettingsTabId | null
-  activeTabMeta: TabDef | null
   onClose: () => void
   setActiveTab: (id: string) => void
 }
@@ -87,7 +82,6 @@ const TabPanel = memo(function TabPanel({
 
 export default memo(function SettingsModalContent({
   activeTab,
-  activeTabMeta,
   onClose,
   setActiveTab
 }: SettingsModalContentProps) {
@@ -126,7 +120,7 @@ export default memo(function SettingsModalContent({
         size={32}
         style={{ '--scroll-shadow-scrollbar-size': '5px' } as CSSProperties}
       >
-        {visitedTabsList.length === 0 || !activeTabMeta ? (
+        {visitedTabsList.length === 0 || !activeTab ? (
           <div
             key="empty"
             className="animate-surface-in flex h-full min-h-[300px] items-center justify-center"

@@ -13,8 +13,6 @@ import type { CacheInfoResponse } from '@shared-core/types'
 
 import { partitionDisplayName, pressureColor } from './storageUtils'
 
-export { MAX_TOTAL_CACHE_BYTES }
-
 type SmartCacheInfo = NonNullable<CacheInfoResponse['smart']>
 
 export type CachePressureLevel = SmartCacheInfo['pressureLevel']

@@ -5,19 +5,15 @@ interface SettingsTabIntroProps {
   description?: string
   action?: ReactNode
   hideDescription?: boolean
-  /** Optional page heading. Most tabs get their name from the sidebar rail and
-   *  omit this; supply it only when the panel has its own distinct title. */
-  title?: string
 }
 
 function SettingsTabIntro({
   icon,
   description,
   action,
-  hideDescription = false,
-  title
+  hideDescription = false
 }: SettingsTabIntroProps) {
-  const hasBody = !!title || (!!description && !hideDescription)
+  const hasBody = !!description && !hideDescription
 
   return (
     // Compact horizontal strip: one line of heading plus at most two lines of
@@ -28,15 +24,8 @@ function SettingsTabIntro({
         {icon}
         {hasBody && (
           <div className="max-w-2xl min-w-0">
-            {title && (
-              <h2 className="text-ql-16 text-foreground tracking-ql-tight font-semibold">
-                {title}
-              </h2>
-            )}
             {description && !hideDescription && (
-              <p
-                className={`text-ql-12 text-muted leading-relaxed [@media(max-height:700px)]:hidden ${title ? 'mt-0.5' : ''}`}
-              >
+              <p className="text-ql-12 text-muted leading-relaxed [@media(max-height:700px)]:hidden">
                 {description}
               </p>
             )}

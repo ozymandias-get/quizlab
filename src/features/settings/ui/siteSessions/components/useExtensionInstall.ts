@@ -1,0 +1,70 @@
+import type { NativeMessagingExtensionInfo } from '@shared-core/types'
+
+import { useInstallExtensionMutation } from '@platform/electron/api/useNativeMessagingApi'
+
+import { useClipboard } from '@shared/hooks/useClipboard'
+
+import { useCallback, useState } from 'react'
+
+export interface InstalledExtension {
+  path: string
+  version: string
+  refreshed: boolean
+}
+
+/**
+ * The install half shared by the status card and the pairing dialog.
+ *
+ * Chrome only loads an unpacked extension from a folder the user picks, so the
+ * app copies the bundled folder to a stable path and puts it on the clipboard.
+ * Both surfaces show the same path/version/status block; only their layout
+ * differs.
+ */
+export function useExtensionInstall() {
+  const { mutateAsync: installExtension, isPending: isInstalling } = useInstallExtensionMutation()
+  const { copy: copyPath, isCopied: isPathCopied } = useClipboard()
+  const [installed, setInstalled] = useState<InstalledExtension | null>(null)
+  const [installFailed, setInstallFailed] = useState(false)
+
+  const install = useCallback(async () => {
+    setInstallFailed(false)
+    try {
+      const result = await installExtension()
+      setInstalled({ path: result.path, version: result.version, refreshed: result.refreshed })
+      await copyPath(result.path)
+    } catch {
+      setInstallFailed(true)
+    }
+  }, [copyPath, installExtension])
+
+  return { installed, installFailed, isInstalling, isPathCopied, copyPath, install }
+}
+
+/**
+ * What the installed-folder block says, and which tone it uses.
+ *
+ * Files being ready is not the same as Chrome loading them, and loading is not
+ * the same as pairing. The block only turns green once the extension really
+ * paired.
+ */
+export function extensionInstallStatus(
+  installed: InstalledExtension | null,
+  info: NativeMessagingExtensionInfo | null | undefined
+): {
+  statusKey: string
+  paired: boolean
+  loaded: boolean
+} | null {
+  if (!installed) return null
+  const connected = info?.status === 'connected'
+  const paired = connected && info?.paired === true
+  return {
+    statusKey: paired
+      ? 'ws_extension_install_status_paired'
+      : connected
+        ? 'ws_extension_install_status_unpaired'
+        : 'ws_extension_install_status_load',
+    paired,
+    loaded: connected || info?.paired === true
+  }
+}

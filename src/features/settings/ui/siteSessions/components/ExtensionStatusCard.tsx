@@ -1,17 +1,15 @@
 import type { NativeMessagingExtensionInfo } from '@shared-core/types'
 
-import {
-  useInstallExtensionMutation,
-  useNativeMessagingStatusQuery
-} from '@platform/electron/api/useNativeMessagingApi'
+import { useNativeMessagingStatusQuery } from '@platform/electron/api/useNativeMessagingApi'
 
-import { useClipboard } from '@shared/hooks/useClipboard'
 import { getElectronApi } from '@shared/lib/electronApi'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
 import { SettingsIcon } from '@ui/components/Icons'
 
 import { Check, Copy, FolderInput, KeyRound, Loader2 } from 'lucide-react'
-import { memo, useCallback, useState } from 'react'
+import { memo } from 'react'
+
+import { extensionInstallStatus, useExtensionInstall } from './useExtensionInstall'
 
 interface ExtensionStatusCardProps {
   t: (key: string) => string
@@ -21,15 +19,8 @@ interface ExtensionStatusCardProps {
 function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
   // Polling + connect/disconnect invalidation live in the platform hook (STD-014).
   const { data: extensionInfo } = useNativeMessagingStatusQuery()
-  const { mutateAsync: installExtension, isPending: isInstalling } = useInstallExtensionMutation()
-  const { copy, isCopied } = useClipboard()
-  /** The folder the app prepared, once the user asked for it. */
-  const [installed, setInstalled] = useState<{
-    path: string
-    version: string
-    refreshed: boolean
-  } | null>(null)
-  const [installFailed, setInstallFailed] = useState(false)
+  const { installed, installFailed, isInstalling, isPathCopied, copyPath, install } =
+    useExtensionInstall()
 
   const statusKey = (info: NativeMessagingExtensionInfo | null): string => {
     if (!info) return 'ws_extension_status_disconnected'
@@ -66,37 +57,13 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
     return 'bg-default'
   }
 
-  /**
-   * Prepares the bundled extension and copies its folder.
-   *
-   * Chrome only loads an unpacked extension from a folder the user picks, so
-   * the app cannot finish the install on its own. It copies the folder to a
-   * stable path and puts that path on the clipboard; the user pastes it into
-   * the folder picker.
-   */
-  const handleInstall = useCallback(async () => {
-    setInstallFailed(false)
-    try {
-      const result = await installExtension()
-      setInstalled({ path: result.path, version: result.version, refreshed: result.refreshed })
-      await copy(result.path)
-    } catch {
-      setInstallFailed(true)
-    }
-  }, [copy, installExtension])
-
   // The files being ready is not the same as Chrome loading them, and loading
   // is not the same as pairing. The block only turns green when the extension
   // really paired; otherwise it says what the user still has to do.
-  const installStatusKey = installed
-    ? extensionInfo?.status === 'connected' && extensionInfo.paired === true
-      ? 'ws_extension_install_status_paired'
-      : extensionInfo?.status === 'connected'
-        ? 'ws_extension_install_status_unpaired'
-        : 'ws_extension_install_status_load'
-    : null
-  const installedPaired = extensionInfo?.status === 'connected' && extensionInfo?.paired === true
-  const installedLoaded = extensionInfo?.status === 'connected' || extensionInfo?.paired === true
+  const installStatus = extensionInstallStatus(installed, extensionInfo)
+  const installStatusKey = installStatus?.statusKey ?? null
+  const installedPaired = installStatus?.paired ?? false
+  const installedLoaded = installStatus?.loaded ?? false
   const isDevBuild = extensionInfo?.environment === 'dev'
 
   return (
@@ -140,7 +107,7 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
             type="button"
             variant="outline"
             size="xs"
-            onClick={() => void handleInstall()}
+            onClick={() => void install()}
             disabled={isInstalling}
             className="gap-1.5 @max-[420px]:flex-1"
           >
@@ -193,12 +160,14 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
               type="button"
               variant="outline"
               size="xs"
-              onClick={() => void copy(installed.path)}
+              onClick={() => void copyPath(installed.path)}
               className="gap-1.5"
             >
-              {isCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              {isPathCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
               <span className="text-ql-10 font-semibold">
-                {isCopied ? t('ws_extension_install_copied') : t('ws_extension_install_copy_btn')}
+                {isPathCopied
+                  ? t('ws_extension_install_copied')
+                  : t('ws_extension_install_copy_btn')}
               </span>
             </Button>
           </div>

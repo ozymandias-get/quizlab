@@ -1,4 +1,5 @@
-import { useAppVersion, useOpenExternal } from '@platform/electron/api/useSettingsSystemApi'
+import { useAppVersion } from '@platform/electron/api/useSettingsSystemApi'
+import { useOpenExternal } from '@platform/electron/api/useSystemApi'
 
 import { type UpdateInfo, useUpdate } from '@app/providers'
 import { APP_CONSTANTS } from '@shared/constants/appConstants'

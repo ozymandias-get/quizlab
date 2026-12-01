@@ -2,6 +2,8 @@
  * The "how full is the cache" section: pressure badge, byte meter, the two
  * threshold warnings and the auto-clean switch.
  */
+import { MAX_TOTAL_CACHE_BYTES } from '@shared-core/constants/cacheLimits'
+
 import { Switch } from '@app/components/ui/switch'
 import { formatBytes } from '@shared/lib/formatUtils'
 import { cn } from '@shared/lib/uiUtils'
@@ -12,7 +14,6 @@ import { HardDrive, Sparkles } from 'lucide-react'
 import { memo } from 'react'
 
 import type { CachePressureLevel } from './cacheUsageSummary'
-import { MAX_TOTAL_CACHE_BYTES } from './cacheUsageSummary'
 import { CapacityMeter } from './StorageComponents'
 import { pressureLabel } from './storageUtils'
 

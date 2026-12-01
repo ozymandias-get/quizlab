@@ -26,18 +26,10 @@ vi.mock('@features/settings/ui/modal/settingsTabComponents', () => ({
   }
 }))
 
-const PROMPTS_META = { id: 'prompts' } as any
-const MODELS_META = { id: 'models' } as any
-
 describe('SettingsModalContent', () => {
   it('keeps a visited tab mounted so its draft survives switching away and back', () => {
     const { rerender } = render(
-      <SettingsModalContent
-        activeTab="prompts"
-        activeTabMeta={PROMPTS_META}
-        onClose={vi.fn()}
-        setActiveTab={vi.fn()}
-      />
+      <SettingsModalContent activeTab="prompts" onClose={vi.fn()} setActiveTab={vi.fn()} />
     )
 
     fireEvent.change(screen.getByLabelText('prompts-draft'), {
@@ -45,26 +37,12 @@ describe('SettingsModalContent', () => {
     })
     expect(screen.getByLabelText('prompts-draft')).toHaveValue('unsaved draft')
 
-    rerender(
-      <SettingsModalContent
-        activeTab="models"
-        activeTabMeta={MODELS_META}
-        onClose={vi.fn()}
-        setActiveTab={vi.fn()}
-      />
-    )
+    rerender(<SettingsModalContent activeTab="models" onClose={vi.fn()} setActiveTab={vi.fn()} />)
 
     expect(screen.queryByLabelText('prompts-draft')).not.toBeVisible()
     expect(screen.getByText('models tab')).toBeInTheDocument()
 
-    rerender(
-      <SettingsModalContent
-        activeTab="prompts"
-        activeTabMeta={PROMPTS_META}
-        onClose={vi.fn()}
-        setActiveTab={vi.fn()}
-      />
-    )
+    rerender(<SettingsModalContent activeTab="prompts" onClose={vi.fn()} setActiveTab={vi.fn()} />)
 
     expect(screen.getByLabelText('prompts-draft')).toHaveValue('unsaved draft')
   })

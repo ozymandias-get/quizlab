@@ -26,11 +26,10 @@ const SettingsModal = memo(function SettingsModal({
   onClose,
   initialTab
 }: SettingsModalProps) {
-  const { activeTab, activeTabMeta, setActiveTab, sidebarScrollRef, sidebarSections } =
-    useSettingsModalState({
-      isOpen,
-      initialTab
-    })
+  const { activeTab, setActiveTab, sidebarScrollRef, sidebarSections } = useSettingsModalState({
+    isOpen,
+    initialTab
+  })
   const { t } = useTranslation()
 
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -140,7 +139,6 @@ const SettingsModal = memo(function SettingsModal({
 
             <SettingsModalContent
               activeTab={activeTab}
-              activeTabMeta={activeTabMeta}
               onClose={handleRequestClose}
               setActiveTab={setActiveTab}
             />

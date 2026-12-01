@@ -4,38 +4,26 @@ import * as React from 'react'
 
 interface SettingsRowProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Visual variant maps to the approved surface matrix. */
-  variant?: 'default' | 'accent' | 'muted'
-  interactive?: boolean
+  variant?: 'default' | 'muted'
 }
 
 /**
  * Settings rows are raised off the section card by a single neutral fill:
- * `default` is the control surface, `muted` the idle/passive row and `accent`
- * the explicit selection highlight.
+ * `default` is the control surface and `muted` the idle/passive row.
  */
 const variantClasses: Record<NonNullable<SettingsRowProps['variant']>, string> = {
   default: 'border-border bg-default',
-  muted: 'border-transparent bg-transparent',
-  accent: 'border-accent/35 bg-default-soft'
+  muted: 'border-transparent bg-transparent'
 }
 
 export function SettingsRow({
   className,
   variant = 'default',
-  interactive,
   children,
   ...props
 }: SettingsRowProps) {
   return (
-    <div
-      className={cn(
-        'rounded-xl border p-3.5',
-        variantClasses[variant],
-        interactive && 'hover:bg-default-hover cursor-pointer transition-colors',
-        className
-      )}
-      {...props}
-    >
+    <div className={cn('rounded-xl border p-3.5', variantClasses[variant], className)} {...props}>
       {children}
     </div>
   )

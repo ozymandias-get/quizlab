@@ -24,7 +24,7 @@ import {
   PenLine,
   Sparkles
 } from 'lucide-react'
-import { memo, useCallback } from 'react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 const TEXT_INPUT_MODE_OPTIONS: {
@@ -92,20 +92,6 @@ const TextInputModeTab = memo(() => {
   const { t } = useTranslation()
   const { textInputMode, typingSpeed, setTextInputMode, setTypingSpeed } = useTextInputMode()
 
-  const handleSelect = useCallback(
-    (mode: TextInputMode) => {
-      setTextInputMode(mode)
-    },
-    [setTextInputMode]
-  )
-
-  const handleSpeedChange = useCallback(
-    (speed: number) => {
-      setTypingSpeed(speed)
-    },
-    [setTypingSpeed]
-  )
-
   const activeMode =
     TEXT_INPUT_MODE_OPTIONS.find((option) => option.value === textInputMode) ??
     TEXT_INPUT_MODE_OPTIONS[0]
@@ -122,7 +108,7 @@ const TextInputModeTab = memo(() => {
         <SettingsSection icon={<Keyboard className="h-4 w-4" />} title={t('text_input_mode')}>
           <RadioGroup
             value={textInputMode}
-            onChange={(value) => handleSelect(value as TextInputMode)}
+            onChange={(value) => setTextInputMode(value as TextInputMode)}
             aria-label={t('text_input_mode_description')}
             className="flex flex-col gap-2 [&>[data-slot=radio]]:mt-0"
           >
@@ -198,7 +184,7 @@ const TextInputModeTab = memo(() => {
               selectedKeys={[String(typingSpeed)]}
               onSelectionChange={(keys) => {
                 const next = [...keys][0]
-                if (next !== undefined) handleSpeedChange(Number(next))
+                if (next !== undefined) setTypingSpeed(Number(next))
               }}
               className="grid w-full grid-cols-2 gap-2 @min-[560px]:grid-cols-4"
               aria-label={t('typing_speed')}

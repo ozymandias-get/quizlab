@@ -1,5 +1,4 @@
 import {
-  useInstallExtensionMutation,
   useNativeMessagingPairingCodeQuery,
   useNativeMessagingStatusQuery
 } from '@platform/electron/api/useNativeMessagingApi'
@@ -9,8 +8,10 @@ import { useClipboard } from '@shared/hooks/useClipboard'
 import { Button } from '@shared/ui/components/primitives'
 
 import { Check, Copy, FolderInput, Loader2 } from 'lucide-react'
-import { memo, useCallback, useId, useState } from 'react'
+import { memo, useCallback, useId } from 'react'
 import { useTranslation } from 'react-i18next'
+
+import { extensionInstallStatus, useExtensionInstall } from './useExtensionInstall'
 
 interface ExtensionPairingDialogProps {
   open: boolean
@@ -29,43 +30,21 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
   const titleId = useId()
   const { data: pairingCode, isLoading } = useNativeMessagingPairingCodeQuery(open)
   const { data: extensionInfo } = useNativeMessagingStatusQuery()
-  const { mutateAsync: installExtension, isPending: isInstalling } = useInstallExtensionMutation()
+  const { installed, installFailed, isInstalling, isPathCopied, copyPath, install } =
+    useExtensionInstall()
   const { copy, isCopied } = useClipboard()
-  const { copy: copyPath, isCopied: isPathCopied } = useClipboard()
-  const [installed, setInstalled] = useState<{
-    path: string
-    version: string
-    refreshed: boolean
-  } | null>(null)
-  const [installFailed, setInstallFailed] = useState(false)
 
   const handleCopy = useCallback(() => {
     if (!pairingCode) return
     void copy(pairingCode)
   }, [copy, pairingCode])
 
-  const handleInstall = useCallback(async () => {
-    setInstallFailed(false)
-    try {
-      const result = await installExtension()
-      setInstalled({ path: result.path, version: result.version, refreshed: result.refreshed })
-      await copyPath(result.path)
-    } catch {
-      setInstallFailed(true)
-    }
-  }, [copyPath, installExtension])
-
   const isConnected = extensionInfo?.status === 'connected'
   const isPaired = extensionInfo?.paired === true
-  const installStatusKey = installed
-    ? isConnected && isPaired
-      ? 'ws_extension_install_status_paired'
-      : isConnected
-        ? 'ws_extension_install_status_unpaired'
-        : 'ws_extension_install_status_load'
-    : null
-  const installedPaired = isConnected && isPaired
-  const installedLoaded = isConnected || isPaired
+  const installStatus = extensionInstallStatus(installed, extensionInfo)
+  const installStatusKey = installStatus?.statusKey ?? null
+  const installedPaired = installStatus?.paired ?? false
+  const installedLoaded = installStatus?.loaded ?? false
 
   return (
     <Dialog isOpen={open} onClose={onClose} size="md" ariaLabelledBy={titleId}>
@@ -79,7 +58,7 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
           <Button
             type="button"
             variant="outline"
-            onClick={() => void handleInstall()}
+            onClick={() => void install()}
             disabled={isInstalling}
             className="w-full gap-2"
           >

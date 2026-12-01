@@ -4,13 +4,13 @@ import { Input } from '@app/components/ui/input'
 import { Label } from '@app/components/ui/label'
 import { useToastActions } from '@app/providers'
 import { Logger } from '@shared/lib/logger'
-import { parseHttpUrl, validateHttpUrl } from '@shared/lib/urlUtils'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
 
 import { Disclosure } from '@heroui/react'
 import { Loader2, Plus } from 'lucide-react'
 import { type FormEvent, memo, useId, useState } from 'react'
 
+import { validateProviderBaseUrl } from '../apiSettings/providerValidation'
 import { useSettingsDirty } from '../modal/settingsDirtyGuard'
 
 interface AddAiModelFormProps {
@@ -53,15 +53,8 @@ const AddAiModelForm = memo(function AddAiModelForm({
   }
 
   function validateUrl(value: string): string {
-    if (!value.trim()) return t('error_url_required')
-    const parsed = parseHttpUrl(value)
-    if (!parsed) {
-      return validateHttpUrl(value) === 'protocol_not_allowed'
-        ? t('error_url_protocol')
-        : t('error_url_invalid')
-    }
-    if (!parsed.hostname.includes('.')) return t('error_url_invalid')
-    return ''
+    const errorKey = validateProviderBaseUrl(value)
+    return errorKey ? t(errorKey) : ''
   }
 
   function validateForm(): boolean {

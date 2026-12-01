@@ -13,7 +13,9 @@ vi.mock('@app/providers/UpdateContext', () => ({
 const mockUseAppVersion = vi.fn()
 const mockOpenExternal = vi.fn()
 vi.mock('@platform/electron/api/useSettingsSystemApi', () => ({
-  useAppVersion: () => mockUseAppVersion(),
+  useAppVersion: () => mockUseAppVersion()
+}))
+vi.mock('@platform/electron/api/useSystemApi', () => ({
   useOpenExternal: () => ({ mutate: mockOpenExternal })
 }))
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { buildSettingsSidebarSections, buildSettingsTabDefs } from './settingsModalTabs'
-import { type SettingsTabId, type TabDef, toSettingsTabId } from './settingsTabDefinitions'
+import { type SettingsTabId, toSettingsTabId } from './settingsTabDefinitions'
 
 interface UseSettingsModalStateOptions {
   isOpen: boolean
@@ -25,15 +25,10 @@ export function useSettingsModalState({ isOpen, initialTab }: UseSettingsModalSt
     }
   }, [isOpen, initialTab])
 
-  const { tabDefs, sidebarSections } = useMemo(() => {
-    const defs = buildSettingsTabDefs(t)
-    return { tabDefs: defs, sidebarSections: buildSettingsSidebarSections(t, defs) }
-  }, [t])
-
-  const activeTabMeta = useMemo<TabDef | null>(() => {
-    if (!activeTabState) return null
-    return tabDefs.find((tab) => tab.id === activeTabState) ?? null
-  }, [activeTabState, tabDefs])
+  const sidebarSections = useMemo(
+    () => buildSettingsSidebarSections(t, buildSettingsTabDefs(t)),
+    [t]
+  )
 
   const setActiveTab = useCallback((value: string) => {
     const id = toSettingsTabId(value)
@@ -44,7 +39,6 @@ export function useSettingsModalState({ isOpen, initialTab }: UseSettingsModalSt
 
   return {
     activeTab: activeTabState,
-    activeTabMeta,
     setActiveTab,
     sidebarScrollRef,
     sidebarSections
