@@ -41,27 +41,6 @@ export function usePdfWorkspaceState({
   const lastReadingInfoRef = useRef(recentReadingInfo)
   lastReadingInfoRef.current = recentReadingInfo
 
-  const handleResumePdf = useCallback(
-    (path?: string) => {
-      const current = lastReadingInfoRef.current
-      const target = path ? current.find((entry) => isSamePdfPath(entry.path, path)) : current[0]
-
-      if (target) {
-        return resumeLastPdf(target.path)
-      }
-
-      return resumeLastPdf(path)
-    },
-    [resumeLastPdf]
-  )
-
-  const handleClearResumePdf = useCallback(
-    (path?: string) => {
-      clearLastReading(path)
-    },
-    [clearLastReading]
-  )
-
   const handleRelinkPdf = useCallback(
     async (oldPath: string): Promise<boolean> => {
       const current = lastReadingInfoRef.current
@@ -149,16 +128,16 @@ export function usePdfWorkspaceState({
   const readingProps = useMemo(
     () => ({
       onReadingProgressChange: updateReadingProgress,
-      onResumePdf: handleResumePdf,
-      onClearResumePdf: handleClearResumePdf,
+      onResumePdf: resumeLastPdf,
+      onClearResumePdf: clearLastReading,
       onRestoreResumePdf: restoreRecentReading,
       onRelinkPdf: handleRelinkPdf,
       initialPage: activeTabInitialPage
     }),
     [
       updateReadingProgress,
-      handleResumePdf,
-      handleClearResumePdf,
+      resumeLastPdf,
+      clearLastReading,
       restoreRecentReading,
       handleRelinkPdf,
       activeTabInitialPage

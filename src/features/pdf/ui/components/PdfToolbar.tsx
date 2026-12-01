@@ -1,47 +1,19 @@
 import type { PdfFile } from '@shared-core/types'
 
-import { PDF_ZOOM_MAX_SCALE, PDF_ZOOM_MIN_SCALE } from '@features/pdf/constants/pdfZoom'
-
-import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { cn } from '@shared/lib/uiUtils'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
 import { ToggleButton, Toolbar } from '@heroui/react'
-import {
-  Hand,
-  MoreHorizontal,
-  PanelLeft,
-  RefreshCw,
-  Rows3,
-  Square,
-  ZoomIn as ZoomInIcon,
-  ZoomOut as ZoomOutIcon
-} from 'lucide-react'
-import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  memo,
-  useCallback,
-  useEffect,
-  useRef,
-  useState
-} from 'react'
+import { Hand, PanelLeft, RefreshCw, Rows3, Square } from 'lucide-react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { pdfDocumentId } from '../hooks/pdfDocumentIdentity'
 import { usePdfSearchStore } from '../hooks/usePdfSearchStore'
 import PdfPageNav from './PdfPageNav'
 import PdfSearchBar from './PdfSearchBar'
+import PdfToolbarCompactMenu, { PDF_TOOLBAR_IDLE_CLASS } from './PdfToolbarCompactMenu'
 import PdfZoomControls, { type CurrentScaleComponent, type ZoomComponent } from './PdfZoomControls'
-
-/* Idle treatment for one-shot viewer actions (reload, more tools). */
-const TOGGLE_IDLE =
-  'border border-transparent text-muted hover:border-focus/30 hover:bg-default-hover hover:text-foreground'
-
-type MenuVertical = 'top' | 'bottom'
-type MenuHorizontal = 'left' | 'right'
-
-/** Gap between the compact menu and its trigger, in pixels. */
-const MENU_GAP = 8
 
 /**
  * The search store is shared by every mounted toolbar (workspace + focus
@@ -127,12 +99,7 @@ function PdfToolbar({
   searchKeywordRef.current = searchKeyword
   const searchOptionsRef = useRef({ caseSensitive, wholeWord })
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [isCompactMenuOpen, setIsCompactMenuOpen] = useState(false)
-  const [compactMenuVertical, setCompactMenuVertical] = useState<MenuVertical>('top')
-  const [compactMenuHorizontal, setCompactMenuHorizontal] = useState<MenuHorizontal>('left')
   const [isNarrowToolbar, setIsNarrowToolbar] = useState(false)
-  const compactMenuRef = useRef<HTMLDivElement>(null)
-  const compactMenuTriggerRef = useRef<HTMLButtonElement>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -146,83 +113,6 @@ function PdfToolbar({
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-
-  const closeCompactMenu = useCallback((returnFocus = false) => {
-    setIsCompactMenuOpen(false)
-    if (returnFocus) compactMenuTriggerRef.current?.focus()
-  }, [])
-
-  // WAI-ARIA menu button: focus moves to the first item on open and returns to
-  // the trigger on Escape/selection; outside clicks just dismiss.
-  useEffect(() => {
-    if (!isCompactMenuOpen) return
-    const menu = compactMenuRef.current?.querySelector<HTMLElement>('[role="menu"]')
-    menu?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
-
-    // Keep the menu inside the visible toolbar band: prefer opening upward,
-    // but flip below the trigger (and to the other edge horizontally) when the
-    // available space is too small. jsdom reports zero sizes, in which case the
-    // defaults stay in place.
-    const trigger = compactMenuTriggerRef.current
-    if (trigger && menu) {
-      const triggerRect = trigger.getBoundingClientRect()
-      const menuRect = menu.getBoundingClientRect()
-      const spaceAbove = triggerRect.top
-      const spaceBelow = window.innerHeight - triggerRect.bottom
-      const nextVertical: MenuVertical =
-        spaceAbove >= menuRect.height + MENU_GAP || spaceAbove > spaceBelow ? 'top' : 'bottom'
-
-      // The menu is left-aligned by default. Flip it to the right edge of the
-      // trigger only when the left-aligned box would cross the right edge of the
-      // window: the trigger sits near the *left* edge in this toolbar, so a
-      // right-aligned menu would hang off-screen instead of fixing anything.
-      const spaceToRight = window.innerWidth - triggerRect.left
-      const overflowsRight = menuRect.width > 0 && spaceToRight < menuRect.width + MENU_GAP
-      const canFlipLeft = triggerRect.right - menuRect.width - MENU_GAP >= 0
-      setCompactMenuVertical(nextVertical)
-      setCompactMenuHorizontal(overflowsRight && canFlipLeft ? 'right' : 'left')
-    }
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!compactMenuRef.current?.contains(event.target as Node)) {
-        closeCompactMenu()
-      }
-    }
-    // Escape is handled only by the menu's React handler. A second document
-    // listener would let the same key also close the surrounding layer.
-    document.addEventListener('pointerdown', handlePointerDown)
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown)
-    }
-  }, [closeCompactMenu, isCompactMenuOpen])
-
-  const handleCompactMenuKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        closeCompactMenu(true)
-        return
-      }
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-      const items = [
-        ...(compactMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
-      ]
-      if (items.length === 0) return
-      event.preventDefault()
-      const currentIndex = items.indexOf(document.activeElement as HTMLElement)
-      if (event.key === 'Home') {
-        items[0].focus()
-      } else if (event.key === 'End') {
-        items[items.length - 1].focus()
-      } else {
-        const delta = event.key === 'ArrowDown' ? 1 : -1
-        const nextIndex = (currentIndex + delta + items.length) % items.length
-        items[nextIndex].focus()
-      }
-    },
-    [closeCompactMenu]
-  )
 
   // The document identity is the same value the viewer uses for page edits:
   // path alone misses a reopened file whose stream/content changed.
@@ -409,7 +299,7 @@ function PdfToolbar({
                 size="compact"
                 onClick={onReload}
                 aria-label={t('ctx_reload')}
-                className={cn(TOGGLE_IDLE, 'motion-normal transition-colors')}
+                className={cn(PDF_TOOLBAR_IDLE_CLASS, 'motion-normal transition-colors')}
                 data-testid="pdf-toolbar-reload"
               >
                 <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -420,162 +310,19 @@ function PdfToolbar({
 
         {/* Narrow viewers keep the secondary tools in a menu instead of
             dropping them: page navigation, zoom and search remain inline. */}
-        <div ref={compactMenuRef} className="relative @min-[560px]:hidden">
-          <WithTooltip label={t('pdf_more_tools')}>
-            <IconButton
-              ref={compactMenuTriggerRef}
-              type="button"
-              variant="ghost"
-              size="compact"
-              onClick={() => setIsCompactMenuOpen((open) => !open)}
-              aria-label={t('pdf_more_tools')}
-              aria-haspopup="menu"
-              aria-expanded={isCompactMenuOpen}
-              className={cn(TOGGLE_IDLE, 'motion-normal transition-colors')}
-              data-testid="pdf-toolbar-more"
-            >
-              <MoreHorizontal className="size-3.5" aria-hidden="true" />
-            </IconButton>
-          </WithTooltip>
-          {isCompactMenuOpen && (
-            <MenuSurface
-              className={cn(
-                'z-dropdown absolute w-48',
-                compactMenuVertical === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
-                compactMenuHorizontal === 'left' ? 'left-0' : 'right-0'
-              )}
-              onKeyDown={handleCompactMenuKeyDown}
-            >
-              {onToggleThumbnailRail && (
-                <MenuItem
-                  icon={<PanelLeft />}
-                  aria-pressed={thumbnailRailOpen}
-                  onClick={() => {
-                    onToggleThumbnailRail()
-                    closeCompactMenu(true)
-                  }}
-                >
-                  {t('pdf_thumbnails')}
-                </MenuItem>
-              )}
-              {onToggleWheelPageTurn && (
-                <MenuItem
-                  icon={wheelPageTurnEnabled ? <Square /> : <Rows3 />}
-                  aria-pressed={wheelPageTurnEnabled}
-                  onClick={() => {
-                    onToggleWheelPageTurn()
-                    closeCompactMenu(true)
-                  }}
-                >
-                  {wheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}
-                </MenuItem>
-              )}
-              <MenuItem
-                icon={<Hand />}
-                aria-pressed={panMode}
-                onClick={() => {
-                  onTogglePanMode()
-                  closeCompactMenu(true)
-                }}
-              >
-                {t('pdf_pan_mode')}
-              </MenuItem>
-              {onReload && (
-                <MenuItem
-                  icon={<RefreshCw />}
-                  onClick={() => {
-                    onReload()
-                    closeCompactMenu(true)
-                  }}
-                >
-                  {t('ctx_reload')}
-                </MenuItem>
-              )}
-              {/* Below 420px the inline zoom group is hidden so search keeps
-                  usable width; the same actions stay reachable here. */}
-              {isNarrowToolbar && (
-                <ZoomOut>
-                  {(zoomProps) => {
-                    const atMin =
-                      typeof zoomProps.scale === 'number' &&
-                      zoomProps.scale <= PDF_ZOOM_MIN_SCALE + 1e-6
-                    return (
-                      <MenuItem
-                        icon={<ZoomOutIcon />}
-                        disabled={atMin}
-                        onClick={() => {
-                          if (atMin) return
-                          zoomProps.onClick()
-                          closeCompactMenu(true)
-                        }}
-                      >
-                        {atMin ? t('zoom_min_reached') : t('zoom_out')}
-                      </MenuItem>
-                    )
-                  }}
-                </ZoomOut>
-              )}
-              {isNarrowToolbar && (
-                <ZoomIn>
-                  {(zoomProps) => {
-                    const atMax =
-                      typeof zoomProps.scale === 'number' &&
-                      zoomProps.scale >= PDF_ZOOM_MAX_SCALE - 1e-6
-                    return (
-                      <MenuItem
-                        icon={<ZoomInIcon />}
-                        disabled={atMax}
-                        onClick={() => {
-                          if (atMax) return
-                          zoomProps.onClick()
-                          closeCompactMenu(true)
-                        }}
-                      >
-                        {atMax ? t('zoom_max_reached') : t('zoom_in')}
-                      </MenuItem>
-                    )
-                  }}
-                </ZoomIn>
-              )}
-              {isNarrowToolbar && (
-                <CurrentScale>
-                  {(scaleProps) => (
-                    <>
-                      <div role="separator" className="bg-default mx-1.5 my-1 h-px" />
-                      {[50, 100, 150].map((preset) => (
-                        <MenuItem
-                          key={preset}
-                          onClick={() => {
-                            scaleProps.zoomTo?.(preset / 100)
-                            closeCompactMenu(true)
-                          }}
-                        >
-                          {preset}%
-                        </MenuItem>
-                      ))}
-                      <MenuItem
-                        onClick={() => {
-                          scaleProps.fitWidth?.()
-                          closeCompactMenu(true)
-                        }}
-                      >
-                        {t('fit_width')}
-                      </MenuItem>
-                      <MenuItem
-                        onClick={() => {
-                          scaleProps.fitPage?.()
-                          closeCompactMenu(true)
-                        }}
-                      >
-                        {t('fit_page')}
-                      </MenuItem>
-                    </>
-                  )}
-                </CurrentScale>
-              )}
-            </MenuSurface>
-          )}
-        </div>
+        <PdfToolbarCompactMenu
+          thumbnailRailOpen={thumbnailRailOpen}
+          onToggleThumbnailRail={onToggleThumbnailRail}
+          wheelPageTurnEnabled={wheelPageTurnEnabled}
+          onToggleWheelPageTurn={onToggleWheelPageTurn}
+          panMode={panMode}
+          onTogglePanMode={onTogglePanMode}
+          onReload={onReload}
+          isNarrowToolbar={isNarrowToolbar}
+          ZoomIn={ZoomIn}
+          ZoomOut={ZoomOut}
+          CurrentScale={CurrentScale}
+        />
       </div>
 
       <div aria-hidden className="bg-default mx-0.5 hidden h-5 w-px shrink-0 sm:block" />

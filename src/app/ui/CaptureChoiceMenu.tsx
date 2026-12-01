@@ -366,7 +366,7 @@ function CaptureChoiceMenu() {
       // varsa burada ve şimdi yapılır (yoksa kaynak sızar).
       releaseCaptureSource(captureId)
       const ours = stillPending()
-      if (result && (result as { success?: boolean }).success) {
+      if (result?.success) {
         if (ours) {
           // Kaynak artık gerekmiyor: yalnızca **hâlâ bizimki olan** yakalama
           // normal kabul yolundan serbest bırakılır.
