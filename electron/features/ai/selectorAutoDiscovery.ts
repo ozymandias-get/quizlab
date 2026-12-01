@@ -27,10 +27,8 @@
  */
 import type {
   AiSelectorConfig,
-  AutomationElementFingerprint,
   SelectorRepairCandidate,
-  SelectorRepairState,
-  SubmitMode
+  SelectorRepairState
 } from '@shared-core/types'
 
 import { canonicalizeHostname, normalizeSubmitMode } from '../../../shared/selectorConfig.js'
@@ -41,18 +39,11 @@ import {
   type SelectorDiscoveryRequestOptions,
   type SelectorDiscoveryResult
 } from '../../../shared/selectorDiscovery/index.js'
-import { isPersistableSelector } from '../../../shared/selectorRepair/selectorValidation.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { getMainWindow } from '../../app/windowManager.js'
 import { Logger } from '../../core/logger.js'
 import { locatorSnapshotSignature, resolveConfigForHostname } from '../ai/aiConfigDomain.js'
-import { sanitizeFingerprint } from '../ai/aiConfigFingerprint.js'
 import { readAiConfigMap, saveAiConfigPatch } from '../ai/aiConfigHandlers.js'
-import {
-  fingerprintFromVerification,
-  matchedPairWithComposer,
-  verifyPick
-} from '../ai/selectorPickEvidence.js'
 import { listManagedAiViewIds } from '../ai-view/aiViewState.js'
 import {
   executeAiViewScript,
@@ -60,7 +51,16 @@ import {
   getAiViewUrl
 } from '../ai-view/aiWebContentsViewManager.js'
 import { generateDiscoverComposerScript } from '../automation/automationScripts/generators/discoverComposer.js'
-import { generateVerifyLocatorScript } from '../automation/automationScripts/generators/verifyLocator.js'
+import {
+  bundleOf,
+  locatorCovered,
+  locatorKnownSelector,
+  locatorPrimary,
+  preservedLocatorOf,
+  storedLocatorOf,
+  type VerifiedField,
+  verifyInView
+} from './selectorDiscoveryLocators.js'
 
 /** A hostname shaped like the existing selector transfer already accepts. */
 const HOST_PATTERN =
@@ -154,208 +154,6 @@ function findViewForHost(hostname: string): string | null {
     }
   }
   return null
-}
-
-function locatorPrimary(
-  config: AiSelectorConfig | null | undefined,
-  field: 'input' | 'button'
-): string | null {
-  const value = config?.[field]
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
-}
-
-function locatorSelectors(
-  config: AiSelectorConfig | null | undefined,
-  field: 'input' | 'button'
-): string[] {
-  const list = field === 'input' ? config?.inputCandidates : config?.buttonCandidates
-  return Array.isArray(list)
-    ? list.filter((value): value is string => typeof value === 'string')
-    : []
-}
-
-/** A field is covered by a primary selector or by a staged candidate. */
-function locatorCovered(
-  config: AiSelectorConfig | null | undefined,
-  field: 'input' | 'button'
-): boolean {
-  if (locatorPrimary(config, field)) return true
-  const staged = config?.repair?.[field]
-  return Boolean(staged && typeof staged.selector === 'string' && staged.selector)
-}
-
-/** The selector the runtime would actually use: primary, then staged candidate. */
-function locatorKnownSelector(
-  config: AiSelectorConfig | null | undefined,
-  field: 'input' | 'button'
-): string | null {
-  const primary = locatorPrimary(config, field)
-  if (primary) return primary
-  const staged = config?.repair?.[field]
-  if (staged && typeof staged.selector === 'string' && staged.selector) return staged.selector
-  return locatorSelectors(config, field)[0] ?? null
-}
-
-function effectiveSubmitMode(config: AiSelectorConfig | null | undefined): SubmitMode {
-  return normalizeSubmitMode(config?.submitMode) ?? 'mixed'
-}
-
-/**
- * A locator bundle before verification. `fingerprint` may legitimately be
- * absent for an inherited platform default; that is resolved by deriving an
- * identity from the unique live element, never by casting null.
- */
-interface FieldBundle {
-  selector: string
-  candidates: string[]
-  fingerprint: AutomationElementFingerprint | null
-}
-
-/** The verifier needs the exact bundle shape `verifyPick` already consumes. */
-interface VerifiedField {
-  selector: string
-  candidates: string[]
-  fingerprint: AutomationElementFingerprint
-}
-
-function bundleOf(value: FieldBundle | null): VerifiedField | null {
-  if (!value) return null
-  if (!value.selector || !Array.isArray(value.candidates) || !value.fingerprint) return null
-  const candidates = value.candidates.filter(
-    (candidate) => typeof candidate === 'string' && candidate
-  )
-  if (candidates.length === 0) return null
-  return { selector: value.selector, candidates, fingerprint: value.fingerprint }
-}
-
-/** Validates one bounded locator the renderer sent for the pair check. */
-function preservedLocatorOf(
-  raw:
-    | {
-        selector: string
-        candidates?: string[]
-        fingerprint?: AutomationElementFingerprint | null
-      }
-    | null
-    | undefined
-): FieldBundle | null {
-  if (!raw || typeof raw !== 'object') return null
-  const selector = typeof raw.selector === 'string' ? raw.selector.trim() : ''
-  if (!selector || selector.length > 2000 || !isPersistableSelector(selector)) return null
-  const fingerprint = sanitizeFingerprint(raw.fingerprint) ?? null
-  if (raw.fingerprint !== undefined && raw.fingerprint !== null && !fingerprint) return null
-  const candidates: string[] = [selector]
-  if (Array.isArray(raw.candidates)) {
-    for (const candidate of raw.candidates.slice(0, 12)) {
-      if (typeof candidate !== 'string') continue
-      const trimmed = candidate.trim()
-      if (!trimmed || trimmed.length > 2000 || !isPersistableSelector(trimmed)) continue
-      if (!candidates.includes(trimmed)) candidates.push(trimmed)
-    }
-  }
-  return { selector, candidates, fingerprint }
-}
-
-/** The selector/candidates/fingerprint the stored config would use for a field. */
-function storedLocatorOf(
-  config: AiSelectorConfig | null | undefined,
-  field: 'input' | 'button'
-): FieldBundle | null {
-  const selector = locatorKnownSelector(config, field)
-  if (!selector) return null
-  const candidates = [selector]
-  for (const candidate of locatorSelectors(config, field)) {
-    const trimmed = typeof candidate === 'string' ? candidate.trim() : ''
-    if (!trimmed || candidates.includes(trimmed)) continue
-    candidates.push(trimmed)
-  }
-  const primary = locatorPrimary(config, field)
-  const storedFingerprint =
-    (field === 'input' ? config?.inputFingerprint : config?.buttonFingerprint) ?? null
-  const staged = config?.repair?.[field]
-  const fingerprint =
-    primary || !staged || staged.selector !== selector
-      ? storedFingerprint
-      : (staged.sourceFingerprint ?? storedFingerprint)
-  return { selector, candidates, fingerprint }
-}
-
-async function verifyInView(
-  viewId: string,
-  field: 'input' | 'button',
-  bundle: FieldBundle,
-  composerInput: VerifiedField | null
-): Promise<
-  | { ok: true; selector: string; candidates: string[]; fingerprint: AutomationElementFingerprint }
-  | { ok: false; reason: string }
-> {
-  let effectiveBundle = bundle
-  let raw: unknown
-  if (!bundle.fingerprint) {
-    // An inherited platform default can arrive without a fingerprint. Its
-    // selector is still usable, but the identity has to come from the unique
-    // live element; a missing fingerprint is never cast into one. The first
-    // read establishes the identity, the second run proves the same selector
-    // still resolves to that identity before it is used for pairing.
-    let derivedRaw: unknown
-    try {
-      derivedRaw = await executeAiViewScript(
-        viewId,
-        generateVerifyLocatorScript({
-          field,
-          selectors: bundle.candidates,
-          fingerprint: null,
-          ...(field === 'button' && composerInput
-            ? {
-                composerInput: {
-                  selectors: composerInput.candidates,
-                  fingerprint: composerInput.fingerprint
-                }
-              }
-            : {})
-        })
-      )
-    } catch {
-      return { ok: false, reason: 'verification_threw' }
-    }
-    const derived = fingerprintFromVerification(derivedRaw, field, bundle.candidates)
-    if (!derived) return { ok: false, reason: 'identity_insufficient' }
-    effectiveBundle = { ...bundle, fingerprint: derived }
-  }
-  try {
-    raw = await executeAiViewScript(
-      viewId,
-      generateVerifyLocatorScript({
-        field,
-        selectors: effectiveBundle.candidates,
-        fingerprint: effectiveBundle.fingerprint,
-        ...(field === 'button' && composerInput
-          ? {
-              composerInput: {
-                selectors: composerInput.candidates,
-                fingerprint: composerInput.fingerprint
-              }
-            }
-          : {})
-      })
-    )
-  } catch {
-    return { ok: false, reason: 'verification_threw' }
-  }
-  const verified = verifyPick(raw, field, effectiveBundle)
-  if (!verified.ok) return verified
-  if (!effectiveBundle.fingerprint) return { ok: false, reason: 'identity_insufficient' }
-  if (field === 'button' && composerInput && !matchedPairWithComposer(raw, verified.selector)) {
-    // The button resolved, but not against the composer that will actually be
-    // used. A different composer's button is never a valid pair.
-    return { ok: false, reason: 'pair_mismatch' }
-  }
-  return {
-    ok: true,
-    selector: verified.selector,
-    candidates: verified.candidates,
-    fingerprint: effectiveBundle.fingerprint
-  }
 }
 
 /**
@@ -484,7 +282,8 @@ async function runDiscovery(
   // The renderer knows the platform default (the base config), which is not in
   // this process. Use that effective mode when it is a valid value, otherwise
   // fall back to the stored config.
-  const submitMode = normalizeSubmitMode(options.submitMode) ?? effectiveSubmitMode(existing)
+  const submitMode =
+    normalizeSubmitMode(options.submitMode) ?? normalizeSubmitMode(existing?.submitMode) ?? 'mixed'
   const requestedMissing =
     Array.isArray(options.missingFields) && options.missingFields.length > 0
       ? new Set(options.missingFields.filter((field) => field === 'input' || field === 'button'))
@@ -539,10 +338,6 @@ async function runDiscovery(
     return { status: 'rejected', hostname, reason: 'incomplete_pair', verdict }
   }
 
-  const missingInput = inputIsTarget
-  const missingButton = buttonIsTarget
-  if (!missingInput && !missingButton) return { status: 'existing_ok', hostname }
-
   let stagedInput: {
     verified: VerifiedField
     bundle: VerifiedField
@@ -554,7 +349,7 @@ async function runDiscovery(
   let preservedInput: VerifiedField | null = null
   let preservedButton: VerifiedField | null = null
 
-  if (missingInput) {
+  if (inputIsTarget) {
     const verified = await verifyInView(viewId, 'input', inputBundle, null)
     if (!verified.ok) {
       return { status: 'verification_failed', hostname, reason: verified.reason, verdict }
@@ -565,7 +360,7 @@ async function runDiscovery(
     // composer is still only valid when the button that will actually be used
     // belongs to it. The stored primary/staged button is what the runtime uses;
     // an inherited default is only the fallback when nothing is stored.
-    if (submitMode !== 'enter_key' && !missingButton) {
+    if (submitMode !== 'enter_key' && !buttonIsTarget) {
       let requested = storedLocatorOf(existing, 'button')
       if (options.preservedButton) {
         const parsed = preservedLocatorOf(options.preservedButton)
@@ -587,11 +382,7 @@ async function runDiscovery(
           verdict
         }
       }
-      const verifiedButton = await verifyInView(viewId, 'button', requested, {
-        selector: verified.selector,
-        candidates: verified.candidates,
-        fingerprint: verified.fingerprint
-      })
+      const verifiedButton = await verifyInView(viewId, 'button', requested, verified)
       if (!verifiedButton.ok) {
         return {
           status: 'verification_failed',
@@ -603,16 +394,12 @@ async function runDiscovery(
       preservedButton = verifiedButton
     }
   }
-  if (missingButton && buttonBundle) {
+  if (buttonIsTarget && buttonBundle) {
     if (getAiViewDocumentToken(viewId) !== documentToken) {
       return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
     }
     if (stagedInput) {
-      preservedInput = {
-        selector: stagedInput.verified.selector,
-        candidates: stagedInput.verified.candidates,
-        fingerprint: stagedInput.verified.fingerprint
-      }
+      preservedInput = stagedInput.verified
     } else {
       // The runtime uses a stored primary or staged composer over an inherited
       // platform default. Verify that exact locator, not a different one.
@@ -738,10 +525,7 @@ async function runDiscovery(
   const viewUrl = getAiViewUrl(viewId) ?? ''
   const repair: SelectorRepairState = { ...(latest?.repair ?? existing?.repair ?? {}) }
   const repairIntent: NonNullable<AiSelectorConfig['repairIntent']> = {}
-  const baseTimestamp =
-    typeof (latest as AiSelectorConfig & { timestamp?: unknown })?.timestamp === 'number'
-      ? ((latest as AiSelectorConfig & { timestamp: number }).timestamp as number)
-      : 0
+  const baseTimestamp = typeof latest?.timestamp === 'number' ? latest.timestamp : 0
   if (baseTimestamp > 0) repairIntent.baseTimestamp = baseTimestamp
 
   const inputScore = result.inputEvidence?.score ?? 0
