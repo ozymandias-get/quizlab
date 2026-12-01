@@ -11,11 +11,10 @@ describe('APP_CONSTANTS', () => {
   })
 
   it('should expose complete, prefixed TOUR_TARGETS', () => {
-    expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('HUB_BTN')
-    expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('TOOLS_PANEL')
-    expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('MODELS_LIST')
     expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('TOOL_SWAP')
     expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('TOOL_SETTINGS')
+    expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('TOOL_PDF_FOCUS')
+    expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('TOOL_AI_FOCUS')
 
     Object.values(APP_CONSTANTS.TOUR_TARGETS).forEach((value) => {
       expect(value).toMatch(/^tour-target-/)

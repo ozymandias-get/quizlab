@@ -103,7 +103,6 @@ function MainWorkspace({
           onKeyboardResize={onKeyboardResize}
           panelWidthPercent={leftPanelWidth}
           isResizeReversed={isResizeReversed}
-          isResizing={isResizing}
         />
       </div>
 

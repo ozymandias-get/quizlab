@@ -8,8 +8,6 @@ import { memo, type ReactNode, useCallback } from 'react'
 import { useDockTooltipAlign } from './DockTooltipPlacement'
 
 const DOCK_ICON_BASE = 32
-/** Just over the base size: enough to read as a dock, never a jump. */
-const DOCK_ICON_HOVER = 35
 
 const ICON_CONTAINER_STYLE: CSSProperties = {
   width: '1.25rem',
@@ -90,11 +88,6 @@ export const FloatingDockIcon = memo(function FloatingDockIcon({
           onClick={disabled ? undefined : onClick}
           onKeyDown={handleKeyDown}
           size={DOCK_ICON_BASE}
-          magnification={DOCK_ICON_HOVER}
-          // Icons sit ~35px apart; a 90px radius made five neighbours breathe
-          // together, which reads as the whole rail sliding. Keep the growth
-          // local to the hovered icon and its immediate neighbours.
-          distance={56}
           className={cn(
             'group focus-visible:ring-focus motion-normal relative shrink-0 rounded-lg ring-1 transition-colors focus-visible:ring-2 focus-visible:outline-none',
             disabled

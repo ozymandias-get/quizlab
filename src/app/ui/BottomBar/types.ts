@@ -15,6 +15,4 @@ export interface BottomBarProps {
   /** Current left-panel width, exposed to assistive tech by the separator. */
   panelWidthPercent?: number
   isResizeReversed?: boolean
-  /** Hides expensive decorative effects while the panel is being resized. */
-  isResizing?: boolean
 }

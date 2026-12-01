@@ -17,12 +17,10 @@ import {
 
 interface FloatingDockInnerProps {
   onOpenSettings: (tab?: string) => void
-  isResizing?: boolean
 }
 
 const FloatingDockInner = memo(function FloatingDockInner({
-  onOpenSettings,
-  isResizing = false
+  onOpenSettings
 }: FloatingDockInnerProps) {
   const {
     visibleTools: rawVisibleTools,
@@ -48,10 +46,6 @@ const FloatingDockInner = memo(function FloatingDockInner({
     <DockTooltipAlignProvider value={tooltipAlign}>
       <Dock
         orientation="vertical"
-        iconSize={32}
-        iconMagnification={34}
-        iconDistance={56}
-        disableMagnification={isResizing}
         // BottomBar measures the available rail slot and reserves room for
         // the resize handles; divide by the scale so the visual dock fits its
         // slot instead of growing over the handles in a short window.

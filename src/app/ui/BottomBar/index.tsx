@@ -73,8 +73,7 @@ function BottomBar({
   onDoubleClick,
   onKeyboardResize,
   panelWidthPercent = 50,
-  isResizeReversed = false,
-  isResizing = false
+  isResizeReversed = false
 }: BottomBarProps) {
   const { t } = useTranslation()
   const { bottomBarOpacity, bottomBarScale } = useAppearance(
@@ -249,7 +248,7 @@ function BottomBar({
           className="bottom-bar-stack relative flex w-full flex-col items-center"
           style={stackStyle}
         >
-          <FloatingDockInner onOpenSettings={openSettings} isResizing={isResizing} />
+          <FloatingDockInner onOpenSettings={openSettings} />
         </div>
 
         <div

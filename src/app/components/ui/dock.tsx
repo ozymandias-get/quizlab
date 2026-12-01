@@ -1,16 +1,12 @@
 import { cn } from '@shared/lib/uiUtils'
 
-import React, { type PropsWithChildren } from 'react'
+import React from 'react'
 
 interface DockProps {
   className?: string
   style?: React.CSSProperties
-  iconSize?: number
-  iconMagnification?: number
-  disableMagnification?: boolean
-  iconDistance?: number
   direction?: 'top' | 'middle' | 'bottom'
-  /** Axis the magnification tracks. Vertical docks are used by the reader rail. */
+  /** Axis the rail runs along. Vertical docks are used by the reader rail. */
   orientation?: 'horizontal' | 'vertical'
   children: React.ReactNode
 }
@@ -26,24 +22,13 @@ interface DockProps {
  * reduced-motion rule.
  */
 const Dock = React.forwardRef<HTMLDivElement, DockProps>(function Dock(
-  {
-    className,
-    children,
-    direction = 'middle',
-    iconSize = 40,
-    orientation = 'horizontal',
-    iconMagnification: _iconMagnification,
-    iconDistance: _iconDistance,
-    disableMagnification: _disableMagnification,
-    ...props
-  },
+  { className, children, direction = 'middle', orientation = 'horizontal', ...props },
   ref
 ) {
   return (
     <div
       ref={ref}
       data-orientation={orientation}
-      data-icon-size={iconSize}
       {...props}
       className={cn(
         'flex w-max items-center justify-center gap-1',
@@ -62,17 +47,12 @@ Dock.displayName = 'Dock'
 
 interface DockIconProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> {
   size?: number
-  magnification?: number
-  disableMagnification?: boolean
-  distance?: number
-  orientation?: 'horizontal' | 'vertical'
   className?: string
   children?: React.ReactNode
-  props?: PropsWithChildren
 }
 
 const DockIcon = React.forwardRef<HTMLDivElement, DockIconProps>(function DockIcon(
-  { size = 40, magnification = 44, disableMagnification, className, children, ...props },
+  { size = 40, className, children, ...props },
   forwardedRef
 ) {
   return (
@@ -86,14 +66,7 @@ const DockIcon = React.forwardRef<HTMLDivElement, DockIconProps>(function DockIc
       )}
       {...props}
     >
-      <span
-        className="motion-normal pointer-events-none flex size-full items-center justify-center transition-transform ease-out group-hover:scale-105 group-active:scale-95"
-        style={{
-          // Only the glyph grows, never the hit box.
-          transformOrigin: 'center center',
-          ['--dock-icon-hover' as string]: `${disableMagnification ? 1 : magnification / size}`
-        }}
-      >
+      <span className="motion-normal pointer-events-none flex size-full items-center justify-center transition-transform ease-out group-hover:scale-105 group-active:scale-95">
         {children}
       </span>
     </div>

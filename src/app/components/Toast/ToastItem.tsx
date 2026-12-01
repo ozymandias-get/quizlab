@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 
 type ToastType = Toast['type']
 
-export type ToastVariant = 'accent' | 'success' | 'warning' | 'danger'
+type ToastVariant = 'accent' | 'success' | 'warning' | 'danger'
 
 export function toastVariant(type: ToastType): ToastVariant {
   switch (type) {
