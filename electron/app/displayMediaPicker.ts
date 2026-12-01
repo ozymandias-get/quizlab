@@ -4,7 +4,7 @@ import { BrowserWindow, ipcMain } from 'electron'
 import path from 'path'
 
 import { Logger } from '../core/logger.js'
-import { resolvePickerIconPath } from './window/windows.js'
+import { resolveIconPath } from './window/windows.js'
 
 const CH_PREFIX = 'display-media-picker'
 
@@ -15,7 +15,7 @@ const CH_PREFIX = 'display-media-picker'
  * arbitrary inline CSS/script injection if an untrusted source name or
  * other content leaked into the page context.
  */
-function buildPickerHtml(): { html: string; nonce: string } {
+function buildPickerHtml(): string {
   // SECURITY: Generate a unique nonce per invocation so that even if an
   // attacker manages to inject content, they cannot predict the nonce.
   const nonce = crypto.randomBytes(16).toString('base64')
@@ -71,7 +71,7 @@ function buildPickerHtml(): { html: string; nonce: string } {
 </body>
 </html>`
 
-  return { html, nonce }
+  return html
 }
 
 function getPreloadPath(): string {
@@ -103,7 +103,7 @@ export async function showDisplayMediaPicker(
     const sourcesCh = `${CH_PREFIX}:sources:${pickerId}`
 
     const preloadPath = getPreloadPath()
-    const iconPath = resolvePickerIconPath()
+    const iconPath = resolveIconPath()
     const rowCount = Math.min(sources.length, 12)
 
     const win = new BrowserWindow({
@@ -202,7 +202,7 @@ export async function showDisplayMediaPicker(
       finish(null)
     })
 
-    const { html: pickerHtml } = buildPickerHtml()
+    const pickerHtml = buildPickerHtml()
     const loadUrl = `data:text/html;charset=utf-8,${encodeURIComponent(pickerHtml)}`
     void win
       .loadURL(loadUrl)

@@ -114,11 +114,6 @@ export class BundledExtensionInstaller {
     return this.variant.environment
   }
 
-  /** The folder the user loads in Chrome. */
-  get installedPath(): string {
-    return this.targetDirectory
-  }
-
   install(): Promise<NativeMessagingExtensionInstallResult> {
     if (this.installInFlight) return this.installInFlight
     const run = this.performInstall().finally(() => {

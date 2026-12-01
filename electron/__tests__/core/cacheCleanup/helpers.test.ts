@@ -47,22 +47,14 @@ describe('safeDeleteFile', () => {
 })
 
 describe('missing-path entry points', () => {
-  // deleteBatch / deleteDirectoryContents / cleanupOrphanedTempFiles all report
-  // the same {deleted, freed, errors} tally, so one table pins all three: each
-  // must report zero work instead of throwing on a path that is not there.
+  // deleteBatch / cleanupOrphanedTempFiles report the same {deleted, freed,
+  // errors} tally, so one table pins both: each must report zero work instead
+  // of throwing on a path that is not there.
   it.each([
     [
       'deleteBatch',
       (helpers: typeof import('../../../core/cacheCleanup/cacheCleanupHelpers.js')) =>
         helpers.deleteBatch([], '/tmp/userdata')
-    ],
-    [
-      'deleteDirectoryContents',
-      async (_helpers: typeof import('../../../core/cacheCleanup/cacheCleanupHelpers.js')) => {
-        const { deleteDirectoryContents } =
-          await import('../../../core/cacheCleanup/cacheCleanupHelpers.js')
-        return deleteDirectoryContents('/tmp/userdata/nonexistent', '/tmp/userdata')
-      }
     ],
     [
       'cleanupOrphanedTempFiles',

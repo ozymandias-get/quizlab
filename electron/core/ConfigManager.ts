@@ -154,11 +154,6 @@ export class ConfigManager<T extends object> {
     })
   }
 
-  public async getItem<K extends keyof T>(key: K): Promise<T[K] | undefined> {
-    const data = await this.read()
-    return data[key]
-  }
-
   public async setItem<K extends keyof T>(key: K, val: T[K]): Promise<boolean> {
     return this.update((current) => ({
       ...current,
@@ -172,9 +167,5 @@ export class ConfigManager<T extends object> {
       delete next[key]
       return next
     })
-  }
-
-  public async clear(): Promise<boolean> {
-    return this.write({} as T)
   }
 }

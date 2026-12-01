@@ -6,7 +6,6 @@ import type { CacheFileEntry } from '../cacheMonitor.js'
 import { isProtectedPath, isSymlinkSafe } from '../cacheRegistry.js'
 
 const { BATCH_DELETE_SIZE, TEMP_FILE_TTL_MS } = APP_CONFIG.CLEANUP
-const DELETE_CONCURRENCY = 8
 
 function isWithinUserData(targetPath: string, userDataPath: string): boolean {
   const resolved = path.resolve(targetPath)
@@ -58,73 +57,6 @@ export async function deleteBatch(
 
   errors += results.filter((r) => r.status === 'rejected').length
   return { deleted, freed, errors }
-}
-
-export async function deleteDirectoryContents(
-  dirPath: string,
-  userDataPath: string
-): Promise<{ deleted: number; freed: number; errors: number }> {
-  let totalDeleted = 0
-  let totalFreed = 0
-  let totalErrors = 0
-
-  try {
-    const stat = await fs.lstat(dirPath)
-    if (stat.isSymbolicLink()) {
-      if (isSymlinkSafe(dirPath) && isWithinUserData(dirPath, userDataPath)) {
-        await fs.unlink(dirPath)
-        return { deleted: 1, freed: 0, errors: 0 }
-      }
-      return { deleted: 0, freed: 0, errors: 0 }
-    }
-
-    const entries = await fs.readdir(dirPath, { withFileTypes: true })
-
-    for (let i = 0; i < entries.length; i += DELETE_CONCURRENCY) {
-      const batch = entries.slice(i, i + DELETE_CONCURRENCY)
-      const results = await Promise.allSettled(
-        batch.map(async (entry) => {
-          const fullPath = path.join(dirPath, entry.name)
-          if (!isWithinUserData(fullPath, userDataPath)) return null
-          if (isProtectedPath(fullPath, userDataPath)) return null
-
-          const entryStat = await fs.lstat(fullPath)
-          if (entryStat.isSymbolicLink()) {
-            if (isSymlinkSafe(fullPath)) {
-              await fs.unlink(fullPath)
-              return { deleted: 1, freed: 0, errors: 0 }
-            }
-            return { deleted: 0, freed: 0, errors: 1 }
-          }
-          if (entryStat.isDirectory()) {
-            return deleteDirectoryContents(fullPath, userDataPath)
-          }
-          if (entryStat.isFile()) {
-            const success = await safeDeleteFile(fullPath, userDataPath)
-            if (success) {
-              return { deleted: 1, freed: entryStat.size, errors: 0 }
-            }
-            return { deleted: 0, freed: 0, errors: 1 }
-          }
-          return null
-        })
-      )
-
-      for (const settledResult of results) {
-        if (settledResult.status === 'fulfilled' && settledResult.value) {
-          totalDeleted += settledResult.value.deleted
-          totalFreed += settledResult.value.freed
-          totalErrors += settledResult.value.errors
-        } else if (settledResult.status === 'rejected') {
-          totalErrors++
-        }
-      }
-    }
-  } catch {
-    // Directory doesn't exist
-  }
-
-  return { deleted: totalDeleted, freed: totalFreed, errors: totalErrors }
 }
 
 export async function cleanupOrphanedTempFiles(

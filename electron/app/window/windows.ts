@@ -54,14 +54,6 @@ export function resolveIconPath() {
   return candidates.find((iconPath) => fs.existsSync(iconPath)) ?? candidates[0]
 }
 
-/**
- * Resolve the icon path for picker windows (display media, etc.).
- * Shared resolution logic used by both main window and picker windows.
- */
-export function resolvePickerIconPath(): string | undefined {
-  return resolveIconPath()
-}
-
 export function createMainBrowserWindow(windowState: WindowState): BrowserWindow {
   const isWindows = process.platform === 'win32'
   const isMac = process.platform === 'darwin'

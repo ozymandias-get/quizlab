@@ -214,7 +214,6 @@ function readBoundedBody(
     const chunks: Buffer[] = []
     let size = 0
     let settled = false
-    let oversized = false
 
     const finish = (value: { body: string } | { tooLarge: true } | { aborted: true }) => {
       if (settled) return
@@ -226,7 +225,6 @@ function readBoundedBody(
       if (settled) return
       if (chunk.length > MAX_SELECTOR_READ_SIZE - size) {
         // Nothing past the read budget is kept or hashed; the answer is final.
-        oversized = true
         chunks.length = 0
         sendJson(res, STATUS_PICK_TOO_LARGE, { error: 'packet_too_large' })
         req.socket?.end()
@@ -243,7 +241,7 @@ function readBoundedBody(
     req.on('error', () => finish({ aborted: true }))
     req.on('end', () => {
       if (settled) return
-      if (oversized || size > MAX_SELECTOR_BODY_SIZE) {
+      if (size > MAX_SELECTOR_BODY_SIZE) {
         sendJson(res, STATUS_PICK_TOO_LARGE, { error: 'packet_too_large' })
         finish({ tooLarge: true })
         return

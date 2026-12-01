@@ -83,16 +83,6 @@ export function getAllPartitionActivities(): Record<
       ttlMs: getEffectiveTtl(key)
     }
   }
-  // Dinamik (henüz registry'de olmayan ama activity'si olan) partition'lar da ekle
-  for (const [k, v] of partitionActivity.entries()) {
-    if (!(k in result)) {
-      result[k] = {
-        lastActive: v,
-        category: getActivityCategory(k),
-        ttlMs: getEffectiveTtl(k)
-      }
-    }
-  }
   return result
 }
 

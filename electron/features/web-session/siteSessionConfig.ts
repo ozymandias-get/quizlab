@@ -311,12 +311,6 @@ export class SiteSessionConfig {
     return this.loadState()
   }
 
-  /** Whether the site takes its session from Chrome. */
-  async isEnabled(siteId: string): Promise<boolean> {
-    const state = await this.loadState()
-    return state.targets[siteId]?.enabled === true
-  }
-
   /**
    * Turns a site's switch on or off.
    *
@@ -403,7 +397,6 @@ export class SiteSessionConfig {
       const existing = currentState.targets[siteId] ?? createTargetState(false)
       return {
         ...currentState,
-        configVersion: currentState.configVersion,
         targets: {
           ...currentState.targets,
           [siteId]: {
@@ -440,7 +433,6 @@ export class SiteSessionConfig {
       const existing = currentState.targets[siteId] ?? createTargetState(false)
       return {
         ...currentState,
-        configVersion: currentState.configVersion,
         targets: {
           ...currentState.targets,
           [siteId]: {
@@ -516,12 +508,6 @@ export class SiteSessionConfig {
     if (!written) {
       throw new Error(`[Web Session] The state of "${siteId}" could not be removed.`)
     }
-  }
-
-  /** The counter the extension polls to learn that something changed. */
-  async getConfigVersion(): Promise<number> {
-    const state = await this.loadState()
-    return state.configVersion
   }
 }
 

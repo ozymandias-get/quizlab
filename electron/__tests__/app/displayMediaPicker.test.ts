@@ -20,7 +20,7 @@ vi.mock('electron', () => ({
     removeListener: (channel: string) => mocks.ipcMain.delete(channel)
   }
 }))
-vi.mock('../../app/window/windows.js', () => ({ resolvePickerIconPath: () => undefined }))
+vi.mock('../../app/window/windows.js', () => ({ resolveIconPath: () => undefined }))
 vi.mock('../../core/logger.js', () => ({ Logger: { error: vi.fn() } }))
 
 import { showDisplayMediaPicker } from '../../app/displayMediaPicker.js'

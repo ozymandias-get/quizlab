@@ -34,14 +34,7 @@ function toOptionalFiniteNumber(value: unknown): number | undefined {
 export function clampWindowStateToDisplay(windowState: WindowState) {
   if (windowState.x === undefined || windowState.y === undefined) return
 
-  const display = screen.getDisplayMatching(windowState as Electron.Rectangle)
-  if (!display) {
-    windowState.x = undefined
-    windowState.y = undefined
-    return
-  }
-
-  const { workArea } = display
+  const { workArea } = screen.getDisplayMatching(windowState as Electron.Rectangle)
 
   if (windowState.width > workArea.width) windowState.width = workArea.width
   if (windowState.height > workArea.height) windowState.height = workArea.height
@@ -89,8 +82,7 @@ export async function saveWindowState(window: BrowserWindow | null) {
     if (!window || window.isDestroyed()) return
 
     const isMaximized = window.isMaximized()
-    const bounds =
-      isMaximized && window.getNormalBounds ? window.getNormalBounds() : window.getBounds()
+    const bounds = isMaximized ? window.getNormalBounds() : window.getBounds()
 
     const manager = getWindowStateManager()
     await manager.write({

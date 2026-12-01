@@ -66,7 +66,7 @@ import { SiteSessionWipeError, wipeSiteSession } from './siteSessionWipe.js'
  */
 export interface SiteSessionServiceDeps {
   config: Pick<SiteSessionConfig, 'read' | 'setEnabled' | 'resetResults'> &
-    Partial<Pick<SiteSessionConfig, 'isEnabled' | 'recordResult' | 'requestResync'>>
+    Partial<Pick<SiteSessionConfig, 'recordResult' | 'requestResync'>>
   loadTargets: () => Promise<SiteSessionTargetRow[]>
   resolveSession: (partition: string) => Session
   isExtensionConnected: () => boolean

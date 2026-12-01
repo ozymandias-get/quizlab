@@ -24,6 +24,12 @@ import { deriveSiteSessionStatus } from '../../../features/web-session/siteSessi
 /** The user data folder the app keeps its state in. */
 const USER_DATA = path.join(os.tmpdir(), 'quizlab-user-data')
 
+const configVersion = async (config: SiteSessionConfig): Promise<number> =>
+  (await config.read()).configVersion
+
+const siteEnabled = async (config: SiteSessionConfig, siteId: string): Promise<boolean> =>
+  (await config.read()).targets[siteId]?.enabled === true
+
 vi.mock('electron', () => ({
   app: {
     getPath: () => USER_DATA
@@ -239,8 +245,8 @@ describe('site session config', () => {
   it('starts every switch off on a fresh profile', async () => {
     const config = new SiteSessionConfig(configPath())
 
-    expect(await config.isEnabled('google')).toBe(false)
-    expect(await config.isEnabled('chatgpt')).toBe(false)
+    expect(await siteEnabled(config, 'google')).toBe(false)
+    expect(await siteEnabled(config, 'chatgpt')).toBe(false)
 
     const state = await config.read()
     expect(state.version).toBe(1)
@@ -252,15 +258,15 @@ describe('site session config', () => {
     writeLegacy({ enabled: true })
     const config = new SiteSessionConfig(configPath())
 
-    expect(await config.isEnabled('google')).toBe(true)
-    expect(await config.isEnabled('chatgpt')).toBe(false)
+    expect(await siteEnabled(config, 'google')).toBe(true)
+    expect(await siteEnabled(config, 'chatgpt')).toBe(false)
   })
 
   it('keeps a legacy profile that was switched off switched off', async () => {
     writeLegacy({ enabled: false })
     const config = new SiteSessionConfig(configPath())
 
-    expect(await config.isEnabled('google')).toBe(false)
+    expect(await siteEnabled(config, 'google')).toBe(false)
   })
 
   it('does not write when the state file already exists', async () => {
@@ -272,7 +278,7 @@ describe('site session config', () => {
     await config.read()
 
     expect(readFileSync(configPath(), 'utf8')).toBe(written)
-    expect(await config.getConfigVersion()).toBe(0)
+    expect(await configVersion(config)).toBe(0)
   })
 
   it('migrates only once', async () => {
@@ -284,7 +290,7 @@ describe('site session config', () => {
     await config.read()
 
     expect(readFileSync(configPath(), 'utf8')).toBe(migrated)
-    expect(await config.isEnabled('google')).toBe(true)
+    expect(await siteEnabled(config, 'google')).toBe(true)
   })
 
   it('does not read the legacy file again once the state file exists', async () => {
@@ -296,7 +302,7 @@ describe('site session config', () => {
     writeLegacy({ enabled: false })
     await config.read()
 
-    expect(await config.isEnabled('google')).toBe(true)
+    expect(await siteEnabled(config, 'google')).toBe(true)
   })
 
   it('keeps the merged map when the migrated Google switch is turned off', async () => {
@@ -405,19 +411,19 @@ describe('site session config', () => {
     const config = new SiteSessionConfig(configPath())
 
     await config.setEnabled('chatgpt', true)
-    expect(await config.getConfigVersion()).toBe(1)
+    expect(await configVersion(config)).toBe(1)
 
     await config.setEnabled('chatgpt', true)
-    expect(await config.getConfigVersion()).toBe(1)
+    expect(await configVersion(config)).toBe(1)
 
     await config.setEnabled('chatgpt', false)
-    expect(await config.getConfigVersion()).toBe(2)
+    expect(await configVersion(config)).toBe(2)
   })
 
   it('requests a resync without changing any switch', async () => {
     const config = new SiteSessionConfig(configPath())
     await config.setEnabled('chatgpt', true)
-    expect(await config.getConfigVersion()).toBe(1)
+    expect(await configVersion(config)).toBe(1)
 
     await config.requestResync()
 
@@ -429,7 +435,7 @@ describe('site session config', () => {
   it('records the import result without changing the version or the switch', async () => {
     const config = new SiteSessionConfig(configPath())
     await config.setEnabled('chatgpt', true)
-    const version = await config.getConfigVersion()
+    const version = await configVersion(config)
 
     await config.recordResult('chatgpt', 'imported')
 
@@ -501,10 +507,10 @@ describe('site session config', () => {
     writeRawConfig({ version: 1, configVersion: '3', targets: {} })
     const config = new SiteSessionConfig(configPath())
 
-    expect(await config.getConfigVersion()).toBe(3)
+    expect(await configVersion(config)).toBe(3)
 
     await config.setEnabled('chatgpt', true)
-    expect(await config.getConfigVersion()).toBe(4)
+    expect(await configVersion(config)).toBe(4)
   })
 
   it('keeps the version of a file written by a newer build', async () => {
@@ -562,20 +568,20 @@ describe('site session config', () => {
     // list it polls.
     const config = new SiteSessionConfig(configPath())
     await config.setEnabled('custom:custom_1', true)
-    const version = await config.getConfigVersion()
+    const version = await configVersion(config)
 
     await config.forget('custom:custom_1')
 
-    expect(await config.getConfigVersion()).toBe(version + 1)
+    expect(await configVersion(config)).toBe(version + 1)
   })
 
   it('leaves the version alone when there was nothing to remove', async () => {
     const config = new SiteSessionConfig(configPath())
     await config.setEnabled('chatgpt', true)
-    const version = await config.getConfigVersion()
+    const version = await configVersion(config)
 
     await config.forget('custom:custom_1')
 
-    expect(await config.getConfigVersion()).toBe(version)
+    expect(await configVersion(config)).toBe(version)
   })
 })

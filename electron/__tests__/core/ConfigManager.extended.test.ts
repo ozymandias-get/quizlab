@@ -99,17 +99,6 @@ describe('ConfigManager - CRUD Operations', () => {
     expect(result.version).toBe(2)
   })
 
-  it('getItem retrieves a specific key', async () => {
-    const { manager } = createTempManager<TestConfig>()
-    await manager.write({ name: 'specific', version: 5 })
-
-    const name = await manager.getItem('name')
-    expect(name).toBe('specific')
-
-    const version = await manager.getItem('version')
-    expect(version).toBe(5)
-  })
-
   it('setItem updates a specific key', async () => {
     const { manager } = createTempManager<TestConfig>()
     await manager.write({ name: 'old', version: 1 })
@@ -132,17 +121,6 @@ describe('ConfigManager - CRUD Operations', () => {
     const result = await manager.read(true)
     expect(result.name).toBeUndefined()
     expect(result.version).toBe(1)
-  })
-
-  it('clear empties the config', async () => {
-    const { manager } = createTempManager<TestConfig>()
-    await manager.write({ name: 'to-clear', version: 1 })
-
-    const success = await manager.clear()
-    expect(success).toBe(true)
-
-    const result = await manager.read(true)
-    expect(result).toEqual({})
   })
 })
 

@@ -303,10 +303,9 @@ app.on('before-quit', (event) => {
       return
     }
     try {
+      // `runCleanup` already logs its own failure: it must not leave the app
+      // half-quit with no way out, so the quit still runs in `finally`.
       await runCleanup()
-    } catch (error) {
-      // A cleanup failure must not leave the app half-quit with no way out.
-      Logger.error('[App] Cleanup before quit failed:', error)
     } finally {
       quitAfterCleanup = true
       app.quit()
