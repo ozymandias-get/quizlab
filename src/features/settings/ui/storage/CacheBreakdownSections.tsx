@@ -15,7 +15,7 @@ import type { PartitionCacheRow } from './cacheUsageSummary'
 import { groupPartitionCacheRows } from './cacheUsageSummary'
 import { PartitionRow, RootCacheRow } from './StorageComponents'
 
-/** Nested list surface: recessed inside a section card, so it never uses `bg-surface`. */
+/** Shared surface for root caches and partition groups. */
 const INSET_LIST = 'border-border bg-surface rounded-xl border'
 
 type PartitionGroupModel = ReturnType<typeof groupPartitionCacheRows>[number]
@@ -54,15 +54,7 @@ const PartitionGroup = memo(function PartitionGroup({
       <Disclosure.Content>
         <div className="divide-border border-border divide-y border-t pl-4">
           {group.rows.map((row) => (
-            <PartitionRow
-              key={row.key}
-              label={row.label}
-              size={row.size}
-              category={row.category}
-              lastActive={row.lastActive}
-              onClear={() => onClearPartition(row.key)}
-              t={t}
-            />
+            <PartitionRow key={row.key} row={row} onClearPartition={onClearPartition} t={t} />
           ))}
         </div>
       </Disclosure.Content>
@@ -115,11 +107,8 @@ export const PartitionCacheSection = memo(function PartitionCacheSection({
           group.rows.length === 1 ? (
             <PartitionRow
               key={group.key}
-              label={group.rows[0].label}
-              size={group.rows[0].size}
-              category={group.rows[0].category}
-              lastActive={group.rows[0].lastActive}
-              onClear={() => onClearPartition(group.rows[0].key)}
+              row={group.rows[0]}
+              onClearPartition={onClearPartition}
               t={t}
             />
           ) : (

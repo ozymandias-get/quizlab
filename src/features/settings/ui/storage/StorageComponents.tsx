@@ -8,6 +8,7 @@ import i18next from 'i18next'
 import { AlertTriangle, Lightbulb } from 'lucide-react'
 import { memo } from 'react'
 
+import type { PartitionCacheRow } from './cacheUsageSummary'
 import { pressureLabel } from './storageUtils'
 
 /**
@@ -81,20 +82,15 @@ export const RootCacheRow = memo(function RootCacheRow({
 })
 
 export const PartitionRow = memo(function PartitionRow({
-  label,
-  size,
-  category,
-  lastActive,
-  onClear,
+  row,
+  onClearPartition,
   t
 }: {
-  label: string
-  size: number
-  category?: 'active' | 'passive' | 'cold'
-  lastActive?: number | null
-  onClear?: () => void
+  row: PartitionCacheRow
+  onClearPartition: (partitionKey: string) => void
   t: TFunction
 }) {
+  const { label, size, category, lastActive } = row
   const dotColor =
     category === 'active' ? 'bg-success' : category === 'passive' ? 'bg-warning' : 'bg-muted'
   const categoryLabel =
@@ -141,32 +137,30 @@ export const PartitionRow = memo(function PartitionRow({
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <span className="text-ql-12 text-muted font-mono tabular-nums">{formatBytes(size)}</span>
-        {onClear && (
-          <WithTooltip label={t('partition_clear_title')}>
-            <IconButton
-              type="button"
-              size="compact"
-              variant="ghost"
-              onClick={onClear}
-              className="group/clear text-muted hover:text-foreground hover:bg-default rounded-lg p-1.5"
-              aria-label={t('partition_clear_aria', { name: label })}
+        <WithTooltip label={t('partition_clear_title')}>
+          <IconButton
+            type="button"
+            size="compact"
+            variant="ghost"
+            onClick={() => onClearPartition(row.key)}
+            className="group/clear text-muted hover:text-foreground hover:bg-default rounded-lg p-1.5"
+            aria-label={t('partition_clear_aria', { name: label })}
+          >
+            <svg
+              className={cn(HOVER_AFFORDANCE, 'm-0 size-3.5')}
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden
             >
-              <svg
-                className={cn(HOVER_AFFORDANCE, 'm-0 size-3.5')}
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden
-              >
-                <polyline points="3 6 5 6 21 6" />
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-              </svg>
-            </IconButton>
-          </WithTooltip>
-        )}
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+          </IconButton>
+        </WithTooltip>
       </div>
     </div>
   )

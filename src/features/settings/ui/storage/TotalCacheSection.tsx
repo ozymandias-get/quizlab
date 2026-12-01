@@ -61,7 +61,7 @@ const CacheDistribution = memo(function CacheDistribution({
 }) {
   const visible = segments.filter((segment) => segment.size > 0)
   if (visible.length === 0) return null
-  const sum = visible.reduce((total, segment) => total + segment.size, 0) || 1
+  const sum = visible.reduce((total, segment) => total + segment.size, 0)
   const description = visible.map((s) => `${s.label} ${formatBytes(s.size)}`).join(', ')
 
   return (
