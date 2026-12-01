@@ -377,6 +377,34 @@ export class SiteSessionConfig {
   }
 
   /**
+   * Writes one target's changed fields without touching its switch or version.
+   *
+   * @throws when the state could not be written.
+   */
+  private async updateTarget(
+    siteId: string,
+    mutate: (existing: SiteSessionTargetState) => SiteSessionTargetState,
+    failureMessage: string
+  ): Promise<void> {
+    await this.loadState()
+    if (PROHIBITED_KEYS.has(siteId)) return
+
+    const written = await this.store.update((current) => {
+      const currentState = normalizeConfigFile(current)
+      const existing = currentState.targets[siteId] ?? createTargetState(false)
+      return {
+        ...currentState,
+        targets: {
+          ...currentState.targets,
+          [siteId]: mutate(existing)
+        }
+      }
+    })
+
+    if (!written) throw new Error(failureMessage)
+  }
+
+  /**
    * Records what the last import of a site reported.
    *
    * The switch itself does not change, so the version stays: the extension
@@ -389,29 +417,16 @@ export class SiteSessionConfig {
     result: SiteSessionTargetState['lastResult'],
     error?: string
   ): Promise<void> {
-    await this.loadState()
-    if (PROHIBITED_KEYS.has(siteId)) return
-
-    const written = await this.store.update((current) => {
-      const currentState = normalizeConfigFile(current)
-      const existing = currentState.targets[siteId] ?? createTargetState(false)
-      return {
-        ...currentState,
-        targets: {
-          ...currentState.targets,
-          [siteId]: {
-            ...existing,
-            importedAt: result === 'imported' ? new Date().toISOString() : existing.importedAt,
-            lastResult: result,
-            lastError: error ?? null
-          }
-        }
-      }
-    })
-
-    if (!written) {
-      throw new Error(`[Web Session] The import result of "${siteId}" could not be written.`)
-    }
+    await this.updateTarget(
+      siteId,
+      (existing) => ({
+        ...existing,
+        importedAt: result === 'imported' ? new Date().toISOString() : existing.importedAt,
+        lastResult: result,
+        lastError: error ?? null
+      }),
+      `[Web Session] The import result of "${siteId}" could not be written.`
+    )
   }
 
   /**
@@ -425,29 +440,16 @@ export class SiteSessionConfig {
    * @throws when the state could not be written.
    */
   async quarantine(siteId: string, error: string): Promise<void> {
-    await this.loadState()
-    if (PROHIBITED_KEYS.has(siteId)) return
-
-    const written = await this.store.update((current) => {
-      const currentState = normalizeConfigFile(current)
-      const existing = currentState.targets[siteId] ?? createTargetState(false)
-      return {
-        ...currentState,
-        targets: {
-          ...currentState.targets,
-          [siteId]: {
-            ...existing,
-            lastResult: 'failed',
-            lastError: error,
-            quarantined: true
-          }
-        }
-      }
-    })
-
-    if (!written) {
-      throw new Error(`[Web Session] The quarantine of "${siteId}" could not be written.`)
-    }
+    await this.updateTarget(
+      siteId,
+      (existing) => ({
+        ...existing,
+        lastResult: 'failed',
+        lastError: error,
+        quarantined: true
+      }),
+      `[Web Session] The quarantine of "${siteId}" could not be written.`
+    )
   }
 
   /** Clears import history only after both application sessions were wiped. */

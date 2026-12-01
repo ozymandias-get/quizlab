@@ -280,35 +280,12 @@ export class SiteSessionService {
         // The old profile stays selected, so it can import the sites that were
         // cleared again. The result says exactly which ones those are instead
         // of pretending the whole change failed or succeeded.
-        result = {
-          success: false,
-          error: 'wipe_failed',
-          clearedSiteIds,
-          failedSiteIds: clear.failedSiteIds,
-          ...(Object.keys(clear.failedWipes).length > 0 ? { failedWipes: clear.failedWipes } : {}),
-          partial: clearedSiteIds.length > 0
-        }
+        result = await this.sourceChangeWipeFailure(clear, clearedSiteIds.length > 0)
       } else {
         const selected = await nativeMessagingManager.selectProfile(profileId)
         result = selected
           ? { success: true }
-          : {
-              success: false,
-              error: 'write_failed',
-              ...(clearedSiteIds.length > 0
-                ? { clearedSiteIds, failedSiteIds: [], partial: true }
-                : {})
-            }
-      }
-
-      // The clear cannot be undone, but it can be repaired: the old profile is
-      // still the source, so asking it for a full push restores the sessions
-      // that were already wiped. This is a request, not a guarantee — the
-      // extension has to be connected and auto-sync has to be on.
-      if (!result.success && clearedSiteIds.length > 0) {
-        if (await this.requestReimport()) {
-          result = { ...result, reimportRequested: true }
-        }
+          : await this.sourceChangeWriteFailure(clearedSiteIds, clearedSiteIds.length > 0)
       }
     } finally {
       nativeMessagingManager.endSelectionChange()
@@ -354,32 +331,11 @@ export class SiteSessionService {
       if (clear.failedSiteIds.length > 0 || clear.readFailed) {
         // The profile is still selected, so it can import the cleared sites
         // again. The result says which sessions were really forgotten.
-        let result: NativeMessagingProfileRemovalResult = {
-          success: false,
-          error: 'wipe_failed',
-          clearedSiteIds,
-          failedSiteIds: clear.failedSiteIds,
-          ...(Object.keys(clear.failedWipes).length > 0 ? { failedWipes: clear.failedWipes } : {}),
-          partial: clearedSiteIds.length > 0
-        }
-        if (await this.requestReimport()) {
-          result = { ...result, reimportRequested: true }
-        }
-        return result
+        return await this.sourceChangeWipeFailure(clear, true)
       }
 
       const removed = await nativeMessagingManager.removeProfile(id)
-      if (!removed) {
-        let result: NativeMessagingProfileRemovalResult = {
-          success: false,
-          error: 'write_failed',
-          ...(clearedSiteIds.length > 0 ? { clearedSiteIds, failedSiteIds: [], partial: true } : {})
-        }
-        if (await this.requestReimport()) {
-          result = { ...result, reimportRequested: true }
-        }
-        return result
-      }
+      if (!removed) return await this.sourceChangeWriteFailure(clearedSiteIds, true)
       return {
         success: true,
         ...(clearedSiteIds.length > 0 ? { clearedSiteIds } : {})
@@ -410,6 +366,47 @@ export class SiteSessionService {
    * returned separately so the caller can tell the user which sessions were
    * really forgotten and which still belong to the old profile.
    */
+  /**
+   * Shared failure result for a source change whose old sessions could not be
+   * fully wiped. The source stays selected, so it is asked to push them again.
+   */
+  private async sourceChangeWipeFailure(
+    clear: {
+      clearedSiteIds: string[]
+      failedSiteIds: string[]
+      failedWipes: Record<string, NonNullable<SiteSessionActionResult['partial']>>
+    },
+    requestReimport: boolean
+  ): Promise<NativeMessagingProfileSelectionResult> {
+    const result: NativeMessagingProfileSelectionResult = {
+      success: false,
+      error: 'wipe_failed',
+      clearedSiteIds: clear.clearedSiteIds,
+      failedSiteIds: clear.failedSiteIds,
+      ...(Object.keys(clear.failedWipes).length > 0 ? { failedWipes: clear.failedWipes } : {}),
+      partial: clear.clearedSiteIds.length > 0
+    }
+    if (!requestReimport || !(await this.requestReimport())) return result
+    return { ...result, reimportRequested: true }
+  }
+
+  /**
+   * Shared failure result when sessions were cleared but the new source could
+   * not be written. The old source is asked to restore what was cleared.
+   */
+  private async sourceChangeWriteFailure(
+    clearedSiteIds: string[],
+    requestReimport: boolean
+  ): Promise<NativeMessagingProfileSelectionResult> {
+    const result: NativeMessagingProfileSelectionResult = {
+      success: false,
+      error: 'write_failed',
+      ...(clearedSiteIds.length > 0 ? { clearedSiteIds, failedSiteIds: [], partial: true } : {})
+    }
+    if (!requestReimport || !(await this.requestReimport())) return result
+    return { ...result, reimportRequested: true }
+  }
+
   private async clearImportedSessionsAfterSourceChange(): Promise<{
     clearedSiteIds: string[]
     failedSiteIds: string[]
