@@ -3,7 +3,7 @@ import path from 'path'
 
 import { APP_CONFIG } from '../../app/constants.js'
 import { collectExpiredFiles, getDirectorySize, measureCacheBreakdown } from '../cacheMonitor.js'
-import { getActivityCategory, getCacheRules } from '../cacheRegistry.js'
+import { compareEvictionPriority, getActivityCategory, getCacheRules } from '../cacheRegistry.js'
 import { Logger } from '../logger.js'
 import { deleteBatch } from './cacheCleanupHelpers.js'
 
@@ -108,11 +108,7 @@ async function enforceSizeLimits(
   // Akıllı eviction: soğuk > pasif > aktif, aynı kategoride büyük önce
   const partitionEntries = Object.entries(breakdown.partitionCaches)
     .map(([key, size]) => ({ key, size, category: getActivityCategory(key) }))
-    .sort((a, b) => {
-      const order = { cold: 0, passive: 1, active: 2 } as const
-      if (order[a.category] !== order[b.category]) return order[a.category] - order[b.category]
-      return b.size - a.size
-    })
+    .sort(compareEvictionPriority)
 
   // 1. Önce limiti aşan partition'ları hedefle (soğuk öncelikli)
   for (const { key, size } of partitionEntries) {

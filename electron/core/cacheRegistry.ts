@@ -22,6 +22,18 @@ const ACTIVITY_TTL: Record<ActivityCategory, number> = {
   cold: 12 * 60 * 60 * 1000 // 12 saat
 }
 
+/** Eviction order used by both the cache report and the size-limit sweep. */
+export function compareEvictionPriority(
+  left: { category: ActivityCategory; size: number },
+  right: { category: ActivityCategory; size: number }
+): number {
+  const order = { cold: 0, passive: 1, active: 2 } as const
+  if (order[left.category] !== order[right.category]) {
+    return order[left.category] - order[right.category]
+  }
+  return right.size - left.size
+}
+
 const ACTIVITY_THRESHOLDS = {
   active: 60 * 60 * 1000, // 1 saat
   passive: 24 * 60 * 60 * 1000 // 24 saat

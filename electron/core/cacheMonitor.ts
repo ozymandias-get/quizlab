@@ -227,6 +227,7 @@ export async function measureSmartCacheBreakdown(): Promise<SmartCacheBreakdown>
 
   // Lazy import to avoid circular deps - cacheRegistry depends on constants only
   const {
+    compareEvictionPriority,
     getAllPartitionActivities,
     getActivityCategory,
     getEffectiveTtl,
@@ -257,11 +258,7 @@ export async function measureSmartCacheBreakdown(): Promise<SmartCacheBreakdown>
 
   // Sadece gerçekte diski olan veya aktivitesi bilinen ve boyutu >0 veya cold olanları filtrele
   // Ama UI'da tüm partition'lar gözüksün diye hepsini döndür, sıralama boyut + kategori
-  partitionDetails.sort((a, b) => {
-    const order = { cold: 0, passive: 1, active: 2 } as const
-    if (order[a.category] !== order[b.category]) return order[a.category] - order[b.category]
-    return b.size - a.size
-  })
+  partitionDetails.sort(compareEvictionPriority)
 
   const recommendation = getRecommendation(
     pressure,
