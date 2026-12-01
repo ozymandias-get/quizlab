@@ -1,5 +1,5 @@
 {
-  "threshold": 0,
+  "threshold": 5,
   "minLines": 5,
   "minTokens": 50,
   "reporters": ["html", "console"],
@@ -17,5 +17,5 @@
     "**/*.d.ts"
   ],
   "silent": false,
-  "skipLocal": true
+  "skipLocal": false
 }
