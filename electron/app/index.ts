@@ -332,19 +332,9 @@ function handleSeriousError(type: string, error: unknown) {
 }
 
 async function saveCrashReport(type: string, error: unknown): Promise<void> {
-  let fs: any, path: any
-  try {
-    fs = require('fs')
-    path = require('path')
-  } catch {
-    return
-  }
-
   const userDataPath = app.getPath('userData')
   const logsDir = path.join(userDataPath, 'logs')
-  if (!fs.existsSync(logsDir)) {
-    fs.mkdirSync(logsDir, { recursive: true })
-  }
+  await fs.mkdir(logsDir, { recursive: true })
 
   const errorMessage = error instanceof Error ? error.message : String(error)
   const errorStack = error instanceof Error ? error.stack : ''
@@ -366,7 +356,7 @@ async function saveCrashReport(type: string, error: unknown): Promise<void> {
   ].join('\n')
 
   const crashFile = path.join(logsDir, `crash-${now.replaceAll(/[.:]/g, '-')}.md`)
-  fs.writeFileSync(crashFile, crashReport, 'utf-8')
+  await fs.writeFile(crashFile, crashReport, 'utf-8')
 }
 
 function isRemoteNavigationError(error: unknown): boolean {

@@ -105,18 +105,24 @@ export class ConfigManager<T extends object> {
     })
   }
 
+  /**
+   * Writes the file through a sibling temp file and renames it into place.
+   * Both write paths use it so a partial write can never replace a good file.
+   */
+  private async persist(config: T): Promise<void> {
+    const content = JSON.stringify(config, null, 2)
+    const tempPath = `${this.filePath}.tmp`
+    await fs.writeFile(tempPath, content, 'utf8')
+    await fs.rename(tempPath, this.filePath)
+    this.cache = config
+    this.fileEnsured = true
+  }
+
   public async write(config: T): Promise<boolean> {
     return this.enqueue(async () => {
       try {
         await this.ensureFile()
-        const content = JSON.stringify(config, null, 2)
-
-        const tempPath = `${this.filePath}.tmp`
-        await fs.writeFile(tempPath, content, 'utf8')
-        await fs.rename(tempPath, this.filePath)
-
-        this.cache = config
-        this.fileEnsured = true
+        await this.persist(config)
         return true
       } catch (error) {
         this.fileEnsured = false
@@ -138,15 +144,7 @@ export class ConfigManager<T extends object> {
           current = safeParse<T>(content || '{}', {} as T)
           this.cache = current
         }
-        const updated = await updater(current)
-        const content = JSON.stringify(updated, null, 2)
-
-        const tempPath = `${this.filePath}.tmp`
-        await fs.writeFile(tempPath, content, 'utf8')
-        await fs.rename(tempPath, this.filePath)
-
-        this.cache = updated
-        this.fileEnsured = true
+        await this.persist(await updater(current))
         return true
       } catch (error) {
         this.fileEnsured = false

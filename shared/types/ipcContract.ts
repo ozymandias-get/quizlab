@@ -1,5 +1,6 @@
 import type { IPC_CHANNELS } from '../constants/ipcChannels.js'
 import type { IpcResult } from '../lib/typedIpc.js'
+import type { SelectorDiscoveryRequestOptions } from '../selectorDiscovery/types.js'
 import type {
   AiRegistryResponse,
   ClearAiModelDataInput,
@@ -20,12 +21,7 @@ import type {
   AiViewTextRequest
 } from './aiView.js'
 import type { ApiChatMessage, ApiConfig } from './apiChat.js'
-import type {
-  AiSelectorConfig,
-  AutomationConfig,
-  AutomationElementFingerprint,
-  TextInputMode
-} from './automation.js'
+import type { AiSelectorConfig, AutomationConfig, TextInputMode } from './automation.js'
 import type { CacheInfoResponse, WaitForSubmitReadyOptions } from './electronApi.js'
 import type {
   NativeMessagingExtensionInfo,
@@ -315,24 +311,7 @@ export interface IpcInvokeRequestMap {
   }
 
   [IPC_CHANNELS.AI_SELECTOR_DISCOVER]: {
-    args: [
-      hostname: string,
-      options?: {
-        viewId?: string
-        submitMode?: string
-        missingFields?: Array<'input' | 'button'>
-        preservedInput?: {
-          selector: string
-          candidates?: string[]
-          fingerprint?: AutomationElementFingerprint | null
-        } | null
-        preservedButton?: {
-          selector: string
-          candidates?: string[]
-          fingerprint?: AutomationElementFingerprint | null
-        } | null
-      } | null
-    ]
+    args: [hostname: string, options?: SelectorDiscoveryRequestOptions | null]
     result: IpcResult<{
       status: string
       hostname?: string

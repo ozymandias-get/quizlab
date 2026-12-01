@@ -238,14 +238,24 @@ export function pushToLoggerBuffer(level: LogLevel, message: string, timestamp?:
  * and the same string feeds both the buffer and this path; re-normalizing here
  * would repeat that work for every warn/error.
  */
+interface ElectronLogBridge {
+  log: (level: string, message: string, timestamp: string) => void
+}
+
 function forwardToMain(level: LogLevel, message: string) {
   // SECURITY/PERFORMANCE: In production, only forward warn and error logs
   // to the main process. Trace/debug/info logs generate unnecessary IPC
   // traffic that can impact performance on high-frequency operations.
   if (!isDev() && level !== 'warn' && level !== 'error') return
 
-  // Silently check for Electron API — avoids the console.warn side-effect in getElectronApi()
-  const api = typeof window !== 'undefined' && (window as any).electronAPI
+  // Silently check for Electron API — avoids the console.warn side-effect in getElectronApi().
+  // The bridge is read through a narrow structural type because this module is
+  // also compiled by the Node project, which does not include the renderer's
+  // `Window` augmentation.
+  const api =
+    typeof window === 'undefined'
+      ? undefined
+      : (window as unknown as { electronAPI?: ElectronLogBridge }).electronAPI
   if (!api || typeof api.log !== 'function') return
   api.log(level, message, new Date().toISOString())
 }

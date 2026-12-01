@@ -385,8 +385,7 @@ export default [
   {
     files: ['electron/core/logger.ts', 'src/shared/lib/logger.ts'],
     rules: {
-      'no-console': 'off',
-      '@typescript-eslint/no-explicit-any': 'off'
+      'no-console': 'off'
     }
   },
   {
@@ -418,25 +417,13 @@ export default [
     }
   },
   {
-    files: [
-      'src/features/ai/ui/AiSession.tsx',
-      'src/features/pdf/ui/components/GoogleDrivePanel.tsx',
-      'electron/app/index.ts',
-      'src/app/components/ui/sparkles.tsx',
-      'src/features/ai/lib/aiSenderSupport.ts'
-    ],
-    rules: {
-      '@typescript-eslint/no-explicit-any': 'off'
-    }
-  },
-  {
     files: ['scripts/**'],
     rules: {
       'no-console': 'off'
     }
   },
   {
-    files: ['src/**/*/icons/**', 'src/**/*Icon*', 'src/app/components/ui/sparkles.tsx'],
+    files: ['src/**/*/icons/**', 'src/**/*Icon*'],
     rules: {
       'jsx-a11y/alt-text': 'off',
       'jsx-a11y/no-static-element-interactions': 'off',

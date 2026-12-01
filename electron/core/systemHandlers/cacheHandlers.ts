@@ -29,6 +29,62 @@ import {
 
 const { IPC_CHANNELS } = APP_CONFIG
 
+const CACHE_STORAGE_KINDS = ['serviceworkers', 'cachestorage'] as const
+type PartitionStorageKind = (typeof APP_CONFIG.CLEANUP.PARTITION_STORAGE_TYPES)[number]
+
+async function clearPartitionCaches(
+  partitions: Iterable<string>,
+  storages: readonly PartitionStorageKind[],
+  parallel = true
+): Promise<void> {
+  const clear = async (partition: string) => {
+    const partitionSession = session.fromPartition(partition)
+    await partitionSession.clearCache()
+    await partitionSession.clearStorageData({ storages: [...storages] })
+  }
+  const list = [...partitions]
+  if (parallel) {
+    await Promise.all(list.map(clear))
+    return
+  }
+  for (const partition of list) {
+    await clear(partition)
+  }
+}
+
+/** Cache info carries a live copy of the scheduler's auto-clean switch. */
+async function withAutoCleanConfig(
+  info: Awaited<ReturnType<typeof getCacheInfo>>
+): Promise<Awaited<ReturnType<typeof getCacheInfo>>> {
+  try {
+    const { getAutoCleanConfig } = await import('../cacheScheduler.js')
+    const config = getAutoCleanConfig()
+    if (info.smart) {
+      info.smart.autoClean = {
+        enabled: config.enabled,
+        lastAutoCleanAt: config.lastAutoCleanAt
+      }
+    }
+  } catch {
+    // The stored snapshot is still useful when the scheduler is unavailable.
+  }
+  return info
+}
+
+async function getUnprotectedStoredPartitions(
+  userDataPath: string,
+  channel: string
+): Promise<string[]> {
+  const allPartitions = await getStoredPartitions(userDataPath)
+  return [...allPartitions].filter((partition) => {
+    if (isProtectedPartition(partition)) {
+      logProtectedPartitionSkip(channel, partition)
+      return false
+    }
+    return true
+  })
+}
+
 const EMPTY_CACHE_INFO: Awaited<ReturnType<typeof getCacheInfo>> = {
   breakdown: {
     chromiumCache: 0,
@@ -58,24 +114,9 @@ export function registerCacheHandlers(): void {
 
         await session.defaultSession.clearCache()
 
-        const allPartitions = await getStoredPartitions(userDataPath)
-
-        const filtered = [...allPartitions].filter((partition) => {
-          if (isProtectedPartition(partition)) {
-            logProtectedPartitionSkip('CLEAR_CACHE', partition)
-            return false
-          }
-          return true
-        })
-
-        const clearPromises = filtered.map(async (partition) => {
-          const pSession = session.fromPartition(partition)
-          await pSession.clearCache()
-          await pSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] })
-        })
-
-        await Promise.all(clearPromises)
-        await clearSafeCacheDirectories(userDataPath, new Set(filtered))
+        const partitions = await getUnprotectedStoredPartitions(userDataPath, 'CLEAR_CACHE')
+        await clearPartitionCaches(partitions, CACHE_STORAGE_KINDS)
+        await clearSafeCacheDirectories(userDataPath, new Set(partitions))
         invalidateCacheInfo()
 
         return success(true)
@@ -107,13 +148,10 @@ export function registerCacheHandlers(): void {
         const userDataPath = app.getPath('userData')
         const targetPartitions = new Set<string>([partition])
 
-        for (const targetPartition of targetPartitions) {
-          const pSession = session.fromPartition(targetPartition)
-          await pSession.clearCache()
-          await pSession.clearStorageData({
-            storages: cacheOnly ? ['serviceworkers', 'cachestorage'] : [...MODEL_STORAGE_TYPES]
-          })
-        }
+        await clearPartitionCaches(
+          targetPartitions,
+          cacheOnly ? CACHE_STORAGE_KINDS : MODEL_STORAGE_TYPES
+        )
         await clearSafeCacheDirectories(userDataPath, targetPartitions, false)
         invalidateCacheInfo()
 
@@ -133,31 +171,10 @@ export function registerCacheHandlers(): void {
     async () => {
       try {
         const cached = getCachedCacheInfo()
-        if (cached) {
-          // Enrich cached with live autoClean config if possible
-          try {
-            const { getAutoCleanConfig } = await import('../cacheScheduler.js')
-            const cfg = getAutoCleanConfig()
-            if (cached.smart) {
-              cached.smart.autoClean = {
-                enabled: cfg.enabled,
-                lastAutoCleanAt: cfg.lastAutoCleanAt
-              }
-            }
-          } catch {}
-          return success(cached)
-        }
+        if (cached) return success(await withAutoCleanConfig(cached))
 
         const now = Date.now()
-        const info = await getCacheInfo()
-        // Enrich with scheduler config
-        try {
-          const { getAutoCleanConfig } = await import('../cacheScheduler.js')
-          const cfg = getAutoCleanConfig()
-          if (info.smart) {
-            info.smart.autoClean = { enabled: cfg.enabled, lastAutoCleanAt: cfg.lastAutoCleanAt }
-          }
-        } catch {}
+        const info = await withAutoCleanConfig(await getCacheInfo())
         setCachedCacheInfo(info, now)
         return success(info)
       } catch (error) {
@@ -201,17 +218,12 @@ export function registerCacheHandlers(): void {
           // Soğuk partition'ları temizle
           const { getActivityCategory } = await import('../cacheRegistry.js')
           const info = await getCacheInfo()
-          const coldPartitions = Object.entries(info.breakdown.partitionCaches)
+          const targetsToClean = Object.entries(info.breakdown.partitionCaches)
             .filter(([key, size]) => size > 0 && getActivityCategory(key) === 'cold')
             .map(([key]) => `persist:${key}`)
             .filter((p) => !isProtectedPartition(p))
 
-          const targetsToClean = coldPartitions
-          for (const partition of targetsToClean) {
-            const pSession = session.fromPartition(partition)
-            await pSession.clearCache()
-            await pSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] })
-          }
+          await clearPartitionCaches(targetsToClean, CACHE_STORAGE_KINDS, false)
           await clearSafeCacheDirectories(userDataPath, new Set(targetsToClean))
           // Ek: süresi dolmuş soğuk dosyaları da temizle
           const { runIdleCleanup } = await import('../cacheCleanup/index.js')
@@ -223,14 +235,12 @@ export function registerCacheHandlers(): void {
         }
 
         if (action === 'clean_all') {
-          const allPartitions = await getStoredPartitions(userDataPath)
-          const filtered = [...allPartitions].filter((p) => !isProtectedPartition(p))
-          for (const partition of filtered) {
-            const pSession = session.fromPartition(partition)
-            await pSession.clearCache()
-            await pSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] })
-          }
-          await clearSafeCacheDirectories(userDataPath, new Set(filtered))
+          const partitions = await getUnprotectedStoredPartitions(
+            userDataPath,
+            'SMART_CACHE_ACTION'
+          )
+          await clearPartitionCaches(partitions, CACHE_STORAGE_KINDS, false)
+          await clearSafeCacheDirectories(userDataPath, new Set(partitions))
           const { runManualCleanup } = await import('../cacheCleanup/index.js')
           const cleanup = await runManualCleanup()
           if (cleanup.errors > 0) throw new Error('Manual cache cleanup was incomplete')
@@ -258,24 +268,9 @@ export function registerCacheHandlers(): void {
 
         await session.defaultSession.clearCache()
 
-        const allPartitions = await getStoredPartitions(userDataPath)
-
-        const filtered = [...allPartitions].filter((partition) => {
-          if (isProtectedPartition(partition)) {
-            logProtectedPartitionSkip('DEEP_CLEAN_CACHE', partition)
-            return false
-          }
-          return true
-        })
-
-        const clearPromises = filtered.map(async (partition) => {
-          const pSession = session.fromPartition(partition)
-          await pSession.clearCache()
-          await pSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] })
-        })
-
-        await Promise.all(clearPromises)
-        await clearSafeCacheDirectories(userDataPath, new Set(filtered))
+        const partitions = await getUnprotectedStoredPartitions(userDataPath, 'DEEP_CLEAN_CACHE')
+        await clearPartitionCaches(partitions, CACHE_STORAGE_KINDS)
+        await clearSafeCacheDirectories(userDataPath, new Set(partitions))
         const cleanup = await runManualCleanup()
         if (cleanup.errors > 0) throw new Error('Manual cache cleanup was incomplete')
         invalidateCacheInfo()
