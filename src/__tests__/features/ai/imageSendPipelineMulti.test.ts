@@ -2,7 +2,7 @@ import type { AiContentController } from '@shared-core/types/aiContent'
 
 import { cancelContentSends } from '@features/ai/lib/aiSenderSupport'
 import { resolveSendOutcome } from '@app/ui/aiSendComposer/sendOutcome'
-import { executeBulkSendPipeline } from '@features/ai/lib/send/bulkSendPipeline'
+import { executeImageSendPipeline } from '@features/ai/lib/send/imageSendPipeline'
 import { nowMs } from '@features/ai/lib/send/sendDiagnostics'
 
 import { describe, expect, it, vi, beforeEach } from 'vitest'
@@ -99,10 +99,10 @@ function baseParams(content: AiContentController, scripts: string[]) {
     generateWaitForSubmitReadyScript: vi.fn().mockResolvedValue('/*ready*/'),
     generateClickSendScript: vi.fn().mockResolvedValue('/*click*/'),
     scripts
-  } as unknown as Parameters<typeof executeBulkSendPipeline>[0]
+  } as unknown as Parameters<typeof executeImageSendPipeline>[0]
 }
 
-describe('executeBulkSendPipeline — single-message contract', () => {
+describe('executeImageSendPipeline — single-message contract', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.resolveSendContext.mockResolvedValue({
@@ -119,7 +119,7 @@ describe('executeBulkSendPipeline — single-message contract', () => {
     const { content, scripts } = makeContent()
     const params = baseParams(content, scripts)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.success).toBe(true)
     expect(result.mode).toBe('auto_click_with_prompt')
@@ -140,7 +140,7 @@ describe('executeBulkSendPipeline — single-message contract', () => {
     const { content, scripts } = makeContent()
     const params = baseParams(content, scripts)
 
-    await executeBulkSendPipeline(params)
+    await executeImageSendPipeline(params)
 
     // 3 görsel → 2 ara hazır-olma doğrulaması (her yapıştırmadan sonra) +
     // submit öncesi 1 doğrulama = 3.
@@ -157,10 +157,10 @@ describe('executeBulkSendPipeline — single-message contract', () => {
   it('stages without submitting when auto-send is off', async () => {
     const { content, scripts } = makeContent()
     const params = { ...baseParams(content, scripts), effectiveAutoSend: false } as Parameters<
-      typeof executeBulkSendPipeline
+      typeof executeImageSendPipeline
     >[0]
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.success).toBe(true)
     expect(['paste_and_prompt', 'paste_only']).toContain(result.mode)
@@ -172,7 +172,7 @@ describe('executeBulkSendPipeline — single-message contract', () => {
     const { content, scripts } = makeContent()
     const params = baseParams(content, scripts)
 
-    await executeBulkSendPipeline(params)
+    await executeImageSendPipeline(params)
 
     const clickScripts = scripts.filter((s) => s === '/*click*/')
     expect(clickScripts).toHaveLength(1)
@@ -192,7 +192,7 @@ describe('executeBulkSendPipeline — single-message contract', () => {
  * "İkinci kopya oluşmadığını" doğrulamak için `resolveSendOutcome` üzerinden
  * gidilir: `resendSafe: false` geliyorsa composer "Tekrar dene"yi sunmaz.
  */
-describe('executeBulkSendPipeline — partial application is never auto-resendable', () => {
+describe('executeImageSendPipeline — partial application is never auto-resendable', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.resolveSendContext.mockResolvedValue({
@@ -206,7 +206,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
   })
 
   /** Pipeline sonucunu composer'ın gördüğü gönderim durumuna çevirir. */
-  const asOutcome = (result: Awaited<ReturnType<typeof executeBulkSendPipeline>>) =>
+  const asOutcome = (result: Awaited<ReturnType<typeof executeImageSendPipeline>>) =>
     resolveSendOutcome(result)
 
   it('reports not_started when the FIRST image cannot be pasted (retry is safe)', async () => {
@@ -216,7 +216,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
     mocks.safeContentPaste.mockResolvedValue(false)
     const params = baseParams(content, scripts)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.success).toBe(false)
     expect(result.error).toBe('paste_failed')
@@ -230,7 +230,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
   it('does not paste again when the native paste response is lost', async () => {
     const { content, mocks: contentMocks, scripts } = makeContent()
     contentMocks.paste.mockRejectedValueOnce(new Error('response lost'))
-    const result = await executeBulkSendPipeline(baseParams(content, scripts))
+    const result = await executeImageSendPipeline(baseParams(content, scripts))
     expect(result).toMatchObject({ success: false, error: 'paste_not_applied', stage: 'uncertain' })
     expect(mocks.safeContentPaste).not.toHaveBeenCalled()
     expect(asOutcome(result).resendSafe).toBe(false)
@@ -240,7 +240,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
     const { content, mocks: contentMocks, scripts } = makeContent()
     contentMocks.paste.mockResolvedValueOnce(false)
     mocks.safeContentPaste.mockResolvedValueOnce(null)
-    const result = await executeBulkSendPipeline(baseParams(content, scripts))
+    const result = await executeImageSendPipeline(baseParams(content, scripts))
     expect(result).toMatchObject({ success: false, error: 'paste_not_applied', stage: 'uncertain' })
     expect(asOutcome(result).resendSafe).toBe(false)
   })
@@ -252,7 +252,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
     mocks.safeContentPaste.mockResolvedValue(false)
     const params = baseParams(content, scripts)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.error).toBe('paste_failed')
     expect(result.stage).toBe('partial')
@@ -269,7 +269,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
     ;(params.generateWaitForSubmitReadyScript as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       new Error('generator unavailable')
     )
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
     expect(result).toMatchObject({ success: false, stage: 'partial' })
     expect(asOutcome(result).resendSafe).toBe(false)
   })
@@ -283,7 +283,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
     mocks.safeContentPaste.mockResolvedValue(false)
     const params = baseParams(content, scripts)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(content.paste).toHaveBeenCalledTimes(3)
     expect(result.stage).toBe('partial')
@@ -298,7 +298,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
       .mockResolvedValueOnce(true)
       .mockResolvedValue(false)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.error).toBe('clipboard_failed')
     expect(result.stage).toBe('partial')
@@ -310,7 +310,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
     const params = baseParams(content, scripts)
     ;(params.generateAutoSendScript as ReturnType<typeof vi.fn>).mockResolvedValue(null)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(content.paste).toHaveBeenCalledTimes(3)
     expect(result.stage).toBe('partial')
@@ -330,7 +330,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
       .mockResolvedValueOnce('/*ready*/')
       .mockResolvedValue(null)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(content.paste).toHaveBeenCalledTimes(3)
     // Pipeline dürüst bir aşama bildirir: hedefe **her şey** yazıldı
@@ -356,7 +356,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
       return pasteCalls <= 3
     }) as unknown as typeof params.canUseContent
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.error).toBe('webview_destroyed')
     expect(result.stage).toBe('partial')
@@ -369,7 +369,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
     // Tıkla gönder betiği üretilemez → click adımı başarısız.
     ;(params.generateClickSendScript as ReturnType<typeof vi.fn>).mockResolvedValue(null)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.error).toBe('autosend_failed_draft_saved')
     expect(asOutcome(result).kind).toBe('incomplete')
@@ -383,7 +383,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
         ? { success: false, error: 'submit_unverified', submitOutcome: 'delivery_unconfirmed' }
         : { success: true, action: 'submit_ready' }
     )
-    const result = await executeBulkSendPipeline(baseParams(content, scripts))
+    const result = await executeImageSendPipeline(baseParams(content, scripts))
     expect(result).toMatchObject({ success: false, error: 'submit_unverified', stage: 'uncertain' })
     expect(asOutcome(result).resendSafe).toBe(false)
   })
@@ -392,7 +392,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
     const { content, scripts } = makeContent()
     const params = baseParams(content, scripts)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.stage).toBe('applied')
     expect(asOutcome(result).kind).toBe('delivered')
@@ -403,9 +403,9 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
     const params = {
       ...baseParams(content, scripts),
       effectiveAutoSend: false
-    } as Parameters<typeof executeBulkSendPipeline>[0]
+    } as Parameters<typeof executeImageSendPipeline>[0]
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.stage).toBe('applied')
     // Auto-send kapalı: teslim iddiası yok, "hazırlandı" denir.
@@ -417,9 +417,9 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
     const params = {
       ...baseParams(content, scripts),
       imageDataUrls: ['data:image/png;base64,AAA', 'https://example.com/x.png']
-    } as Parameters<typeof executeBulkSendPipeline>[0]
+    } as Parameters<typeof executeImageSendPipeline>[0]
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.error).toBe('invalid_image_format')
     expect(content.paste).not.toHaveBeenCalled()
@@ -435,7 +435,7 @@ describe('executeBulkSendPipeline — partial application is never auto-resendab
  * settle + IPC süresi prompt/submit adımlarını bekletmemelidir — aksi halde
  * her görsel gönderimine sabit ~700ms gecikme eklerdi.
  */
-describe('executeBulkSendPipeline — clipboard restore lifecycle', () => {
+describe('executeImageSendPipeline — clipboard restore lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.resolveSendContext.mockResolvedValue({
@@ -461,7 +461,7 @@ describe('executeBulkSendPipeline — clipboard restore lifecycle', () => {
       return '/*focus*/'
     })
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.success).toBe(true)
     // Tam olarak bir kez geri yükleme: `void restore()` ile arka planda
@@ -494,7 +494,7 @@ describe('executeBulkSendPipeline — clipboard restore lifecycle', () => {
       })
     const params = baseParams(content, scripts)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.success).toBe(false)
     // Yarım kalan gönderim bile panoyu geri vermek zorunda: `finally` çalışır
@@ -509,7 +509,7 @@ describe('executeBulkSendPipeline — clipboard restore lifecycle', () => {
     const { content, scripts } = makeContent()
     const params = baseParams(content, scripts)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.success).toBe(true)
     const copyCalls = (params.copyImageToClipboard as ReturnType<typeof vi.fn>).mock.calls
@@ -535,9 +535,9 @@ describe('executeBulkSendPipeline — clipboard restore lifecycle', () => {
       // Üretimde olduğu gibi performans tabanlı başlangıç: `totalMs`
       // `nowMs() - requestStartedAt` olarak hesaplanır.
       requestStartedAt: nowMs()
-    } as Parameters<typeof executeBulkSendPipeline>[0]
+    } as Parameters<typeof executeImageSendPipeline>[0]
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.success).toBe(true)
     expect(result.mode).toBe('paste_only')
@@ -576,7 +576,7 @@ describe('executeBulkSendPipeline — clipboard restore lifecycle', () => {
     )
     const params = baseParams(content, scripts)
 
-    const result = await executeBulkSendPipeline(params)
+    const result = await executeImageSendPipeline(params)
 
     expect(result.success).toBe(true)
     expect(result.submitOutcome).toBe('delivery_unconfirmed')
@@ -596,7 +596,7 @@ describe('executeBulkSendPipeline — clipboard restore lifecycle', () => {
  * yapıştırılmamalıdır. `canUseContent` yalnızca kimlik ve yok edilme
  * durumunu kontrol eder; iptal ayrı bir durumdur.
  */
-describe('executeBulkSendPipeline — cancellation', () => {
+describe('executeImageSendPipeline — cancellation', () => {
   beforeEach(() => {
     mocks.resolveSendContext.mockResolvedValue({
       aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
@@ -619,7 +619,7 @@ describe('executeBulkSendPipeline — cancellation', () => {
       return true
     })
 
-    const run = executeBulkSendPipeline(params)
+    const run = executeImageSendPipeline(params)
     await vi.waitFor(() => expect(copyCount).toBe(2))
 
     cancelContentSends(content)

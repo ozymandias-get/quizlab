@@ -78,7 +78,7 @@ async function reserveClipboardSnapshot(scope?: string): Promise<SnapshotReserva
   try {
     if (scope) {
       // Checked before the await below on purpose: copies of one send arrive
-      // sequentially from `bulkSendPipeline.ts` (`await` per image in the paste
+      // sequentially from `imageSendPipeline.ts` (`await` per image in the paste
       // loop) and all carry the same scope, so a second copy of the same scope
       // cannot be racing this lookup. Concurrent copies would need a real lock.
       const existing = clipboardSnapshots.find((snapshot) => snapshot.scope === scope)

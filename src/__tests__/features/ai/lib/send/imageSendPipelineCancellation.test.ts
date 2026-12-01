@@ -71,7 +71,7 @@ function baseParams(content: AiContentController) {
     configCache: { key: null, cache: null },
     activePromptText: null,
     promptText: undefined,
-    imageDataUrl: 'data:image/png;base64,AAA',
+    imageDataUrls: ['data:image/png;base64,AAA'],
     effectiveAutoSend: false,
     textInputMode: 'auto' as never,
     typingSpeed: 0,

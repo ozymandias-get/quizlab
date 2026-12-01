@@ -27,7 +27,12 @@ import {
   roundMs
 } from '../lib/send/sendDiagnostics'
 import { resolveAutoSend } from '../lib/sendUtils'
-import type { AiSendOptions, SendImageResult, SendTextResult } from '../model/types'
+import type {
+  AiSendDiagnostics,
+  AiSendOptions,
+  SendImageResult,
+  SendTextResult
+} from '../model/types'
 import { usePrompts } from './usePrompts'
 import { useTextInputMode } from './useTextInputMode'
 
@@ -77,6 +82,46 @@ export function useAiSender(
     if (content) cancelContentSends(content)
   }, [contentRef])
 
+  /**
+   * Runs one pipeline inside the content's send queue and fills the two timing
+   * fields every send reports. The text and image paths differ only in the
+   * pipeline they load, so this ordering, cancellation and error mapping live
+   * here instead of being repeated in each public sender.
+   */
+  const executeQueued = useCallback(
+    async <T extends SendTextResult | SendImageResult>(
+      scheduledContent: AiContentController,
+      diagnostics: AiSendDiagnostics,
+      requestStartedAt: number,
+      label: 'Text' | 'Image',
+      run: (content: AiContentController) => Promise<T>
+    ): Promise<T> => {
+      const executeOnContent = async (content: AiContentController): Promise<T> => {
+        diagnostics.timings.queueWaitMs = roundMs(nowMs() - requestStartedAt)
+        const pipelineStartedAt = nowMs()
+        try {
+          return await run(content)
+        } catch (error) {
+          return handlePipelineError(error, diagnostics, requestStartedAt, `${label} pipeline`) as T
+        } finally {
+          // Kuyruk dışı pipeline süresi imzası: `totalMs ≈ queueWaitMs +
+          // pipelineMs`. Ölçüm pipeline promise'i (finally/restore dahil)
+          // çözüldükten sonra tamamlanır.
+          diagnostics.timings.pipelineMs = roundMs(nowMs() - pipelineStartedAt)
+        }
+      }
+
+      return queueForContent(scheduledContent, async () => {
+        try {
+          return await executeOnContent(scheduledContent)
+        } catch (error) {
+          return handlePipelineError(error, diagnostics, requestStartedAt, `${label} queue`) as T
+        }
+      })
+    },
+    []
+  )
+
   const sendTextToAI = useCallback(
     (text: string, options: AiSendOptions = {}): Promise<SendTextResult> => {
       const scheduledContent = contentRef.current
@@ -102,13 +147,14 @@ export function useAiSender(
         )
       }
 
-      const execute = async (content: AiContentController): Promise<SendTextResult> => {
-        diagnostics.timings.queueWaitMs = roundMs(nowMs() - requestStartedAt)
-        const pipelineStartedAt = nowMs()
-
-        try {
+      return executeQueued(
+        scheduledContent,
+        diagnostics,
+        requestStartedAt,
+        'Text',
+        async (content) => {
           const { executeTextSendPipeline } = await import('../lib/send/textSendPipeline')
-          return await executeTextSendPipeline({
+          return executeTextSendPipeline({
             contentRef,
             content,
             scheduledContent,
@@ -127,23 +173,8 @@ export function useAiSender(
             canUseContent,
             generateAutoSendScript
           })
-        } catch (error) {
-          return handlePipelineError(error, diagnostics, requestStartedAt, 'Text pipeline')
-        } finally {
-          // Kuyruk dışı pipeline süresi imzası: `totalMs ≈ queueWaitMs +
-          // pipelineMs`. Ölçüm pipeline promise'i (finally/restore dahil)
-          // çözüldükten sonra tamamlanır.
-          diagnostics.timings.pipelineMs = roundMs(nowMs() - pipelineStartedAt)
         }
-      }
-
-      return queueForContent(scheduledContent, async () => {
-        try {
-          return await execute(scheduledContent)
-        } catch (error) {
-          return handlePipelineError(error, diagnostics, requestStartedAt, 'Text queue')
-        }
-      })
+      )
     },
     [
       activePromptText,
@@ -152,6 +183,7 @@ export function useAiSender(
       autoSend,
       canUseContent,
       currentAI,
+      executeQueued,
       generateAutoSendScript,
       queryClient,
       textInputMode,
@@ -160,8 +192,17 @@ export function useAiSender(
     ]
   )
 
-  const sendImageToAI = useCallback(
-    (imageDataUrl: string, options: AiSendOptions = {}): Promise<SendImageResult> => {
+  /**
+   * Shared image/bulk send. `invalidInput` is computed by the wrappers so the
+   * single-image path keeps returning `invalid_input` for an empty string while
+   * the bulk path rejects an empty array; both otherwise use the same pipeline.
+   */
+  const sendImagesToAI = useCallback(
+    (
+      imageDataUrls: string[],
+      options: AiSendOptions,
+      invalidInput: boolean
+    ): Promise<SendImageResult> => {
       const scheduledContent = contentRef.current
       const requestStartedAt = nowMs()
       const effectiveAutoSend = resolveAutoSend(autoSend, options)
@@ -172,7 +213,7 @@ export function useAiSender(
         autoSend: effectiveAutoSend
       })
 
-      if (!scheduledContent || !imageDataUrl.trim()) {
+      if (!scheduledContent || invalidInput) {
         return Promise.resolve(
           attachDiagnostics(
             { success: false, error: 'invalid_input' },
@@ -182,99 +223,14 @@ export function useAiSender(
         )
       }
 
-      const execute = async (content: AiContentController): Promise<SendImageResult> => {
-        diagnostics.timings.queueWaitMs = roundMs(nowMs() - requestStartedAt)
-        const pipelineStartedAt = nowMs()
-
-        try {
+      return executeQueued(
+        scheduledContent,
+        diagnostics,
+        requestStartedAt,
+        'Image',
+        async (content) => {
           const { executeImageSendPipeline } = await import('../lib/send/imageSendPipeline')
-          return await executeImageSendPipeline({
-            contentRef,
-            content,
-            scheduledContent,
-            aiRegistry,
-            currentAI,
-            queryClient,
-            configCache: configCache.current,
-            activePromptText,
-            promptText: options.promptText,
-            appendPromptAfterPaste: options.appendPromptAfterPaste,
-            imageDataUrl,
-            effectiveAutoSend,
-            textInputMode,
-            typingSpeed,
-            requestStartedAt,
-            diagnostics,
-            canUseContent,
-            copyImageToClipboard,
-            generateAutoSendScript,
-            generateFocusScript,
-            generateWaitForSubmitReadyScript,
-            generateClickSendScript
-          })
-        } catch (error) {
-          return handlePipelineError(error, diagnostics, requestStartedAt, 'Image pipeline')
-        } finally {
-          diagnostics.timings.pipelineMs = roundMs(nowMs() - pipelineStartedAt)
-        }
-      }
-
-      return queueForContent(scheduledContent, async () => {
-        try {
-          return await execute(scheduledContent)
-        } catch (error) {
-          return handlePipelineError(error, diagnostics, requestStartedAt, 'Image queue')
-        }
-      })
-    },
-    [
-      activePromptText,
-      activeTabId,
-      aiRegistry,
-      autoSend,
-      canUseContent,
-      copyImageToClipboard,
-      currentAI,
-      generateAutoSendScript,
-      generateClickSendScript,
-      generateFocusScript,
-      generateWaitForSubmitReadyScript,
-      queryClient,
-      textInputMode,
-      typingSpeed,
-      contentRef
-    ]
-  )
-
-  const sendBulkToAI = useCallback(
-    (imageDataUrls: string[], options: AiSendOptions = {}): Promise<SendImageResult> => {
-      const scheduledContent = contentRef.current
-      const requestStartedAt = nowMs()
-      const effectiveAutoSend = resolveAutoSend(autoSend, options)
-      const diagnostics = createSendDiagnostics({
-        pipeline: 'image',
-        currentAI,
-        activeTabId,
-        autoSend: effectiveAutoSend
-      })
-
-      if (!scheduledContent || imageDataUrls.length === 0) {
-        return Promise.resolve(
-          attachDiagnostics(
-            { success: false, error: 'invalid_input' },
-            diagnostics,
-            requestStartedAt
-          )
-        )
-      }
-
-      const execute = async (content: AiContentController): Promise<SendImageResult> => {
-        diagnostics.timings.queueWaitMs = roundMs(nowMs() - requestStartedAt)
-        const pipelineStartedAt = nowMs()
-
-        try {
-          const { executeBulkSendPipeline } = await import('../lib/send/bulkSendPipeline')
-          return await executeBulkSendPipeline({
+          return executeImageSendPipeline({
             contentRef,
             content,
             scheduledContent,
@@ -298,20 +254,8 @@ export function useAiSender(
             generateWaitForSubmitReadyScript,
             generateClickSendScript
           })
-        } catch (error) {
-          return handlePipelineError(error, diagnostics, requestStartedAt, 'Bulk pipeline')
-        } finally {
-          diagnostics.timings.pipelineMs = roundMs(nowMs() - pipelineStartedAt)
         }
-      }
-
-      return queueForContent(scheduledContent, async () => {
-        try {
-          return await execute(scheduledContent)
-        } catch (error) {
-          return handlePipelineError(error, diagnostics, requestStartedAt, 'Bulk queue')
-        }
-      })
+      )
     },
     [
       activePromptText,
@@ -321,6 +265,7 @@ export function useAiSender(
       canUseContent,
       copyImageToClipboard,
       currentAI,
+      executeQueued,
       generateAutoSendScript,
       generateClickSendScript,
       generateFocusScript,
@@ -330,6 +275,18 @@ export function useAiSender(
       typingSpeed,
       contentRef
     ]
+  )
+
+  const sendImageToAI = useCallback(
+    (imageDataUrl: string, options: AiSendOptions = {}): Promise<SendImageResult> =>
+      sendImagesToAI([imageDataUrl], options, !imageDataUrl.trim()),
+    [sendImagesToAI]
+  )
+
+  const sendBulkToAI = useCallback(
+    (imageDataUrls: string[], options: AiSendOptions = {}): Promise<SendImageResult> =>
+      sendImagesToAI(imageDataUrls, options, imageDataUrls.length === 0),
+    [sendImagesToAI]
   )
 
   return { sendTextToAI, sendImageToAI, sendBulkToAI, cancelOngoing }

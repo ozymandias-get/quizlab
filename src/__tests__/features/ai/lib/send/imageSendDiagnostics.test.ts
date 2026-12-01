@@ -56,7 +56,7 @@ function baseParams(overrides: Record<string, unknown> = {}) {
     queryClient: {} as never,
     configCache: { current: {} } as never,
     activePromptText: null,
-    imageDataUrl: PNG,
+    imageDataUrls: [PNG],
     effectiveAutoSend: true,
     textInputMode: 'value' as never,
     typingSpeed: 0,

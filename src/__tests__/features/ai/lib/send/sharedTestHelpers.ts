@@ -8,7 +8,7 @@
  *   - pipelineUtils.test.ts
  *   - imageClipboard.test.ts
  *   - imageSendDiagnostics.test.ts
- *   - bulkSendPipeline.test.ts (one directory up)
+ *   - imageSendPipelineMulti.test.ts (one directory up)
  */
 import type { AiContentController } from '@shared-core/types/aiContent'
 

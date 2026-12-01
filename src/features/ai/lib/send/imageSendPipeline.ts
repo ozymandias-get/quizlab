@@ -41,9 +41,11 @@ interface ImageSendPipelineParams {
   queryClient: QueryClient
   configCache: ConfigCache
   activePromptText: string | null
+  /** Birleştirilmiş gövde + not (kaynak başlıkları dahil, kayıtlı prompt hariç). */
   promptText?: string
   appendPromptAfterPaste?: boolean
-  imageDataUrl: string
+  /** Tek mesajın tüm görsel ekleri (sıralı, data: URL). */
+  imageDataUrls: string[]
   effectiveAutoSend: boolean
   textInputMode: TextInputMode
   typingSpeed: number
@@ -67,6 +69,16 @@ interface ImageSendPipelineParams {
   generateClickSendScript: (config: ReturnType<typeof toAutomationConfig>) => Promise<string | null>
 }
 
+/**
+ * Bir veya daha çok görseli tek AI mesajı olarak gönderir: tüm ekler sırayla
+ * yapıştırılır, prompt yalnızca bir kez eklenir, tek submit yapılır.
+ *
+ * Magic Selector onarım mekanizması korunur (tek rapor, fire-and-forget).
+ * Görseller arasında sabit bekleme yoktur: her yapıştırmadan sonra submit-ready
+ * betiği ile gerçek hazır olma doğrulaması yapılır, yalnızca alan hazırsa
+ * sıradaki ek yapıştırılır. Submit'ten önce de tek bir submit-ready beklemesi
+ * koşar (görsel sayısına göre ölçeklenir).
+ */
 export async function executeImageSendPipeline(
   params: ImageSendPipelineParams
 ): Promise<SendImageResult> {
@@ -81,7 +93,7 @@ export async function executeImageSendPipeline(
     activePromptText,
     promptText,
     appendPromptAfterPaste,
-    imageDataUrl,
+    imageDataUrls,
     effectiveAutoSend,
     textInputMode,
     typingSpeed,
@@ -95,13 +107,22 @@ export async function executeImageSendPipeline(
     generateClickSendScript
   } = params
 
-  if (!imageDataUrl.startsWith('data:image/')) {
-    Logger.error('[useAiSender] Invalid image format')
+  if (imageDataUrls.length === 0) {
     return attachDiagnostics(
-      { success: false, error: 'invalid_image_format' },
+      { success: false, error: 'invalid_input' },
       diagnostics,
       requestStartedAt
     )
+  }
+  for (const url of imageDataUrls) {
+    if (!url.startsWith('data:image/')) {
+      Logger.error('[imageSend] Invalid image format')
+      return attachDiagnostics(
+        { success: false, error: 'invalid_image_format' },
+        diagnostics,
+        requestStartedAt
+      )
+    }
   }
 
   const resolveStartedAt = nowMs()
@@ -117,38 +138,37 @@ export async function executeImageSendPipeline(
   diagnostics.timings.configResolveMs = roundMs(nowMs() - resolveStartedAt)
 
   if (isSendError(resolved)) {
-    if (resolved.actualUrl) {
-      diagnostics.currentUrl = resolved.actualUrl
-    }
+    if (resolved.actualUrl) diagnostics.currentUrl = resolved.actualUrl
     return attachDiagnostics(resolved, diagnostics, requestStartedAt)
   }
 
   diagnostics.currentUrl = resolved.currentUrl
   const effectivePromptText = mergePromptText(activePromptText, promptText)
-  const minimumReadyWaitMs = Math.max(
+  // N görsel için bekleme bütçesi doğrusal ölçeklenir (tavanlı).
+  const perImageWait = Math.max(
     resolved.aiConfig.imageWaitTime ?? IMAGE_UPLOAD_WAIT_DELAY,
     IMAGE_UPLOAD_WAIT_DELAY
   )
+  // A single image keeps the configured budget; several images share one
+  // linear budget with a cap so a bulk paste cannot stall for minutes.
+  const minimumReadyWaitMs =
+    imageDataUrls.length > 1 ? Math.min(perImageWait * imageDataUrls.length, 8000) : perImageWait
   const submitReadyTimeoutMs = minimumReadyWaitMs + IMAGE_SUBMIT_READY_TIMEOUT_BUFFER
   let promptApplied = false
 
   /**
-   * Hedefe **gerçekte ne bırakıldığı** izlenir; karar hata kodundan değil
-   * bundan okunur. `paste_failed` tek görselde "hiç yapışmadı" demektir
-   * (güvenli tekrar), `paste_not_applied` ise "yapıştırma gönderildi ama
-   * sayfa uygulamış mı bilmiyoruz" demektir (belirsiz → tekrar yapılmaz).
+   * Hedefe **gerçekte ne bırakıldığı**, hatadan bağımsız olarak izlenir.
+   *
+   * `paste_failed` kodu ilk görselde dönerse hedef boştur (güvenli tekrar);
+   * üçüncü görselde dönerse ilk ikisi kutunun içindedir (tekrar mükerrer
+   * mesaj üretir). Aynı kod, iki farklı gerçeği anlattığı için karar hata
+   * kodundan değil **buradan** okunur.
    */
   let stage: SendStage = 'not_started'
 
   /** Sonucu, o anki gerçek aşamayla birlikte döndürür. */
   const finish = (result: SendImageResult): SendImageResult => ({ ...result, stage })
 
-  /**
-   * Self-healing: the image pipeline runs several injected scripts, and only
-   * the ones that actually used an element (`promptScript` inserted text,
-   * `clickScript` submitted) may teach the selector repair loop anything.
-   * Fire-and-forget so a repair never delays or fails the send.
-   */
   const reportRepair = () => {
     void reportSelectorRepair({
       aiConfig: resolved.aiConfig,
@@ -159,27 +179,9 @@ export async function executeImageSendPipeline(
     })
   }
 
-  // Snapshot sahipliği kopyalamadan ÖNCE açılır: tüm kopyalar aynı scope'u
-  // taşır ve kopyalama başarısız olsa bile defter `finally`de kapanır.
   const clipboard = createClipboardRestore(diagnostics)
 
   try {
-    const copied = await copyImageToClipboardWithRetry({
-      copyImageToClipboard,
-      imageDataUrl,
-      scope: clipboard.scopeId,
-      diagnostics
-    })
-    if (!copied) {
-      return finish(
-        attachDiagnostics(
-          { success: false, error: 'clipboard_failed' },
-          diagnostics,
-          requestStartedAt
-        )
-      )
-    }
-
     try {
       if (content.isDestroyed?.() !== true && typeof content.focus === 'function') {
         await content.focus()
@@ -188,7 +190,6 @@ export async function executeImageSendPipeline(
       reportSuppressedError('imageSend.contentFocus', { cause: err })
     }
 
-    // 1. Initial Focus
     const focusStep = await executePipelineStep<SendImageResult>({
       name: 'Focus',
       content,
@@ -203,37 +204,10 @@ export async function executeImageSendPipeline(
     })
     if (!focusStep.success) return finish(focusStep.error)
 
-    // 2. Paste Image
-    let pasteSuccess = false
+    // Tüm görseller sırayla yapıştırılır — ara submit yok.
     const pasteStartedAt = nowMs()
-    if (canUseContent(content, scheduledContent) && typeof content.paste === 'function') {
-      // İptal, focus betiği çalışırken gerçekleşebilir: betiğin kendi iptal
-      // kontrolü çalıştırmadan **önce**dir. Bu noktada panodaki görseli
-      // yapıştırmak, iptal edilmiş isteğin içeriğini yeni taslağa sokar.
-      // `canUseContent` yalnızca kimlik ve yok edilme durumunu kontrol eder.
-      if (isContentCancelled(content)) {
-        return finish(
-          attachDiagnostics({ success: false, error: 'cancelled' }, diagnostics, requestStartedAt)
-        )
-      }
-      try {
-        pasteSuccess = await content.paste()
-      } catch (err) {
-        reportSuppressedError('imageSend.nativePaste', { cause: err })
-        // The native call may have pasted before its response was lost.
-        clipboard.markPasteCompleted()
-        stage = 'uncertain'
-        return finish(
-          attachDiagnostics(
-            { success: false, error: 'paste_not_applied' },
-            diagnostics,
-            requestStartedAt
-          )
-        )
-      }
-    }
-
-    if (!pasteSuccess) {
+    for (let i = 0; i < imageDataUrls.length; i++) {
+      const imageDataUrl = imageDataUrls[i]
       if (!canUseContent(content, scheduledContent)) {
         return finish(
           attachDiagnostics(
@@ -243,44 +217,145 @@ export async function executeImageSendPipeline(
           )
         )
       }
-      // Native yapıştırma yanıtı beklenirken de iptal edilebilir; JS fallback'i
-      // de hedefe içerik yazar, bu yüzden aynı kontrol ondan önce de gerekir.
-      if (isContentCancelled(content)) {
-        return finish(
-          attachDiagnostics({ success: false, error: 'cancelled' }, diagnostics, requestStartedAt)
-        )
-      }
-      const fallback = await safeContentPaste(content, { skipNative: true })
-      if (fallback === null) {
-        clipboard.markPasteCompleted()
-        stage = 'uncertain'
+      const copied = await copyImageToClipboardWithRetry({
+        copyImageToClipboard,
+        imageDataUrl,
+        // Tek gönderim = tek snapshot: tüm görseller aynı kapsamı taşır,
+        // restore bir kez ve yalnızca bu gönderimin girdisini çözer.
+        scope: clipboard.scopeId,
+        diagnostics
+      })
+      if (!copied) {
         return finish(
           attachDiagnostics(
-            { success: false, error: 'paste_not_applied' },
+            { success: false, error: 'clipboard_failed' },
             diagnostics,
             requestStartedAt
           )
         )
       }
-      pasteSuccess = fallback
+
+      let pasteSuccess = false
+      if (canUseContent(content, scheduledContent) && typeof content.paste === 'function') {
+        // Pano yazımı asenkron: kullanıcı kopyalama sürerken iptal edebilir ya
+        // da yeni bir gönderim başlatabilir. Bu noktada yapıştırmak, iptal
+        // edilmiş isteğin görselini yeni taslağa sokar. `canUseContent`
+        // yalnızca kimlik ve yok edilme durumunu kontrol eder; iptal ayrı bir
+        // durumdur.
+        if (isContentCancelled(content)) {
+          return finish(
+            attachDiagnostics({ success: false, error: 'cancelled' }, diagnostics, requestStartedAt)
+          )
+        }
+        try {
+          pasteSuccess = await content.paste()
+        } catch (err) {
+          reportSuppressedError('imageSend.nativePaste', { cause: err })
+          // A rejected response does not prove that the paste did not occur.
+          clipboard.markPasteCompleted()
+          stage = 'uncertain'
+          return finish(
+            attachDiagnostics(
+              { success: false, error: 'paste_not_applied' },
+              diagnostics,
+              requestStartedAt
+            )
+          )
+        }
+      }
+      if (!pasteSuccess) {
+        if (!canUseContent(content, scheduledContent)) {
+          return finish(
+            attachDiagnostics(
+              { success: false, error: 'webview_destroyed' },
+              diagnostics,
+              requestStartedAt
+            )
+          )
+        }
+        // Native yapıştırma yanıtı beklenirken de iptal edilebilir; fallback de
+        // hedefe içerik yazar.
+        if (isContentCancelled(content)) {
+          return finish(
+            attachDiagnostics({ success: false, error: 'cancelled' }, diagnostics, requestStartedAt)
+          )
+        }
+        const fallback = await safeContentPaste(content, { skipNative: true })
+        if (fallback === null) {
+          clipboard.markPasteCompleted()
+          stage = 'uncertain'
+          return finish(
+            attachDiagnostics(
+              { success: false, error: 'paste_not_applied' },
+              diagnostics,
+              requestStartedAt
+            )
+          )
+        }
+        pasteSuccess = fallback
+      }
+      if (!pasteSuccess) {
+        return finish(
+          attachDiagnostics(
+            { success: false, error: 'paste_failed' },
+            diagnostics,
+            requestStartedAt
+          )
+        )
+      }
+      // Bu görsel hedefe girdi. Bundan sonraki **her** hata "kısmi uygulama"
+      // anlamına gelir: aynı görselleri tekrar göndermek kutuda ikinci kopya
+      // bırakır, bu yüzden aşama burada bir kez ve yükseltilerek sabitlenir.
+      stage = 'partial'
+      // Even a later failure must leave the last paste time to read the clipboard.
+      clipboard.markPasteCompleted()
+      // Site asenkron işliyorsa bir sonraki yapıştırmadan önce gerçek hazır
+      // olma doğrulaması: sabit milisaniye beklemiyoruz. Submit-ready betiği
+      // giriş alanının/butonun etkileşime hazır olduğunu DOM üzerinden doğrular
+      // (MutationObserver ile), böylece her ek gerçekten işlendikten sonra
+      // sıradaki yapıştırma yapılır.
+      if (i < imageDataUrls.length - 1) {
+        const betweenPasteStep = await executePipelineStep<SendImageResult>({
+          name: 'Paste_ready',
+          content,
+          scheduledContent,
+          diagnostics,
+          requestStartedAt,
+          canUseContent,
+          generateScript: () =>
+            generateWaitForSubmitReadyScript({
+              config: toAutomationConfig(resolved.aiConfig),
+              options: {
+                timeoutMs: Math.max(2000, perImageWait),
+                settleMs: 300,
+                minimumWaitMs: 300
+              }
+            }),
+          onTiming: (ms) => {
+            diagnostics.timings.submitReadyScriptGenerationMs = ms
+          },
+          onExecuteTiming: (ms) => {
+            diagnostics.timings.submitReadyExecuteJavaScriptMs =
+              (diagnostics.timings.submitReadyExecuteJavaScriptMs ?? 0) + ms
+          },
+          onResult: () => {
+            // Ara adım: ek bir diagnostics alanı tutmaz.
+          }
+        })
+        if (!betweenPasteStep.success) {
+          // Yapıştırma sonrası alan hazır değil: kör bekleme yerine dur.
+          // Taslak korunur (caller), sessizce devam edilmez.
+          return finish(betweenPasteStep.error)
+        }
+      }
     }
     diagnostics.timings.pasteMs = roundMs(nowMs() - pasteStartedAt)
-
-    if (!pasteSuccess) {
-      // Yapıştırma gerçekleşmedi → hedefe hiçbir şey bırakılmadı.
-      return finish(
-        attachDiagnostics({ success: false, error: 'paste_failed' }, diagnostics, requestStartedAt)
-      )
-    }
-    clipboard.markPasteCompleted()
-    // Restore arka planda başlatılır (settle + IPC); kritik yolda beklenmez.
-    // `finally` aynı promise'i await eder, yani pano her koşulda ve en fazla
-    // bir kez geri yüklenir; prompt/submit adımları bu süreyi beklemez.
+    // Restore arka planda başlatılır; kritik yolda beklenmez. `finally` aynı
+    // (memoize edilmiş) promise'i await eder: pano en fazla bir kez geri
+    // yüklenir ve ilk hata yolunda bile garanti edilir.
     void clipboard.restore()
-    // Görsel hedefe girdi; bundan sonraki her hata kısmi uygulamadır.
-    stage = 'partial'
 
-    // 3. Optional Prompt
+    // Prompt yalnızca bir kez.
     if (effectivePromptText) {
       const refocusStep = await executePipelineStep<SendImageResult>({
         name: 'Focus',
@@ -325,10 +400,10 @@ export async function executeImageSendPipeline(
           recordScriptStageTimings(diagnostics, diagnostics.promptScript)
         }
       })
-
       if (!promptStep.success) return finish(promptStep.error)
 
       promptApplied = true
+      // Prompt da yazıldı: içerik hedefte tam olarak duruyor.
       stage = 'applied'
       if (!effectiveAutoSend) {
         reportRepair()
@@ -340,9 +415,18 @@ export async function executeImageSendPipeline(
           )
         )
       }
+    } else if (!effectiveAutoSend) {
+      reportRepair()
+      stage = 'applied'
+      return finish(
+        attachDiagnostics(
+          { success: true, mode: 'paste_only', submitOutcome: 'input_only' },
+          diagnostics,
+          requestStartedAt
+        )
+      )
     }
 
-    // 4. Auto-send (Wait for upload + Click)
     if (effectiveAutoSend) {
       const submitReadyStep = await executePipelineStep<SendImageResult>({
         name: 'Submit_ready',
@@ -377,11 +461,7 @@ export async function executeImageSendPipeline(
         }
       })
       if (!submitReadyStep.success) {
-        // Reporting the generic `submit_not_ready` ("still processing") when the
-        // paste never landed would have the user waiting on something that can
-        // never finish.
         const pasteIgnoredPage = isPasteIgnoredByPage(submitReadyStep.scriptResult)
-
         reportSubmitReadyFailure({
           step: submitReadyStep,
           platformId: currentAI,
@@ -392,12 +472,7 @@ export async function executeImageSendPipeline(
           pasteIgnoredPage,
           diagnostics
         })
-
         if (pasteIgnoredPage) {
-          // Sayfa yapıştırırmayı yok saydı **diye** anladık; doğrulayamadık.
-          // Görsel gerçekten düşmüş olabilir, bu yüzden sonuç "belirsiz"dir ve
-          // otomatik tekrar yapılmaz.
-          stage = 'uncertain'
           return finish(
             attachDiagnostics(
               { success: false, error: 'paste_not_applied' },

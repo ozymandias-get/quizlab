@@ -254,7 +254,6 @@ export const toAutomationConfig = normalizeAutomationConfig
  * config have to be able to fire this, and they sit below `@features/ai` in the
  * layer order. See `@shared/lib/configCacheEpoch`.
  */
-export { invalidateConfigCaches as invalidateAllConfigCaches } from '@shared/lib/configCacheEpoch'
 
 /**
  * Drops the memoized per-content AI config.

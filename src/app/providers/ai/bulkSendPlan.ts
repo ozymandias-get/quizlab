@@ -76,7 +76,7 @@ export function planSingleMessageSend(pending: AiDraftItem[]): SingleMessagePlan
  *   mesaj isteğini sessizce bozar.
  *
  * Bu yüzden web platformlarında yetenek iddiası **teslim garantisi değildir**;
- * `bulkSendPipeline` her yapıştırmadan sonra ve submit'ten önce gerçek DOM'u
+ * `imageSendPipeline` her yapıştırmadan sonra ve submit'ten önce gerçek DOM'u
  * denetler (submit-ready doğrulaması) ve alan hazır değilse gönderimi durdurup
  * taslağı korur. Yetenik kanıtı olmayan yeni bir platform listeye eklenmez.
  *
