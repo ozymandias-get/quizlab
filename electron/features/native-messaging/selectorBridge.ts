@@ -33,6 +33,8 @@ import {
 import { APP_CONFIG } from '../../app/constants.js'
 import { Logger } from '../../core/logger.js'
 import type { SelectorIngestOptions, SelectorIngestResult } from '../ai/selectorIngest.js'
+import { isValidSignature, sendJson } from './nativeMessagingBridgeIo.js'
+import type { RequestProfile } from './nativeMessagingBridgeRequestContext.js'
 
 /** The success answer of a stored pick. */
 const STATUS_PICK_TOO_LARGE = 413
@@ -48,11 +50,6 @@ type SelectorIngest = (
 ) => Promise<SelectorIngestResult>
 
 let ingestFactory: SelectorIngest | null = null
-
-interface RequestProfile {
-  id: string | undefined
-  name: string
-}
 
 /** What the routes need from the bridge manager. */
 interface SelectorBridgeManager {
@@ -151,24 +148,6 @@ function beginRequest(
     resolve(value)
   }
   return { answer, settle }
-}
-
-/** Whether a signature matches the payload it is supposed to cover. */
-function isValidSignature(payload: string, signature: string | undefined, secret: string): boolean {
-  if (!signature || !/^[0-9a-f]{64}$/i.test(signature)) return false
-  const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex')
-  return crypto.timingSafeEqual(
-    Buffer.from(expected.toLowerCase()),
-    Buffer.from(signature.toLowerCase())
-  )
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  // A request is answered at most once: an early 413, a timeout and a late
-  // exception all race, and writing twice would corrupt the response stream.
-  if (res.headersSent || res.writableEnded) return
-  res.writeHead(status, { 'Content-Type': 'application/json' })
-  res.end(JSON.stringify(body))
 }
 
 /**

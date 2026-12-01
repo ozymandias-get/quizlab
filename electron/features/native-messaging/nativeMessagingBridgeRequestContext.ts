@@ -1,4 +1,3 @@
-import crypto from 'crypto'
 import type { IncomingMessage, ServerResponse } from 'http'
 
 import type { QuizlabEnvironment } from '../../../shared/constants/extensionRelease.js'
@@ -6,6 +5,8 @@ import { DEV_SERVER_ORIGIN } from '../../app/window/environment.js'
 import { Logger } from '../../core/logger.js'
 import type { BridgeOriginPolicy } from './nativeMessagingOrigin.js'
 import { isProfileId, normalizeProfileName } from './nativeMessagingProfiles.js'
+
+export { isValidSignature, matchesSignature, sendJson } from './nativeMessagingBridgeIo.js'
 
 /** The headers that identify the Chrome profile an extension instance runs in. */
 export const PROFILE_ID_HEADER = 'x-quizlab-profile-id'
@@ -61,11 +62,6 @@ export function rejectDisallowedOrigin(res: ServerResponse, origin: string | und
   Logger.warn(`[NativeMessaging] Rejected request from disallowed origin: ${origin || '(none)'}`)
   res.writeHead(403, { 'Content-Type': 'application/json' })
   res.end(JSON.stringify({ error: 'Forbidden' }))
-}
-
-export function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json' })
-  res.end(JSON.stringify(body))
 }
 
 /**
@@ -190,16 +186,6 @@ export async function markExtensionPaired(
   await mgr.markExtensionPaired(profile.id)
 }
 
-/** Whether a signature matches the payload it is supposed to cover. */
-export function isValidSignature(
-  payload: string,
-  signature: string | undefined,
-  secret: string
-): boolean {
-  const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex')
-  return matchesSignature(expected, signature)
-}
-
 /**
  * Whether a signature matches a digest that was computed over a body.
  *
@@ -208,10 +194,3 @@ export function isValidSignature(
  * only the part that was kept. A body past `MAX_COOKIE_READ_SIZE` is not read
  * to its end, so its signature is never checked and nothing is done with it.
  */
-export function matchesSignature(expected: string, signature: string | undefined): boolean {
-  if (!signature || !/^[0-9a-f]{64}$/i.test(signature)) return false
-  return crypto.timingSafeEqual(
-    Buffer.from(expected.toLowerCase()),
-    Buffer.from(signature.toLowerCase())
-  )
-}

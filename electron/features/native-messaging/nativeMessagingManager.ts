@@ -450,24 +450,20 @@ class NativeMessagingManager {
     selectedProfileId: string | null
     selectionVersion: number
   }): Promise<void> {
-    this._profilesWrite = this._profilesWrite
-      .catch(() => undefined)
-      .then(() => {
-        const state = selection ?? {
-          selectedProfileId: this._selectedProfileId,
-          selectionVersion: this._selectionVersion
-        }
-        return this.saveProfileSnapshot({
-          version: 1 as const,
-          selectedProfileId: state.selectedProfileId,
-          selectionVersion: state.selectionVersion,
-          profiles: [...this._profiles.values()].map((profile) => ({
-            id: profile.id,
-            name: profile.name
-          }))
-        })
-      })
-    return this._profilesWrite
+    return this.enqueueProfileWrite(() => {
+      const state = selection ?? {
+        selectedProfileId: this._selectedProfileId,
+        selectionVersion: this._selectionVersion
+      }
+      return {
+        selectedProfileId: state.selectedProfileId,
+        selectionVersion: state.selectionVersion,
+        profiles: [...this._profiles.values()].map((profile) => ({
+          id: profile.id,
+          name: profile.name
+        }))
+      }
+    })
   }
 
   /** Writes one explicit snapshot, after the previous write finished. */
@@ -476,16 +472,21 @@ class NativeMessagingManager {
     selectionVersion: number
     profiles: PersistedExtensionProfile[]
   }): Promise<void> {
+    return this.enqueueProfileWrite(() => state)
+  }
+
+  /**
+   * Serializes profile writes and builds the snapshot at execution time.
+   *
+   * The builder runs inside the queue so a write queued before a selection
+   * commit cannot persist the old selection after the new one lands.
+   */
+  private enqueueProfileWrite(
+    build: () => Omit<PersistedExtensionProfiles, 'version'>
+  ): Promise<void> {
     this._profilesWrite = this._profilesWrite
       .catch(() => undefined)
-      .then(() =>
-        this.saveProfileSnapshot({
-          version: 1 as const,
-          selectedProfileId: state.selectedProfileId,
-          selectionVersion: state.selectionVersion,
-          profiles: state.profiles
-        })
-      )
+      .then(() => this.saveProfileSnapshot({ version: 1 as const, ...build() }))
     return this._profilesWrite
   }
 
