@@ -27,7 +27,7 @@ export interface PartitionCacheRow {
   lastActive: number | null
 }
 
-interface PartitionCacheGroup {
+export interface PartitionCacheGroup {
   key: string
   label: string
   rows: PartitionCacheRow[]

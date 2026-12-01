@@ -1,11 +1,9 @@
-import type { CacheInfoResponse } from '@shared-core/types'
-
 import { useConfirmDialog } from '@shared/hooks'
 
 import type { TFunction } from 'i18next'
 import { useCallback, useMemo } from 'react'
 
-import { groupPartitionCacheRows, resolvePartitionCacheRows } from './cacheUsageSummary'
+import type { PartitionCacheGroup } from './cacheUsageSummary'
 
 /**
  * Deep clean wipes every AI partition, which includes the Chromium profiles
@@ -16,20 +14,19 @@ import { groupPartitionCacheRows, resolvePartitionCacheRows } from './cacheUsage
  * the warning cannot drift from what the user sees on disk.
  */
 export function useDeepCleanConfirm({
-  cacheInfo,
+  groups,
   t,
   onConfirm
 }: {
-  cacheInfo: CacheInfoResponse | undefined
+  groups: PartitionCacheGroup[]
   t: TFunction
   onConfirm: () => void
 }) {
   const { confirm, props: confirmProps } = useConfirmDialog()
 
   const sessions = useMemo(() => {
-    const groups = groupPartitionCacheRows(resolvePartitionCacheRows(cacheInfo, t), t)
     return [...new Set(groups.map((group) => group.label))]
-  }, [cacheInfo, t])
+  }, [groups])
 
   const requestDeepClean = useCallback(async () => {
     const confirmed = await confirm({

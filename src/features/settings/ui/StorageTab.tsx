@@ -25,7 +25,11 @@ import { useTranslation } from 'react-i18next'
 
 import { CacheActionsSection } from './storage/CacheActionsSection'
 import { PartitionCacheSection, RootCacheSection } from './storage/CacheBreakdownSections'
-import { resolveCachePressure, resolvePartitionCacheRows } from './storage/cacheUsageSummary'
+import {
+  groupPartitionCacheRows,
+  resolveCachePressure,
+  resolvePartitionCacheRows
+} from './storage/cacheUsageSummary'
 import { SmartRecommendationBanner } from './storage/StorageComponents'
 import { TotalCacheSection } from './storage/TotalCacheSection'
 import { useDeepCleanConfirm } from './storage/useDeepCleanConfirm'
@@ -46,8 +50,11 @@ const StorageTab = memo(function StorageTab() {
     clearCache()
   }, [clearCache])
 
+  const partitionRows = useMemo(() => resolvePartitionCacheRows(cacheInfo, t), [cacheInfo, t])
+  const groups = useMemo(() => groupPartitionCacheRows(partitionRows, t), [partitionRows, t])
+
   const { requestDeepClean, confirmProps: deepCleanConfirmProps } = useDeepCleanConfirm({
-    cacheInfo,
+    groups,
     t,
     onConfirm: deepCleanCache
   })
@@ -88,7 +95,6 @@ const StorageTab = memo(function StorageTab() {
   )
 
   const pressure = useMemo(() => resolveCachePressure(cacheInfo), [cacheInfo])
-  const partitionRows = useMemo(() => resolvePartitionCacheRows(cacheInfo, t), [cacheInfo, t])
 
   // Same source colours the section's legend uses: Chromium = sky, code =
   // violet, GPU = emerald, temp = amber. Temp files stay out of the legend when
@@ -213,7 +219,12 @@ const StorageTab = memo(function StorageTab() {
       )}
 
       {partitionRows.length > 0 && (
-        <PartitionCacheSection rows={partitionRows} onClearPartition={handleClearPartition} t={t} />
+        <PartitionCacheSection
+          groups={groups}
+          rows={partitionRows}
+          onClearPartition={handleClearPartition}
+          t={t}
+        />
       )}
 
       <ConfirmDialog {...deepCleanConfirmProps} />

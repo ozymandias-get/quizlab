@@ -11,14 +11,11 @@ import type { TFunction } from 'i18next'
 import { FolderTree, Layers } from 'lucide-react'
 import { memo } from 'react'
 
-import type { PartitionCacheRow } from './cacheUsageSummary'
-import { groupPartitionCacheRows } from './cacheUsageSummary'
+import type { PartitionCacheGroup, PartitionCacheRow } from './cacheUsageSummary'
 import { PartitionRow, RootCacheRow } from './StorageComponents'
 
 /** Shared surface for root caches and partition groups. */
 const INSET_LIST = 'border-border bg-surface rounded-xl border'
-
-type PartitionGroupModel = ReturnType<typeof groupPartitionCacheRows>[number]
 
 /**
  * A multi-profile partition group. HeroUI's disclosure owns the height,
@@ -30,7 +27,7 @@ const PartitionGroup = memo(function PartitionGroup({
   onClearPartition,
   t
 }: {
-  group: PartitionGroupModel
+  group: PartitionCacheGroup
   onClearPartition: (partitionKey: string) => void
   t: TFunction
 }) {
@@ -88,15 +85,16 @@ export const RootCacheSection = memo(function RootCacheSection({
 })
 
 export const PartitionCacheSection = memo(function PartitionCacheSection({
+  groups,
   rows,
   onClearPartition,
   t
 }: {
+  groups: PartitionCacheGroup[]
   rows: PartitionCacheRow[]
   onClearPartition: (partitionKey: string) => void
   t: TFunction
 }) {
-  const groups = groupPartitionCacheRows(rows, t)
   return (
     <SettingsSection
       icon={<Layers className="h-4 w-4" />}
