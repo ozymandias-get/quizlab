@@ -326,6 +326,25 @@ describe('ExtensionProfileSelector', () => {
     expect(within(row).getByText('ws_profile_auto_name')).toBeInTheDocument()
   })
 
+  it('never renders an undefined name when the main process is still stale', () => {
+    const numbered = profiles[2] as { profileNumber?: number }
+    const previous = numbered.profileNumber
+    numbered.profileNumber = undefined
+    try {
+      render(
+        <ExtensionProfileSelector
+          t={(key, options) => (options?.number ? `${key}:${options.number}` : key)}
+        />
+      )
+
+      // The third row falls back to its position instead of "Profil undefined".
+      expect(screen.getByText('ws_profile_auto_name:3')).toBeInTheDocument()
+      expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
+    } finally {
+      numbered.profileNumber = previous
+    }
+  })
+
   it('renames a profile without selecting or removing it', async () => {
     render(<ExtensionProfileSelector t={(key) => key} />)
 

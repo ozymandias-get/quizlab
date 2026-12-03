@@ -45,9 +45,20 @@ function profileStateKey(profile: NativeMessagingExtensionProfile): string {
 }
 
 /** The name shown for a profile: its own custom name or its permanent number. */
-function profileDisplayName(profile: NativeMessagingExtensionProfile, t: Translate): string {
+function profileDisplayName(
+  profile: NativeMessagingExtensionProfile,
+  index: number,
+  t: Translate
+): string {
   if (profile.customName) return profile.customName
-  return t('ws_profile_auto_name', { number: String(profile.profileNumber) })
+  // A stale main process may still answer without the number while the
+  // renderer is updated. Never render "undefined"; the list order is the best
+  // available fallback until the app restarts with the new main process.
+  const number =
+    typeof profile.profileNumber === 'number' && profile.profileNumber > 0
+      ? profile.profileNumber
+      : index + 1
+  return t('ws_profile_auto_name', { number: String(number) })
 }
 
 /**
@@ -264,9 +275,9 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
         )}
 
         <div className="flex flex-col gap-2" role="list">
-          {profiles.map((profile) => {
+          {profiles.map((profile, index) => {
             const selected = profile.id === selectedProfileId
-            const displayName = profileDisplayName(profile, t)
+            const displayName = profileDisplayName(profile, index, t)
             const renaming = renameTargetId === profile.id
             return (
               <div
@@ -290,9 +301,7 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
                           value={renameValue}
                           maxLength={60}
                           aria-label={t('ws_profile_rename_label')}
-                          placeholder={t('ws_profile_auto_name', {
-                            number: String(profile.profileNumber)
-                          })}
+                          placeholder={displayName}
                           onChange={(event) => setRenameValue(event.target.value)}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') onSaveRename(profile)

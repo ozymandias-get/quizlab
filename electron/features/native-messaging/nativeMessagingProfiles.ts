@@ -286,7 +286,23 @@ export class NativeMessagingProfileStore {
       await this.preserveCorruptFile(new Error('The profile file is not a JSON object.'))
       return emptyState()
     }
-    return normalizePersistedProfiles(parsed)
+    const normalized = normalizePersistedProfiles(parsed)
+    // Persist a version 1 migration immediately. Reading alone would leave the
+    // old `name` schema on disk until the next unrelated profile write, and a
+    // renderer that expects permanent numbers would have nothing to show after
+    // a crash or an aborted upgrade.
+    if ((parsed as { version?: unknown }).version !== 2) {
+      try {
+        await this.save(normalized)
+      } catch (error) {
+        // A read-only file is still usable in memory; the manager exposes the
+        // persistence error and the next successful write will retry the
+        // migration. Reading must not fail just because the upgrade could not
+        // be written yet.
+        Logger.warn('[NativeMessaging] The migrated Chrome profile file could not be saved:', error)
+      }
+    }
+    return normalized
   }
 
   /**

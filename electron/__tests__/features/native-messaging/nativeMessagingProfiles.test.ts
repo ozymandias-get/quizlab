@@ -129,6 +129,31 @@ describe('the Chrome profile store', () => {
     })
   })
 
+  it('writes the migrated version 2 file during the first read', async () => {
+    await fs.writeFile(
+      filePath,
+      JSON.stringify({
+        version: 1,
+        selectedProfileId: 'profile-a-1234',
+        selectionVersion: 4,
+        profiles: [{ id: 'profile-a-1234', name: 'Chrome' }]
+      }),
+      'utf-8'
+    )
+    const store = new NativeMessagingProfileStore(filePath)
+
+    await store.load()
+
+    const stored = JSON.parse(await fs.readFile(filePath, 'utf-8')) as {
+      version: number
+      nextProfileNumber: number
+      profiles: Array<{ profileNumber: number }>
+    }
+    expect(stored.version).toBe(2)
+    expect(stored.nextProfileNumber).toBe(2)
+    expect(stored.profiles[0].profileNumber).toBe(1)
+  })
+
   it('never renumbers the same migrated file twice', async () => {
     await fs.writeFile(
       filePath,
