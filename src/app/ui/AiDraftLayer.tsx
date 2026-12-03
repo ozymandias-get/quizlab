@@ -1,11 +1,35 @@
-import { AI_DRAFT_SLOT_ID } from '@features/pdf'
+import { AI_DRAFT_DRIVE_SLOT_ID, AI_DRAFT_SLOT_ID } from '@features/pdf'
 
 import { subscribeDomSlot } from '@shared/lib/domSlot'
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-type AiDraftPlacement = 'inline' | 'floating'
+type AiDraftPlacement = 'inline' | 'floating' | 'docked'
+
+interface DraftTarget {
+  slot: HTMLElement | null
+  placement: AiDraftPlacement
+}
+
+/**
+ * `isConnected` alone is not enough: the PDF viewer stays mounted with
+ * `display:none` when a Drive tab is active, so its slot is in the document but
+ * cannot display the composer. jsdom has no layout, so there we fall back to
+ * checking the ancestor display chain.
+ */
+function isSlotVisible(slot: HTMLElement | null): slot is HTMLElement {
+  if (!slot?.isConnected || typeof window === 'undefined') return false
+  const documentHasLayout = document.documentElement.getClientRects().length > 0
+  if (documentHasLayout) return slot.getClientRects().length > 0
+
+  let node: HTMLElement | null = slot
+  while (node && node !== document.body) {
+    if (window.getComputedStyle(node).display === 'none') return false
+    node = node.parentElement
+  }
+  return true
+}
 
 /**
  * AI Taslağı katmanı — PDF sahnesinin üzerine yerleşir.
@@ -46,24 +70,65 @@ export function AiDraftLayer({
   hasContent: boolean
   children: (placement: AiDraftPlacement) => ReactNode
 }) {
-  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const [pdfSlot, setPdfSlot] = useState<HTMLElement | null>(null)
+  const [driveSlot, setDriveSlot] = useState<HTMLElement | null>(null)
+  const [target, setTarget] = useState<DraftTarget>({ slot: null, placement: 'floating' })
+  const targetRef = useRef<DraftTarget>(target)
   // Kararlı portal kabı: kimliği render'lar arasında değişmez.
   const containerRef = useRef<HTMLDivElement | null>(null)
   if (containerRef.current === null) containerRef.current = document.createElement('div')
   const container = containerRef.current
 
-  useEffect(() => subscribeDomSlot(AI_DRAFT_SLOT_ID, setSlot), [])
+  useEffect(() => subscribeDomSlot(AI_DRAFT_SLOT_ID, setPdfSlot), [])
+  useEffect(() => subscribeDomSlot(AI_DRAFT_DRIVE_SLOT_ID, setDriveSlot), [])
+
+  /**
+   * Picks the slot from the *rendered* layout, not from registry presence.
+   * The PDF slot remains registered while its viewer is `display:none` behind
+   * an active Drive tab; the Drive footer slot is the only visible target then.
+   */
+  useLayoutEffect(() => {
+    const resolve = () => {
+      const drive = hasContent && isSlotVisible(driveSlot) ? driveSlot : null
+      const pdf = isSlotVisible(pdfSlot) ? pdfSlot : null
+      const next: DraftTarget = drive
+        ? { slot: drive, placement: 'docked' }
+        : pdf
+          ? { slot: pdf, placement: 'inline' }
+          : { slot: null, placement: 'floating' }
+
+      const previous = targetRef.current
+      if (previous.slot === next.slot && previous.placement === next.placement) return
+      targetRef.current = next
+      setTarget(next)
+    }
+
+    resolve()
+    if (typeof ResizeObserver !== 'function') return
+    // A tab switch changes the ancestor display without changing the slot
+    // element. The observer turns that layout change into a fresh choice.
+    const observer = new ResizeObserver(resolve)
+    if (pdfSlot) observer.observe(pdfSlot)
+    if (driveSlot) observer.observe(driveSlot)
+    return () => observer.disconnect()
+  }, [driveSlot, hasContent, pdfSlot])
+
+  // A Drive footer exists to reserve layout only for real draft content. In the
+  // commit that clears the last item, the previous target is still `docked`;
+  // do not portal into it for that frame and briefly shrink the Drive page.
+  const dockedWithoutContent = !hasContent && target.placement === 'docked'
 
   useLayoutEffect(() => {
     container.style.display = 'contents'
-    if (slot) slot.appendChild(container)
+    if (target.slot && !dockedWithoutContent) target.slot.appendChild(container)
     else if (hasContent) document.body.appendChild(container)
     else container.remove()
 
     return () => container.remove()
-  }, [container, hasContent, slot])
+  }, [container, dockedWithoutContent, hasContent, target])
 
-  if (!slot && !hasContent) return null
+  if (dockedWithoutContent) return null
+  if (!target.slot && !hasContent) return null
 
-  return createPortal(children(slot ? 'inline' : 'floating'), container)
+  return createPortal(children(target.placement), container)
 }

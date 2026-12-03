@@ -1,5 +1,5 @@
 import { AiDraftLayer } from '@app/ui/AiDraftLayer'
-import { AI_DRAFT_SLOT_ID } from '@features/pdf'
+import { AI_DRAFT_DRIVE_SLOT_ID, AI_DRAFT_SLOT_ID } from '@features/pdf'
 import { registerDomSlot, unregisterDomSlot } from '@shared/lib/domSlot'
 
 import { fireEvent, render, screen } from '@testing-library/react'
@@ -85,6 +85,81 @@ describe('AiDraftLayer', () => {
     // Taslak da boşalınca kontrol tamamen kaybolur.
     rerender(view(false))
     expect(screen.queryByTestId('draft')).not.toBeInTheDocument()
+  })
+
+  it('uses the visible Drive footer instead of a hidden PDF slot', () => {
+    const pdfSlot = makeSlot()
+    pdfSlot.style.display = 'none'
+    const driveSlot = makeSlot()
+    registerDomSlot(AI_DRAFT_SLOT_ID, pdfSlot)
+    registerDomSlot(AI_DRAFT_DRIVE_SLOT_ID, driveSlot)
+
+    render(
+      <AiDraftLayer hasContent>
+        {(placement) => <span data-testid="draft">{placement}</span>}
+      </AiDraftLayer>
+    )
+
+    const draft = screen.getByTestId('draft')
+    expect(draft).toHaveTextContent('docked')
+    expect(driveSlot.contains(draft)).toBe(true)
+    expect(pdfSlot.contains(draft)).toBe(false)
+  })
+
+  it('does not reserve the Drive footer when the draft is empty', () => {
+    const driveSlot = makeSlot()
+    registerDomSlot(AI_DRAFT_DRIVE_SLOT_ID, driveSlot)
+
+    render(
+      <AiDraftLayer hasContent={false}>
+        {(placement) => <span data-testid="draft">{placement}</span>}
+      </AiDraftLayer>
+    )
+
+    expect(screen.queryByTestId('draft')).not.toBeInTheDocument()
+    expect(driveSlot.childElementCount).toBe(0)
+  })
+
+  it('releases the Drive footer immediately when the draft becomes empty', () => {
+    const driveSlot = makeSlot()
+    registerDomSlot(AI_DRAFT_DRIVE_SLOT_ID, driveSlot)
+
+    const view = (hasContent: boolean) => (
+      <AiDraftLayer hasContent={hasContent}>
+        {(placement) => <span data-testid="draft">{placement}</span>}
+      </AiDraftLayer>
+    )
+    const { rerender } = render(view(true))
+    expect(screen.getByTestId('draft')).toHaveTextContent('docked')
+    expect(driveSlot.childElementCount).toBe(1)
+
+    rerender(view(false))
+    expect(screen.queryByTestId('draft')).not.toBeInTheDocument()
+    expect(driveSlot.childElementCount).toBe(0)
+  })
+
+  it('keeps draft state when Drive gives way to the PDF slot', () => {
+    const driveSlot = makeSlot()
+    registerDomSlot(AI_DRAFT_DRIVE_SLOT_ID, driveSlot)
+
+    const view = (
+      <AiDraftLayer hasContent>
+        {(placement) => <StatefulDraft placement={placement} />}
+      </AiDraftLayer>
+    )
+
+    const { rerender } = render(view)
+    fireEvent.click(screen.getByTestId('draft'))
+    expect(screen.getByTestId('draft')).toHaveTextContent('docked:1')
+    expect(driveSlot.contains(screen.getByTestId('draft'))).toBe(true)
+
+    unregisterDomSlot(AI_DRAFT_DRIVE_SLOT_ID, driveSlot)
+    const pdfSlot = makeSlot()
+    registerDomSlot(AI_DRAFT_SLOT_ID, pdfSlot)
+    rerender(view)
+
+    expect(screen.getByTestId('draft')).toHaveTextContent('inline:1')
+    expect(pdfSlot.contains(screen.getByTestId('draft'))).toBe(true)
   })
 
   it('keeps the composer state when moving between the PDF slot and the floating host', () => {

@@ -6,6 +6,16 @@ import { memo, useEffect, useRef } from 'react'
 export const AI_DRAFT_SLOT_ID = 'quizlab-ai-draft'
 
 /**
+ * Drive'ın altında gerçek yerleşim alanı ayıran slot.
+ *
+ * PDF yuvası Drive sekmesi açıkken `display:none` bir viewer içinde kalır; oraya
+ * portal edilen composer görünmez. Bu yuva yalnızca Drive sekmesi aktifken
+ * mount olur, dolduğunda flex alanından yer ayırır ve native Drive host'unu
+ * küçültür.
+ */
+export const AI_DRAFT_DRIVE_SLOT_ID = 'quizlab-ai-draft-drive'
+
+/**
  * AI Draft Dock yuvası — PDF yüzeyinin **üzerine binen** yüzen katman alanı.
  *
  * Yuva, `relative` olan viewer sahnesinin içinde mutlak konumlanır; normal akışta

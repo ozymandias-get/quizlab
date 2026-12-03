@@ -41,8 +41,9 @@ interface ExtendedComposerProps extends AiSendComposerProps {
    * `inline` — PDF sahnesindeki yuvaya portal ile basıldığında: kart, PDF
    *   yüzeyinin üstüne binen yüzen bir katmandır, akışa girmez.
    * `floating` — PDF paneli yokken kullanılan yedek konum (viewport'a sabit).
+   * `docked` — Drive sekmesi aktifken panelin altında ayrılan gerçek DOM alanı.
    */
-  placement?: 'inline' | 'floating'
+  placement?: 'inline' | 'floating' | 'docked'
 }
 
 /**
@@ -375,7 +376,9 @@ function AiSendComposer({
         'pointer-events-none flex w-full',
         placement === 'inline'
           ? 'justify-center'
-          : 'z-modal fixed bottom-4 left-4 w-[calc(100vw-2rem)] max-w-[38rem]'
+          : placement === 'docked'
+            ? 'justify-center px-3 pb-3'
+            : 'z-modal fixed bottom-4 left-4 w-[calc(100vw-2rem)] max-w-[38rem]'
       )}
       data-testid="ai-draft-root"
       data-placement={placement}

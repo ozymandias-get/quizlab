@@ -67,6 +67,10 @@ export {
   viewportFallbackAnchor
 } from './text/selectionPage'
 export type { ReadingProgressUpdate, ResumePdfResult } from './types'
-export { AI_DRAFT_SLOT_ID, default as PdfDraftSlot } from './ui/components/PdfDraftSlot'
+export {
+  AI_DRAFT_DRIVE_SLOT_ID,
+  AI_DRAFT_SLOT_ID,
+  default as PdfDraftSlot
+} from './ui/components/PdfDraftSlot'
 export type { SelectionMenuFeedback } from './ui/components/PdfSelectionMenu'
 export { default as PdfSelectionMenu } from './ui/components/PdfSelectionMenu'

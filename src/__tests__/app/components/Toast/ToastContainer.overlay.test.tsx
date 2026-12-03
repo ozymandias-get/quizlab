@@ -6,15 +6,17 @@ import { ToastQueue } from '@heroui/react'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const mockI18n = vi.hoisted(() => ({
+  language: 'tr',
+  changeLanguage: vi.fn(),
+  // The link-intent guard re-renders the toast text before opening a URL.
+  t: (key: string) => key
+}))
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
-    i18n: {
-      language: 'tr',
-      changeLanguage: vi.fn(),
-      // The link-intent guard re-renders the toast text before opening a URL.
-      t: (key: string) => key
-    }
+    i18n: mockI18n
   })
 }))
 
@@ -85,6 +87,22 @@ const ACTION_TOAST: Toast = {
   onDismiss: vi.fn()
 }
 
+const SECOND_TOAST: Toast = {
+  id: 'toast-2',
+  type: 'info',
+  message: 'second_toast',
+  duration: 60_000,
+  createdAt: 2
+}
+
+const THIRD_TOAST: Toast = {
+  id: 'toast-3',
+  type: 'info',
+  message: 'third_toast',
+  duration: 60_000,
+  createdAt: 3
+}
+
 const LINK_TOAST: Toast = {
   id: 'toast-link',
   type: 'error',
@@ -105,6 +123,7 @@ beforeEach(() => {
   ;(ACTION_TOAST.onAction as ReturnType<typeof vi.fn>).mockClear()
   ;(ACTION_TOAST.onDismiss as ReturnType<typeof vi.fn>).mockClear()
   openExternal.mockClear()
+  mockI18n.language = 'tr'
   systemLight = false
   systemThemeListener = null
   vi.spyOn(window, 'matchMedia').mockImplementation(
@@ -289,20 +308,75 @@ describe('ToastContainer native overlay bridge', () => {
     )
   })
 
-  it('falls back to the DOM when readiness never arrives within the bounded wait', async () => {
+  it('keeps the readiness deadline fixed across theme, language and toast changes', () => {
     vi.useFakeTimers()
+    const resume = vi.spyOn(ToastQueue.prototype, 'resumeAll')
     setToasts(ACTION_TOAST)
     render(<ToastContainer />)
-    expect(sync).toHaveBeenCalled()
-    expect(screen.getByRole('region', { name: 'notifications' })).not.toHaveClass('toast-underlay')
+    resume.mockClear()
 
     act(() => {
-      vi.advanceTimersByTime(2000)
+      vi.advanceTimersByTime(1000)
+    })
+    act(() => {
+      useAppearance.setState({ themeMode: 'light' })
+      mockI18n.language = 'en'
+      useToastStore.setState({ toasts: [ACTION_TOAST, SECOND_TOAST] })
+    })
+    act(() => {
+      vi.advanceTimersByTime(1000)
     })
 
-    expect(sync).toHaveBeenLastCalledWith(expect.objectContaining({ toasts: [] }))
+    // If any of those updates restarted the timeout, the overlay would still be
+    // pending here and the queue would not be resumed until 3000ms.
+    expect(resume).toHaveBeenCalled()
     expect(screen.getByRole('region', { name: 'notifications' })).not.toHaveClass('toast-underlay')
     vi.useRealTimers()
+  })
+
+  it('tries one controlled recovery on a new toast after an overlay crash', async () => {
+    setToasts(ACTION_TOAST)
+    render(<ToastContainer />)
+    await waitFor(() => expect(unavailableListener).not.toBeNull())
+    markOverlayReady()
+    expect(screen.getByRole('region', { name: 'notifications' })).toHaveClass('toast-underlay')
+
+    act(() => {
+      unavailableListener?.()
+    })
+    expect(screen.getByRole('region', { name: 'notifications' })).not.toHaveClass('toast-underlay')
+    sync.mockClear()
+
+    // The failing toast stack itself does not trigger a rebuild.
+    act(() => {
+      useAppearance.setState({ themeMode: 'light' })
+    })
+    expect(sync).not.toHaveBeenCalled()
+
+    // A genuinely new toast gets one rebuild attempt.
+    act(() => {
+      setToasts(ACTION_TOAST, SECOND_TOAST)
+    })
+    await waitFor(() =>
+      expect(sync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          toasts: expect.arrayContaining([expect.objectContaining({ id: 'toast-2' })])
+        })
+      )
+    )
+    markOverlayReady()
+    expect(screen.getByRole('region', { name: 'notifications' })).toHaveClass('toast-underlay')
+
+    // A second failure consumes the budget; later toasts stay on the DOM stack.
+    act(() => {
+      unavailableListener?.()
+    })
+    sync.mockClear()
+    act(() => {
+      setToasts(ACTION_TOAST, SECOND_TOAST, THIRD_TOAST)
+    })
+    expect(sync).not.toHaveBeenCalled()
+    expect(screen.getByRole('region', { name: 'notifications' })).not.toHaveClass('toast-underlay')
   })
 
   it('clears an overlay-owned pause when the native overlay becomes unavailable', async () => {

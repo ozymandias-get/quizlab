@@ -1,4 +1,6 @@
+import { AI_DRAFT_DRIVE_SLOT_ID } from '@features/pdf'
 import GoogleDrivePanel from '@features/pdf/ui/components/GoogleDrivePanel'
+import { subscribeDomSlot } from '@shared/lib/domSlot'
 
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -35,6 +37,18 @@ describe('GoogleDrivePanel', () => {
       source: { kind: 'google-web-app', appId: 'gdrive' }
     })
     expect(screen.getByTestId('drive-host')).toBeInTheDocument()
+  })
+
+  it('registers the Drive draft footer as its own DOM slot', () => {
+    let resolved: HTMLElement | null = null
+    const unsubscribe = subscribeDomSlot(AI_DRAFT_DRIVE_SLOT_ID, (element) => {
+      resolved = element
+    })
+    render(<GoogleDrivePanel {...baseProps} />)
+
+    expect(resolved).toBe(screen.getByTestId('drive-ai-draft-slot'))
+    expect(resolved).toHaveClass('shrink-0')
+    unsubscribe()
   })
 
   it('stays visible while the dock is hovered', () => {

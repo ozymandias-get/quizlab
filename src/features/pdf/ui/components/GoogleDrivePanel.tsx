@@ -1,14 +1,17 @@
 import { useToastActions } from '@app/providers'
 import { useIsAnyPdfViewOccluded } from '@shared/hooks'
 import { useManagedContentView } from '@shared/hooks/aiContent/useManagedContentView'
+import { registerDomSlot, unregisterDomSlot } from '@shared/lib/domSlot'
 import { useDockHovered } from '@shared/stores/dockHoverStore'
 import { Button } from '@shared/ui/components/primitives'
 import { getAiIcon, RefreshIcon } from '@ui/components/Icons'
 
 import { Skeleton } from '@heroui/react'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
-import { memo } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+
+import { AI_DRAFT_DRIVE_SLOT_ID } from './PdfDraftSlot'
 
 /** Stable keys for the loading skeleton's placeholder cards. */
 const SKELETON_ROWS = ['one', 'two', 'three', 'four', 'five', 'six'] as const
@@ -41,9 +44,17 @@ function GoogleDrivePanel({
 }: GoogleDrivePanelProps) {
   const { t } = useTranslation()
   const viewId = `gdrive:${tabId}`
+  const driveDraftSlotRef = useRef<HTMLDivElement>(null)
   const isDialogOpen = useIsAnyPdfViewOccluded()
   const isDockHovered = useDockHovered()
   const { showWarning } = useToastActions()
+  useEffect(() => {
+    const element = driveDraftSlotRef.current
+    if (!element) return
+    registerDomSlot(AI_DRAFT_DRIVE_SLOT_ID, element)
+    return () => unregisterDomSlot(AI_DRAFT_DRIVE_SLOT_ID, element)
+  }, [])
+
   const { setHostElement, reload, hasLoadedOnce, error, handleRetry } = useManagedContentView({
     viewId,
     showWarning,
@@ -150,6 +161,15 @@ function GoogleDrivePanel({
           <div className="pointer-events-auto absolute inset-0 z-10 bg-transparent" />
         )}
       </div>
+
+      {/*
+       * The AI Draft composer portals here while Drive is the active PDF tab.
+       * The footer is empty (height 0) unless the composer is mounted, so the
+       * Drive host uses the full panel when the draft is closed. When it grows,
+       * the existing flex/ResizeObserver path shrinks the native host bounds;
+       * the WebContents itself is never recreated or reloaded.
+       */}
+      <div ref={driveDraftSlotRef} data-testid="drive-ai-draft-slot" className="shrink-0" />
     </div>
   )
 }

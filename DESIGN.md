@@ -533,6 +533,19 @@ is themed. Do not add transforms, filters or `contain` to the viewer container.
   overlay's separate `WebContents`. The overlay is click-focusable and its toast
   controls work inside that document; there is no new global hotkey and no
   hidden main-DOM clone left in the Tab order.
+- A readiness wait has one fixed 2000 ms deadline from the moment it starts.
+  Theme, language and toast-count updates do not restart it. If the overlay
+  fails (load, crash or deadline), the DOM stack owns presentation; one later
+  new toast may rebuild the native overlay once, after which the DOM fallback is
+  permanent for that renderer session. Never loop on renderer creation.
+- **AI Draft with Drive.** While a Drive tab is active, the PDF viewer's draft
+  slot is in the document but not laid out (`display:none`). `AiDraftLayer`
+  therefore chooses a slot by visible layout, not registry presence. Drive
+  registers a dedicated footer slot that is height 0 until the composer is
+  portaled into it; the host above it is `flex-1`, so the existing
+  `ResizeObserver` path shrinks and restores the native Drive bounds without
+  recreating or reloading its `WebContents`. The same composer instance moves
+  between the Drive footer and the PDF slot, preserving draft state.
 - **Custom Dialog is the documented HeroUI Modal exception.** `Dialog`
   (`app/components/ui/dialog.tsx`) renders its own surface and unmounts on
   close. That instant unmount is a native-view contract, not an animation

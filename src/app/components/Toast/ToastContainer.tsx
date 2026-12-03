@@ -73,8 +73,15 @@ const ToastContainer = memo(function ToastContainer() {
   const [overlayReady, setOverlayReady] = useState(false)
   /** Hover/focus pause reported by the overlay's own region. */
   const [overlayInteractionPaused, setOverlayInteractionPaused] = useState(false)
+  /**
+   * The overlay crashed or never became ready. The DOM stack owns presentation
+   * until a later toast is allowed to make one controlled recovery attempt.
+   */
+  const [overlayFailed, setOverlayFailed] = useState(false)
+  const overlayRecoveryUsedRef = useRef(false)
+  const failedToastIdsRef = useRef<Set<string>>(new Set())
   const overlayActive = overlaySupported && overlayReady
-  const readinessPending = overlaySupported && !overlayReady && toasts.length > 0
+  const readinessPending = overlaySupported && !overlayFailed && !overlayReady && toasts.length > 0
   const shouldPauseForOverlay = overlayInteractionPaused || readinessPending
 
   /**
@@ -124,12 +131,27 @@ const ToastContainer = memo(function ToastContainer() {
    */
   useEffect(() => {
     const api = overlayApiRef.current
-    if (!api || !overlaySupported) return
+    if (!api || !overlaySupported || overlayFailed) return
     // Sync even before readiness: the empty startup snapshot is what creates
     // and warms the native document, and later snapshots keep it current while
     // the DOM stack still owns presentation.
     api.sync(buildToastOverlayState(toasts, i18n.language, resolvedTheme))
-  }, [i18n.language, overlaySupported, resolvedTheme, toasts])
+  }, [i18n.language, overlayFailed, overlaySupported, resolvedTheme, toasts])
+
+  const handleOverlayFailure = useCallback(() => {
+    setOverlayReady(false)
+    setOverlayInteractionPaused(false)
+    if (overlayRecoveryUsedRef.current) {
+      // One controlled recovery attempt already happened. Do not rebuild native
+      // renderers forever; the DOM stack is the safe owner for this session.
+      setOverlaySupported(false)
+      setOverlayFailed(false)
+      return
+    }
+    // Arm exactly one retry for the next toast that was not present at failure.
+    failedToastIdsRef.current = new Set(toastsRef.current.map((toast) => toast.id))
+    setOverlayFailed(true)
+  }, [])
 
   /**
    * One combined pause for everything this component owns. HeroUI's own region
@@ -143,20 +165,30 @@ const ToastContainer = memo(function ToastContainer() {
 
   /**
    * A native document that never confirms readiness must not hold timers
-   * forever or leave a stale view above the page. Bounded, no retry loop: the
-   * DOM stack becomes the presentation owner for the rest of this renderer.
+   * forever or leave a stale view above the page. The deadline starts when a
+   * readiness period begins and is deliberately independent of theme, language
+   * or toast-count updates; only leaving/entering the pending state restarts it.
    */
   useEffect(() => {
-    const api = overlayApiRef.current
-    if (!api || !overlaySupported || overlayReady || toasts.length === 0) return
+    if (!readinessPending) return
     const timer = window.setTimeout(() => {
-      api.sync(buildToastOverlayState([], i18n.language, resolvedTheme))
-      setOverlaySupported(false)
-      setOverlayReady(false)
-      setOverlayInteractionPaused(false)
+      handleOverlayFailure()
     }, OVERLAY_READY_FALLBACK_MS)
     return () => window.clearTimeout(timer)
-  }, [i18n.language, overlayReady, overlaySupported, resolvedTheme, toasts.length])
+  }, [handleOverlayFailure, readinessPending])
+
+  /**
+   * One controlled recovery: if the overlay crashed, a toast that appears
+   * afterwards may rebuild it once. The failing toast ids are snapshotted so a
+   * re-render of the same stack is not mistaken for a new attempt.
+   */
+  useEffect(() => {
+    if (!overlayFailed || overlayRecoveryUsedRef.current) return
+    const hasNewToast = toasts.some((toast) => !failedToastIdsRef.current.has(toast.id))
+    if (!hasNewToast) return
+    overlayRecoveryUsedRef.current = true
+    setOverlayFailed(false)
+  }, [overlayFailed, toasts])
 
   /**
    * Decisions come back from the overlay. `action` and `close` intentionally run
@@ -202,15 +234,12 @@ const ToastContainer = memo(function ToastContainer() {
     // cannot see it. The component combines this with readiness into one pause,
     // keeping the queue as the only timer.
     const offInteraction = api.onInteraction(setOverlayInteractionPaused)
-    const offReady = api.onReady(setOverlayReady)
-    const offUnavailable = api.onUnavailable(() => {
-      // The native page never came up or crashed. The in-DOM stack is already
-      // rendered and becomes visible again, so notifications are not lost and a
-      // pause owned by the dead overlay cannot stick.
-      setOverlaySupported(false)
-      setOverlayReady(false)
-      setOverlayInteractionPaused(false)
+    const offReady = api.onReady((ready) => {
+      setOverlayReady(ready)
+      // A ready overlay owns presentation again, including after a recovery.
+      if (ready) setOverlayFailed(false)
     })
+    const offUnavailable = api.onUnavailable(handleOverlayFailure)
 
     return () => {
       offIntent()
@@ -219,7 +248,7 @@ const ToastContainer = memo(function ToastContainer() {
       offUnavailable()
       queue.resumeAll()
     }
-  }, [handleOverlayIntent, queue])
+  }, [handleOverlayFailure, handleOverlayIntent, queue])
 
   // Release pending queue timers when the app shell unmounts. The store is
   // untouched: this is UI teardown, not a user "clear notifications" action.
