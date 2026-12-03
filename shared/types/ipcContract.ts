@@ -33,6 +33,7 @@ import type {
 import type { PdfSelection, PdfSelectOptions, PdfStreamResult, PdfViewerZoomAction } from './pdf.js'
 import type { SiteSessionActionResult, SiteSessionListResult } from './siteSession.js'
 import type { ScreenshotType, UpdateCheckResult } from './system.js'
+import type { ToastOverlayIntent, ToastOverlayState } from './toastOverlay.js'
 
 /**
  * IPC contract between renderer (preload window.electronAPI) and the main process.
@@ -395,6 +396,30 @@ export interface IpcEventMap {
   }
   [IPC_CHANNELS.AI_VIEW_EVENT]: {
     args: [event: AiViewEvent]
+  }
+  // Native toast overlay. Both directions share the event map; the sender check
+  // in the main process keeps the renderer and the overlay from impersonating
+  // each other.
+  [IPC_CHANNELS.TOAST_OVERLAY_SYNC]: {
+    args: [state: ToastOverlayState]
+  }
+  [IPC_CHANNELS.TOAST_OVERLAY_RESIZE]: {
+    args: [height: number]
+  }
+  [IPC_CHANNELS.TOAST_OVERLAY_INTERACTION]: {
+    args: [paused: boolean]
+  }
+  [IPC_CHANNELS.TOAST_OVERLAY_INTENT]: {
+    args: [intent: ToastOverlayIntent]
+  }
+  [IPC_CHANNELS.TOAST_OVERLAY_REQUEST_STATE]: {
+    args: []
+  }
+  [IPC_CHANNELS.TOAST_OVERLAY_STATE]: {
+    args: [state: ToastOverlayState]
+  }
+  [IPC_CHANNELS.TOAST_OVERLAY_UNAVAILABLE]: {
+    args: []
   }
   /** Main → renderer: a stored selector config changed outside the renderer. */
   [IPC_CHANNELS.AI_CONFIG_CHANGED]: {

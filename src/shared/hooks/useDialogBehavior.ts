@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useSyncExternalStore } from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 
 interface UseDialogBehaviorOptions {
   isOpen: boolean
@@ -91,6 +91,12 @@ function getFocusableElements(root: HTMLElement): HTMLElement[] {
  * view reads {@link useIsAnyDialogOpen} and steps out of the way.
  */
 let openDialogCount = 0
+/**
+ * Full-window layers that sit above every managed view. Kept separate from the
+ * AI-only count so an AI tab-strip popup does not blank the Google Drive panel
+ * on the other side of the workspace.
+ */
+let openAiOccluderCount = 0
 const openDialogs: symbol[] = []
 let originalBodyOverflow = ''
 const openDialogListeners = new Set<() => void>()
@@ -110,9 +116,49 @@ function getOpenDialogSnapshot(): boolean {
   return openDialogCount > 0
 }
 
+function getOpenAiOccluderSnapshot(): boolean {
+  return openDialogCount > 0 || openAiOccluderCount > 0
+}
+
 /** True while at least one dialog that follows the shared standard is open. */
 export function useIsAnyDialogOpen(): boolean {
   return useSyncExternalStore(subscribeOpenDialog, getOpenDialogSnapshot, () => false)
+}
+
+/** True while any full-window layer, or an AI-panel-anchored popup, is open. */
+export function useIsAnyAiViewOccluded(): boolean {
+  return useSyncExternalStore(subscribeOpenDialog, getOpenAiOccluderSnapshot, () => false)
+}
+
+type NativeViewOcclusionScope = 'all' | 'ai'
+
+/**
+ * Registers a layer that is not a focus-trapping dialog but still has to sit
+ * above managed `WebContentsView`s.
+ *
+ * `all` is for a full-window layer such as the screenshot crop surface: it has
+ * its own Escape/drag contract, so pulling in `useDialogBehavior` would add a
+ * second focus trap and body scroll lock. `ai` is for a popup anchored inside
+ * the AI panel (the tab overflow list), which has no reason to blank the PDF or
+ * Google Drive pane.
+ */
+export function useNativeViewOcclusion(
+  isActive: boolean,
+  scope: NativeViewOcclusionScope = 'all'
+): void {
+  // Layout effect: the crop surface hides native views in the same commit that
+  // paints the mask, and releases them before the capture frame is scheduled.
+  useLayoutEffect(() => {
+    if (!isActive) return
+    if (scope === 'ai') openAiOccluderCount += 1
+    else openDialogCount += 1
+    emitOpenDialogChange()
+    return () => {
+      if (scope === 'ai') openAiOccluderCount = Math.max(0, openAiOccluderCount - 1)
+      else openDialogCount = Math.max(0, openDialogCount - 1)
+      emitOpenDialogChange()
+    }
+  }, [isActive, scope])
 }
 
 // Shared modal behavior standard: body scroll lock, Escape-to-close, Tab focus

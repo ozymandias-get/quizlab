@@ -1,0 +1,26 @@
+/*
+ * Native toast overlay document.
+ *
+ * The overlay is a transparent `WebContentsView` above the managed AI/Drive
+ * views. Only the toast cards may paint; the document and its body stay fully
+ * transparent so the site underneath remains visible in the measured gaps.
+ */
+
+.toast-overlay-document,
+.toast-overlay-document body {
+  background: transparent !important;
+}
+
+.toast-overlay-document {
+  color-scheme: light dark;
+}
+
+/*
+ * The in-DOM stack stays mounted because it owns the queue, timers and the
+ * accessible live region. While the native mirror is active it must not paint a
+ * second copy where no native view covers the page (PDF focus mode).
+ */
+
+.toast-underlay {
+  visibility: hidden !important;
+}

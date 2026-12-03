@@ -13,6 +13,7 @@ import { registerPdfHandlers } from '../features/pdf/pdfHandlers.js'
 import { registerScreenshotHandlers } from '../features/screenshot/screenshotHandlers.js'
 import { registerAppSettingsHandlers } from '../features/settings/appSettingsHandlers.js'
 import { registerShellOpenHandlers } from '../features/shell-open/shellOpenHandlers.js'
+import { registerToastOverlayHandlers } from '../features/toast-overlay/toastOverlayHandlers.js'
 import { registerSiteSessionHandlers } from '../features/web-session/siteSessionHandlers.js'
 import { setSiteSessionViewRefresher } from '../features/web-session/siteSessionViews.js'
 import { registerWindowThemeHandlers } from '../features/window/windowThemeHandlers.js'
@@ -42,6 +43,7 @@ export function registerGeneralHandlers() {
   registerWindowThemeHandlers()
   registerNativeMessagingHandlers()
   registerAiViewHandlers()
+  registerToastOverlayHandlers()
 }
 
 export async function initializeNativeMessaging(): Promise<void> {

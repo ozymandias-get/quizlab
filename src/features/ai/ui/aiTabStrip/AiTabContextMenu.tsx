@@ -33,7 +33,9 @@ function AiTabContextMenu({
     onClose: onDismiss,
     triggerRef
   })
-  const position = useContextMenuPosition(contextMenu, contextMenuRef)
+  // The strip is the topmost DOM row; opening down would put the menu under the
+  // AI page's native view. Opening up keeps it in the strip band.
+  const position = useContextMenuPosition(contextMenu, contextMenuRef, true)
 
   if (!contextMenu || !contextMenuTab) {
     return null

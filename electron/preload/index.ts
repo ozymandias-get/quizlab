@@ -181,6 +181,20 @@ const electronApi: ElectronApi = {
     onEvent: (callback) => onEvent(IPC_CHANNELS.AI_VIEW_EVENT, callback)
   },
 
+  toastOverlay: {
+    available: true,
+    // The store stays in the main renderer; the overlay is a presentation mirror.
+    sync: (state) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_SYNC, state),
+    resize: (height) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_RESIZE, height),
+    interaction: (paused) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, paused),
+    intent: (intent) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_INTENT, intent),
+    requestState: () => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_REQUEST_STATE),
+    onState: (callback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_STATE, callback),
+    onIntent: (callback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_INTENT, callback),
+    onInteraction: (callback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, callback),
+    onUnavailable: (callback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_UNAVAILABLE, callback)
+  },
+
   log: (level, message, timestamp) => {
     ipcRenderer.send(IPC_CHANNELS.LOGGER_LOG, { level, message, timestamp })
   }

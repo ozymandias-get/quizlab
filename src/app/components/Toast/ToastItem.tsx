@@ -123,6 +123,20 @@ interface ToastItemProps {
   toast: Toast
   /** Closes the owning HeroUI queue entry; the queue then removes the store row. */
   onRemove: (id: string) => void
+  /**
+   * Present when the card is rendered by the native overlay. The overlay does
+   * not own the store or the queue, so it reports which decision was taken and
+   * lets the main renderer close the real entry. Omitted by the in-DOM stack,
+   * where `onRemove` is already that decision.
+   */
+  onDecision?: (decision: 'close' | 'action') => void
+  /**
+   * Overlay-only URL bridge. The native overlay is a separate `WebContents`, so
+   * its `openExternal` IPC is not the main renderer's trusted sender. It reports
+   * the URL instead and the main renderer opens it through the existing
+   * validated handler.
+   */
+  onOpenExternal?: (url: string) => void
 }
 
 /**
@@ -131,7 +145,7 @@ interface ToastItemProps {
  * Toast.Provider; this component only renders content and reports the two
  * user decisions (`onDismiss`, `onAction`) the store contract exposes.
  */
-const ToastItem = memo(({ toast, onRemove }: ToastItemProps) => {
+const ToastItem = memo(({ toast, onRemove, onDecision, onOpenExternal }: ToastItemProps) => {
   const { t } = useTranslation()
   const isError = toast.type === 'error'
 
@@ -145,21 +159,30 @@ const ToastItem = memo(({ toast, onRemove }: ToastItemProps) => {
 
   const handleClose = useCallback(() => {
     toast.onDismiss?.()
-    onRemove(toast.id)
-  }, [onRemove, toast])
+    if (onDecision) onDecision('close')
+    else onRemove(toast.id)
+  }, [onDecision, onRemove, toast])
 
   const handleAction = useCallback(() => {
     try {
       toast.onAction?.()
     } finally {
       toast.onDismiss?.()
-      onRemove(toast.id)
+      if (onDecision) onDecision('action')
+      else onRemove(toast.id)
     }
-  }, [onRemove, toast])
+  }, [onDecision, onRemove, toast])
 
-  const handleOpenExternal = useCallback((url: string) => {
-    void getElectronApi()?.openExternal(url)
-  }, [])
+  const handleOpenExternal = useCallback(
+    (url: string) => {
+      if (onOpenExternal) {
+        onOpenExternal(url)
+        return
+      }
+      void getElectronApi()?.openExternal(url)
+    },
+    [onOpenExternal]
+  )
 
   return (
     <>

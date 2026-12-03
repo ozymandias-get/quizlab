@@ -1,6 +1,7 @@
 import { useCaptureScreen } from '@platform/electron/api/useSystemApi'
 
 import { useToastActions } from '@app/providers'
+import { useNativeViewOcclusion } from '@shared/hooks'
 import { Logger } from '@shared/lib/logger'
 
 import {
@@ -51,6 +52,13 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
   const [isSelecting, setIsSelecting] = useState(false)
   const [startPos, setStartPos] = useState<Point>(SELECTION_ORIGIN)
   const [endPos, setEndPos] = useState<Point>(SELECTION_ORIGIN)
+  /**
+   * The selection surface hides native views so the dim mask and crosshair are
+   * visible over the AI/Drive page. Once the rectangle is committed, those
+   * views must come back *before* the actual screen capture, or the captured
+   * image would show the placeholder instead of the page the user selected.
+   */
+  const [isCapturing, setIsCapturing] = useState(false)
   const overlayRef = useRef<HTMLDivElement>(null)
   // Drag state mirrored into refs: the window-level listeners below run outside
   // React's render closure and must see the pointer position of the current
@@ -62,6 +70,11 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
   // fragment identifier to a safe alphabet.
   const maskId = `shot-mask-${useId().replaceAll(/[^a-zA-Z0-9_-]/g, '')}`
   const { mutateAsync: captureScreenMutation } = useCaptureScreen()
+
+  // The crop surface is a fixed, full-window DOM layer. Managed WebContentsViews
+  // composite above the DOM, so they have to step out while the selection is
+  // drawn; otherwise the AI/Drive page covers the dim layer and the crosshair.
+  useNativeViewOcclusion(isActive && !isCapturing)
 
   const resetSelection = useCallback(() => {
     isSelectingRef.current = false
@@ -92,10 +105,14 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
 
   const performCapture = useCallback(
     async (rect: SelectionRect) => {
+      setIsCapturing(true)
       if (overlayRef.current) {
         overlayRef.current.style.display = 'none'
       }
 
+      // Two frames: React commits the occlusion release, then the native host
+      // publishes its visibility on the next frame. Capturing earlier would
+      // photograph the empty placeholder the overlay was covering.
       await new Promise((resolve) =>
         requestAnimationFrame(() => {
           requestAnimationFrame(resolve)

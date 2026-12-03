@@ -8,6 +8,7 @@
 @import './modules/_animations.css' layer(components);
 @import './modules/_error-boundary.css' layer(components);
 @import './modules/_screenshot.css' layer(components);
+@import './modules/_toast-overlay.css' layer(components);
 @import './modules/_utilities.css' layer(components);
 
 /*

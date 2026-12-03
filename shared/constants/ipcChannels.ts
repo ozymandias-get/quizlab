@@ -50,6 +50,23 @@ export const IPC_CHANNELS = {
   AI_VIEW_SYNC_HOST: 'ai-view-sync-host',
   /** Main -> renderer: lifecycle + console bridge for a managed view. */
   AI_VIEW_EVENT: 'ai-view-event',
+
+  // Native toast overlay: a mirror of the renderer toast store, composited above
+  // managed WebContentsViews. The store/queue stay authoritative.
+  /** Renderer -> main: the current toast snapshot (presentation + language + theme). */
+  TOAST_OVERLAY_SYNC: 'toast-overlay-sync',
+  /** Overlay -> main: measured content height, so the view covers only the stack. */
+  TOAST_OVERLAY_RESIZE: 'toast-overlay-resize',
+  /** Overlay -> main: pointer/focus entered or left the stack, to pause timers. */
+  TOAST_OVERLAY_INTERACTION: 'toast-overlay-interaction',
+  /** Overlay -> main: a toast close/action decision; forwarded to the main renderer. */
+  TOAST_OVERLAY_INTENT: 'toast-overlay-intent',
+  /** Overlay -> main: asks for the latest snapshot after it finishes mounting. */
+  TOAST_OVERLAY_REQUEST_STATE: 'toast-overlay-request-state',
+  /** Main -> overlay: the latest toast snapshot. */
+  TOAST_OVERLAY_STATE: 'toast-overlay-state',
+  /** Main -> renderer: the overlay could not be created; fall back to the DOM stack. */
+  TOAST_OVERLAY_UNAVAILABLE: 'toast-overlay-unavailable',
   ADD_CUSTOM_AI: 'add-custom-ai',
   DELETE_CUSTOM_AI: 'delete-custom-ai',
   CLEAR_CACHE: 'clear-cache',

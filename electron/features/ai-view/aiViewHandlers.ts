@@ -9,6 +9,7 @@ import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import { discoverSelectorsForHost } from '../ai/selectorAutoDiscovery.js'
+import { resetToastOverlayForRendererReload } from '../toast-overlay/toastOverlayView.js'
 import {
   parseDelta,
   parseHostRequest,
@@ -322,6 +323,10 @@ function watchForRendererReloads(): void {
       // navigates it has, so this comparison is only meaningful here.
       if (getMainWindow() !== window) return
       releaseAllAiViewHosts()
+      // The toast mirror belongs to the document that owned the store. The
+      // replacement renderer starts empty, so the old stack must not stay on
+      // top of the AI page.
+      resetToastOverlayForRendererReload()
     })
   })
 }

@@ -10,15 +10,24 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useState } fro
  */
 export function useContextMenuPosition(
   contextMenu: { x: number; y: number } | null,
-  menuRef: RefObject<HTMLDivElement | null>
+  menuRef: RefObject<HTMLDivElement | null>,
+  /**
+   * Opens the menu above the pointer instead of at it.
+   *
+   * The AI tab strip sits directly on top of a managed `WebContentsView`; a menu
+   * that opens downward at the cursor immediately falls under the native page.
+   * The opposite direction keeps the same menu in the DOM tab-strip band.
+   */
+  preferAbove = false
 ): { left: number; top: number } | null {
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
 
   const positionMenu = useCallback(() => {
     const element = menuRef.current
     if (!contextMenu || !element) return
-    setPosition(fitMenuElementToViewport(element, contextMenu.x, contextMenu.y))
-  }, [contextMenu, menuRef])
+    const anchorY = preferAbove ? contextMenu.y - element.offsetHeight - 4 : contextMenu.y
+    setPosition(fitMenuElementToViewport(element, contextMenu.x, anchorY))
+  }, [contextMenu, menuRef, preferAbove])
 
   useLayoutEffect(positionMenu, [positionMenu])
 

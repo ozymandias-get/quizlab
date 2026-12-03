@@ -15,6 +15,7 @@ import BrowserFallback from '@app/components/BrowserFallback'
 import { installErrorReporting } from '@app/lib/errorReporting'
 import { hydrateSettingsFromMain, installSettingsSync } from '@app/lib/settingsSync'
 import { AppProviders } from '@app/providers'
+import ToastOverlayApp from '@app/toast-overlay/ToastOverlayApp'
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { getStorageItem } from '@shared/hooks/localStorageUtils'
 import { getElectronApi, hasElectronApi } from '@shared/lib/electronApi'
@@ -34,8 +35,20 @@ function InitWrapper({ children }: { children: React.ReactNode }) {
 
 const rootElement = document.getElementById('root') as HTMLElement
 const root = createRoot(rootElement)
+const isToastOverlayDocument = new URLSearchParams(window.location.search).has('toastOverlay')
 
 async function bootstrap() {
+  if (isToastOverlayDocument) {
+    // The overlay is a transparent sibling view, not a second app window. It
+    // must not paint the window canvas or initialise the full provider tree.
+    document.documentElement.classList.add('toast-overlay-document')
+    document.body.classList.remove('bg-background', 'text-foreground')
+    document.body.style.background = 'transparent'
+    applyThemeMode('dark')
+    root.render(<ToastOverlayApp />)
+    return
+  }
+
   const isElectron = hasElectronApi()
   const isWebDevMode = !isElectron && import.meta.env.DEV
 

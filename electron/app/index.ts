@@ -18,6 +18,7 @@ import {
 } from '../features/pdf/pdfProtocol.js'
 import { resetClipboardSnapshots } from '../features/screenshot/screenshotHandlers.js'
 import { extractShellPdfPaths } from '../features/shell-open/parseShellPdfPaths.js'
+import { disposeToastOverlay } from '../features/toast-overlay/toastOverlayView.js'
 import { APP_CONFIG } from './constants.js'
 import { registerGeneralHandlers } from './ipcHandlers.js'
 import { initializeNativeMessaging, shutdownNativeMessaging } from './ipcHandlers.js'
@@ -234,6 +235,7 @@ async function initializeApp() {
     stopCacheScheduler()
     clearAllPdfPaths()
     await disposeAiViewHandlers()
+    disposeToastOverlay()
     await shutdownNativeMessaging()
     await flushToDisk()
   })

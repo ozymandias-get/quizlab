@@ -1,6 +1,6 @@
 import { MenuSurface } from '@app/components/ui/menu'
 import type { Tab } from '@app/providers/ai-context'
-import { useTabOverflowMenu } from '@shared/hooks'
+import { useNativeViewOcclusion, useTabOverflowMenu } from '@shared/hooks'
 import {
   IconButton,
   ToolbarButton,
@@ -43,6 +43,12 @@ function AiOverflowMenu({
 }: AiOverflowMenuProps) {
   const { surfaceRef, triggerRef, menuPlacement, menuMaxHeight } =
     useTabOverflowMenu(isOverflowOpen)
+
+  // Unlike a context menu, a long tab list cannot fit in the strip band. It is
+  // anchored under the AI panel's own chrome, so its only visible place is above
+  // the managed view; release that view for the open period and restore it
+  // immediately on close. Other menu surfaces do not register here.
+  useNativeViewOcclusion(isOverflowOpen, 'ai')
 
   if (overflowTabs.length === 0) {
     return null

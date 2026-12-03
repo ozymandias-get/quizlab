@@ -34,6 +34,7 @@ import type {
 import type { PdfSelection, PdfSelectOptions, PdfStreamResult, PdfViewerZoomAction } from './pdf.js'
 import type { SiteSessionActionResult, SiteSessionListResult } from './siteSession.js'
 import type { ScreenshotType, UpdateCheckResult } from './system.js'
+import type { ToastOverlayIntent, ToastOverlayState } from './toastOverlay.js'
 
 export type CacheInfoResponse = {
   breakdown: {
@@ -269,6 +270,32 @@ export interface ElectronApi {
      */
     syncHost: (request: AiViewHostSyncRequest) => void
     onEvent: (callback: (event: AiViewEvent) => void) => () => void
+  }
+
+  /**
+   * Native toast overlay.
+   *
+   * The renderer toast store remains the only source of truth. `sync` publishes
+   * a presentation snapshot; the overlay only measures itself and reports the
+   * user's close/action decision back. All calls are fire-and-forget so a burst
+   * of toasts never queues IPC behind an invoke round trip.
+   */
+  toastOverlay: {
+    /** False in the browser dev fallback, which has no native views. */
+    available: boolean
+    sync: (state: ToastOverlayState) => void
+    /** Overlay side: measured content height in CSS pixels. */
+    resize: (height: number) => void
+    /** Overlay side: pause/resume the store queue while the pointer/focus is in the stack. */
+    interaction: (paused: boolean) => void
+    /** Overlay side: report a close/action decision for the store to run. */
+    intent: (intent: ToastOverlayIntent) => void
+    /** Overlay side: pull the latest snapshot after mounting. */
+    requestState: () => void
+    onState: (callback: (state: ToastOverlayState) => void) => () => void
+    onIntent: (callback: (intent: ToastOverlayIntent) => void) => () => void
+    onInteraction: (callback: (paused: boolean) => void) => () => void
+    onUnavailable: (callback: () => void) => () => void
   }
 
   /** Forward a log entry from the renderer to the main process buffer. */

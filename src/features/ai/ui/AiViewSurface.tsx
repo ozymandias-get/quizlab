@@ -2,7 +2,7 @@ import type { AiViewSurfaceState } from '@features/ai/hooks/useAiViewSurfaceStat
 import { isViewlessAiTabModel } from '@features/ai/hooks/useAiViewSurfaceState'
 
 import { useAiTabActions, useAiTabsSliceState } from '@app/providers/ai-context'
-import { useIsAnyDialogOpen } from '@shared/hooks'
+import { useIsAnyAiViewOccluded } from '@shared/hooks'
 
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -66,7 +66,7 @@ function AiViewSurface({
 }: AiViewSurfaceProps) {
   const { tabs, activeTabId } = useAiTabsSliceState()
   const { openAiWorkspace, setActiveTab } = useAiTabActions()
-  const isDialogOpen = useIsAnyDialogOpen()
+  const isDialogOpen = useIsAnyAiViewOccluded()
 
   const {
     aliveTabIds,

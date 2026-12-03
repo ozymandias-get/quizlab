@@ -2,7 +2,12 @@ export { useAiSurfaceMount } from './useAiViewMount'
 export { useConfirmDialog } from './useConfirmDialog'
 export { useContextMenuPosition } from './useContextMenuPosition'
 export { useDebouncedValue } from './useDebouncedValue'
-export { useDialogBehavior, useIsAnyDialogOpen } from './useDialogBehavior'
+export {
+  useDialogBehavior,
+  useIsAnyAiViewOccluded,
+  useIsAnyDialogOpen,
+  useNativeViewOcclusion
+} from './useDialogBehavior'
 export { useLocalStorage, useLocalStorageBoolean, useLocalStorageString } from './useLocalStorage'
 export { usePanelResize } from './usePanelResize'
 export { useTabOverflowMenu } from './useTabOverflowMenu'

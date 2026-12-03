@@ -20,7 +20,10 @@ let mockAiState: MockAiState = {
 let mockIsAnyDialogOpen = false
 vi.mock('@shared/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@shared/hooks')>()),
-  useIsAnyDialogOpen: () => mockIsAnyDialogOpen
+  useIsAnyDialogOpen: () => mockIsAnyDialogOpen,
+  // The surface reads the combined dialog + AI-panel occluder snapshot so a
+  // Drive pane on the other side is not blanked by an AI tab-strip menu.
+  useIsAnyAiViewOccluded: () => mockIsAnyDialogOpen
 }))
 
 vi.mock('@app/providers/ai-context', () => ({

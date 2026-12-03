@@ -7,6 +7,7 @@ import { setupAiSession } from '../../app/window/sessions.js'
 import { getMainWindow } from '../../app/windowManager.js'
 import { Logger } from '../../core/logger.js'
 import { CHROME_USER_AGENT } from '../ai/aiManager.js'
+import { noteFocusedSurface, raiseToastOverlay } from '../toast-overlay/toastOverlayView.js'
 import { installAiViewContextMenu } from './aiViewContextMenu.js'
 import { parseViewId } from './aiViewContract.js'
 import { bridgeWebContentsEvents } from './aiViewEventBridge.js'
@@ -118,6 +119,8 @@ function attachResolved(
       if (Array.isArray(children) && !children.includes(existing.view)) {
         window.contentView.addChildView(existing.view)
       }
+      // A re-attach may have re-added the managed view above the toast overlay.
+      raiseToastOverlay()
     }
     releaseHostClaims(existing)
     return { ...snapshotOf(existing) }
@@ -224,6 +227,10 @@ function attachResolved(
 
     views.set(viewId, entry)
     window.contentView.addChildView(view)
+    // The overlay is a sibling native view. Adding this one puts it on top, so
+    // the toast layer has to be raised again or the next tab would cover it.
+    raiseToastOverlay()
+    webContents.on('focus', () => noteFocusedSurface('ai', viewId))
     view.setVisible(false)
     view.setBounds({ x: 0, y: 0, width: 0, height: 0 })
     // `shown` starts false and applyVisibility() only mutes on a state change,

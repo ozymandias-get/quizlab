@@ -247,6 +247,20 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
       syncHost: () => {},
       onEvent: () => () => {}
     },
+    // The browser preview has no native views, so the DOM toast stack stays the
+    // only surface. These methods are inert on purpose.
+    toastOverlay: {
+      available: false,
+      sync: () => {},
+      resize: () => {},
+      interaction: () => {},
+      intent: () => {},
+      requestState: () => {},
+      onState: () => () => {},
+      onIntent: () => () => {},
+      onInteraction: () => () => {},
+      onUnavailable: () => () => {}
+    },
     getApiChatConfig: stubReturn({
       providers: [],
       generalPrompt: '',

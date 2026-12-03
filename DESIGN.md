@@ -333,7 +333,10 @@ The same rule applies to the newer v3 surfaces:
   scroll listeners, overflow state or gradient overlays.
 - **Notifications:** HeroUI `Toast.Provider`/`ToastQueue`. The store remains
   the public API; the queue owns timers, stacking, pause-on-hover/focus and
-  enter/exit animation.
+  enter/exit animation. Toasts are mirrored into a transparent native
+  `WebContentsView` (`electron/features/toast-overlay`) so they composite above
+  managed AI/Drive views; the mirror owns no store or timer, and the in-DOM
+  stack stays mounted as the queue/accessibility owner.
 - **Progress and loading:** `ProgressBar` for completion, `Meter` for a
   capacity measurement, `Spinner` for indeterminate work, `Skeleton` only
   for a real async placeholder.
@@ -498,7 +501,17 @@ is themed. Do not add transforms, filters or `contain` to the viewer container.
   (`useIsAnyDialogOpen`) and the `isRevealInProgress` flag. Do not reimplement
   it in a visual component.
 - Never raise a DOM `z-index` and expect it to cover a native view. Hide the
-  native view instead.
+  native view instead, or use the native toast overlay when hiding would
+  interrupt the page (notifications must not remove the AI site, its focus or
+  its session).
+- The toast overlay is sized to the measured stack and hidden when empty, so its
+  transparent padding/gaps do not leave a strip of the AI page unclickable. It is
+  raised again after every managed-view attach; never assume a later-added
+  native view stays underneath it.
+- An AI-tab-strip popup may release only the AI views (`useNativeViewOcclusion`
+  with scope `ai`); a full-window layer such as the screenshot crop surface
+  releases every managed view. The Google Drive pane must not blank for an AI
+  tab menu.
 - **Custom Dialog is the documented HeroUI Modal exception.** `Dialog`
   (`app/components/ui/dialog.tsx`) renders its own surface and unmounts on
   close. That instant unmount is a native-view contract, not an animation
