@@ -149,6 +149,8 @@ const electronApi: ElectronApi = {
       unwrapIpcResult(typedInvoke(IPC_CHANNELS.NATIVE_MESSAGING_EXTENSION_INSTALL)),
     removeProfile: (profileId) =>
       unwrapIpcResult(typedInvoke(IPC_CHANNELS.NATIVE_MESSAGING_REMOVE_PROFILE, profileId)),
+    renameProfile: (profileId, name) =>
+      unwrapIpcResult(typedInvoke(IPC_CHANNELS.NATIVE_MESSAGING_RENAME_PROFILE, profileId, name)),
     onExtensionConnected: (callback) =>
       onEvent(IPC_CHANNELS.NATIVE_MESSAGING_EXTENSION_CONNECTED, () => callback()),
     onExtensionDisconnected: (callback) =>

@@ -34,7 +34,7 @@ import { APP_CONFIG } from '../../app/constants.js'
 import { Logger } from '../../core/logger.js'
 import type { SelectorIngestOptions, SelectorIngestResult } from '../ai/selectorIngest.js'
 import { isValidSignature, sendJson } from './nativeMessagingBridgeIo.js'
-import type { RequestProfile } from './nativeMessagingBridgeRequestContext.js'
+import { rejectRevokedProfile, type RequestProfile } from './nativeMessagingBridgeRequestContext.js'
 
 /** The success answer of a stored pick. */
 const STATUS_PICK_TOO_LARGE = 413
@@ -294,6 +294,7 @@ async function handleSelectorSites(
     sendJson(res, 401, { error: 'Invalid signature' })
     return
   }
+  if (rejectRevokedProfile(manager, profile, res)) return
 
   try {
     manager.markExtensionSeen?.(profile.id, profile.name)
@@ -385,6 +386,7 @@ async function handleSelectorTransfer(
     sendJson(res, 401, { error: 'Invalid signature' })
     return
   }
+  if (rejectRevokedProfile(manager, profile, res)) return
 
   try {
     // Proven to come from a paired extension; only now may the profile change.

@@ -378,27 +378,48 @@ async function initProfileControls() {
   const button = document.getElementById('profile-name-btn')
   const state = document.getElementById('profile-state')
   const feedback = document.getElementById('profile-feedback')
+  const revokedBanner = document.getElementById('profile-revoked')
+  const syncButton = document.getElementById('sync-btn')
+  const autoCheckbox = document.getElementById('auto-sync')
   if (!input || !button || button.dataset.initialized) return
   button.dataset.initialized = 'true'
 
-  let storedName = DEFAULT_PROFILE_NAME
-  let hasStoredName = false
-  try {
-    const stored = await chrome.storage.local.get(['profileName'])
-    const normalized = normalizeProfileName(stored.profileName)
-    if (normalized) {
-      storedName = normalized
-      hasStoredName = true
+  const readStoredName = async () => {
+    try {
+      const stored = await chrome.storage.local.get(['profileName'])
+      return normalizeProfileName(stored.profileName) || DEFAULT_PROFILE_NAME
+    } catch {
+      return DEFAULT_PROFILE_NAME
     }
-  } catch {
-    // Default name still works.
   }
+  const readRevoked = async () => {
+    try {
+      const stored = await chrome.storage.local.get(['profileRevoked'])
+      return stored.profileRevoked === true
+    } catch {
+      return false
+    }
+  }
+
+  let storedName = await readStoredName()
+  let hasStoredName = storedName !== DEFAULT_PROFILE_NAME
   input.value = storedName
   applyProfileLabel(storedName)
   if (state) {
     state.textContent = hasStoredName ? 'Kaydedildi' : 'Kaydedilmedi'
     state.dataset.saved = hasStoredName ? 'true' : 'false'
   }
+
+  const applyRevokedState = (revoked) => {
+    if (revokedBanner) revokedBanner.hidden = !revoked
+    if (syncButton) syncButton.disabled = revoked
+    if (autoCheckbox) autoCheckbox.disabled = revoked
+    if (revoked && state) {
+      state.textContent = "QuizLab'dan kaldırıldı"
+      state.dataset.saved = 'false'
+    }
+  }
+  applyRevokedState(await readRevoked())
 
   const showFeedback = (text, isSuccess) => {
     if (!feedback) return
@@ -407,11 +428,9 @@ async function initProfileControls() {
   }
 
   const save = () => {
+    // An empty field is a real choice: it clears the custom name and the app
+    // falls back to the automatic numbered name.
     const name = normalizeProfileName(input.value)
-    if (!name) {
-      showFeedback('Profil adı boş olamaz.', false)
-      return
-    }
     if (button.disabled) return
     button.disabled = true
     new Promise((resolve) => {
@@ -419,26 +438,42 @@ async function initProfileControls() {
         resolve(chrome.runtime.lastError ? { success: false } : response)
       })
     })
-      .then((response) => {
+      .then(async (response) => {
         button.disabled = false
         if (response && response.success) {
-          storedName = name
-          hasStoredName = true
-          input.value = name
-          applyProfileLabel(name)
+          storedName = normalizeProfileName(response.profileName) || (await readStoredName())
+          hasStoredName = storedName !== DEFAULT_PROFILE_NAME
+          input.value = storedName
+          applyProfileLabel(storedName)
           if (state) {
             state.textContent = 'Kaydedildi'
             state.dataset.saved = 'true'
           }
           showFeedback('Profil adı kaydedildi.', true)
-        } else {
-          applyProfileLabel(storedName)
-          if (state) {
-            state.textContent = hasStoredName ? 'Kaydedildi' : 'Kaydedilmedi'
-            state.dataset.saved = hasStoredName ? 'true' : 'false'
-          }
-          showFeedback('Profil adı kaydedilemedi.', false)
+          return
         }
+        if (response && response.error === 'profile_revoked') {
+          await applyRevokedState(true)
+          showFeedback(
+            "Bu profil QuizLab'dan kaldırıldı. Yeniden kullanmak için eşleştirin.",
+            false
+          )
+          return
+        }
+        if (response && response.error === 'bridge_unreachable') {
+          showFeedback('QuizLab açık değil. Profil adı uygulama üzerinden kaydedilir.', false)
+          return
+        }
+        if (response && response.error === 'unauthorized') {
+          showFeedback('Eşleştirme kodu QuizLab tarafından kabul edilmedi.', false)
+          return
+        }
+        applyProfileLabel(storedName)
+        if (state) {
+          state.textContent = hasStoredName ? 'Kaydedildi' : 'Kaydedilmedi'
+          state.dataset.saved = hasStoredName ? 'true' : 'false'
+        }
+        showFeedback('Profil adı kaydedilemedi.', false)
       })
       .catch((error) => {
         button.disabled = false
@@ -454,6 +489,23 @@ async function initProfileControls() {
       event.preventDefault()
       save()
     }
+  })
+
+  // A successful pair clears the revoked state in the worker; the open panel
+  // has to reflect that without a reload.
+  document.addEventListener('quizlab:paired', () => {
+    void (async () => {
+      applyRevokedState(await readRevoked())
+      storedName = await readStoredName()
+      storedName = storedName || DEFAULT_PROFILE_NAME
+      input.value = storedName
+      applyProfileLabel(storedName)
+      if (state) {
+        state.textContent = storedName !== DEFAULT_PROFILE_NAME ? 'Kaydedildi' : 'Kaydedilmedi'
+        state.dataset.saved = storedName !== DEFAULT_PROFILE_NAME ? 'true' : 'false'
+      }
+      showFeedback('Eşleştirildi.', true)
+    })()
   })
 }
 

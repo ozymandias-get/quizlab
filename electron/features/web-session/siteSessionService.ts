@@ -26,6 +26,7 @@ import { session as electronSession } from 'electron'
 
 import type {
   NativeMessagingProfileRemovalResult,
+  NativeMessagingProfileRenameResult,
   NativeMessagingProfileSelectionResult
 } from '../../../shared/types/native-messaging.js'
 import type {
@@ -344,6 +345,23 @@ export class SiteSessionService {
       nativeMessagingManager.endSelectionChange()
       invalidateSiteSessionListCache()
     }
+  }
+
+  /**
+   * Gives one Chrome profile a custom name, or clears it.
+   *
+   * The name is display data only: the profile id, its permanent number and
+   * the selected source do not change, and no session is touched.
+   */
+  async renameExtensionProfile(
+    profileId: string,
+    name: string
+  ): Promise<NativeMessagingProfileRenameResult> {
+    if (!nativeMessagingManager.hasProfile(profileId)) {
+      return { success: false, error: 'unknown_profile' }
+    }
+    const outcome = await nativeMessagingManager.renameProfile(profileId, name || null)
+    return outcome === 'ok' ? { success: true } : { success: false, error: outcome }
   }
 
   /** Asks the selected profile to push every enabled site again. */

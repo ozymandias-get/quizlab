@@ -1,8 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'http'
 
 import type { QuizlabEnvironment } from '../../../shared/constants/extensionRelease.js'
+import {
+  PROFILE_NAME_PATH,
+  PROFILE_REPAIR_PATH,
+  PROFILE_REVOKED_ERROR
+} from '../../../shared/constants/siteSessionProtocol.js'
 import { DEV_SERVER_ORIGIN } from '../../app/window/environment.js'
 import { Logger } from '../../core/logger.js'
+import { sendJson } from './nativeMessagingBridgeIo.js'
 import type { BridgeOriginPolicy } from './nativeMessagingOrigin.js'
 import { isProfileId, normalizeProfileName } from './nativeMessagingProfiles.js'
 
@@ -185,6 +191,102 @@ export async function markExtensionPaired(
   }
   await mgr.markExtensionPaired(profile.id)
 }
+
+/**
+ * Refuses a signed request of a profile the user removed.
+ *
+ * This runs after the HMAC check, so the caller really is an extension copy
+ * that holds the pairing code. It runs before any profile registration or
+ * presence write, so a revoked id neither consumes a number nor becomes
+ * connected again.
+ */
+export function rejectRevokedProfile(
+  manager: unknown,
+  profile: RequestProfile,
+  res: ServerResponse
+): boolean {
+  const mgr = manager as unknown as { isProfileRevoked?: (profileId?: string) => boolean }
+  if (!profile.id || mgr.isProfileRevoked?.(profile.id) !== true) return false
+  Logger.warn('[NativeMessaging] Refused a request from a revoked Chrome profile')
+  sendJson(res, 403, { error: PROFILE_REVOKED_ERROR, retryable: false })
+  return true
+}
+
+/** What a profile signs when it gives itself a custom name (or clears it). */
+export function profileNameSigningPayload(profileId: string, body: string): string {
+  return `${profileId}\n${PROFILE_NAME_PATH}\n${body}`
+}
+
+/** What a profile signs when it asks to be re-registered after a removal. */
+export function profileRepairSigningPayload(
+  profileId: string,
+  challenge: string,
+  body: string
+): string {
+  return `${profileId}\n${PROFILE_REPAIR_PATH}\n${challenge}\n${body}`
+}
+
+/** The largest body the small profile endpoints read. */
+const MAX_PROFILE_BODY_SIZE = 16 * 1024
+
+/**
+ * Reads one small JSON body.
+ *
+ * The profile endpoints carry a name or a challenge, never a cookie packet, so
+ * a tiny limit is enough. The answer is already written when the body does not
+ * fit or the client goes away; the caller only has to stop.
+ */
+export function readSmallBody(
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<{ body: string } | { failed: true }> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    let settled = false
+    const finish = (value: { body: string } | { failed: true }) => {
+      if (settled) return
+      settled = true
+      resolve(value)
+    }
+    req.on('data', (chunk: Buffer) => {
+      if (settled) return
+      size += chunk.length
+      if (size > MAX_PROFILE_BODY_SIZE) {
+        sendJson(res, 413, { error: 'packet_too_large' })
+        req.socket?.end()
+        finish({ failed: true })
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('aborted', () => finish({ failed: true }))
+    req.on('error', () => finish({ failed: true }))
+    req.on('end', () => {
+      if (settled) return
+      finish({ body: Buffer.concat(chunks).toString('utf8') })
+    })
+  })
+}
+
+/** The number and name the site list answers for the requesting profile. */
+export function readProfileIdentity(
+  manager: unknown,
+  profile: RequestProfile
+): { profileNumber: number | null; profileName: string | null } {
+  const mgr = manager as unknown as {
+    getProfileNumber?: (profileId: string) => number | null
+    getProfileCustomName?: (profileId: string) => string | null
+  }
+  if (!profile.id) return { profileNumber: null, profileName: null }
+  return {
+    profileNumber: mgr.getProfileNumber?.(profile.id) ?? null,
+    profileName: mgr.getProfileCustomName?.(profile.id) ?? null
+  }
+}
+
+/** Exports the path constants, so the handler and the tests share one source. */
+export { PROFILE_NAME_PATH, PROFILE_REPAIR_PATH, PROFILE_REVOKED_ERROR }
 
 /**
  * Whether a signature matches a digest that was computed over a body.

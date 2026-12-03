@@ -17,13 +17,16 @@ vi.mock('../../../core/logger', () => ({
 import { NativeMessagingProfileStore } from '../../../features/native-messaging/nativeMessagingProfiles.js'
 
 const STATE = {
-  version: 1 as const,
+  version: 2 as const,
   selectedProfileId: 'profile-a-1234',
   selectionVersion: 4,
+  nextProfileNumber: 3,
+  autoSelectProfile: false,
   profiles: [
-    { id: 'profile-a-1234', name: 'Ana Chrome' },
-    { id: 'profile-b-1234', name: 'İş Chrome' }
-  ]
+    { id: 'profile-a-1234', profileNumber: 1, customName: 'Ana Chrome' },
+    { id: 'profile-b-1234', profileNumber: 2, customName: 'İş Chrome' }
+  ],
+  revokedProfiles: []
 }
 
 describe('the Chrome profile store', () => {
@@ -44,18 +47,149 @@ describe('the Chrome profile store', () => {
     const store = new NativeMessagingProfileStore(filePath)
 
     await expect(store.load()).resolves.toEqual({
-      version: 1,
+      version: 2,
       selectedProfileId: null,
       selectionVersion: 0,
-      profiles: []
+      nextProfileNumber: 1,
+      autoSelectProfile: true,
+      profiles: [],
+      revokedProfiles: []
     })
   })
 
-  it('reads the names and the selection back', async () => {
-    await fs.writeFile(filePath, JSON.stringify(STATE), 'utf-8')
+  it('reads the numbers, names, selection and tombstones back', async () => {
+    const withRevoked = {
+      ...STATE,
+      revokedProfiles: [{ id: 'profile-c-1234', revokedAt: 1234 }]
+    }
+    await fs.writeFile(filePath, JSON.stringify(withRevoked), 'utf-8')
     const store = new NativeMessagingProfileStore(filePath)
 
-    await expect(store.load()).resolves.toEqual(STATE)
+    await expect(store.load()).resolves.toEqual(withRevoked)
+  })
+
+  it('migrates version 1 names into deterministic numbers', async () => {
+    await fs.writeFile(
+      filePath,
+      JSON.stringify({
+        version: 1,
+        selectedProfileId: 'profile-b-1234',
+        selectionVersion: 7,
+        profiles: [
+          { id: 'profile-a-1234', name: 'Chrome' },
+          { id: 'profile-b-1234', name: 'İş Chrome' },
+          { id: 'profile-c-1234', name: 'Chrome' }
+        ]
+      }),
+      'utf-8'
+    )
+    const store = new NativeMessagingProfileStore(filePath)
+
+    const loaded = await store.load()
+
+    expect(loaded.profiles).toEqual([
+      // `Chrome` was the old default, so it becomes the automatic name. The
+      // old file cannot tell it apart from a user who typed "Chrome"; the
+      // migration uses one consistent policy and reports that ambiguity.
+      { id: 'profile-a-1234', profileNumber: 1, customName: null },
+      { id: 'profile-b-1234', profileNumber: 2, customName: 'İş Chrome' },
+      { id: 'profile-c-1234', profileNumber: 3, customName: null }
+    ])
+    expect(loaded.selectedProfileId).toBe('profile-b-1234')
+    expect(loaded.selectionVersion).toBe(7)
+    expect(loaded.nextProfileNumber).toBe(4)
+    // Version 1 could not tell a fresh install from a source the user cleared,
+    // so an existing profile list does not regain the automatic pick.
+    expect(loaded.autoSelectProfile).toBe(false)
+  })
+
+  it('never renumbers the same migrated file twice', async () => {
+    await fs.writeFile(
+      filePath,
+      JSON.stringify({
+        version: 1,
+        selectedProfileId: null,
+        selectionVersion: 0,
+        profiles: [
+          { id: 'profile-a-1234', name: 'Chrome' },
+          { id: 'profile-b-1234', name: 'Chrome' }
+        ]
+      }),
+      'utf-8'
+    )
+    const store = new NativeMessagingProfileStore(filePath)
+
+    const first = await store.load()
+    await store.save(first)
+    const second = await store.load()
+
+    expect(second).toEqual(first)
+  })
+
+  it('repairs duplicate and invalid numbers without reusing a retired one', async () => {
+    await fs.writeFile(
+      filePath,
+      JSON.stringify({
+        version: 2,
+        selectedProfileId: null,
+        selectionVersion: 0,
+        nextProfileNumber: 2,
+        autoSelectProfile: true,
+        profiles: [
+          { id: 'profile-a-1234', profileNumber: 2, customName: null },
+          { id: 'profile-b-1234', profileNumber: 2, customName: null },
+          { id: 'profile-c-1234', profileNumber: -4, customName: null }
+        ],
+        revokedProfiles: []
+      }),
+      'utf-8'
+    )
+    const store = new NativeMessagingProfileStore(filePath)
+
+    const loaded = await store.load()
+
+    expect(loaded.profiles.map((profile) => profile.profileNumber)).toEqual([2, 3, 4])
+    expect(loaded.nextProfileNumber).toBe(5)
+  })
+
+  it('keeps the counter past a retired number even when the stored counter is low', async () => {
+    await fs.writeFile(
+      filePath,
+      JSON.stringify({
+        version: 2,
+        selectedProfileId: null,
+        selectionVersion: 0,
+        nextProfileNumber: 1,
+        autoSelectProfile: false,
+        profiles: [],
+        revokedProfiles: [{ id: 'profile-a-1234', revokedAt: 9, profileNumber: 7 }]
+      }),
+      'utf-8'
+    )
+    const store = new NativeMessagingProfileStore(filePath)
+
+    const loaded = await store.load()
+
+    expect(loaded.nextProfileNumber).toBe(8)
+  })
+
+  it('drops a profile that is also listed as revoked', async () => {
+    await fs.writeFile(
+      filePath,
+      JSON.stringify({
+        ...STATE,
+        selectedProfileId: 'profile-a-1234',
+        revokedProfiles: [{ id: 'profile-a-1234', revokedAt: 9 }]
+      }),
+      'utf-8'
+    )
+    const store = new NativeMessagingProfileStore(filePath)
+
+    const loaded = await store.load()
+
+    expect(loaded.profiles.map((profile) => profile.id)).toEqual(['profile-b-1234'])
+    expect(loaded.selectedProfileId).toBeNull()
+    expect(loaded.revokedProfiles).toHaveLength(1)
   })
 
   it('preserves a corrupt file instead of silently replacing it', async () => {
@@ -63,10 +197,13 @@ describe('the Chrome profile store', () => {
     const store = new NativeMessagingProfileStore(filePath)
 
     await expect(store.load()).resolves.toEqual({
-      version: 1,
+      version: 2,
       selectedProfileId: null,
       selectionVersion: 0,
-      profiles: []
+      nextProfileNumber: 1,
+      autoSelectProfile: true,
+      profiles: [],
+      revokedProfiles: []
     })
 
     const backups = (await fs.readdir(tempDir)).filter((name) =>

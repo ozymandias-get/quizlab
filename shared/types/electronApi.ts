@@ -28,6 +28,7 @@ import type {
   NativeMessagingExtensionInfo,
   NativeMessagingExtensionInstallResult,
   NativeMessagingProfileRemovalResult,
+  NativeMessagingProfileRenameResult,
   NativeMessagingProfileSelectionResult
 } from './native-messaging.js'
 import type { PdfSelection, PdfSelectOptions, PdfStreamResult, PdfViewerZoomAction } from './pdf.js'
@@ -219,6 +220,11 @@ export interface ElectronApi {
      * clears the sessions imported from it.
      */
     removeProfile: (profileId: string) => Promise<NativeMessagingProfileRemovalResult>
+    /**
+     * Gives one profile a custom name, or clears it with an empty string.
+     * The id, the permanent number and the selection do not change.
+     */
+    renameProfile: (profileId: string, name: string) => Promise<NativeMessagingProfileRenameResult>
     onExtensionConnected: (callback: () => void) => () => void
     onExtensionDisconnected: (callback: () => void) => () => void
   }

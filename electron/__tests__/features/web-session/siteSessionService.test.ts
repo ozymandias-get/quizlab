@@ -22,6 +22,7 @@ const profileSelection = vi.hoisted(() => ({
   getSelectedProfileId: vi.fn((): string | null => null),
   selectProfile: vi.fn(async (_profileId: string) => true),
   removeProfile: vi.fn(async () => true),
+  renameProfile: vi.fn(async (): Promise<'ok' | 'unknown_profile' | 'write_failed'> => 'ok'),
   beginSelectionChange: vi.fn(),
   endSelectionChange: vi.fn()
 }))
@@ -39,6 +40,7 @@ vi.mock('../../../features/native-messaging/nativeMessagingManager.js', () => ({
     getSelectedProfileId: profileSelection.getSelectedProfileId,
     selectProfile: profileSelection.selectProfile,
     removeProfile: profileSelection.removeProfile,
+    renameProfile: profileSelection.renameProfile,
     beginSelectionChange: profileSelection.beginSelectionChange,
     endSelectionChange: profileSelection.endSelectionChange
   }
@@ -872,9 +874,60 @@ describe('the Chrome profile removal', () => {
   })
 })
 
+describe('the Chrome profile rename', () => {
+  beforeEach(() => {
+    profileSelection.hasProfile.mockClear()
+    profileSelection.selectProfile.mockClear()
+    profileSelection.removeProfile.mockClear()
+    profileSelection.renameProfile.mockClear()
+    profileSelection.renameProfile.mockResolvedValue('ok')
+  })
+
+  it('renames a known profile without touching the selection or the sessions', async () => {
+    const { service, clearStorageData } = makeService({ enabled: true })
+
+    await expect(service.renameExtensionProfile('known-profile-1234', 'Kişisel')).resolves.toEqual({
+      success: true
+    })
+
+    expect(profileSelection.renameProfile).toHaveBeenCalledWith('known-profile-1234', 'Kişisel')
+    expect(profileSelection.selectProfile).not.toHaveBeenCalled()
+    expect(profileSelection.removeProfile).not.toHaveBeenCalled()
+    expect(clearStorageData).not.toHaveBeenCalled()
+  })
+
+  it('clears the custom name with an empty value', async () => {
+    const { service } = makeService()
+
+    await service.renameExtensionProfile('known-profile-1234', '')
+
+    expect(profileSelection.renameProfile).toHaveBeenCalledWith('known-profile-1234', null)
+  })
+
+  it('refuses a profile the app has never heard from', async () => {
+    const { service } = makeService()
+
+    await expect(service.renameExtensionProfile('ghost-profile-1234', 'Ghost')).resolves.toEqual({
+      success: false,
+      error: 'unknown_profile'
+    })
+    expect(profileSelection.renameProfile).not.toHaveBeenCalled()
+  })
+
+  it('reports a rename that could not be written', async () => {
+    profileSelection.renameProfile.mockResolvedValue('write_failed')
+    const { service } = makeService()
+
+    await expect(service.renameExtensionProfile('known-profile-1234', 'Yeni')).resolves.toEqual({
+      success: false,
+      error: 'write_failed'
+    })
+  })
+})
+
 describe('the extension version', () => {
   beforeEach(() => {
-    extensionProtocolVersion.value = 3
+    extensionProtocolVersion.value = 4
   })
 
   it('accepts an extension that speaks the protocol of this build', () => {

@@ -2,10 +2,7 @@ import type { NativeMessagingConnectionStatus } from '@shared-core/types'
 
 import { Logger } from '../../core/logger.js'
 import type { ExtensionProfileState } from './nativeMessagingExtensionInfo.js'
-import { isProfileId, normalizeProfileName } from './nativeMessagingProfiles.js'
-
-/** The default name of a profile the user has not named yet. */
-const DEFAULT_PROFILE_NAME = 'Chrome'
+import { isProfileId } from './nativeMessagingProfiles.js'
 
 /**
  * The manager state the presence tracking writes.
@@ -16,6 +13,9 @@ const DEFAULT_PROFILE_NAME = 'Chrome'
  */
 export interface ExtensionPresenceHost {
   _profiles: Map<string, ExtensionProfileState>
+  _revokedProfiles: Map<string, number>
+  _nextProfileNumber: number
+  _autoSelectProfile: boolean
   _connectionStatus: NativeMessagingConnectionStatus
   _waitingSince: number | null
   _legacyConnectedAt: number
@@ -29,6 +29,7 @@ export interface ExtensionPresenceHost {
   persistProfiles(selection?: {
     selectedProfileId: string | null
     selectionVersion: number
+    autoSelectProfile?: boolean
   }): Promise<void>
   runSelectionWrite<T>(task: () => Promise<T>): Promise<T>
 }
@@ -65,7 +66,11 @@ export function markExtensionReachable(host: ExtensionPresenceHost, profileId?: 
     return
   }
 
-  const profile = host._profiles.get(profileId.trim())
+  const id = profileId.trim()
+  // A revoked profile is not in the list. It may still reach the origin check
+  // (the Origin header is forgeable), but it must not come back that way.
+  if (host._revokedProfiles.has(id)) return
+  const profile = host._profiles.get(id)
   if (!profile) return
   profile.lastSeenAt = now
   const wasDisconnected = !profile.connected
@@ -83,11 +88,15 @@ export function markExtensionReachable(host: ExtensionPresenceHost, profileId?: 
  * extension is there from the requests that arrive, not from a heartbeat of
  * its own. The bridge calls this only after the request proved it holds the
  * pairing code.
+ *
+ * The name the extension sends is deliberately ignored. The app is the single
+ * authority for names: the extension's old default `Chrome` and a stale
+ * heartbeat would otherwise overwrite a custom name set in either UI.
  */
 export function markExtensionSeen(
   host: ExtensionPresenceHost,
   profileId?: string,
-  profileName?: string
+  _profileName?: string
 ): void {
   const now = Date.now()
   host._extensionLastSeenAt = now
@@ -106,29 +115,33 @@ export function markExtensionSeen(
   }
 
   const id = profileId.trim()
-  const name = normalizeProfileName(profileName) || DEFAULT_PROFILE_NAME
+  // A removed profile is permanently revoked. Its signed requests are refused
+  // before this point; this guard makes sure no other bridge path can register
+  // it again or consume a number for it.
+  if (host._revokedProfiles.has(id)) return
+
   let profile = host._profiles.get(id)
   const isNew = !profile
-  let nameChanged = false
   if (!profile) {
     profile = {
       id,
-      name,
+      // The app assigns the number once, from its own persisted counter. The
+      // assignment is synchronous, so two concurrent registrations cannot get
+      // the same number.
+      profileNumber: host._nextProfileNumber,
+      customName: null,
       connected: true,
       paired: false,
       protocolVersion: null,
       lastSeenAt: now
     }
+    host._nextProfileNumber += 1
     host._profiles.set(id, profile)
   } else {
     profile.lastSeenAt = now
     const wasDisconnected = !profile.connected
     profile.connected = true
-    if (name && profile.name !== name) {
-      profile.name = name
-      nameChanged = true
-    }
-    if (!wasDisconnected && !isNew && !nameChanged) {
+    if (!wasDisconnected) {
       // Nothing visible changed. The liveness is remembered, the renderer
       // does not need an event for every poll.
       host._connectionStatus = 'connected'
@@ -139,7 +152,7 @@ export function markExtensionSeen(
 
   host._connectionStatus = 'connected'
   host._waitingSince = null
-  if (isNew || nameChanged) {
+  if (isNew) {
     void host.persistProfiles().catch((error) => {
       Logger.warn('[NativeMessaging] The Chrome profile list could not be saved:', error)
     })
@@ -157,45 +170,59 @@ export async function markExtensionPaired(
   host: ExtensionPresenceHost,
   profileId?: string
 ): Promise<void> {
-  if (isProfileId(profileId)) {
-    const profile = host._profiles.get(profileId.trim())
-    if (!profile) {
-      // A valid id the app has never seen is not a legacy request: falling
-      // through would set the old single-extension flag and report a profile
-      // that is not there as paired.
-      return
-    }
-    profile.paired = true
-    // The first profile that proves it holds the pairing code becomes the
-    // source. Pinning it here is what keeps a later disconnect from silently
-    // moving the source to the other Chrome profile.
-    if (host._selectedProfileId) return
-    await host.runSelectionWrite(async () => {
-      // A concurrent pairing or the user may have committed a source while
-      // this one was waiting: the first committed source stays.
-      if (host._selectedProfileId) return
-      const nextVersion = host._selectionVersion + 1
-      try {
-        await host.persistProfiles({
-          selectedProfileId: profile.id,
-          selectionVersion: nextVersion
-        })
-      } catch (error) {
-        // Leave the selection unset. The next signed request retries; the
-        // settings page keeps showing "no source selected" in the meantime.
-        Logger.warn('[NativeMessaging] The initial profile selection could not be saved:', error)
-        return
-      }
-      host._selectedProfileId = profile.id
-      host._selectionVersion = nextVersion
-      host.broadcastExtensionConnected()
-    })
+  if (!isProfileId(profileId)) {
+    // A legacy request proves the old extension holds the secret, but it is
+    // not a request from the selected profile: only that profile's own signed
+    // request may mark it paired.
+    host._paired = true
     return
   }
-  // A legacy request proves the old extension holds the secret, but it is
-  // not a request from the selected profile: only that profile's own signed
-  // request may mark it paired.
-  host._paired = true
+
+  const id = profileId.trim()
+  if (host._revokedProfiles.has(id)) return
+  const profile = host._profiles.get(id)
+  if (!profile) {
+    // A valid id the app has never seen is not a legacy request: falling
+    // through would set the old single-extension flag and report a profile
+    // that is not there as paired.
+    return
+  }
+  profile.paired = true
+
+  // Pinning the first profile here is what keeps a later disconnect from
+  // silently moving the source to the other Chrome profile. The automatic
+  // pick exists only during the first setup: once the user selected a source
+  // or removed the selected one, a profile may never take the source alone.
+  if (host._selectedProfileId) return
+  if (!host._autoSelectProfile) return
+
+  await host.runSelectionWrite(async () => {
+    // A concurrent pairing or the user may have committed a source while this
+    // one was waiting: the first committed source stays.
+    if (host._selectedProfileId) return
+    if (!host._autoSelectProfile) return
+    // The profile may have been removed while this pairing waited. A queued
+    // request must never select a profile object that no longer exists.
+    const current = host._profiles.get(id)
+    if (!current || host._revokedProfiles.has(id)) return
+    const nextVersion = host._selectionVersion + 1
+    try {
+      await host.persistProfiles({
+        selectedProfileId: current.id,
+        selectionVersion: nextVersion,
+        autoSelectProfile: false
+      })
+    } catch (error) {
+      // Leave the selection unset. The next signed request retries; the
+      // settings page keeps showing "no source selected" in the meantime.
+      Logger.warn('[NativeMessaging] The initial profile selection could not be saved:', error)
+      return
+    }
+    host._selectedProfileId = current.id
+    host._selectionVersion = nextVersion
+    host._autoSelectProfile = false
+    host.broadcastExtensionConnected()
+  })
 }
 
 /**
@@ -211,7 +238,9 @@ export function recordExtensionProtocolVersion(
   version: number
 ): void {
   if (isProfileId(profileId)) {
-    const profile = host._profiles.get(profileId.trim())
+    const id = profileId.trim()
+    if (host._revokedProfiles.has(id)) return
+    const profile = host._profiles.get(id)
     if (profile) {
       profile.protocolVersion = version
       return

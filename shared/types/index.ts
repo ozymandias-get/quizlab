@@ -44,7 +44,8 @@ export type {
   NativeMessagingExtensionInfo,
   NativeMessagingExtensionInstallResult,
   NativeMessagingExtensionProfile,
-  NativeMessagingProfileRemovalResult
+  NativeMessagingProfileRemovalResult,
+  NativeMessagingProfileRenameResult
 } from './native-messaging.js'
 export type {
   PdfActionPoint,

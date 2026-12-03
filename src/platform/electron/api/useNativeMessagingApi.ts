@@ -1,7 +1,8 @@
 import type {
   NativeMessagingExtensionInfo,
   NativeMessagingExtensionInstallResult,
-  NativeMessagingProfileRemovalResult
+  NativeMessagingProfileRemovalResult,
+  NativeMessagingProfileRenameResult
 } from '@shared-core/types'
 
 import { getElectronApi, hasElectronApi } from '@shared/lib/electronApi'
@@ -75,6 +76,36 @@ export function useRemoveExtensionProfileMutation() {
         throw new Error('Electron API not available')
       }
       return api.nativeMessaging.removeProfile(profileId)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: NATIVE_MESSAGING_STATUS_KEY })
+    }
+  })
+}
+
+/**
+ * Gives one Chrome profile a custom name, or clears it with an empty string.
+ *
+ * The profile id and its permanent number are display-independent: the mutation
+ * only changes the label, so no session is touched and no source operation is
+ * needed.
+ */
+export function useRenameExtensionProfileMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({
+      profileId,
+      name
+    }: {
+      profileId: string
+      name: string
+    }): Promise<NativeMessagingProfileRenameResult> => {
+      const api = getElectronApi()
+      if (!api?.nativeMessaging?.renameProfile) {
+        throw new Error('Electron API not available')
+      }
+      return api.nativeMessaging.renameProfile(profileId, name)
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: NATIVE_MESSAGING_STATUS_KEY })

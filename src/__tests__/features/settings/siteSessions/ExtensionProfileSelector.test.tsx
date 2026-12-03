@@ -8,31 +8,35 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const profiles: NativeMessagingExtensionProfile[] = [
   {
     id: 'profile-a-1234',
-    name: 'Ana Chrome',
+    profileNumber: 1,
+    customName: 'Ana Chrome',
     connected: true,
     paired: true,
-    protocolVersion: 3,
+    protocolVersion: 4,
     selected: true
   },
   {
     id: 'profile-b-1234',
-    name: 'İş Chrome',
+    profileNumber: 2,
+    customName: 'İş Chrome',
     connected: true,
     paired: true,
-    protocolVersion: 3,
+    protocolVersion: 4,
     selected: false
   },
   {
     id: 'profile-c-1234',
-    name: 'Eşleşmemiş Chrome',
+    profileNumber: 3,
+    customName: null,
     connected: true,
     paired: false,
-    protocolVersion: 3,
+    protocolVersion: 4,
     selected: false
   },
   {
     id: 'profile-d-1234',
-    name: 'Eski Chrome',
+    profileNumber: 4,
+    customName: 'Eski Chrome',
     connected: true,
     paired: true,
     protocolVersion: 2,
@@ -42,6 +46,9 @@ const profiles: NativeMessagingExtensionProfile[] = [
 
 const selectProfile = vi.fn(async (): Promise<Record<string, unknown>> => ({ success: true }))
 const removeExtensionProfile = vi.fn(async (): Promise<Record<string, unknown>> => ({
+  success: true
+}))
+const renameExtensionProfile = vi.fn(async (): Promise<Record<string, unknown>> => ({
   success: true
 }))
 const confirm = vi.fn(
@@ -65,6 +72,10 @@ vi.mock('@platform/electron/api/useNativeMessagingApi', () => ({
   }),
   useRemoveExtensionProfileMutation: () => ({
     mutateAsync: removeExtensionProfile,
+    isPending: false
+  }),
+  useRenameExtensionProfileMutation: () => ({
+    mutateAsync: renameExtensionProfile,
     isPending: false
   })
 }))
@@ -98,6 +109,8 @@ describe('ExtensionProfileSelector', () => {
     selectProfile.mockClear()
     removeExtensionProfile.mockClear()
     removeExtensionProfile.mockResolvedValue({ success: true })
+    renameExtensionProfile.mockClear()
+    renameExtensionProfile.mockResolvedValue({ success: true })
     confirm.mockClear()
     confirm.mockResolvedValue(true)
     showError.mockClear()
@@ -126,7 +139,7 @@ describe('ExtensionProfileSelector', () => {
   it('shows an origin-only profile as waiting for pairing, not as ready', () => {
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('Eşleşmemiş Chrome').closest('[role="listitem"]')
+    const row = screen.getByText('ws_profile_auto_name').closest('[role="listitem"]')
     expect(row).not.toBeNull()
     expect(within(row as HTMLElement).getByText('ws_profile_pairing')).toBeInTheDocument()
     expect(within(row as HTMLElement).queryByText('ws_profile_connected')).not.toBeInTheDocument()
@@ -304,7 +317,60 @@ describe('ExtensionProfileSelector', () => {
     expect(removeExtensionProfile).toHaveBeenCalledTimes(1)
   })
 
-  it('asks again when the source changes while the confirmation is open', async () => {
+  it('shows the permanent number when the profile has no custom name', () => {
+    render(<ExtensionProfileSelector t={(key) => key} />)
+
+    const row = screen.getByText('ws_profile_auto_name').closest('[role="listitem"]') as HTMLElement
+    // The component passes the permanent number to the translation, not its
+    // position in the list.
+    expect(within(row).getByText('ws_profile_auto_name')).toBeInTheDocument()
+  })
+
+  it('renames a profile without selecting or removing it', async () => {
+    render(<ExtensionProfileSelector t={(key) => key} />)
+
+    const row = screen.getByText('İş Chrome').closest('[role="listitem"]') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_rename_btn İş Chrome' }))
+    const input = within(row).getByRole('textbox')
+    fireEvent.change(input, { target: { value: '  Okul   Hesabı ' } })
+    fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_rename_save' }))
+
+    await waitFor(() =>
+      expect(renameExtensionProfile).toHaveBeenCalledWith({
+        profileId: 'profile-b-1234',
+        name: 'Okul   Hesabı'
+      })
+    )
+    expect(selectProfile).not.toHaveBeenCalled()
+    expect(removeExtensionProfile).not.toHaveBeenCalled()
+    expect(showSuccess).toHaveBeenCalledWith('ws_profile_rename_success')
+  })
+
+  it('clears a custom name by saving an empty value', async () => {
+    render(<ExtensionProfileSelector t={(key) => key} />)
+
+    const row = screen.getByText('Ana Chrome').closest('[role="listitem"]') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_rename_btn Ana Chrome' }))
+    const input = within(row).getByRole('textbox')
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_rename_save' }))
+
+    await waitFor(() =>
+      expect(renameExtensionProfile).toHaveBeenCalledWith({
+        profileId: 'profile-a-1234',
+        name: ''
+      })
+    )
+  })
+
+  it('asks the user to select a profile when the source is empty', () => {
+    selectionState.selectedProfileId = null
+    render(<ExtensionProfileSelector t={(key) => key} />)
+
+    expect(screen.getByText('ws_profile_none_selected')).toBeInTheDocument()
+  })
+
+  it('asks for a new removal confirmation when the wording changed', async () => {
     let releaseFirst!: (value: boolean) => void
     confirm.mockReturnValueOnce(
       new Promise<boolean>((resolve) => {

@@ -13,8 +13,10 @@ export type NativeMessagingConnectionStatus = 'disconnected' | 'connecting' | 'c
  */
 export interface NativeMessagingExtensionProfile {
   id: string
-  /** The name the user gave this Chrome profile in the extension popup. */
-  name: string
+  /** The permanent number the app assigned when the profile first registered. */
+  profileNumber: number
+  /** The name the user gave this profile, or null for the automatic one. */
+  customName: string | null
   connected: boolean
   paired: boolean
   protocolVersion: number | null
@@ -105,6 +107,12 @@ export interface NativeMessagingProfileRemovalResult {
   partial?: boolean
   /** The still-selected profile was asked to push the cleared sites again. */
   reimportRequested?: boolean
+}
+
+/** The outcome of giving one Chrome profile a custom name, or clearing it. */
+export interface NativeMessagingProfileRenameResult {
+  success: boolean
+  error?: 'unknown_profile' | 'write_failed' | 'Unauthorized'
 }
 
 export interface ChromeExtensionCookie {

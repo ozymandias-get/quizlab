@@ -223,6 +223,7 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
       getPairingCode: () => Promise.reject(new Error('web_dev_mode_only')),
       installExtension: () => Promise.reject(new Error('web_dev_mode_only')),
       removeProfile: () => Promise.reject(new Error('web_dev_mode_only')),
+      renameProfile: () => Promise.reject(new Error('web_dev_mode_only')),
       onExtensionConnected: () => () => {},
       onExtensionDisconnected: () => () => {}
     },

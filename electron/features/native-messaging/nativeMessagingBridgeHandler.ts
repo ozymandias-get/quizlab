@@ -21,11 +21,19 @@ import {
   markExtensionSeen,
   PROFILE_ID_HEADER,
   PROFILE_NAME_HEADER,
+  PROFILE_NAME_PATH,
+  PROFILE_REPAIR_PATH,
+  PROFILE_REVOKED_ERROR,
+  profileNameSigningPayload,
+  profileRepairSigningPayload,
   readDeclaredEnvironment,
   readManagerEnvironment,
+  readProfileIdentity,
   readRequestProfile,
+  readSmallBody,
   recordProtocolVersion,
   rejectDisallowedOrigin,
+  rejectRevokedProfile,
   type RequestProfile,
   sendJson,
   signingPayload
@@ -123,20 +131,54 @@ export function createBridgeRequestHandler(manager: unknown) {
     // and persisted after the request proves it holds the pairing code.
     markExtensionReachable(manager, profile)
 
+    // The profile-name and re-pair endpoints are small signed bodies of their
+    // own. They run before the selector and cookie routes so those cannot read
+    // their body first.
+    if (req.url === PROFILE_NAME_PATH) {
+      void handleProfileName(req, res, manager, profile)
+      return
+    }
+    if (req.url === PROFILE_REPAIR_PATH) {
+      void handleProfileRepair(req, res, manager, profile)
+      return
+    }
+
     // The magic selector transfer has its own endpoints, its own signature
     // payload and its own body limit. Routed before the cookie paths, so a pick
     // can never be read as a cookie packet.
     if (handleSelectorBridgeRequest(req, res, manager, profile)) return
 
     if (req.method === 'GET' && req.url === '/api/health') {
+      const mgr = manager as unknown as {
+        _extensionLastSeenAt: number
+        instanceId: string
+        isProfileRevoked?: (profileId?: string) => boolean
+        issueRepairChallenge?: (profileId: string) => string | null
+      }
+      // A revoked profile may still find the bridge, but it must not become
+      // connected or consume a number. The answer tells the extension why and
+      // carries the one-time nonce an explicit re-pair has to sign.
+      if (profile.id && mgr.isProfileRevoked?.(profile.id) === true) {
+        const challenge = mgr.issueRepairChallenge?.(profile.id) ?? null
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            status: 'ok',
+            timestamp: new Date().toISOString(),
+            instanceId: mgr.instanceId,
+            protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
+            capabilities: { selectors: SELECTOR_TRANSFER_VERSION },
+            environment,
+            [PROFILE_REVOKED_ERROR]: true,
+            repairChallenge: challenge
+          })
+        )
+        return
+      }
       // The version is display-only (it tells an outdated extension from one
       // that is not installed), so the unsigned health probe may report it.
       // It cannot register a profile or change the selected source.
       recordProtocolVersion(manager, req, profile.id)
-      const mgr = manager as unknown as {
-        _extensionLastSeenAt: number
-        instanceId: string
-      }
       mgr._extensionLastSeenAt = Date.now()
       Logger.info(`[NativeMessaging] Served bridge health check to origin: ${requestOrigin}`)
       // The health answer carries no secret: the user pairs the extension by
@@ -241,10 +283,15 @@ async function handleSiteListRequest(
     sendJson(res, 401, { error: 'Invalid signature' })
     return
   }
+  // A removed profile is refused before it can register itself again. This
+  // runs after the signature check, so the caller proved that it holds the
+  // pairing code; the answer is still final.
+  if (rejectRevokedProfile(manager, profile, res)) return
   // Only now, with the pairing code proven, may the profile list change.
   markExtensionSeen(manager, profile)
   recordProtocolVersion(manager, req, profileId)
   await markExtensionPaired(manager, profile)
+  const identity = readProfileIdentity(manager, profile)
 
   void openRound()
     .then((round) => listEnabledSiteSessionTargets(round))
@@ -254,13 +301,175 @@ async function handleSiteListRequest(
       sendJson(res, 200, {
         ...list,
         selectedProfileId: mgr.getSelectedProfileId?.() ?? null,
-        selectionVersion: mgr.getSelectionVersion?.() ?? 0
+        selectionVersion: mgr.getSelectionVersion?.() ?? 0,
+        ...identity
       })
     })
     .catch((error: unknown) => {
       Logger.error('[NativeMessaging] Failed to list the site session targets:', error)
       sendJson(res, 500, { error: 'Internal error' })
     })
+}
+
+/**
+ * Gives the requesting profile a custom name, or clears it.
+ *
+ * The app is the only authority for names. The body and the profile id are
+ * signed, and a heartbeat never posts here, so an old name in a request header
+ * cannot overwrite a newer custom name. An empty name restores the automatic
+ * numbered name.
+ */
+async function handleProfileName(
+  req: IncomingMessage,
+  res: ServerResponse,
+  manager: unknown,
+  profile: RequestProfile
+): Promise<void> {
+  if (req.method !== 'POST') {
+    sendJson(res, 405, { error: 'Method not allowed' })
+    return
+  }
+  const profileId = profile.id
+  if (!profileId) {
+    sendJson(res, 400, { error: 'Missing profile id' })
+    return
+  }
+  const read = await readSmallBody(req, res)
+  if ('failed' in read) return
+  const body = read.body
+
+  let name: unknown
+  try {
+    const parsed = JSON.parse(body) as unknown
+    if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
+    name = (parsed as { name?: unknown }).name
+  } catch {
+    sendJson(res, 400, { error: 'invalid_payload' })
+    return
+  }
+  if (typeof name !== 'string') {
+    sendJson(res, 400, { error: 'invalid_payload' })
+    return
+  }
+
+  const mgr = manager as unknown as {
+    _sharedSecret: string
+    renameProfile(
+      profileId: string,
+      name: string | null
+    ): Promise<'ok' | 'unknown_profile' | 'write_failed'>
+  }
+  const signature = req.headers['x-hmac-signature' as never] as string | undefined
+  if (!isValidSignature(profileNameSigningPayload(profileId, body), signature, mgr._sharedSecret)) {
+    Logger.warn('[NativeMessaging] Rejected profile name request: invalid signature')
+    sendJson(res, 401, { error: 'Invalid signature' })
+    return
+  }
+  if (rejectRevokedProfile(manager, profile, res)) return
+
+  // A signed request may be the first contact of a paired profile, so the
+  // profile is registered before its name is written. The signature already
+  // proved that the caller holds the pairing code.
+  markExtensionSeen(manager, profile)
+  recordProtocolVersion(manager, req, profileId)
+  await markExtensionPaired(manager, profile)
+
+  const outcome = await mgr.renameProfile(profileId, name)
+  if (outcome !== 'ok') {
+    sendJson(res, outcome === 'unknown_profile' ? 404 : 500, {
+      error: outcome,
+      retryable: outcome === 'write_failed'
+    })
+    return
+  }
+  const identity = readProfileIdentity(manager, profile)
+  sendJson(res, 200, { success: true, ...identity })
+}
+
+/**
+ * Re-registers a revoked profile after the user explicitly paired it again.
+ *
+ * The request signs the one-time challenge the health answer issued for this
+ * revoked id. A normal heartbeat never calls this route, and an old signed
+ * request does not contain the fresh nonce, so it cannot clear the tombstone.
+ * The profile comes back as a new record with the next unused number.
+ */
+async function handleProfileRepair(
+  req: IncomingMessage,
+  res: ServerResponse,
+  manager: unknown,
+  profile: RequestProfile
+): Promise<void> {
+  if (req.method !== 'POST') {
+    sendJson(res, 405, { error: 'Method not allowed' })
+    return
+  }
+  const profileId = profile.id
+  if (!profileId) {
+    sendJson(res, 400, { error: 'Missing profile id' })
+    return
+  }
+  const read = await readSmallBody(req, res)
+  if ('failed' in read) return
+  const body = read.body
+
+  let challenge: unknown
+  try {
+    const parsed = JSON.parse(body) as unknown
+    if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
+    challenge = (parsed as { challenge?: unknown }).challenge
+  } catch {
+    sendJson(res, 400, { error: 'invalid_payload' })
+    return
+  }
+  if (typeof challenge !== 'string' || challenge.length === 0) {
+    sendJson(res, 400, { error: 'invalid_payload' })
+    return
+  }
+
+  const mgr = manager as unknown as {
+    _sharedSecret: string
+    getSelectedProfileId?: () => string | null
+    getSelectionVersion?: () => number
+    repairProfile(
+      profileId: string,
+      challenge: string
+    ): Promise<{ success: true; profileNumber: number } | { success: false; error: string }>
+  }
+  const signature = req.headers['x-hmac-signature' as never] as string | undefined
+  if (
+    !isValidSignature(
+      profileRepairSigningPayload(profileId, challenge, body),
+      signature,
+      mgr._sharedSecret
+    )
+  ) {
+    Logger.warn('[NativeMessaging] Rejected profile repair request: invalid signature')
+    sendJson(res, 401, { error: 'Invalid signature' })
+    return
+  }
+
+  const outcome = await mgr.repairProfile(profileId, challenge)
+  if (!outcome.success) {
+    if (outcome.error === 'invalid_challenge') {
+      sendJson(res, 403, { error: 'invalid_challenge', retryable: true })
+      return
+    }
+    if (outcome.error === 'unknown_profile') {
+      sendJson(res, 403, { error: PROFILE_REVOKED_ERROR, retryable: false })
+      return
+    }
+    sendJson(res, 500, { error: outcome.error, retryable: true })
+    return
+  }
+
+  sendJson(res, 200, {
+    success: true,
+    profileNumber: outcome.profileNumber,
+    profileName: null,
+    selectedProfileId: mgr.getSelectedProfileId?.() ?? null,
+    selectionVersion: mgr.getSelectionVersion?.() ?? 0
+  })
 }
 
 /**

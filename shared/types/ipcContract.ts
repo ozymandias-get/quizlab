@@ -27,6 +27,7 @@ import type {
   NativeMessagingExtensionInfo,
   NativeMessagingExtensionInstallResult,
   NativeMessagingProfileRemovalResult,
+  NativeMessagingProfileRenameResult,
   NativeMessagingProfileSelectionResult
 } from './native-messaging.js'
 import type { PdfSelection, PdfSelectOptions, PdfStreamResult, PdfViewerZoomAction } from './pdf.js'
@@ -371,6 +372,11 @@ export interface IpcInvokeRequestMap {
   [IPC_CHANNELS.NATIVE_MESSAGING_REMOVE_PROFILE]: {
     args: [profileId: string]
     result: IpcResult<NativeMessagingProfileRemovalResult>
+  }
+
+  [IPC_CHANNELS.NATIVE_MESSAGING_RENAME_PROFILE]: {
+    args: [profileId: string, name: string]
+    result: IpcResult<NativeMessagingProfileRenameResult>
   }
 }
 

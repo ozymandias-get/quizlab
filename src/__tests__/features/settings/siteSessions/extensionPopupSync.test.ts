@@ -252,6 +252,15 @@ describe('the automatic sync switch', () => {
 })
 
 describe('the profile name form', () => {
+  it('shows a removed profile and disables the manual transfer', async () => {
+    await popup({ stored: { profileRevoked: true } })
+
+    const banner = document.getElementById('profile-revoked') as HTMLElement
+    expect(banner.hidden).toBe(false)
+    expect(banner.textContent).toContain('QuizLab')
+    expect((document.getElementById('sync-btn') as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('keeps the persisted name when the rename cannot be saved', async () => {
     await popup({ response: { success: false, error: 'storage_failed' } })
 

@@ -46,7 +46,7 @@ const HEARTBEAT_ALARM = 'quizlabHeartbeat'
  * and 30 seconds is the shortest period `chrome.alarms` accepts.
  */
 const POLL_INTERVAL_MIN = 0.5
-const PROTOCOL_VERSION = 3
+const PROTOCOL_VERSION = 4
 const HEALTH_PATH = '/api/health'
 const SITE_LIST_PATH = '/api/sites'
 const COOKIE_PATH = '/api/cookies'
@@ -74,6 +74,9 @@ const PROFILE_ID_KEY = 'profileId'
 const PROFILE_NAME_KEY = 'profileName'
 const DEFAULT_PROFILE_NAME = 'Chrome'
 const MAX_PROFILE_NAME_LENGTH = 60
+const PROFILE_NAME_PATH = '/api/profile/name'
+const PROFILE_REPAIR_PATH = '/api/profile/repair'
+const PROFILE_REVOKED_ERROR = 'profile_revoked'
 /**
  * The cookie changes of one site are collected for this long, so that a login
  * writes one packet instead of a dozen. The queue is also written to the
@@ -103,6 +106,7 @@ const STORAGE_KEYS = [
   'tooLargeSiteIds',
   'lastSelectedProfileId',
   'lastSelectionVersion',
+  'profileRevoked',
   SELECTOR_SITES_KEY,
   SELECTOR_SESSIONS_KEY,
   SELECTOR_LAST_OUTCOME_KEY
@@ -116,6 +120,8 @@ const SYNC_UNREACHABLE = 'unreachable'
 const SYNC_REFUSED = 'refused'
 /** This Chrome profile is not the cookie source the user selected. */
 const SYNC_NOT_SELECTED = 'not_selected'
+/** The user removed this profile in QuizLab; only an explicit pair revives it. */
+const SYNC_REVOKED = 'revoked'
 /** The app answered, but the pairing code it was signed with is not its own. */
 const SYNC_UNAUTHORIZED = 'unauthorized'
 /** The browser holds no session for the sites that were pushed. */
@@ -146,6 +152,10 @@ let bridgeSecret = null
 let profileId = null
 /** The name the user gave this Chrome profile. */
 let profileName = DEFAULT_PROFILE_NAME
+/** The permanent number QuizLab assigned to this profile, when it knows it. */
+let profileNumber = null
+/** Whether QuizLab removed this profile; only the pair action can clear it. */
+let profileRevoked = false
 /** Whether the app rejected the pairing code the worker currently holds. */
 let pairingInvalid = false
 /** The profile the app last named as the cookie source. */
@@ -231,6 +241,29 @@ function normalizeProfileName(value) {
 }
 
 /**
+ * The automatic display name of a numbered profile.
+ *
+ * QuizLab owns the number; the extension only renders it. A custom name always
+ * wins, and clearing the custom name falls back to this value.
+ */
+function defaultProfileName(number) {
+  return Number.isInteger(number) && number > 0 ? `Profil ${number}` : DEFAULT_PROFILE_NAME
+}
+
+/** Writes the authoritative display name to both stores the popup reads. */
+async function persistProfileName(name) {
+  const normalized = normalizeProfileName(name) || DEFAULT_PROFILE_NAME
+  profileName = normalized
+  await persistState({ [PROFILE_NAME_KEY]: normalized })
+  try {
+    await chrome.storage.local.set({ [PROFILE_NAME_KEY]: normalized })
+  } catch (error) {
+    console.warn('[Quizlab Bridge] The profile name could not be saved:', errorMessage(error))
+  }
+  await applyActionIdentity()
+}
+
+/**
  * The headers every request to the bridge carries.
  *
  * Chrome gives every profile a separate extension storage, so `profileId` is
@@ -289,9 +322,10 @@ async function applyActionIdentity() {
   if (!chrome.action) return
   try {
     const build = EXTENSION_ENVIRONMENT === 'dev' ? ' (Dev)' : ''
+    const revoked = profileRevoked ? " — QuizLab'dan kaldırıldı" : ''
     const title = profileName
-      ? `Quizlab Site Sessions${build} — ${profileName}`
-      : `Quizlab Site Sessions${build}`
+      ? `Quizlab Site Sessions${build} — ${profileName}${revoked}`
+      : `Quizlab Site Sessions${build}${revoked}`
     await chrome.action.setTitle({ title })
     const badge = profileName.replaceAll(/\s+/g, '').slice(0, 4).toUpperCase()
     await chrome.action.setBadgeText({ text: badge })
@@ -391,6 +425,9 @@ async function readPersistedState() {
     if (typeof stored.lastSelectionVersion === 'number') {
       lastSelectionVersion = stored.lastSelectionVersion
     }
+    if (stored.profileRevoked === true) {
+      profileRevoked = true
+    }
     if (Array.isArray(stored[SELECTOR_SITES_KEY])) {
       selectorSites = normalizeSelectorSites(stored[SELECTOR_SITES_KEY])
     }
@@ -409,8 +446,15 @@ async function readPersistedState() {
   // Preferences and the pairing code survive browser restarts; transient
   // bridge state does not.
   try {
-    const preferences = await chrome.storage.local.get(['autoSync', 'bridgeSecret'])
+    const preferences = await chrome.storage.local.get([
+      'autoSync',
+      'bridgeSecret',
+      'profileRevoked'
+    ])
     autoSync = preferences.autoSync !== false
+    if (preferences.profileRevoked === true) {
+      profileRevoked = true
+    }
     // The session copy is the most recent one: the same worker wrote it after
     // the app verified the code, and it survives a worker restart. The local
     // copy is the fallback for a browser restart, when the session store is
@@ -494,6 +538,24 @@ async function requestSiteList(port, secret) {
       signal: AbortSignal.timeout(2000)
     })
     if (response.status === 401) return { outcome: 'unauthorized' }
+    if (response.status === 403) {
+      let refusal = null
+      try {
+        refusal = await response.json()
+      } catch {
+        refusal = null
+      }
+      if (refusal && refusal.error === PROFILE_REVOKED_ERROR) {
+        return { outcome: 'revoked' }
+      }
+      console.warn(
+        '[Quizlab Bridge] The site list request on port',
+        port,
+        'answered with',
+        response.status
+      )
+      return { outcome: 'error', status: response.status }
+    }
     if (!response.ok) {
       console.warn(
         '[Quizlab Bridge] The site list request on port',
@@ -535,6 +597,12 @@ async function requestSiteList(port, secret) {
           typeof data.selectionVersion === 'number' && Number.isFinite(data.selectionVersion)
             ? Math.max(0, Math.floor(data.selectionVersion))
             : 0,
+        profileNumber:
+          typeof data.profileNumber === 'number' && Number.isInteger(data.profileNumber)
+            ? data.profileNumber
+            : null,
+        profileName:
+          typeof data.profileName === 'string' ? normalizeProfileName(data.profileName) : null,
         outdated: false
       }
     }
@@ -604,6 +672,102 @@ async function fetchHealth(port) {
 /** Whether a value looks like the pairing code the app shows. */
 function isPairingCode(value) {
   return typeof value === 'string' && /^[0-9a-f]{64}$/i.test(value.trim())
+}
+
+/** Gives this profile a custom name in QuizLab, or clears it with an empty one. */
+async function requestProfileName(name, port, secret) {
+  const body = JSON.stringify({ name })
+  const headers = { ...baseHeaders(), 'Content-Type': 'application/json' }
+  headers['x-hmac-signature'] = await computeHmac(
+    `${profileId || ''}\n${PROFILE_NAME_PATH}\n${body}`,
+    secret
+  )
+  try {
+    const response = await fetch(`http://${BRIDGE_HOST}:${port}${PROFILE_NAME_PATH}`, {
+      method: 'POST',
+      headers,
+      body,
+      signal: AbortSignal.timeout(5000)
+    })
+    if (!response.ok) {
+      let refusal = null
+      try {
+        refusal = await response.json()
+      } catch {
+        refusal = null
+      }
+      return {
+        outcome:
+          response.status === 401
+            ? 'unauthorized'
+            : refusal?.error === PROFILE_REVOKED_ERROR
+              ? 'revoked'
+              : 'error'
+      }
+    }
+    const data = await response.json()
+    if (!data || typeof data !== 'object') return { outcome: 'error' }
+    return {
+      outcome: 'ok',
+      profileNumber:
+        typeof data.profileNumber === 'number' && Number.isInteger(data.profileNumber)
+          ? data.profileNumber
+          : null,
+      profileName:
+        typeof data.profileName === 'string' ? normalizeProfileName(data.profileName) : null
+    }
+  } catch (error) {
+    console.warn('[Quizlab Bridge] The profile name request failed:', errorMessage(error))
+    return { outcome: 'error' }
+  }
+}
+
+/**
+ * Re-registers this revoked profile after the user paired it again.
+ *
+ * The app issues a one-time challenge in its health answer for the revoked id.
+ * Signing that challenge with the code the user pasted is the authorization;
+ * an old heartbeat or a stale request has no fresh challenge to sign.
+ */
+async function repairRevokedProfile(secret) {
+  for (let port = PORT_START; port <= PORT_END; port++) {
+    const health = await fetchHealth(port)
+    if (!health) continue
+    const challenge = health.repairChallenge
+    if (typeof challenge !== 'string' || !challenge) continue
+
+    const body = JSON.stringify({ challenge })
+    const headers = { ...baseHeaders(), 'Content-Type': 'application/json' }
+    headers['x-hmac-signature'] = await computeHmac(
+      `${profileId || ''}\n${PROFILE_REPAIR_PATH}\n${challenge}\n${body}`,
+      secret
+    )
+    try {
+      const response = await fetch(`http://${BRIDGE_HOST}:${port}${PROFILE_REPAIR_PATH}`, {
+        method: 'POST',
+        headers,
+        body,
+        signal: AbortSignal.timeout(5000)
+      })
+      if (response.status === 401) return { outcome: 'unauthorized' }
+      if (!response.ok) continue
+      const data = await response.json()
+      if (!data || data.success !== true) continue
+
+      bridgePort = port
+      const instanceId = typeof health.instanceId === 'string' ? health.instanceId : null
+      if (instanceId) bridgeInstanceId = instanceId
+      await persistState({ bridgePort, bridgeInstanceId })
+      const settingsSaved = await rememberSecret(secret)
+      await setProfileRevoked(false)
+      if (typeof data.profileNumber === 'number') profileNumber = data.profileNumber
+      await persistProfileName(defaultProfileName(data.profileNumber))
+      return { outcome: 'ok', settingsSaved }
+    } catch (error) {
+      console.warn('[Quizlab Bridge] The profile repair request failed:', errorMessage(error))
+    }
+  }
+  return { outcome: 'unreachable' }
 }
 
 /**
@@ -1101,6 +1265,24 @@ async function reportOutdatedOnce(list, port, secret) {
 }
 
 /**
+ * Applies the number and name QuizLab reports for this profile.
+ *
+ * The app is the authority. The extension keeps the returned display name only
+ * so its own badge and mirrored field match; it never sends its stale value
+ * back as a name update.
+ */
+async function applyProfileIdentity(list) {
+  const number =
+    typeof list.profileNumber === 'number' && Number.isInteger(list.profileNumber)
+      ? list.profileNumber
+      : null
+  profileNumber = number
+  const display = list.profileName || defaultProfileName(number)
+  if (!display || display === profileName) return
+  await persistProfileName(display)
+}
+
+/**
  * Brings the app up to date with the browser.
  *
  * The cookies are only pushed when something actually changed: the app asked
@@ -1111,6 +1293,9 @@ async function reportOutdatedOnce(list, port, secret) {
 async function sendCookiesToApp(options) {
   const settings = options || {}
   await stateReady
+  // A removed profile has nothing to deliver. Even its valid signature cannot
+  // register it again; only the explicit pair action re-pairs it.
+  if (profileRevoked) return SYNC_REVOKED
 
   const port = typeof settings.port === 'number' ? settings.port : bridgePort
   if (!port) return SYNC_UNREACHABLE
@@ -1130,6 +1315,10 @@ async function sendCookiesToApp(options) {
     // only by pairing again.
     console.warn('[Quizlab Bridge] The app rejected the pairing code of this extension')
     return SYNC_UNAUTHORIZED
+  }
+  if (request.outcome === 'revoked') {
+    await setProfileRevoked(true)
+    return SYNC_REVOKED
   }
   if (request.outcome !== 'ok') return SYNC_UNREACHABLE
   const list = request.list
@@ -1155,6 +1344,8 @@ async function sendCookiesToApp(options) {
     outdatedState = null
     await persistState({ outdatedState: null })
   }
+
+  await applyProfileIdentity(list)
 
   const isSelected = Boolean(profileId) && list.selectedProfileId === profileId
   lastSelectionWasSource = isSelected
@@ -1394,12 +1585,16 @@ function switchAlarmMode(mode) {
 }
 
 function enterScanMode() {
+  // A removed profile does not keep a reconnect loop alive. A scan that was
+  // already in flight when the removal was learned must not re-arm it.
+  if (profileRevoked) return enterRevokedMode()
   // RULE: Always keep a scan alarm active when disconnected. This ensures the
   // service worker can be woken by the alarm system.
   return switchAlarmMode('scan')
 }
 
 function setupHeartbeat() {
+  if (profileRevoked) return enterRevokedMode()
   // RULE: Always keep a heartbeat alarm active when connected.
   return switchAlarmMode('heartbeat')
 }
@@ -1409,6 +1604,51 @@ async function setPairingInvalid(invalid) {
   if (pairingInvalid === invalid) return
   pairingInvalid = invalid
   await persistState({ pairingInvalid: invalid })
+}
+
+/** Stops every automatic loop when QuizLab removed this profile. */
+function enterRevokedMode() {
+  const next = alarmSwitch
+    .catch(() => undefined)
+    .then(async () => {
+      connected = false
+      await chrome.alarms.clear(HEARTBEAT_ALARM).catch(() => false)
+      await chrome.alarms.clear(SCAN_ALARM).catch(() => false)
+    })
+  alarmSwitch = next
+  return next
+}
+
+/**
+ * Remembers that this profile was removed in QuizLab.
+ *
+ * Nothing is sent again until the user pairs explicitly: a running worker that
+ * kept polling would fill the bridge with refused requests. The state survives
+ * a worker and browser restart, and only a successful repair clears it.
+ */
+async function setProfileRevoked(revoked) {
+  if (profileRevoked === revoked) {
+    if (revoked) await enterRevokedMode()
+    return
+  }
+  profileRevoked = revoked
+  await persistState({ profileRevoked: revoked })
+  // The removal must survive a browser restart, not only a worker restart.
+  try {
+    await chrome.storage.local.set({ profileRevoked: revoked })
+  } catch (error) {
+    console.warn(
+      '[Quizlab Bridge] The revoked profile state could not be saved:',
+      errorMessage(error)
+    )
+  }
+  await applyActionIdentity()
+  if (revoked) {
+    pendingSiteIds.clear()
+    tooLargeSiteIds.clear()
+    await persistState({ pendingSiteIds: [], tooLargeSiteIds: [] })
+    await enterRevokedMode()
+  }
 }
 
 /**
@@ -1448,6 +1688,8 @@ async function waitForScan(settings) {
 
 async function performScan(settings) {
   await stateReady
+  // A revoked profile does not scan or retry. The pair action repairs it first.
+  if (profileRevoked) return SYNC_REVOKED
   // A pairing scan signs with its candidate; every other scan signs with the
   // committed code.
   const secret = requestSecret(settings.secret)
@@ -1455,6 +1697,10 @@ async function performScan(settings) {
     for (let port = PORT_START; port <= PORT_END; port++) {
       const health = await fetchHealth(port)
       if (!health) continue
+      if (health[PROFILE_REVOKED_ERROR] === true) {
+        await setProfileRevoked(true)
+        return SYNC_REVOKED
+      }
       if (!secret) {
         // The bridge is there, but the extension is not paired yet. Staying in
         // scan mode keeps the popup's pairing action the only way forward.
@@ -1484,6 +1730,7 @@ async function performScan(settings) {
         // even when this bridge already had them.
         resync: settings.resync === true
       })
+      if (result === SYNC_REVOKED) return SYNC_REVOKED
       if (result === SYNC_UNREACHABLE || result === SYNC_UNAUTHORIZED) {
         // The app is up but did not confirm the connection. The worker must not
         // stay in a fake "connected" state: it goes back to scanning, and the
@@ -1524,6 +1771,7 @@ async function performScan(settings) {
 /** Pushes the site whose cookie changed. */
 async function handleCookieChange(changeInfo) {
   await stateReady
+  if (profileRevoked) return
   if (!changeInfo || !changeInfo.cookie) return
   const domain = changeInfo.cookie.domain
   if (typeof domain !== 'string' || !domain) return
@@ -2630,6 +2878,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
       // worker no longer holds — says nothing about the current pairing. A
       // wrong code or a re-pairing must not disconnect a working extension.
       if (pairingInFlight || requestCode !== bridgeSecret) return
+      if (result === SYNC_REVOKED) return
       if (result === SYNC_UNREACHABLE || result === SYNC_UNAUTHORIZED) {
         // Re-enter scan mode when the bridge is gone so the reconnect loop
         // keeps running instead of silently stopping the session sync.
@@ -2768,28 +3017,27 @@ if (chrome.runtime?.onMessage?.addListener) {
       return true
     }
     if (message?.type === 'set_profile_name') {
+      // An empty name clears the custom value; the profile then shows its
+      // automatic number again. The app is the only authority, so the name is
+      // written there and the local store only mirrors the answer.
       const name = normalizeProfileName(message.name)
-      if (!name) {
-        sendResponse({ success: false, error: 'invalid_name' })
-        return false
-      }
       stateReady
         .then(async () => {
-          // The name is persisted first. A write that failed must not leave a
-          // name in memory that the popup and the app would show until the next
-          // restart silently goes back to the old one.
-          try {
-            await chrome.storage.local.set({ [PROFILE_NAME_KEY]: name })
-          } catch (error) {
-            console.warn(
-              '[Quizlab Bridge] The profile name could not be saved:',
-              errorMessage(error)
-            )
-            return { success: false, error: 'storage_failed' }
+          if (profileRevoked) return { success: false, error: 'profile_revoked' }
+          if (!bridgeSecret || !bridgePort) return { success: false, error: 'bridge_unreachable' }
+          const result = await requestProfileName(name, bridgePort, bridgeSecret)
+          if (result.outcome === 'revoked') {
+            await setProfileRevoked(true)
+            return { success: false, error: 'profile_revoked' }
           }
-          profileName = name
-          await applyActionIdentity()
-          return { success: true }
+          if (result.outcome === 'unauthorized') {
+            await setPairingInvalid(true)
+            return { success: false, error: 'unauthorized' }
+          }
+          if (result.outcome !== 'ok') return { success: false, error: 'bridge_unreachable' }
+          profileNumber = result.profileNumber
+          await persistProfileName(result.profileName || defaultProfileName(result.profileNumber))
+          return { success: true, profileName, profileNumber }
         })
         .then(
           (response) => sendResponse(response),
@@ -2816,23 +3064,44 @@ if (chrome.runtime?.onMessage?.addListener) {
             // not the same success.
             pairingInFlight = true
             try {
-              const result = await scanForBridge({
+              let result = await scanForBridge({
                 force: true,
                 probe: true,
                 resync: true,
                 secret: code
               })
+              let repaired = false
+              let repairedSettingsSaved = true
+              if (result === SYNC_REVOKED) {
+                // The app removed this profile. A normal request cannot clear
+                // that; the explicit pair the user started repairs it first.
+                const repair = await repairRevokedProfile(code)
+                if (repair.outcome === 'unauthorized') {
+                  return { success: false, error: 'invalid_code' }
+                }
+                if (repair.outcome !== 'ok') {
+                  return { success: false, error: 'repair_failed' }
+                }
+                repaired = true
+                repairedSettingsSaved = repair.settingsSaved !== false
+                result = await scanForBridge({
+                  force: true,
+                  resync: true,
+                  secret: code
+                })
+              }
               if (result === SYNC_UNAUTHORIZED) {
                 return { success: false, error: 'invalid_code' }
               }
               if (result === SYNC_UNREACHABLE) {
                 return { success: false, error: 'bridge_unreachable' }
               }
-              const settingsSaved = await rememberSecret(code)
+              const settingsSaved = repaired ? repairedSettingsSaved : await rememberSecret(code)
               return {
                 success: true,
                 result,
                 settingsSaved,
+                repaired,
                 // Pairing worked, but the app intends to import from another
                 // Chrome profile. The popup tells the user to select this one.
                 notSelected: lastSelectionWasSource === false

@@ -42,6 +42,11 @@ vi.mock('../../../features/web-session/siteSessionBridge.js', () => ({
   recordOversizedSiteSessionPacket
 }))
 
+import {
+  PROFILE_NAME_PATH,
+  PROFILE_REPAIR_PATH,
+  PROFILE_REVOKED_ERROR
+} from '../../../../shared/constants/siteSessionProtocol.js'
 import { createBridgeRequestHandler } from '../../../features/native-messaging/nativeMessagingBridgeHandler.js'
 import {
   MAX_COOKIE_BODY_SIZE,
@@ -59,6 +64,12 @@ function createManager() {
     instanceId: 'test-bridge',
     getSelectedProfileId: (): string | null => PROFILE_ID,
     getSelectionVersion: () => 4,
+    getProfileNumber: (): number | null => 1,
+    getProfileCustomName: (): string | null => null,
+    isProfileRevoked: (): boolean => false,
+    issueRepairChallenge: (): string | null => null,
+    renameProfile: vi.fn(async () => 'ok' as const),
+    repairProfile: vi.fn(async () => ({ success: true as const, profileNumber: 2 })),
     isSelectionChanging: () => false,
     markExtensionReachable: vi.fn(),
     markExtensionSeen: vi.fn(),
@@ -795,6 +806,144 @@ describe('the bridge of the site session', () => {
       error: 'target_disabled',
       retryable: false
     })
+  })
+
+  it('refuses the signed site list of a revoked profile before it registers again', async () => {
+    manager.isProfileRevoked = () => true
+    const response = await fetch(`http://127.0.0.1:${port}${SITE_LIST_PATH}`, {
+      headers: { ...profileHeaders(), 'x-hmac-signature': sign(SITE_LIST_PATH) }
+    })
+
+    expect(response.status).toBe(403)
+    await expect(response.json()).resolves.toEqual({
+      error: PROFILE_REVOKED_ERROR,
+      retryable: false
+    })
+    expect(manager.markExtensionSeen).not.toHaveBeenCalled()
+    expect(manager.markExtensionPaired).not.toHaveBeenCalled()
+  })
+
+  it('refuses a signed cookie packet of a revoked profile', async () => {
+    manager.isProfileRevoked = () => true
+    const body = JSON.stringify({
+      targetId: 'chatgpt',
+      status: 'ok',
+      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
+    })
+
+    const response = await post(body)
+
+    expect(response.status).toBe(403)
+    await expect(response.json()).resolves.toEqual({
+      error: PROFILE_REVOKED_ERROR,
+      retryable: false
+    })
+    expect(acceptPacket).not.toHaveBeenCalled()
+    expect(manager.markExtensionSeen).not.toHaveBeenCalled()
+  })
+
+  it('tells a revoked profile why in the health answer and issues a repair challenge', async () => {
+    manager.isProfileRevoked = () => true
+    manager.issueRepairChallenge = () => 'challenge-abc'
+
+    const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
+      headers: profileHeaders()
+    })
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toMatchObject({
+      [PROFILE_REVOKED_ERROR]: true,
+      repairChallenge: 'challenge-abc'
+    })
+    expect(manager.markExtensionSeen).not.toHaveBeenCalled()
+  })
+
+  it('gives a profile a signed custom name', async () => {
+    const body = JSON.stringify({ name: '  Kişisel   Chrome ' })
+    const signature = createHmac('sha256', SECRET)
+      .update(`${PROFILE_ID}\n${PROFILE_NAME_PATH}\n${body}`)
+      .digest('hex')
+
+    const response = await fetch(`http://127.0.0.1:${port}${PROFILE_NAME_PATH}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...profileHeaders(),
+        'x-hmac-signature': signature
+      },
+      body
+    })
+
+    expect(response.status).toBe(200)
+    expect(manager.renameProfile).toHaveBeenCalledWith(PROFILE_ID, '  Kişisel   Chrome ')
+    await expect(response.json()).resolves.toEqual({
+      success: true,
+      profileNumber: 1,
+      profileName: null
+    })
+  })
+
+  it('rejects a name change signed with another body', async () => {
+    const body = JSON.stringify({ name: 'Yeni' })
+    const signature = createHmac('sha256', SECRET)
+      .update(`${PROFILE_ID}\n${PROFILE_NAME_PATH}\n${JSON.stringify({ name: 'Eski' })}`)
+      .digest('hex')
+
+    const response = await fetch(`http://127.0.0.1:${port}${PROFILE_NAME_PATH}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...profileHeaders(),
+        'x-hmac-signature': signature
+      },
+      body
+    })
+
+    expect(response.status).toBe(401)
+    expect(manager.renameProfile).not.toHaveBeenCalled()
+  })
+
+  it('repairs a revoked profile with the signed one-time challenge', async () => {
+    manager.isProfileRevoked = () => true
+    const body = JSON.stringify({ challenge: 'challenge-abc' })
+    const signature = createHmac('sha256', SECRET)
+      .update(`${PROFILE_ID}\n${PROFILE_REPAIR_PATH}\nchallenge-abc\n${body}`)
+      .digest('hex')
+
+    const response = await fetch(`http://127.0.0.1:${port}${PROFILE_REPAIR_PATH}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...profileHeaders(),
+        'x-hmac-signature': signature
+      },
+      body
+    })
+
+    expect(response.status).toBe(200)
+    expect(manager.repairProfile).toHaveBeenCalledWith(PROFILE_ID, 'challenge-abc')
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      profileNumber: 2
+    })
+  })
+
+  it('does not repair a revoked profile with an unsigned challenge', async () => {
+    manager.isProfileRevoked = () => true
+    const body = JSON.stringify({ challenge: 'challenge-abc' })
+
+    const response = await fetch(`http://127.0.0.1:${port}${PROFILE_REPAIR_PATH}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...profileHeaders(),
+        'x-hmac-signature': 'a'.repeat(64)
+      },
+      body
+    })
+
+    expect(response.status).toBe(401)
+    expect(manager.repairProfile).not.toHaveBeenCalled()
   })
 
   it('answers a legacy extension with protocol 1 so it reports itself outdated', async () => {

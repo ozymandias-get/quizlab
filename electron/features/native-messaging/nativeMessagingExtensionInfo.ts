@@ -12,11 +12,15 @@ import type { QuizlabEnvironment } from '../../../shared/constants/extensionRele
  * The state is keyed by the profile id the extension generates and persists in
  * its own `chrome.storage.local`: Chrome gives every profile a separate store,
  * so each profile yields a different id even though the extension files are the
- * same.
+ * same. The number and the optional custom name are assigned by the app, never
+ * by the extension.
  */
 export interface ExtensionProfileState {
   id: string
-  name: string
+  /** Permanent display number, assigned once when the profile first registered. */
+  profileNumber: number
+  /** The name the user gave this profile, or null for the automatic one. */
+  customName: string | null
   connected: boolean
   paired: boolean
   protocolVersion: number | null
@@ -106,16 +110,16 @@ export function buildExtensionInfo(
   const profiles: NativeMessagingExtensionProfile[] = [...view.profiles.values()]
     .map((profile) => ({
       id: profile.id,
-      name: profile.name,
+      profileNumber: profile.profileNumber,
+      customName: profile.customName,
       connected: profile.connected,
       paired: profile.paired,
       protocolVersion: profile.protocolVersion,
       selected: profile.id === selectedProfileId
     }))
-    .sort((left, right) => {
-      if (left.selected !== right.selected) return left.selected ? -1 : 1
-      return left.name.localeCompare(right.name)
-    })
+    // The number is the permanent order: renumbering by connection state would
+    // make the rows jump whenever a Chrome window closes.
+    .sort((left, right) => left.profileNumber - right.profileNumber)
 
   return {
     status,

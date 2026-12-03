@@ -23,6 +23,8 @@ const PORT = 51999
 const HEALTH_PATH = '/api/health'
 const SITES_PATH = '/api/sites'
 const COOKIES_PATH = '/api/cookies'
+const NAME_PATH = '/api/profile/name'
+const REPAIR_PATH = '/api/profile/repair'
 const SCAN_ALARM = 'quizlabScan'
 const HEARTBEAT_ALARM = 'quizlabHeartbeat'
 
@@ -82,6 +84,17 @@ interface BridgeState {
   /** The status the cookie endpoint answers with before the body is read. */
   cookieStatus: number | null
   cookieStatusBody: Record<string, unknown>
+  /** Whether the app treats this profile as removed. */
+  revoked: boolean
+  /** The one-time nonce the health answer issues for a revoked profile. */
+  repairChallenge: string | null
+  /** The name the app stores after a signed rename, or null. */
+  customName: string | null
+  /** The permanent number the site list reports. */
+  profileNumber: number
+  /** How many signed name and repair requests the app received. */
+  nameCalls: number
+  repairCalls: number
 }
 
 interface HarnessOptions {
@@ -161,6 +174,12 @@ function createHarness(options: HarnessOptions = {}) {
     siteListStatus: 200,
     cookieStatus: null,
     cookieStatusBody: {},
+    revoked: false,
+    repairChallenge: null,
+    customName: null,
+    profileNumber: 1,
+    nameCalls: 0,
+    repairCalls: 0,
     answerPacket: (packet) =>
       packet.status === 'ok'
         ? {
@@ -278,7 +297,55 @@ function createHarness(options: HarnessOptions = {}) {
         status: 'ok',
         timestamp: 'now',
         instanceId: bridge.instanceId,
-        protocolVersion: 3
+        protocolVersion: 4,
+        ...(bridge.revoked
+          ? { profile_revoked: true, repairChallenge: bridge.repairChallenge }
+          : {})
+      })
+    }
+
+    if (url.pathname === NAME_PATH) {
+      bridge.nameCalls += 1
+      const body = init?.body ?? ''
+      if (headers['x-hmac-signature'] !== signatureOf(headers, `${NAME_PATH}\n${body}`)) {
+        return respond(401, { error: 'Invalid signature' })
+      }
+      if (bridge.revoked) return respond(403, { error: 'profile_revoked' })
+      const parsed = JSON.parse(body) as { name?: string }
+      const normalized =
+        typeof parsed.name === 'string' ? parsed.name.trim().replaceAll(/\s+/g, ' ') : ''
+      bridge.customName = normalized || null
+      return respond(200, {
+        success: true,
+        profileNumber: bridge.profileNumber,
+        profileName: bridge.customName
+      })
+    }
+
+    if (url.pathname === REPAIR_PATH) {
+      bridge.repairCalls += 1
+      const body = init?.body ?? ''
+      const parsed = JSON.parse(body) as { challenge?: string }
+      const challenge = parsed.challenge ?? ''
+      if (
+        headers['x-hmac-signature'] !==
+        signatureOf(headers, `${REPAIR_PATH}\n${challenge}\n${body}`)
+      ) {
+        return respond(401, { error: 'Invalid signature' })
+      }
+      if (!bridge.revoked || challenge !== bridge.repairChallenge) {
+        return respond(403, { error: 'invalid_challenge', retryable: true })
+      }
+      bridge.revoked = false
+      bridge.profileNumber += 1
+      bridge.customName = null
+      bridge.repairChallenge = null
+      return respond(200, {
+        success: true,
+        profileNumber: bridge.profileNumber,
+        profileName: null,
+        selectedProfileId: bridge.selectedProfileId,
+        selectionVersion: bridge.selectionVersion
       })
     }
 
@@ -287,16 +354,19 @@ function createHarness(options: HarnessOptions = {}) {
       bridge.lastSitesHeaders = { ...headers }
       bridge.siteListSignatures.push(headers['x-hmac-signature'] ?? '')
       if (bridge.beforeSiteList) await bridge.beforeSiteList(headers)
+      if (bridge.revoked) return respond(403, { error: 'profile_revoked', retryable: false })
       if (bridge.siteListStatus !== 200) return respond(bridge.siteListStatus, { error: 'nope' })
       if (headers['x-hmac-signature'] !== signatureOf(headers, SITES_PATH)) {
         return respond(401, { error: 'Invalid signature' })
       }
       return respond(200, {
-        protocolVersion: 3,
+        protocolVersion: 4,
         configVersion: bridge.configVersion,
         targets: bridge.targets,
         selectedProfileId: bridge.selectedProfileId,
-        selectionVersion: bridge.selectionVersion
+        selectionVersion: bridge.selectionVersion,
+        profileNumber: bridge.profileNumber,
+        profileName: bridge.customName
       })
     }
 
@@ -672,22 +742,71 @@ describe('the extension worker', () => {
     expect(restarted.read<string[]>('[...changedDomains]')).toEqual([])
   })
 
-  it('keeps the persisted name when a rename cannot be written', async () => {
-    const worker = createHarness({
-      failLocalSet: (values) => Object.hasOwn(values, 'profileName')
-    })
+  it('keeps the persisted name when the app cannot be reached', async () => {
+    const worker = createHarness()
     await worker.settle()
+    worker.bridge.active = false
 
     const response = await worker.send({ type: 'set_profile_name', name: 'New Chrome' })
 
-    expect(response).toMatchObject({ success: false })
-    expect(worker.storage.local.profileName).toBe(PROFILE_NAME)
-    // The name the app is told must stay the one that is on disk.
+    expect(response).toMatchObject({ success: false, error: 'bridge_unreachable' })
+    expect(worker.storage.local.profileName).toBe('Profil 1')
+  })
+
+  it('renames through the app and mirrors the answer', async () => {
+    const worker = createHarness()
+    await worker.settle()
+
+    const response = await worker.send({ type: 'set_profile_name', name: '  Kişisel   Chrome ' })
+
+    expect(response).toMatchObject({ success: true, profileName: 'Kişisel Chrome' })
+    expect(worker.bridge.nameCalls).toBe(1)
+    expect(worker.bridge.customName).toBe('Kişisel Chrome')
+    expect(worker.storage.local.profileName).toBe('Kişisel Chrome')
+  })
+
+  it('clears a custom name and falls back to the numbered one', async () => {
+    const worker = createHarness({ bridge: { customName: 'Kişisel Chrome' } })
+    await worker.settle()
+
+    const response = await worker.send({ type: 'set_profile_name', name: '' })
+
+    expect(response).toMatchObject({ success: true, profileName: 'Profil 1' })
+    expect(worker.bridge.customName).toBeNull()
+    expect(worker.storage.local.profileName).toBe('Profil 1')
+  })
+
+  it('stops every automatic loop when QuizLab removed the profile', async () => {
+    const worker = createHarness()
+    await worker.settle()
+    expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(true)
+
+    worker.bridge.revoked = true
     worker.fireAlarm(HEARTBEAT_ALARM)
     await worker.settle()
-    expect(worker.bridge.lastSitesHeaders['x-quizlab-profile-name']).toBe(
-      encodeURIComponent(PROFILE_NAME)
-    )
+
+    expect(worker.storage.local.profileRevoked).toBe(true)
+    // A revoked profile does not keep polling a bridge that will refuse it.
+    expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(false)
+    expect(worker.alarms.has(SCAN_ALARM)).toBe(false)
+    expect(worker.bridge.packets).toHaveLength(1)
+  })
+
+  it('re-pairs a revoked profile only from the explicit pair action', async () => {
+    const worker = createHarness({ bridge: { revoked: true, repairChallenge: 'challenge-1' } })
+    await worker.settle()
+    expect(worker.storage.local.profileRevoked).toBe(true)
+    expect(worker.bridge.packets).toHaveLength(0)
+
+    const response = await worker.send({ type: 'pair', secret: SECRET })
+    await worker.settle()
+
+    expect(response).toMatchObject({ success: true, repaired: true })
+    expect(worker.bridge.repairCalls).toBe(1)
+    expect(worker.storage.local.profileRevoked).toBe(false)
+    // The re-paired profile is a new record and takes the next number.
+    expect(worker.storage.local.profileName).toBe('Profil 2')
+    expect(worker.bridge.packets).toHaveLength(1)
   })
 
   it('does not change the automatic preference when its write fails', async () => {

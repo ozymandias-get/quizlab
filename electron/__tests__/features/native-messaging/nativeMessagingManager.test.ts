@@ -144,6 +144,10 @@ describe('NativeMessagingManager', () => {
     // otherwise be selected by the next one.
     const state = manager as unknown as {
       _profiles: Map<string, unknown>
+      _revokedProfiles: Map<string, number>
+      _revokedProfileNumbers: Map<string, number>
+      _nextProfileNumber: number
+      _autoSelectProfile: boolean
       _selectedProfileId: string | null
       _selectionVersion: number
       _extensionProtocolVersion: number | null
@@ -153,6 +157,10 @@ describe('NativeMessagingManager', () => {
       _profilesPersistenceError: string | null
     }
     state._profiles.clear()
+    state._revokedProfiles.clear()
+    state._revokedProfileNumbers.clear()
+    state._nextProfileNumber = 1
+    state._autoSelectProfile = true
     state._selectedProfileId = null
     state._selectionVersion = 0
     state._extensionProtocolVersion = null
@@ -384,9 +392,11 @@ describe('NativeMessagingManager', () => {
       manager.markExtensionSeen('profile-b-1234', 'İş Chrome')
 
       let info = manager.getExtensionInfo()
-      expect(info.profiles.map((profile) => [profile.id, profile.name])).toEqual([
-        ['profile-a-1234', 'Ana Chrome'],
-        ['profile-b-1234', 'İş Chrome']
+      expect(
+        info.profiles.map((profile) => [profile.id, profile.profileNumber, profile.customName])
+      ).toEqual([
+        ['profile-a-1234', 1, null],
+        ['profile-b-1234', 2, null]
       ])
       expect(info.selectedProfileId).toBeNull()
 
@@ -399,8 +409,13 @@ describe('NativeMessagingManager', () => {
       info = manager.getExtensionInfo()
       expect(info.selectedProfileId).toBe('profile-b-1234')
       expect(info.profiles[0]).toMatchObject({
+        id: 'profile-a-1234',
+        profileNumber: 1,
+        selected: false
+      })
+      expect(info.profiles[1]).toMatchObject({
         id: 'profile-b-1234',
-        name: 'İş Chrome',
+        profileNumber: 2,
         selected: true
       })
     })
@@ -601,19 +616,79 @@ describe('NativeMessagingManager', () => {
       await manager.markExtensionPaired('profile-a-1234')
       expect(manager.getExtensionInfo().paired).toBe(true)
     })
+
+    it('assigns the first three profiles the numbers 1, 2 and 3', async () => {
+      manager.markExtensionSeen('profile-a-1234', 'Ana Chrome')
+      manager.markExtensionSeen('profile-b-1234', 'İş Chrome')
+      manager.markExtensionSeen('profile-c-1234', 'Okul Chrome')
+
+      expect(
+        manager.getExtensionInfo().profiles.map((profile) => [profile.id, profile.profileNumber])
+      ).toEqual([
+        ['profile-a-1234', 1],
+        ['profile-b-1234', 2],
+        ['profile-c-1234', 3]
+      ])
+    })
+
+    it('does not consume a number on a repeated heartbeat', async () => {
+      manager.markExtensionSeen('profile-a-1234', 'Ana Chrome')
+      await vi.waitFor(() => expect(mockFsWriteFile).toHaveBeenCalledTimes(1))
+      manager.markExtensionSeen('profile-a-1234', 'Chrome')
+      manager.markExtensionSeen('profile-a-1234', 'Ana Chrome')
+
+      expect(manager.getProfileNumber('profile-a-1234')).toBe(1)
+      expect((manager as unknown as { _nextProfileNumber: number })._nextProfileNumber).toBe(2)
+    })
+
+    it('takes the name only from an explicit rename, never from a heartbeat', async () => {
+      manager.markExtensionSeen('profile-a-1234', 'Chrome')
+      manager.markExtensionSeen('profile-b-1234', 'İş Chrome')
+
+      await expect(manager.renameProfile('profile-a-1234', '  Kişisel   Chrome ')).resolves.toBe(
+        'ok'
+      )
+      expect(manager.getProfileCustomName('profile-a-1234')).toBe('Kişisel Chrome')
+      expect(manager.getProfileNumber('profile-a-1234')).toBe(1)
+
+      // A stale heartbeat carries the old name; it must not undo the rename.
+      manager.markExtensionSeen('profile-a-1234', 'Chrome')
+      expect(manager.getProfileCustomName('profile-a-1234')).toBe('Kişisel Chrome')
+
+      // Clearing restores the automatic numbered name without touching the id
+      // or the number.
+      await expect(manager.renameProfile('profile-a-1234', '')).resolves.toBe('ok')
+      expect(manager.getProfileCustomName('profile-a-1234')).toBeNull()
+      expect(manager.getProfileNumber('profile-a-1234')).toBe(1)
+    })
+
+    it('refuses to rename an unknown or removed profile', async () => {
+      await expect(manager.renameProfile('ghost-profile-1234', 'Ghost')).resolves.toBe(
+        'unknown_profile'
+      )
+
+      manager.markExtensionSeen('profile-a-1234', 'Ana Chrome')
+      await vi.waitFor(() => expect(mockFsWriteFile).toHaveBeenCalledTimes(1))
+      await manager.removeProfile('profile-a-1234')
+      await expect(manager.renameProfile('profile-a-1234', 'Geri')).resolves.toBe('unknown_profile')
+    })
   })
 
   describe('removing a Chrome profile', () => {
     function lastSavedProfiles(): {
       selectedProfileId: string | null
       selectionVersion: number
+      nextProfileNumber: number
       profiles: Array<{ id: string; name: string }>
+      revokedProfiles: Array<{ id: string; revokedAt: number; profileNumber?: number }>
     } {
       const writes = mockFsWriteFile.mock.calls.filter(([filePath]) => isProfileTempWrite(filePath))
       return JSON.parse(String(writes.at(-1)![1])) as {
         selectedProfileId: string | null
         selectionVersion: number
+        nextProfileNumber: number
         profiles: Array<{ id: string; name: string }>
+        revokedProfiles: Array<{ id: string; revokedAt: number; profileNumber?: number }>
       }
     }
 
@@ -652,6 +727,10 @@ describe('NativeMessagingManager', () => {
       expect(last.selectedProfileId).toBeNull()
       expect(last.selectionVersion).toBe(2)
       expect(last.profiles.map((profile) => profile.id)).toEqual(['profile-b-1234'])
+      expect(last.revokedProfiles).toContainEqual(
+        expect.objectContaining({ id: 'profile-a-1234', profileNumber: 1 })
+      )
+      expect(last.nextProfileNumber).toBe(3)
     })
 
     it('refuses a profile the app has never heard from', async () => {
@@ -709,28 +788,81 @@ describe('NativeMessagingManager', () => {
       ])
     })
 
-    it('re-adds a removed profile when its extension talks again', async () => {
-      // "Remove" forgets the entry; it is not a blocklist. The confirmation
-      // text in the settings page says so.
+    it('does not re-add a removed profile when its extension talks again', async () => {
       manager.markExtensionSeen('profile-a-1234', 'Ana Chrome')
       manager.markExtensionSeen('profile-b-1234', 'İş Chrome')
-      await vi.waitFor(() => expect(mockFsWriteFile).toHaveBeenCalledTimes(2))
+      manager.markExtensionSeen('profile-c-1234', 'Üç Chrome')
+      await vi.waitFor(() => expect(mockFsWriteFile).toHaveBeenCalledTimes(3))
       await manager.markExtensionPaired('profile-a-1234')
       await manager.removeProfile('profile-b-1234')
+      expect(manager.getProfileNumber('profile-b-1234')).toBeNull()
 
+      // The running extension keeps sending signed requests. Its id is
+      // revoked, so it is not registered again and it consumes no number.
       manager.markExtensionSeen('profile-b-1234', 'İş Chrome')
+      manager.markExtensionReachable('profile-b-1234')
 
       const info = manager.getExtensionInfo()
       expect(info.profiles.map((profile) => profile.id).sort()).toEqual([
         'profile-a-1234',
-        'profile-b-1234'
+        'profile-c-1234'
       ])
-      expect(info.profiles.find((profile) => profile.id === 'profile-b-1234')).toMatchObject({
-        connected: true,
-        paired: false
-      })
+      expect(manager.isProfileRevoked('profile-b-1234')).toBe(true)
       // The forgotten profile did not become the source again.
       expect(info.selectedProfileId).toBe('profile-a-1234')
+
+      // A genuinely new profile gets the next number, not the retired one.
+      manager.markExtensionSeen('profile-d-1234', 'Yeni Chrome')
+      expect(manager.getProfileNumber('profile-d-1234')).toBe(4)
+    })
+
+    it('clears the initial automatic selection after the source is removed', async () => {
+      manager.markExtensionSeen('profile-a-1234', 'Ana Chrome')
+      manager.markExtensionSeen('profile-b-1234', 'İş Chrome')
+      await vi.waitFor(() => expect(mockFsWriteFile).toHaveBeenCalledTimes(2))
+      await manager.markExtensionPaired('profile-a-1234')
+      expect(manager.getSelectedProfileId()).toBe('profile-a-1234')
+
+      await manager.removeProfile('profile-a-1234')
+      expect(manager.getSelectedProfileId()).toBeNull()
+
+      // The other profile's signed request marks it paired but may not take the
+      // source on its own: the user cleared the source by removing it.
+      await manager.markExtensionPaired('profile-b-1234')
+      expect(manager.getSelectedProfileId()).toBeNull()
+      expect(manager.getExtensionInfo().profiles[0]).toMatchObject({
+        id: 'profile-b-1234',
+        paired: true,
+        selected: false
+      })
+
+      // A restart keeps the cleared choice.
+      const state = manager as unknown as { _autoSelectProfile: boolean }
+      expect(state._autoSelectProfile).toBe(false)
+    })
+
+    it('re-pairs a revoked profile only with a one-time challenge', async () => {
+      manager.markExtensionSeen('profile-a-1234', 'Ana Chrome')
+      manager.markExtensionSeen('profile-b-1234', 'İş Chrome')
+      await vi.waitFor(() => expect(mockFsWriteFile).toHaveBeenCalledTimes(2))
+      await manager.removeProfile('profile-a-1234')
+
+      await expect(manager.repairProfile('profile-a-1234', 'not-a-challenge')).resolves.toEqual({
+        success: false,
+        error: 'invalid_challenge'
+      })
+      expect(manager.hasProfile('profile-a-1234')).toBe(false)
+
+      const challenge = manager.issueRepairChallenge('profile-a-1234')
+      expect(challenge).toMatch(/^[\da-f]{48}$/)
+      await expect(manager.repairProfile('profile-a-1234', challenge!)).resolves.toEqual({
+        success: true,
+        profileNumber: 3
+      })
+      expect(manager.isProfileRevoked('profile-a-1234')).toBe(false)
+      expect(manager.getProfileNumber('profile-a-1234')).toBe(3)
+      // The old number of the removed profile is not reused.
+      expect(manager.getProfileNumber('profile-b-1234')).toBe(2)
     })
   })
 

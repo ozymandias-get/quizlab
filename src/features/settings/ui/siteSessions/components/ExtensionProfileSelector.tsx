@@ -3,21 +3,25 @@ import type { NativeMessagingExtensionProfile } from '@shared-core/types'
 
 import {
   useNativeMessagingStatusQuery,
-  useRemoveExtensionProfileMutation
+  useRemoveExtensionProfileMutation,
+  useRenameExtensionProfileMutation
 } from '@platform/electron/api/useNativeMessagingApi'
 import { useSelectExtensionProfileMutation } from '@platform/electron/api/useSiteSessionApi'
 
 import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
+import { Input } from '@app/components/ui/input'
 import { useConfirmDialog } from '@shared/hooks/useConfirmDialog'
 import { useToastActions } from '@shared/stores/toastStore'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
 import { SettingsIcon } from '@ui/components/Icons'
 
-import { Check, Laptop, Trash2 } from 'lucide-react'
+import { Check, Laptop, Pencil, Trash2, X } from 'lucide-react'
 import { memo, useCallback, useRef, useState } from 'react'
 
+type Translate = (key: string, options?: Record<string, string>) => string
+
 interface ExtensionProfileSelectorProps {
-  t: (key: string) => string
+  t: Translate
 }
 
 function isProfileOutdated(profile: NativeMessagingExtensionProfile): boolean {
@@ -38,6 +42,12 @@ function profileStateKey(profile: NativeMessagingExtensionProfile): string {
   if (isProfileOutdated(profile)) return 'ws_profile_outdated'
   if (!profile.paired) return 'ws_profile_pairing'
   return 'ws_profile_connected'
+}
+
+/** The name shown for a profile: its own custom name or its permanent number. */
+function profileDisplayName(profile: NativeMessagingExtensionProfile, t: Translate): string {
+  if (profile.customName) return profile.customName
+  return t('ws_profile_auto_name', { number: String(profile.profileNumber) })
 }
 
 /**
@@ -65,15 +75,16 @@ const REMOVAL_ERRORS = new Set(['unknown_profile', 'write_failed', 'wipe_failed'
  * may feed the app at a time: this picker is that choice, and the bridge
  * refuses packets from every other profile.
  *
- * A profile can also be forgotten. Removing the selected source is a source
- * change: the app clears the sessions imported from it first, and the
- * confirmation says so. A profile whose extension is still running registers
- * itself again on its next poll.
+ * The list order is the permanent profile number. Removing a profile revokes
+ * its id: the running extension cannot register itself again, and only an
+ * explicit re-pair brings it back under the next unused number. The
+ * confirmation says so.
  */
 function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
   const { data } = useNativeMessagingStatusQuery()
   const selectMutation = useSelectExtensionProfileMutation()
   const removeMutation = useRemoveExtensionProfileMutation()
+  const renameMutation = useRenameExtensionProfileMutation()
   const { confirm, props: confirmProps } = useConfirmDialog()
   const { showError, showSuccess, showWarning } = useToastActions()
 
@@ -88,13 +99,18 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
   const latestSelection = useRef(selectedProfileId)
   latestSelection.current = selectedProfileId
 
-  // One action at a time: selecting and removing both change the source and
-  // the rows, and a second click before the first request settled would use a
+  // One action at a time: selecting, renaming and removing all change the
+  // rows, and a second click before the first request settled would use a
   // stale selection.
   const [actionPending, setActionPending] = useState(false)
   const actionInFlight = useRef(false)
+  const [renameTargetId, setRenameTargetId] = useState<string | null>(null)
+  const [renameValue, setRenameValue] = useState('')
   const isProfileActionPending =
-    actionPending || selectMutation.isPending || removeMutation.isPending
+    actionPending ||
+    selectMutation.isPending ||
+    removeMutation.isPending ||
+    renameMutation.isPending
 
   const beginAction = useCallback(() => {
     if (actionInFlight.current) return false
@@ -124,6 +140,39 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
         .finally(endAction)
     },
     [beginAction, endAction, selectMutation, showError, t]
+  )
+
+  const onStartRename = useCallback((profile: NativeMessagingExtensionProfile) => {
+    setRenameTargetId(profile.id)
+    setRenameValue(profile.customName ?? '')
+  }, [])
+
+  const onCancelRename = useCallback(() => {
+    setRenameTargetId(null)
+    setRenameValue('')
+  }, [])
+
+  const onSaveRename = useCallback(
+    (profile: NativeMessagingExtensionProfile, value: string = renameValue) => {
+      if (!beginAction()) return
+      const name = value.trim()
+      void renameMutation
+        .mutateAsync({ profileId: profile.id, name })
+        .then((result) => {
+          if (!result.success) {
+            showError(t('ws_profile_rename_error'))
+            return
+          }
+          setRenameTargetId(null)
+          setRenameValue('')
+          showSuccess(t('ws_profile_rename_success'))
+        })
+        .catch(() => {
+          showError(t('ws_profile_rename_error'))
+        })
+        .finally(endAction)
+    },
+    [beginAction, endAction, renameMutation, renameValue, showError, showSuccess, t]
   )
 
   const onRemove = useCallback(
@@ -190,6 +239,7 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
           showError(t(errorKey))
           return
         }
+        setRenameTargetId(null)
         showSuccess(t('ws_profile_remove_success'))
       } catch {
         showError(t('ws_profile_remove_error'))
@@ -207,9 +257,17 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
       <div className="flex flex-col gap-3">
         <p className="text-ql-12 text-muted leading-relaxed">{t('ws_profile_desc')}</p>
 
+        {selectedProfileId === null && (
+          <p className="text-ql-11 text-warning bg-warning/10 border-warning/20 rounded-lg border px-3 py-2 leading-relaxed">
+            {t('ws_profile_none_selected')}
+          </p>
+        )}
+
         <div className="flex flex-col gap-2" role="list">
           {profiles.map((profile) => {
             const selected = profile.id === selectedProfileId
+            const displayName = profileDisplayName(profile, t)
+            const renaming = renameTargetId === profile.id
             return (
               <div
                 key={profile.id}
@@ -226,9 +284,27 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
                   <Laptop className="text-muted h-4 w-4 shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-ql-13 text-foreground truncate font-semibold">
-                        {profile.name}
-                      </span>
+                      {renaming ? (
+                        <Input
+                          size="sm"
+                          value={renameValue}
+                          maxLength={60}
+                          aria-label={t('ws_profile_rename_label')}
+                          placeholder={t('ws_profile_auto_name', {
+                            number: String(profile.profileNumber)
+                          })}
+                          onChange={(event) => setRenameValue(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') onSaveRename(profile)
+                            if (event.key === 'Escape') onCancelRename()
+                          }}
+                          className="max-w-56"
+                        />
+                      ) : (
+                        <span className="text-ql-13 text-foreground truncate font-semibold">
+                          {displayName}
+                        </span>
+                      )}
                       {selected && (
                         <span className="bg-default text-accent border-accent/20 text-ql-10 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold">
                           <Check className="h-3 w-3" />
@@ -241,29 +317,82 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => void onRemove(profile)}
-                    disabled={isProfileActionPending}
-                    aria-label={`${t('ws_profile_remove_btn')} ${profile.name}`}
-                    title={t('ws_profile_remove_btn')}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={selected ? 'outline' : 'secondary'}
-                    size="xs"
-                    onClick={() => onSelect(profile.id)}
-                    disabled={selected || isProfileActionPending}
-                    className="shrink-0"
-                  >
-                    <span className="text-ql-11 font-semibold">
-                      {selected ? t('ws_profile_selected') : t('ws_profile_select_btn')}
-                    </span>
-                  </Button>
+                  {renaming ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => onSaveRename(profile)}
+                        disabled={isProfileActionPending}
+                        aria-label={t('ws_profile_rename_save')}
+                        title={t('ws_profile_rename_save')}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </Button>
+                      {profile.customName ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => {
+                            onSaveRename(profile, '')
+                          }}
+                          disabled={isProfileActionPending}
+                        >
+                          <span className="text-ql-11">{t('ws_profile_rename_clear')}</span>
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={onCancelRename}
+                        disabled={isProfileActionPending}
+                        aria-label={t('ws_profile_rename_cancel')}
+                        title={t('ws_profile_rename_cancel')}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => onStartRename(profile)}
+                        disabled={isProfileActionPending}
+                        aria-label={`${t('ws_profile_rename_btn')} ${displayName}`}
+                        title={t('ws_profile_rename_btn')}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => void onRemove(profile)}
+                        disabled={isProfileActionPending}
+                        aria-label={`${t('ws_profile_remove_btn')} ${displayName}`}
+                        title={t('ws_profile_remove_btn')}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={selected ? 'outline' : 'secondary'}
+                        size="xs"
+                        onClick={() => onSelect(profile.id)}
+                        disabled={selected || isProfileActionPending}
+                        className="shrink-0"
+                      >
+                        <span className="text-ql-11 font-semibold">
+                          {selected ? t('ws_profile_selected') : t('ws_profile_select_btn')}
+                        </span>
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
             )

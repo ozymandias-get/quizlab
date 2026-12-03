@@ -60,6 +60,7 @@ const SCAN_ALARM = 'quizlabScan'
 const HEARTBEAT_ALARM = 'quizlabHeartbeat'
 const SITE_LIST_PATH = '/api/sites'
 const COOKIE_PATH = '/api/cookies'
+const PROFILE_NAME_PATH = '/api/profile/name'
 const SELECTOR_SITES_PATH = '/api/selectors/sites'
 const SELECTOR_TRANSFER_PATH = '/api/selectors'
 const HEALTH_PATH = '/api/health'
@@ -87,6 +88,8 @@ interface SiteList {
   targets: SiteTarget[]
   selectedProfileId?: string | null
   selectionVersion?: number
+  profileNumber?: number
+  profileName?: string | null
 }
 
 interface FetchCall {
@@ -108,13 +111,15 @@ interface LogEntry {
 }
 
 const DEFAULT_SITE_LIST: SiteList = {
-  protocolVersion: 3,
+  protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
   configVersion: 7,
   targets: [
     { siteId: 'chatgpt', cookieDomains: ['.chatgpt.com', '.openai.com'] },
     { siteId: 'claude', cookieDomains: ['.claude.ai'] }
   ],
-  selectedProfileId: TEST_PROFILE_ID
+  selectedProfileId: TEST_PROFILE_ID,
+  profileNumber: 1,
+  profileName: TEST_PROFILE_NAME
 }
 
 const DEFAULT_COOKIES: Record<string, FakeCookie[]> = {
@@ -534,6 +539,23 @@ function createHarness(options: HarnessOptions = {}): Harness {
       }
       return jsonResponse(siteList)
     }
+    if (target.endsWith(PROFILE_NAME_PATH)) {
+      const body = String(init?.body ?? '')
+      const expected = createHmac('sha256', BRIDGE_SECRET)
+        .update(`${TEST_PROFILE_ID}\n${PROFILE_NAME_PATH}\n${body}`)
+        .digest('hex')
+      if (headers['x-hmac-signature'] !== expected) {
+        return jsonResponse({ error: 'Invalid signature' }, 401)
+      }
+      const parsed = JSON.parse(body) as { name?: string }
+      const name = typeof parsed.name === 'string' ? parsed.name.trim() : ''
+      siteList = { ...siteList, profileName: name || null }
+      return jsonResponse({
+        success: true,
+        profileNumber: siteList.profileNumber ?? 1,
+        profileName: siteList.profileName ?? null
+      })
+    }
     if (target.endsWith(SELECTOR_SITES_PATH)) {
       if (headers['x-hmac-signature'] !== sign(SELECTOR_SITES_PATH)) {
         return jsonResponse({ error: 'Invalid signature' }, 401)
@@ -590,7 +612,7 @@ function createHarness(options: HarnessOptions = {}): Harness {
         status: 'ok',
         timestamp: '2026-01-01T00:00:00.000Z',
         instanceId: 'bridge-instance-1',
-        protocolVersion: 3,
+        protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
         ...(healthEnvironment === 'legacy' ? {} : { environment: healthEnvironment })
       })
     }
@@ -784,7 +806,7 @@ describe('extension bridge behaviour', () => {
       )
     )
     const harness = createHarness({
-      siteList: { protocolVersion: 3, configVersion: 8, targets },
+      siteList: { protocolVersion: SITE_SESSION_PROTOCOL_VERSION, configVersion: 8, targets },
       cookies
     })
     await harness.settle()
@@ -805,7 +827,7 @@ describe('extension bridge behaviour', () => {
   it('does not read a new service until its optional host permission is granted', async () => {
     const harness = createHarness({
       siteList: {
-        protocolVersion: 3,
+        protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
         configVersion: 8,
         targets: [{ siteId: 'poe', label: 'Poe', cookieDomains: ['.poe.com'] }]
       },
@@ -825,7 +847,7 @@ describe('extension bridge behaviour', () => {
     const call = callsTo(harness, SITE_LIST_PATH)[0]
     expect(call, 'the site list was never requested').toBeDefined()
     expect(call?.method).toBe('GET')
-    expect(call?.headers['x-protocol-version']).toBe('3')
+    expect(call?.headers['x-protocol-version']).toBe(String(SITE_SESSION_PROTOCOL_VERSION))
     expect(call?.headers['Origin']).toBe(EXTENSION_ORIGIN)
     expect(call?.headers['x-quizlab-profile-id']).toBe(TEST_PROFILE_ID)
     expect(call?.headers['x-quizlab-profile-name']).toBe(encodeURIComponent(TEST_PROFILE_NAME))
@@ -892,6 +914,7 @@ describe('extension bridge behaviour', () => {
 
   it('stores the name the user gives this Chrome profile', async () => {
     const harness = createHarness()
+    await harness.settle()
     const response = await harness.message({ type: 'set_profile_name', name: '  Ana   Chrome  ' })
 
     expect(response.success).toBe(true)
@@ -907,7 +930,7 @@ describe('extension bridge behaviour', () => {
 
     const call = callsTo(harness, COOKIE_PATH)[0]
     expect(call?.method).toBe('POST')
-    expect(call?.headers['x-protocol-version']).toBe('3')
+    expect(call?.headers['x-protocol-version']).toBe(String(SITE_SESSION_PROTOCOL_VERSION))
     expect(call?.headers['Origin']).toBe(EXTENSION_ORIGIN)
     expect(call?.headers['x-quizlab-profile-id']).toBe(TEST_PROFILE_ID)
     expect(call?.headers['x-quizlab-profile-name']).toBe(encodeURIComponent(TEST_PROFILE_NAME))
@@ -937,7 +960,7 @@ describe('extension bridge behaviour', () => {
   it('reads a domain that is written without a leading dot in both spellings too', async () => {
     const harness = createHarness({
       siteList: {
-        protocolVersion: 3,
+        protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
         configVersion: 7,
         targets: [{ siteId: 'custom', cookieDomains: ['example.org'] }]
       }
@@ -985,7 +1008,7 @@ describe('extension bridge behaviour', () => {
   it('refuses an exact-host-only grant before reading potentially incomplete cookies', async () => {
     const harness = createHarness({
       siteList: {
-        protocolVersion: 3,
+        protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
         configVersion: 7,
         targets: [{ siteId: 'chatgpt', cookieDomains: ['.chatgpt.com'] }]
       },
@@ -1024,7 +1047,7 @@ describe('extension bridge behaviour', () => {
     // sees an incomplete session and the imported cookies sign nobody in.
     const harness = createHarness({
       siteList: {
-        protocolVersion: 3,
+        protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
         configVersion: 9,
         targets: [
           {
@@ -1093,7 +1116,7 @@ describe('extension bridge behaviour', () => {
     // out. The site is refused before a cookie is read.
     const harness = createHarness({
       siteList: {
-        protocolVersion: 3,
+        protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
         configVersion: 9,
         targets: [
           {

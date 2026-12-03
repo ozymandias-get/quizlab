@@ -109,4 +109,24 @@ export function registerSiteSessionHandlers(): void {
     requireTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
+
+  registerIpcHandler(
+    IPC_CHANNELS.NATIVE_MESSAGING_RENAME_PROFILE,
+    async (_event, profileId: unknown, name: unknown) => {
+      if (typeof profileId !== 'string' || profileId.trim().length === 0) {
+        return success({ success: false, error: 'unknown_profile' })
+      }
+      if (typeof name !== 'string') {
+        return success({ success: false, error: 'unknown_profile' })
+      }
+
+      // The name may be empty: that clears the custom name and lets the
+      // profile fall back to its automatic number.
+      const result = await siteSessionService.renameExtensionProfile(profileId.trim(), name)
+      if (result.success) await broadcastSiteSessionsChanged()
+      return success(result)
+    },
+    requireTrustedIpcSender,
+    failure('unauthorized', 'Not authorized')
+  )
 }

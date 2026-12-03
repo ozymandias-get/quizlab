@@ -13,6 +13,7 @@ import {
   markExtensionSeen,
   matchesSignature,
   recordProtocolVersion,
+  rejectRevokedProfile,
   type RequestProfile,
   sendJson
 } from './nativeMessagingBridgeRequestContext.js'
@@ -142,6 +143,10 @@ export function handleCookiePost(
         sendJson(res, 401, { error: 'Invalid signature' })
         return
       }
+      // A removed profile holds the same shared secret as every other one, so
+      // its valid signature is not enough: the tombstone is checked before the
+      // profile can register itself again.
+      if (rejectRevokedProfile(manager, profile, res)) return
       // The signature covers the whole body, so the profile may be registered
       // only after this point.
       markExtensionSeen(manager, profile)

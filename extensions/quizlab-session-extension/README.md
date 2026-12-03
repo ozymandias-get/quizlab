@@ -132,13 +132,22 @@ talking to its own app.
 
 Each Chrome profile has its own `chrome.storage.local`, so the same extension
 folder can be loaded in every profile and each copy pairs independently with the
-same Quizlab install. Give each copy a name in the extension side panel (**Bu Chrome
-profili**); the name is shown on the toolbar button and in Quizlab's Chrome
-profile picker. Quizlab imports sessions from the selected profile only and
-refuses signed packets from the other profiles, so two signed-in Chrome profiles
-never overwrite each other. Switching the source also forgets the sessions the
-app imported from the previous profile, so the old account is not left signed
-in while the row points at the new profile.
+same Quizlab install. Quizlab assigns a permanent number to the first verified
+request of a profile (**Profil 1**, **Profil 2**, ...). The number never moves,
+is never reused after a removal, and the extension cannot pick it. The name field
+in the side panel (**Bu Chrome profili**) and the rename control in Quizlab write
+the same custom name; clearing it restores the numbered default.
+
+Quizlab imports sessions from the selected profile only and refuses signed
+packets from the other profiles, so two signed-in Chrome profiles never
+overwrite each other. Switching the source also forgets the sessions the app
+imported from the previous profile, so the old account is not left signed in
+while the row points at the new profile. Removing a profile revokes its id:
+while the old extension is still running its requests are refused with
+`profile_revoked`, and it does not register itself again after a restart. Pair
+the extension again to bring it back; it returns as a new record with the next
+unused number. Removing the selected profile clears the source and does not pick
+another profile automatically.
 
 The app never writes a secret into the extension package and never hands the
 pairing code out over HTTP. The extension stores the code in

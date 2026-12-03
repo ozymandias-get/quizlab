@@ -85,6 +85,7 @@ export const IPC_CHANNELS = {
   NATIVE_MESSAGING_PAIRING_CODE: 'native-messaging-pairing-code',
   NATIVE_MESSAGING_EXTENSION_INSTALL: 'native-messaging-extension-install',
   NATIVE_MESSAGING_REMOVE_PROFILE: 'native-messaging-remove-profile',
+  NATIVE_MESSAGING_RENAME_PROFILE: 'native-messaging-rename-profile',
   NATIVE_MESSAGING_EXTENSION_CONNECTED: 'native-messaging-extension-connected',
   NATIVE_MESSAGING_EXTENSION_DISCONNECTED: 'native-messaging-extension-disconnected',
 

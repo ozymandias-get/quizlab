@@ -33,8 +33,10 @@ import {
 import {
   isProfileId,
   NativeMessagingProfileStore,
+  normalizeProfileName,
   type PersistedExtensionProfile,
-  type PersistedExtensionProfiles
+  type PersistedExtensionProfiles,
+  type PersistedRevokedProfile
 } from './nativeMessagingProfiles.js'
 import { NativeMessagingBridgeServer } from './nativeMessagingServerLifecycle.js'
 import {
@@ -60,6 +62,15 @@ class NativeMessagingManager {
   private _expectedExtensionOrigin: string | null = null
   private readonly _profileStore = new NativeMessagingProfileStore()
   private readonly _profiles = new Map<string, ExtensionProfileState>()
+  /** Removed profiles, by id, with the time the user removed them. */
+  private readonly _revokedProfiles = new Map<string, number>()
+  /** The number each revoked profile retired, so the counter can recover. */
+  private readonly _revokedProfileNumbers = new Map<string, number>()
+  private _nextProfileNumber: number = 1
+  /** Whether the first paired profile may still become the source by itself. */
+  private _autoSelectProfile: boolean = true
+  /** Short-lived nonces for an explicit re-pair of a revoked profile. */
+  private readonly _repairChallenges = new Map<string, { nonce: string; expiresAt: number }>()
   private _selectedProfileId: string | null = null
   private _selectionVersion: number = 0
   private _selectionChangeDepth: number = 0
@@ -215,6 +226,143 @@ class NativeMessagingManager {
   }
 
   /**
+   * Whether the user removed this profile.
+   *
+   * The bridge refuses every signed request of a revoked profile, so a copy of
+   * the extension that is still running cannot register itself again.
+   */
+  isProfileRevoked(profileId: string | undefined): boolean {
+    return isProfileId(profileId) && this._revokedProfiles.has(profileId.trim())
+  }
+
+  /** The permanent display number of a known profile. */
+  getProfileNumber(profileId: string): number | null {
+    if (!isProfileId(profileId)) return null
+    return this._profiles.get(profileId.trim())?.profileNumber ?? null
+  }
+
+  /** The custom name of a known profile; null means the automatic one. */
+  getProfileCustomName(profileId: string): string | null {
+    if (!isProfileId(profileId)) return null
+    return this._profiles.get(profileId.trim())?.customName ?? null
+  }
+
+  /**
+   * Issues the one-time nonce an explicit re-pair of a revoked profile needs.
+   *
+   * The health answer carries it. The nonce is useless without the pairing
+   * code, and an ordinary heartbeat never calls the repair endpoint, so a
+   * running extension cannot clear the revocation by itself.
+   */
+  issueRepairChallenge(profileId: string): string | null {
+    if (!isProfileId(profileId)) return null
+    const id = profileId.trim()
+    if (!this._revokedProfiles.has(id)) return null
+
+    const now = Date.now()
+    for (const [key, entry] of this._repairChallenges) {
+      if (entry.expiresAt <= now) this._repairChallenges.delete(key)
+    }
+    // A local process can ask for challenges without holding the secret. Keep
+    // the map bounded so that request cannot grow it without limit.
+    if (this._repairChallenges.size >= 32) {
+      const oldest = [...this._repairChallenges.entries()].sort(
+        (left, right) => left[1].expiresAt - right[1].expiresAt
+      )[0]
+      if (oldest) this._repairChallenges.delete(oldest[0])
+    }
+    const nonce = crypto.randomBytes(24).toString('hex')
+    this._repairChallenges.set(id, { nonce, expiresAt: now + 5 * 60 * 1000 })
+    return nonce
+  }
+
+  /**
+   * Gives one profile a custom name, or clears it.
+   *
+   * The number and the id are never touched. The name is written before it is
+   * committed so a failed write leaves the previous name authoritative.
+   */
+  renameProfile(
+    profileId: string,
+    name: string | null
+  ): Promise<'ok' | 'unknown_profile' | 'write_failed'> {
+    return this.runSelectionWrite(async () => {
+      if (!this.hasProfile(profileId)) return 'unknown_profile'
+      const id = profileId.trim()
+      const profile = this._profiles.get(id)
+      if (!profile) return 'unknown_profile'
+      const nextName = normalizeProfileName(name) || null
+      if (profile.customName === nextName) return 'ok'
+
+      const previous = profile.customName
+      profile.customName = nextName
+      try {
+        await this.persistProfiles()
+      } catch (error) {
+        profile.customName = previous
+        Logger.warn('[NativeMessaging] The Chrome profile name could not be saved:', error)
+        return 'write_failed'
+      }
+      this.broadcastExtensionConnected()
+      return 'ok'
+    })
+  }
+
+  /**
+   * Re-registers a revoked profile after the user's explicit re-pair.
+   *
+   * The profile comes back as a new record: it gets the next unused number and
+   * no custom name. The old number stays retired. The selection is deliberately
+   * left alone; the user picks the source explicitly afterwards.
+   */
+  repairProfile(
+    profileId: string,
+    challenge: string
+  ): Promise<{ success: true; profileNumber: number } | { success: false; error: string }> {
+    return this.runSelectionWrite(async () => {
+      if (!isProfileId(profileId)) return { success: false, error: 'unknown_profile' }
+      const id = profileId.trim()
+      const pending = this._repairChallenges.get(id)
+      if (!pending || pending.nonce !== challenge || pending.expiresAt < Date.now()) {
+        return { success: false, error: 'invalid_challenge' }
+      }
+      this._repairChallenges.delete(id)
+      if (!this._revokedProfiles.has(id)) {
+        return { success: false, error: 'unknown_profile' }
+      }
+
+      const nextNumber = this._nextProfileNumber
+      const retiredNumber = this._revokedProfileNumbers.get(id)
+      this._nextProfileNumber = nextNumber + 1
+      this._revokedProfiles.delete(id)
+      this._revokedProfileNumbers.delete(id)
+      this._profiles.set(id, {
+        id,
+        profileNumber: nextNumber,
+        customName: null,
+        connected: true,
+        paired: true,
+        protocolVersion: null,
+        lastSeenAt: Date.now()
+      })
+      try {
+        await this.persistProfiles()
+      } catch (error) {
+        // Nothing was committed: restore the tombstone and the counter so the
+        // failed repair neither resurrects the profile nor burns a number.
+        this._profiles.delete(id)
+        this._revokedProfiles.set(id, Date.now())
+        if (retiredNumber !== undefined) this._revokedProfileNumbers.set(id, retiredNumber)
+        this._nextProfileNumber = nextNumber
+        Logger.warn('[NativeMessaging] The Chrome profile could not be re-paired:', error)
+        return { success: false, error: 'write_failed' }
+      }
+      this.broadcastExtensionConnected()
+      return { success: true, profileNumber: nextNumber }
+    })
+  }
+
+  /**
    * Selects the Chrome profile to take cookies from.
    *
    * The selection is written to disk before it is committed to memory and
@@ -231,7 +379,11 @@ class NativeMessagingManager {
 
       const nextVersion = this._selectionVersion + 1
       try {
-        await this.persistProfiles({ selectedProfileId: id, selectionVersion: nextVersion })
+        await this.persistProfiles({
+          selectedProfileId: id,
+          selectionVersion: nextVersion,
+          autoSelectProfile: false
+        })
       } catch (error) {
         // Nothing was committed: the previous source stays authoritative, both
         // in memory and on disk.
@@ -240,6 +392,9 @@ class NativeMessagingManager {
       }
       this._selectedProfileId = id
       this._selectionVersion = nextVersion
+      // An explicit pick ends the initial setup: no later pairing may move the
+      // source on its own, even if this profile is removed afterwards.
+      this._autoSelectProfile = false
       // The status page shows which profile is selected; the event makes it
       // refetch without waiting for its poll.
       this.broadcastExtensionConnected()
@@ -248,32 +403,56 @@ class NativeMessagingManager {
   }
 
   /**
-   * Forgets one Chrome profile in the app.
+   * Removes one Chrome profile from the app and revokes its id.
    *
-   * The removal is written before it is committed: a failed write leaves both
-   * the list and the selection as they were. Removing the selected source
-   * clears the selection and advances the revision in the same write, so a
-   * restart cannot load a file that names a profile that is gone. The caller
-   * that removes the selected source clears its imported sessions first.
+   * The revocation is written before it is committed: a failed write leaves
+   * the list, the selection and the revocation as they were. The id is kept in
+   * the tombstone list, so the extension that is still running cannot register
+   * itself again with a later signed request. Only an explicit re-pair can
+   * bring the profile back, and it gets the next unused number.
    *
-   * A profile whose extension is still running re-registers with its next
-   * request: this is "forget", not "block".
+   * Removing the selected source clears the selection and advances the
+   * revision in the same write. It also disables the initial automatic pick,
+   * so a restart cannot let another profile take the source on its own. The
+   * caller that removes the selected source clears its imported sessions first.
    */
   removeProfile(profileId: string): Promise<boolean> {
     return this.runSelectionWrite(async () => {
       if (!this.hasProfile(profileId)) return false
       const id = profileId.trim()
       const wasSelected = this._selectedProfileId === id
+      const removedNumber = this._profiles.get(id)?.profileNumber
       const nextSelection = wasSelected ? null : this._selectedProfileId
       const nextVersion = wasSelected ? this._selectionVersion + 1 : this._selectionVersion
+      const nextAutoSelect = wasSelected ? false : this._autoSelectProfile
+      const nextRevoked: PersistedRevokedProfile[] = [
+        ...[...this._revokedProfiles.entries()].map(([revokedId, revokedAt]) => ({
+          id: revokedId,
+          revokedAt,
+          ...(this._revokedProfileNumbers.has(revokedId)
+            ? { profileNumber: this._revokedProfileNumbers.get(revokedId) }
+            : {})
+        })),
+        {
+          id,
+          revokedAt: Date.now(),
+          ...(removedNumber !== undefined ? { profileNumber: removedNumber } : {})
+        }
+      ]
 
       try {
         await this.writeProfileSnapshot({
           selectedProfileId: nextSelection,
           selectionVersion: nextVersion,
+          autoSelectProfile: nextAutoSelect,
           profiles: [...this._profiles.values()]
             .filter((profile) => profile.id !== id)
-            .map((profile) => ({ id: profile.id, name: profile.name }))
+            .map((profile) => ({
+              id: profile.id,
+              profileNumber: profile.profileNumber,
+              customName: profile.customName
+            })),
+          revokedProfiles: nextRevoked
         })
       } catch (error) {
         Logger.warn('[NativeMessaging] The Chrome profile could not be removed:', error)
@@ -284,9 +463,15 @@ class NativeMessagingManager {
       }
 
       this._profiles.delete(id)
+      // The removed profile no longer holds a number. The tombstone keeps its
+      // id out of the registration path; `nextProfileNumber` already points
+      // past its retired number.
+      this._revokedProfiles.set(id, nextRevoked[nextRevoked.length - 1].revokedAt)
+      if (removedNumber !== undefined) this._revokedProfileNumbers.set(id, removedNumber)
       if (wasSelected) {
         this._selectedProfileId = null
         this._selectionVersion = nextVersion
+        this._autoSelectProfile = false
       }
       this.broadcastExtensionConnected()
       return true
@@ -424,11 +609,22 @@ class NativeMessagingManager {
     this._profilesLoadFailed = false
     this._selectedProfileId = stored.selectedProfileId
     this._selectionVersion = stored.selectionVersion
+    this._nextProfileNumber = stored.nextProfileNumber
+    this._autoSelectProfile = stored.autoSelectProfile
+    for (const revoked of stored.revokedProfiles) {
+      if (!this._revokedProfiles.has(revoked.id)) {
+        this._revokedProfiles.set(revoked.id, revoked.revokedAt)
+      }
+      if (revoked.profileNumber !== undefined) {
+        this._revokedProfileNumbers.set(revoked.id, revoked.profileNumber)
+      }
+    }
     for (const profile of stored.profiles) {
       if (this._profiles.has(profile.id)) continue
       this._profiles.set(profile.id, {
         id: profile.id,
-        name: profile.name,
+        profileNumber: profile.profileNumber,
+        customName: profile.customName,
         connected: false,
         paired: false,
         protocolVersion: null,
@@ -449,18 +645,30 @@ class NativeMessagingManager {
   private persistProfiles(selection?: {
     selectedProfileId: string | null
     selectionVersion: number
+    autoSelectProfile?: boolean
   }): Promise<void> {
     return this.enqueueProfileWrite(() => {
       const state = selection ?? {
         selectedProfileId: this._selectedProfileId,
-        selectionVersion: this._selectionVersion
+        selectionVersion: this._selectionVersion,
+        autoSelectProfile: this._autoSelectProfile
       }
       return {
         selectedProfileId: state.selectedProfileId,
         selectionVersion: state.selectionVersion,
+        autoSelectProfile: state.autoSelectProfile ?? this._autoSelectProfile,
+        nextProfileNumber: this._nextProfileNumber,
         profiles: [...this._profiles.values()].map((profile) => ({
           id: profile.id,
-          name: profile.name
+          profileNumber: profile.profileNumber,
+          customName: profile.customName
+        })),
+        revokedProfiles: [...this._revokedProfiles.entries()].map(([id, revokedAt]) => ({
+          id,
+          revokedAt,
+          ...(this._revokedProfileNumbers.has(id)
+            ? { profileNumber: this._revokedProfileNumbers.get(id) }
+            : {})
         }))
       }
     })
@@ -470,9 +678,15 @@ class NativeMessagingManager {
   private writeProfileSnapshot(state: {
     selectedProfileId: string | null
     selectionVersion: number
+    autoSelectProfile: boolean
+    nextProfileNumber?: number
     profiles: PersistedExtensionProfile[]
+    revokedProfiles: PersistedRevokedProfile[]
   }): Promise<void> {
-    return this.enqueueProfileWrite(() => state)
+    return this.enqueueProfileWrite(() => ({
+      ...state,
+      nextProfileNumber: state.nextProfileNumber ?? this._nextProfileNumber
+    }))
   }
 
   /**
@@ -486,7 +700,7 @@ class NativeMessagingManager {
   ): Promise<void> {
     this._profilesWrite = this._profilesWrite
       .catch(() => undefined)
-      .then(() => this.saveProfileSnapshot({ version: 1 as const, ...build() }))
+      .then(() => this.saveProfileSnapshot({ version: 2 as const, ...build() }))
     return this._profilesWrite
   }
 
@@ -499,10 +713,13 @@ class NativeMessagingManager {
    * instead of being invisible.
    */
   private async saveProfileSnapshot(snapshot: {
-    version: 1
+    version: 2
     selectedProfileId: string | null
     selectionVersion: number
+    nextProfileNumber: number
+    autoSelectProfile: boolean
     profiles: PersistedExtensionProfile[]
+    revokedProfiles: PersistedRevokedProfile[]
   }): Promise<void> {
     if (this._profilesLoadFailed) {
       this._profilesPersistenceError =
@@ -532,6 +749,7 @@ class NativeMessagingManager {
     this._connectionStatus = 'disconnected'
     this._waitingSince = null
     this._legacyConnectedAt = 0
+    this._repairChallenges.clear()
     for (const profile of this._profiles.values()) profile.connected = false
     forgetExtensionProtocolVersion(this.presence)
   }
