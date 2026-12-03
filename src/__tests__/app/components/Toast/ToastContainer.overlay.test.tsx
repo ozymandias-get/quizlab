@@ -1,13 +1,20 @@
 import ToastContainer from '@app/components/Toast/ToastContainer'
+import { useAppearance } from '@shared/stores/appearanceStore'
 import { type Toast, useToastStore } from '@shared/stores/toastStore'
 
+import { ToastQueue } from '@heroui/react'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,
-    i18n: { language: 'tr', changeLanguage: vi.fn() }
+    i18n: {
+      language: 'tr',
+      changeLanguage: vi.fn(),
+      // The link-intent guard re-renders the toast text before opening a URL.
+      t: (key: string) => key
+    }
   })
 }))
 
@@ -21,7 +28,10 @@ let intentListener:
   ((value: { id: string; decision: 'close' | 'action' | 'link'; url?: string }) => void) | null =
   null
 let interactionListener: ((paused: boolean) => void) | null = null
+let readyListener: ((ready: boolean) => void) | null = null
 let unavailableListener: (() => void) | null = null
+let systemLight = false
+let systemThemeListener: (() => void) | null = null
 
 const overlayApi = {
   sync,
@@ -29,7 +39,14 @@ const overlayApi = {
   interaction,
   intent,
   requestState,
+  notifyReady: vi.fn(),
   onState: () => () => {},
+  onReady: (listener: typeof readyListener) => {
+    readyListener = listener
+    return () => {
+      readyListener = null
+    }
+  },
   onIntent: (listener: typeof intentListener) => {
     intentListener = listener
     return () => {
@@ -68,6 +85,14 @@ const ACTION_TOAST: Toast = {
   onDismiss: vi.fn()
 }
 
+const LINK_TOAST: Toast = {
+  id: 'toast-link',
+  type: 'error',
+  message: 'Open https://example.com/help for details',
+  duration: 60_000,
+  createdAt: 2
+}
+
 beforeEach(() => {
   useToastStore.setState({ toasts: [] })
   sync.mockClear()
@@ -75,10 +100,28 @@ beforeEach(() => {
   requestState.mockClear()
   intentListener = null
   interactionListener = null
+  readyListener = null
   unavailableListener = null
   ;(ACTION_TOAST.onAction as ReturnType<typeof vi.fn>).mockClear()
   ;(ACTION_TOAST.onDismiss as ReturnType<typeof vi.fn>).mockClear()
   openExternal.mockClear()
+  systemLight = false
+  systemThemeListener = null
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: query.includes('prefers-color-scheme: light') ? systemLight : false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: (type: string, listener: () => void) => {
+          if (type === 'change') systemThemeListener = listener
+        },
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn()
+      }) as unknown as MediaQueryList
+  )
   Object.defineProperty(window, 'electronAPI', {
     configurable: true,
     value: { toastOverlay: overlayApi, openExternal }
@@ -87,9 +130,16 @@ beforeEach(() => {
 
 afterEach(() => {
   useToastStore.setState({ toasts: [] })
+  useAppearance.setState({ themeMode: 'dark' })
   Reflect.deleteProperty(window, 'electronAPI')
   vi.restoreAllMocks()
 })
+
+function markOverlayReady() {
+  act(() => {
+    readyListener?.(true)
+  })
+}
 
 describe('ToastContainer native overlay bridge', () => {
   it('publishes the store snapshot and hides the in-DOM stack', async () => {
@@ -111,6 +161,10 @@ describe('ToastContainer native overlay bridge', () => {
       })
     )
 
+    // The DOM stack must remain the presentation owner until the native
+    // renderer confirms its own React tree has mounted.
+    expect(screen.getByRole('region', { name: 'notifications' })).not.toHaveClass('toast-underlay')
+    markOverlayReady()
     expect(screen.getByRole('region', { name: 'notifications' })).toHaveClass('toast-underlay')
   })
 
@@ -121,6 +175,8 @@ describe('ToastContainer native overlay bridge', () => {
     await waitFor(() => expect(intentListener).not.toBeNull())
     act(() => {
       intentListener?.({ id: 'toast-1', decision: 'action' })
+      // A duplicated IPC delivery must not run the user's callback twice.
+      intentListener?.({ id: 'toast-1', decision: 'action' })
     })
 
     expect(ACTION_TOAST.onAction).toHaveBeenCalledTimes(1)
@@ -128,14 +184,30 @@ describe('ToastContainer native overlay bridge', () => {
     await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(0))
   })
 
-  it('opens an overlay link through the trusted main-renderer handler without dismissing', async () => {
+  it('releases the toast even when the action callback throws', async () => {
+    ;(ACTION_TOAST.onAction as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
+      throw new Error('action failed')
+    })
     setToasts(ACTION_TOAST)
     render(<ToastContainer />)
     await waitFor(() => expect(intentListener).not.toBeNull())
 
     act(() => {
+      expect(() => intentListener?.({ id: 'toast-1', decision: 'action' })).toThrow('action failed')
+    })
+
+    expect(ACTION_TOAST.onDismiss).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(0))
+  })
+
+  it('opens a link that the exact live toast renders, without dismissing it', async () => {
+    setToasts(LINK_TOAST)
+    render(<ToastContainer />)
+    await waitFor(() => expect(intentListener).not.toBeNull())
+
+    act(() => {
       intentListener?.({
-        id: 'toast-1',
+        id: 'toast-link',
         decision: 'link',
         url: 'https://example.com/help'
       })
@@ -143,6 +215,27 @@ describe('ToastContainer native overlay bridge', () => {
 
     expect(openExternal).toHaveBeenCalledWith('https://example.com/help')
     expect(useToastStore.getState().toasts).toHaveLength(1)
+  })
+
+  it('refuses a link intent that the toast does not render', async () => {
+    setToasts(LINK_TOAST)
+    render(<ToastContainer />)
+    await waitFor(() => expect(intentListener).not.toBeNull())
+
+    act(() => {
+      intentListener?.({
+        id: 'toast-link',
+        decision: 'link',
+        url: 'https://evil.example/phish'
+      })
+      intentListener?.({
+        id: 'missing-toast',
+        decision: 'link',
+        url: 'https://example.com/help'
+      })
+    })
+
+    expect(openExternal).not.toHaveBeenCalled()
   })
 
   it('ignores a decision for a row that already left the store', async () => {
@@ -154,6 +247,83 @@ describe('ToastContainer native overlay bridge', () => {
     })
 
     expect(useToastStore.getState().toasts).toHaveLength(0)
+  })
+
+  it('republishes the snapshot with the new effective theme without touching the queue', async () => {
+    setToasts(ACTION_TOAST)
+    render(<ToastContainer />)
+    await waitFor(() =>
+      expect(sync).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }))
+    )
+
+    act(() => {
+      useAppearance.setState({ themeMode: 'light' })
+    })
+
+    await waitFor(() =>
+      expect(sync).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          theme: 'light',
+          toasts: [expect.objectContaining({ id: 'toast-1' })]
+        })
+      )
+    )
+    expect(useToastStore.getState().toasts).toHaveLength(1)
+  })
+
+  it('follows an OS theme change while system mode is selected', async () => {
+    useAppearance.setState({ themeMode: 'system' })
+    setToasts(ACTION_TOAST)
+    render(<ToastContainer />)
+    await waitFor(() =>
+      expect(sync).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' }))
+    )
+
+    act(() => {
+      systemLight = true
+      systemThemeListener?.()
+    })
+
+    await waitFor(() =>
+      expect(sync).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'light' }))
+    )
+  })
+
+  it('falls back to the DOM when readiness never arrives within the bounded wait', async () => {
+    vi.useFakeTimers()
+    setToasts(ACTION_TOAST)
+    render(<ToastContainer />)
+    expect(sync).toHaveBeenCalled()
+    expect(screen.getByRole('region', { name: 'notifications' })).not.toHaveClass('toast-underlay')
+
+    act(() => {
+      vi.advanceTimersByTime(2000)
+    })
+
+    expect(sync).toHaveBeenLastCalledWith(expect.objectContaining({ toasts: [] }))
+    expect(screen.getByRole('region', { name: 'notifications' })).not.toHaveClass('toast-underlay')
+    vi.useRealTimers()
+  })
+
+  it('clears an overlay-owned pause when the native overlay becomes unavailable', async () => {
+    const pause = vi.spyOn(ToastQueue.prototype, 'pauseAll')
+    const resume = vi.spyOn(ToastQueue.prototype, 'resumeAll')
+    setToasts(ACTION_TOAST)
+    render(<ToastContainer />)
+    await waitFor(() => expect(interactionListener).not.toBeNull())
+    markOverlayReady()
+    pause.mockClear()
+    resume.mockClear()
+
+    act(() => {
+      interactionListener?.(true)
+    })
+    expect(pause).toHaveBeenCalled()
+
+    act(() => {
+      unavailableListener?.()
+    })
+    expect(resume).toHaveBeenCalled()
   })
 
   it('keeps the DOM stack visible in the browser fallback where no native view exists', async () => {

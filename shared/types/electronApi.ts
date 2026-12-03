@@ -292,7 +292,14 @@ export interface ElectronApi {
     intent: (intent: ToastOverlayIntent) => void
     /** Overlay side: pull the latest snapshot after mounting. */
     requestState: () => void
+    /**
+     * Overlay side: the mirrored React tree has mounted. The main process only
+     * shows the native view after this, so `did-finish-load` alone (which fires
+     * before React can paint) is not treated as readiness.
+     */
+    notifyReady: () => void
     onState: (callback: (state: ToastOverlayState) => void) => () => void
+    onReady: (callback: (ready: boolean) => void) => () => void
     onIntent: (callback: (intent: ToastOverlayIntent) => void) => () => void
     onInteraction: (callback: (paused: boolean) => void) => () => void
     onUnavailable: (callback: () => void) => () => void

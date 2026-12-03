@@ -16,9 +16,10 @@
 }
 
 /*
- * The in-DOM stack stays mounted because it owns the queue, timers and the
- * accessible live region. While the native mirror is active it must not paint a
- * second copy where no native view covers the page (PDF focus mode).
+ * The in-DOM stack stays mounted because it owns the queue and timers, but the
+ * visible native mirror owns presentation and accessibility while active.
+ * Hiding this stack prevents both a second visual copy and duplicate live-region
+ * announcements, without leaving invisible controls in the Tab order.
  */
 
 .toast-underlay {

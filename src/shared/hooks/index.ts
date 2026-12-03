@@ -6,6 +6,7 @@ export {
   useDialogBehavior,
   useIsAnyAiViewOccluded,
   useIsAnyDialogOpen,
+  useIsAnyPdfViewOccluded,
   useNativeViewOcclusion
 } from './useDialogBehavior'
 export { useLocalStorage, useLocalStorageBoolean, useLocalStorageString } from './useLocalStorage'

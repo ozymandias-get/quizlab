@@ -1,4 +1,4 @@
-import type { ToastOverlayItem, ToastOverlayState } from '@shared-core/types/toastOverlay'
+﻿import type { ToastOverlayItem, ToastOverlayState } from '@shared-core/types/toastOverlay'
 
 import ToastItem, { toastVariant } from '@app/components/Toast/ToastItem'
 import { applyThemeMode } from '@shared/lib/theme'
@@ -7,6 +7,8 @@ import type { Toast as ToastData } from '@shared/stores/toastStore'
 import { Toast, ToastQueue } from '@heroui/react'
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
+
+import { useToastOverlayPause } from './useToastOverlayPause'
 
 /**
  * Presentational half of the native toast overlay.
@@ -19,8 +21,13 @@ import { useTranslation } from 'react-i18next'
  * notification timer.
  */
 
-const OVERLAY_TOP = 8
-const OVERLAY_LEFT = 8
+/**
+ * The native view starts at y=12 and this region at 4, so the card keeps the
+ * original 16px top placement while only 4px of transparent area sits above its
+ * close button.
+ */
+const OVERLAY_TOP = 4
+const OVERLAY_LEFT = 4
 const OVERLAY_CONTENT_WIDTH = 420
 const MIRROR_EXIT_DURATION = 200
 
@@ -52,6 +59,9 @@ function ToastOverlayApp() {
     theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
   }))
   const [regionElement, setRegionElement] = useState<HTMLElement | null>(null)
+  const [stateReceived, setStateReceived] = useState(false)
+  const readySentRef = useRef(false)
+  const lastSentHeightRef = useRef(0)
 
   const queueRef = useRef<ToastQueue<{ toast: ToastData }> | null>(null)
   if (!queueRef.current) {
@@ -78,12 +88,37 @@ function ToastOverlayApp() {
   useEffect(() => {
     const api = apiRef.current
     if (!api) return
-    const offState = api.onState((next) => setState(next))
+    const offState = api.onState((next) => {
+      setState(next)
+      setStateReceived(true)
+    })
     // `did-finish-load` can fire before React has mounted this listener; the
     // request closes that race without polling.
     api.requestState()
     return offState
   }, [])
+
+  /**
+   * Report readiness only once the mirrored snapshot is actually rendered.
+   *
+   * `did-finish-load` fires before React mounts, and a state message can arrive
+   * before HeroUI has mounted the card. The main process keeps the view hidden
+   * until this handshake, so the DOM fallback never disappears for an empty
+   * native frame. A non-empty snapshot waits for the mirror queue to commit at
+   * least one card; an empty snapshot is ready immediately (the view is hidden
+   * anyway).
+   */
+  useEffect(() => {
+    const api = apiRef.current
+    if (!api || !stateReceived || readySentRef.current) return
+    if (state.toasts.length > 0 && visibleCount === 0) return
+    // No requestAnimationFrame gate here: the native view is hidden until this
+    // signal, and Chromium throttles rAF in a hidden WebContentsView. The effect
+    // itself runs after commit, so the snapshot (and any mirror card) is already
+    // in the DOM at this point.
+    readySentRef.current = true
+    api.notifyReady()
+  }, [state.toasts.length, stateReceived, visibleCount])
 
   useEffect(() => {
     applyThemeMode(state.theme)
@@ -128,36 +163,8 @@ function ToastOverlayApp() {
   )
 
   // Hover/focus pause has to travel back to the store queue because this page's
-  // region is not the main renderer's region.
-  useEffect(() => {
-    const api = apiRef.current
-    if (!api || !regionElement) return
-    let paused = false
-    const publish = (next: boolean) => {
-      if (next === paused) return
-      paused = next
-      api.interaction(next)
-    }
-    const handlePointerEnter = () => publish(true)
-    const handlePointerLeave = () => publish(false)
-    const handleFocusIn = () => publish(true)
-    const handleFocusOut = (event: FocusEvent) => {
-      if (event.relatedTarget instanceof Node && regionElement.contains(event.relatedTarget)) return
-      publish(false)
-    }
-
-    regionElement.addEventListener('pointerenter', handlePointerEnter)
-    regionElement.addEventListener('pointerleave', handlePointerLeave)
-    regionElement.addEventListener('focusin', handleFocusIn)
-    regionElement.addEventListener('focusout', handleFocusOut)
-    return () => {
-      publish(false)
-      regionElement.removeEventListener('pointerenter', handlePointerEnter)
-      regionElement.removeEventListener('pointerleave', handlePointerLeave)
-      regionElement.removeEventListener('focusin', handleFocusIn)
-      regionElement.removeEventListener('focusout', handleFocusOut)
-    }
-  }, [regionElement])
+  // region is not the main renderer's region; the hook combines the two inputs.
+  useToastOverlayPause(regionElement, apiRef.current)
 
   // The main process sizes the native view to the measured stack, so empty
   // space around the cards never covers the AI page. Measurement follows the
@@ -187,7 +194,13 @@ function ToastOverlayApp() {
       // During the enter transform the card can briefly sit above the region;
       // that is not a real stack height, and reporting it would shrink the
       // native view to a sliver that clips the settled card.
-      if (bottom > OVERLAY_TOP) api.resize(Math.ceil(bottom))
+      if (bottom <= OVERLAY_TOP) return
+      const next = Math.ceil(bottom)
+      // The main process resizes this view, which can reflow the page and wake
+      // the observers again. Only a real change may cross IPC.
+      if (next === lastSentHeightRef.current) return
+      lastSentHeightRef.current = next
+      api.resize(next)
     }
 
     const schedule = () => {

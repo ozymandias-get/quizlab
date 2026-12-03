@@ -8,6 +8,7 @@ import {
   forwardToastOverlayIntent,
   forwardToastOverlayInteraction,
   getToastOverlayWebContents,
+  markToastOverlayReady,
   requestToastOverlayState,
   resizeToastOverlay,
   syncToastOverlayState
@@ -22,9 +23,18 @@ import {
  * remote origin (even inside the overlay's own process) cannot keep using the
  * privileged channel.
  */
-function requireTrustedToastOverlaySender(event: { sender: Electron.WebContents }): boolean {
+function requireTrustedToastOverlaySender(event: {
+  sender: Electron.WebContents
+  senderFrame?: Electron.WebFrameMain | null
+}): boolean {
   const overlay = getToastOverlayWebContents()
   if (!overlay || event.sender !== overlay) return false
+  // Match the main-renderer contract: a subframe in the overlay document has
+  // no business sending resize/intent/readiness messages for the overlay.
+  if (event.senderFrame && overlay.mainFrame && event.senderFrame !== overlay.mainFrame) {
+    Logger.warn('[ToastOverlay] Blocked sender from a subframe')
+    return false
+  }
   const currentUrl = typeof event.sender.getURL === 'function' ? event.sender.getURL() : ''
   if (!isAllowedMainFrameUrl(currentUrl)) {
     Logger.warn('[ToastOverlay] Blocked sender from an untrusted overlay origin')
@@ -62,5 +72,10 @@ export function registerToastOverlayHandlers(): void {
   ipcMain.on(IPC_CHANNELS.TOAST_OVERLAY_REQUEST_STATE, (event) => {
     if (!requireTrustedToastOverlaySender(event)) return
     requestToastOverlayState()
+  })
+
+  ipcMain.on(IPC_CHANNELS.TOAST_OVERLAY_READY, (event, ready: unknown) => {
+    if (!requireTrustedToastOverlaySender(event)) return
+    if (ready === true) markToastOverlayReady()
   })
 }

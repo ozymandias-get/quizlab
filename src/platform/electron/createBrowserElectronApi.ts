@@ -256,7 +256,9 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
       interaction: () => {},
       intent: () => {},
       requestState: () => {},
+      notifyReady: () => {},
       onState: () => () => {},
+      onReady: () => () => {},
       onIntent: () => () => {},
       onInteraction: () => () => {},
       onUnavailable: () => () => {}

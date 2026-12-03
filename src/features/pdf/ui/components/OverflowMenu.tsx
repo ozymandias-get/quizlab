@@ -1,7 +1,7 @@
 import type { PdfTab } from '@features/pdf/hooks/types'
 
 import { MenuSurface } from '@app/components/ui/menu'
-import { useTabOverflowMenu } from '@shared/hooks'
+import { useNativeViewOcclusion, useTabOverflowMenu } from '@shared/hooks'
 import {
   IconButton,
   ToolbarButton,
@@ -42,6 +42,11 @@ function OverflowMenu({
   const overflowRef = useRef<HTMLDivElement>(null)
   const [isOpen, setIsOpen] = useState(false)
   const { surfaceRef, triggerRef, menuPlacement, menuMaxHeight } = useTabOverflowMenu(isOpen)
+
+  // The list is anchored in the PDF tab strip and can extend over the Drive
+  // page's native view. Only the PDF pane steps aside for it; the AI pane and
+  // the rest of the app keep their layers.
+  useNativeViewOcclusion(isOpen, 'pdf')
 
   const closeAndRestoreFocus = useCallback(() => {
     setIsOpen(false)

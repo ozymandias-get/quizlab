@@ -1,11 +1,13 @@
 import { type Toast as ToastData, useToastList } from '@app/providers'
 import { TOAST_DURATION } from '@shared/constants/appConstants'
+import { watchSystemTheme } from '@shared/lib/theme'
+import { resolveThemeMode, useAppearance } from '@shared/stores/appearanceStore'
 
 import { Toast, ToastQueue } from '@heroui/react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import ToastItem, { toastVariant } from './ToastItem'
+import ToastItem, { getToastExternalUrls, toastVariant } from './ToastItem'
 import { buildToastOverlayState, runToastOverlayDecision } from './toastOverlayBridge'
 
 interface HeroToastPayload {
@@ -27,9 +29,31 @@ function getToastOverlayApi() {
   return api
 }
 
+/** Bounded wait for the native document to finish its readiness handshake. */
+const OVERLAY_READY_FALLBACK_MS = 2000
+
+/**
+ * Resolves the product theme through the existing appearance store and follows
+ * OS changes only while `system` is selected. No second theme store.
+ */
+function useResolvedThemeMode(): 'dark' | 'light' {
+  const themeMode = useAppearance((state) => state.themeMode)
+  const [resolved, setResolved] = useState<'dark' | 'light'>(() => resolveThemeMode(themeMode))
+
+  useEffect(() => {
+    const apply = () => setResolved(resolveThemeMode(themeMode))
+    apply()
+    if (themeMode !== 'system') return
+    return watchSystemTheme(apply)
+  }, [themeMode])
+
+  return resolved
+}
+
 const ToastContainer = memo(function ToastContainer() {
   const { t, i18n } = useTranslation()
   const { toasts, removeToast } = useToastList()
+  const resolvedTheme = useResolvedThemeMode()
   const queueRef = useRef<ToastQueue<HeroToastPayload> | null>(null)
   if (!queueRef.current) {
     queueRef.current = new ToastQueue<HeroToastPayload>({
@@ -39,10 +63,19 @@ const ToastContainer = memo(function ToastContainer() {
   }
   const queue = queueRef.current
   const queueKeysRef = useRef(new Map<string, string>())
+  /** Prevents a duplicated overlay intent from running action/dismiss twice. */
+  const decidedToastIdsRef = useRef(new Set<string>())
   const toastsRef = useRef(toasts)
   toastsRef.current = toasts
   const overlayApiRef = useRef(getToastOverlayApi())
-  const [overlayEnabled, setOverlayEnabled] = useState(() => overlayApiRef.current !== null)
+  const [overlaySupported, setOverlaySupported] = useState(() => overlayApiRef.current !== null)
+  /** The native React tree mounted and confirmed it can paint the snapshot. */
+  const [overlayReady, setOverlayReady] = useState(false)
+  /** Hover/focus pause reported by the overlay's own region. */
+  const [overlayInteractionPaused, setOverlayInteractionPaused] = useState(false)
+  const overlayActive = overlaySupported && overlayReady
+  const readinessPending = overlaySupported && !overlayReady && toasts.length > 0
+  const shouldPauseForOverlay = overlayInteractionPaused || readinessPending
 
   /**
    * The store remains the public service contract (`showError`, `addToast`,
@@ -56,6 +89,11 @@ const ToastContainer = memo(function ToastContainer() {
    */
   useEffect(() => {
     const activeIds = new Set(toasts.map((toast) => toast.id))
+
+    for (const id of decidedToastIdsRef.current) {
+      if (activeIds.has(id)) continue
+      decidedToastIdsRef.current.delete(id)
+    }
 
     for (const [id, key] of queueKeysRef.current) {
       if (activeIds.has(id)) continue
@@ -86,10 +124,39 @@ const ToastContainer = memo(function ToastContainer() {
    */
   useEffect(() => {
     const api = overlayApiRef.current
-    if (!api || !overlayEnabled) return
-    const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
-    api.sync(buildToastOverlayState(toasts, i18n.language, theme))
-  }, [i18n.language, overlayEnabled, toasts])
+    if (!api || !overlaySupported) return
+    // Sync even before readiness: the empty startup snapshot is what creates
+    // and warms the native document, and later snapshots keep it current while
+    // the DOM stack still owns presentation.
+    api.sync(buildToastOverlayState(toasts, i18n.language, resolvedTheme))
+  }, [i18n.language, overlaySupported, resolvedTheme, toasts])
+
+  /**
+   * One combined pause for everything this component owns. HeroUI's own region
+   * uses a different suspension source, so the main queue remains the only
+   * timer and neither path can resume the other's pause.
+   */
+  useEffect(() => {
+    if (shouldPauseForOverlay) queue.pauseAll()
+    else queue.resumeAll()
+  }, [queue, shouldPauseForOverlay])
+
+  /**
+   * A native document that never confirms readiness must not hold timers
+   * forever or leave a stale view above the page. Bounded, no retry loop: the
+   * DOM stack becomes the presentation owner for the rest of this renderer.
+   */
+  useEffect(() => {
+    const api = overlayApiRef.current
+    if (!api || !overlaySupported || overlayReady || toasts.length === 0) return
+    const timer = window.setTimeout(() => {
+      api.sync(buildToastOverlayState([], i18n.language, resolvedTheme))
+      setOverlaySupported(false)
+      setOverlayReady(false)
+      setOverlayInteractionPaused(false)
+    }, OVERLAY_READY_FALLBACK_MS)
+    return () => window.clearTimeout(timer)
+  }, [i18n.language, overlayReady, overlaySupported, resolvedTheme, toasts.length])
 
   /**
    * Decisions come back from the overlay. `action` and `close` intentionally run
@@ -98,21 +165,32 @@ const ToastContainer = memo(function ToastContainer() {
    */
   const handleOverlayIntent = useCallback(
     (intent: { id: string; decision: 'close' | 'action' | 'link'; url?: string }) => {
+      const toast = toastsRef.current.find((item) => item.id === intent.id)
+      if (!toast) return
       if (intent.decision === 'link') {
         // The overlay is a sandboxed sibling renderer; opening the URL happens
         // here, with the same validated `openExternal` channel the in-DOM card
-        // uses. No toast is dismissed for a link click.
-        if (intent.url) void window.electronAPI?.openExternal?.(intent.url)
+        // uses. The URL must be one this exact toast renders as a link, not any
+        // valid URL the overlay happens to name. No toast is dismissed.
+        if (!intent.url) return
+        const message = String(i18n.t(toast.message, toast.params ?? {}))
+        if (!getToastExternalUrls(message).has(intent.url)) return
+        void window.electronAPI?.openExternal?.(intent.url)
         return
       }
-      const toast = toastsRef.current.find((item) => item.id === intent.id)
-      if (!toast) return
-      runToastOverlayDecision(toast, intent.decision)
-      const key = queueKeysRef.current.get(toast.id)
-      if (key) queue.close(key)
-      else removeToast(toast.id)
+      if (decidedToastIdsRef.current.has(toast.id)) return
+      decidedToastIdsRef.current.add(toast.id)
+      try {
+        runToastOverlayDecision(toast, intent.decision)
+      } finally {
+        // An action callback that throws must still release the toast; otherwise
+        // the card (and the overlay's local row) would stay stuck forever.
+        const key = queueKeysRef.current.get(toast.id)
+        if (key) queue.close(key)
+        else removeToast(toast.id)
+      }
     },
-    [queue, removeToast]
+    [i18n, queue, removeToast]
   )
 
   useEffect(() => {
@@ -121,21 +199,23 @@ const ToastContainer = memo(function ToastContainer() {
 
     const offIntent = api.onIntent(handleOverlayIntent)
     // The overlay is not inside the main DOM, so HeroUI's own region hover
-    // cannot see it. Relaying the interaction keeps the existing pause/resume
-    // contract and the single queue timer.
-    const offInteraction = api.onInteraction((paused) => {
-      if (paused) queue.pauseAll()
-      else queue.resumeAll()
-    })
+    // cannot see it. The component combines this with readiness into one pause,
+    // keeping the queue as the only timer.
+    const offInteraction = api.onInteraction(setOverlayInteractionPaused)
+    const offReady = api.onReady(setOverlayReady)
     const offUnavailable = api.onUnavailable(() => {
-      // The native page never came up. The in-DOM stack is already rendered and
-      // becomes visible again, so notifications are not lost.
-      setOverlayEnabled(false)
+      // The native page never came up or crashed. The in-DOM stack is already
+      // rendered and becomes visible again, so notifications are not lost and a
+      // pause owned by the dead overlay cannot stick.
+      setOverlaySupported(false)
+      setOverlayReady(false)
+      setOverlayInteractionPaused(false)
     })
 
     return () => {
       offIntent()
       offInteraction()
+      offReady()
       offUnavailable()
       queue.resumeAll()
     }
@@ -155,10 +235,11 @@ const ToastContainer = memo(function ToastContainer() {
       // The old renderer had no global toast hotkey; do not add a new one.
       hotkey={[]}
       queue={queue}
-      // While the native mirror is active this stack is still the accessible
-      // owner of the queue, but it must not paint a second copy over the page
-      // where no native view covers it (PDF focus mode, a PDF-only workspace).
-      className={overlayEnabled ? 'toast-underlay' : undefined}
+      // While the native mirror is active this stack remains the queue/timer
+      // owner, but it must not paint a second copy over the page. Hiding it also
+      // keeps its duplicate live region out of the accessibility tree; the
+      // visible native mirror is the announced one.
+      className={overlayActive ? 'toast-underlay' : undefined}
     >
       {({ toast: queuedToast }) => {
         const payload = queuedToast.content

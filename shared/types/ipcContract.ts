@@ -415,6 +415,9 @@ export interface IpcEventMap {
   [IPC_CHANNELS.TOAST_OVERLAY_REQUEST_STATE]: {
     args: []
   }
+  [IPC_CHANNELS.TOAST_OVERLAY_READY]: {
+    args: [ready: boolean]
+  }
   [IPC_CHANNELS.TOAST_OVERLAY_STATE]: {
     args: [state: ToastOverlayState]
   }

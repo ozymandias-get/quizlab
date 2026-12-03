@@ -97,6 +97,8 @@ let openDialogCount = 0
  * on the other side of the workspace.
  */
 let openAiOccluderCount = 0
+/** PDF-pane popups (the PDF tab overflow list) must not blank the AI pane. */
+let openPdfOccluderCount = 0
 const openDialogs: symbol[] = []
 let originalBodyOverflow = ''
 const openDialogListeners = new Set<() => void>()
@@ -120,6 +122,10 @@ function getOpenAiOccluderSnapshot(): boolean {
   return openDialogCount > 0 || openAiOccluderCount > 0
 }
 
+function getOpenPdfOccluderSnapshot(): boolean {
+  return openDialogCount > 0 || openPdfOccluderCount > 0
+}
+
 /** True while at least one dialog that follows the shared standard is open. */
 export function useIsAnyDialogOpen(): boolean {
   return useSyncExternalStore(subscribeOpenDialog, getOpenDialogSnapshot, () => false)
@@ -130,7 +136,12 @@ export function useIsAnyAiViewOccluded(): boolean {
   return useSyncExternalStore(subscribeOpenDialog, getOpenAiOccluderSnapshot, () => false)
 }
 
-type NativeViewOcclusionScope = 'all' | 'ai'
+/** True while a full-window layer or a PDF-panel-anchored popup is open. */
+export function useIsAnyPdfViewOccluded(): boolean {
+  return useSyncExternalStore(subscribeOpenDialog, getOpenPdfOccluderSnapshot, () => false)
+}
+
+type NativeViewOcclusionScope = 'all' | 'ai' | 'pdf'
 
 /**
  * Registers a layer that is not a focus-trapping dialog but still has to sit
@@ -151,10 +162,12 @@ export function useNativeViewOcclusion(
   useLayoutEffect(() => {
     if (!isActive) return
     if (scope === 'ai') openAiOccluderCount += 1
+    else if (scope === 'pdf') openPdfOccluderCount += 1
     else openDialogCount += 1
     emitOpenDialogChange()
     return () => {
       if (scope === 'ai') openAiOccluderCount = Math.max(0, openAiOccluderCount - 1)
+      else if (scope === 'pdf') openPdfOccluderCount = Math.max(0, openPdfOccluderCount - 1)
       else openDialogCount = Math.max(0, openDialogCount - 1)
       emitOpenDialogChange()
     }

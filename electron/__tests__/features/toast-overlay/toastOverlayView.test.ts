@@ -28,11 +28,13 @@ interface FakeView {
   bounds: unknown
 }
 
+let loadFileImpl: (...args: unknown[]) => Promise<unknown> = async () => undefined
+
 function createFakeView(): FakeView {
   const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
   let focused = false
   const webContents = {
-    loadFile: vi.fn(async () => undefined),
+    loadFile: vi.fn((...args: unknown[]) => loadFileImpl(...args)),
     send: vi.fn(),
     isDestroyed: () => false,
     isFocused: () => focused,
@@ -126,6 +128,7 @@ vi.mock('../../../app/window/environment.js', () => ({
 }))
 
 const manager = await import('../../../features/toast-overlay/toastOverlayView.js')
+const { views: aiViews } = await import('../../../features/ai-view/aiViewState.js')
 
 const STATE = {
   language: 'en',
@@ -140,6 +143,8 @@ function emitLoadFinished(view: FakeView) {
 beforeEach(() => {
   vi.useFakeTimers()
   createdViews = []
+  aiViews.clear()
+  loadFileImpl = async () => undefined
   manager.disposeToastOverlay()
   addChildView.mockClear()
   removeChildView.mockClear()
@@ -151,12 +156,13 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  aiViews.clear()
   manager.disposeToastOverlay()
   vi.useRealTimers()
 })
 
 describe('toast overlay view', () => {
-  it('stays hidden until the overlay page has loaded, then shows the mirrored state', () => {
+  it('stays hidden until the React readiness handshake, then shows the mirrored state', () => {
     expect(manager.syncToastOverlayState(STATE)).toBe(true)
     expect(createdViews).toHaveLength(1)
     const view = createdViews[0]
@@ -164,8 +170,10 @@ describe('toast overlay view', () => {
     expect(view.visible).toBe(false)
 
     emitLoadFinished(view)
-
     expect(view.webContents.send).toHaveBeenCalledWith('toast-overlay-state', STATE)
+    expect(view.visible).toBe(false)
+
+    expect(manager.markToastOverlayReady()).toBe(true)
     expect(view.visible).toBe(true)
   })
 
@@ -182,34 +190,97 @@ describe('toast overlay view', () => {
   it('sizes the view to the measured stack and centers it', () => {
     manager.syncToastOverlayState(STATE)
     emitLoadFinished(createdViews[0])
+    manager.markToastOverlayReady()
 
     expect(manager.resizeToastOverlay(140)).toBe(true)
 
     const bounds = createdViews[0].bounds as { x: number; y: number; width: number; height: number }
-    expect(bounds.height).toBe(148)
-    expect(bounds.width).toBe(436)
-    expect(bounds.x).toBe(Math.round((1200 - 436) / 2))
+    expect(bounds.height).toBe(144)
+    expect(bounds.width).toBe(428)
+    expect(bounds.x).toBe(Math.round((1200 - 428) / 2))
+    // Repeating the same measurement is a no-op (no bounds write / IPC storm).
+    expect(manager.resizeToastOverlay(140)).toBe(false)
   })
 
-  it('ignores an early near-zero measurement from the enter animation', () => {
+  it('ignores an early near-zero measurement and starts from one compact card', () => {
     manager.syncToastOverlayState(STATE)
     emitLoadFinished(createdViews[0])
 
     expect(manager.resizeToastOverlay(8)).toBe(false)
     const bounds = createdViews[0].bounds as { height: number }
-    expect(bounds.height).toBe(360)
+    expect(bounds.height).toBe(72)
   })
 
   it('keeps the overlay visible for the exit animation, then hides it', () => {
     manager.syncToastOverlayState(STATE)
     emitLoadFinished(createdViews[0])
+    manager.markToastOverlayReady()
     expect(createdViews[0].visible).toBe(true)
 
     manager.syncToastOverlayState({ ...STATE, toasts: [] })
     expect(createdViews[0].visible).toBe(true)
 
-    vi.advanceTimersByTime(450)
+    vi.advanceTimersByTime(250)
     expect(createdViews[0].visible).toBe(false)
+  })
+
+  it('treats a renderer crash as unavailable and releases the native view', () => {
+    manager.syncToastOverlayState(STATE)
+    const view = createdViews[0]
+    emitLoadFinished(view)
+    manager.markToastOverlayReady()
+
+    view.webContents.emit('render-process-gone')
+
+    expect(removeChildView).toHaveBeenCalledWith(view)
+    expect(sendToMain).toHaveBeenCalledWith('toast-overlay-unavailable')
+    expect(sendToMain).toHaveBeenCalledWith('toast-overlay-interaction', false)
+  })
+
+  it('restores focus only to a visible, owned managed view', () => {
+    const focusedTarget = {
+      webContents: { isDestroyed: () => false, focus: vi.fn() },
+      visible: true,
+      shown: true,
+      hostToken: 'host-1'
+    }
+    aiViews.set('ai-1', focusedTarget as never)
+    manager.noteFocusedSurface('ai', 'ai-1')
+
+    manager.syncToastOverlayState(STATE)
+    const view = createdViews[0]
+    emitLoadFinished(view)
+    manager.markToastOverlayReady()
+    ;(view.webContents as unknown as { __setFocused: (value: boolean) => void }).__setFocused(true)
+
+    manager.syncToastOverlayState({ ...STATE, toasts: [] })
+    vi.advanceTimersByTime(250)
+
+    expect(focusedTarget.webContents.focus).toHaveBeenCalledTimes(1)
+    expect(focusMain).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the main surface for a hidden or released managed view', () => {
+    const hiddenTarget = {
+      webContents: { isDestroyed: () => false, focus: vi.fn() },
+      visible: false,
+      shown: false,
+      hostToken: null
+    }
+    aiViews.set('ai-1', hiddenTarget as never)
+    manager.noteFocusedSurface('ai', 'ai-1')
+
+    manager.syncToastOverlayState(STATE)
+    const view = createdViews[0]
+    emitLoadFinished(view)
+    manager.markToastOverlayReady()
+    ;(view.webContents as unknown as { __setFocused: (value: boolean) => void }).__setFocused(true)
+
+    manager.syncToastOverlayState({ ...STATE, toasts: [] })
+    vi.advanceTimersByTime(250)
+
+    expect(hiddenTarget.webContents.focus).not.toHaveBeenCalled()
+    expect(focusMain).toHaveBeenCalledTimes(1)
   })
 
   it('forwards overlay decisions to the renderer instead of owning them', () => {
@@ -221,6 +292,28 @@ describe('toast overlay view', () => {
       id: 'toast-1',
       decision: 'action'
     })
+  })
+
+  it('ignores a late load rejection from a replaced overlay instance', async () => {
+    const rejects: Array<(error: Error) => void> = []
+    loadFileImpl = () =>
+      new Promise((_resolve, reject) => {
+        rejects.push(reject)
+      })
+
+    manager.syncToastOverlayState(STATE)
+    const first = createdViews[0]
+    manager.disposeToastOverlay()
+    manager.syncToastOverlayState(STATE)
+    const second = createdViews[1]
+
+    rejects[0]?.(new Error('late load failure'))
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(first.webContents.close).toHaveBeenCalled()
+    expect(second.webContents.close).not.toHaveBeenCalled()
+    expect(removeChildView).not.toHaveBeenCalledWith(second)
   })
 
   it('releases the native view and renderer on dispose', () => {

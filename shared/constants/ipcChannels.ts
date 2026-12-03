@@ -63,6 +63,12 @@ export const IPC_CHANNELS = {
   TOAST_OVERLAY_INTENT: 'toast-overlay-intent',
   /** Overlay -> main: asks for the latest snapshot after it finishes mounting. */
   TOAST_OVERLAY_REQUEST_STATE: 'toast-overlay-request-state',
+  /**
+   * Overlay -> main -> renderer: the mirrored React tree has mounted and can
+   * paint. `false` is sent when the overlay reloads, crashes or is destroyed;
+   * the renderer then keeps the DOM stack as the visible owner.
+   */
+  TOAST_OVERLAY_READY: 'toast-overlay-ready',
   /** Main -> overlay: the latest toast snapshot. */
   TOAST_OVERLAY_STATE: 'toast-overlay-state',
   /** Main -> renderer: the overlay could not be created; fall back to the DOM stack. */

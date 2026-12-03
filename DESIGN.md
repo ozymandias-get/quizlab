@@ -335,8 +335,12 @@ The same rule applies to the newer v3 surfaces:
   the public API; the queue owns timers, stacking, pause-on-hover/focus and
   enter/exit animation. Toasts are mirrored into a transparent native
   `WebContentsView` (`electron/features/toast-overlay`) so they composite above
-  managed AI/Drive views; the mirror owns no store or timer, and the in-DOM
-  stack stays mounted as the queue/accessibility owner.
+  managed AI/Drive views. The mirror owns no store or timer. The in-DOM stack
+  stays mounted as the queue/timer owner but is `visibility:hidden` while the
+  native mirror is active, so only the visible overlay is announced and tabbed.
+  The native view takes presentation ownership only after the overlay's React
+  tree sends an explicit readiness signal; `did-finish-load` alone is not
+  readiness.
 - **Progress and loading:** `ProgressBar` for completion, `Meter` for a
   capacity measurement, `Spinner` for indeterminate work, `Skeleton` only
   for a real async placeholder.
@@ -507,11 +511,28 @@ is themed. Do not add transforms, filters or `contain` to the viewer container.
 - The toast overlay is sized to the measured stack and hidden when empty, so its
   transparent padding/gaps do not leave a strip of the AI page unclickable. It is
   raised again after every managed-view attach; never assume a later-added
-  native view stays underneath it.
+  native view stays underneath it. A `WebContentsView` captures the mouse across
+  its whole rectangle; transparent pixels are not click-through. The rectangle
+  is therefore the visible toast stack plus only the 4px needed for the close
+  button and shadow; the 8px gaps between expanded cards still intercept clicks.
+  A separate native view per card would remove even those gaps and is not worth
+  the extra renderers.
 - An AI-tab-strip popup may release only the AI views (`useNativeViewOcclusion`
-  with scope `ai`); a full-window layer such as the screenshot crop surface
+  with scope `ai`); the PDF tab overflow releases only the PDF/Drive pane
+  (`scope 'pdf'`); a full-window layer such as the screenshot crop surface
   releases every managed view. The Google Drive pane must not blank for an AI
-  tab menu.
+  tab menu, and the AI pane must not blank for a PDF tab menu.
+- The overlay's hover and keyboard focus are combined into one pause signal
+  (`hovered || focused`). Moving focus between its close/action/link controls,
+  or leaving with the pointer while focus remains, must not restart the queue.
+- Overlay lifecycle is instance-scoped: readiness, load failures, resize and the
+  exit-hide timer all verify they still belong to the current overlay, and a
+  crash/destroy sends `interaction:false`, `ready:false` and the DOM fallback
+  signal before the native view is removed.
+- Keyboard focus cannot move naturally between the main renderer and the
+  overlay's separate `WebContents`. The overlay is click-focusable and its toast
+  controls work inside that document; there is no new global hotkey and no
+  hidden main-DOM clone left in the Tab order.
 - **Custom Dialog is the documented HeroUI Modal exception.** `Dialog`
   (`app/components/ui/dialog.tsx`) renders its own surface and unmounts on
   close. That instant unmount is a native-view contract, not an animation

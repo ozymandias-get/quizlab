@@ -73,6 +73,27 @@ function splitTrailingPunctuation(raw: string): { value: string; punctuation: st
   return { value: raw.slice(0, end), punctuation: raw.slice(end) }
 }
 
+/**
+ * The http(s) URLs a rendered toast actually offers as links.
+ *
+ * The overlay is a separate renderer; an intent it sends must not be able to
+ * open an arbitrary URL just because some toast is visible. The main renderer
+ * rebuilds this list from the same translated text the toast card shows.
+ */
+export function getToastExternalUrls(text: string): Set<string> {
+  const urls = new Set<string>()
+  for (const match of text.matchAll(TOAST_LINK_PATTERN)) {
+    const { value } = splitTrailingPunctuation(match[0])
+    if (!/^https?:\/\//.test(value)) continue
+    try {
+      urls.add(new URL(value).toString())
+    } catch {
+      // Not a real URL; the card renders it as text, not a link.
+    }
+  }
+  return urls
+}
+
 function renderToastMessage(text: string, openExternal: (url: string) => void): ReactNode {
   const nodes: ReactNode[] = []
   let cursor = 0

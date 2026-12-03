@@ -4,10 +4,10 @@ import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const useManagedContentView = vi.hoisted(() => vi.fn())
-const useIsAnyDialogOpen = vi.hoisted(() => vi.fn(() => false))
+const useIsAnyPdfViewOccluded = vi.hoisted(() => vi.fn(() => false))
 
 vi.mock('@shared/hooks/aiContent/useManagedContentView', () => ({ useManagedContentView }))
-vi.mock('@shared/hooks', () => ({ useIsAnyDialogOpen }))
+vi.mock('@shared/hooks', () => ({ useIsAnyPdfViewOccluded }))
 
 const baseProps = {
   tabId: 'pdf-1',
@@ -22,7 +22,7 @@ describe('GoogleDrivePanel', () => {
   beforeEach(() => {
     useManagedContentView.mockReset()
     useManagedContentView.mockReturnValue({ setHostElement: vi.fn(), reload: vi.fn() })
-    useIsAnyDialogOpen.mockReturnValue(false)
+    useIsAnyPdfViewOccluded.mockReturnValue(false)
   })
 
   const lastOptions = () => useManagedContentView.mock.calls.at(-1)?.[0]
@@ -48,7 +48,7 @@ describe('GoogleDrivePanel', () => {
 
   it('steps aside while a dialog is open', () => {
     // A native view paints above the DOM, so a modal has to be able to hide it.
-    useIsAnyDialogOpen.mockReturnValue(true)
+    useIsAnyPdfViewOccluded.mockReturnValue(true)
     render(<GoogleDrivePanel {...baseProps} />)
     expect(lastOptions().visible).toBe(false)
   })

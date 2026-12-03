@@ -1,5 +1,5 @@
 import { useToastActions } from '@app/providers'
-import { useIsAnyDialogOpen } from '@shared/hooks'
+import { useIsAnyPdfViewOccluded } from '@shared/hooks'
 import { useManagedContentView } from '@shared/hooks/aiContent/useManagedContentView'
 import { useDockHovered } from '@shared/stores/dockHoverStore'
 import { Button } from '@shared/ui/components/primitives'
@@ -41,7 +41,7 @@ function GoogleDrivePanel({
 }: GoogleDrivePanelProps) {
   const { t } = useTranslation()
   const viewId = `gdrive:${tabId}`
-  const isDialogOpen = useIsAnyDialogOpen()
+  const isDialogOpen = useIsAnyPdfViewOccluded()
   const isDockHovered = useDockHovered()
   const { showWarning } = useToastActions()
   const { setHostElement, reload, hasLoadedOnce, error, handleRetry } = useManagedContentView({
