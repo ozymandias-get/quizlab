@@ -935,7 +935,7 @@ describe('the extension version', () => {
   })
 
   it('refuses an extension that is older than this build', () => {
-    extensionProtocolVersion.value = 1
+    extensionProtocolVersion.value = 3
     expect(isExtensionVersionOk()).toBe(false)
   })
 

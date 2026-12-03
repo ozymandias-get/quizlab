@@ -29,6 +29,8 @@ export type CookiePacketRejection =
   | 'stale_round'
   /** The site's session is quarantined after a failed rollback. */
   | 'session_unverified'
+  /** The source profile changed or was removed while the packet was in flight. */
+  | 'source_changed'
 
 /**
  * What the extension reports about a site.

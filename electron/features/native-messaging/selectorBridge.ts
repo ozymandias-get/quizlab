@@ -30,6 +30,7 @@ import {
   selectorSitesSigningPayload,
   selectorTransferSigningPayload
 } from '../../../shared/constants/selectorTransfer.js'
+import { PROFILE_REVOKED_ERROR } from '../../../shared/constants/siteSessionProtocol.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { Logger } from '../../core/logger.js'
 import type { SelectorIngestOptions, SelectorIngestResult } from '../ai/selectorIngest.js'
@@ -56,6 +57,7 @@ interface SelectorBridgeManager {
   _sharedSecret: string
   markExtensionSeen?: (profileId?: string, profileName?: string) => void
   markExtensionPaired?: (profileId?: string) => void | Promise<void>
+  isProfileRevoked?: (profileId?: string) => boolean
 }
 
 /** The request ids this bridge has answered deterministically. */
@@ -459,51 +461,62 @@ async function handleSelectorTransfer(
         Logger.debug(
           `[NativeMessaging] Selector transfer ${outcome.status} in ${Date.now() - startedAt}ms`
         )
-        switch (outcome.status) {
-          case 'saved':
-            answer = {
-              status: 200,
-              body: {
-                status: 'saved',
-                saved: true,
-                hostname: outcome.hostname,
-                field: outcome.field,
-                staged: outcome.staged
+        if (manager.isProfileRevoked?.(profileId) === true) {
+          // The removal may have been committed while the pick was validated or
+          // saved. Never answer with success for it; a retry after an explicit
+          // re-pair is a new request.
+          answer = {
+            status: 403,
+            body: { error: PROFILE_REVOKED_ERROR, retryable: false }
+          }
+          deterministic = false
+        } else {
+          switch (outcome.status) {
+            case 'saved':
+              answer = {
+                status: 200,
+                body: {
+                  status: 'saved',
+                  saved: true,
+                  hostname: outcome.hostname,
+                  field: outcome.field,
+                  staged: outcome.staged
+                }
               }
-            }
-            deterministic = true
-            break
-          case 'invalid_payload':
-            answer =
-              outcome.reason === 'hostname_url_mismatch'
-                ? { status: 403, body: { error: 'host_mismatch' } }
-                : {
-                    status: 400,
-                    body: { error: 'invalid_payload', reason: outcome.reason }
-                  }
-            deterministic = true
-            break
-          case 'unknown_site':
-            answer = { status: 403, body: { error: 'unknown_site' } }
-            deterministic = true
-            break
-          case 'ambiguous_site':
-            answer = { status: 403, body: { error: 'ambiguous_site', retryable: false } }
-            deterministic = true
-            break
-          case 'cancelled':
-            // The client went away before the write started. Nothing is
-            // committed (a completed save returns `saved` instead), and the
-            // request id is not remembered so a reconnect can retry.
-            answer = { status: 499, body: { error: 'cancelled', retryable: false } }
-            deterministic = false
-            break
-          case 'save_failed':
-            // The config write lost its CAS race or failed. Never answer with
-            // success; the same pick may be retried under the same request id.
-            answer = { status: 500, body: { error: 'save_failed', retryable: true } }
-            deterministic = false
-            break
+              deterministic = true
+              break
+            case 'invalid_payload':
+              answer =
+                outcome.reason === 'hostname_url_mismatch'
+                  ? { status: 403, body: { error: 'host_mismatch' } }
+                  : {
+                      status: 400,
+                      body: { error: 'invalid_payload', reason: outcome.reason }
+                    }
+              deterministic = true
+              break
+            case 'unknown_site':
+              answer = { status: 403, body: { error: 'unknown_site' } }
+              deterministic = true
+              break
+            case 'ambiguous_site':
+              answer = { status: 403, body: { error: 'ambiguous_site', retryable: false } }
+              deterministic = true
+              break
+            case 'cancelled':
+              // The client went away before the write started. Nothing is
+              // committed (a completed save returns `saved` instead), and the
+              // request id is not remembered so a reconnect can retry.
+              answer = { status: 499, body: { error: 'cancelled', retryable: false } }
+              deterministic = false
+              break
+            case 'save_failed':
+              // The config write lost its CAS race or failed. Never answer with
+              // success; the same pick may be retried under the same request id.
+              answer = { status: 500, body: { error: 'save_failed', retryable: true } }
+              deterministic = false
+              break
+          }
         }
       }
     } catch (error) {

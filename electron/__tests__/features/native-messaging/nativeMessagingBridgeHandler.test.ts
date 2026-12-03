@@ -787,6 +787,23 @@ describe('the bridge of the site session', () => {
     expect(acceptPacket).not.toHaveBeenCalled()
   })
 
+  it('reports a source change under the packet as retryable', async () => {
+    const body = JSON.stringify({
+      targetId: 'chatgpt',
+      status: 'ok',
+      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
+    })
+    acceptPacket.mockResolvedValueOnce({ accepted: false, reason: 'source_changed' })
+
+    const response = await post(body)
+
+    expect(response.status).toBe(409)
+    await expect(response.json()).resolves.toEqual({
+      error: 'source_changed',
+      retryable: true
+    })
+  })
+
   it('marks a stale round as retryable and a disabled site as final', async () => {
     const body = JSON.stringify({
       targetId: 'chatgpt',

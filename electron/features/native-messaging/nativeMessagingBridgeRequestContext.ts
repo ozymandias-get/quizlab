@@ -192,13 +192,19 @@ export async function markExtensionPaired(
   await mgr.markExtensionPaired(profile.id)
 }
 
+/** How often one revoked profile may write a warning to the log. */
+const REVOKED_WARNING_INTERVAL_MS = 10 * 60 * 1000
+const revokedWarningAt = new Map<string, number>()
+
 /**
  * Refuses a signed request of a profile the user removed.
  *
  * This runs after the HMAC check, so the caller really is an extension copy
  * that holds the pairing code. It runs before any profile registration or
  * presence write, so a revoked id neither consumes a number nor becomes
- * connected again.
+ * connected again. An old extension that does not understand `profile_revoked`
+ * keeps polling; the warning is throttled per profile so that retry loop cannot
+ * fill the log.
  */
 export function rejectRevokedProfile(
   manager: unknown,
@@ -207,7 +213,12 @@ export function rejectRevokedProfile(
 ): boolean {
   const mgr = manager as unknown as { isProfileRevoked?: (profileId?: string) => boolean }
   if (!profile.id || mgr.isProfileRevoked?.(profile.id) !== true) return false
-  Logger.warn('[NativeMessaging] Refused a request from a revoked Chrome profile')
+  const now = Date.now()
+  const lastWarned = revokedWarningAt.get(profile.id) ?? 0
+  if (now - lastWarned >= REVOKED_WARNING_INTERVAL_MS) {
+    revokedWarningAt.set(profile.id, now)
+    Logger.warn('[NativeMessaging] Refused a request from a revoked Chrome profile')
+  }
   sendJson(res, 403, { error: PROFILE_REVOKED_ERROR, retryable: false })
   return true
 }

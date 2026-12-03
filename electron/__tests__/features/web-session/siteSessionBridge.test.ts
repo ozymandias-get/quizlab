@@ -272,6 +272,31 @@ describe('site session bridge', () => {
     expect(recordResult).not.toHaveBeenCalled()
   })
 
+  it('refuses a packet whose source profile changed before the locked import', async () => {
+    read.mockResolvedValue(stateWith(true))
+    const isSourceStillAuthorized = vi.fn(() => false)
+    const outcome = await acceptSiteSessionPacket(
+      {
+        targetId: 'chatgpt',
+        status: 'ok',
+        cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com', secure: true }]
+      },
+      {
+        config: { read, recordResult } as never,
+        loadTargets: async () => [TARGET],
+        resolveSession: () => fakeSession as never,
+        isSourceStillAuthorized
+      }
+    )
+
+    // The removal commits while the packet was in flight; writing now would
+    // recreate the session its wipe just cleared.
+    expect(outcome.accepted).toBe(false)
+    expect(outcome.reason).toBe('source_changed')
+    expect(isSourceStillAuthorized).toHaveBeenCalledTimes(1)
+    expect(set).not.toHaveBeenCalled()
+  })
+
   it('writes the cookies of an enabled site into its own session', async () => {
     read.mockResolvedValue(stateWith(true))
     const outcome = await acceptSiteSessionPacket({

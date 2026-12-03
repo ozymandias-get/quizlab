@@ -55,6 +55,7 @@ export function handleCookiePost(
     _sharedSecret: string
     getSelectedProfileId?: () => string | null
     isSelectionChanging?: () => boolean
+    isProfileRevoked?: (profileId: string) => boolean
   }
   const signature = req.headers['x-hmac-signature' as never] as string | undefined
   if (!signature) {
@@ -200,13 +201,22 @@ export function handleCookiePost(
         return
       }
 
-      const outcome = await (await currentRound(profileId)).accept(packet)
+      const outcome = await (
+        await currentRound(profileId)
+      ).accept(packet, {
+        // Re-checked under the site lock: a removal or switch that begins after
+        // the checks above but before the import has to win.
+        isSourceStillAuthorized: () =>
+          mgr.isProfileRevoked?.(profileId) !== true &&
+          mgr.getSelectedProfileId?.() === profileId &&
+          mgr.isSelectionChanging?.() !== true
+      })
       if (!outcome.accepted) {
         Logger.warn(`[NativeMessaging] Refused a cookie packet: ${outcome.reason}`)
-        // A round the app has already replaced and a wipe that is running are
-        // both reasons to ask again; the others are final answers about the
-        // packet or the site and must not be retried as they are.
-        const retryable = outcome.reason === 'stale_round'
+        // A round the app has already replaced, a running wipe and a source
+        // that changed under the packet are retryable; after the retry the
+        // extension sees the new source or the revocation and stops.
+        const retryable = outcome.reason === 'stale_round' || outcome.reason === 'source_changed'
         sendJson(res, outcome.reason === 'domain_mismatch' ? 400 : retryable ? 409 : 403, {
           error: outcome.reason,
           retryable

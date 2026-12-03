@@ -263,6 +263,11 @@ class NativeMessagingManager {
     for (const [key, entry] of this._repairChallenges) {
       if (entry.expiresAt <= now) this._repairChallenges.delete(key)
     }
+    // A health poll of a running extension may run while the user is pairing.
+    // Rotating the nonce on every poll would invalidate the challenge the
+    // pairing request already holds, so an unexpired challenge is reused.
+    const existing = this._repairChallenges.get(id)
+    if (existing && existing.expiresAt > now) return existing.nonce
     // A local process can ask for challenges without holding the secret. Keep
     // the map bounded so that request cannot grow it without limit.
     if (this._repairChallenges.size >= 32) {
@@ -294,15 +299,23 @@ class NativeMessagingManager {
       const nextName = normalizeProfileName(name) || null
       if (profile.customName === nextName) return 'ok'
 
-      const previous = profile.customName
-      profile.customName = nextName
+      // The write carries the new name, but the live profile keeps the old one
+      // until the snapshot is durable. A concurrent registration or selection
+      // write therefore cannot persist a name this operation later rolls back.
       try {
-        await this.persistProfiles()
+        await this.writeProfileSnapshot({
+          selectedProfileId: this._selectedProfileId,
+          selectionVersion: this._selectionVersion,
+          autoSelectProfile: this._autoSelectProfile,
+          nextProfileNumber: this._nextProfileNumber,
+          profiles: this.activeProfileRecords(new Map([[id, nextName]])),
+          revokedProfiles: this.revokedProfileRecords()
+        })
       } catch (error) {
-        profile.customName = previous
         Logger.warn('[NativeMessaging] The Chrome profile name could not be saved:', error)
         return 'write_failed'
       }
+      profile.customName = nextName
       this.broadcastExtensionConnected()
       return 'ok'
     })
@@ -314,6 +327,12 @@ class NativeMessagingManager {
    * The profile comes back as a new record: it gets the next unused number and
    * no custom name. The old number stays retired. The selection is deliberately
    * left alone; the user picks the source explicitly afterwards.
+   *
+   * The live state is not mutated before the snapshot is durable. The number is
+   * reserved immediately (and never given back), so a profile that registers
+   * while this write is in flight cannot receive the same number. A failed
+   * write leaves the tombstone, the challenge and the live profile list as they
+   * were; only the reserved number is consumed.
    */
   repairProfile(
     profileId: string,
@@ -326,17 +345,15 @@ class NativeMessagingManager {
       if (!pending || pending.nonce !== challenge || pending.expiresAt < Date.now()) {
         return { success: false, error: 'invalid_challenge' }
       }
-      this._repairChallenges.delete(id)
       if (!this._revokedProfiles.has(id)) {
         return { success: false, error: 'unknown_profile' }
       }
 
       const nextNumber = this._nextProfileNumber
-      const retiredNumber = this._revokedProfileNumbers.get(id)
+      // Reserve the number before the write starts. A heartbeat of another
+      // profile can register during the await; it must not take this number.
       this._nextProfileNumber = nextNumber + 1
-      this._revokedProfiles.delete(id)
-      this._revokedProfileNumbers.delete(id)
-      this._profiles.set(id, {
+      const repairedProfile: ExtensionProfileState = {
         id,
         profileNumber: nextNumber,
         customName: null,
@@ -344,19 +361,39 @@ class NativeMessagingManager {
         paired: true,
         protocolVersion: null,
         lastSeenAt: Date.now()
-      })
+      }
+      const profiles = [
+        ...this.activeProfileRecords(),
+        {
+          id,
+          profileNumber: nextNumber,
+          customName: null
+        }
+      ]
+      const revokedProfiles = this.revokedProfileRecords().filter((profile) => profile.id !== id)
+
       try {
-        await this.persistProfiles()
+        await this.writeProfileSnapshot({
+          selectedProfileId: this._selectedProfileId,
+          selectionVersion: this._selectionVersion,
+          autoSelectProfile: this._autoSelectProfile,
+          nextProfileNumber: this._nextProfileNumber,
+          profiles,
+          revokedProfiles
+        })
       } catch (error) {
-        // Nothing was committed: restore the tombstone and the counter so the
-        // failed repair neither resurrects the profile nor burns a number.
-        this._profiles.delete(id)
-        this._revokedProfiles.set(id, Date.now())
-        if (retiredNumber !== undefined) this._revokedProfileNumbers.set(id, retiredNumber)
-        this._nextProfileNumber = nextNumber
+        // The tombstone and the challenge stay valid; the profile was never
+        // exposed to the live map, so no other write could persist it and no
+        // older counter value can be restored. A retry uses the same challenge
+        // and the next reserved number.
         Logger.warn('[NativeMessaging] The Chrome profile could not be re-paired:', error)
         return { success: false, error: 'write_failed' }
       }
+
+      this._revokedProfiles.delete(id)
+      this._revokedProfileNumbers.delete(id)
+      this._repairChallenges.delete(id)
+      this._profiles.set(id, repairedProfile)
       this.broadcastExtensionConnected()
       return { success: true, profileNumber: nextNumber }
     })
@@ -658,20 +695,34 @@ class NativeMessagingManager {
         selectionVersion: state.selectionVersion,
         autoSelectProfile: state.autoSelectProfile ?? this._autoSelectProfile,
         nextProfileNumber: this._nextProfileNumber,
-        profiles: [...this._profiles.values()].map((profile) => ({
-          id: profile.id,
-          profileNumber: profile.profileNumber,
-          customName: profile.customName
-        })),
-        revokedProfiles: [...this._revokedProfiles.entries()].map(([id, revokedAt]) => ({
-          id,
-          revokedAt,
-          ...(this._revokedProfileNumbers.has(id)
-            ? { profileNumber: this._revokedProfileNumbers.get(id) }
-            : {})
-        }))
+        profiles: this.activeProfileRecords(),
+        revokedProfiles: this.revokedProfileRecords()
       }
     })
+  }
+
+  /** The active profiles as they are written, with optional name overrides. */
+  private activeProfileRecords(
+    overrides?: ReadonlyMap<string, string | null>
+  ): PersistedExtensionProfile[] {
+    return [...this._profiles.values()].map((profile) => ({
+      id: profile.id,
+      profileNumber: profile.profileNumber,
+      customName: overrides?.has(profile.id)
+        ? (overrides.get(profile.id) ?? null)
+        : profile.customName
+    }))
+  }
+
+  /** The tombstones as they are written, including the retired number. */
+  private revokedProfileRecords(): PersistedRevokedProfile[] {
+    return [...this._revokedProfiles.entries()].map(([id, revokedAt]) => ({
+      id,
+      revokedAt,
+      ...(this._revokedProfileNumbers.has(id)
+        ? { profileNumber: this._revokedProfileNumbers.get(id) }
+        : {})
+    }))
   }
 
   /** Writes one explicit snapshot, after the previous write finished. */

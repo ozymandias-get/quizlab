@@ -85,6 +85,14 @@ export interface SiteSessionImportEnvironment {
    * target catalogue the user has already changed.
    */
   round?: SiteSessionRoundMetadata
+  /**
+   * Whether the profile that opened the round may still write its session.
+   *
+   * The check runs under the site lock, right before the import. A removal or
+   * source change that is committed while the body is being read or a packet is
+   * queued therefore cannot leave a session behind after its wipe.
+   */
+  isSourceStillAuthorized?: () => boolean
 }
 
 /** The session of a partition, as the app itself resolves it. */
@@ -114,7 +122,10 @@ export interface SiteSessionRound extends SiteSessionRoundMetadata {
   /** The sites of the round: one partition and one cookie set per site. */
   readonly targets: SiteSessionTargetRow[]
   /** Handles one packet of the round. */
-  accept(packet: CookiePacket): Promise<SiteSessionPacketOutcome>
+  accept(
+    packet: CookiePacket,
+    options?: { isSourceStillAuthorized?: () => boolean }
+  ): Promise<SiteSessionPacketOutcome>
 }
 
 /**
@@ -141,7 +152,7 @@ export async function openSiteSessionRound(
   return {
     ...round,
     targets,
-    accept: (packet) =>
+    accept: (packet, options) =>
       acceptSiteSessionPacket(packet, {
         config,
         loadTargets,
@@ -149,7 +160,10 @@ export async function openSiteSessionRound(
         targets,
         // The same object is shared by every packet of the round, so its
         // short-lived catalogue cache works across the burst.
-        round
+        round,
+        ...(options?.isSourceStillAuthorized
+          ? { isSourceStillAuthorized: options.isSourceStillAuthorized }
+          : {})
       })
   }
 }
@@ -333,6 +347,14 @@ async function handleSiteSessionPacket(
   if (!(await isStillEnabled(config, target.siteId))) {
     Logger.warn(`[SiteSessionBridge] Refused a packet: the switch of "${target.siteId}" is off.`)
     return { accepted: false, reason: 'target_disabled' }
+  }
+
+  // The source may have been removed or switched while the body was read or the
+  // packet waited for the lock. This check runs inside the lock, so a wipe that
+  // follows the switch or the removal cannot be undone by this import.
+  if (environment?.isSourceStillAuthorized && !environment.isSourceStillAuthorized()) {
+    Logger.warn('[SiteSessionBridge] Refused a packet: the source profile changed.')
+    return { accepted: false, reason: 'source_changed' }
   }
 
   const targetSession = resolveSession(target.partition)

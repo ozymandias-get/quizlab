@@ -103,6 +103,32 @@ describe('the Chrome profile store', () => {
     expect(loaded.autoSelectProfile).toBe(false)
   })
 
+  it('keeps the selection revision of a fresh version 1 file', async () => {
+    await fs.writeFile(
+      filePath,
+      JSON.stringify({
+        version: 1,
+        selectedProfileId: null,
+        selectionVersion: 9,
+        profiles: []
+      }),
+      'utf-8'
+    )
+    const store = new NativeMessagingProfileStore(filePath)
+
+    const loaded = await store.load()
+
+    expect(loaded).toMatchObject({
+      version: 2,
+      selectedProfileId: null,
+      selectionVersion: 9,
+      nextProfileNumber: 1,
+      autoSelectProfile: true,
+      profiles: [],
+      revokedProfiles: []
+    })
+  })
+
   it('never renumbers the same migrated file twice', async () => {
     await fs.writeFile(
       filePath,

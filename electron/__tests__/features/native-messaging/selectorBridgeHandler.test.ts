@@ -200,7 +200,8 @@ function payloadBody(overrides: Record<string, unknown> = {}): string {
 const MANAGER = {
   _sharedSecret: SECRET,
   markExtensionSeen: vi.fn(),
-  markExtensionPaired: vi.fn()
+  markExtensionPaired: vi.fn(),
+  isProfileRevoked: vi.fn(() => false)
 }
 
 const PROFILE = { id: PROFILE_ID, name: 'Test Chrome' }
@@ -242,6 +243,8 @@ describe('selector bridge routes', () => {
     attachAiView.mockClear()
     MANAGER.markExtensionSeen.mockClear()
     MANAGER.markExtensionPaired.mockClear()
+    MANAGER.isProfileRevoked.mockReset()
+    MANAGER.isProfileRevoked.mockReturnValue(false)
   })
 
   it('ignores paths that are not selector endpoints', () => {
@@ -490,6 +493,39 @@ describe('selector bridge routes', () => {
     expect(firstResponse.body).toMatchObject({ status: 'saved' })
     expect(secondResponse.body).toMatchObject({ status: 'saved' })
     expect(saveAiConfigPatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not report a saved pick as success when the profile is revoked during the write', async () => {
+    let releaseWrite!: (saved: boolean) => void
+    saveAiConfigPatch.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          releaseWrite = resolve
+        })
+    )
+    const body = payloadBody({ requestId: 'revoked-request-0123456789' })
+    const response = createResponse()
+    const pending = send(
+      createRequest({
+        method: 'POST',
+        url: SELECTOR_TRANSFER_PATH,
+        headers: {
+          'x-hmac-signature': signPost(body, 'revoked-request-0123456789'),
+          [SELECTOR_REQUEST_ID_HEADER]: 'revoked-request-0123456789'
+        }
+      }),
+      body,
+      response
+    )
+    await vi.waitFor(() => expect(saveAiConfigPatch).toHaveBeenCalled())
+
+    // The user removes the profile while the pick is being written.
+    MANAGER.isProfileRevoked.mockReturnValue(true)
+    releaseWrite(true)
+
+    await pending
+    expect(response.status).toBe(403)
+    expect(response.body).toMatchObject({ error: 'profile_revoked', retryable: false })
   })
 
   it('cancels before the write when the client disconnects', async () => {

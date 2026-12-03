@@ -866,6 +866,125 @@ describe('NativeMessagingManager', () => {
     })
   })
 
+  describe('re-pairing a revoked profile', () => {
+    async function revokeFirstProfile(): Promise<string> {
+      manager.markExtensionSeen('profile-a-1234', 'Ana Chrome')
+      await vi.waitFor(() => expect(mockFsWriteFile).toHaveBeenCalledTimes(1))
+      await expect(manager.removeProfile('profile-a-1234')).resolves.toBe(true)
+      expect(manager.isProfileRevoked('profile-a-1234')).toBe(true)
+      const challenge = manager.issueRepairChallenge('profile-a-1234')
+      expect(challenge).not.toBeNull()
+      return challenge as string
+    }
+
+    function lastWrittenProfiles(): Array<{ id: string; profileNumber: number }> {
+      const writes = mockFsWriteFile.mock.calls.filter(([filePath]) => isProfileTempWrite(filePath))
+      return (
+        JSON.parse(String(writes.at(-1)![1])) as {
+          profiles: Array<{ id: string; profileNumber: number }>
+        }
+      ).profiles
+    }
+
+    it('does not rewind the counter or expose the staged profile when the write fails', async () => {
+      const challenge = await revokeFirstProfile()
+      const rejecters: Array<(error: Error) => void> = []
+      let writeCount = 0
+      mockFsWriteFile.mockImplementation(() => {
+        writeCount += 1
+        if (writeCount <= 2) {
+          // The repair write and its retry stay in flight until the test decides.
+          return new Promise<void>((_resolve, reject) => {
+            rejecters.push(reject)
+          })
+        }
+        return Promise.resolve()
+      })
+
+      const repairing = manager.repairProfile('profile-a-1234', challenge)
+      await vi.waitFor(() => expect(rejecters).toHaveLength(1))
+
+      // The repair has reserved its number but has not committed the profile.
+      expect(manager.hasProfile('profile-a-1234')).toBe(false)
+      expect(manager.isProfileRevoked('profile-a-1234')).toBe(true)
+
+      // A different profile registers while the repair write is pending. It must
+      // take the number after the reservation, not the reserved one.
+      manager.markExtensionSeen('profile-b-1234', 'İş Chrome')
+      expect(manager.getProfileNumber('profile-b-1234')).toBe(3)
+
+      rejecters[0](new Error('the disk is full'))
+      await vi.waitFor(() => expect(rejecters).toHaveLength(2))
+      rejecters[1](new Error('the disk is full'))
+
+      await expect(repairing).resolves.toEqual({ success: false, error: 'write_failed' })
+
+      // The failed repair consumed no state other than the reserved number: the
+      // profile is still revoked, the other profile kept its number and the next
+      // registration cannot collide.
+      expect(manager.hasProfile('profile-a-1234')).toBe(false)
+      expect(manager.isProfileRevoked('profile-a-1234')).toBe(true)
+      expect(manager.getProfileNumber('profile-b-1234')).toBe(3)
+      expect((manager as unknown as { _nextProfileNumber: number })._nextProfileNumber).toBe(4)
+      expect(manager.issueRepairChallenge('profile-a-1234')).toBe(challenge)
+
+      // The queued write from the other profile did not persist the staged repair
+      // while it was still uncommitted.
+      const afterFailure = lastWrittenProfiles()
+      expect(afterFailure.map((profile) => profile.id)).toEqual(['profile-b-1234'])
+
+      // A retry with the same challenge is safe and gets the next number.
+      await expect(manager.repairProfile('profile-a-1234', challenge)).resolves.toEqual({
+        success: true,
+        profileNumber: 4
+      })
+      const repairedNumbers = manager
+        .getExtensionInfo()
+        .profiles.map((profile) => profile.profileNumber)
+      expect(new Set(repairedNumbers).size).toBe(repairedNumbers.length)
+      expect(repairedNumbers.sort((left, right) => left - right)).toEqual([3, 4])
+    })
+
+    it('reuses an unexpired challenge instead of breaking an ongoing pairing', () => {
+      manager.markExtensionSeen('profile-a-1234', 'Ana Chrome')
+
+      return manager.removeProfile('profile-a-1234').then(() => {
+        const first = manager.issueRepairChallenge('profile-a-1234')
+        const second = manager.issueRepairChallenge('profile-a-1234')
+
+        expect(first).not.toBeNull()
+        expect(second).toBe(first)
+      })
+    })
+
+    it('rejects an expired challenge', async () => {
+      const challenge = await revokeFirstProfile()
+      const spy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6 * 60 * 1000)
+      try {
+        await expect(manager.repairProfile('profile-a-1234', challenge)).resolves.toEqual({
+          success: false,
+          error: 'invalid_challenge'
+        })
+      } finally {
+        spy.mockRestore()
+      }
+      expect(manager.hasProfile('profile-a-1234')).toBe(false)
+    })
+
+    it('lets only one of two concurrent repairs with the same challenge succeed', async () => {
+      const challenge = await revokeFirstProfile()
+
+      const results = await Promise.all([
+        manager.repairProfile('profile-a-1234', challenge),
+        manager.repairProfile('profile-a-1234', challenge)
+      ])
+
+      expect(results.filter((result) => result.success)).toHaveLength(1)
+      expect(manager.getExtensionInfo().profiles).toHaveLength(1)
+      expect(manager.getProfileNumber('profile-a-1234')).not.toBeNull()
+    })
+  })
+
   describe('stopServer', () => {
     beforeEach(async () => {
       await manager.initialize()
