@@ -162,7 +162,7 @@ const PromptsTab = memo(() => {
       <Accordion allowsMultipleExpanded hideSeparator className="flex flex-col gap-4">
         <Accordion.Item
           id="quick-prompts"
-          className="border-border bg-surface hover:border-border-secondary overflow-hidden rounded-2xl border border-solid transition-colors"
+          className="border-border bg-surface overflow-hidden rounded-2xl border border-solid transition-colors"
         >
           <PromptSectionHeader
             icon={<Zap className="h-4 w-4" />}
@@ -178,7 +178,7 @@ const PromptsTab = memo(() => {
 
         <Accordion.Item
           id="prompt-library"
-          className="border-border bg-surface hover:border-border-secondary overflow-hidden rounded-2xl border border-solid transition-colors"
+          className="border-border bg-surface overflow-hidden rounded-2xl border border-solid transition-colors"
         >
           <PromptSectionHeader
             icon={<Library className="h-4 w-4" />}

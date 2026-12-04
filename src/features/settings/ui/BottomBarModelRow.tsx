@@ -10,8 +10,7 @@ import SettingsToggleSwitch from './shared/SettingsToggleSwitch'
 const ROW_BASE =
   'motion-normal ease-standard flex flex-1 cursor-pointer items-center justify-between rounded-xl border p-3 transition-colors'
 const ROW_ACTIVE = 'border-border-secondary bg-surface-secondary'
-const ROW_IDLE =
-  'border-border bg-transparent hover:bg-surface-secondary hover:border-border-secondary'
+const ROW_IDLE = 'border-border bg-transparent hover:bg-surface-secondary'
 
 interface BottomBarModelRowProps {
   modelId: string

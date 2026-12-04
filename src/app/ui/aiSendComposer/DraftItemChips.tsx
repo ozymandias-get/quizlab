@@ -228,7 +228,7 @@ function DraftItemChip({
           'group motion-normal flex h-8 shrink-0 items-center gap-1 rounded-lg border pr-0.5 pl-1 transition-[background-color,border-color]',
           isPreviewOpen
             ? 'border-border-secondary bg-surface-secondary'
-            : 'border-border bg-surface-secondary hover:border-border-secondary hover:bg-surface-tertiary'
+            : 'border-border bg-surface-secondary hover:bg-surface-tertiary'
         )}
         data-testid="ai-draft-item"
       >

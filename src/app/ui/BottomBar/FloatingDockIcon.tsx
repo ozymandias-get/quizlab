@@ -94,7 +94,7 @@ export const FloatingDockIcon = memo(function FloatingDockIcon({
               ? 'text-muted cursor-not-allowed opacity-50 ring-transparent'
               : isActive
                 ? 'bg-default text-foreground ring-border hover:bg-default'
-                : 'text-muted hover:bg-default hover:text-foreground hover:ring-border ring-transparent'
+                : 'text-muted hover:bg-default hover:text-foreground ring-transparent'
           )}
         >
           <div

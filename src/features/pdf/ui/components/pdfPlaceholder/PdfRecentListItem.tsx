@@ -195,7 +195,7 @@ function PdfRecentListItem({
                   // carry status colour and must not be repainted.
                   !isInvalid &&
                     !isActive &&
-                    'group-hover:border-border-secondary group-hover:text-foreground group-focus-within:text-foreground'
+                    'group-hover:text-foreground group-focus-within:text-foreground'
                 )}
               />
 
@@ -248,7 +248,7 @@ function PdfRecentListItem({
                     onClick={handleRelinkButtonClick}
                     onPointerDown={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.stopPropagation()}
-                    className="text-foreground motion-normal hover:border-success/40 hover:bg-success-soft hover:text-success ease-standard transition-colors"
+                    className="text-foreground motion-normal hover:bg-success-soft hover:text-success ease-standard transition-colors"
                     aria-label={t('choose_new_location')}
                     title={t('choose_new_location')}
                   >

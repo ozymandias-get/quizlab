@@ -153,7 +153,7 @@ function OverflowMenu({
                         size="compact"
                         variant="ghost"
                         aria-label={tr('tab_close', 'Close tab')}
-                        className="text-muted hover:border-danger/30 hover:bg-danger/10 hover:text-danger size-7 shrink-0 rounded-md border border-transparent opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
+                        className="text-muted hover:bg-danger/10 hover:text-danger size-7 shrink-0 rounded-md opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
                         onClick={() => {
                           onCloseTab(tab.id)
                           setIsOpen(false)

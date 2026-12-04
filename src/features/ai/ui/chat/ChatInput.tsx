@@ -145,7 +145,7 @@ const ChatInput = memo(function ChatInput({
                       type="button"
                       size="compact"
                       onClick={() => onRemoveAttachment(i)}
-                      className="text-ql-10 text-muted hover:border-danger/40 hover:bg-danger hover:text-danger-foreground border-border bg-surface absolute top-1 right-1 rounded-full border shadow-[var(--surface-shadow)]"
+                      className="text-ql-10 text-muted hover:bg-danger hover:text-danger-foreground border-border bg-surface absolute top-1 right-1 rounded-full border shadow-[var(--surface-shadow)]"
                       aria-label={t('api_chat_remove_attachment')}
                     >
                       <X className="h-3 w-3" />
@@ -244,7 +244,7 @@ const ChatInput = memo(function ChatInput({
                     variant="outline"
                     size="compact"
                     onClick={onClearChat}
-                    className="hover:bg-danger/10 hover:border-danger/30 hover:text-danger"
+                    className="hover:bg-danger/10 hover:text-danger"
                     aria-label={t('api_chat_clear')}
                   >
                     <Trash2 />

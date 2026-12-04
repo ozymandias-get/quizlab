@@ -51,8 +51,7 @@ const ROW_BASE =
 
 /** Enabled row lifts off the flat section card; idle rows keep only a hairline. */
 const ROW_ACTIVE = 'border-border-secondary bg-surface-secondary'
-const ROW_IDLE =
-  'border-border bg-transparent hover:bg-surface-secondary hover:border-border-secondary'
+const ROW_IDLE = 'border-border bg-transparent hover:bg-surface-secondary'
 
 const BOTTOM_BAR_ICON = (
   <SettingsTabIcon>

@@ -69,7 +69,7 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
     <div
       className={cn(
         'border-border bg-surface-secondary rounded-xl border transition-colors',
-        isEditing ? 'border-accent/30' : 'hover:border-border-secondary',
+        isEditing && 'border-accent/30',
         preset.isCustomized && !isEditing && 'border-border-secondary'
       )}
     >

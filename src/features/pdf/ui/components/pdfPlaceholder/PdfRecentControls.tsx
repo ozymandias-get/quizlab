@@ -114,7 +114,7 @@ function PdfRecentControls({
             onSelectionChange={(key) => handleSortChange(String(key))}
             aria-label={t('sort_recent_list')}
           >
-            <Select.Trigger className="border-border/80 bg-default/40 hover:bg-default/70 hover:border-border-secondary text-foreground text-ql-12 h-8 min-h-8 shrink-0 items-center gap-1.5 rounded-lg border py-0 ps-2.5 pe-7 transition-colors [&_svg]:size-3.5">
+            <Select.Trigger className="border-border/80 bg-default/40 hover:bg-default/70 text-foreground text-ql-12 h-8 min-h-8 shrink-0 items-center gap-1.5 rounded-lg border py-0 ps-2.5 pe-7 transition-colors [&_svg]:size-3.5">
               <ArrowUpDown className="text-muted pointer-events-none shrink-0" />
               <Select.Value />
               <Select.Indicator />

@@ -143,14 +143,14 @@ describe('PdfRecentListItem', () => {
       container.querySelector('[class*="group/magic"]') as HTMLElement
     const innerCard = (container: HTMLElement) => container.querySelector('.group') as HTMLElement
 
-    it('lets the outer card own the single hover surface and border', () => {
+    it('lets the outer card own the single hover surface without a hover border', () => {
       const { view } = renderItem()
 
       const outer = outerCard(view.container)
       const inner = innerCard(view.container)
 
       expect(outer.className).toContain('hover:bg-surface-secondary')
-      expect(outer.className).toContain('hover:border-border-secondary')
+      expect(outer.className).not.toContain('hover:border')
       expect(outer.className).toContain('motion-normal')
 
       // The inner wrapper must not paint a second, brighter hover fill on top

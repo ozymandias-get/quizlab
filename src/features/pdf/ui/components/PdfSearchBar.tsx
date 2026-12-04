@@ -232,7 +232,7 @@ function PdfSearchBar({
                     variant="outline"
                     size="compact"
                     onClick={onClear}
-                    className="text-muted hover:border-danger/30 hover:bg-danger/10 hover:text-danger"
+                    className="text-muted hover:bg-danger/10 hover:text-danger"
                     aria-label={t('close')}
                   >
                     <X className="size-3.5" />

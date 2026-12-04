@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next'
 import type { CurrentScaleComponent, ZoomComponent } from './PdfZoomControls'
 
 export const PDF_TOOLBAR_IDLE_CLASS =
-  'border border-transparent text-muted hover:border-focus/30 hover:bg-default-hover hover:text-foreground'
+  'border border-transparent text-muted hover:bg-default-hover hover:text-foreground'
 
 type MenuVertical = 'top' | 'bottom'
 type MenuHorizontal = 'left' | 'right'

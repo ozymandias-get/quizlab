@@ -95,7 +95,7 @@ export const PromptItem = memo(function PromptItem({
           className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
             isSelected
               ? 'border-accent bg-accent text-accent-foreground'
-              : 'border-border bg-default group-hover:border-border-secondary'
+              : 'border-border bg-default'
           }`}
         >
           {isSelected && <Check className="m-0 h-2.5 w-2.5" />}

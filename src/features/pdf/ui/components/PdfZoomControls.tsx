@@ -85,7 +85,7 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
             return (
               <Popover>
                 <Popover.Trigger
-                  className="text-ql-12 text-foreground @max-[430px]:text-ql-10 focus-visible:ring-focus border-border bg-surface hover:border-border-secondary hover:bg-default inline-flex h-7 min-w-[42px] cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-0.5 text-center font-medium tabular-nums transition-colors outline-none select-none focus-visible:ring-2"
+                  className="text-ql-12 text-foreground @max-[430px]:text-ql-10 focus-visible:ring-focus border-border bg-surface hover:bg-default inline-flex h-7 min-w-[42px] cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-0.5 text-center font-medium tabular-nums transition-colors outline-none select-none focus-visible:ring-2"
                   aria-label={t('zoom_presets')}
                   title={label}
                 >

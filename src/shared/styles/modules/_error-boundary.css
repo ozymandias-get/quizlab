@@ -181,7 +181,6 @@
   cursor: pointer;
   transition:
     background var(--duration-slow) ease,
-    border-color var(--duration-slow) ease,
     transform var(--duration-slow) ease;
   border: 1px solid transparent;
   user-select: none;
@@ -220,7 +219,6 @@
 
 .aesthetic-error-boundary .err-btn-secondary:hover {
   background: oklch(1 0 0 / 0.08);
-  border-color: oklch(1 0 0 / 0.14);
   color: oklch(0.98 0.01 10);
 }
 

@@ -141,9 +141,7 @@ const HistorySessionItem = memo(function HistorySessionItem({
   return (
     <div
       className={`group motion-normal ease-standard relative flex h-full items-center justify-between overflow-hidden rounded-xl border p-2.5 transition-colors ${
-        isActive
-          ? 'border-border bg-default'
-          : 'hover:border-border-secondary hover:bg-surface-secondary border-transparent'
+        isActive ? 'border-border bg-default' : 'hover:bg-surface-secondary border-transparent'
       }`}
     >
       {isEditing ? (
