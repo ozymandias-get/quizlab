@@ -113,9 +113,9 @@ const AiLifecycleTab = memo(() => {
             aria-label={t('max_alive_tabs')}
           />
           <div className="text-ql-10 mt-2.5 flex items-center justify-between gap-2 font-medium">
-            <span className="text-emerald-400">{t('max_alive_low_ram')}</span>
-            <span className="text-amber-400">{t('max_alive_balanced')}</span>
-            <span className="text-sky-400">{t('max_alive_performance')}</span>
+            <span className="text-success">{t('max_alive_low_ram')}</span>
+            <span className="text-warning">{t('max_alive_balanced')}</span>
+            <span className="text-accent">{t('max_alive_performance')}</span>
           </div>
         </div>
       </SettingsSection>
