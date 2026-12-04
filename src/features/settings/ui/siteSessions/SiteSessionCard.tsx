@@ -30,12 +30,16 @@ function idHash(value: string): string {
 function statusDotTone(status: SiteSessionView['status']): string {
   switch (status) {
     case 'imported':
+    case 'imported_unverified':
     case 'manual_session':
+      // Transfer completed or local data exists, but the app has no reliable
+      // proof that the site is signed in. A neutral colour keeps this apart
+      // from the green "ready" signal.
+      return 'bg-sky-500'
     case 'extension_connected':
       return 'bg-emerald-500'
     case 'import_failed':
       return 'bg-danger'
-    case 'imported_unverified':
     case 'sign_in_required':
     case 'signed_out':
     case 'no_cookies_in_browser':

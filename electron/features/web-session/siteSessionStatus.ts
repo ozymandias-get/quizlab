@@ -9,46 +9,45 @@
  *     site's cookies, no matter what the extension or the last import says.
  *   - An extension that is missing or too old makes every later result
  *     meaningless, so it outranks them.
- *   - Only then does the last import result speak, together with the site's
- *     verified auth mode. A cookie import is not a sign-in for every site:
- *     DeepSeek keeps its token in localStorage, so the row says "sign in
- *     required" instead of claiming a verified session.
+ *   - Only then does the last transfer result speak.
+ *
+ * A site's auth mode describes how its sign-in is stored; it does not describe
+ * whether the user is signed in right now. A completed cookie transfer is
+ * therefore reported as a transfer, never as a verified sign-in. The app has no
+ * reliable, per-site login probe, so the neutral "not verified" states are the
+ * truthful ones. In particular, a browser-storage site is not permanently
+ * marked "sign in required": after the user signs in inside QuizLab the row
+ * must not keep claiming that the sign-in is still missing.
  */
 
 import type { SiteSessionAuthMode } from '../../../shared/constants/siteSessionAuth.js'
 import type { SiteSessionStatusCode } from '../../../shared/types/siteSession.js'
 import type { SiteSessionTargetState } from './siteSessionConfig.js'
 
-/**
- * Whether the site's sign-in lives outside the cookie jar.
- *
- * A browser-storage or device-bound site cannot be authenticated by the cookie
- * bridge. The user has to sign in inside QuizLab; the row says so instead of
- * treating the cookie write as a completed login.
- */
-function needsInAppSignIn(authMode: SiteSessionAuthMode): boolean {
-  return authMode === 'browser_storage' || authMode === 'device_bound'
-}
-
 export function deriveSiteSessionStatus(input: {
   enabled: boolean
   extensionConnected: boolean
   extensionVersionOk: boolean
   lastResult: SiteSessionTargetState['lastResult']
-  hasLocalSession: boolean
   /**
-   * The site's verified auth mechanism. Defaults to `cookies` for callers
-   * that predate the auth table; the service always passes the real value.
+   * Whether the partition holds at least one cookie of this site.
+   *
+   * This is local cookie data, not proof of a verified sign-in. It is only
+   * used to tell "some local data exists" from "there is nothing at all".
    */
-  authMode?: SiteSessionAuthMode
+  hasLocalCookieData: boolean
+  /**
+   * The site's verified auth mechanism. It is required so a new caller cannot
+   * silently fall back to the cookie success path; an unverified site must pass
+   * `unknown`.
+   */
+  authMode: SiteSessionAuthMode
 }): SiteSessionStatusCode {
-  const authMode = input.authMode ?? 'cookies'
-
   if (!input.enabled) {
-    // The import is off: the session the app holds is either the user's own
-    // manual login or nothing at all. Local cookie data is not proof of a
-    // verified sign-in, so the row uses the neutral `manual_session` label.
-    return input.hasLocalSession ? 'manual_session' : 'signed_out'
+    // The import is off: the app holds either local cookie data or nothing.
+    // Local data is not proof of a verified sign-in, so the row uses the
+    // neutral `manual_session` label instead of claiming a login.
+    return input.hasLocalCookieData ? 'manual_session' : 'signed_out'
   }
 
   if (!input.extensionConnected) return 'extension_missing'
@@ -62,11 +61,10 @@ export function deriveSiteSessionStatus(input: {
     case 'failed':
       return 'import_failed'
     case 'imported':
-      if (authMode === 'cookies') return 'imported'
-      if (needsInAppSignIn(authMode)) return 'sign_in_required'
-      // OAuth/SSO and unverified sites may work with cookies, but this build
-      // has no proof of a signed-in session. Do not call it verified.
-      return 'imported_unverified'
+      // A cookie write is a transfer result, not a sign-in. Even a known
+      // cookie site can be signed out or on a different account inside the
+      // app; the row must not turn the transfer into a verified session.
+      return input.authMode === 'cookies' ? 'imported' : 'imported_unverified'
     default:
       // The import is on and the extension is ready, but nothing has been
       // imported yet: the user still has to sign in to the site in Chrome.

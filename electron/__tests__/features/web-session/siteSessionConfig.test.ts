@@ -37,26 +37,41 @@ vi.mock('electron', () => ({
 }))
 
 describe('site session status', () => {
-  it('reports a signed out site when the import is off and no local session exists', () => {
+  it('reports a signed out site when the import is off and no local data exists', () => {
     expect(
       deriveSiteSessionStatus({
         enabled: false,
         extensionConnected: true,
         extensionVersionOk: true,
         lastResult: null,
-        hasLocalSession: false
+        hasLocalCookieData: false,
+        authMode: 'cookies'
       })
     ).toBe('signed_out')
   })
 
-  it('reports a manual session when the import is off but a local session exists', () => {
+  it('reports a manual session when the import is off but local data exists', () => {
     expect(
       deriveSiteSessionStatus({
         enabled: false,
         extensionConnected: true,
         extensionVersionOk: true,
         lastResult: null,
-        hasLocalSession: true
+        hasLocalCookieData: true,
+        authMode: 'browser_storage'
+      })
+    ).toBe('manual_session')
+  })
+
+  it('does not let an old import result override the manual session', () => {
+    expect(
+      deriveSiteSessionStatus({
+        enabled: false,
+        extensionConnected: true,
+        extensionVersionOk: true,
+        lastResult: 'imported',
+        hasLocalCookieData: true,
+        authMode: 'browser_storage'
       })
     ).toBe('manual_session')
   })
@@ -68,7 +83,8 @@ describe('site session status', () => {
         extensionConnected: false,
         extensionVersionOk: true,
         lastResult: null,
-        hasLocalSession: false
+        hasLocalCookieData: false,
+        authMode: 'cookies'
       })
     ).toBe('extension_missing')
   })
@@ -80,7 +96,8 @@ describe('site session status', () => {
         extensionConnected: true,
         extensionVersionOk: false,
         lastResult: 'no_cookies',
-        hasLocalSession: false
+        hasLocalCookieData: false,
+        authMode: 'cookies'
       })
     ).toBe('extension_outdated')
   })
@@ -92,7 +109,8 @@ describe('site session status', () => {
         extensionConnected: true,
         extensionVersionOk: true,
         lastResult: 'permission_missing',
-        hasLocalSession: false
+        hasLocalCookieData: false,
+        authMode: 'cookies'
       })
     ).toBe('permission_missing')
   })
@@ -104,63 +122,54 @@ describe('site session status', () => {
         extensionConnected: true,
         extensionVersionOk: true,
         lastResult: 'no_cookies',
-        hasLocalSession: true
+        hasLocalCookieData: true,
+        authMode: 'cookies'
       })
     ).toBe('no_cookies_in_browser')
   })
 
-  it('keeps a verified cookie site on the imported status', () => {
+  it('reports a cookie transfer as a transfer, not as a verified login', () => {
     expect(
       deriveSiteSessionStatus({
         enabled: true,
         extensionConnected: true,
         extensionVersionOk: true,
         lastResult: 'imported',
-        hasLocalSession: true,
+        hasLocalCookieData: true,
         authMode: 'cookies'
       })
     ).toBe('imported')
   })
 
-  it('does not call a cookie import a verified sign-in for a browser-storage site', () => {
+  it('does not keep a browser-storage site in a sign-in-required state', () => {
+    // The auth mode says where the sign-in is stored; it does not say whether
+    // the user has already signed in inside the app. The truthful result after
+    // a transfer is the neutral unverified state, not a permanent warning.
     expect(
       deriveSiteSessionStatus({
         enabled: true,
         extensionConnected: true,
         extensionVersionOk: true,
         lastResult: 'imported',
-        hasLocalSession: true,
+        hasLocalCookieData: true,
         authMode: 'browser_storage'
       })
-    ).toBe('sign_in_required')
+    ).toBe('imported_unverified')
   })
 
   it('leaves an unverified site unverified after a cookie import', () => {
-    for (const authMode of ['oauth', 'unknown'] as const) {
+    for (const authMode of ['oauth', 'unknown', 'device_bound'] as const) {
       expect(
         deriveSiteSessionStatus({
           enabled: true,
           extensionConnected: true,
           extensionVersionOk: true,
           lastResult: 'imported',
-          hasLocalSession: true,
+          hasLocalCookieData: true,
           authMode
         })
       ).toBe('imported_unverified')
     }
-  })
-
-  it('treats a device-bound site like a site that needs an in-app sign-in', () => {
-    expect(
-      deriveSiteSessionStatus({
-        enabled: true,
-        extensionConnected: true,
-        extensionVersionOk: true,
-        lastResult: 'imported',
-        hasLocalSession: true,
-        authMode: 'device_bound'
-      })
-    ).toBe('sign_in_required')
   })
 
   it('reports a failed import and an import that has not happened yet', () => {
@@ -170,7 +179,8 @@ describe('site session status', () => {
         extensionConnected: true,
         extensionVersionOk: true,
         lastResult: 'failed',
-        hasLocalSession: false
+        hasLocalCookieData: false,
+        authMode: 'cookies'
       })
     ).toBe('import_failed')
     expect(
@@ -179,7 +189,8 @@ describe('site session status', () => {
         extensionConnected: true,
         extensionVersionOk: true,
         lastResult: null,
-        hasLocalSession: false
+        hasLocalCookieData: false,
+        authMode: 'cookies'
       })
     ).toBe('extension_connected')
   })

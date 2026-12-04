@@ -75,12 +75,12 @@ describe('SiteSessionCard', () => {
     expect(screen.getByText(/ws_last_pull/)).toBeInTheDocument()
   })
 
-  it('shows the cookie import time even when the site still needs a sign-in', () => {
+  it('shows the cookie import time even when the sign-in was not verified', () => {
     renderCard(
       <SiteSessionCard
         view={{
           ...VIEW,
-          status: 'sign_in_required',
+          status: 'imported_unverified',
           importedAt: '2026-04-08T10:00:00.000Z'
         }}
         disabled={false}
@@ -88,7 +88,7 @@ describe('SiteSessionCard', () => {
         t={t}
       />
     )
-    expect(screen.getByText('ws_status_sign_in_required')).toBeInTheDocument()
+    expect(screen.getByText('ws_status_imported_unverified')).toBeInTheDocument()
     expect(screen.getByText(/ws_last_pull/)).toBeInTheDocument()
   })
 

@@ -47,8 +47,11 @@ The extension ships inside Quizlab Reader; there is no separate download.
 7. In the extension side panel, press **İzin ver** for a new service and grant the
    requested site domains. Then import its session.
 
-An app update refreshes the copied folder under the same path. Reload the
-extension from `chrome://extensions` after an update.
+After an app update, press **Install** again to refresh the copied folder at
+the same path, then reload the extension from `chrome://extensions`. The
+installer compares the content fingerprint, so a changed file is copied even
+when the version number stayed the same; Chrome still needs its Reload button
+to run the new files.
 
 ## Magic Selector
 

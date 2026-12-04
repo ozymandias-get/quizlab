@@ -205,8 +205,8 @@ describe('SiteSessionService', () => {
 
   it('does not report a browser-storage site as signed in after a cookie import', async () => {
     // DeepSeek authenticates through localStorage.userToken: the cookie
-    // import itself is not a verified sign-in, so the row must ask for the
-    // in-app sign-in instead of showing the cookie success.
+    // import itself is not a verified sign-in, so the row stays neutral
+    // instead of claiming the cookie success or a permanent sign-in warning.
     const { service } = makeService({
       target: DEEPSEEK,
       enabled: true,
@@ -214,7 +214,7 @@ describe('SiteSessionService', () => {
       localCookies: [{ ...LOCAL_COOKIE, domain: '.deepseek.com' }]
     })
     const result = await service.list()
-    expect(result.views[0].status).toBe('sign_in_required')
+    expect(result.views[0].status).toBe('imported_unverified')
   })
 
   it('tells an empty browser apart from a failed import', async () => {

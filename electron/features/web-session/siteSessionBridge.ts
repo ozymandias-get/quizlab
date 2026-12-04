@@ -205,20 +205,22 @@ export async function listEnabledSiteSessionTargets(
 }
 
 /**
- * Whether the app already holds a session for this site.
+ * Whether the app holds local cookie data for this site.
  *
- * The switch may be off — the user may have logged into the site inside the
- * app instead — and the row then says "logged in" rather than "logged out".
+ * This is deliberately weaker than "the user is signed in". A partition can
+ * hold an old, expired or analytics-only cookie and still be signed out, and
+ * a site whose sign-in lives in localStorage can be signed in with no auth
+ * cookie at all. The answer is only used to tell "some local data exists" from
+ * "there is nothing at all".
  *
- * A partition that was never used holds no session, and asking Electron for
- * it would create it: a user who never opened a platform should not get an
- * empty `persist:ai_*` folder for it. The check is skipped for such a
- * partition.
+ * A partition that was never used holds no data, and asking Electron for it
+ * would create it: a user who never opened a platform should not get an empty
+ * `persist:ai_*` folder for it. The check is skipped for such a partition.
  *
  * The session is resolved by the caller so that a caller which works on a
  * state of its own reads the session it knows about.
  */
-export async function hasLocalSessionForTarget(
+export async function hasLocalCookieDataForTarget(
   target: SiteSessionTargetRow,
   resolveSession: (partition: string) => Session = defaultResolveSession
 ): Promise<boolean> {

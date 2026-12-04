@@ -106,7 +106,7 @@ import {
   SITE_SESSION_PROTOCOL_VERSION,
   acceptSiteSessionPacket,
   clearSiteSessionQuarantine,
-  hasLocalSessionForTarget,
+  hasLocalCookieDataForTarget,
   listEnabledSiteSessionTargets,
   openSiteSessionRound,
   parseSiteSessionPacket,
@@ -656,25 +656,25 @@ describe('the renderer', () => {
   })
 })
 
-describe('local session detection', () => {
+describe('local cookie data detection', () => {
   beforeEach(() => {
     get.mockReset()
     partitionExistsOnDisk.mockResolvedValue(true)
   })
 
-  it('finds a session the app already holds for the site', async () => {
+  it('finds local cookie data the app already holds for the site', async () => {
     get.mockResolvedValue([{ name: 'session', domain: '.chatgpt.com' }])
-    await expect(hasLocalSessionForTarget(TARGET)).resolves.toBe(true)
+    await expect(hasLocalCookieDataForTarget(TARGET)).resolves.toBe(true)
   })
 
   it('does not mistake another site cookie for a session', async () => {
     get.mockResolvedValue([{ name: 'session', domain: '.claude.ai' }])
-    await expect(hasLocalSessionForTarget(TARGET)).resolves.toBe(false)
+    await expect(hasLocalCookieDataForTarget(TARGET)).resolves.toBe(false)
   })
 
   it('does not mistake a lookalike domain for a session', async () => {
     get.mockResolvedValue([{ name: 'session', domain: '.notchatgpt.com' }])
-    await expect(hasLocalSessionForTarget(TARGET)).resolves.toBe(false)
+    await expect(hasLocalCookieDataForTarget(TARGET)).resolves.toBe(false)
   })
 
   it('does not read the session of a site whose partition was never used', async () => {
@@ -684,7 +684,7 @@ describe('local session detection', () => {
     partitionExistsOnDisk.mockResolvedValue(false)
     const resolveSession = vi.fn(() => fakeSession as never)
 
-    await expect(hasLocalSessionForTarget(TARGET, resolveSession)).resolves.toBe(false)
+    await expect(hasLocalCookieDataForTarget(TARGET, resolveSession)).resolves.toBe(false)
     expect(resolveSession).not.toHaveBeenCalled()
   })
 })

@@ -20,12 +20,15 @@ export type SiteSessionStatusCode =
   | 'no_cookies_in_browser'
   | 'imported'
   /**
-   * Cookies were written, but the site's sign-in is not carried by cookies
-   * alone and this build has not verified the result. The row must not read
-   * this as a signed-in session.
+   * Cookies were written, but the site's sign-in could not be verified. The
+   * row must not read this as a signed-in session.
    */
   | 'imported_unverified'
-  /** Cookies were written; the site needs an in-app sign-in to finish. */
+  /**
+   * A reliable verifier established that the site is signed out. The auth
+   * mode alone never produces this state: it says where the sign-in lives,
+   * not whether the user is signed in right now.
+   */
   | 'sign_in_required'
   | 'import_failed'
   | 'manual_session'

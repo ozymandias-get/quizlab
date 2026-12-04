@@ -14,8 +14,11 @@
  *   - `browser_storage` is a verified non-cookie sign-in. The bridge does not
  *     copy the storage: the user signs in inside QuizLab instead.
  *   - `oauth`, `device_bound` and `unknown` are not claimed as cookie-only
- *     successes. The row tells the user that the sign-in could not be verified
- *     or that an in-app sign-in is required.
+ *     successes. The row tells the user that the sign-in could not be verified.
+ *
+ * The table describes the mechanism, not the current login state. It never
+ * turns a completed cookie write into "signed in" or "signed out"; those need a
+ * reliable per-site verifier that this build does not have.
  *
  * A new site starts as `unknown` until its mechanism has actually been checked.
  * Adding an entry here is a verification result, not a guess.

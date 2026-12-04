@@ -168,11 +168,18 @@ describe('the site session helpers', () => {
       'extension_outdated',
       'permission_missing',
       'import_failed',
-      'imported_unverified',
       'sign_in_required'
     ] as const) {
       expect(hasSiteSessionNeedingAttention([view({ enabled: true, status })])).toBe(true)
     }
+  })
+
+  it('does not ask for attention for a transfer that was not verified', () => {
+    // A completed cookie transfer is neutral, not an error. The row text
+    // already says that the sign-in could not be verified.
+    expect(
+      hasSiteSessionNeedingAttention([view({ enabled: true, status: 'imported_unverified' })])
+    ).toBe(false)
   })
 
   it('stays quiet about a site whose import is off', () => {

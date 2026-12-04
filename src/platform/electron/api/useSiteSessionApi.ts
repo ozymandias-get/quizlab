@@ -28,8 +28,8 @@ const ATTENTION_STATUSES: ReadonlySet<SiteSessionStatusCode> = new Set([
   'permission_missing',
   'no_cookies_in_browser',
   'import_failed',
-  // The cookies arrived, but the row cannot claim a verified sign-in.
-  'imported_unverified',
+  // A verified sign-out state is the only auth state that needs attention.
+  // `imported` and `imported_unverified` are transfer results, not errors.
   'sign_in_required'
 ])
 

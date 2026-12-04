@@ -38,7 +38,7 @@ import { Logger } from '../../core/logger.js'
 import { nativeMessagingManager } from '../native-messaging/nativeMessagingManager.js'
 import {
   clearSiteSessionQuarantine,
-  hasLocalSessionForTarget,
+  hasLocalCookieDataForTarget,
   SITE_SESSION_PROTOCOL_VERSION
 } from './siteSessionBridge.js'
 import { getSiteSessionConfig, type SiteSessionConfig } from './siteSessionConfig.js'
@@ -149,13 +149,16 @@ export class SiteSessionService {
         const lastResult = targetState?.lastResult ?? null
         const importedAt = targetState?.importedAt ?? null
         const lastError = targetState?.lastError ?? null
-        const hasLocalSession = await hasLocalSessionForTarget(target, this.deps.resolveSession)
+        const hasLocalCookieData = await hasLocalCookieDataForTarget(
+          target,
+          this.deps.resolveSession
+        )
         const status = deriveSiteSessionStatus({
           enabled,
           extensionConnected,
           extensionVersionOk,
           lastResult,
-          hasLocalSession,
+          hasLocalCookieData,
           authMode: getSiteSessionAuthMode(target.siteId)
         })
         return toSiteSessionView(target, enabled, status, importedAt, lastError)
