@@ -48,6 +48,19 @@ function fakeItem(types: string[], values: Record<string, string>): ClipboardIte
   }
 }
 
+/** Electron ClipboardItem yazımını testin okuyabildiği biçime çevirir. */
+function readableItems(
+  items: Array<{ items: Record<string, string | Blob> }>
+): ClipboardItemLike[] {
+  return items.map((item) => ({
+    types: Object.keys(item.items),
+    getType: (type: string) => {
+      const value = item.items[type]
+      return Promise.resolve(value instanceof Blob ? value : new Blob([value], { type }))
+    }
+  }))
+}
+
 /** A non-empty NativeImage stand-in; `toPNG` supplies the bytes that get written. */
 function fakeImage(bytes = 'image-bytes') {
   return { isEmpty: () => false, toPNG: () => Buffer.from(bytes) }
@@ -264,7 +277,9 @@ describe('screenshotHandlers', () => {
 
     await copyHandler?.({ sender: {} }, 'data:image/png;base64,abc')
     expect(await restoreHandler?.({ sender: {} })).toEqual({ ok: true, data: true })
-    expect(writtenTypes(1)).toEqual(['image/png'])
+    // Görsel varken metin de korunur; tek ClipboardItem içinde geri yazılır.
+    expect(writtenTypes(1)).toEqual(['image/png', 'text/plain'])
+    expect(await writtenText('text/plain', 1)).toBe('previous user text')
   })
 
   it('restores HTML when the clipboard held rich text', async () => {
@@ -359,15 +374,7 @@ describe('screenshotHandlers', () => {
         if (failWrites) throw new Error('clipboard locked')
         // `write` receives Electron ClipboardItem instances; panoyu tekrar
         // okuyabilmek için onları testin ClipboardItemLike arayüzüne çevir.
-        state = (items as unknown as Array<{ items: Record<string, string | Blob> }>).map(
-          (item) => ({
-            types: Object.keys(item.items),
-            getType: (type: string) => {
-              const value = item.items[type]
-              return Promise.resolve(value instanceof Blob ? value : new Blob([value], { type }))
-            }
-          })
-        )
+        state = readableItems(items as unknown as Array<{ items: Record<string, string | Blob> }>)
       })
       return {
         setFailWrites(value: boolean) {
@@ -422,9 +429,9 @@ describe('screenshotHandlers', () => {
 
       await copyHandler?.({ sender: {} }, IMAGE + 'a', SCOPE_A)
       await copyHandler?.({ sender: {} }, IMAGE + 'b', SCOPE_B)
-      // İkinci kapsam pano okumaz: aktif pano geçici bir uygulama görselidir,
-      // en eski girdi (kullanıcının gerçek içeriği) referans alınır.
-      expect(read).toHaveBeenCalledTimes(1)
+      // A snapshot'ı okur; B yeni scope olarak aktif cycle'a katılırken
+      // panonun hâlâ uygulama görseli olduğunu doğrular.
+      expect(read).toHaveBeenCalledTimes(2)
 
       // A çözülürken B hâlâ aktif: pano yazılmaz ki B'nin yapıştırması
       // kullanıcının içeriğini okumasın.
@@ -434,14 +441,127 @@ describe('screenshotHandlers', () => {
 
       // B aktifken yapılan yeni kopya yine mevcut sahipliği paylaşır.
       await copyHandler?.({ sender: {} }, IMAGE + 'b2', SCOPE_B)
-      // İlk kopya snapshot okur; ikinci kopya sahipliği doğrular.
-      expect(read).toHaveBeenCalledTimes(2)
+      // Üçüncü okuma, aynı scope'un ikinci görseli için sahiplik doğrulaması.
+      expect(read).toHaveBeenCalledTimes(3)
 
       // Son unwind: kullanıcının içeriği BİR kez geri yazılır.
       expect(await restoreHandler?.({ sender: {} }, SCOPE_B)).toEqual({ ok: true, data: true })
       expect(write).toHaveBeenCalledTimes(4)
       expect(writtenTypes(3)).toEqual(['text/plain'])
       expect(await writtenText('text/plain', 3)).toBe('orijinal metin')
+    })
+
+    it('does not write an image when the clipboard carries an unsupported format', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      read.mockResolvedValue([
+        fakeItem(['text/plain', 'text/uri-list'], {
+          'text/plain': 'C:\\file.txt',
+          'text/uri-list': 'file:///C:/file.txt'
+        })
+      ])
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+
+      await expect(copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)).resolves.toEqual({
+        ok: true,
+        data: false
+      })
+      expect(write).not.toHaveBeenCalled()
+    })
+
+    it('refuses a new scope after the user changed the clipboard during borrow', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      const clipboard = useStatefulClipboard()
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      await copyHandler?.({ sender: {} }, IMAGE + 'a', SCOPE_A)
+      // A henüz çözülmeden kullanıcı yeni içerik kopyalıyor.
+      clipboard.setState([fakeItem(['text/plain'], { 'text/plain': 'kullanıcı metni' })])
+
+      await expect(copyHandler?.({ sender: {} }, IMAGE + 'b', SCOPE_B)).resolves.toEqual({
+        ok: true,
+        data: false
+      })
+      // A yazımı dışında bir görsel yazılmadı.
+      expect(write).toHaveBeenCalledTimes(1)
+
+      // A restore kullanıcı içeriğini ezmez; B zaten rezervasyon almamıştı.
+      await expect(restoreHandler?.({ sender: {} }, SCOPE_A)).resolves.toEqual({
+        ok: true,
+        data: false
+      })
+      await expect(restoreHandler?.({ sender: {} }, SCOPE_B)).resolves.toEqual({
+        ok: true,
+        data: false
+      })
+      expect(write).toHaveBeenCalledTimes(1)
+    })
+
+    it('refuses a new scope when a failed copy left a stale snapshot and the user changed the clipboard', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      const clipboard = useStatefulClipboard()
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      clipboard.setFailWrites(true)
+      await copyHandler?.({ sender: {} }, IMAGE + 'a', SCOPE_A)
+      clipboard.setFailWrites(false)
+      // A yazamadı; kullanıcı da araya yeni metin kopyaladı.
+      clipboard.setState([fakeItem(['text/plain'], { 'text/plain': 'kullanıcı metni' })])
+      write.mockClear()
+
+      await expect(copyHandler?.({ sender: {} }, IMAGE + 'b', SCOPE_B)).resolves.toEqual({
+        ok: true,
+        data: false
+      })
+      expect(write).not.toHaveBeenCalled()
+
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_A)).toEqual({ ok: true, data: false })
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_B)).toEqual({ ok: true, data: false })
+    })
+
+    it('lets a new scope join after a failed copy when the clipboard is unchanged', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      const clipboard = useStatefulClipboard()
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      clipboard.setFailWrites(true)
+      await copyHandler?.({ sender: {} }, IMAGE + 'a', SCOPE_A)
+      clipboard.setFailWrites(false)
+      write.mockClear()
+
+      await expect(copyHandler?.({ sender: {} }, IMAGE + 'b', SCOPE_B)).resolves.toEqual({
+        ok: true,
+        data: true
+      })
+      expect(write).toHaveBeenCalledTimes(1)
+
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_A)).toEqual({ ok: true, data: true })
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_B)).toEqual({ ok: true, data: true })
+      expect(write).toHaveBeenCalledTimes(2)
+      expect(await writtenText('text/plain', 1)).toBe('orijinal metin')
     })
 
     it('keeps text the user copied during a send instead of restoring the old snapshot', async () => {
@@ -649,7 +769,7 @@ describe('screenshotHandlers', () => {
 
     it('restores the original when the last remaining scope never wrote an image', async () => {
       requireTrustedIpcSender.mockReturnValue(true)
-      read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
+      const clipboard = useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
       const { registerScreenshotHandlers } =
         await import('../../../features/screenshot/screenshotHandlers.js')
@@ -664,10 +784,10 @@ describe('screenshotHandlers', () => {
 
       // B hiç yazamaz; son kalan kapsam B olsa bile A'nın yazdığı görsel
       // panoda durduğu için kullanıcının içeriği geri yüklenmeli.
-      write.mockRejectedValue(new Error('clipboard locked'))
+      clipboard.setFailWrites(true)
       await copyHandler?.({ sender: {} }, IMAGE + 'b', SCOPE_B)
 
-      write.mockResolvedValue(undefined)
+      clipboard.setFailWrites(false)
       write.mockClear()
       expect(await restoreHandler?.({ sender: {} }, SCOPE_A)).toEqual({ ok: true, data: true })
       expect(write).not.toHaveBeenCalled()
@@ -782,16 +902,10 @@ describe('screenshotHandlers', () => {
       expect(await writtenText('text/plain', 1)).toBe('orijinal metin')
     })
 
-    it("references the first send's snapshot when two copies race from an empty stack", async () => {
+    it("serializes reservations and uses the first send's snapshot for a second scope", async () => {
       requireTrustedIpcSender.mockReturnValue(true)
+      useStatefulClipboard('previous user text')
       createFromDataURL.mockReturnValue(fakeImage())
-      // Control both reads explicitly: Node and jsdom decode Blob flavours with
-      // different microtask timings, so relying on mock resolution order here can
-      // invert which racer pushes its snapshot first.
-      const pendingReads: Array<(value: ClipboardItemLike[]) => void> = []
-      read.mockImplementation(
-        () => new Promise<ClipboardItemLike[]>((resolve) => pendingReads.push(resolve))
-      )
 
       const { registerScreenshotHandlers } =
         await import('../../../features/screenshot/screenshotHandlers.js')
@@ -800,8 +914,8 @@ describe('screenshotHandlers', () => {
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
 
-      // Both reservations start before either one pushes, so both read the
-      // clipboard; only the first read's content may reach the ledger.
+      // İki rezervasyon aynı anda istenir; FIFO onları sıraya koyar. İkinci
+      // scope aktif cycle'ın panosunu devralır, ayrı bir yarış okuması yapmaz.
       const copies = [
         expect(copyHandler?.({ sender: {} }, IMAGE + 'a', 'send-race-a')).resolves.toEqual({
           ok: true,
@@ -812,29 +926,17 @@ describe('screenshotHandlers', () => {
           data: true
         })
       ]
-      expect(pendingReads).toHaveLength(2)
-      pendingReads[0]([fakeItem(['text/plain'], { 'text/plain': 'previous user text' })])
-      // Let the first snapshot land and its image write finish before the raced
-      // read resolves, so it observes the temporary image the ledger filters out.
-      await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
-      pendingReads[1]([fakeItem(['image/png'], { 'image/png': 'temporary app image' })])
       await Promise.all(copies)
-      expect(read).toHaveBeenCalledTimes(2)
+      // B, A'nın snapshot'ını devralır; iki copy de başarılı olmalı.
 
-      // Restore artık kullanıcı içeriğinin hâlâ snapshot'la aynı olup olmadığını
-      // doğrular; bu yüzden sonraki okuma kullanıcının metnini döndürür.
-      read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'previous user text' })])
-
-      // The first send unwinds while the second still owns the stack, so
-      // nothing is written yet.
+      // İlk scope çözülürken ikinci hâlâ aktif: yazma yok.
       expect(await restoreHandler?.({ sender: {} }, 'send-race-a')).toEqual({
         ok: true,
         data: true
       })
       expect(write).toHaveBeenCalledTimes(2)
 
-      // The last unwind writes the user's text back, never the temporary image
-      // the raced read saw.
+      // Son unwind kullanıcının metnini geri yazar.
       expect(await restoreHandler?.({ sender: {} }, 'send-race-b')).toEqual({
         ok: true,
         data: true
@@ -842,6 +944,68 @@ describe('screenshotHandlers', () => {
       expect(write).toHaveBeenCalledTimes(3)
       expect(writtenTypes(2)).toEqual(['text/plain'])
       expect(await writtenText('text/plain', 2)).toBe('previous user text')
+    })
+    it('waits for an in-flight restore before reserving the next scope', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      let state: ClipboardItemLike[] = [
+        fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })
+      ]
+      let holdRestoreWrite = false
+      let releaseRestore: () => void = () => {}
+      read.mockImplementation(async () => state)
+      write.mockImplementation(async (items) => {
+        const readable = readableItems(
+          items as unknown as Array<{ items: Record<string, string | Blob> }>
+        )
+        const isRestore = readable.some(
+          (item) =>
+            item.types.includes('text/plain') && !item.types.some((t) => t.startsWith('image/'))
+        )
+        if (holdRestoreWrite && isRestore) {
+          await new Promise<void>((resolve) => {
+            releaseRestore = resolve
+          })
+        }
+        state = readable
+      })
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      await copyHandler?.({ sender: {} }, IMAGE + 'a', SCOPE_A)
+      holdRestoreWrite = true
+      const restoreA = restoreHandler?.({ sender: {} }, SCOPE_A)
+      await flushMacrotasks()
+
+      let copyBSettled = false
+      const copyB = copyHandler?.({ sender: {} }, IMAGE + 'b', SCOPE_B).then((result: unknown) => {
+        copyBSettled = true
+        return result
+      })
+      await flushMacrotasks()
+      // Restore yazımı tamamlanmadan B rezervasyonu panoyu okuyamaz.
+      expect(copyBSettled).toBe(false)
+
+      releaseRestore()
+      await expect(restoreA).resolves.toEqual({ ok: true, data: true })
+      await expect(copyB).resolves.toEqual({ ok: true, data: true })
+
+      holdRestoreWrite = false
+      await expect(restoreHandler?.({ sender: {} }, SCOPE_B)).resolves.toEqual({
+        ok: true,
+        data: true
+      })
+      const finalState = (await read()) as ClipboardItemLike[]
+      const finalText = finalState.find((item: ClipboardItemLike) =>
+        item.types.includes('text/plain')
+      )
+      expect(finalText && (await (await finalText.getType('text/plain')).text())).toBe(
+        'orijinal metin'
+      )
     })
   })
 

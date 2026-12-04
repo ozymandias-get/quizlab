@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   readClipboardSnapshot,
+  readClipboardSnapshotWithStatus,
   writeClipboardImage,
   writeClipboardSnapshot,
   writeClipboardText
@@ -142,6 +143,93 @@ describe('systemHandlers/clipboardApi', () => {
     })
   })
 
+  describe('readClipboardSnapshotWithStatus — restorable set', () => {
+    it('accepts a genuinely empty clipboard', async () => {
+      read.mockResolvedValue([fakeItem([], {})])
+
+      const result = await readClipboardSnapshotWithStatus()
+
+      expect(result.ok).toBe(true)
+      expect(result.data).toEqual({ text: undefined, html: undefined, image: undefined })
+    })
+
+    it('accepts plain text, html + text and a standard image', async () => {
+      read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'hi' })])
+      await expect(readClipboardSnapshotWithStatus()).resolves.toMatchObject({ ok: true })
+
+      read.mockResolvedValue([
+        fakeItem(['text/plain', 'text/html'], { 'text/plain': 'hi', 'text/html': '<b>hi</b>' })
+      ])
+      await expect(readClipboardSnapshotWithStatus()).resolves.toMatchObject({ ok: true })
+
+      read.mockResolvedValue([fakeItem(['image/png'], { 'image/png': 'img' })])
+      await expect(readClipboardSnapshotWithStatus()).resolves.toMatchObject({ ok: true })
+    })
+
+    it('treats equivalent image MIME variants as supported', async () => {
+      read.mockResolvedValue([
+        fakeItem(['image/png', 'image/tiff'], { 'image/png': 'img', 'image/tiff': 'img2' })
+      ])
+
+      const result = await readClipboardSnapshotWithStatus()
+
+      expect(result.ok).toBe(true)
+      expect(result.data.image).toEqual({ mimeType: 'image/png', bytes: Buffer.from('img') })
+      expect(result.unsupportedTypes).toBeUndefined()
+    })
+
+    it('rejects a clipboard that also carries an unrestorable format', async () => {
+      read.mockResolvedValue([
+        fakeItem(['text/plain', 'text/uri-list'], {
+          'text/plain': 'C:\\file.txt',
+          'text/uri-list': 'file:///C:/file.txt'
+        })
+      ])
+
+      const result = await readClipboardSnapshotWithStatus()
+
+      expect(result.ok).toBe(false)
+      expect(result.unsupportedTypes).toEqual(['text/uri-list'])
+    })
+
+    it('merges supported flavours across multiple clipboard items', async () => {
+      read.mockResolvedValue([
+        fakeItem(['text/plain'], { 'text/plain': 'hello' }),
+        fakeItem(['image/png'], { 'image/png': 'img' })
+      ])
+
+      const result = await readClipboardSnapshotWithStatus()
+
+      expect(result.ok).toBe(true)
+      expect(result.data.text).toBe('hello')
+      expect(result.data.image).toEqual({ mimeType: 'image/png', bytes: Buffer.from('img') })
+    })
+
+    it('rejects multiple independent images collapsed into one snapshot', async () => {
+      read.mockResolvedValue([
+        fakeItem(['image/png'], { 'image/png': 'img1' }),
+        fakeItem(['image/png'], { 'image/png': 'img2' })
+      ])
+
+      const result = await readClipboardSnapshotWithStatus()
+
+      expect(result.ok).toBe(false)
+      expect(result.ambiguousMultipleValues).toBe(true)
+    })
+
+    it('rejects multiple independent text values collapsed into one snapshot', async () => {
+      read.mockResolvedValue([
+        fakeItem(['text/plain'], { 'text/plain': 'first' }),
+        fakeItem(['text/plain'], { 'text/plain': 'second' })
+      ])
+
+      const result = await readClipboardSnapshotWithStatus()
+
+      expect(result.ok).toBe(false)
+      expect(result.ambiguousMultipleValues).toBe(true)
+    })
+  })
+
   describe('writeClipboardSnapshot', () => {
     it('writes only the image and never clears', async () => {
       const bytes = Buffer.from('img')
@@ -164,7 +252,7 @@ describe('systemHandlers/clipboardApi', () => {
       expect(Object.keys(writtenPayloads()[0])).toEqual(['text/html', 'text/plain'])
     })
 
-    it('prefers image over html and text', async () => {
+    it('restores image, html and text together instead of dropping flavours', async () => {
       await writeClipboardSnapshot({
         image: { mimeType: 'image/png', bytes: Buffer.from('img') },
         html: '<b>hi</b>',
@@ -172,7 +260,21 @@ describe('systemHandlers/clipboardApi', () => {
       })
 
       expect(write).toHaveBeenCalledTimes(1)
-      expect(Object.keys(writtenPayloads()[0])).toEqual(['image/png'])
+      const [payload] = writtenPayloads()
+      expect(Object.keys(payload).sort()).toEqual(['image/png', 'text/html', 'text/plain'])
+      expect(await blobText(payload['image/png'])).toBe('img')
+      expect(await blobText(payload['text/html'])).toBe('<b>hi</b>')
+      expect(await blobText(payload['text/plain'])).toBe('hi')
+    })
+
+    it('restores image and text together', async () => {
+      await writeClipboardSnapshot({
+        image: { mimeType: 'image/png', bytes: Buffer.from('img') },
+        text: 'hi'
+      })
+
+      const [payload] = writtenPayloads()
+      expect(Object.keys(payload).sort()).toEqual(['image/png', 'text/plain'])
     })
 
     it('derives a text/plain flavour from html when text is missing', async () => {

@@ -9,10 +9,10 @@
  *
  * Two behaviours are load-bearing and must not be "simplified" away:
  *
- * - A read never rejects and never reports "no snapshot". Each format is read
- *   independently and its failures are swallowed, mirroring the old
- *   `try { clipboard.readText() } catch {}` chain, so a clipboard that cannot
- *   be read still lets the caller proceed with an empty snapshot.
+ * - A read reports whether the snapshot is **complete and restorable**. Total
+ *   read failures, unreadable supported flavours, unsupported formats and
+ *   multiple independent values are all rejected; callers must not write a
+ *   temporary image over a clipboard they cannot restore.
  * - Writes are serialized through one FIFO queue. Synchronous clipboard writes
  *   got strict ordering from the event loop for free; making them
  *   asynchronous removes it, so the order the app issues writes in is the
@@ -25,6 +25,15 @@ import { Logger } from '../logger.js'
 const TEXT_PLAIN = 'text/plain'
 const TEXT_HTML = 'text/html'
 const IMAGE_PREFIX = 'image/'
+
+/**
+ * Pano snapshot'ının güvenle geri yükleyebildiği formatlar. Tüm `image/*`
+ * türleri aynı görselin OS eşdeğerleri sayılır (örn. png/tiff); bunları
+ * desteklenmeyen veri olarak işaretlemek normal görsel gönderimini bozardı.
+ */
+function isSupportedClipboardType(type: string): boolean {
+  return type === TEXT_PLAIN || type === TEXT_HTML || type.startsWith(IMAGE_PREFIX)
+}
 
 export interface ClipboardSnapshotData {
   text?: string
@@ -124,12 +133,17 @@ async function readImageFlavour(
  */
 export interface ClipboardReadResult {
   /**
-   * True only when the system clipboard itself could be read and every
-   * available text/html/image flavour was decoded. A partial flavour read is
-   * not a trustworthy snapshot: writing it back could lose the missing format.
+   * True only when the system clipboard itself could be read, every available
+   * text/html/image flavour was decoded, and no format outside that restorable
+   * set was present. A partial snapshot is not trustworthy: writing it back
+   * could lose the missing format.
    */
   ok: boolean
   data: ClipboardSnapshotData
+  /** Snapshot'a alınamayan MIME türleri (dosya listesi, özel formatlar…). */
+  unsupportedTypes?: string[]
+  /** Aynı desteklenen format birden fazla item'da; tek snapshot'a indirgenemez. */
+  ambiguousMultipleValues?: boolean
 }
 
 export async function readClipboardSnapshotWithStatus(): Promise<ClipboardReadResult> {
@@ -141,8 +155,18 @@ export async function readClipboardSnapshotWithStatus(): Promise<ClipboardReadRe
     let textFailed = false
     let htmlFailed = false
     let imageFailed = false
+    const unsupportedTypes = new Set<string>()
+    let textSources = 0
+    let htmlSources = 0
+    let imageSources = 0
 
     for (const item of items) {
+      for (const type of item.types) {
+        if (!isSupportedClipboardType(type)) unsupportedTypes.add(type)
+      }
+      if (item.types.includes(TEXT_PLAIN)) textSources += 1
+      if (item.types.includes(TEXT_HTML)) htmlSources += 1
+      if (item.types.some((type) => type.startsWith(IMAGE_PREFIX))) imageSources += 1
       if (text === undefined && item.types.includes(TEXT_PLAIN)) {
         const result = await readTextFlavour(item, TEXT_PLAIN)
         if (result.ok) {
@@ -173,9 +197,17 @@ export async function readClipboardSnapshotWithStatus(): Promise<ClipboardReadRe
       }
     }
 
+    const multipleValues = textSources > 1 || htmlSources > 1 || imageSources > 1
     return {
-      ok: !textFailed && !htmlFailed && !imageFailed,
-      data: { text, html, image }
+      ok:
+        !textFailed &&
+        !htmlFailed &&
+        !imageFailed &&
+        unsupportedTypes.size === 0 &&
+        !multipleValues,
+      data: { text, html, image },
+      ...(unsupportedTypes.size > 0 ? { unsupportedTypes: [...unsupportedTypes] } : {}),
+      ...(multipleValues ? { ambiguousMultipleValues: true } : {})
     }
   } catch {
     return { ok: false, data: {} }
@@ -203,8 +235,8 @@ export async function writeClipboardImage(image: {
 }
 
 /**
- * Restores a snapshot, preferring image over HTML over plain text — an
- * existing contract with the copy-and-send flow, not a preference.
+ * Restores a snapshot, writing every supported flavour together in one
+ * ClipboardItem so an image does not drop the text/HTML side of the clipboard.
  *
  * Resolves `false` when the write fails, so a caller can tell "restored" from
  * "clipboard refused it" without a thrown error. The refusal itself is logged
@@ -219,25 +251,30 @@ export async function writeClipboardSnapshot(data: ClipboardSnapshotData): Promi
  * `enqueueClipboardWrite` içinden çağrılır. Kendisi kuyruğa girmez; böylece
  * sahiplik kontrolü ile gerçek yazma aynı FIFO diliminde, araya başka bir
  * uygulama yazması girmeden yapılır (harici OS yazmaları hariç).
+ *
+ * Desteklenen tüm formatlar **tek** ClipboardItem içinde birlikte yazılır:
+ * görsel varken metin/HTML'i atlamak, panonun diğer yarısını kaybederdi.
  */
 export async function writeClipboardSnapshotUnlocked(
   data: ClipboardSnapshotData
 ): Promise<boolean> {
   try {
-    if (data.image) {
-      await clipboard.write([new ClipboardItem({ [data.image.mimeType]: toImageBlob(data.image) })])
-    } else if (data.html) {
-      await clipboard.write([
-        new ClipboardItem({
-          [TEXT_HTML]: data.html,
-          [TEXT_PLAIN]: data.text ?? stripHtmlToText(data.html)
-        })
-      ])
+    const flavours: Record<string, string | Blob> = {}
+    if (data.image) flavours[data.image.mimeType] = toImageBlob(data.image)
+
+    if (data.html) {
+      flavours[TEXT_HTML] = data.html
+      // HTML ile birlikte düz metin de geri yüklenir; yoksa HTML'den türetilir.
+      flavours[TEXT_PLAIN] = data.text ?? stripHtmlToText(data.html)
     } else if (data.text !== undefined) {
-      await clipboard.write([new ClipboardItem({ [TEXT_PLAIN]: data.text })])
-    } else {
-      clipboard.clear()
+      flavours[TEXT_PLAIN] = data.text
     }
+
+    if (Object.keys(flavours).length === 0) {
+      clipboard.clear()
+      return true
+    }
+    await clipboard.write([new ClipboardItem(flavours)])
     return true
   } catch (error) {
     Logger.error('[Clipboard] Failed to restore clipboard:', error)

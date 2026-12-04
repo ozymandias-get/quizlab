@@ -107,6 +107,13 @@ async function clipboardStillHoldsAppImage(): Promise<boolean> {
   )
 }
 
+/** Borrow cycle hiç görsel yazamadıysa pano hâlâ ilk snapshot'la aynı mı? */
+async function clipboardStillMatches(snapshot: ClipboardSnapshot): Promise<boolean> {
+  const current = await readClipboardSnapshotWithStatus()
+  if (!current.ok) return false
+  return sameClipboardContent(snapshot, current.data)
+}
+
 async function reserveClipboardSnapshot(scope?: string): Promise<SnapshotReservation> {
   try {
     if (scope) {
@@ -127,12 +134,26 @@ async function reserveClipboardSnapshot(scope?: string): Promise<SnapshotReserva
       }
     }
 
+    const source = clipboardSnapshots[0]
+    if (source) {
+      // Yeni bir scope aktif borrow cycle'a katılıyor. Görsel yazıldıysa pano
+      // hâlâ o görsel olmalı; hiç yazılamadıysa (başarısız copy) pano hâlâ
+      // ilk snapshot ile aynı olmalı. Aksi halde kullanıcı araya içerik
+      // kopyalamıştır ve eski snapshot üzerinden ilerlemek onu ezerdi.
+      const unchanged = borrowCycleWroteImage
+        ? await clipboardStillHoldsAppImage()
+        : await clipboardStillMatches(source)
+      if (!unchanged) {
+        Logger.warn('[Clipboard] Snapshot refused: clipboard changed during active borrow cycle')
+        return { pushed: false, entry: null }
+      }
+    }
+
     if (clipboardSnapshots.length >= MAX_CLIPBOARD_SNAPSHOTS) {
       Logger.warn('[Clipboard] Snapshot refused: stack is full')
       return { pushed: false, entry: null }
     }
 
-    const source = clipboardSnapshots[0]
     let snapshot: ClipboardSnapshotData
     if (source) {
       snapshot = { text: source.text, html: source.html, image: source.image }
@@ -461,7 +482,7 @@ export function registerScreenshotHandlers() {
           Logger.info(`[Clipboard] Image ready for clipboard: ${imgSize.width}x${imgSize.height}`)
         }
 
-        const reservation = await reserveClipboardSnapshot(scope)
+        const reservation = await enqueueClipboardWrite(() => reserveClipboardSnapshot(scope))
         if (!reservation.entry) {
           // Geri yükleme garantisi verilemiyorsa pano ezilmez: kullanıcının
           // panosunu geri dönüşü olmadan kaybetmek "gönderim başarısız"dan

@@ -7,6 +7,7 @@
  * could not be asserted without driving the whole pipeline.
  */
 import {
+  acquireClipboardLease,
   copyImageToClipboardWithRetry,
   createClipboardRestore,
   RESTORE_SETTLE_MS
@@ -252,6 +253,27 @@ describe('createClipboardRestore', () => {
 
     expect(diagnostics.clipboardRestoreFailed).toBeFalsy()
     expect(reportSuppressedError).not.toHaveBeenCalled()
+  })
+})
+
+describe('acquireClipboardLease', () => {
+  it('serializes copy/paste blocks and releases for the next send', async () => {
+    const releaseFirst = await acquireClipboardLease()
+    let secondAcquired = false
+    const second = acquireClipboardLease().then((release) => {
+      secondAcquired = true
+      return release
+    })
+
+    await Promise.resolve()
+    expect(secondAcquired).toBe(false)
+
+    releaseFirst()
+    // Idempotent release must not disturb the next holder.
+    releaseFirst()
+    const releaseSecond = await second
+    expect(secondAcquired).toBe(true)
+    releaseSecond()
   })
 })
 
