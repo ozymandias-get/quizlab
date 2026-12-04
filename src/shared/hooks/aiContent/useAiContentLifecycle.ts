@@ -1,6 +1,6 @@
 import type { AiContentController } from '@shared-core/types/aiContent'
 
-import { reportSuppressedError } from '@shared/lib/logger'
+import { requestAutomationAbort } from '@shared/lib/aiAutomationAbort'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -35,9 +35,6 @@ const TRANSIENT_ERROR_CODES = new Set([
   ERROR_CODE_CONNECTION_ABORTED,
   ERROR_CODE_CONNECTION_FAILED
 ])
-
-const ABORT_PENDING_AUTOMATION_SCRIPT =
-  'try{window.__quizlabAbortController&&window.__quizlabAbortController.abort()}catch(e){}'
 
 interface UseAiContentLifecycleOptions {
   currentAI: string
@@ -146,13 +143,7 @@ export function useAiContentLifecycle({
   const abortPendingAutomation = useCallback(() => {
     const content = controllerRef.current
     if (!content) return
-    try {
-      void Promise.resolve(content.executeJavaScript(ABORT_PENDING_AUTOMATION_SCRIPT)).catch(() => {
-        // Navigation may already have replaced the document.
-      })
-    } catch (error) {
-      reportSuppressedError('aiContent.abortAutomation', { cause: error })
-    }
+    void requestAutomationAbort(content)
   }, [])
 
   useEffect(() => {

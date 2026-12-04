@@ -978,6 +978,26 @@ describe('automationScripts', () => {
   })
 
   describe('generated script structure', () => {
+    it('marks a submit attempt before dispatching click or Enter', () => {
+      const clickScript = generateAutoSendScript(
+        { input: '#input', button: '#send', submitMode: 'click' },
+        'hello',
+        true
+      )
+      expect(clickScript).toContain('__quizlabSubmitAttempted = true')
+      expect(clickScript.indexOf('__quizlabSubmitAttempted = true')).toBeLessThan(
+        clickScript.indexOf('button.click()')
+      )
+
+      const enterScript = generateAutoSendScript(
+        { input: '#input', button: '#send', submitMode: 'enter_key' },
+        'hello',
+        true
+      )
+      expect(enterScript).toContain('__quizlabSubmitAttempted = true')
+      expect(enterScript).toContain('__quizlabSubmitAttempted = false')
+    })
+
     it('prevents script injection via malicious text payloads', () => {
       // SECURITY: JSON.stringify escapes all special characters so they
       // remain inside the generated string literal as data, not as code.

@@ -89,6 +89,9 @@ export function buildPerformSubmitScript(options: BuildPerformSubmitScriptOption
 
   const enterDispatch = (target: string) => `
                 {
+                    // Submit gerçekleştikten sonra navigasyon abort'u gönderimi
+                    // "iptal" saymamalı; observation'ın tamamlanmasına izin ver.
+                    try { window.__quizlabSubmitAttempted = true; } catch (_) {}
                     const eventParams = {
                         key: 'Enter',
                         code: 'Enter',
@@ -367,6 +370,9 @@ ${buildResolveSendButtonScript(buttonBudget)}
                         }
                     } else {
                         const beforeClick = __submitFingerprint(submitInput, button);
+                        // Aşağıdaki navigasyon abort'u bu gönderimi iptal etmiş
+                        // gibi göstermemeli; submit geri alınamaz.
+                        try { window.__quizlabSubmitAttempted = true; } catch (_) {}
                         button.click();
                         diagnostics.submitMethod = 'button_click';
                         // Click üzerinde de Enter ile AYNI dürüstlük sözleşmesi

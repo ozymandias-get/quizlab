@@ -134,7 +134,7 @@ describe('useAiContentLifecycle - loading and splash', () => {
     ])
   })
 
-  it('aborts pending automation on every navigation', () => {
+  it('aborts pending automation on every navigation', async () => {
     const controller = createController()
     render(controller)
 
@@ -144,11 +144,44 @@ describe('useAiContentLifecycle - loading and splash', () => {
     expect(controller.executeJavaScript).toHaveBeenCalledWith(
       expect.stringContaining('__quizlabAbortController')
     )
+    expect(controller.executeJavaScript).toHaveBeenCalledWith(
+      expect.stringContaining('__quizlabSubmitAttempted')
+    )
 
     act(() => {
       controller._emit('did-navigate-in-page', { url: 'https://x.test/c/1?x=2', isMainFrame: true })
     })
-    expect(controller.executeJavaScript).toHaveBeenCalledTimes(2)
+    await vi.waitFor(() => expect(controller.executeJavaScript).toHaveBeenCalledTimes(2))
+  })
+
+  it('does not abort the new controller when the old controller emits navigation', async () => {
+    const oldController = createController()
+    const newController = createController()
+    const { rerender } = renderHook(
+      ({ controller }: { controller: AiContentController }) =>
+        useAiContentLifecycle({
+          currentAI: 'chatgpt',
+          controller,
+          t: (key: string) => key,
+          showWarning: vi.fn()
+        }),
+      { initialProps: { controller: oldController } }
+    )
+
+    act(() => {
+      oldController._emit('did-navigate', { url: 'https://x.test/c/1', isMainFrame: true })
+    })
+    expect(oldController.executeJavaScript).toHaveBeenCalled()
+
+    rerender({ controller: newController })
+
+    act(() => {
+      oldController._emit('did-navigate-in-page', {
+        url: 'https://x.test/c/2',
+        isMainFrame: true
+      })
+    })
+    expect(newController.executeJavaScript).not.toHaveBeenCalled()
   })
 
   it('invokes the page-settled callback with the controller', () => {

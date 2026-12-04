@@ -11,6 +11,10 @@ import type { AiContentController } from '@shared-core/types/aiContent'
 
 import { AI_CONFIG_KEY } from '@platform/electron/api/useAiApi'
 
+import {
+  requestAutomationAbort,
+  waitForPendingAutomationAbort
+} from '@shared/lib/aiAutomationAbort'
 import { configCacheEpochValue, invalidateConfigCaches } from '@shared/lib/configCacheEpoch'
 import { getElectronApi } from '@shared/lib/electronApi'
 import { reportSuppressedError } from '@shared/lib/logger'
@@ -72,59 +76,6 @@ export const POST_PASTE_PROMPT_DELAY = 900
 export const IMAGE_UPLOAD_WAIT_DELAY = 1000
 export const IMAGE_SUBMIT_READY_SETTLE_DELAY = 1200
 export const IMAGE_SUBMIT_READY_TIMEOUT_BUFFER = 6000
-
-/**
- * Native taraftaki `isAborted()` bayrağını set eden enjekte edilebilir komut.
- *
- * Renderer iptali (`cancelContentSends` / yeni istek) tek başına yalnızca
- * **sonraki** pipeline adımlarını durdurur. Çalışan bir script uzun metin
- * yazarken veya submit beklerken bundan habersiz devam eder; bu yüzden iptal,
- * sayfadaki `AbortController` üzerinden çalışan scripte de iletilir.
- *
- * Script preamble'ı her koşuda `getAbortSignal()` çağırır ve aborted bir
- * controller'ı taze bir controller ile değiştirir, böylece bu sinyal bir
- * sonraki gönderime sızmaz.
- */
-const ABORT_PENDING_AUTOMATION_SCRIPT =
-  'try{window.__quizlabAbortController&&window.__quizlabAbortController.abort()}catch(e){}'
-
-/**
- * Bir content için henüz sonuçlanmamış abort komutu.
- *
- * Abort fire-and-forget bırakılırsa IPC/renderer gecikmesiyle A isteğinin
- * abort'u A bittikten **sonra** çalışabilir ve aynı sayfadaki B isteğinin
- * controller'ını iptal edebilir. Yeni görev başlamadan bu promise beklenir;
- * böylece gecikmiş abort yeni çalıştırmaya sızamaz.
- */
-const contentAbortInFlight = new WeakMap<AiContentController, Promise<void>>()
-
-/** Çalışan scripti iptal eder. Yok edilmiş content'e dokunmaz. */
-function abortRunningAutomation(content: AiContentController): Promise<void> {
-  const executeAbort = async () => {
-    if (content.isDestroyed?.() === true) return
-    try {
-      await content.executeJavaScript(ABORT_PENDING_AUTOMATION_SCRIPT)
-    } catch {
-      // Navigasyon dokümanı değiştirmiş olabilir; iptal zaten anlamsız.
-    }
-  }
-  const previous = contentAbortInFlight.get(content)
-  // İlk abort komutu senkron başlatılır: kullanıcı iptali ile script arasında
-  // gereksiz bir mikro-görev gecikmesi oluşmasın. Bekleyen bir abort varsa
-  // sırayı korumak için ona zincirlenir.
-  const run = previous ? previous.catch(() => undefined).then(executeAbort) : executeAbort()
-  contentAbortInFlight.set(content, run)
-  void run.finally(() => {
-    if (contentAbortInFlight.get(content) === run) contentAbortInFlight.delete(content)
-  })
-  return run
-}
-
-/** Yeni bir script başlamadan önce bekleyen abort'ları kapatır. */
-async function waitForPendingAbort(content: AiContentController): Promise<void> {
-  const pending = contentAbortInFlight.get(content)
-  if (pending) await pending.catch(() => undefined)
-}
 
 const contentQueues = new WeakMap<AiContentController, Promise<unknown>>()
 
@@ -203,7 +154,7 @@ export function cancelContentSends(content: AiContentController): void {
   contentVersions.set(content, v)
   // Çalışan bir script varsa iptali sayfaya da ilet: version bayrağı yalnızca
   // sonraki adımı durdurur, devam eden uzun yazımı/submit beklemesini durdurmaz.
-  if (contentRunningVersions.has(content)) abortRunningAutomation(content)
+  if (contentRunningVersions.has(content)) requestAutomationAbort(content)
 }
 
 /**
@@ -275,7 +226,7 @@ export function queueForContent<T>(
   // Version mismatch only stops the *next* pipeline step. If a script is
   // already executing, tell the page to abort it as well so a long typing run
   // or submit wait cannot keep writing while the new send is queued.
-  if (contentRunningVersions.has(content)) abortRunningAutomation(content)
+  if (contentRunningVersions.has(content)) requestAutomationAbort(content)
 
   const previous = contentQueues.get(content) ?? Promise.resolve()
   const next = previous
@@ -292,7 +243,12 @@ export function queueForContent<T>(
       // Gecikmiş bir abort komutu yeni script başladıktan sonra çalışırsa bu
       // isteğin controller'ını iptal ederdi. Yeni görev, bekleyen abort
       // tamamlanmadan başlamaz.
-      await waitForPendingAbort(content)
+      await waitForPendingAutomationAbort(content)
+      // Abort beklerken yeni bir istek/iptal sürümü ezmiş olabilir. Bekleme
+      // sonrası sürümü yeniden doğrula; eski görev task()'a hiç girmemeli.
+      if ((contentVersions.get(content) ?? 0) !== myVersion) {
+        return { success: false, error: 'cancelled', stage: 'not_started' } as unknown as T
+      }
       contentRunningVersions.set(content, myVersion)
       try {
         return await task()

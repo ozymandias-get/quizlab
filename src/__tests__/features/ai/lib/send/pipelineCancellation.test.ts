@@ -135,6 +135,129 @@ describe('per-content cancellation', () => {
       expect(secondStarted).toBe(true)
     })
 
+    it('cancels a queued run whose version is superseded while it waits for an abort', async () => {
+      const content = createSendContentMock()
+      const aGate = deferred()
+      const abortGate = deferred()
+      let abortCalls = 0
+      content.executeJavaScript = vi.fn(() => {
+        abortCalls += 1
+        return abortCalls === 1 ? abortGate.promise : Promise.resolve()
+      })
+      let aStarted = false
+      let bStarted = false
+      let cStarted = false
+
+      const a = queueForContent(content, async () => {
+        aStarted = true
+        await aGate.promise
+        return 'a'
+      })
+      await vi.waitFor(() => expect(aStarted).toBe(true))
+
+      const b = queueForContent(content, async () => {
+        bStarted = true
+        return 'b'
+      })
+      const c = queueForContent(content, async () => {
+        cStarted = true
+        return 'c'
+      })
+      expectAbortInjection(content)
+
+      aGate.resolve()
+      await expect(a).resolves.toBe('a')
+      abortGate.resolve()
+
+      await expect(b).resolves.toEqual({
+        success: false,
+        error: 'cancelled',
+        stage: 'not_started'
+      })
+      await expect(c).resolves.toBe('c')
+      expect(bStarted).toBe(false)
+      expect(cStarted).toBe(true)
+    })
+
+    it('cancels a queued run when the user cancels while it waits for an abort', async () => {
+      const content = createSendContentMock()
+      const aGate = deferred()
+      const abortGate = deferred()
+      content.executeJavaScript = vi.fn(() => abortGate.promise)
+      let aStarted = false
+      let bStarted = false
+
+      const a = queueForContent(content, async () => {
+        aStarted = true
+        await aGate.promise
+        return 'a'
+      })
+      await vi.waitFor(() => expect(aStarted).toBe(true))
+
+      const b = queueForContent(content, async () => {
+        bStarted = true
+        return 'b'
+      })
+      cancelContentSends(content)
+
+      aGate.resolve()
+      abortGate.resolve()
+
+      await expect(a).resolves.toBe('a')
+      await expect(b).resolves.toEqual({
+        success: false,
+        error: 'cancelled',
+        stage: 'not_started'
+      })
+      expect(bStarted).toBe(false)
+    })
+
+    it('waits for a navigation-style abort before starting a new send', async () => {
+      const content = createSendContentMock()
+      const abortGate = deferred()
+      content.executeJavaScript = vi.fn(() => abortGate.promise)
+      let started = false
+
+      // Navigasyon lifecycle'ı da aynı shared koordinasyonu kullanır.
+      const { requestAutomationAbort } = await import('@shared/lib/aiAutomationAbort')
+      const abort = requestAutomationAbort(content)
+      const run = queueForContent(content, async () => {
+        started = true
+        return 'done'
+      })
+
+      await Promise.resolve()
+      expect(started).toBe(false)
+      abortGate.resolve()
+      await abort
+      await expect(run).resolves.toBe('done')
+      expect(started).toBe(true)
+    })
+
+    it('waits for a pending abort on the same view even through a new controller instance', async () => {
+      const first = createSendContentMock() as AiContentController & { viewId?: string }
+      const second = createSendContentMock() as AiContentController & { viewId?: string }
+      first.viewId = 'view-focus-1'
+      second.viewId = 'view-focus-1'
+      const abortGate = deferred()
+      first.executeJavaScript = vi.fn(() => abortGate.promise)
+      let started = false
+
+      const { requestAutomationAbort } = await import('@shared/lib/aiAutomationAbort')
+      const abort = requestAutomationAbort(first)
+      const run = queueForContent(second, async () => {
+        started = true
+        return 'done'
+      })
+
+      await Promise.resolve()
+      expect(started).toBe(false)
+      abortGate.resolve()
+      await abort
+      await expect(run).resolves.toBe('done')
+      expect(started).toBe(true)
+    })
+
     it('does not inject an abort when nothing is running yet', () => {
       const content = createSendContentMock()
       cancelContentSends(content)
