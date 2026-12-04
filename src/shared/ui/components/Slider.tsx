@@ -30,14 +30,17 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(function Slider(
   { className, value, defaultValue, onValueChange, min, max, step, ...props },
   ref
 ) {
-  const current = value?.[0] ?? defaultValue?.[0]
+  // Radix modelled a single-value slider as `number[]`, but HeroUI's slider is
+  // a scalar. Forward only one of the two value props: passing the default value
+  // back as `value` on every render silently turns an uncontrolled call site
+  // into a controlled one, so the thumb would snap back after every drag.
+  const isControlled = value !== undefined && value.length > 0
 
   return (
     <HeroSlider
       ref={ref}
       className={cn('w-full', className)}
-      value={current}
-      defaultValue={defaultValue?.[0]}
+      {...(isControlled ? { value: value[0] } : { defaultValue: defaultValue?.[0] })}
       minValue={min}
       maxValue={max}
       step={step}
