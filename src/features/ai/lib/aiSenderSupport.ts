@@ -88,16 +88,42 @@ export const IMAGE_SUBMIT_READY_TIMEOUT_BUFFER = 6000
 const ABORT_PENDING_AUTOMATION_SCRIPT =
   'try{window.__quizlabAbortController&&window.__quizlabAbortController.abort()}catch(e){}'
 
+/**
+ * Bir content için henüz sonuçlanmamış abort komutu.
+ *
+ * Abort fire-and-forget bırakılırsa IPC/renderer gecikmesiyle A isteğinin
+ * abort'u A bittikten **sonra** çalışabilir ve aynı sayfadaki B isteğinin
+ * controller'ını iptal edebilir. Yeni görev başlamadan bu promise beklenir;
+ * böylece gecikmiş abort yeni çalıştırmaya sızamaz.
+ */
+const contentAbortInFlight = new WeakMap<AiContentController, Promise<void>>()
+
 /** Çalışan scripti iptal eder. Yok edilmiş content'e dokunmaz. */
-function abortRunningAutomation(content: AiContentController): void {
-  if (content.isDestroyed?.() === true) return
-  try {
-    void Promise.resolve(content.executeJavaScript(ABORT_PENDING_AUTOMATION_SCRIPT)).catch(() => {
+function abortRunningAutomation(content: AiContentController): Promise<void> {
+  const executeAbort = async () => {
+    if (content.isDestroyed?.() === true) return
+    try {
+      await content.executeJavaScript(ABORT_PENDING_AUTOMATION_SCRIPT)
+    } catch {
       // Navigasyon dokümanı değiştirmiş olabilir; iptal zaten anlamsız.
-    })
-  } catch (error) {
-    reportSuppressedError('aiSender.abortRunningAutomation', { cause: error })
+    }
   }
+  const previous = contentAbortInFlight.get(content)
+  // İlk abort komutu senkron başlatılır: kullanıcı iptali ile script arasında
+  // gereksiz bir mikro-görev gecikmesi oluşmasın. Bekleyen bir abort varsa
+  // sırayı korumak için ona zincirlenir.
+  const run = previous ? previous.catch(() => undefined).then(executeAbort) : executeAbort()
+  contentAbortInFlight.set(content, run)
+  void run.finally(() => {
+    if (contentAbortInFlight.get(content) === run) contentAbortInFlight.delete(content)
+  })
+  return run
+}
+
+/** Yeni bir script başlamadan önce bekleyen abort'ları kapatır. */
+async function waitForPendingAbort(content: AiContentController): Promise<void> {
+  const pending = contentAbortInFlight.get(content)
+  if (pending) await pending.catch(() => undefined)
 }
 
 const contentQueues = new WeakMap<AiContentController, Promise<unknown>>()
@@ -263,6 +289,10 @@ export function queueForContent<T>(
         // güvenli bir durum gereksiz yere kullanıcı müdahalesine kalırdı.
         return { success: false, error: 'cancelled', stage: 'not_started' } as unknown as T
       }
+      // Gecikmiş bir abort komutu yeni script başladıktan sonra çalışırsa bu
+      // isteğin controller'ını iptal ederdi. Yeni görev, bekleyen abort
+      // tamamlanmadan başlamaz.
+      await waitForPendingAbort(content)
       contentRunningVersions.set(content, myVersion)
       try {
         return await task()

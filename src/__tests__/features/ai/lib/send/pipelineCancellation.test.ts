@@ -102,6 +102,39 @@ describe('per-content cancellation', () => {
       await expect(second).resolves.toBe('second')
     })
 
+    it('does not start the newer send until the old abort has finished', async () => {
+      const content = createSendContentMock()
+      const gate = deferred()
+      const abortGate = deferred()
+      content.executeJavaScript = vi.fn(() => abortGate.promise)
+      let firstStarted = false
+      let secondStarted = false
+
+      const first = queueForContent(content, async () => {
+        firstStarted = true
+        await gate.promise
+        return 'first'
+      })
+      await vi.waitFor(() => expect(firstStarted).toBe(true))
+
+      const second = queueForContent(content, async () => {
+        secondStarted = true
+        return 'second'
+      })
+      expectAbortInjection(content)
+
+      // A tamamlanmış olsa bile abort henüz sonuçlanmadıysa B başlamamalı:
+      // gecikmiş abort B'nin controller'ını iptal edebilirdi.
+      gate.resolve()
+      await expect(first).resolves.toBe('first')
+      await Promise.resolve()
+      expect(secondStarted).toBe(false)
+
+      abortGate.resolve()
+      await expect(second).resolves.toBe('second')
+      expect(secondStarted).toBe(true)
+    })
+
     it('does not inject an abort when nothing is running yet', () => {
       const content = createSendContentMock()
       cancelContentSends(content)
