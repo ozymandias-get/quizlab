@@ -55,6 +55,8 @@ const STATUS_CODES = [
   'permission_missing',
   'no_cookies_in_browser',
   'imported',
+  'imported_unverified',
+  'sign_in_required',
   'import_failed',
   'manual_session',
   'signed_out'

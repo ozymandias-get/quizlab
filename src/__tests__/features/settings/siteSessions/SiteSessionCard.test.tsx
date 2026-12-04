@@ -75,6 +75,23 @@ describe('SiteSessionCard', () => {
     expect(screen.getByText(/ws_last_pull/)).toBeInTheDocument()
   })
 
+  it('shows the cookie import time even when the site still needs a sign-in', () => {
+    renderCard(
+      <SiteSessionCard
+        view={{
+          ...VIEW,
+          status: 'sign_in_required',
+          importedAt: '2026-04-08T10:00:00.000Z'
+        }}
+        disabled={false}
+        onToggle={() => {}}
+        t={t}
+      />
+    )
+    expect(screen.getByText('ws_status_sign_in_required')).toBeInTheDocument()
+    expect(screen.getByText(/ws_last_pull/)).toBeInTheDocument()
+  })
+
   it('names the apps the Google row covers', () => {
     renderCard(<SiteSessionCard view={GOOGLE_VIEW} disabled={false} onToggle={() => {}} t={t} />)
     expect(screen.getByText('Gemini')).toBeInTheDocument()

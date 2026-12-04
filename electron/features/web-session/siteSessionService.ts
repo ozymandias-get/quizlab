@@ -24,6 +24,7 @@
 import type { Session } from 'electron'
 import { session as electronSession } from 'electron'
 
+import { getSiteSessionAuthMode } from '../../../shared/constants/siteSessionAuth.js'
 import type {
   NativeMessagingProfileRemovalResult,
   NativeMessagingProfileRenameResult,
@@ -154,7 +155,8 @@ export class SiteSessionService {
           extensionConnected,
           extensionVersionOk,
           lastResult,
-          hasLocalSession
+          hasLocalSession,
+          authMode: getSiteSessionAuthMode(target.siteId)
         })
         return toSiteSessionView(target, enabled, status, importedAt, lastError)
       })

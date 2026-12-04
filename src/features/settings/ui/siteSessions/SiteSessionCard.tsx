@@ -35,6 +35,8 @@ function statusDotTone(status: SiteSessionView['status']): string {
       return 'bg-emerald-500'
     case 'import_failed':
       return 'bg-danger'
+    case 'imported_unverified':
+    case 'sign_in_required':
     case 'signed_out':
     case 'no_cookies_in_browser':
     case 'permission_missing':
@@ -71,8 +73,14 @@ function SiteSessionCard({
    */
   const subtitle =
     view.kind === 'google' && memberNames.length > 0 ? memberNames.join(', ') : view.hostname
+  // The cookie import is worth showing even when the row cannot claim a
+  // verified sign-in: the user can see that the transfer itself happened and
+  // that only the in-app sign-in is left.
   const importedAt =
-    view.status === 'imported' && view.importedAt
+    (view.status === 'imported' ||
+      view.status === 'imported_unverified' ||
+      view.status === 'sign_in_required') &&
+    view.importedAt
       ? new Date(view.importedAt).toLocaleString(i18next.language === 'tr' ? 'tr-TR' : 'en-US')
       : null
   // Every row carries the same visible label, so the switch names its own row:

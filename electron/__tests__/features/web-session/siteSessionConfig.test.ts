@@ -109,6 +109,60 @@ describe('site session status', () => {
     ).toBe('no_cookies_in_browser')
   })
 
+  it('keeps a verified cookie site on the imported status', () => {
+    expect(
+      deriveSiteSessionStatus({
+        enabled: true,
+        extensionConnected: true,
+        extensionVersionOk: true,
+        lastResult: 'imported',
+        hasLocalSession: true,
+        authMode: 'cookies'
+      })
+    ).toBe('imported')
+  })
+
+  it('does not call a cookie import a verified sign-in for a browser-storage site', () => {
+    expect(
+      deriveSiteSessionStatus({
+        enabled: true,
+        extensionConnected: true,
+        extensionVersionOk: true,
+        lastResult: 'imported',
+        hasLocalSession: true,
+        authMode: 'browser_storage'
+      })
+    ).toBe('sign_in_required')
+  })
+
+  it('leaves an unverified site unverified after a cookie import', () => {
+    for (const authMode of ['oauth', 'unknown'] as const) {
+      expect(
+        deriveSiteSessionStatus({
+          enabled: true,
+          extensionConnected: true,
+          extensionVersionOk: true,
+          lastResult: 'imported',
+          hasLocalSession: true,
+          authMode
+        })
+      ).toBe('imported_unverified')
+    }
+  })
+
+  it('treats a device-bound site like a site that needs an in-app sign-in', () => {
+    expect(
+      deriveSiteSessionStatus({
+        enabled: true,
+        extensionConnected: true,
+        extensionVersionOk: true,
+        lastResult: 'imported',
+        hasLocalSession: true,
+        authMode: 'device_bound'
+      })
+    ).toBe('sign_in_required')
+  })
+
   it('reports a failed import and an import that has not happened yet', () => {
     expect(
       deriveSiteSessionStatus({

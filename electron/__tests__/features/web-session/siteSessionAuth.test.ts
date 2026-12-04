@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  getSiteSessionAuthMode,
+  listVerifiedSiteSessionAuthModes
+} from '../../../../shared/constants/siteSessionAuth.js'
+import { SITE_SESSION_COOKIE_DOMAINS } from '../../../../shared/constants/siteSessionCookieDomains.js'
+
+describe('site session auth modes', () => {
+  it('keeps the verified cookie sites on the cookie path', () => {
+    expect(getSiteSessionAuthMode('google')).toBe('cookies')
+    expect(getSiteSessionAuthMode('chatgpt')).toBe('cookies')
+  })
+
+  it('marks DeepSeek as a browser-storage site', () => {
+    // DeepSeek keeps its sign-in in localStorage.userToken. A cookie import
+    // must not be reported as a verified session for it.
+    expect(getSiteSessionAuthMode('deepseek')).toBe('browser_storage')
+  })
+
+  it('returns unknown for every site that has not been verified', () => {
+    const verified = new Set(Object.keys(listVerifiedSiteSessionAuthModes()))
+    for (const siteId of Object.keys(SITE_SESSION_COOKIE_DOMAINS)) {
+      if (verified.has(siteId)) continue
+      expect(getSiteSessionAuthMode(siteId), siteId).toBe('unknown')
+    }
+    expect(getSiteSessionAuthMode('custom:wiki')).toBe('unknown')
+  })
+
+  it('does not resolve prototype-chain ids to a mode', () => {
+    for (const siteId of ['constructor', '__proto__', 'toString', 'valueOf']) {
+      expect(getSiteSessionAuthMode(siteId), siteId).toBe('unknown')
+    }
+  })
+})

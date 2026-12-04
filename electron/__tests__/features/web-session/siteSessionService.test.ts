@@ -77,6 +77,17 @@ const CHATGPT = {
   memberAppIds: ['chatgpt']
 }
 
+const DEEPSEEK = {
+  ...CHATGPT,
+  siteId: 'deepseek',
+  hostname: 'chat.deepseek.com',
+  origins: ['https://chat.deepseek.com'],
+  partition: 'persist:ai_deepseek',
+  cookieDomains: ['.deepseek.com'],
+  labelKey: 'ws_target_deepseek',
+  memberAppIds: ['deepseek']
+}
+
 const LOCAL_COOKIE = { name: 'session', domain: '.chatgpt.com', path: '/', secure: true }
 
 function makeService(
@@ -87,8 +98,10 @@ function makeService(
     extensionVersionOk?: boolean
     lastResult?: 'imported' | 'no_cookies' | 'permission_missing' | 'failed' | null
     lastError?: string | null
+    target?: typeof CHATGPT
   } = {}
 ) {
+  const target = overrides.target ?? CHATGPT
   const remove = vi.fn().mockResolvedValue({})
   const set = vi.fn().mockResolvedValue({})
   const get = vi.fn().mockResolvedValue(overrides.localCookies ?? [])
@@ -105,7 +118,7 @@ function makeService(
       version: 1 as const,
       configVersion: 3,
       targets: {
-        chatgpt: {
+        [target.siteId]: {
           enabled: overrides.enabled ?? false,
           importedAt: null,
           lastResult: overrides.lastResult ?? null,
@@ -120,7 +133,7 @@ function makeService(
   }
   const service = new SiteSessionService({
     config,
-    loadTargets: async () => [CHATGPT],
+    loadTargets: async () => [target],
     resolveSession: () => session as never,
     isExtensionConnected: () => overrides.extensionConnected ?? true,
     isExtensionVersionOk: () => overrides.extensionVersionOk ?? true
@@ -188,6 +201,20 @@ describe('SiteSessionService', () => {
     const { service } = makeService()
     const result = await service.list()
     expect(result.views[0].status).toBe('signed_out')
+  })
+
+  it('does not report a browser-storage site as signed in after a cookie import', async () => {
+    // DeepSeek authenticates through localStorage.userToken: the cookie
+    // import itself is not a verified sign-in, so the row must ask for the
+    // in-app sign-in instead of showing the cookie success.
+    const { service } = makeService({
+      target: DEEPSEEK,
+      enabled: true,
+      lastResult: 'imported',
+      localCookies: [{ ...LOCAL_COOKIE, domain: '.deepseek.com' }]
+    })
+    const result = await service.list()
+    expect(result.views[0].status).toBe('sign_in_required')
   })
 
   it('tells an empty browser apart from a failed import', async () => {

@@ -602,7 +602,7 @@ async function initPairingControls() {
           } else if (response.result === 'permission_missing') {
             showFeedback('Eşleştirildi, ancak bazı siteler için izin eksik.', false)
           } else {
-            showFeedback('Eşleştirildi. Oturumlar aktarıldı.', true)
+            showFeedback('Eşleştirildi. Çerezler aktarıldı; giriş durumu Quizlab’da görünür.', true)
             setSettingsDrawerOpen(false)
           }
           void renderSites()
@@ -717,7 +717,10 @@ async function initImportControls() {
             false
           )
         } else if (!error && response?.success) {
-          showFeedback('Oturumlar aktarıldı. Site oturumu uygulamaya aktarıldı.', true)
+          showFeedback(
+            'Çerezler aktarıldı. Giriş durumu Quizlab’daki site satırında görünür.',
+            true
+          )
         } else {
           showFeedback(
             'Aktarım tamamlanamadı. Quizlab açık olmalı; site izinini ve Chrome oturumunu kontrol edin.',

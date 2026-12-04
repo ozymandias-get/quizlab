@@ -167,7 +167,9 @@ describe('the site session helpers', () => {
       'extension_missing',
       'extension_outdated',
       'permission_missing',
-      'import_failed'
+      'import_failed',
+      'imported_unverified',
+      'sign_in_required'
     ] as const) {
       expect(hasSiteSessionNeedingAttention([view({ enabled: true, status })])).toBe(true)
     }
@@ -177,7 +179,9 @@ describe('the site session helpers', () => {
     expect(
       hasSiteSessionNeedingAttention([
         view({ enabled: false, status: 'permission_missing' }),
-        view({ enabled: false, status: 'no_cookies_in_browser' })
+        view({ enabled: false, status: 'no_cookies_in_browser' }),
+        view({ enabled: false, status: 'imported_unverified' }),
+        view({ enabled: false, status: 'sign_in_required' })
       ])
     ).toBe(false)
   })

@@ -92,7 +92,7 @@ describe('extension popup import feedback', () => {
       { type: 'sync_now', targetId: 'claude' },
       expect.any(Function)
     )
-    expect(document.getElementById('sync-feedback')?.textContent).toContain('Oturumlar aktarıldı')
+    expect(document.getElementById('sync-feedback')?.textContent).toContain('Çerezler aktarıldı')
   })
 
   it('does not switch the automatic preference off after a manual transfer', async () => {
@@ -136,7 +136,7 @@ describe('extension popup import feedback', () => {
       'Bazı oturumlar aktarıldı'
     )
     expect(document.getElementById('sync-feedback')?.textContent).not.toContain(
-      'Oturumlar aktarıldı. Site oturumu'
+      'Çerezler aktarıldı. Giriş durumu'
     )
   })
 
