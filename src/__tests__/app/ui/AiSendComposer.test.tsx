@@ -300,7 +300,9 @@ describe('AiSendComposer (compact draft)', () => {
     renderComposer(<AiSendComposer items={[]} onClearAll={vi.fn()} onSend={vi.fn()} />)
     fireEvent.click(screen.getByTestId('ai-draft-badge'))
     fireEvent.click(screen.getByTestId('ai-draft-overflow'))
-    expect(screen.getByTestId('ai-draft-clear-all')).toBeDisabled()
+    // React Aria renders menu rows as divs, so the disabled contract is
+    // aria-disabled rather than the native `disabled` property.
+    expect(screen.getByTestId('ai-draft-clear-all')).toHaveAttribute('aria-disabled', 'true')
   })
 
   describe('collapsed pill', () => {
@@ -1156,7 +1158,7 @@ describe('AiSendComposer (compact draft)', () => {
 
       expect(screen.queryByRole('button', { name: /ai_send_remove_item/ })).not.toBeInTheDocument()
       fireEvent.click(screen.getByTestId('ai-draft-overflow'))
-      expect(screen.getByTestId('ai-draft-clear-all')).toBeDisabled()
+      expect(screen.getByTestId('ai-draft-clear-all')).toHaveAttribute('aria-disabled', 'true')
 
       await act(async () => {
         release({ success: true })

@@ -8,11 +8,12 @@ interface MenuHarnessProps {
   isOpen: boolean
   triggerRef?: RefObject<HTMLElement | null>
   triggerIsWrapper?: boolean
+  wrap?: boolean
 }
 
-function MenuHarness({ isOpen, triggerRef, triggerIsWrapper = false }: MenuHarnessProps) {
+function MenuHarness({ isOpen, triggerRef, triggerIsWrapper = false, wrap }: MenuHarnessProps) {
   const menuRef = useRef<HTMLDivElement>(null)
-  const setMenuRef = useMenuKeyboardNavigation(menuRef, { onClose: () => {}, triggerRef })
+  const setMenuRef = useMenuKeyboardNavigation(menuRef, { onClose: () => {}, triggerRef, wrap })
 
   return (
     <div>
@@ -150,6 +151,19 @@ describe('useMenuKeyboardNavigation', () => {
     expect(items[0]).toHaveFocus()
     fireEvent.keyDown(items[0], { key: 'ArrowUp' })
     expect(items[0]).toHaveFocus()
+  })
+
+  it('cycles the ends when wrap is enabled for a menu button', () => {
+    const { rerender } = render(<MenuHarness isOpen={false} wrap />)
+    rerender(<MenuHarness isOpen wrap />)
+    const items = screen.getAllByRole('menuitem')
+
+    items[1].focus()
+    fireEvent.keyDown(items[1], { key: 'ArrowDown' })
+    expect(items[0]).toHaveFocus()
+
+    fireEvent.keyDown(items[0], { key: 'ArrowUp' })
+    expect(items[1]).toHaveFocus()
   })
 
   it('jumps to the first / last item with Home and End', () => {

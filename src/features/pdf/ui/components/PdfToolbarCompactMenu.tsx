@@ -1,6 +1,7 @@
 import { PDF_ZOOM_MAX_SCALE, PDF_ZOOM_MIN_SCALE } from '@features/pdf/constants/pdfZoom'
 
 import { MenuItem, MenuSurface } from '@app/components/ui/menu'
+import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
 import { cn } from '@shared/lib/uiUtils'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
@@ -14,13 +15,7 @@ import {
   ZoomIn as ZoomInIcon,
   ZoomOut as ZoomOutIcon
 } from 'lucide-react'
-import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState
-} from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { CurrentScaleComponent, ZoomComponent } from './PdfZoomControls'
@@ -72,6 +67,7 @@ function PdfToolbarCompactMenu({
   const [isOpen, setIsOpen] = useState(false)
   const [vertical, setVertical] = useState<MenuVertical>('top')
   const [horizontal, setHorizontal] = useState<MenuHorizontal>('left')
+  const containerRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
@@ -80,12 +76,20 @@ function PdfToolbarCompactMenu({
     if (returnFocus) triggerRef.current?.focus()
   }, [])
 
-  // WAI-ARIA menu button: focus moves to the first item on open and returns to
-  // the trigger on Escape/selection; outside clicks just dismiss.
+  // Shared ARIA menu keyboard contract: first item on open, arrow/Home/End
+  // movement, Escape and focus restoration. The toolbar menu cycles at the
+  // ends like a menu button, while the shared context-menu default does not.
+  const setMenuRef = useMenuKeyboardNavigation(menuRef, {
+    onClose: () => close(true),
+    triggerRef,
+    wrap: true
+  })
+
+  // Keep the menu inside the visible toolbar band and dismiss it on an outside
+  // pointer.
   useEffect(() => {
     if (!isOpen) return
-    const menu = menuRef.current?.querySelector<HTMLElement>('[role="menu"]')
-    menu?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    const menu = menuRef.current
 
     // Keep the menu inside the visible toolbar band: prefer opening upward,
     // but flip below the trigger (and to the other edge horizontally) when the
@@ -112,7 +116,7 @@ function PdfToolbarCompactMenu({
     }
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) close()
+      if (!containerRef.current?.contains(event.target as Node)) close()
     }
     // Escape is handled only by the menu's React handler. A second document
     // listener would let the same key also close the surrounding layer.
@@ -122,34 +126,8 @@ function PdfToolbarCompactMenu({
     }
   }, [close, isOpen])
 
-  const handleKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        close(true)
-        return
-      }
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-      const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
-      if (items.length === 0) return
-      event.preventDefault()
-      const currentIndex = items.indexOf(document.activeElement as HTMLElement)
-      if (event.key === 'Home') {
-        items[0].focus()
-      } else if (event.key === 'End') {
-        items[items.length - 1].focus()
-      } else {
-        const delta = event.key === 'ArrowDown' ? 1 : -1
-        const nextIndex = (currentIndex + delta + items.length) % items.length
-        items[nextIndex].focus()
-      }
-    },
-    [close]
-  )
-
   return (
-    <div ref={menuRef} className="relative @min-[560px]:hidden">
+    <div ref={containerRef} className="relative @min-[560px]:hidden">
       <WithTooltip label={t('pdf_more_tools')}>
         <IconButton
           ref={triggerRef}
@@ -168,12 +146,12 @@ function PdfToolbarCompactMenu({
       </WithTooltip>
       {isOpen && (
         <MenuSurface
+          ref={setMenuRef}
           className={cn(
             'z-dropdown absolute w-48',
             vertical === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
             horizontal === 'left' ? 'left-0' : 'right-0'
           )}
-          onKeyDown={handleKeyDown}
         >
           {onToggleThumbnailRail && (
             <MenuItem

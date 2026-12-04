@@ -22,14 +22,18 @@ describe('DraftOverflowMenu', () => {
     vi.clearAllMocks()
   })
 
-  it('moves focus to the menu item and returns it to the trigger on Escape', () => {
+  it('opens the menu on the first item and keeps focus on the trigger', () => {
     render(<DraftOverflowMenu onClearAll={vi.fn()} totalItems={2} itemIds={['a', 'b']} />)
 
     const trigger = screen.getByTestId('ai-draft-overflow')
     fireEvent.click(trigger)
 
+    expect(screen.getByTestId('ai-draft-overflow-menu')).toBeInTheDocument()
     const item = screen.getByTestId('ai-draft-clear-all')
-    expect(item).toHaveFocus()
+    // React Aria menus use virtual focus: the trigger keeps DOM focus and the
+    // active row is marked as focused instead of becoming the activeElement.
+    expect(trigger).toHaveFocus()
+    expect(item).toHaveAttribute('data-focused', 'true')
 
     fireEvent.keyDown(item, { key: 'Escape' })
 

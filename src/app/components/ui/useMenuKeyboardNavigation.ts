@@ -9,6 +9,12 @@ interface UseMenuKeyboardNavigationOptions {
    * menu opened — that element remains the fallback.
    */
   triggerRef?: RefObject<HTMLElement | null>
+  /**
+   * Wrap ArrowDown/ArrowUp at the ends. Context menus keep the no-wrap
+   * behaviour they had; toolbar menus follow the WAI-ARIA menu pattern and
+   * cycle through their items.
+   */
+  wrap?: boolean
 }
 
 /**
@@ -32,8 +38,9 @@ const FOCUSABLE_SELECTOR = [
  * for callers that use the ref for positioning / outside-click detection).
  *
  * - focuses the first enabled menuitem when the menu opens
- * - ArrowDown / ArrowUp navigate through enabled menuitems (no wrap-around:
- *   ArrowDown stays on the last item, ArrowUp stays on the first)
+ * - ArrowDown / ArrowUp navigate through enabled menuitems (no wrap-around by
+ *   default: ArrowDown stays on the last item, ArrowUp stays on the first;
+ *   `wrap: true` cycles for menu-button surfaces)
  * - Home / End jump to the first / last enabled menuitem
  * - Escape closes the menu and returns focus to the trigger element, or to
  *   the previously focused element when no trigger was provided
@@ -45,12 +52,16 @@ const FOCUSABLE_SELECTOR = [
  */
 function useMenuKeyboardNavigation(
   menuRef: RefObject<HTMLDivElement | null>,
-  { onClose, triggerRef }: UseMenuKeyboardNavigationOptions
+  { onClose, triggerRef, wrap = false }: UseMenuKeyboardNavigationOptions
 ): (element: HTMLDivElement | null) => void {
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const openerRef = useRef<HTMLElement | null>(null)
   const attachedRef = useRef(false)
+  const listenerRef = useRef<{
+    element: HTMLDivElement
+    handler: (event: KeyboardEvent) => void
+  } | null>(null)
 
   return useCallback(
     (element: HTMLDivElement | null) => {
@@ -88,6 +99,9 @@ function useMenuKeyboardNavigation(
         const handleKeyDown = (event: KeyboardEvent) => {
           if (event.key === 'Escape') {
             event.preventDefault()
+            // The menu is the active layer: an ancestor dialog/document handler
+            // must not also act on the same key press.
+            event.stopPropagation()
             onCloseRef.current()
             restoreFocusToOpener()
             return
@@ -101,10 +115,14 @@ function useMenuKeyboardNavigation(
           let nextIndex = currentIndex
           switch (event.key) {
             case 'ArrowDown':
-              nextIndex = currentIndex === -1 ? 0 : Math.min(currentIndex + 1, items.length - 1)
+              if (wrap) nextIndex = (currentIndex + 1) % items.length
+              else
+                nextIndex = currentIndex === -1 ? 0 : Math.min(currentIndex + 1, items.length - 1)
               break
             case 'ArrowUp':
-              nextIndex = currentIndex === -1 ? items.length - 1 : Math.max(currentIndex - 1, 0)
+              if (wrap) nextIndex = (currentIndex - 1 + items.length) % items.length
+              else
+                nextIndex = currentIndex === -1 ? items.length - 1 : Math.max(currentIndex - 1, 0)
               break
             case 'Home':
               nextIndex = 0
@@ -121,9 +139,19 @@ function useMenuKeyboardNavigation(
         }
 
         element.addEventListener('keydown', handleKeyDown)
+        listenerRef.current = { element, handler: handleKeyDown }
         getItems()[0]?.focus()
       } else if (attachedRef.current) {
         attachedRef.current = false
+
+        // React removes the node after detaching the ref, so the listener has to
+        // be released here: keeping it would pin the menu subtree and this
+        // closure for every menu the user has ever opened.
+        const listener = listenerRef.current
+        if (listener) {
+          listener.element.removeEventListener('keydown', listener.handler)
+          listenerRef.current = null
+        }
 
         // React 19 detaches the ref before removing the node from the DOM, so
         // a removed menuitem still reports as the connected active element
@@ -139,7 +167,7 @@ function useMenuKeyboardNavigation(
         }, 0)
       }
     },
-    [menuRef, triggerRef]
+    [menuRef, triggerRef, wrap]
   )
 }
 

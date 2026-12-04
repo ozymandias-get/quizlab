@@ -1,17 +1,10 @@
 import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
-import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { useConfirmDialog } from '@shared/hooks/useConfirmDialog'
 import { IconButton } from '@shared/ui/components/primitives'
 
+import { Dropdown, Label } from '@heroui/react'
 import { MoreHorizontal, Trash2 } from 'lucide-react'
-import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  memo,
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState
-} from 'react'
+import { memo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface DraftOverflowMenuProps {
@@ -35,6 +28,10 @@ interface DraftOverflowMenuProps {
  * Birden fazla içerik varken yanlışlıkla tümünün silinmesini önlemek için
  * kompakt bir onay (`ConfirmDialog`) istenir; iptal edilirse hiçbir içerik
  * kaybolmaz, onaylanırsa mevcut kuyruk temizleme işlevi çağrılır.
+ *
+ * Menü kabuğu HeroUI Dropdown'dır: konumlandırma, flip, klavye navigasyonu,
+ * dış tıklama, Escape ve focus dönüşü kütüphaneye aittir. Burada yalnızca
+ * uygulamanın onay akışı kalır.
  */
 function DraftOverflowMenu({
   onClearAll,
@@ -43,11 +40,6 @@ function DraftOverflowMenu({
   disabled = false
 }: DraftOverflowMenuProps) {
   const { t } = useTranslation()
-  const [isOpen, setIsOpen] = useState(false)
-  const [placement, setPlacement] = useState<'bottom' | 'top'>('bottom')
-  const wrapperRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
   // Latest queue, so a delayed confirmation can compare against what exists
   // now instead of blindly clearing everything.
   const itemIdsRef = useRef(itemIds)
@@ -58,72 +50,7 @@ function DraftOverflowMenu({
   disabledRef.current = disabled
   const { props: confirmProps, confirm } = useConfirmDialog()
 
-  const closeMenu = useCallback((returnFocus = false) => {
-    setIsOpen(false)
-    if (returnFocus) triggerRef.current?.focus()
-  }, [])
-
-  // WAI-ARIA menu button behaviour: focus the first item, cycle with the arrow
-  // keys and give focus back to the trigger on Escape. Also measures the
-  // trigger before paint and flips the menu above it when there is no room
-  // below, so the single item cannot end up clipped off-screen.
-  useLayoutEffect(() => {
-    if (!isOpen) return
-
-    const trigger = triggerRef.current
-    const menu = menuRef.current
-    if (trigger && menu) {
-      const rect = trigger.getBoundingClientRect()
-      const spaceBelow = window.innerHeight - rect.bottom
-      const spaceAbove = rect.top
-      setPlacement(spaceBelow < menu.offsetHeight + 8 && spaceAbove > spaceBelow ? 'top' : 'bottom')
-    }
-
-    menu?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus()
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!wrapperRef.current?.contains(event.target as Node)) closeMenu()
-    }
-    // Escape is handled only by the menu's own React handler. A second
-    // document-level listener would close the surrounding dialog as well.
-    document.addEventListener('pointerdown', handlePointerDown, true)
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown, true)
-    }
-  }, [closeMenu, isOpen])
-
-  const handleMenuKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        closeMenu(true)
-        return
-      }
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-
-      const items = [
-        ...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ??
-          [])
-      ]
-      if (items.length === 0) return
-
-      event.preventDefault()
-      const currentIndex = items.indexOf(document.activeElement as HTMLElement)
-      if (event.key === 'Home') {
-        items[0].focus()
-      } else if (event.key === 'End') {
-        items[items.length - 1].focus()
-      } else {
-        const delta = event.key === 'ArrowDown' ? 1 : -1
-        items[(currentIndex + delta + items.length) % items.length].focus()
-      }
-    },
-    [closeMenu]
-  )
-
   const handleRequestClear = useCallback(async () => {
-    closeMenu()
     // Gönderim sürerken kuyruk temizlenmez: snapshot sabit kalmalı.
     if (disabledRef.current) return
     // Yalnızca onay VERİLDİĞİNDE temizle; iptal hiçbir içeriğe dokunmaz.
@@ -156,52 +83,46 @@ function DraftOverflowMenu({
 
       snapshot = [...current]
     }
-  }, [closeMenu, confirm, onClearAll, t])
+  }, [confirm, onClearAll, t])
 
   return (
-    <div ref={wrapperRef} className="relative shrink-0">
-      <IconButton
-        ref={triggerRef}
-        type="button"
-        variant="ghost"
-        size="compact"
-        onClick={() => setIsOpen((prev) => !prev)}
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        aria-label={t('ai_send_more_actions')}
-        data-testid="ai-draft-overflow"
-        className="text-muted hover:text-foreground hover:bg-default"
-      >
-        <MoreHorizontal className="size-4" aria-hidden />
-      </IconButton>
-
-      {isOpen && (
-        <MenuSurface
-          ref={menuRef}
-          role="menu"
-          data-testid="ai-draft-overflow-menu"
-          onKeyDown={handleMenuKeyDown}
-          // Below the trigger by default. Cards do not clip overflow, but near
-          // the bottom edge the menu flips upward so it stays on screen.
-          className={`motion-fast absolute right-0 w-52 ${
-            placement === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'
-          }`}
+    <>
+      <Dropdown>
+        <IconButton
+          type="button"
+          variant="ghost"
+          size="compact"
+          aria-label={t('ai_send_more_actions')}
+          data-testid="ai-draft-overflow"
+          className="text-muted hover:text-foreground hover:bg-default shrink-0"
         >
-          <MenuItem
-            data-testid="ai-draft-clear-all"
-            aria-label={t('ai_send_clear_all')}
-            disabled={disabled || totalItems === 0}
-            danger
-            icon={<Trash2 />}
-            onClick={handleRequestClear}
+          <MoreHorizontal className="size-4" aria-hidden />
+        </IconButton>
+
+        <Dropdown.Popover placement="bottom end" offset={6} className="w-52" data-escape-owned="">
+          <Dropdown.Menu
+            aria-label={t('ai_send_more_actions')}
+            data-testid="ai-draft-overflow-menu"
+            onAction={() => {
+              void handleRequestClear()
+            }}
           >
-            {t('ai_send_clear_all')}
-          </MenuItem>
-        </MenuSurface>
-      )}
+            <Dropdown.Item
+              id="clear-all"
+              textValue={t('ai_send_clear_all')}
+              variant="danger"
+              isDisabled={disabled || totalItems === 0}
+              data-testid="ai-draft-clear-all"
+            >
+              <Trash2 className="size-3.5 shrink-0" aria-hidden />
+              <Label>{t('ai_send_clear_all')}</Label>
+            </Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
 
       <ConfirmDialog {...confirmProps} />
-    </div>
+    </>
   )
 }
 
