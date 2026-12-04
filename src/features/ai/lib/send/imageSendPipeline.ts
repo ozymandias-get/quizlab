@@ -19,7 +19,11 @@ import {
 } from '../aiSenderSupport'
 import { isContentCancelled, mergePromptText } from '../aiSenderSupport'
 import { reportSelectorRepair } from '../selectorRepair/reportSelectorRepair'
-import { copyImageToClipboardWithRetry, createClipboardRestore } from './imageClipboard'
+import {
+  acquireClipboardLease,
+  copyImageToClipboardWithRetry,
+  createClipboardRestore
+} from './imageClipboard'
 import { isPasteIgnoredByPage, reportSubmitReadyFailure } from './imageSendSubmitDiagnosis'
 import { executePipelineStep, resolveSubmitOutcome } from './pipelineUtils'
 import { isSendError, resolveSendContext } from './resolveSendContext'
@@ -220,98 +224,116 @@ export async function executeImageSendPipeline(
           )
         )
       }
-      const copied = await copyImageToClipboardWithRetry({
-        copyImageToClipboard,
-        imageDataUrl,
-        // Tek gönderim = tek snapshot: tüm görseller aynı kapsamı taşır,
-        // restore bir kez ve yalnızca bu gönderimin girdisini çözer.
-        scope: clipboard.scopeId,
-        diagnostics
-      })
-      if (!copied) {
-        return finish(
-          attachDiagnostics(
-            { success: false, error: 'clipboard_failed' },
-            diagnostics,
-            requestStartedAt
+      const releaseClipboardLease = await acquireClipboardLease()
+      try {
+        if (isContentCancelled(content)) {
+          return finish(
+            attachDiagnostics({ success: false, error: 'cancelled' }, diagnostics, requestStartedAt)
           )
-        )
-      }
+        }
+        const copied = await copyImageToClipboardWithRetry({
+          copyImageToClipboard,
+          imageDataUrl,
+          // Tek gönderim = tek snapshot: tüm görseller aynı kapsamı taşır,
+          // restore bir kez ve yalnızca bu gönderimin girdisini çözer.
+          scope: clipboard.scopeId,
+          diagnostics
+        })
+        if (!copied) {
+          return finish(
+            attachDiagnostics(
+              { success: false, error: 'clipboard_failed' },
+              diagnostics,
+              requestStartedAt
+            )
+          )
+        }
 
-      let pasteSuccess = false
-      if (canUseContent(content, scheduledContent) && typeof content.paste === 'function') {
-        // Pano yazımı asenkron: kullanıcı kopyalama sürerken iptal edebilir ya
-        // da yeni bir gönderim başlatabilir. Bu noktada yapıştırmak, iptal
-        // edilmiş isteğin görselini yeni taslağa sokar. `canUseContent`
-        // yalnızca kimlik ve yok edilme durumunu kontrol eder; iptal ayrı bir
-        // durumdur.
-        if (isContentCancelled(content)) {
-          return finish(
-            attachDiagnostics({ success: false, error: 'cancelled' }, diagnostics, requestStartedAt)
-          )
+        let pasteSuccess = false
+        if (canUseContent(content, scheduledContent) && typeof content.paste === 'function') {
+          // Pano yazımı asenkron: kullanıcı kopyalama sürerken iptal edebilir ya
+          // da yeni bir gönderim başlatabilir. Bu noktada yapıştırmak, iptal
+          // edilmiş isteğin görselini yeni taslağa sokar. `canUseContent`
+          // yalnızca kimlik ve yok edilme durumunu kontrol eder; iptal ayrı bir
+          // durumdur.
+          if (isContentCancelled(content)) {
+            return finish(
+              attachDiagnostics(
+                { success: false, error: 'cancelled' },
+                diagnostics,
+                requestStartedAt
+              )
+            )
+          }
+          try {
+            pasteSuccess = await content.paste()
+          } catch (err) {
+            reportSuppressedError('imageSend.nativePaste', { cause: err })
+            // A rejected response does not prove that the paste did not occur.
+            clipboard.markPasteCompleted()
+            stage = 'uncertain'
+            return finish(
+              attachDiagnostics(
+                { success: false, error: 'paste_not_applied' },
+                diagnostics,
+                requestStartedAt
+              )
+            )
+          }
         }
-        try {
-          pasteSuccess = await content.paste()
-        } catch (err) {
-          reportSuppressedError('imageSend.nativePaste', { cause: err })
-          // A rejected response does not prove that the paste did not occur.
-          clipboard.markPasteCompleted()
-          stage = 'uncertain'
+        if (!pasteSuccess) {
+          if (!canUseContent(content, scheduledContent)) {
+            return finish(
+              attachDiagnostics(
+                { success: false, error: 'webview_destroyed' },
+                diagnostics,
+                requestStartedAt
+              )
+            )
+          }
+          // Native yapıştırma yanıtı beklenirken de iptal edilebilir; fallback de
+          // hedefe içerik yazar.
+          if (isContentCancelled(content)) {
+            return finish(
+              attachDiagnostics(
+                { success: false, error: 'cancelled' },
+                diagnostics,
+                requestStartedAt
+              )
+            )
+          }
+          const fallback = await safeContentPaste(content, { skipNative: true })
+          if (fallback === null) {
+            clipboard.markPasteCompleted()
+            stage = 'uncertain'
+            return finish(
+              attachDiagnostics(
+                { success: false, error: 'paste_not_applied' },
+                diagnostics,
+                requestStartedAt
+              )
+            )
+          }
+          pasteSuccess = fallback
+        }
+        if (!pasteSuccess) {
           return finish(
             attachDiagnostics(
-              { success: false, error: 'paste_not_applied' },
+              { success: false, error: 'paste_failed' },
               diagnostics,
               requestStartedAt
             )
           )
         }
+        // Bu görsel hedefe girdi. Bundan sonraki **her** hata "kısmi uygulama"
+        // anlamına gelir: aynı görselleri tekrar göndermek kutuda ikinci kopya
+        // bırakır, bu yüzden aşama burada bir kez ve yükseltilerek sabitlenir.
+        stage = 'partial'
+        // Even a later failure must leave the last paste time to read the clipboard.
+        clipboard.markPasteCompleted()
+      } finally {
+        releaseClipboardLease()
       }
-      if (!pasteSuccess) {
-        if (!canUseContent(content, scheduledContent)) {
-          return finish(
-            attachDiagnostics(
-              { success: false, error: 'webview_destroyed' },
-              diagnostics,
-              requestStartedAt
-            )
-          )
-        }
-        // Native yapıştırma yanıtı beklenirken de iptal edilebilir; fallback de
-        // hedefe içerik yazar.
-        if (isContentCancelled(content)) {
-          return finish(
-            attachDiagnostics({ success: false, error: 'cancelled' }, diagnostics, requestStartedAt)
-          )
-        }
-        const fallback = await safeContentPaste(content, { skipNative: true })
-        if (fallback === null) {
-          clipboard.markPasteCompleted()
-          stage = 'uncertain'
-          return finish(
-            attachDiagnostics(
-              { success: false, error: 'paste_not_applied' },
-              diagnostics,
-              requestStartedAt
-            )
-          )
-        }
-        pasteSuccess = fallback
-      }
-      if (!pasteSuccess) {
-        return finish(
-          attachDiagnostics(
-            { success: false, error: 'paste_failed' },
-            diagnostics,
-            requestStartedAt
-          )
-        )
-      }
-      // Bu görsel hedefe girdi. Bundan sonraki **her** hata "kısmi uygulama"
-      // anlamına gelir: aynı görselleri tekrar göndermek kutuda ikinci kopya
-      // bırakır, bu yüzden aşama burada bir kez ve yükseltilerek sabitlenir.
-      stage = 'partial'
-      // Even a later failure must leave the last paste time to read the clipboard.
-      clipboard.markPasteCompleted()
       // Site asenkron işliyorsa bir sonraki yapıştırmadan önce gerçek hazır
       // olma doğrulaması: sabit milisaniye beklemiyoruz. Submit-ready betiği
       // giriş alanının/butonun etkileşime hazır olduğunu DOM üzerinden doğrular

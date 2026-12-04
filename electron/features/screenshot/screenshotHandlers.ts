@@ -6,10 +6,10 @@ import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import {
   type ClipboardSnapshotData,
-  readClipboardSnapshot,
+  enqueueClipboardWrite,
   readClipboardSnapshotWithStatus,
   writeClipboardImage,
-  writeClipboardSnapshot
+  writeClipboardSnapshotUnlocked
 } from '../../core/systemHandlers/clipboardApi.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 
@@ -91,6 +91,22 @@ interface SnapshotReservation {
  * - When the stack is full the caller must refuse the copy: overwriting the
  *   clipboard without a way back loses the user's content.
  */
+/**
+ * Pano hâlâ uygulamanın en son yazdığı görseli mi taşıyor?
+ *
+ * Ek metin/HTML varlığı "bizim görselimiz + kullanıcının yeni içeriği" demektir;
+ * bu durumda pano bizim değildir. Okuma başarısızsa sahiplik kanıtlanamaz.
+ */
+async function clipboardStillHoldsAppImage(): Promise<boolean> {
+  if (!lastAppClipboardImage) return false
+  const current = await readClipboardSnapshotWithStatus()
+  if (!current.ok) return false
+  if (current.data.text !== undefined || current.data.html !== undefined) return false
+  return Boolean(
+    current.data.image && sameClipboardImage(lastAppClipboardImage, current.data.image)
+  )
+}
+
 async function reserveClipboardSnapshot(scope?: string): Promise<SnapshotReservation> {
   try {
     if (scope) {
@@ -99,7 +115,16 @@ async function reserveClipboardSnapshot(scope?: string): Promise<SnapshotReserva
       // loop) and all carry the same scope, so a second copy of the same scope
       // cannot be racing this lookup. Concurrent copies would need a real lock.
       const existing = clipboardSnapshots.find((snapshot) => snapshot.scope === scope)
-      if (existing) return { pushed: false, entry: existing }
+      if (existing) {
+        // Aynı gönderimin sonraki görseli: pano hâlâ uygulamanın bıraktığı
+        // görseli mi taşıyor? Kullanıcı araya yeni metin/görsel kopyaladıysa
+        // sonraki görseli yazmak o içeriği ezerdi.
+        if (borrowCycleWroteImage && !(await clipboardStillHoldsAppImage())) {
+          Logger.warn('[Clipboard] Copy refused: clipboard changed during send')
+          return { pushed: false, entry: null }
+        }
+        return { pushed: false, entry: existing }
+      }
     }
 
     if (clipboardSnapshots.length >= MAX_CLIPBOARD_SNAPSHOTS) {
@@ -112,13 +137,22 @@ async function reserveClipboardSnapshot(scope?: string): Promise<SnapshotReserva
     if (source) {
       snapshot = { text: source.text, html: source.html, image: source.image }
     } else {
-      snapshot = await readClipboardSnapshot()
+      const read = await readClipboardSnapshotWithStatus()
       // The read is asynchronous, so a concurrent handler may have pushed an
       // entry — and overwritten the clipboard — while it was in flight. The
       // entry holds the one true pre-overwrite state; this read may have
       // landed after that write and captured the temporary image instead.
       const raced = clipboardSnapshots[0]
-      if (raced) snapshot = { text: raced.text, html: raced.html, image: raced.image }
+      if (raced) {
+        snapshot = { text: raced.text, html: raced.html, image: raced.image }
+      } else if (!read.ok) {
+        // Okunamayan/eksik pano "boş pano" değildir. Yedek alınamadan yazmak,
+        // kullanıcının içeriğini geri dönüşsüz siler.
+        Logger.warn('[Clipboard] Snapshot refused: clipboard could not be read reliably')
+        return { pushed: false, entry: null }
+      } else {
+        snapshot = read.data
+      }
     }
 
     const entry: ClipboardSnapshot = {
@@ -167,8 +201,10 @@ function discardClipboardSnapshot(entry: ClipboardSnapshot): void {
  * is the last point at which the owner is definitely gone.
  */
 export async function resetClipboardSnapshots(): Promise<void> {
+  // `restoreClipboard` başarısız/skip olsa bile ilgili girdiyi önceden çıkarır;
+  // bu yüzden döngü yığın boşalana kadar devam edebilir.
   while (clipboardSnapshots.length > 0) {
-    if (!(await restoreClipboard())) break
+    await restoreClipboard()
   }
   resetBorrowCycle()
 }
@@ -230,16 +266,21 @@ async function shouldRestoreSnapshot(entry: ClipboardSnapshot): Promise<boolean>
   if (!borrowCycleWroteImage || !lastAppClipboardImage) return false
 
   const current = await readClipboardSnapshotWithStatus()
-  if (!current.ok) return true
+  // Okunamayan pano "boş pano" değildir; sahiplik doğrulanamıyorsa yazma.
+  if (!current.ok) return false
   if (!hasClipboardContent(current.data)) {
     // Pano boş: snapshot da boşsa yazmak no-op; doluysa kullanıcı temizledi.
     return !hasClipboardContent(entry)
   }
   if (sameClipboardContent(entry, current.data)) return true
   if (current.data.image) {
-    // Pano bizim yazdığımız görseli hâlâ taşıyorsa geri yazılabilir. Farklı bir
-    // görsel varsa kullanıcı yeni bir görsel kopyalamıştır; onu ezme.
-    return sameClipboardImage(lastAppClipboardImage, current.data.image)
+    // Pano bizim yazdığımız görseli taşıyorsa geri yazılabilir; ancak yanına
+    // yeni metin/HTML eklendiyse bu kullanıcının yeni içeriğidir, ezilmez.
+    return (
+      sameClipboardImage(lastAppClipboardImage, current.data.image) &&
+      current.data.text === undefined &&
+      current.data.html === undefined
+    )
   }
   // Pano artık görsel değil ve snapshot'la da aynı değil: kullanıcı içeriği.
   return false
@@ -252,14 +293,20 @@ async function restoreClipboard(scope?: string): Promise<boolean> {
       if (index === -1) return false
       const [snapshot] = clipboardSnapshots.splice(index, 1)
       if (clipboardSnapshots.length > 0) return true
-      if (!(await shouldRestoreSnapshot(snapshot))) {
-        Logger.info('[Clipboard] Clipboard changed by the user; keeping their content')
+      // Sahiplik kontrolü ve gerçek yazma aynı FIFO diliminde yapılır; araya
+      // başka bir app copy'si girip snapshot'ı tüketemez.
+      return enqueueClipboardWrite(async () => {
+        if (!(await shouldRestoreSnapshot(snapshot))) {
+          Logger.info(
+            '[Clipboard] Restore skipped: clipboard content cannot be verified as ours; user content preserved'
+          )
+          resetBorrowCycle()
+          return false
+        }
+        const restored = await writeClipboardSnapshotUnlocked(snapshot)
         resetBorrowCycle()
-        return true
-      }
-      const restored = await writeClipboardSnapshot(snapshot)
-      resetBorrowCycle()
-      return restored
+        return restored
+      })
     }
 
     const snapshot = clipboardSnapshots.pop()
@@ -269,14 +316,18 @@ async function restoreClipboard(scope?: string): Promise<boolean> {
     // outermost restore writes the user's original content back.
     if (clipboardSnapshots.length > 0) return true
 
-    if (!(await shouldRestoreSnapshot(snapshot))) {
-      Logger.info('[Clipboard] Clipboard changed by the user; keeping their content')
+    return enqueueClipboardWrite(async () => {
+      if (!(await shouldRestoreSnapshot(snapshot))) {
+        Logger.info(
+          '[Clipboard] Restore skipped: clipboard content cannot be verified as ours; user content preserved'
+        )
+        resetBorrowCycle()
+        return false
+      }
+      const restored = await writeClipboardSnapshotUnlocked(snapshot)
       resetBorrowCycle()
-      return true
-    }
-    const restored = await writeClipboardSnapshot(snapshot)
-    resetBorrowCycle()
-    return restored
+      return restored
+    })
   } catch (error) {
     // A clipboard refusal is logged and reported as `false` by the adapter
     // itself, so this only catches an unexpected throw — but dropping it would

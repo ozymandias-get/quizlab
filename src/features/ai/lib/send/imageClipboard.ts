@@ -33,6 +33,33 @@ const CLIPBOARD_COPY_ATTEMPTS = 3
  */
 export const RESTORE_SETTLE_MS = 700
 
+/**
+ * Copy→paste çiftinin pano üzerinde atomik görünmesini sağlayan süreç-içi kira.
+ *
+ * Pano uygulama genelinde tek bir kaynaktır; iki sekmenin görsel gönderimi
+ * birbirine karışırsa A'nın yapıştırması B'nin görselini alabilir. Main
+ * süreçteki FIFO yalnızca *yazmaları* sıralar, copy ile paste arasındaki
+ * boşluğu kapatmaz. Bu kira o boşluğu kapatır; her görselin copy+paste çifti
+ * tamamlanmadan başka bir gönderim panoyu değiştiremez.
+ */
+let clipboardLeaseTail: Promise<void> = Promise.resolve()
+
+export async function acquireClipboardLease(): Promise<() => void> {
+  let release!: () => void
+  const current = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const previous = clipboardLeaseTail
+  clipboardLeaseTail = previous.then(() => current)
+  await previous
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    release()
+  }
+}
+
 let clipboardScopeCounter = 0
 
 /** Unique, bounded ownership key (validated again in the main process). */
