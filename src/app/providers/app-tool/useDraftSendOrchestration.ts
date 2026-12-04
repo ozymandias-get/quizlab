@@ -1,5 +1,5 @@
 import type { AiSendOptions } from '@features/ai'
-import { resolveAutoSend } from '@features/ai'
+import { canConsumeDraftForSendResult, resolveAutoSend } from '@features/ai'
 
 import { Logger } from '@shared/lib/logger'
 
@@ -55,34 +55,11 @@ interface SendRun {
 /**
  * Taslağın hedefe **gerçekten devredildiği** sonuçlar.
  *
- * `success` tek başına bu soruyu yanıtlamaz: teslimatı doğrulanamamış bir
- * gönderim de `success: true` dönebilir. Kuyruğu temizlemek, o anda hâlâ
- * kullanıcının tek kopyası olan taslağı silmek demektir. Bu yüzden temizlik
- * yalnızca içeriğin sitede hazırlandığı (`input_only`) veya teslimatın
- * gözlendiği (`observed`) durumlarda yapılır.
- *
- * `blocked` / `not_attempted` gönderimin hiç yapılmadığını, `partial` /
- * `uncertain` ise hedefe dokunulmuş olabileceğini bildirir. Üçünde de taslak
- * korunur; kullanıcı güvenli biçimde devam eder.
+ * Karar tek bir ortak sözleşmeden (`canConsumeDraftForSendResult`) okunur:
+ * Composer'ın "belirsiz/başarısız" saydığı bir sonuç burada asla taslak
+ * tüketmez. `success` tek başına yeterli değildir; hata, güvensiz aşama,
+ * doğrulanmamış veya bilinmeyen submit sonucu taslağı korur.
  */
-function isDraftConsumedBy(result: AiSendResult): boolean {
-  if (!result.success) return false
-  if (
-    result.stage === 'not_started' ||
-    result.stage === 'partial' ||
-    result.stage === 'uncertain'
-  ) {
-    return false
-  }
-  if (
-    result.submitOutcome === 'delivery_unconfirmed' ||
-    result.submitOutcome === 'blocked' ||
-    result.submitOutcome === 'not_attempted'
-  ) {
-    return false
-  }
-  return true
-}
 
 function mergeNoteWithBody(note: string | undefined, body: string): string | undefined {
   const normalizedNote = note?.trim()
@@ -154,7 +131,7 @@ export function useDraftSendOrchestration({
         // saklardı.
         return {
           result: sendResult,
-          sentItemIds: isDraftConsumedBy(sendResult) ? plan.itemIds : []
+          sentItemIds: canConsumeDraftForSendResult(sendResult) ? plan.itemIds : []
         }
       }
 
@@ -204,7 +181,7 @@ export function useDraftSendOrchestration({
       }
       return {
         result: sendResult,
-        sentItemIds: isDraftConsumedBy(sendResult) ? plan.itemIds : []
+        sentItemIds: canConsumeDraftForSendResult(sendResult) ? plan.itemIds : []
       }
     },
     [providerId, sendBulkToAI, sendTextToAI]

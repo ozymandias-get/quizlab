@@ -129,7 +129,7 @@ describe('AppToolContext - queue behavior', () => {
   it('queues text to draft when autoSend is on (composer must show before send)', async () => {
     vi.useRealTimers()
     mockState.autoSend = true
-    mockState.sendTextToAI.mockResolvedValue({ success: true })
+    mockState.sendTextToAI.mockResolvedValue({ success: true, stage: 'applied' })
     const { result } = renderHook(() => useQueueAndActions(), { wrapper })
 
     await act(async () => {
@@ -183,7 +183,7 @@ describe('AppToolContext - queue behavior', () => {
 
   it('sends multiple images as ONE bulk message with the note once', async () => {
     vi.useRealTimers()
-    mockState.sendBulkToAI.mockResolvedValue({ success: true })
+    mockState.sendBulkToAI.mockResolvedValue({ success: true, stage: 'applied' })
     const { result } = renderHook(() => useQueueAndActions(), { wrapper })
 
     act(() => {
@@ -211,7 +211,7 @@ describe('AppToolContext - queue behavior', () => {
 
   it('sends text+image as one message (no per-image submit, no silent split)', async () => {
     vi.useRealTimers()
-    mockState.sendBulkToAI.mockResolvedValue({ success: true })
+    mockState.sendBulkToAI.mockResolvedValue({ success: true, stage: 'applied' })
     const { result } = renderHook(() => useQueueAndActions(), { wrapper })
 
     act(() => {
@@ -251,7 +251,7 @@ describe('AppToolContext - queue behavior', () => {
 
   it('sends text-only drafts as a single message', async () => {
     vi.useRealTimers()
-    mockState.sendTextToAI.mockResolvedValue({ success: true, mode: 'mixed' })
+    mockState.sendTextToAI.mockResolvedValue({ success: true, mode: 'mixed', stage: 'applied' })
     const { result } = renderHook(() => useQueueAndActions(), { wrapper })
 
     act(() => {

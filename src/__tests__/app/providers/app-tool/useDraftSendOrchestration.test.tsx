@@ -37,8 +37,8 @@ function imageItemAt(id: string, page: number): AiDraftItem {
 
 describe('useDraftSendOrchestration', () => {
   const buildHarness = (initial: AiDraftItem[] = [], providerId = 'chatgpt') => {
-    const sendTextToAI = vi.fn().mockResolvedValue({ success: true })
-    const sendBulkToAI = vi.fn().mockResolvedValue({ success: true })
+    const sendTextToAI = vi.fn().mockResolvedValue({ success: true, stage: 'applied' })
+    const sendBulkToAI = vi.fn().mockResolvedValue({ success: true, stage: 'applied' })
     const pendingAiItemsRef: { current: AiDraftItem[] } = { current: initial }
     const setPendingAiItems = vi.fn()
 
@@ -213,9 +213,9 @@ describe('useDraftSendOrchestration', () => {
 
   it('prevents concurrent sends via the in-flight guard', async () => {
     const { result, sendTextToAI } = buildHarness([textItem('t1', 'a')])
-    let resolveFirst!: (v: { success: boolean }) => void
+    let resolveFirst!: (v: { success: boolean; stage?: string }) => void
     sendTextToAI.mockImplementationOnce(
-      () => new Promise<{ success: boolean }>((resolve) => (resolveFirst = resolve))
+      () => new Promise<{ success: boolean; stage?: string }>((resolve) => (resolveFirst = resolve))
     )
 
     let first: Promise<{ success: boolean }> = result.current.sendPendingAiItems()
@@ -223,7 +223,7 @@ describe('useDraftSendOrchestration', () => {
     await act(async () => {
       second = await result.current.sendPendingAiItems()
     })
-    resolveFirst({ success: true })
+    resolveFirst({ success: true, stage: 'applied' })
     await act(async () => {
       await first
     })
@@ -243,7 +243,7 @@ describe('useDraftSendOrchestration', () => {
     expect(res).toEqual({ success: false, error: 'API error: 500' })
     expect(setPendingAiItems).not.toHaveBeenCalled()
 
-    sendTextToAI.mockResolvedValueOnce({ success: true })
+    sendTextToAI.mockResolvedValueOnce({ success: true, stage: 'applied' })
     await act(async () => {
       res = await result.current.sendPendingAiItems()
     })
@@ -256,7 +256,7 @@ describe('useDraftSendOrchestration', () => {
 
   it('propagates a staged (auto-send off) result without claiming delivery', async () => {
     const { result, sendTextToAI } = buildHarness([textItem('t1', 'hi')], 'chatgpt')
-    sendTextToAI.mockResolvedValueOnce({ success: true, mode: 'staged' })
+    sendTextToAI.mockResolvedValueOnce({ success: true, mode: 'staged', stage: 'applied' })
 
     let res: { success: boolean; mode?: string } = { success: false }
     await act(async () => {
@@ -369,6 +369,76 @@ describe('useDraftSendOrchestration', () => {
       // Mevcut davranış korunur: içerik site kutusuna yazıldı, taslak düştü.
       expect(setPendingAiItems).toHaveBeenCalledTimes(1)
     })
+
+    it('keeps the draft when success carries no stage or submit outcome', async () => {
+      // Eski/bozuk bir üretici `{ success: true }` dönebilir. Bu, teslimatın
+      // kanıtı değildir; Composer da bu sonucu belirsiz sayar.
+      const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
+      sendTextToAI.mockResolvedValueOnce({ success: true })
+
+      await act(async () => {
+        await result.current.sendPendingAiItems()
+      })
+
+      expect(setPendingAiItems).not.toHaveBeenCalled()
+    })
+
+    it('keeps the draft when the submit outcome is unknown', async () => {
+      const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
+      sendTextToAI.mockResolvedValueOnce({
+        success: true,
+        stage: 'applied',
+        submitOutcome: 'future_outcome'
+      })
+
+      await act(async () => {
+        await result.current.sendPendingAiItems()
+      })
+
+      expect(setPendingAiItems).not.toHaveBeenCalled()
+    })
+
+    it.each(['not_started', 'partial', 'uncertain'] as const)(
+      'keeps the draft when success contradicts stage %s',
+      async (stage) => {
+        const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
+        sendTextToAI.mockResolvedValueOnce({ success: true, stage })
+
+        await act(async () => {
+          await result.current.sendPendingAiItems()
+        })
+
+        expect(setPendingAiItems).not.toHaveBeenCalled()
+      }
+    )
+
+    it('keeps the draft for a contradictory success + error result', async () => {
+      const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
+      sendTextToAI.mockResolvedValueOnce({
+        success: true,
+        stage: 'applied',
+        error: 'paste_failed'
+      })
+
+      await act(async () => {
+        await result.current.sendPendingAiItems()
+      })
+
+      expect(setPendingAiItems).not.toHaveBeenCalled()
+    })
+
+    it('clears the draft for the API success contract (stage applied, no submitOutcome)', async () => {
+      // API gönderimi teslimatı kendi store'una yazar; gerçek sözleşmesi
+      // `{ success: true, stage: 'applied' }` şeklindedir.
+      const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
+      sendTextToAI.mockResolvedValueOnce({ success: true, stage: 'applied' })
+
+      await act(async () => {
+        await result.current.sendPendingAiItems()
+      })
+
+      expect(setPendingAiItems).toHaveBeenCalledTimes(1)
+    })
   })
 
   /**
@@ -384,7 +454,7 @@ describe('useDraftSendOrchestration', () => {
       // Gönderim sürerken kullanıcı yeni bir öğe ekliyor.
       sendTextToAI.mockImplementationOnce(async () => {
         pendingAiItemsRef.current = [...snapshot, textItem('t2', 'second')]
-        return { success: true }
+        return { success: true, stage: 'applied' }
       })
 
       await act(async () => {
@@ -402,7 +472,7 @@ describe('useDraftSendOrchestration', () => {
       const { result, sendTextToAI, pendingAiItemsRef, setPendingAiItems } = buildHarness(snapshot)
       sendTextToAI.mockImplementationOnce(async () => {
         pendingAiItemsRef.current = [...snapshot, textItem('t2', 'second')]
-        return { success: true }
+        return { success: true, stage: 'applied' }
       })
 
       await act(async () => {

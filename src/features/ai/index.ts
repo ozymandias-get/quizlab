@@ -30,6 +30,14 @@ export {
   replaceRecentAiWork
 } from './lib/recentWork'
 export { normalizeExecutionResult } from './lib/send/scriptExecution'
+export {
+  canConsumeDraftForSendResult,
+  isKnownSendStage,
+  isUnsafeSendStage,
+  isVerifiedSubmitOutcome,
+  readSendResultError,
+  type SendResultLike
+} from './lib/send/sendResultSemantics'
 /**
  * The app-layer messaging provider measures `contentReadyMs` with the same
  * clock and rounding helpers that the send pipelines use for their own

@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 type Payload = { noteText?: string; autoSend?: boolean }
 
 function setup(autoSend = false) {
-  const onSend = vi.fn(async (_payload: Payload) => ({ success: true }) as unknown)
+  const onSend = vi.fn(
+    async (_payload: Payload) => ({ success: true, stage: 'applied' }) as unknown
+  )
   const setIsExpanded = vi.fn()
   const setStoredExpanded = vi.fn()
   const { result } = renderHook(() =>
@@ -101,7 +103,7 @@ describe('useComposerSendAction', () => {
    */
   describe('draft note lifecycle', () => {
     it.each([
-      ['delivered', { success: true }],
+      ['delivered', { success: true, stage: 'applied' }],
       ['staged', { success: true, mode: 'staged', stage: 'applied' }]
     ])('clears the note after a %s send', async (_case, response) => {
       const { result, onSendSucceeded } = setupWith({
@@ -159,7 +161,7 @@ describe('useComposerSendAction', () => {
   // "sent" either. Success feedback is gone entirely, so it reports nothing.
   it('returns to idle after a staged result, never claiming delivery', async () => {
     const { result } = setupWith({
-      onSend: vi.fn(async () => ({ success: true, mode: 'staged' }) as unknown),
+      onSend: vi.fn(async () => ({ success: true, mode: 'staged', stage: 'applied' }) as unknown),
       effectiveAutoSend: false
     })
 
@@ -227,7 +229,7 @@ describe('useComposerSendAction', () => {
   })
 
   it('ignores a send while another one is submitting', async () => {
-    const onSend = vi.fn(async () => ({ success: true }) as unknown)
+    const onSend = vi.fn(async () => ({ success: true, stage: 'applied' }) as unknown)
     const { result } = setupWith({ onSend, isSubmitting: true })
 
     await act(async () => {
@@ -263,7 +265,7 @@ describe('useComposerSendAction', () => {
       expect(onSend).toHaveBeenCalledTimes(1)
 
       await act(async () => {
-        release({ success: true })
+        release({ success: true, stage: 'applied' })
         await first
       })
     })
@@ -327,7 +329,7 @@ describe('useComposerSendAction', () => {
       expect(result.current.sendFeedback).toBe('sending')
 
       await act(async () => {
-        releaseSecond({ success: true })
+        releaseSecond({ success: true, stage: 'applied' })
         await second
       })
       expect(result.current.sendFeedback).toBe('idle')
@@ -376,11 +378,56 @@ describe('useComposerSendAction', () => {
       expect(onSend).toHaveBeenCalledTimes(1)
     })
 
+    it('allows a safe retry when the pair mismatch stopped the send before writing', async () => {
+      const onSend = vi
+        .fn<(payload: Payload) => Promise<unknown>>()
+        .mockResolvedValueOnce({
+          success: false,
+          error: 'button_not_found',
+          stage: 'not_started',
+          submitOutcome: 'not_attempted'
+        })
+        .mockResolvedValueOnce({ success: true, stage: 'applied' })
+      const { result } = setupWith({ onSend })
+
+      await act(async () => {
+        await result.current.handleSend({ noteText: 'first' })
+      })
+      expect(result.current.sendFeedback).toBe('error')
+      expect(result.current.isResendSafe).toBe(true)
+
+      await act(async () => {
+        result.current.handleRetry({ noteText: 'first' })
+      })
+      expect(onSend).toHaveBeenCalledTimes(2)
+      expect(result.current.sendFeedback).toBe('idle')
+    })
+
+    it('keeps the retry lock when text was partially written', async () => {
+      const onSend = vi.fn(async () => ({
+        success: false,
+        error: 'text_input_partial',
+        stage: 'partial'
+      }))
+      const { result } = setupWith({ onSend })
+
+      await act(async () => {
+        await result.current.handleSend({ noteText: 'first' })
+      })
+      expect(result.current.sendFeedback).toBe('incomplete')
+      expect(result.current.isResendSafe).toBe(false)
+
+      await act(async () => {
+        result.current.handleRetry({ noteText: 'first' })
+      })
+      expect(onSend).toHaveBeenCalledTimes(1)
+    })
+
     it('retries with the payload the caller provides, not a stale one', async () => {
       const onSend = vi
         .fn<(payload: Payload) => Promise<unknown>>()
         .mockResolvedValueOnce({ success: false, error: 'paste_failed' })
-        .mockResolvedValueOnce({ success: true })
+        .mockResolvedValueOnce({ success: true, stage: 'applied' })
       const { result } = setupWith({ onSend })
 
       await act(async () => {
@@ -407,7 +454,7 @@ describe('useComposerSendAction', () => {
       const onSend = vi
         .fn<(payload: Payload) => Promise<unknown>>()
         .mockResolvedValueOnce({ success: false, error: 'paste_failed' })
-        .mockResolvedValueOnce({ success: true })
+        .mockResolvedValueOnce({ success: true, stage: 'applied' })
       const { result } = setupWith({ onSend, effectiveAutoSend: false })
 
       await act(async () => {
@@ -473,7 +520,9 @@ describe('useComposerSendAction', () => {
     })
 
     it('explains a re-lock without pretending a new send failed', () => {
-      const { result } = setupWith({ onSend: vi.fn(async () => ({ success: true })) })
+      const { result } = setupWith({
+        onSend: vi.fn(async () => ({ success: true, stage: 'applied' }))
+      })
 
       act(() => {
         result.current.relockOutcome()

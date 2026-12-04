@@ -1,4 +1,11 @@
 import type { SendStage } from '@features/ai'
+import {
+  canConsumeDraftForSendResult,
+  isUnsafeSendStage,
+  isVerifiedSubmitOutcome,
+  readSendResultError,
+  type SendResultLike
+} from '@features/ai'
 
 import type { SendFeedback } from './types'
 
@@ -94,7 +101,6 @@ const BUSY_ERRORS = new Set(['send_in_progress'])
 const UNSTAGED_CANCEL_ERRORS = new Set(['cancelled'])
 
 /** Otomatik tekrarın güvenli olmadığı aşamalar: hedefe dokunulmuş olabilir. */
-const UNSAFE_RETRY_STAGES = new Set<SendStage>(['partial', 'uncertain'])
 
 function readStringProp(result: object, key: string): string | null {
   if (!(key in result)) return null
@@ -142,58 +148,109 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
     return undecidableOutcome()
   }
 
-  const errorCode = readStringProp(result, 'error')
+  const raw = result as SendResultLike
+  const errorCode = readSendResultError(raw)
   if (errorCode && BUSY_ERRORS.has(errorCode)) {
     // Eşzamanlı gönderim: kullanıcı ikinci kez "Gönder"e basmış, işlem zaten
     // sürüyor. Hata gibi gösterilirse süren gönderimin durumu bozulur.
     return { kind: 'busy', feedback: 'idle', errorCode: null, resendSafe: true }
   }
 
-  // Gönderim tetiklendi ama hiçbir etki gözlemlenmedi. `success: true`
-  // olsa bile bu "başarılı teslimat" DEĞİLDİR: sessiz geçilirse kullanıcı
-  // gerçekleşmemiş bir gönderimi gönderilmiş sanar. Mesaj editörde duruyor
-  // olabileceği için otomatik tekrar da güvenli değildir.
-  //
-  // Aşama kontrolünden ÖNCE ele alınır: teslimat belirsizliği aşamadan daha
-  // güçlü bir bilgidir ve `uncertain`/`partial` gibi bir aşamanın taşıdığı
-  // belirsizlikten daha açıklayıcıdır.
+  const success = raw.success === true
   const submitOutcome = readStringProp(result, 'submitOutcome')
-  if (
-    submitOutcome === 'delivery_unconfirmed' ||
-    submitOutcome === 'blocked' ||
-    submitOutcome === 'not_attempted'
-  ) {
+  const stage = readStage(result)
+  const rawStage = readStringProp(result, 'stage')
+  const unverifiedErrorCode =
+    errorCode ||
+    (submitOutcome === 'delivery_unconfirmed' ? 'submit_delivery_unconfirmed' : 'submit_unverified')
+
+  // Bilinmeyen bir aşama, "aşama yok" sayılamaz. Gelecekte eklenecek güvensiz
+  // bir değerin sessiz başarıya dönüşmemesi için güvenli taraf seçilir.
+  if (rawStage !== null && stage === null) {
+    return {
+      kind: 'incomplete',
+      feedback: 'incomplete',
+      errorCode: errorCode || 'unknown_error',
+      resendSafe: false
+    }
+  }
+
+  // Aşama, mutasyonun varlığını bildirdiği için submit sonucundan önce gelir:
+  // `partial`/`uncertain` her koşulda otomatik tekrarı kapatır ve `observed`
+  // gibi bir iddia bu güvensizliği geçersiz kılmaz.
+  if (isUnsafeSendStage(stage)) {
+    return {
+      kind: 'incomplete',
+      feedback: 'incomplete',
+      errorCode: unverifiedErrorCode,
+      resendSafe: false
+    }
+  }
+
+  // `not_started` hedefe hiç dokunulmadığının kanıtıdır. Bu kanıt, terminal
+  // `not_attempted`/`blocked` sonuçlarının güvenli tekrarı gereksiz yere
+  // kapatmasını engeller. Gönderim kanıtıyla (`observed`, `input_only`,
+  // `delivery_unconfirmed`, bilinmeyen değer) çelişiyorsa güvenli taraf seçilir.
+  if (stage === 'not_started') {
+    if (success) {
+      return {
+        kind: 'incomplete',
+        feedback: 'incomplete',
+        errorCode: errorCode || 'unknown_error',
+        resendSafe: false
+      }
+    }
+    if (
+      submitOutcome !== null &&
+      submitOutcome !== 'not_attempted' &&
+      submitOutcome !== 'blocked'
+    ) {
+      return {
+        kind: 'incomplete',
+        feedback: 'incomplete',
+        errorCode: unverifiedErrorCode,
+        resendSafe: false
+      }
+    }
+  } else {
     // Teslimat doğrulanmadı ya da gönderim hiç denenmedi. `success: true`
     // gelse bile bu sessiz bir başarı değildir; içerik hedefte hazırlanmış
     // olabileceği için otomatik tekrar da güvenli değildir.
-    return {
-      kind: 'incomplete',
-      feedback: 'incomplete',
-      errorCode:
-        errorCode ||
-        (submitOutcome === 'delivery_unconfirmed'
-          ? 'submit_delivery_unconfirmed'
-          : 'submit_unverified'),
-      resendSafe: false
+    if (
+      submitOutcome === 'delivery_unconfirmed' ||
+      submitOutcome === 'blocked' ||
+      submitOutcome === 'not_attempted'
+    ) {
+      return {
+        kind: 'incomplete',
+        feedback: 'incomplete',
+        errorCode: unverifiedErrorCode,
+        resendSafe: false
+      }
+    }
+
+    // Bilinmeyen/gelecekte eklenebilecek bir gönderim sonucu da "doğrulandı"
+    // sayılamaz: sessiz başarı yerine güvenli taraf seçilir.
+    if (submitOutcome !== null && !isVerifiedSubmitOutcome(submitOutcome)) {
+      return {
+        kind: 'incomplete',
+        feedback: 'incomplete',
+        errorCode: errorCode || 'submit_unverified',
+        resendSafe: false
+      }
     }
   }
 
-  // Bilinmeyen/gelecekte eklenebilecek bir gönderim sonucu da "doğrulandı"
-  // sayılamaz: sessiz başarı yerine güvenli taraf seçilir.
-  if (submitOutcome && submitOutcome !== 'observed' && submitOutcome !== 'input_only') {
+  // Doğrulanmış bir submit sonucu `success:false` ile birlikte gelemez.
+  // Çelişkili sonuçta mükerrer gönderim riski "tekrar dene" kolaylığından
+  // daha ağır basar.
+  if (!success && isVerifiedSubmitOutcome(submitOutcome)) {
     return {
       kind: 'incomplete',
       feedback: 'incomplete',
-      errorCode: errorCode || 'submit_unverified',
+      errorCode: errorCode || 'unknown_error',
       resendSafe: false
     }
-  }
-
-  const stage = readStage(result)
-  // Aşama, mutasyonun varlığını bildirdiği için hata kodundan önce gelir:
-  // `partial`/`uncertain` her koşulda otomatik tekrarı kapatır.
-  if (stage && UNSAFE_RETRY_STAGES.has(stage)) {
-    return { kind: 'incomplete', feedback: 'incomplete', errorCode, resendSafe: false }
   }
 
   // Aşaması bildirilmemiş iptal: ne yapıldığı bilinmiyor. Bilinmeyen mutasyon
@@ -214,10 +271,14 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
     // tıklaması başarısız oldu" anlamına gelir. O durumda hedef kutu doludur
     // ve aynı içeriği tekrar göndermek **ikinci bir kopya** bırakır.
     //
-    // Bu yüzden güvenli tekrarın koşulu "aşama `applied` değil" değil,
-    // "hiçbir şey değişmedi"dir: yalnızca `not_started` (veya aşamasız,
-    // mutasyon üretemeyen ön uçuş hataları) tekrarı açar.
+    // Güvenli tekrarın koşulu "hiçbir şey değişmedi"dir: yalnızca
+    // `not_started` (veya aşamasız, mutasyon üretemeyen ön uçuş hataları)
+    // tekrarı açar. `success: true` ile birlikte gelen bir hata çelişkilidir;
+    // bu durumda da güvenli taraf (tekrar kapalı) seçilir.
     if (stage && stage !== 'not_started') {
+      return { kind: 'incomplete', feedback: 'incomplete', errorCode, resendSafe: false }
+    }
+    if (success) {
       return { kind: 'incomplete', feedback: 'incomplete', errorCode, resendSafe: false }
     }
     // Taslak her hata halinde korunur; kısmi uygulama içermeyen hatalar
@@ -225,7 +286,6 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
     return { kind: 'failed', feedback: 'error', errorCode, resendSafe: true }
   }
 
-  const success = (result as { success?: unknown }).success === true
   if (!success) {
     // Hatasız bir başarısız sonuç iki ayrı durum olabilir.
     //
@@ -255,6 +315,18 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
     // ya da kırık bir üretici olması, hedefin önceden değişmiş olabileceğini
     // dışlamaz. Bilgi yoksa güvenli taraf seçilir.
     return undecidableOutcome()
+  }
+
+  // Taslağın tüketilmesiyle Composer'ın "başarılı" demesi **aynı** ortak
+  // sözleşmeden okunur. Böylece `success: true` olup kanıt taşımayan bir sonuç
+  // bir katmanda başarı, diğerinde belirsiz olarak yorumlanamaz.
+  if (!canConsumeDraftForSendResult(raw)) {
+    return {
+      kind: 'incomplete',
+      feedback: 'incomplete',
+      errorCode: 'unknown_error',
+      resendSafe: false
+    }
   }
 
   // `delivered` ve `staged` ikisi de **başarılı** teslimattır ve ikisi de

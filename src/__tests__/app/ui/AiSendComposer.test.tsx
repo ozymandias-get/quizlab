@@ -211,7 +211,7 @@ describe('AiSendComposer (compact draft)', () => {
   })
 
   it('sends with the composer note and autoSend flag', async () => {
-    const onSend = vi.fn().mockResolvedValue({ success: true })
+    const onSend = vi.fn().mockResolvedValue({ success: true, stage: 'applied' })
     renderComposer(
       <AiSendComposer
         items={[textItem('t1', 'hello')]}
@@ -240,7 +240,7 @@ describe('AiSendComposer (compact draft)', () => {
   })
 
   it('sends on Enter and keeps Shift+Enter as a newline', async () => {
-    const onSend = vi.fn().mockResolvedValue({ success: true })
+    const onSend = vi.fn().mockResolvedValue({ success: true, stage: 'applied' })
     renderComposer(
       <AiSendComposer
         items={[textItem('t1', 'hello')]}
@@ -312,7 +312,7 @@ describe('AiSendComposer (compact draft)', () => {
     })
 
     it('offers a direct send once the draft has content', async () => {
-      const onSend = vi.fn().mockResolvedValue({ success: true })
+      const onSend = vi.fn().mockResolvedValue({ success: true, stage: 'applied' })
       const onClearAll = vi.fn()
       renderComposer(
         <AiSendComposer
@@ -474,7 +474,7 @@ describe('AiSendComposer (compact draft)', () => {
     })
 
     it('returns focus to the badge after a successful send keeps the dock mounted', async () => {
-      const onSend = vi.fn().mockResolvedValue({ success: true })
+      const onSend = vi.fn().mockResolvedValue({ success: true, stage: 'applied' })
       renderComposer(
         <AiSendComposer
           items={[textItem('t1', 'hello')]}
@@ -609,7 +609,11 @@ describe('AiSendComposer (compact draft)', () => {
     })
 
     it('shows no status at all after a staged send', async () => {
-      const onSend = vi.fn().mockResolvedValue({ success: true, mode: 'staged' })
+      const onSend = vi.fn().mockResolvedValue({
+        success: true,
+        mode: 'staged',
+        stage: 'applied'
+      })
       openPanel(onSend)
 
       await act(async () => {
@@ -637,7 +641,7 @@ describe('AiSendComposer (compact draft)', () => {
     })
 
     it('shows no status at all after a delivered send', async () => {
-      const onSend = vi.fn().mockResolvedValue({ success: true })
+      const onSend = vi.fn().mockResolvedValue({ success: true, stage: 'applied' })
       openPanel(onSend)
 
       await act(async () => {
@@ -691,7 +695,7 @@ describe('AiSendComposer (compact draft)', () => {
       const onSend = vi
         .fn()
         .mockResolvedValueOnce({ success: false, error: 'paste_failed' })
-        .mockResolvedValueOnce({ success: true })
+        .mockResolvedValueOnce({ success: true, stage: 'applied' })
       openPanel(onSend)
 
       await act(async () => {
@@ -752,7 +756,7 @@ describe('AiSendComposer (compact draft)', () => {
       expect(promptTrigger).toBeDisabled()
 
       await act(async () => {
-        release({ success: true })
+        release({ success: true, stage: 'applied' })
       })
       // Başarılı gönderim paneli kapatır; yeniden açıldığında seçiciler etkindir.
       fireEvent.click(screen.getByTestId('ai-draft-badge'))
@@ -878,7 +882,7 @@ describe('AiSendComposer (compact draft)', () => {
       expect(onClearAll).not.toHaveBeenCalled()
 
       await act(async () => {
-        release({ success: true })
+        release({ success: true, stage: 'applied' })
       })
     })
 
@@ -914,7 +918,7 @@ describe('AiSendComposer (compact draft)', () => {
       expect(onSend).toHaveBeenCalledTimes(1)
 
       await act(async () => {
-        release({ success: true })
+        release({ success: true, stage: 'applied' })
       })
     })
 
@@ -944,7 +948,7 @@ describe('AiSendComposer (compact draft)', () => {
       expect(pill).toHaveAccessibleName('sending_to_ai')
 
       await act(async () => {
-        release({ success: true })
+        release({ success: true, stage: 'applied' })
       })
     })
 
@@ -972,7 +976,7 @@ describe('AiSendComposer (compact draft)', () => {
       expect(onSend).toHaveBeenCalledTimes(1)
 
       await act(async () => {
-        release({ success: true })
+        release({ success: true, stage: 'applied' })
       })
     })
 
@@ -1008,7 +1012,7 @@ describe('AiSendComposer (compact draft)', () => {
       const onSend = vi
         .fn()
         .mockResolvedValueOnce({ success: false, error: 'paste_failed' })
-        .mockResolvedValueOnce({ success: true })
+        .mockResolvedValueOnce({ success: true, stage: 'applied' })
       openPanel(onSend)
 
       const note = screen.getByLabelText('ai_draft_note_label')
@@ -1127,7 +1131,7 @@ describe('AiSendComposer (compact draft)', () => {
       expect(screen.getByRole('switch')).toBeDisabled()
 
       await act(async () => {
-        release({ success: true })
+        release({ success: true, stage: 'applied' })
       })
     })
 
@@ -1161,7 +1165,7 @@ describe('AiSendComposer (compact draft)', () => {
       expect(screen.getByTestId('ai-draft-clear-all')).toHaveAttribute('aria-disabled', 'true')
 
       await act(async () => {
-        release({ success: true })
+        release({ success: true, stage: 'applied' })
       })
     })
   })
