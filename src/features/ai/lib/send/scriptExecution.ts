@@ -75,6 +75,7 @@ export function normalizeExecutionResult(value: unknown): AutomationExecutionRes
     waitedMs: candidate.waitedMs,
     budgetMs: candidate.budgetMs,
     minimumWaitMs: candidate.minimumWaitMs,
+    elementLookupMs: candidate.elementLookupMs,
     everReady: candidate.everReady,
     firstReadyAtMs: candidate.firstReadyAtMs,
     mutationCount: candidate.mutationCount,

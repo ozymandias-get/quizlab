@@ -55,6 +55,8 @@ interface AiSendStageTimings {
   imageUploadWaitMs?: number
   /** Submit-ready beklemesinin süresi (event-driven wait). */
   submitReadyMs?: number
+  /** Submit-ready betiğinde input/button keşfinin süresi (wait'ten ayrı). */
+  submitReadyElementLookupMs?: number
   /** Submit hedefinin ilk "hazır" olduğu an; sabit settle payını ayırır. */
   submitReadyFirstReadyMs?: number | null
   submitReadyScriptGenerationMs?: number

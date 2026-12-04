@@ -29,6 +29,13 @@ const generateWaitForSubmitReadyScript = (
   const timeoutMs = normalizeMs(options.timeoutMs, 15000, 1)
   const settleMs = normalizeMs(options.settleMs, 1200, 0)
   const minimumWaitMs = normalizeMs(options.minimumWaitMs, 1000, 0)
+  // Sözleşme: `timeoutMs` **element çözümlendikten sonraki** hazır-olma
+  // bütçesidir. Input/button keşfi kendi 10 sn'lik keşif bütçesini kullanır;
+  // yavaş görsel yüklemelerinde butonun geç oluşması bu ayrım sayesinde
+  // desteklenir. Toplam süreyi tek bir deadline'a sıkıştırmak, geç oluşan
+  // gerçek gönder düğmelerini kaçırırdı. Keşif süresi `elementLookupMs`
+  // olarak ayrıca raporlanır.
+  const elementLookupTimeoutMs = 10000
 
   return `
     ${createScriptPreamble('submit_ready', serialized, true)}
@@ -39,10 +46,12 @@ const generateWaitForSubmitReadyScript = (
             } else {
                 diagnostics.input.interactiveRequired = true;
             }
-            const inputResult = await waitForElement(config.input, 'input', diagnostics.input, config, 10000, false);
+            const lookupStartedAt = now();
+            const inputResult = await waitForElement(config.input, 'input', diagnostics.input, config, ${elementLookupTimeoutMs}, false);
             const inputElement = inputResult.element;
 
             if (!inputElement) {
+                diagnostics.elementLookupMs = roundMs(now() - lookupStartedAt);
                 const error = resolveLookupError(config.input, 'input_not_found', config.health);
                 return {
                     success: false,
@@ -54,8 +63,9 @@ const generateWaitForSubmitReadyScript = (
             }
 
             const buttonResult = buttonConfigured
-                ? await waitForElement(config.button, 'button', diagnostics.button, config, 10000, false)
+                ? await waitForElement(config.button, 'button', diagnostics.button, config, ${elementLookupTimeoutMs}, false)
                 : { element: null };
+            diagnostics.elementLookupMs = roundMs(now() - lookupStartedAt);
             const buttonElement = buttonResult.element;
 
             if (buttonConfigured && !buttonElement) {

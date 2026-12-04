@@ -229,6 +229,12 @@ export interface AutomationExecutionDiagnostics {
   textVerifyDelta?: number
   /** Submit öncesi sabit settle beklemesinin gerçekten uygulanan süresi. */
   preSubmitWaitMs?: number
+  /**
+   * `submit_ready` betiğinde input/button keşfinin harcadığı süre. Bu süre
+   * `timeoutMs` hazır-olma bütçesinden ayrıdır; toplam gecikmeyi iki parçaya
+   * ayırır.
+   */
+  elementLookupMs?: number
   /** Gönderim yolu: `button_click` | `enter_key` | null. */
   submitMethod?: string | null
   /**
@@ -262,6 +268,8 @@ export interface AutomationExecutionResult {
   waitedMs?: number
   budgetMs?: number
   minimumWaitMs?: number
+  /** `submit_ready` betiğinde input/button keşfinin süresi (wait bütçesinden ayrı). */
+  elementLookupMs?: number
   /**
    * Whether the submit target was ever interactive during the wait. `false`
    * alongside a low `mutationCount` means the paste likely attached nothing.

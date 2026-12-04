@@ -154,6 +154,9 @@ export async function executeImageSendPipeline(
   const minimumReadyWaitMs =
     imageDataUrls.length > 1 ? Math.min(perImageWait * imageDataUrls.length, 8000) : perImageWait
   const submitReadyTimeoutMs = minimumReadyWaitMs + IMAGE_SUBMIT_READY_TIMEOUT_BUFFER
+  // Not: bu bütçe element keşfi sonrasındaki hazır-olma beklemesidir. Butonun
+  // geç oluşması (yavaş upload) ayrı keşif bütçesiyle desteklenir ve
+  // `submitReadyElementLookupMs` olarak ölçülür.
   let promptApplied = false
 
   /**
@@ -456,6 +459,9 @@ export async function executeImageSendPipeline(
           // Submit-ready beklemesi ayrı ölçülür: süre + ilk hazır-olma anı.
           if (res?.diagnostics) {
             diagnostics.timings.submitReadyMs = roundMs(res.diagnostics.submitMs)
+            diagnostics.timings.submitReadyElementLookupMs = roundMs(
+              res.diagnostics.elementLookupMs ?? 0
+            )
           }
           diagnostics.timings.submitReadyFirstReadyMs = res?.firstReadyAtMs ?? null
         }

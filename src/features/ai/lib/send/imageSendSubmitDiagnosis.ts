@@ -48,6 +48,8 @@ export function reportSubmitReadyFailure(params: {
     mutationCount: result?.mutationCount,
     checkIterations: result?.checkIterations,
     waitedMs: result?.waitedMs ?? diagnostics.timings.imageUploadWaitMs,
+    // `waitedMs`/`budgetMs` readiness wait'idir; element keşfi ayrı raporlanır.
+    lookupMs: result?.elementLookupMs ?? diagnostics.timings.submitReadyElementLookupMs,
     budgetMs: result?.budgetMs ?? params.submitReadyTimeoutMs,
     platformMinWaitMs: params.minimumReadyWaitMs,
     clipboardRestored: params.clipboardRestored,

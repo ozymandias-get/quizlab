@@ -253,6 +253,31 @@ describe('automationScripts', () => {
     expect(result.diagnostics.totalMs).toBeLessThan(1000)
   })
 
+  it('keeps element discovery separate from the readiness timeout budget', async () => {
+    document.body.innerHTML = `<textarea id="input"></textarea>`
+
+    const script = generateWaitForSubmitReadyScript(
+      { input: '#input', button: '#send', submitMode: 'click' },
+      { timeoutMs: 250, settleMs: 50, minimumWaitMs: 50 }
+    )
+    // Buton `timeoutMs`'ten sonra oluşur; keşif bütçesi ayrı olduğu için
+    // submit-ready yine de başarılı olabilmeli.
+    setTimeout(() => {
+      const button = document.createElement('button')
+      button.id = 'send'
+      button.type = 'button'
+      button.textContent = 'Send'
+      Object.defineProperty(button, 'offsetWidth', { configurable: true, value: 120 })
+      Object.defineProperty(button, 'offsetHeight', { configurable: true, value: 36 })
+      document.body.appendChild(button)
+    }, 500)
+
+    const result = await window.eval(script)
+
+    expect(result.success).toBe(true)
+    expect(result.diagnostics.elementLookupMs).toBeGreaterThanOrEqual(400)
+  }, 10000)
+
   it.each([
     {
       label: 'input_not_found',
@@ -342,6 +367,9 @@ describe('automationScripts', () => {
       expect(result.budgetMs).toBe(500)
       expect(result.minimumWaitMs).toBe(100)
       expect(result.waitedMs).toBeGreaterThan(0)
+      // Element keşfi readiness wait'inden ayrı raporlanır; 10 sn'lik keşif
+      // bütçesi `budgetMs` (500 ms) ile karıştırılmamalı.
+      expect(result.diagnostics.elementLookupMs).toBeTypeOf('number')
       // A button that never became interactive is a different failure from the
       // stale-button flap below, which must report everReady === true.
       expect(result.everReady).toBe(false)
