@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react'
 import ModelSelector from '@features/ai/ui/chat/ModelSelector'
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 const mockProvider: ApiConfig['providers'][number] = {
@@ -18,274 +19,146 @@ const mockProvider: ApiConfig['providers'][number] = {
   providerType: 'openai'
 }
 
-function renderSelector(overrides: Partial<ComponentProps<typeof ModelSelector>> = {}) {
+type RenderOverrides = Partial<ComponentProps<typeof ModelSelector>>
+
+/**
+ * The app owns `selectedModel`, so the harness mirrors that contract: choosing
+ * a row updates the prop. HeroUI closes the popover when the controlled
+ * selection actually changes, exactly like the chat input does.
+ */
+function renderSelector(overrides: RenderOverrides = {}) {
   const onSelectModel = vi.fn()
-  const utils = render(
-    <ModelSelector
-      activeProvider={mockProvider}
-      selectedModel="gpt-4o"
-      onSelectModel={onSelectModel}
-      {...overrides}
-    />
-  )
+
+  function Harness() {
+    const [selectedModel, setSelectedModel] = useState(overrides.selectedModel ?? 'gpt-4o')
+    return (
+      <ModelSelector
+        activeProvider={mockProvider}
+        selectedModel={selectedModel}
+        onSelectModel={(model) => {
+          setSelectedModel(model)
+          onSelectModel(model)
+        }}
+        {...(overrides.activeProvider !== undefined
+          ? { activeProvider: overrides.activeProvider }
+          : undefined)}
+      />
+    )
+  }
+
+  const utils = render(<Harness />)
   return { onSelectModel, ...utils }
 }
 
+function combobox() {
+  return screen.getByRole('combobox')
+}
+
 function openSelector() {
-  fireEvent.click(screen.getByRole('button', { name: /gpt-4o/ }))
+  fireEvent.click(screen.getByRole('button', { name: /search models/i }))
 }
 
 describe('ModelSelector', () => {
-  it('renders trigger with selected model and opens list on click', () => {
+  it('renders the selected model and opens the full list on demand', () => {
     renderSelector()
+    expect(combobox()).toHaveValue('gpt-4o')
 
-    expect(screen.getByText('gpt-4o')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByText('gpt-4o'))
-
-    expect(screen.getByPlaceholderText(/search/i)).toBeInTheDocument()
-    expect(screen.getByText('gpt-4o-mini')).toBeInTheDocument()
-    expect(screen.getByText('o1-preview')).toBeInTheDocument()
-  })
-
-  it('filters models and calls onSelectModel when model is selected with the mouse', () => {
-    const { onSelectModel } = renderSelector()
-
-    fireEvent.click(screen.getByText('gpt-4o'))
-
-    const searchInput = screen.getByPlaceholderText(/search/i)
-    fireEvent.change(searchInput, { target: { value: 'mini' } })
-
-    expect(screen.getByText('gpt-4o-mini')).toBeInTheDocument()
-    expect(screen.queryByText('o1-preview')).not.toBeInTheDocument()
-
-    fireEvent.pointerDown(screen.getByText('gpt-4o-mini'))
-    expect(onSelectModel).toHaveBeenCalledWith('gpt-4o-mini')
-  })
-
-  it('exposes a combobox wired to the listbox via aria-controls', () => {
-    renderSelector()
     openSelector()
 
-    const combobox = screen.getByRole('combobox')
     const listbox = screen.getByRole('listbox')
-    const listboxId = listbox.id
-
-    expect(listboxId).toBeTruthy()
-    expect(combobox).toHaveAttribute('aria-controls', listboxId)
-    expect(combobox).toHaveAttribute('aria-expanded', 'true')
-    expect(combobox).toHaveAttribute('aria-autocomplete', 'list')
-
-    const trigger = screen.getByRole('button', { name: /gpt-4o/ })
-    expect(trigger).toHaveAttribute('aria-haspopup', 'listbox')
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(trigger).toHaveAttribute('aria-controls', listboxId)
-
-    const options = within(listbox).getAllByRole('option')
-    expect(options).toHaveLength(3)
-    options.forEach((option, index) => {
-      expect(option.id).toBe(`${listboxId}-option-${index}`)
-      expect(option.tabIndex).toBe(index === 0 ? 0 : -1)
-      expect(option).toHaveAttribute('aria-selected', index === 0 ? 'true' : 'false')
-    })
+    expect(within(listbox).getAllByRole('option')).toHaveLength(3)
+    expect(within(listbox).getByRole('option', { name: 'gpt-4o-mini' })).toBeInTheDocument()
   })
 
-  it('activates the selected model on open', () => {
-    renderSelector()
-    openSelector()
-
-    const combobox = screen.getByRole('combobox')
-    const listbox = screen.getByRole('listbox')
-
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-0`)
+  it('falls back to the provider default model when nothing is selected', () => {
+    renderSelector({ selectedModel: '' })
+    expect(combobox()).toHaveValue('gpt-4o')
   })
 
-  it('navigates with ArrowDown and ArrowUp', () => {
-    renderSelector()
-    openSelector()
-
-    const combobox = screen.getByRole('combobox')
-    const listbox = screen.getByRole('listbox')
-
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' })
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-1`)
-
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' })
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-2`)
-
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' })
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-0`)
-
-    fireEvent.keyDown(combobox, { key: 'ArrowUp' })
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-2`)
-
-    fireEvent.keyDown(combobox, { key: 'ArrowUp' })
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-1`)
-
-    fireEvent.keyDown(combobox, { key: 'ArrowUp' })
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-0`)
+  it('keeps a configured model visible when the catalogue has not loaded it yet', () => {
+    renderSelector({ selectedModel: 'gpt-5-preview' })
+    expect(combobox()).toHaveValue('gpt-5-preview')
   })
 
-  it('jumps to first and last options with Home and End', () => {
-    renderSelector()
-    openSelector()
-
-    const combobox = screen.getByRole('combobox')
-    const listbox = screen.getByRole('listbox')
-
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' })
-    fireEvent.keyDown(combobox, { key: 'End' })
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-2`)
-
-    fireEvent.keyDown(combobox, { key: 'Home' })
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-0`)
-  })
-
-  it('selects the active option with Enter', () => {
+  it('filters models while typing and selects one with the pointer', async () => {
     const { onSelectModel } = renderSelector()
     openSelector()
 
-    const combobox = screen.getByRole('combobox')
-
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' })
-    fireEvent.keyDown(combobox, { key: 'Enter' })
-
-    expect(onSelectModel).toHaveBeenCalledWith('gpt-4o-mini')
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
-  })
-
-  it('selects the tabbed-to option with Enter', () => {
-    const { onSelectModel } = renderSelector()
-    openSelector()
+    fireEvent.change(combobox(), { target: { value: 'mini' } })
 
     const listbox = screen.getByRole('listbox')
-    const activeOption = within(listbox)
-      .getAllByRole('option')
-      .find((option) => option.tabIndex === 0)!
-
-    activeOption.focus()
-    fireEvent.keyDown(activeOption, { key: 'Enter' })
-
-    expect(onSelectModel).toHaveBeenCalledTimes(1)
-    expect(onSelectModel).toHaveBeenCalledWith('gpt-4o')
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
-  })
-
-  it('selects the focused option with Space', () => {
-    const { onSelectModel } = renderSelector()
-    openSelector()
-
-    const combobox = screen.getByRole('combobox')
-    const listbox = screen.getByRole('listbox')
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' })
-
-    const activeOption = within(listbox)
-      .getAllByRole('option')
-      .find((option) => option.tabIndex === 0)!
-    activeOption.focus()
-    fireEvent.keyDown(activeOption, { key: ' ' })
-
-    expect(onSelectModel).toHaveBeenCalledTimes(1)
-    expect(onSelectModel).toHaveBeenCalledWith('gpt-4o-mini')
-  })
-
-  it('keeps aria-activedescendant on the option that owns focus', () => {
-    renderSelector()
-    openSelector()
-
-    const combobox = screen.getByRole('combobox')
-    const listbox = screen.getByRole('listbox')
-    const options = within(listbox).getAllByRole('option')
-
-    options[0].focus()
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-0`)
-
-    fireEvent.keyDown(options[0], { key: 'ArrowDown' })
-    expect(options[1]).toHaveFocus()
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-1`)
-  })
-
-  it('keeps the highlight on the same model when filtering shifts indices', () => {
-    const { onSelectModel } = renderSelector()
-    openSelector()
-
-    const combobox = screen.getByRole('combobox')
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' })
-    expect(combobox).toHaveAttribute(
-      'aria-activedescendant',
-      `${screen.getByRole('listbox').id}-option-1`
-    )
-
-    // 'i' keeps gpt-4o-mini and o1-preview: the old index 1 now points at
-    // o1-preview, so the highlight has to follow the model, not the number.
-    fireEvent.change(combobox, { target: { value: 'i' } })
-    const listbox = screen.getByRole('listbox')
-    expect(within(listbox).getAllByRole('option')).toHaveLength(2)
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-0`)
-
-    fireEvent.keyDown(combobox, { key: 'Enter' })
-    expect(onSelectModel).toHaveBeenCalledWith('gpt-4o-mini')
-  })
-
-  it('keeps focus on the search field when the popup opens', () => {
-    renderSelector()
-    openSelector()
-
-    expect(screen.getByRole('combobox')).toHaveFocus()
-  })
-
-  it('closes with Escape and returns focus to the trigger', async () => {
-    renderSelector()
-    openSelector()
-
-    const combobox = screen.getByRole('combobox')
-    const trigger = screen.getByRole('button', { name: /gpt-4o/ })
-
-    fireEvent.keyDown(combobox, { key: 'Escape' })
-
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
-    expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    await waitFor(() => expect(trigger).toHaveFocus())
-  })
-
-  it('closes when clicking outside', () => {
-    renderSelector()
-    openSelector()
-
-    fireEvent.click(screen.getByRole('button', { name: /^Close$/i }))
-
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /gpt-4o/ })).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('resets the active index when filtering invalidates it', () => {
-    renderSelector()
-    openSelector()
-
-    const combobox = screen.getByRole('combobox')
-    const listbox = screen.getByRole('listbox')
-
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' })
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-1`)
-
-    fireEvent.change(combobox, { target: { value: 'o1' } })
-    expect(combobox).not.toHaveAttribute('aria-activedescendant')
-
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' })
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-0`)
     expect(within(listbox).getAllByRole('option')).toHaveLength(1)
+    expect(within(listbox).getByRole('option', { name: 'gpt-4o-mini' })).toBeInTheDocument()
+
+    fireEvent.click(within(listbox).getByRole('option', { name: 'gpt-4o-mini' }))
+    expect(onSelectModel).toHaveBeenCalledWith('gpt-4o-mini')
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+    expect(combobox()).toHaveValue('gpt-4o-mini')
   })
 
-  it('keeps the active index when filtering keeps it valid', () => {
+  it('supports keyboard navigation and selects with Enter', async () => {
+    const { onSelectModel } = renderSelector()
+    openSelector()
+
+    const input = combobox()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(onSelectModel).toHaveBeenCalledTimes(1)
+    expect(onSelectModel).toHaveBeenCalledWith('gpt-4o-mini')
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+  })
+
+  it('shows an empty state when no model matches the search', () => {
     renderSelector()
     openSelector()
 
-    const combobox = screen.getByRole('combobox')
-    const listbox = screen.getByRole('listbox')
+    fireEvent.change(combobox(), { target: { value: 'zzzz' } })
 
-    fireEvent.keyDown(combobox, { key: 'ArrowDown' })
-    fireEvent.change(combobox, { target: { value: 'gpt' } })
+    expect(screen.getByText(/no models found/i)).toBeInTheDocument()
+    expect(screen.getByRole('listbox')).toHaveAttribute('data-empty', 'true')
+  })
 
-    expect(combobox).toHaveAttribute('aria-activedescendant', `${listbox.id}-option-1`)
+  it('shows the fetched-model empty state when the provider has no catalogue', () => {
+    renderSelector({ activeProvider: { ...mockProvider, models: [] }, selectedModel: '' })
+    openSelector()
+
+    expect(screen.getByText(/no models fetched/i)).toBeInTheDocument()
+  })
+
+  it('closes with Escape and keeps focus in the combobox', async () => {
+    renderSelector()
+    openSelector()
+
+    const input = combobox()
+    expect(input).toHaveFocus()
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+    expect(combobox()).toHaveFocus()
+  })
+
+  it('closes when clicking outside', async () => {
+    renderSelector()
+    openSelector()
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+
+    // jsdom does not run React Aria's pointer-based outside dismissal, so the
+    // equivalent real interaction (focus moves to another control) is used.
+    const outside = document.createElement('button')
+    outside.type = 'button'
+    document.body.appendChild(outside)
+    outside.focus()
+
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+    outside.remove()
+  })
+
+  it('renders nothing without an active provider', () => {
+    const { container } = render(
+      <ModelSelector activeProvider={null} selectedModel="" onSelectModel={vi.fn()} />
+    )
+    expect(container.firstChild).toBeNull()
   })
 })
