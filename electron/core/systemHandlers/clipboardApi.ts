@@ -110,9 +110,17 @@ async function readImageFlavour(
  * The platform may spread the formats over several items, so every item is
  * scanned and the first flavour found for each format wins. Each flavour is
  * read in its own `try`/`catch` so one unreadable format cannot abort the
- * others; a total failure of `clipboard.read()` yields an empty snapshot.
+ * others. A total `clipboard.read()` failure is reported separately from a
+ * genuinely empty clipboard: callers that verify ownership must not treat
+ * "could not read" as "the clipboard is empty".
  */
-export async function readClipboardSnapshot(): Promise<ClipboardSnapshotData> {
+export interface ClipboardReadResult {
+  /** True only when the system clipboard itself could be read. */
+  ok: boolean
+  data: ClipboardSnapshotData
+}
+
+export async function readClipboardSnapshotWithStatus(): Promise<ClipboardReadResult> {
   try {
     const items = (await clipboard.read()) as ClipboardItemLike[]
     let text: string | undefined
@@ -132,10 +140,15 @@ export async function readClipboardSnapshot(): Promise<ClipboardSnapshotData> {
       }
     }
 
-    return { text, html, image }
+    return { ok: true, data: { text, html, image } }
   } catch {
-    return {}
+    return { ok: false, data: {} }
   }
+}
+
+/** Backwards-compatible snapshot read; total failure looks like an empty clipboard. */
+export async function readClipboardSnapshot(): Promise<ClipboardSnapshotData> {
+  return (await readClipboardSnapshotWithStatus()).data
 }
 
 /** Writes plain text. Rejects if the write fails. */

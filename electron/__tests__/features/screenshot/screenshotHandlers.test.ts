@@ -410,6 +410,153 @@ describe('screenshotHandlers', () => {
       expect(await writtenText('text/plain', 3)).toBe('orijinal metin')
     })
 
+    it('keeps text the user copied during a send instead of restoring the old snapshot', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      await copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)
+      // Kullanıcı gönderim sürerken yeni bir metin kopyaladı.
+      read.mockResolvedValue([
+        fakeItem(['text/plain'], { 'text/plain': 'kullanıcının yeni metni' })
+      ])
+
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_A)).toEqual({ ok: true, data: true })
+      // Yalnızca gönderimin görseli yazıldı; eski snapshot geri yazılmadı.
+      expect(write).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps a new image the user copied during a send', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      await copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)
+      read.mockResolvedValue([
+        fakeItem(['image/png'], { 'image/png': 'kullanıcının yeni görseli' })
+      ])
+
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_A)).toEqual({ ok: true, data: true })
+      expect(write).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps a clipboard the user cleared during a send', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      await copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)
+      read.mockResolvedValue([])
+
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_A)).toEqual({ ok: true, data: true })
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(clear).not.toHaveBeenCalled()
+    })
+
+    it('restores a genuinely empty clipboard by clearing it', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      read.mockResolvedValue([])
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      await copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)
+
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_A)).toEqual({ ok: true, data: true })
+      expect(clear).toHaveBeenCalledTimes(1)
+    })
+
+    it('distinguishes an unreadable clipboard from an empty one', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      read
+        .mockResolvedValueOnce([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
+        .mockRejectedValueOnce(new Error('clipboard unavailable'))
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      await copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)
+
+      // Okuma başarısız: sahiplik doğrulanamıyor; eski davranış korunur ve
+      // snapshot geri yazılır (boş panoyla karıştırılmaz).
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_A)).toEqual({ ok: true, data: true })
+      expect(write).toHaveBeenCalledTimes(2)
+      expect(await writtenText('text/plain', 1)).toBe('orijinal metin')
+    })
+
+    it('reports a failed restore without pretending the clipboard was written', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      await copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)
+      write.mockRejectedValueOnce(new Error('clipboard locked'))
+
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_A)).toEqual({ ok: true, data: false })
+    })
+
+    it('restores the original when the last remaining scope never wrote an image', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      // A görseli yazar.
+      await copyHandler?.({ sender: {} }, IMAGE + 'a', SCOPE_A)
+      expect(write).toHaveBeenCalledTimes(1)
+
+      // B hiç yazamaz; son kalan kapsam B olsa bile A'nın yazdığı görsel
+      // panoda durduğu için kullanıcının içeriği geri yüklenmeli.
+      write.mockRejectedValue(new Error('clipboard locked'))
+      await copyHandler?.({ sender: {} }, IMAGE + 'b', SCOPE_B)
+
+      write.mockResolvedValue(undefined)
+      write.mockClear()
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_A)).toEqual({ ok: true, data: true })
+      expect(write).not.toHaveBeenCalled()
+
+      expect(await restoreHandler?.({ sender: {} }, SCOPE_B)).toEqual({ ok: true, data: true })
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(await writtenText('text/plain')).toBe('orijinal metin')
+    })
+
     it('does not consume the send snapshot when a later copy fails', async () => {
       requireTrustedIpcSender.mockReturnValue(true)
       read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
@@ -552,6 +699,10 @@ describe('screenshotHandlers', () => {
       pendingReads[1]([fakeItem(['image/png'], { 'image/png': 'temporary app image' })])
       await Promise.all(copies)
       expect(read).toHaveBeenCalledTimes(2)
+
+      // Restore artık kullanıcı içeriğinin hâlâ snapshot'la aynı olup olmadığını
+      // doğrular; bu yüzden sonraki okuma kullanıcının metnini döndürür.
+      read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'previous user text' })])
 
       // The first send unwinds while the second still owns the stack, so
       // nothing is written yet.

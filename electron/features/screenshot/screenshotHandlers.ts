@@ -7,6 +7,7 @@ import { Logger } from '../../core/logger.js'
 import {
   type ClipboardSnapshotData,
   readClipboardSnapshot,
+  readClipboardSnapshotWithStatus,
   writeClipboardImage,
   writeClipboardSnapshot
 } from '../../core/systemHandlers/clipboardApi.js'
@@ -55,6 +56,22 @@ const CLIPBOARD_SCOPE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
  */
 const MAX_CLIPBOARD_SNAPSHOTS = 8
 let clipboardSnapshots: ClipboardSnapshot[] = []
+
+/**
+ * Borrow cycle boyunca uygulamanın panoya bıraktığı son görsel.
+ *
+ * Sahiplik tek bir snapshot girdisine bağlanamaz: A kapsamı görsel yazıp önce
+ * çözülebilir, B kapsamı hiç yazamadan son kalan olabilir. Son kalan girdinin
+ * "ben yazmadım" demesi, A'nın bıraktığı görselin geri yüklenmemesi anlamına
+ * gelmemelidir. Bu yüzden yazma kanıtı tüm borrow cycle için tutulur.
+ */
+let borrowCycleWroteImage = false
+let lastAppClipboardImage: { mimeType: string; bytes: Buffer } | null = null
+
+function resetBorrowCycle(): void {
+  borrowCycleWroteImage = false
+  lastAppClipboardImage = null
+}
 
 interface SnapshotReservation {
   /** True when this call pushed a new entry (and may discard it on failure). */
@@ -153,6 +170,79 @@ export async function resetClipboardSnapshots(): Promise<void> {
   while (clipboardSnapshots.length > 0) {
     if (!(await restoreClipboard())) break
   }
+  resetBorrowCycle()
+}
+
+/**
+ * Snapshot'ın sahip olduğu içerikle şu anki panonun **aynı** olup olmadığı.
+ * Aynıysa geri yazmak no-op'tur; farklıysa kullanıcı (veya başka bir uygulama)
+ * panoyu değiştirmiştir.
+ */
+function sameClipboardContent(a: ClipboardSnapshotData, b: ClipboardSnapshotData): boolean {
+  const aHasImage = a.image !== undefined
+  const bHasImage = b.image !== undefined
+  if (aHasImage !== bHasImage) return false
+  if (a.image && b.image) {
+    if (!sameClipboardImage(a.image, b.image)) return false
+  }
+  return (a.text ?? '') === (b.text ?? '') && (a.html ?? '') === (b.html ?? '')
+}
+
+function hasClipboardContent(data: ClipboardSnapshotData): boolean {
+  return data.text !== undefined || data.html !== undefined || data.image !== undefined
+}
+
+/** İki görsel aynı mı? Önce baytlar, gerekirse çözülmüş pikseller. */
+function sameClipboardImage(
+  a: { mimeType: string; bytes: Buffer },
+  b: { mimeType: string; bytes: Buffer }
+): boolean {
+  if (a.mimeType === b.mimeType && a.bytes.equals(b.bytes)) return true
+  try {
+    // OS pano görseli yeniden kodlayabilir; piksel karşılaştırması bu durumda
+    // bayt karşılaştırmasından daha güvenilirdir.
+    const imageA = nativeImage.createFromBuffer(a.bytes)
+    const imageB = nativeImage.createFromBuffer(b.bytes)
+    if (imageA.isEmpty() || imageB.isEmpty()) return false
+    const sizeA = imageA.getSize()
+    const sizeB = imageB.getSize()
+    if (sizeA.width !== sizeB.width || sizeA.height !== sizeB.height) return false
+    return Buffer.compare(imageA.toBitmap(), imageB.toBitmap()) === 0
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Geri yazmadan önce: pano hâlâ bizim bıraktığımız görseli mi taşıyor?
+ *
+ * Electron 45'in clipboard API'sinde sequence/change-count yoktur; bu yüzden
+ * görselin birebir bizim yazdığımız görsel olduğu **kanıtlanamaz** (işletim
+ * sistemi yeniden kodlayabilir). Yalnızca güvenilir negatif kanıt kullanılır:
+ * pano okunabildiyse ve artık **görsel içermiyorsa**, bizim görselimiz bir
+ * kullanıcı kopyasıyla değiştirilmiştir. İçerik snapshot'la aynıysa geri yazma
+ * zaten no-op'tur. Görsel hâlâ varsa veya pano okunamıyorsa mevcut davranış
+ * korunur; bu, raporlanan kalan yarıştır.
+ *
+ * @returns true: snapshot geri yazılabilir; false: kullanıcı içeriği korunmalı.
+ */
+async function shouldRestoreSnapshot(entry: ClipboardSnapshot): Promise<boolean> {
+  if (!borrowCycleWroteImage || !lastAppClipboardImage) return false
+
+  const current = await readClipboardSnapshotWithStatus()
+  if (!current.ok) return true
+  if (!hasClipboardContent(current.data)) {
+    // Pano boş: snapshot da boşsa yazmak no-op; doluysa kullanıcı temizledi.
+    return !hasClipboardContent(entry)
+  }
+  if (sameClipboardContent(entry, current.data)) return true
+  if (current.data.image) {
+    // Pano bizim yazdığımız görseli hâlâ taşıyorsa geri yazılabilir. Farklı bir
+    // görsel varsa kullanıcı yeni bir görsel kopyalamıştır; onu ezme.
+    return sameClipboardImage(lastAppClipboardImage, current.data.image)
+  }
+  // Pano artık görsel değil ve snapshot'la da aynı değil: kullanıcı içeriği.
+  return false
 }
 
 async function restoreClipboard(scope?: string): Promise<boolean> {
@@ -162,7 +252,14 @@ async function restoreClipboard(scope?: string): Promise<boolean> {
       if (index === -1) return false
       const [snapshot] = clipboardSnapshots.splice(index, 1)
       if (clipboardSnapshots.length > 0) return true
-      return await writeClipboardSnapshot(snapshot)
+      if (!(await shouldRestoreSnapshot(snapshot))) {
+        Logger.info('[Clipboard] Clipboard changed by the user; keeping their content')
+        resetBorrowCycle()
+        return true
+      }
+      const restored = await writeClipboardSnapshot(snapshot)
+      resetBorrowCycle()
+      return restored
     }
 
     const snapshot = clipboardSnapshots.pop()
@@ -172,7 +269,14 @@ async function restoreClipboard(scope?: string): Promise<boolean> {
     // outermost restore writes the user's original content back.
     if (clipboardSnapshots.length > 0) return true
 
-    return await writeClipboardSnapshot(snapshot)
+    if (!(await shouldRestoreSnapshot(snapshot))) {
+      Logger.info('[Clipboard] Clipboard changed by the user; keeping their content')
+      resetBorrowCycle()
+      return true
+    }
+    const restored = await writeClipboardSnapshot(snapshot)
+    resetBorrowCycle()
+    return restored
   } catch (error) {
     // A clipboard refusal is logged and reported as `false` by the adapter
     // itself, so this only catches an unexpected throw — but dropping it would
@@ -341,6 +445,11 @@ export function registerScreenshotHandlers() {
           Logger.error('[Clipboard] Copy failed after retries:', lastError)
           return success(false)
         }
+
+        // Bu kapsam panoya gerçekten bir görsel bıraktı; restore artık
+        // kullanıcının sonradan kopyaladığı içeriği koruyabilir.
+        borrowCycleWroteImage = true
+        lastAppClipboardImage = { mimeType: 'image/png', bytes: png }
 
         return success(true)
       } catch (error) {
