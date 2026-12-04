@@ -67,7 +67,7 @@ export function LanguageSelectionDialog() {
                   <MagicCard className="border-border w-full rounded-xl">
                     <Radio
                       value={lang.code}
-                      className="data-[selected]:bg-default data-[selected]:ring-focus/50 mt-0 w-full rounded-xl bg-transparent data-[selected]:ring-1"
+                      className="data-[selected]:bg-default data-[selected]:ring-accent/50 mt-0 w-full rounded-xl bg-transparent data-[selected]:ring-1"
                     >
                       <Radio.Content className="flex w-full items-center gap-3.5 p-3 text-left">
                         <span

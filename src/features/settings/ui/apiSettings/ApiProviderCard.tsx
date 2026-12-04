@@ -265,7 +265,7 @@ function ApiProviderCard({
               aria-label={t('api_chat_search_models')}
               className="text-ql-12 min-w-0 flex-1"
             >
-              <SearchField.Group className="border-field-border bg-field h-8 w-full rounded-lg">
+              <SearchField.Group className="border-field-border bg-field focus-within:border-focus/60 h-8 w-full rounded-lg transition-colors">
                 <SearchField.SearchIcon className="text-muted ms-2 size-3" />
                 <SearchField.Input
                   placeholder={t('api_chat_search_models')}

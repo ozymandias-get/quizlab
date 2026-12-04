@@ -286,7 +286,7 @@ const BottomBarSettingsTab = memo(() => {
                 className={cn(
                   'group flex cursor-grab items-center gap-1 active:cursor-grabbing',
                   draggingId === modelId && 'opacity-45',
-                  dragOverId === modelId && 'ring-focus/60 rounded-xl ring-2'
+                  dragOverId === modelId && 'ring-accent/60 rounded-xl ring-2'
                 )}
                 aria-label={t('model_sort_label', { name: displayName })}
               >

@@ -116,8 +116,9 @@ const ChatInput = memo(function ChatInput({
     <div className="from-surface via-surface/80 shrink-0 bg-gradient-to-t to-transparent px-4 pt-2 pb-4">
       <div className="group relative mx-auto w-full max-w-4xl">
         {/* Floating glass composer — the single surface owns the fill and the
-            one focus ring, so the textarea and toolbar read as one capsule. */}
-        <div className="motion-normal bg-default focus-within:ring-focus @container relative w-full overflow-hidden rounded-3xl border border-transparent transition-[background-color,border-color,box-shadow] focus-within:ring-2">
+            one neutral focus border, so the textarea and toolbar read as one
+            capsule without an outer colored ring. */}
+        <div className="motion-normal bg-default focus-within:border-border-secondary @container relative w-full overflow-hidden rounded-3xl border border-transparent transition-[background-color,border-color]">
           {attachments.length > 0 && (
             <div className="border-border flex flex-wrap gap-2.5 border-b px-4 pt-3 pb-2">
               {attachments.map((data, i) => {

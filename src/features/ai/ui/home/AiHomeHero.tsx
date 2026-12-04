@@ -77,7 +77,7 @@ const AiHomeHero = memo(function AiHomeHero({
             onClear={() => onSearchChange('')}
             aria-label={t('ai_home.search_placeholder')}
           >
-            <SearchField.Group className="border-border/80 bg-default/40 h-10 w-full rounded-xl">
+            <SearchField.Group className="border-border/80 bg-default/40 focus-within:border-focus/60 h-10 w-full rounded-xl transition-colors">
               <SearchField.SearchIcon className="text-muted ms-3.5 size-4" />
               <SearchField.Input
                 placeholder={t('ai_home.search_placeholder')}

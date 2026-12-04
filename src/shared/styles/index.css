@@ -150,7 +150,8 @@
   /* Native fallback for anything that is not a HeroUI control. HeroUI owns the
      focus treatment of its own components (ring-based, `outline-none`), so this
      rule never competes with them; plain anchors and native fields keep a
-     themed, visible ring instead of the removed transparent outline reset. */
+     visible, neutral outline instead of the removed transparent outline reset.
+     `--focus` is intentionally independent of the PDF/selection colour. */
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;

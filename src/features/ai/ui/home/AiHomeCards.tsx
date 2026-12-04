@@ -100,7 +100,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
           <div role="presentation">
             <div className="h-full">
               <MagicCard
-                className={`h-full rounded-xl ${isApiChatActive ? 'ring-focus/40 ring-1' : ''}`}
+                className={`h-full rounded-xl ${isApiChatActive ? 'ring-accent/40 ring-1' : ''}`}
               >
                 <Button
                   type="button"

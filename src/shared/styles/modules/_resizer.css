@@ -49,10 +49,17 @@
     background var(--duration-slow) var(--ease-standard);
 }
 
-.resizer-drag-area:hover::after,
-.resizer-drag-area:focus-visible::after {
+.resizer-drag-area:hover::after {
   width: 3px;
   background: color-mix(in oklch, var(--selection-color-source, var(--accent)) 55%, transparent);
+}
+
+/* Keyboard focus is a neutral state cue. The selection-coloured rail belongs
+   to hover/drag, where it advertises the resize action. */
+
+.resizer-drag-area:focus-visible::after {
+  width: 3px;
+  background: var(--focus);
 }
 
 /* Center floating rail surface - responds to `--bar-opacity-factor` configured

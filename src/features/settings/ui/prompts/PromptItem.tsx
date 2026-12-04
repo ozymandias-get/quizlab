@@ -68,7 +68,7 @@ export const PromptItem = memo(function PromptItem({
           : 'border-border hover:bg-surface-secondary bg-transparent',
         draggable && 'cursor-grab active:cursor-grabbing',
         isDragging && 'opacity-45',
-        isDragOver && 'ring-focus/60 ring-2'
+        isDragOver && 'ring-accent/60 ring-2'
       )}
     >
       {isSelected && (

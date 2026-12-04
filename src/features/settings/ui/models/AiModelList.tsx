@@ -185,7 +185,7 @@ const AiModelList = memo(function AiModelList({
           aria-label={t('search_ai_placeholder')}
           className="text-ql-12 mb-1"
         >
-          <SearchField.Group className="border-field-border bg-field h-8.5 w-full rounded-lg">
+          <SearchField.Group className="border-field-border bg-field focus-within:border-focus/60 h-8.5 w-full rounded-lg transition-colors">
             <SearchField.SearchIcon className="text-muted ms-2.5 size-3.5" />
             <SearchField.Input
               placeholder={t('search_ai_placeholder')}

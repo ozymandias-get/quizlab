@@ -142,7 +142,7 @@ function PdfSearchBar({
               aria-label={t('search')}
               className="text-ql-12 min-w-0 flex-1"
             >
-              <SearchField.Group className="border-field-border bg-field h-8.5 w-full rounded-lg pe-1.5">
+              <SearchField.Group className="border-field-border bg-field focus-within:border-focus/60 h-8.5 w-full rounded-lg pe-1.5 transition-colors">
                 <SearchField.SearchIcon className="text-muted ms-2.5 size-3.5" />
                 <SearchField.Input
                   ref={searchInputRef}

@@ -65,7 +65,7 @@ function PdfRecentControls({
               variant="ghost"
               size="compact"
               onClick={onClearAll}
-              className="text-muted hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/20"
+              className="text-muted hover:bg-danger/10 hover:text-danger focus-visible:ring-focus"
               aria-label={t('clear_recent')}
             >
               <Trash2 className="h-3.5 w-3.5" />

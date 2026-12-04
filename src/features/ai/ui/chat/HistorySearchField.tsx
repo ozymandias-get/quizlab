@@ -44,7 +44,7 @@ function HistorySearchField({
           aria-label={t('api_chat_modal_search_placeholder')}
           className="text-ql-13"
         >
-          <SearchField.Group className="border-field-border bg-field h-10 w-full rounded-xl">
+          <SearchField.Group className="border-field-border bg-field focus-within:border-focus/60 h-10 w-full rounded-xl transition-colors">
             <SearchField.SearchIcon className="text-muted group-focus-within/modal-search:text-foreground ms-3 size-3.5 transition-colors" />
             <SearchField.Input
               ref={inputRef}

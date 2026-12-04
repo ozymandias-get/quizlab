@@ -139,7 +139,7 @@ function PdfRecentListItem({
       <MagicCard
         className={cn(
           'border-border/80 w-full overflow-hidden rounded-xl',
-          isActive && 'ring-focus/30 ring-1'
+          isActive && 'ring-accent/30 ring-1'
         )}
       >
         <ListItemCard
@@ -283,7 +283,7 @@ function PdfRecentListItem({
                     onClick={handleRemove}
                     onPointerDown={handleRemovePointerDown}
                     onMouseDown={(e: React.MouseEvent<HTMLButtonElement>) => e.stopPropagation()}
-                    className="text-muted/70 motion-normal hover:bg-danger/10 hover:text-danger focus-visible:ring-danger/20 ease-standard opacity-70 transition-[opacity,background-color,color] group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
+                    className="text-muted/70 motion-normal hover:bg-danger/10 hover:text-danger focus-visible:ring-focus ease-standard opacity-70 transition-[opacity,background-color,color] group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
                     aria-label={t('remove_from_history')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />

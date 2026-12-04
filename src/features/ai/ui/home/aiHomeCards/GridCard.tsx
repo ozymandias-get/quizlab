@@ -109,7 +109,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
       <div className="h-full">
         <MagicCard
           className={`h-full rounded-xl ${
-            isDropTarget ? 'ring-focus/70 ring-2' : isActive ? 'ring-focus/40 ring-1' : ''
+            isDropTarget ? 'ring-accent/70 ring-2' : isActive ? 'ring-accent/40 ring-1' : ''
           }`}
         >
           <Button
