@@ -1,4 +1,5 @@
 import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
+import DraftOverflowMenu from '@app/ui/aiSendComposer/DraftOverflowMenu'
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
@@ -82,6 +83,24 @@ describe('ConfirmDialog', () => {
 
     const dialog = screen.getByRole('alertdialog')
     expect(dialog.parentElement?.parentElement).toBe(document.body)
+  })
+
+  it('keeps focus in the confirmation after a HeroUI dropdown closes', async () => {
+    render(<DraftOverflowMenu onClearAll={vi.fn()} totalItems={2} itemIds={['a', 'b']} />)
+
+    fireEvent.click(screen.getByTestId('ai-draft-overflow'))
+    fireEvent.click(screen.getByTestId('ai-draft-clear-all'))
+
+    const dialog = await screen.findByRole('alertdialog')
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
+
+    // React Aria restores focus when the menu overlay unmounts. Let that
+    // deferred restoration run; it must not pull focus out of the dialog.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(dialog.contains(document.activeElement)).toBe(true)
+
+    fireEvent.keyDown(document.activeElement ?? dialog, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
   it('releases the shared dialog registration as soon as it closes', async () => {
