@@ -230,4 +230,27 @@ describe('resolveSendOutcome - submit delivery confirmation', () => {
     expect(outcome.feedback).toBe('idle')
     expect(outcome.resendSafe).toBe(true)
   })
+
+  it.each([
+    ['blocked', 'submit_unverified'],
+    ['not_attempted', 'submit_unverified'],
+    ['some_future_outcome', 'submit_unverified']
+  ] as const)('never treats %s as a silent delivery', (submitOutcome, expectedErrorCode) => {
+    // `success: true` tek başına teslimat kanıtı değildir. Gönderim
+    // denenmediyse ya da sonuç bilinmiyorsa sessiz başarı gösterilmez.
+    const outcome = resolveSendOutcome({ success: true, submitOutcome })
+
+    expect(outcome.kind).toBe('incomplete')
+    expect(outcome.feedback).toBe('incomplete')
+    expect(outcome.errorCode).toBe(expectedErrorCode)
+    expect(outcome.resendSafe).toBe(false)
+  })
+
+  it('reads input_only as staged even when mode is missing', () => {
+    const outcome = resolveSendOutcome({ success: true, submitOutcome: 'input_only' })
+
+    expect(outcome.kind).toBe('staged')
+    expect(outcome.feedback).toBe('idle')
+    expect(outcome.resendSafe).toBe(true)
+  })
 })

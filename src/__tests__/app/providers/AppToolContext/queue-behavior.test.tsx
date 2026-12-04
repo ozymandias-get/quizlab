@@ -267,6 +267,37 @@ describe('AppToolContext - queue behavior', () => {
     })
   })
 
+  /**
+   * P0 regresyonu: `success: true` tek başına teslimat kanıtı değildir.
+   * Teslimat doğrulanamadığında taslağı kuyruktan düşürmek, kullanıcının tek
+   * kopyasını siler ve aynı içeriği elle tekrar göndermesine yol açardı.
+   */
+  it('keeps the draft queued when delivery is unconfirmed', async () => {
+    vi.useRealTimers()
+    mockState.sendTextToAI.mockResolvedValue({
+      success: true,
+      mode: 'auto_click',
+      stage: 'uncertain',
+      submitOutcome: 'delivery_unconfirmed'
+    })
+    const { result } = renderHook(() => useQueueAndActions(), { wrapper })
+
+    act(() => {
+      result.current.queueTextForAi('keep me')
+    })
+
+    let outcome: { submitOutcome?: string } = {}
+    await act(async () => {
+      outcome = (await result.current.sendPendingAiItems({ autoSend: true })) as typeof outcome
+    })
+
+    expect(outcome.submitOutcome).toBe('delivery_unconfirmed')
+    expect(result.current.pendingAiItems).toHaveLength(1)
+    expect(result.current.pendingAiItems[0]).toEqual(
+      expect.objectContaining({ type: 'text', text: 'keep me' })
+    )
+  })
+
   it('keeps every item when the queue is full (no silent drop)', () => {
     const { result } = renderHook(() => useQueueAndActions(), { wrapper })
 

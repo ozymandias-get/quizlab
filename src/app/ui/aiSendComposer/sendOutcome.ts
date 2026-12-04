@@ -158,11 +158,33 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
   // güçlü bir bilgidir ve `uncertain`/`partial` gibi bir aşamanın taşıdığı
   // belirsizlikten daha açıklayıcıdır.
   const submitOutcome = readStringProp(result, 'submitOutcome')
-  if (submitOutcome === 'delivery_unconfirmed') {
+  if (
+    submitOutcome === 'delivery_unconfirmed' ||
+    submitOutcome === 'blocked' ||
+    submitOutcome === 'not_attempted'
+  ) {
+    // Teslimat doğrulanmadı ya da gönderim hiç denenmedi. `success: true`
+    // gelse bile bu sessiz bir başarı değildir; içerik hedefte hazırlanmış
+    // olabileceği için otomatik tekrar da güvenli değildir.
     return {
       kind: 'incomplete',
       feedback: 'incomplete',
-      errorCode: errorCode || 'submit_delivery_unconfirmed',
+      errorCode:
+        errorCode ||
+        (submitOutcome === 'delivery_unconfirmed'
+          ? 'submit_delivery_unconfirmed'
+          : 'submit_unverified'),
+      resendSafe: false
+    }
+  }
+
+  // Bilinmeyen/gelecekte eklenebilecek bir gönderim sonucu da "doğrulandı"
+  // sayılamaz: sessiz başarı yerine güvenli taraf seçilir.
+  if (submitOutcome && submitOutcome !== 'observed' && submitOutcome !== 'input_only') {
+    return {
+      kind: 'incomplete',
+      feedback: 'incomplete',
+      errorCode: errorCode || 'submit_unverified',
       resendSafe: false
     }
   }
@@ -238,10 +260,11 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
   // `delivered` ve `staged` ikisi de **başarılı** teslimattır ve ikisi de
   // sessizdir: kullanıcı sonucu site kutusunda kendi görür. Bu yüzden ikisi de
   // `idle` geri bildirimi döner; ayrım yalnızca `kind` üzerinde korunur.
-  // `delivery_unconfirmed` yukarıda elendi: teslimat doğrulanmayan bir
-  // gönderim sessiz başarı olamaz.
+  // `input_only` submit'in hiç yapılmadığını açıkça bildirir; `mode` alanı
+  // taşınmayan üreticilerde bile bu sonuç "hazırlandı" olarak okunur.
   const mode = readStringProp(result, 'mode')
-  const kind: SendOutcomeKind = mode && STAGED_MODES.has(mode) ? 'staged' : 'delivered'
+  const kind: SendOutcomeKind =
+    submitOutcome === 'input_only' || (mode && STAGED_MODES.has(mode)) ? 'staged' : 'delivered'
   return { kind, feedback: 'idle', errorCode: null, resendSafe: true }
 }
 

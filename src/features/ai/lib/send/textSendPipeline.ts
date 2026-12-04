@@ -15,6 +15,45 @@ import { isSendError, resolveSendContext } from './resolveSendContext'
 import { cloneScriptDiagnostics } from './scriptExecution'
 import { attachDiagnostics, nowMs, recordScriptStageTimings, roundMs } from './sendDiagnostics'
 
+/**
+ * Betik çalıştıktan sonra başarısız olduğunda hedefe ne kadar dokunulduğunu
+ * belirler.
+ *
+ * Varsayılan güvenli taraf `partial`'dır: script çalıştıysa alana bir şey
+ * yazılmış olabilir. Ancak betiğin kendi teşhisi "hiçbir şey değişmedi" diyorsa
+ * (ör. composer çifti uyuşmadığı için yazımdan önce duruldu ya da doğrulama
+ * `unchanged` döndü), otomatik tekrarı gereksiz yere kapatmak veri kaybı riski
+ * taşımaz. Bu durumlar `not_started` olarak raporlanır.
+ */
+function resolveTextFailureStage(sendStep: {
+  executed?: boolean
+  scriptResult?: { submitOutcome?: string | null; diagnostics?: unknown } | null
+  error: SendTextResult
+}): SendStage {
+  if (!sendStep.executed) return 'not_started'
+  const scriptResult = sendStep.scriptResult
+  if (!scriptResult) return 'partial'
+
+  const code = sendStep.error.error
+  if (code === 'input_not_found') return 'not_started'
+
+  const diagnostics = scriptResult.diagnostics as
+    { textVerifyResult?: string | null; submitWrongControl?: string | null } | undefined
+  // Composer çifti uyuşmazlığı yazımdan ÖNCE tespit edilir; alana dokunulmaz.
+  if (
+    scriptResult.submitOutcome === 'not_attempted' &&
+    diagnostics?.submitWrongControl === 'pair_mismatch'
+  ) {
+    return 'not_started'
+  }
+  // `unchanged` = alan hiç değişmedi. `partial`/`ambiguous` ise mükerrer
+  // içerik riski taşır, güvenli tekrar açılmaz.
+  if (code === 'text_input_unverified' && diagnostics?.textVerifyResult === 'unchanged') {
+    return 'not_started'
+  }
+  return 'partial'
+}
+
 interface TextSendPipelineParams {
   contentRef: RefObject<AiContentController | null>
   content: AiContentController
@@ -117,12 +156,7 @@ export async function executeTextSendPipeline(
     // ve gönderir. Betik **çalıştıysa** ve yalnızca sonra başarısız olduysa
     // hedefe dokunulmuştur; otomatik tekrar aynı metni ikinci kez yazar.
     // Çalıştırma yanıtı kaybolmuşsa sayfaya dokunulup dokunulmadığı bilinmez.
-    const code = sendStep.error.error
-    const stage: SendStage =
-      sendStep.executed && !(sendStep.scriptResult && code === 'input_not_found')
-        ? 'partial'
-        : 'not_started'
-    return { ...sendStep.error, stage }
+    return { ...sendStep.error, stage: resolveTextFailureStage(sendStep) }
   }
 
   // Self-healing: hand this send's diagnostics to the selector repair loop.

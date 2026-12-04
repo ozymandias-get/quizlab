@@ -169,3 +169,60 @@ describe('a text send cancelled while its script runs', () => {
     expect(outcome.resendSafe).toBe(false)
   })
 })
+
+describe('text send failure stage uses script evidence', () => {
+  async function runWithScriptResult(
+    scriptResult: ScriptResult,
+    autoSend = true
+  ): Promise<Awaited<ReturnType<typeof executeTextSendPipeline>>> {
+    const content = makeContent(Promise.resolve(scriptResult))
+    return executeTextSendPipeline(baseParams(content, autoSend))
+  }
+
+  it('keeps a never-touched field retryable when the composer pair is mismatched', async () => {
+    // Çift uyuşmazlığı yazımdan önce tespit edilir: hedefe hiç dokunulmadı,
+    // dolayısıyla güvenli tekrar gereksiz yere kapatılmamalı.
+    const result = await runWithScriptResult({
+      success: false,
+      error: 'button_not_found',
+      submitOutcome: 'not_attempted',
+      diagnostics: { submitWrongControl: 'pair_mismatch', textVerifyResult: 'unchanged' }
+    })
+
+    expect(result).toMatchObject({
+      success: false,
+      error: 'button_not_found',
+      stage: 'not_started'
+    })
+    expect(resolveSendOutcome(result)).toMatchObject({ kind: 'failed', resendSafe: true })
+  })
+
+  it('keeps an unchanged field retryable when text verification proves nothing landed', async () => {
+    const result = await runWithScriptResult({
+      success: false,
+      error: 'text_input_unverified',
+      diagnostics: { textVerifyResult: 'unchanged' }
+    })
+
+    expect(result).toMatchObject({ success: false, stage: 'not_started' })
+    expect(resolveSendOutcome(result)).toMatchObject({ kind: 'failed', resendSafe: true })
+  })
+
+  it('never retries after a partial text placement', async () => {
+    const result = await runWithScriptResult({
+      success: false,
+      error: 'text_input_partial',
+      diagnostics: { textVerifyResult: 'partial' }
+    })
+
+    expect(result).toMatchObject({ success: false, stage: 'partial' })
+    expect(resolveSendOutcome(result)).toMatchObject({ kind: 'incomplete', resendSafe: false })
+  })
+
+  it('stays conservative when the script reports no verification evidence', async () => {
+    const result = await runWithScriptResult({ success: false, error: 'text_input_unverified' })
+
+    expect(result).toMatchObject({ success: false, stage: 'partial' })
+    expect(resolveSendOutcome(result)).toMatchObject({ kind: 'incomplete', resendSafe: false })
+  })
+})

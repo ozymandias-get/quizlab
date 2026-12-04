@@ -52,6 +52,38 @@ interface SendRun {
   sentItemIds: string[]
 }
 
+/**
+ * Taslağın hedefe **gerçekten devredildiği** sonuçlar.
+ *
+ * `success` tek başına bu soruyu yanıtlamaz: teslimatı doğrulanamamış bir
+ * gönderim de `success: true` dönebilir. Kuyruğu temizlemek, o anda hâlâ
+ * kullanıcının tek kopyası olan taslağı silmek demektir. Bu yüzden temizlik
+ * yalnızca içeriğin sitede hazırlandığı (`input_only`) veya teslimatın
+ * gözlendiği (`observed`) durumlarda yapılır.
+ *
+ * `blocked` / `not_attempted` gönderimin hiç yapılmadığını, `partial` /
+ * `uncertain` ise hedefe dokunulmuş olabileceğini bildirir. Üçünde de taslak
+ * korunur; kullanıcı güvenli biçimde devam eder.
+ */
+function isDraftConsumedBy(result: AiSendResult): boolean {
+  if (!result.success) return false
+  if (
+    result.stage === 'not_started' ||
+    result.stage === 'partial' ||
+    result.stage === 'uncertain'
+  ) {
+    return false
+  }
+  if (
+    result.submitOutcome === 'delivery_unconfirmed' ||
+    result.submitOutcome === 'blocked' ||
+    result.submitOutcome === 'not_attempted'
+  ) {
+    return false
+  }
+  return true
+}
+
 function mergeNoteWithBody(note: string | undefined, body: string): string | undefined {
   const normalizedNote = note?.trim()
   if (!normalizedNote) return body || undefined
@@ -116,9 +148,13 @@ export function useDraftSendOrchestration({
           }
           return { result: sendResult, sentItemIds: [] }
         }
+        // Sonuç **olduğu gibi** taşınır: `submitOutcome` ve diagnostics
+        // üst katmanın güvenli devam kararı için gereklidir. Yeniden kurmak,
+        // "teslimat doğrulanamadı" bilgisini `success: true`ın arkasında
+        // saklardı.
         return {
-          result: { success: true, mode: sendResult.mode, stage: sendResult.stage },
-          sentItemIds: plan.itemIds
+          result: sendResult,
+          sentItemIds: isDraftConsumedBy(sendResult) ? plan.itemIds : []
         }
       }
 
@@ -167,8 +203,8 @@ export function useDraftSendOrchestration({
         return { result: sendResult, sentItemIds: [] }
       }
       return {
-        result: { success: true, mode: sendResult.mode, stage: sendResult.stage },
-        sentItemIds: plan.itemIds
+        result: sendResult,
+        sentItemIds: isDraftConsumedBy(sendResult) ? plan.itemIds : []
       }
     },
     [providerId, sendBulkToAI, sendTextToAI]

@@ -268,6 +268,110 @@ describe('useDraftSendOrchestration', () => {
   })
 
   /**
+   * `success: true` "teslim edildi" demek değildir. Teslimatı doğrulanamayan
+   * bir sonuçta taslağı silmek, kullanıcının tek kopyasını kaybetmek olurdu;
+   * üstelik composer sonucu "incomplete" gösterip gönderimi kilitlerken
+   * içerik de elde kalmamış olurdu.
+   */
+  describe('unverified delivery keeps the draft', () => {
+    it('does not clear the queue when delivery is unconfirmed', async () => {
+      const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
+      sendTextToAI.mockResolvedValueOnce({
+        success: true,
+        mode: 'auto_click',
+        stage: 'uncertain',
+        submitOutcome: 'delivery_unconfirmed'
+      })
+
+      let res: any
+      await act(async () => {
+        res = await result.current.sendPendingAiItems()
+      })
+
+      // Sonuç alanları kaybolmaz: üst katman `submitOutcome` ile karar verir.
+      expect(res).toMatchObject({
+        success: true,
+        submitOutcome: 'delivery_unconfirmed',
+        stage: 'uncertain'
+      })
+      expect(setPendingAiItems).not.toHaveBeenCalled()
+    })
+
+    it('keeps the full result object including diagnostics', async () => {
+      const diagnostics = { timings: { totalMs: 42 } }
+      const { result, sendTextToAI } = buildHarness([textItem('t1', 'hi')])
+      sendTextToAI.mockResolvedValueOnce({
+        success: true,
+        mode: 'auto_click',
+        stage: 'uncertain',
+        submitOutcome: 'delivery_unconfirmed',
+        diagnostics
+      })
+
+      let res: any
+      await act(async () => {
+        res = await result.current.sendPendingAiItems()
+      })
+
+      expect(res.diagnostics).toBe(diagnostics)
+    })
+
+    it.each(['blocked', 'not_attempted'] as const)(
+      'keeps the queue when the submit outcome is %s',
+      async (submitOutcome) => {
+        const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
+        sendTextToAI.mockResolvedValueOnce({
+          success: true,
+          mode: 'auto_click',
+          stage: 'applied',
+          submitOutcome
+        })
+
+        await act(async () => {
+          await result.current.sendPendingAiItems()
+        })
+
+        expect(setPendingAiItems).not.toHaveBeenCalled()
+      }
+    )
+
+    it('still clears the queue for an observed delivery', async () => {
+      const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
+      sendTextToAI.mockResolvedValueOnce({
+        success: true,
+        mode: 'auto_click',
+        stage: 'applied',
+        submitOutcome: 'observed'
+      })
+
+      let res: any
+      await act(async () => {
+        res = await result.current.sendPendingAiItems()
+      })
+
+      expect(res.submitOutcome).toBe('observed')
+      expect(setPendingAiItems).toHaveBeenCalledTimes(1)
+    })
+
+    it('clears the queue when auto-send is off and content was staged', async () => {
+      const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
+      sendTextToAI.mockResolvedValueOnce({
+        success: true,
+        mode: 'staged',
+        stage: 'applied',
+        submitOutcome: 'input_only'
+      })
+
+      await act(async () => {
+        await result.current.sendPendingAiItems({ autoSend: false })
+      })
+
+      // Mevcut davranış korunur: içerik site kutusuna yazıldı, taslak düştü.
+      expect(setPendingAiItems).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  /**
    * Snapshot sınırı: gönderim **başındaki** kuyruk dizisini gönderir.
    * İşlem sürerken eklenen öğeler gönderilmez ve — daha önemlisi — kuyruktan
    * düşmez. "Gönderildi" dedikten sonra kullanıcının eklediği içerik kaybolursa
