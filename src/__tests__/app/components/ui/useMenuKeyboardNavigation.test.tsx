@@ -153,6 +153,34 @@ describe('useMenuKeyboardNavigation', () => {
     expect(items[0]).toHaveFocus()
   })
 
+  it.each([false, true])(
+    'moves to the last enabled item on ArrowUp when nothing is active (wrap: %s)',
+    (wrap) => {
+      const { rerender } = render(<MenuHarness isOpen={false} wrap={wrap} />)
+      rerender(<MenuHarness isOpen wrap={wrap} />)
+      const items = screen.getAllByRole('menuitem')
+
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowUp' })
+
+      expect(items[1]).toHaveFocus()
+    }
+  )
+
+  it.each([false, true])(
+    'moves to the first enabled item on ArrowDown when nothing is active (wrap: %s)',
+    (wrap) => {
+      const { rerender } = render(<MenuHarness isOpen={false} wrap={wrap} />)
+      rerender(<MenuHarness isOpen wrap={wrap} />)
+      const items = screen.getAllByRole('menuitem')
+
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'ArrowDown' })
+
+      expect(items[0]).toHaveFocus()
+    }
+  )
+
   it('cycles the ends when wrap is enabled for a menu button', () => {
     const { rerender } = render(<MenuHarness isOpen={false} wrap />)
     rerender(<MenuHarness isOpen wrap />)

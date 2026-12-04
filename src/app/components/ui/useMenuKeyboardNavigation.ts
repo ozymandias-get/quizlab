@@ -120,9 +120,9 @@ function useMenuKeyboardNavigation(
                 nextIndex = currentIndex === -1 ? 0 : Math.min(currentIndex + 1, items.length - 1)
               break
             case 'ArrowUp':
-              if (wrap) nextIndex = (currentIndex - 1 + items.length) % items.length
-              else
-                nextIndex = currentIndex === -1 ? items.length - 1 : Math.max(currentIndex - 1, 0)
+              if (currentIndex === -1) nextIndex = items.length - 1
+              else if (wrap) nextIndex = (currentIndex - 1 + items.length) % items.length
+              else nextIndex = Math.max(currentIndex - 1, 0)
               break
             case 'Home':
               nextIndex = 0
