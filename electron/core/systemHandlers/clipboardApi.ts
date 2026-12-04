@@ -229,9 +229,18 @@ export async function writeClipboardImage(image: {
   mimeType: string
   bytes: Buffer
 }): Promise<void> {
-  await enqueueWrite(() =>
-    clipboard.write([new ClipboardItem({ [image.mimeType]: toImageBlob(image) })])
-  )
+  await enqueueWrite(() => writeClipboardImageUnlocked(image))
+}
+
+/**
+ * `enqueueClipboardWrite` içinden çağrılır. Kendisi kuyruğa girmez; böylece
+ * rezervasyon/sahiplik kontrolü ile görsel yazımı aynı FIFO diliminde kalır.
+ */
+export async function writeClipboardImageUnlocked(image: {
+  mimeType: string
+  bytes: Buffer
+}): Promise<void> {
+  await clipboard.write([new ClipboardItem({ [image.mimeType]: toImageBlob(image) })])
 }
 
 /**

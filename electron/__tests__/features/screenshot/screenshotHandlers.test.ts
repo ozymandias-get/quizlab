@@ -61,6 +61,16 @@ function readableItems(
   }))
 }
 
+function deferred<T = void>() {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
 /** A non-empty NativeImage stand-in; `toPNG` supplies the bytes that get written. */
 function fakeImage(bytes = 'image-bytes') {
   return { isEmpty: () => false, toPNG: () => Buffer.from(bytes) }
@@ -1006,6 +1016,154 @@ describe('screenshotHandlers', () => {
       expect(finalText && (await (await finalText.getType('text/plain')).text())).toBe(
         'orijinal metin'
       )
+    })
+
+    it('keeps another app write out of the reservation-to-write gap', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      const original = [fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })]
+      let state = original
+      const readGate = deferred<ClipboardItemLike[]>()
+      read.mockImplementationOnce(() => readGate.promise)
+      read.mockImplementation(async () => state)
+      const order: string[] = []
+      write.mockImplementation(async (items) => {
+        const readable = readableItems(
+          items as unknown as Array<{ items: Record<string, string | Blob> }>
+        )
+        order.push(readable[0].types.join(','))
+        state = readable
+      })
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+
+      const copy = copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)
+      await vi.waitFor(() => expect(read).toHaveBeenCalled())
+      const { writeClipboardText } = await import('../../../core/systemHandlers/clipboardApi.js')
+      const textWrite = writeClipboardText('kullanıcı metni')
+      await Promise.resolve()
+      // Copy rezervasyonu hâlâ FIFO'yu tutuyor; text yazımı sıraya girmeli.
+      expect(order).toEqual([])
+
+      readGate.resolve(original)
+      await expect(copy).resolves.toEqual({ ok: true, data: true })
+      await textWrite
+
+      expect(order).toEqual(['image/png', 'text/plain'])
+    })
+
+    it('does not update borrow state until the image is actually written', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      const original = [fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })]
+      let state = original
+      const writeGate = deferred<void>()
+      let imageWriteStarted = false
+      read.mockImplementation(async () => state)
+      write.mockImplementation(async (items) => {
+        const readable = readableItems(
+          items as unknown as Array<{ items: Record<string, string | Blob> }>
+        )
+        const isImage = readable.some((item) => item.types.some((t) => t.startsWith('image/')))
+        if (isImage && !imageWriteStarted) {
+          imageWriteStarted = true
+          await writeGate.promise
+        }
+        state = readable
+      })
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
+
+      const copy = copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)
+      await vi.waitFor(() => expect(imageWriteStarted).toBe(true))
+      // Görsel yazımı bitmeden restore çağrılırsa FIFO'da bekler; eski state'i
+      // görüp panoyu erken yazamaz.
+      const restore = restoreHandler?.({ sender: {} }, SCOPE_A)
+      await Promise.resolve()
+      expect(state).toBe(original)
+
+      writeGate.resolve()
+      await expect(copy).resolves.toEqual({ ok: true, data: true })
+      await expect(restore).resolves.toEqual({ ok: true, data: true })
+      const finalText = state.find((item) => item.types.includes('text/plain'))
+      expect(finalText && (await (await finalText.getType('text/plain')).text())).toBe(
+        'orijinal metin'
+      )
+    })
+
+    it('checks ownership before a write retry', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      let state = [fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })]
+      let writes = 0
+      read.mockImplementation(async () => state)
+      write.mockImplementation(async () => {
+        writes += 1
+        // İlk yazım başarısız olurken kullanıcı panoyu değiştiriyor.
+        state = [fakeItem(['text/plain'], { 'text/plain': 'kullanıcı metni' })]
+        throw new Error('clipboard locked')
+      })
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+
+      await expect(copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)).resolves.toEqual({
+        ok: true,
+        data: false
+      })
+      expect(writes).toBe(1)
+      const text = state.find((item) => item.types.includes('text/plain'))
+      expect(text && (await (await text.getType('text/plain')).text())).toBe('kullanıcı metni')
+    })
+
+    it('queues a second scope behind an in-flight image write', async () => {
+      requireTrustedIpcSender.mockReturnValue(true)
+      const original = [fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })]
+      let state = original
+      const writeGate = deferred<void>()
+      let firstImageWrite = true
+      let aWriteStarted = false
+      read.mockImplementation(async () => state)
+      write.mockImplementation(async (items) => {
+        const readable = readableItems(
+          items as unknown as Array<{ items: Record<string, string | Blob> }>
+        )
+        if (firstImageWrite && readable.some((item) => item.types.includes('image/png'))) {
+          firstImageWrite = false
+          aWriteStarted = true
+          await writeGate.promise
+        }
+        state = readable
+      })
+      createFromDataURL.mockReturnValue(fakeImage())
+      const { registerScreenshotHandlers } =
+        await import('../../../features/screenshot/screenshotHandlers.js')
+      registerScreenshotHandlers()
+
+      const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+
+      const copyA = copyHandler?.({ sender: {} }, IMAGE + 'a', SCOPE_A)
+      await vi.waitFor(() => expect(aWriteStarted).toBe(true))
+      let bSettled = false
+      const copyB = copyHandler?.({ sender: {} }, IMAGE + 'b', SCOPE_B).then((result: unknown) => {
+        bSettled = true
+        return result
+      })
+      await Promise.resolve()
+      expect(bSettled).toBe(false)
+
+      writeGate.resolve()
+      await expect(copyA).resolves.toEqual({ ok: true, data: true })
+      await expect(copyB).resolves.toEqual({ ok: true, data: true })
     })
   })
 

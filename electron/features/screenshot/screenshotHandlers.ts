@@ -8,7 +8,7 @@ import {
   type ClipboardSnapshotData,
   enqueueClipboardWrite,
   readClipboardSnapshotWithStatus,
-  writeClipboardImage,
+  writeClipboardImageUnlocked,
   writeClipboardSnapshotUnlocked
 } from '../../core/systemHandlers/clipboardApi.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
@@ -482,46 +482,54 @@ export function registerScreenshotHandlers() {
           Logger.info(`[Clipboard] Image ready for clipboard: ${imgSize.width}x${imgSize.height}`)
         }
 
-        const reservation = await enqueueClipboardWrite(() => reserveClipboardSnapshot(scope))
-        if (!reservation.entry) {
-          // Geri yükleme garantisi verilemiyorsa pano ezilmez: kullanıcının
-          // panosunu geri dönüşü olmadan kaybetmek "gönderim başarısız"dan
-          // daha ağır bir hatadır.
-          Logger.warn('[Clipboard] Copy rejected: no snapshot available')
-          return success(false)
-        }
-        pushedEntry = reservation.pushed ? reservation.entry : null
-
-        // Encoded once: the retry loop re-sends the same bytes, and the adapter
-        // copies them into a Blob per attempt, so the temporary NativeImage can
-        // be collected as soon as this handler returns.
+        // PNG dönüşümü pano sahipliğine bağlı değil; FIFO dışında hazırlanır.
         const png = image.toPNG()
 
-        // Windows clipboard locks can be transiently held by other apps
-        // (Clipboard history, Office, etc.). Retry with short backoff.
-        let lastError: unknown = null
-        for (let attempt = 0; attempt < 3; attempt++) {
-          try {
-            await writeClipboardImage({ mimeType: 'image/png', bytes: png })
-            writeSucceeded = true
-            break
-          } catch (err) {
-            lastError = err
-            if (attempt < 2) {
-              await new Promise<void>((resolve) => setTimeout(resolve, 50 * (attempt + 1)))
+        const writeResult = await enqueueClipboardWrite(async () => {
+          const reservation = await reserveClipboardSnapshot(scope)
+          if (!reservation.entry) return { ok: false, reservation }
+
+          // Windows clipboard locks can be transiently held by other apps
+          // (Clipboard history, Office, etc.). Retry with short backoff, but
+          // only while the clipboard still belongs to this borrow cycle.
+          let lastError: unknown = null
+          for (let attempt = 0; attempt < 3; attempt++) {
+            if (attempt > 0) {
+              const stillOwned = borrowCycleWroteImage
+                ? await clipboardStillHoldsAppImage()
+                : await clipboardStillMatches(reservation.entry)
+              if (!stillOwned) {
+                Logger.warn('[Clipboard] Copy retry stopped: clipboard ownership changed')
+                return { ok: false, reservation, ownershipLost: true }
+              }
+            }
+            try {
+              await writeClipboardImageUnlocked({ mimeType: 'image/png', bytes: png })
+              // State, yazımla aynı FIFO diliminde güncellenir; araya giren bir
+              // restore eski borrow state'ini göremez.
+              borrowCycleWroteImage = true
+              lastAppClipboardImage = { mimeType: 'image/png', bytes: png }
+              return { ok: true, reservation }
+            } catch (err) {
+              lastError = err
+              if (attempt < 2) {
+                await new Promise<void>((resolve) => setTimeout(resolve, 50 * (attempt + 1)))
+              }
             }
           }
-        }
+          return { ok: false, reservation, lastError }
+        })
 
-        if (!writeSucceeded) {
-          Logger.error('[Clipboard] Copy failed after retries:', lastError)
+        pushedEntry = writeResult.reservation.pushed ? writeResult.reservation.entry : null
+        writeSucceeded = writeResult.ok
+        if (!writeResult.ok) {
+          if ('lastError' in writeResult && writeResult.lastError) {
+            Logger.error('[Clipboard] Copy failed after retries:', writeResult.lastError)
+          } else if (!writeResult.reservation.entry) {
+            Logger.warn('[Clipboard] Copy rejected: no snapshot available')
+          }
           return success(false)
         }
-
-        // Bu kapsam panoya gerçekten bir görsel bıraktı; restore artık
-        // kullanıcının sonradan kopyaladığı içeriği koruyabilir.
-        borrowCycleWroteImage = true
-        lastAppClipboardImage = { mimeType: 'image/png', bytes: png }
 
         return success(true)
       } catch (error) {
