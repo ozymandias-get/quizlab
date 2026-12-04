@@ -80,6 +80,87 @@ describe('ModelSelector', () => {
     expect(combobox()).toHaveValue('gpt-5-preview')
   })
 
+  it('shows a default model that is missing from the catalogue and does not persist it on open', async () => {
+    const { onSelectModel } = renderSelector({
+      activeProvider: { ...mockProvider, models: [], defaultModel: 'gpt-4o' },
+      selectedModel: ''
+    })
+
+    expect(combobox()).toHaveValue('gpt-4o')
+    openSelector()
+
+    expect(screen.getByText(/no models fetched/i)).toBeInTheDocument()
+    const fallback = within(screen.getByRole('listbox')).getByRole('option', { name: 'gpt-4o' })
+    fireEvent.click(fallback)
+
+    expect(onSelectModel).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+  })
+
+  it('keeps a default model that the fetched catalogue does not contain', () => {
+    renderSelector({
+      activeProvider: {
+        ...mockProvider,
+        models: ['gpt-4o-mini'],
+        defaultModel: 'legacy-model'
+      },
+      selectedModel: ''
+    })
+
+    expect(combobox()).toHaveValue('legacy-model')
+    openSelector()
+
+    const listbox = screen.getByRole('listbox')
+    expect(within(listbox).getByRole('option', { name: 'legacy-model' })).toBeInTheDocument()
+    expect(within(listbox).getByRole('option', { name: 'gpt-4o-mini' })).toBeInTheDocument()
+    expect(screen.queryByText(/no models fetched/i)).not.toBeInTheDocument()
+  })
+
+  it('moves to the new provider default without persisting the old model', () => {
+    const onSelectModel = vi.fn()
+    const claudeProvider: ApiConfig['providers'][number] = {
+      ...mockProvider,
+      id: 'prov-2',
+      name: 'Anthropic',
+      defaultModel: 'claude-sonnet-4',
+      models: ['claude-sonnet-4', 'claude-opus-4']
+    }
+
+    function ProviderSwitchHarness() {
+      const [provider, setProvider] = useState(mockProvider)
+      const [selectedModel, setSelectedModel] = useState('gpt-4o')
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setProvider(claudeProvider)
+              setSelectedModel('claude-sonnet-4')
+            }}
+          >
+            switch-provider
+          </button>
+          <ModelSelector
+            activeProvider={provider}
+            selectedModel={selectedModel}
+            onSelectModel={(model) => {
+              setSelectedModel(model)
+              onSelectModel(model)
+            }}
+          />
+        </>
+      )
+    }
+
+    render(<ProviderSwitchHarness />)
+    expect(combobox()).toHaveValue('gpt-4o')
+
+    fireEvent.click(screen.getByRole('button', { name: 'switch-provider' }))
+
+    expect(combobox()).toHaveValue('claude-sonnet-4')
+    expect(onSelectModel).not.toHaveBeenCalled()
+  })
+
   it('filters models while typing and selects one with the pointer', async () => {
     const { onSelectModel } = renderSelector()
     openSelector()
@@ -120,10 +201,36 @@ describe('ModelSelector', () => {
   })
 
   it('shows the fetched-model empty state when the provider has no catalogue', () => {
-    renderSelector({ activeProvider: { ...mockProvider, models: [] }, selectedModel: '' })
+    renderSelector({
+      activeProvider: { ...mockProvider, models: [], defaultModel: '' },
+      selectedModel: ''
+    })
     openSelector()
 
     expect(screen.getByText(/no models fetched/i)).toBeInTheDocument()
+    expect(screen.getByRole('listbox')).toHaveAttribute('data-empty', 'true')
+  })
+
+  it('cancels the open-time text selection when the menu closes immediately', async () => {
+    const selectSpy = vi.spyOn(HTMLInputElement.prototype, 'select')
+    renderSelector()
+
+    openSelector()
+    fireEvent.keyDown(combobox(), { key: 'Escape' })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(selectSpy).not.toHaveBeenCalled()
+  })
+
+  it('cancels a pending text selection when the component unmounts', async () => {
+    const selectSpy = vi.spyOn(HTMLInputElement.prototype, 'select')
+    const { unmount } = renderSelector()
+
+    openSelector()
+    unmount()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(selectSpy).not.toHaveBeenCalled()
   })
 
   it('closes with Escape and keeps focus in the combobox', async () => {
