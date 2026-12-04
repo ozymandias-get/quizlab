@@ -727,6 +727,38 @@ describe('automationScripts', () => {
       expect(result.diagnostics.textVerifyResult).toBe('verified')
     })
 
+    it('does not submit when the run is aborted during the pre-submit wait', async () => {
+      document.body.innerHTML = `
+              <textarea id="input"></textarea>
+              <button id="send" type="button">Send</button>
+          `
+      const input = document.getElementById('input') as HTMLTextAreaElement
+      const enterPresses = vi.fn()
+      input.addEventListener('keydown', (event) => {
+        if ((event as KeyboardEvent).key === 'Enter') enterPresses()
+      })
+
+      const script = generateAutoSendScript(
+        { input: '#input', button: '#send', submitMode: 'enter_key' },
+        'hello'
+      )
+      // Enter yolunda submit'ten önce 500ms settle var; abort bu pencerede
+      // gelirse metin kutuda kalmalı ama mesaj gönderilmemeli.
+      setTimeout(() => {
+        ;(
+          window as Window & { __quizlabAbortController?: AbortController }
+        ).__quizlabAbortController?.abort()
+      }, 300)
+
+      const result = await window.eval(script)
+
+      expect(enterPresses).not.toHaveBeenCalled()
+      expect(result.success).toBe(false)
+      expect(result.submitOutcome).toBe('not_attempted')
+      expect(result.error).toBe('cancelled')
+      expect(input.value).toBe('hello')
+    }, 10000)
+
     it.each([
       {
         label: 'Unicode/emoji and Turkish characters',

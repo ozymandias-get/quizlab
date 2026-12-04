@@ -1,7 +1,10 @@
+import type { AiContentController } from '@shared-core/types/aiContent'
+
 import {
   cancelContentSends,
   getOrCreateCancelFlag,
-  isContentCancelled
+  isContentCancelled,
+  queueForContent
 } from '@features/ai/lib/aiSenderSupport'
 import { executePipelineStep } from '@features/ai/lib/send/pipelineUtils'
 import type { SendTextResult } from '@features/ai/model/types'
@@ -42,6 +45,69 @@ describe('per-content cancellation', () => {
       expect(flag1).toBe(flag2)
       flag1.cancelled = true
       expect(getOrCreateCancelFlag(wv).cancelled).toBe(true)
+    })
+  })
+
+  describe('renderer cancellation reaches the running script', () => {
+    function deferred() {
+      let resolve: () => void = () => undefined
+      const promise = new Promise<void>((res) => {
+        resolve = res
+      })
+      return { promise, resolve }
+    }
+
+    function expectAbortInjection(content: AiContentController) {
+      expect(content.executeJavaScript).toHaveBeenCalledWith(
+        expect.stringContaining('__quizlabAbortController')
+      )
+    }
+
+    it('aborts an in-flight script when the user cancels', async () => {
+      const content = createSendContentMock()
+      const gate = deferred()
+      let started = false
+      const run = queueForContent(content, async () => {
+        started = true
+        await gate.promise
+        return 'done'
+      })
+      await vi.waitFor(() => expect(started).toBe(true))
+
+      cancelContentSends(content)
+
+      expectAbortInjection(content)
+      gate.resolve()
+      await run
+    })
+
+    it('aborts the running script when a newer send replaces it', async () => {
+      const content = createSendContentMock()
+      const gate = deferred()
+      let started = false
+      const first = queueForContent(content, async () => {
+        started = true
+        await gate.promise
+        return 'first'
+      })
+      await vi.waitFor(() => expect(started).toBe(true))
+
+      const second = queueForContent(content, async () => 'second')
+
+      // Yeni istek, çalışan eski scripti sayfada da durdurur; aksi halde uzun
+      // bir yazım/submit beklemesi yeni gönderimle çakışabilirdi.
+      expectAbortInjection(content)
+      gate.resolve()
+      await expect(first).resolves.toBe('first')
+      await expect(second).resolves.toBe('second')
+    })
+
+    it('does not inject an abort when nothing is running yet', () => {
+      const content = createSendContentMock()
+      cancelContentSends(content)
+
+      expect(content.executeJavaScript).not.toHaveBeenCalled()
+      expect(isContentCancelled(content)).toBe(true)
     })
   })
 

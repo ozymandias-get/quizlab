@@ -300,6 +300,14 @@ ${inputRepairCredit('                ')}`
             let error = null;
             let notReadyReason = null;
 
+            // İptal, submit'e girmeden hemen önce de gelebilir. Bu durumda
+            // hiçbir kontrol tıklanmaz/Enter gönderilmez; içerik (varsa)
+            // hedefte kalır ve üst katman "kısmi" olarak raporlar.
+            if (typeof isAborted === 'function' && isAborted()) {
+                diagnostics.submitOutcome = 'not_attempted';
+                return { success: false, error: 'cancelled', notReadyReason: null };
+            }
+
             // click_send betiği performSubmit'i parametresiz çağırır: bu
             // kapsamda \`inputElement\` bağlı değildir. Gözlem için gerekiyorsa
             // bloklamayan bir aramayla çözülür (yoksa gözlem yalnızca buton

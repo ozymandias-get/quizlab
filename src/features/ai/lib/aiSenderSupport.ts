@@ -73,6 +73,33 @@ export const IMAGE_UPLOAD_WAIT_DELAY = 1000
 export const IMAGE_SUBMIT_READY_SETTLE_DELAY = 1200
 export const IMAGE_SUBMIT_READY_TIMEOUT_BUFFER = 6000
 
+/**
+ * Native taraftaki `isAborted()` bayrağını set eden enjekte edilebilir komut.
+ *
+ * Renderer iptali (`cancelContentSends` / yeni istek) tek başına yalnızca
+ * **sonraki** pipeline adımlarını durdurur. Çalışan bir script uzun metin
+ * yazarken veya submit beklerken bundan habersiz devam eder; bu yüzden iptal,
+ * sayfadaki `AbortController` üzerinden çalışan scripte de iletilir.
+ *
+ * Script preamble'ı her koşuda `getAbortSignal()` çağırır ve aborted bir
+ * controller'ı taze bir controller ile değiştirir, böylece bu sinyal bir
+ * sonraki gönderime sızmaz.
+ */
+const ABORT_PENDING_AUTOMATION_SCRIPT =
+  'try{window.__quizlabAbortController&&window.__quizlabAbortController.abort()}catch(e){}'
+
+/** Çalışan scripti iptal eder. Yok edilmiş content'e dokunmaz. */
+function abortRunningAutomation(content: AiContentController): void {
+  if (content.isDestroyed?.() === true) return
+  try {
+    void Promise.resolve(content.executeJavaScript(ABORT_PENDING_AUTOMATION_SCRIPT)).catch(() => {
+      // Navigasyon dokümanı değiştirmiş olabilir; iptal zaten anlamsız.
+    })
+  } catch (error) {
+    reportSuppressedError('aiSender.abortRunningAutomation', { cause: error })
+  }
+}
+
 const contentQueues = new WeakMap<AiContentController, Promise<unknown>>()
 
 /**
@@ -148,6 +175,9 @@ export function cancelContentSends(content: AiContentController): void {
   flag.cancelled = true
   const v = (contentVersions.get(content) ?? 0) + 1
   contentVersions.set(content, v)
+  // Çalışan bir script varsa iptali sayfaya da ilet: version bayrağı yalnızca
+  // sonraki adımı durdurur, devam eden uzun yazımı/submit beklemesini durdurmaz.
+  if (contentRunningVersions.has(content)) abortRunningAutomation(content)
 }
 
 /**
@@ -215,6 +245,11 @@ export function queueForContent<T>(
   // Mark any previous running task as cancelled via version bump
   // (the previous flag object remains reachable by its task's closure via
   // version mismatch, not via shared mutation).
+  //
+  // Version mismatch only stops the *next* pipeline step. If a script is
+  // already executing, tell the page to abort it as well so a long typing run
+  // or submit wait cannot keep writing while the new send is queued.
+  if (contentRunningVersions.has(content)) abortRunningAutomation(content)
 
   const previous = contentQueues.get(content) ?? Promise.resolve()
   const next = previous

@@ -47,6 +47,19 @@ const buildSubmitBlock = (shouldSubmit: boolean) => `
                 };
             }
 
+            // Kullanıcı/sekme iptali metin yazıldıktan sonra gelmiş olabilir.
+            // İçerik hedefte kalmış olabilir ama submit edilmemelidir: iptal
+            // edilmiş bir isteğin gönderimi yeni taslağa karışırdı.
+            if (typeof isAborted === 'function' && isAborted()) {
+                __finalizeSelectorRepair(diagnostics.input, 'input', false);
+                return {
+                    success: false,
+                    error: 'cancelled',
+                    submitOutcome: 'not_attempted',
+                    diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, 'cancelled')
+                };
+            }
+
             if (config.submitMode === 'enter_key') {
                 diagnostics.preSubmitWaitMs = 500;
                 await wait(500);
