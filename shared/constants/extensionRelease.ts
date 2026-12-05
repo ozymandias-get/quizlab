@@ -69,7 +69,7 @@ export const QUIZLAB_DEV_EXTENSION_NAME = 'Quizlab Site Session Bridge (Dev)'
 
 /** The description written into the generated dev manifest. */
 export const QUIZLAB_DEV_EXTENSION_DESCRIPTION =
-  'Development build: shares session cookies with the local Quizlab Reader development app only.'
+  'Development build: shares session cookies and allowlisted site storage with the local Quizlab Reader development app only.'
 
 /** The id of the build one environment uses. */
 export function extensionIdForEnvironment(environment: QuizlabEnvironment): string {

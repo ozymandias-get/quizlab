@@ -5,6 +5,10 @@ import {
   listVerifiedSiteSessionAuthModes
 } from '../../../../shared/constants/siteSessionAuth.js'
 import { SITE_SESSION_COOKIE_DOMAINS } from '../../../../shared/constants/siteSessionCookieDomains.js'
+import {
+  getSiteSessionStorageKeys,
+  isAllowedSiteSessionStorageKey
+} from '../../../../shared/constants/siteSessionStorage.js'
 
 describe('site session auth modes', () => {
   it('keeps the verified cookie sites on the cookie path', () => {
@@ -30,6 +34,19 @@ describe('site session auth modes', () => {
   it('does not resolve prototype-chain ids to a mode', () => {
     for (const siteId of ['constructor', '__proto__', 'toString', 'valueOf']) {
       expect(getSiteSessionAuthMode(siteId), siteId).toBe('unknown')
+    }
+  })
+
+  it('allows only the configured storage keys of a site', () => {
+    expect(getSiteSessionStorageKeys('deepseek')).toContain('userToken')
+    expect(isAllowedSiteSessionStorageKey('deepseek', 'userToken')).toBe(true)
+    expect(isAllowedSiteSessionStorageKey('deepseek', 'not-a-key')).toBe(false)
+    expect(isAllowedSiteSessionStorageKey('chatgpt', 'userToken')).toBe(false)
+  })
+
+  it('never allows a prototype key through the storage allowlist', () => {
+    for (const key of ['__proto__', 'constructor', 'prototype']) {
+      expect(isAllowedSiteSessionStorageKey('deepseek', key), key).toBe(false)
     }
   })
 })

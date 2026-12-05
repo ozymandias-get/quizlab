@@ -363,7 +363,30 @@ function normalizeTargets(value) {
         )
       : []
     const label = typeof entry.label === 'string' ? entry.label.trim().slice(0, 120) : ''
-    targets.push({ siteId, cookieDomains: domains, ...(label ? { label } : {}) })
+    const origins = Array.isArray(entry.origins)
+      ? entry.origins.filter((origin) => {
+          if (typeof origin !== 'string') return false
+          try {
+            const parsed = new URL(origin)
+            return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+          } catch {
+            return false
+          }
+        })
+      : []
+    const storageKeys = Array.isArray(entry.storageKeys)
+      ? entry.storageKeys
+          .filter((key) => typeof key === 'string' && key.trim().length > 0)
+          .map((key) => key.trim())
+          .slice(0, 16)
+      : []
+    targets.push({
+      siteId,
+      cookieDomains: domains,
+      ...(origins.length > 0 ? { origins } : {}),
+      ...(storageKeys.length > 0 ? { storageKeys } : {}),
+      ...(label ? { label } : {})
+    })
   }
   return targets
 }
@@ -966,6 +989,107 @@ function normalizeCookie(cookie) {
   }
 }
 
+/** The largest value one storage entry may carry. */
+const MAX_STORAGE_VALUE_LENGTH = 32 * 1024
+/** How long a temporary storage tab gets to finish loading. */
+const STORAGE_TAB_TIMEOUT_MS = 10_000
+
+/** Waits until a tab has finished loading, or reports that it did not. */
+async function waitForTabComplete(tabId, timeoutMs = STORAGE_TAB_TIMEOUT_MS) {
+  const startedAt = Date.now()
+  while (Date.now() - startedAt < timeoutMs) {
+    try {
+      const tab = await chrome.tabs.get(tabId)
+      if (!tab) return false
+      if (tab.status === 'complete') return true
+    } catch {
+      return false
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+  return false
+}
+
+/**
+ * Reads the allowlisted localStorage entries of a site.
+ *
+ * A site can only be read from a tab on its own origin. An already open tab is
+ * reused; when none is open, an inactive temporary tab is opened and closed
+ * again. The read is bounded by the site's key allowlist and the value size,
+ * and a page that is not on the site's origin is never read.
+ */
+async function readTargetLocalStorage(target, allowTemporaryTab = false) {
+  const keys = Array.isArray(target.storageKeys) ? target.storageKeys : []
+  const origins = Array.isArray(target.origins) ? target.origins : []
+  if (keys.length === 0 || origins.length === 0) return { entries: [], tabOpen: false }
+  if (!chrome.tabs || !chrome.scripting) return { entries: [], tabOpen: false }
+
+  let tab = null
+  let createdTabId = null
+  try {
+    const patterns = origins.map((origin) => `${origin}/*`)
+    const tabs = await chrome.tabs.query({ url: patterns })
+    tab = Array.isArray(tabs) ? tabs.find((candidate) => candidate && candidate.id) : null
+    if (!tab) {
+      // A temporary tab is only opened for an explicit transfer. The automatic
+      // cookie poll must not open the site behind the user's back; an already
+      // open tab is still used, because the user already chose to have it.
+      if (!allowTemporaryTab) return { entries: [], tabOpen: false }
+      tab = await chrome.tabs.create({ url: origins[0], active: false })
+      createdTabId = tab?.id ?? null
+    }
+    if (!tab || typeof tab.id !== 'number') return { entries: [], tabOpen: false }
+
+    if (tab.status !== 'complete') {
+      const complete = await waitForTabComplete(tab.id)
+      if (!complete) return { entries: [], tabOpen: false }
+    }
+
+    const injection = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: (storageKeys) => {
+        const entries = []
+        for (const key of storageKeys) {
+          try {
+            const value = window.localStorage.getItem(key)
+            if (typeof value === 'string') entries.push({ key, value })
+          } catch {
+            // A key the page refuses to read is skipped, not reported.
+          }
+        }
+        return entries
+      },
+      args: [keys]
+    })
+    const result = Array.isArray(injection) ? injection[0] : null
+    const rawEntries = Array.isArray(result?.result) ? result.result : []
+    const entries = []
+    for (const entry of rawEntries) {
+      if (!entry || typeof entry !== 'object') continue
+      if (!keys.includes(entry.key) || typeof entry.value !== 'string') continue
+      if (entry.value.length > MAX_STORAGE_VALUE_LENGTH) continue
+      entries.push({ key: entry.key, value: entry.value })
+    }
+    return { entries, tabOpen: true }
+  } catch (error) {
+    console.warn(
+      '[Quizlab Bridge] The browser storage of',
+      target.siteId,
+      'could not be read:',
+      errorMessage(error)
+    )
+    return { entries: [], tabOpen: false }
+  } finally {
+    if (createdTabId !== null) {
+      try {
+        await chrome.tabs.remove(createdTabId)
+      } catch {
+        // The tab may already be gone; nothing else to release.
+      }
+    }
+  }
+}
+
 /**
  * The packet of one site.
  *
@@ -976,7 +1100,7 @@ function normalizeCookie(cookie) {
  * some of its cookies were read: the app would otherwise import the session it
  * could see and delete the cookies of the domain it could not.
  */
-async function collectTargetPacket(target) {
+async function collectTargetPacket(target, options = {}) {
   // New catalogue sites need an explicit optional grant before any cookie read.
   if (!(await hasPermission(target.cookieDomains))) {
     return { targetId: target.siteId, status: 'permission_missing', cookies: [] }
@@ -998,11 +1122,16 @@ async function collectTargetPacket(target) {
   if (!permitted) {
     return { targetId: target.siteId, status: 'permission_missing', cookies: [] }
   }
-  if (cookies.length > 0) {
+
+  const storage = await readTargetLocalStorage(target, options.allowTemporaryTab === true)
+  const storageField = storage.entries.length > 0 ? { storage: { local: storage.entries } } : {}
+
+  if (cookies.length > 0 || storage.entries.length > 0) {
     return {
       targetId: target.siteId,
       status: 'ok',
-      cookies: cookies.map(normalizeCookie)
+      cookies: cookies.map(normalizeCookie),
+      ...storageField
     }
   }
   return { targetId: target.siteId, status: 'no_cookies', cookies: [] }
@@ -1102,7 +1231,12 @@ async function postPacket(packet, port, secret) {
 /** The fingerprint of a target list: what the app asked for, and nothing else. */
 function targetsFingerprint(targets) {
   return targets
-    .map((target) => `${target.siteId}:${[...target.cookieDomains].sort().join(',')}`)
+    .map(
+      (target) =>
+        `${target.siteId}:${[...target.cookieDomains].sort().join(',')}:` +
+        `${[...(target.origins || [])].sort().join(',')}:` +
+        `${[...(target.storageKeys || [])].sort().join(',')}`
+    )
     .sort()
     .join('|')
 }
@@ -1154,7 +1288,7 @@ function statePushedTo(list, fingerprint, instanceId) {
  * other way round: it is not pushed again, because a packet that is too large
  * stays too large.
  */
-async function pushTargets(targets, port, secret) {
+async function pushTargets(targets, port, secret, options = {}) {
   const summary = {
     imported: 0,
     noCookies: 0,
@@ -1167,7 +1301,7 @@ async function pushTargets(targets, port, secret) {
     if (tooLargeSiteIds.has(target.siteId)) continue
     let packet
     try {
-      packet = await collectTargetPacket(target)
+      packet = await collectTargetPacket(target, options)
     } catch {
       // Retain the site for the next poll, but keep syncing the other sites.
       pendingSiteIds.add(target.siteId)
@@ -1214,7 +1348,8 @@ async function pushTargets(targets, port, secret) {
     // cookie value never reaches the log.
     console.log(
       `[Quizlab Bridge] ${target.siteId} (${target.cookieDomains.join(', ')}): ` +
-        `${packet.status}, ${packet.cookies.length} cookies, ${outcome}`
+        `${packet.status}, ${packet.cookies.length} cookies, ` +
+        `${packet.storage?.local.length ?? 0} storage entries, ${outcome}`
     )
   }
   return summary
@@ -1476,7 +1611,14 @@ async function sendCookiesToApp(options) {
     tooLargeSiteIds: [...tooLargeSiteIds]
   })
 
-  const summary = await pushTargets(targets, port, secret)
+  const summary = await pushTargets(targets, port, secret, {
+    // An explicit "sync now", a single-site transfer, or a catalogue/selection
+    // change may open the site in a temporary inactive tab to read its storage.
+    // The automatic cookie poll never does: it only uses a tab the user already
+    // has open, so a background cookie change cannot open tabs behind them.
+    allowTemporaryTab:
+      settings.forceAll === true || Boolean(settings.targetId) || changed || selectionChanged
+  })
   if (changed) {
     lastConfigVersion = list.configVersion
     knownTargets = list.targets
@@ -2941,6 +3083,14 @@ function wakeUpHosts() {
     for (const domain of target.cookieDomains) {
       const host = typeof domain === 'string' ? domain.trim().toLowerCase().replace(/^\.+/, '') : ''
       if (host) hosts.add(host)
+    }
+    for (const origin of target.origins || []) {
+      try {
+        const host = new URL(origin).hostname.toLowerCase()
+        if (host) hosts.add(host)
+      } catch {
+        // A malformed origin is ignored; the app already validated the list.
+      }
     }
   }
   return [...hosts]

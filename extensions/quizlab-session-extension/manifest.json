@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Quizlab Site Session Bridge",
-  "version": "1.6.1",
-  "description": "Shares the session cookies of the AI sites you use with Quizlab Reader for workspace access, and picks the elements its automations target.",
+  "version": "1.7.0",
+  "description": "Shares the session cookies and allowlisted site storage of the AI sites you use with Quizlab Reader for workspace access, and picks the elements its automations target.",
   "permissions": [
     "cookies",
     "alarms",

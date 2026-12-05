@@ -80,6 +80,8 @@ interface SiteTarget {
   label?: string
   siteId: string
   cookieDomains: string[]
+  origins?: string[]
+  storageKeys?: string[]
 }
 
 interface SiteList {
@@ -103,6 +105,7 @@ interface Packet {
   targetId: string
   status: string
   cookies: FakeCookie[]
+  storage?: { local: Array<{ key: string; value: string }> }
 }
 
 interface LogEntry {
@@ -171,6 +174,8 @@ interface HarnessOptions {
   paired?: boolean
   /** The address the active tab reports. */
   tabUrl?: string
+  /** The localStorage entries the fake page returns for a storage read. */
+  siteLocalStorage?: Record<string, string>
   /** The build the fake Chrome reports: the release build unless set. */
   extensionId?: string
   /**
@@ -484,21 +489,54 @@ function createHarness(options: HarnessOptions = {}): Harness {
       }
     },
     tabs: {
+      query: async () => [
+        {
+          id: 1,
+          url: options.tabUrl ?? 'https://chatgpt.com/c/1',
+          status: 'complete'
+        }
+      ],
       get: async (tabId: number) => ({
         id: tabId,
-        url: options.tabUrl ?? 'https://chatgpt.com/c/1'
+        url: options.tabUrl ?? 'https://chatgpt.com/c/1',
+        status: 'complete'
       }),
+      create: async (createOptions: { url?: string }) => ({
+        id: 2,
+        url: createOptions.url ?? '',
+        status: 'complete'
+      }),
+      remove: async () => undefined,
       sendMessage: async (tabId: number, message: Record<string, unknown>) => {
         tabMessages.push({ tabId, message })
       }
     },
     scripting: {
-      executeScript: async (scriptOptions: { target: { tabId: number }; files?: string[] }) => {
+      executeScript: async (scriptOptions: {
+        target: { tabId: number }
+        files?: string[]
+        func?: (...args: unknown[]) => unknown
+        args?: unknown[]
+      }) => {
         injectionCalls.push({
           tabId: scriptOptions.target.tabId,
           files: scriptOptions.files ?? []
         })
         if (options.injectionError) throw new Error(options.injectionError)
+        if (scriptOptions.func) {
+          const keys = Array.isArray(scriptOptions.args?.[0])
+            ? (scriptOptions.args[0] as string[])
+            : []
+          const pageStorage = options.siteLocalStorage ?? {}
+          return [
+            {
+              frameId: 0,
+              result: keys
+                .filter((key) => typeof pageStorage[key] === 'string')
+                .map((key) => ({ key, value: pageStorage[key] }))
+            }
+          ]
+        }
         return [{ frameId: 0, documentId: 'doc-1' }]
       }
     }
@@ -822,6 +860,66 @@ describe('extension bridge behaviour', () => {
     for (const call of callsTo(harness, COOKIE_PATH)) {
       expect(call.headers['x-hmac-signature']).toBe(sign(call.body))
     }
+  })
+
+  it('reads and sends the allowlisted localStorage entries of a site', async () => {
+    const target = {
+      siteId: 'deepseek',
+      label: 'DeepSeek',
+      cookieDomains: ['.deepseek.com'],
+      origins: ['https://chat.deepseek.com'],
+      storageKeys: ['userToken']
+    }
+    const harness = createHarness({
+      siteList: {
+        protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
+        configVersion: 9,
+        targets: [target]
+      },
+      cookies: {
+        '.deepseek.com': [
+          { name: 'waf', value: 'v', domain: '.deepseek.com', path: '/', secure: true }
+        ]
+      },
+      tabUrl: 'https://chat.deepseek.com/',
+      siteLocalStorage: { userToken: 'test-token' }
+    })
+    await harness.settle()
+
+    expect(harness.packets).toHaveLength(1)
+    expect(harness.packets[0].storage).toEqual({
+      local: [{ key: 'userToken', value: 'test-token' }]
+    })
+    expect(harness.logs.some((entry) => entry.message.includes('test-token'))).toBe(false)
+  })
+
+  it('sends storage even when the browser holds no cookies for the site', async () => {
+    const harness = createHarness({
+      siteList: {
+        protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
+        configVersion: 10,
+        targets: [
+          {
+            siteId: 'deepseek',
+            label: 'DeepSeek',
+            cookieDomains: ['.deepseek.com'],
+            origins: ['https://chat.deepseek.com'],
+            storageKeys: ['userToken']
+          }
+        ]
+      },
+      cookies: {},
+      tabUrl: 'https://chat.deepseek.com/',
+      siteLocalStorage: { userToken: 'test-token' }
+    })
+    await harness.settle()
+
+    expect(harness.packets).toHaveLength(1)
+    expect(harness.packets[0].status).toBe('ok')
+    expect(harness.packets[0].cookies).toEqual([])
+    expect(harness.packets[0].storage).toEqual({
+      local: [{ key: 'userToken', value: 'test-token' }]
+    })
   })
 
   it('does not read a new service until its optional host permission is granted', async () => {

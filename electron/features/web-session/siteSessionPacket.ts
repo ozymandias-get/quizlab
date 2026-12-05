@@ -10,10 +10,17 @@
  */
 import type { ChromeExtensionCookie } from '@shared-core/types'
 
+import {
+  MAX_SITE_SESSION_STORAGE_ENTRIES,
+  MAX_SITE_SESSION_STORAGE_KEY_LENGTH,
+  MAX_SITE_SESSION_STORAGE_TOTAL_LENGTH,
+  MAX_SITE_SESSION_STORAGE_VALUE_LENGTH
+} from '../../../shared/constants/siteSessionStorage.js'
 import type {
   CookiePacket,
   CookiePacketRejection,
-  CookiePacketStatus
+  CookiePacketStatus,
+  SiteSessionStoragePacket
 } from './siteSessionCookieRouter.js'
 import type { ExternalBrowserCookie } from './siteSessionImporter.js'
 
@@ -97,6 +104,38 @@ function isBrowserCookie(value: unknown): value is ChromeExtensionCookie {
 }
 
 /**
+ * Reads the optional storage payload of a packet.
+ *
+ * The extension is not trusted with the shape of this data: a malformed or
+ * oversized entry refuses the whole packet. The per-site key allowlist is
+ * applied later, where the target is known; this layer only bounds the data so
+ * an oversized body cannot reach the storage writer.
+ */
+function parseStoragePayload(value: unknown): SiteSessionStoragePacket | null | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'object' || value === null) return null
+  const candidate = value as { local?: unknown }
+  if (!Array.isArray(candidate.local)) return null
+  if (candidate.local.length > MAX_SITE_SESSION_STORAGE_ENTRIES) return null
+
+  const local: SiteSessionStoragePacket['local'] = []
+  let totalLength = 0
+  for (const entry of candidate.local) {
+    if (typeof entry !== 'object' || entry === null) return null
+    const key = (entry as { key?: unknown }).key
+    const entryValue = (entry as { value?: unknown }).value
+    if (typeof key !== 'string' || typeof entryValue !== 'string') return null
+    if (!key || key.length > MAX_SITE_SESSION_STORAGE_KEY_LENGTH) return null
+    if (entryValue.length > MAX_SITE_SESSION_STORAGE_VALUE_LENGTH) return null
+    totalLength += key.length + entryValue.length
+    if (totalLength > MAX_SITE_SESSION_STORAGE_TOTAL_LENGTH) return null
+    local.push({ key, value: entryValue })
+  }
+
+  return { local }
+}
+
+/**
  * Reads a cookie packet out of an untrusted body.
  *
  * Every field is checked before it reaches the rest of the app: a packet has
@@ -126,9 +165,13 @@ export function parseSiteSessionPacket(body: string): CookiePacket | null {
   const cookies = candidate.cookies.filter(isBrowserCookie)
   if (cookies.length !== candidate.cookies.length) return null
 
+  const storage = parseStoragePayload((candidate as { storage?: unknown }).storage)
+  if (storage === null) return null
+
   return {
     targetId: candidate.targetId,
     status: candidate.status as CookiePacketStatus,
-    cookies
+    cookies,
+    ...(storage ? { storage } : {})
   }
 }

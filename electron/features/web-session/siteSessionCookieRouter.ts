@@ -45,11 +45,28 @@ export type CookiePacketStatus = 'ok' | 'no_cookies' | 'permission_missing'
 /** One cookie as the Chrome extension reports it. */
 type CookiePacketCookie = ChromeExtensionCookie
 
+/** One allowlisted localStorage entry as the extension reports it. */
+export interface SiteSessionStorageEntry {
+  key: string
+  value: string
+}
+
+/** The localStorage entries the extension read for one site. */
+export interface SiteSessionStoragePacket {
+  local: SiteSessionStorageEntry[]
+}
+
 /** The packet the extension sends for one site. */
 export interface CookiePacket {
   targetId: string
   status: CookiePacketStatus
   cookies: CookiePacketCookie[]
+  /**
+   * Additive storage payload. An older extension does not send it; an older
+   * app ignores it. The app still validates every key against the site's
+   * allowlist before anything is written.
+   */
+  storage?: SiteSessionStoragePacket
 }
 
 /** The outcome of routing a packet. */

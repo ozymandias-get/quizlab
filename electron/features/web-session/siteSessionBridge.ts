@@ -17,6 +17,10 @@ import { type Session, session as electronSession } from 'electron'
  * reported version against the same number the bridge answers with.
  */
 import { SITE_SESSION_PROTOCOL_VERSION } from '../../../shared/constants/siteSessionProtocol.js'
+import {
+  getSiteSessionStorageKeys,
+  isAllowedSiteSessionStorageKey
+} from '../../../shared/constants/siteSessionStorage.js'
 import { getSiteUiStateCookieNames } from '../../../shared/constants/siteSessionUiStateCookies.js'
 import { Logger } from '../../core/logger.js'
 import { AI_REGISTRY } from '../ai/aiManager.js'
@@ -34,6 +38,7 @@ import {
   quarantineSiteAfterFailedRollback
 } from './siteSessionQuarantineGate.js'
 import { isRoundObsolete, type SiteSessionRoundMetadata } from './siteSessionRoundGuard.js'
+import { importSiteSessionStorage } from './siteSessionStorage.js'
 import {
   buildSiteSessionTargets,
   type SiteSessionTargetRow,
@@ -51,6 +56,10 @@ interface SiteSessionBridgeTarget {
   siteId: string
   label: string
   cookieDomains: string[]
+  /** The origins whose localStorage may carry this site's sign-in. */
+  origins: string[]
+  /** The allowlisted localStorage keys of this site; empty when it has none. */
+  storageKeys: string[]
 }
 
 /**
@@ -194,7 +203,9 @@ export async function listEnabledSiteSessionTargets(
           : AI_REGISTRY[target.siteId]?.displayName ||
             AI_REGISTRY[target.siteId]?.name ||
             target.hostname,
-      cookieDomains: [...target.cookieDomains]
+      cookieDomains: [...target.cookieDomains],
+      origins: [...target.origins],
+      storageKeys: [...getSiteSessionStorageKeys(target.siteId)]
     }))
 
   return {
@@ -385,18 +396,60 @@ async function handleSiteSessionPacket(
   // the partition is treated as unverified rather than merely "not imported".
   const wroteSomething = imported > 0 && failed === 0 && !flushFailed
 
+  // The cookie import is the primary path. A site whose sign-in lives in
+  // localStorage also gets its allowlisted entries written into the partition
+  // after the cookies are in place, so the hidden storage window loads the same
+  // session context. The keys are filtered against the target's allowlist
+  // again here: the packet parser bounds the data, but the site decides which
+  // keys are its own.
+  let storageFailed = false
+  let storageWritten = 0
+  const storageEntries = packet.storage?.local ?? []
+  const storageEligible =
+    !rollbackFailed && !flushFailed && failed === 0 && storageEntries.length > 0
+  if (storageEligible) {
+    const allowed = storageEntries.filter((entry) =>
+      isAllowedSiteSessionStorageKey(target.siteId, entry.key)
+    )
+    if (allowed.length !== storageEntries.length) {
+      Logger.warn(
+        `[SiteSessionBridge] Dropped ${storageEntries.length - allowed.length} ` +
+          `storage entr${storageEntries.length - allowed.length === 1 ? 'y' : 'ies'} ` +
+          `from the packet of "${target.siteId}".`
+      )
+    }
+    if (allowed.length === 0) {
+      storageFailed = true
+    } else {
+      const storageResult = await importSiteSessionStorage(
+        target.partition,
+        target.origins[0] ?? '',
+        allowed
+      )
+      storageWritten = storageResult.written
+      storageFailed = storageResult.failed > 0 || storageResult.error !== undefined
+    }
+  }
+
   // Cookies written into a partition do not change the page that is already
   // loaded there. Only the Google group is reloaded: it is the one site whose
   // sign-in is handed to the external browser and whose apps share a partition,
   // so a view can sit signed out while the cookies arrive. Other providers have
   // their own per-conversation cookies (ChatGPT's `conv_key_*`), whose changing
-  // identities would turn this into a reload per push.
-  if (wroteSomething && identitySetChanged === true && target.kind === 'google') {
+  // identities would turn this into a reload per push. A storage import is the
+  // other case where the loaded page has to be refreshed: its localStorage was
+  // written by a hidden window, not by the visible one.
+  if (
+    (wroteSomething && identitySetChanged === true && target.kind === 'google') ||
+    storageWritten > 0
+  ) {
     refreshSiteSessionViews(target.partition)
   }
+  const importSucceeded = wroteSomething || storageWritten > 0
   let error = 'import_failed'
   if (rollbackFailed) error = 'session_restore_failed'
   else if (flushFailed) error = 'flush_failed'
+  else if (storageFailed) error = 'storage_import_failed'
 
   if (rollbackFailed) {
     await quarantineSiteAfterFailedRollback(config, target, targets, targetSession, error)
@@ -405,8 +458,8 @@ async function handleSiteSessionPacket(
     await recordResult(
       config,
       target.siteId,
-      wroteSomething ? 'imported' : 'failed',
-      wroteSomething ? undefined : error
+      importSucceeded ? 'imported' : 'failed',
+      importSucceeded && !storageFailed ? undefined : error
     )
   }
 
@@ -414,7 +467,7 @@ async function handleSiteSessionPacket(
     accepted: true,
     imported,
     failed,
-    importSucceeded: wroteSomething,
+    importSucceeded,
     rolledBack: rolledBack === true,
     rollbackFailed: rollbackFailed === true,
     retryable: !rollbackFailed && !wroteSomething,

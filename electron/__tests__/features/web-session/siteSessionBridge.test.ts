@@ -11,6 +11,17 @@ const TARGET = {
   memberAppIds: ['chatgpt']
 }
 
+const DEEPSEEK_TARGET = {
+  siteId: 'deepseek',
+  hostname: 'chat.deepseek.com',
+  origins: ['https://chat.deepseek.com'],
+  partition: 'persist:ai_deepseek',
+  cookieDomains: ['.deepseek.com'],
+  labelKey: 'ws_target_deepseek',
+  kind: 'builtin' as const,
+  memberAppIds: ['deepseek']
+}
+
 const GOOGLE_TARGET = {
   siteId: 'google',
   hostname: 'gemini.google.com, aistudio.google.com',
@@ -48,6 +59,24 @@ const { partitionExistsOnDisk, readQuarantineMarker, writeQuarantineMarker } = v
 }))
 
 const refreshSiteSessionViews = vi.fn((_partition: string) => 1)
+const importSiteSessionStorage = vi.fn(
+  async (
+    _partition: string,
+    _origin: string,
+    entries: { key: string; value: string }[]
+  ): Promise<{ written: number; failed: number; error?: string }> => ({
+    written: entries.length,
+    failed: 0
+  })
+)
+
+vi.mock('../../../features/web-session/siteSessionStorage.js', () => ({
+  importSiteSessionStorage: (
+    partition: string,
+    origin: string,
+    entries: { key: string; value: string }[]
+  ) => importSiteSessionStorage(partition, origin, entries)
+}))
 
 vi.mock('../../../features/web-session/siteSessionViews.js', () => ({
   setSiteSessionViewRefresher: vi.fn(),
@@ -129,6 +158,21 @@ function stateWith(enabled: boolean, configVersion = 3) {
   }
 }
 
+function stateWithDeepseek(enabled: boolean) {
+  return {
+    version: 1,
+    configVersion: 3,
+    targets: {
+      deepseek: {
+        enabled,
+        importedAt: null,
+        lastResult: null,
+        lastError: null
+      }
+    }
+  }
+}
+
 function stateWithGoogle(enabled: boolean) {
   return {
     version: 1,
@@ -191,6 +235,34 @@ describe('site session packet parsing', () => {
       )
     ).toBeNull()
   })
+
+  it('reads the allowlisted storage payload of a packet', () => {
+    const packet = parseSiteSessionPacket(
+      JSON.stringify({
+        targetId: 'deepseek',
+        status: 'ok',
+        cookies: [],
+        storage: { local: [{ key: 'userToken', value: 'token-value' }] }
+      })
+    )
+    expect(packet?.storage?.local).toEqual([{ key: 'userToken', value: 'token-value' }])
+  })
+
+  it('refuses a malformed storage payload', () => {
+    for (const storage of [
+      { local: 'not-an-array' },
+      { local: [{ key: '', value: 'v' }] },
+      { local: [{ key: 'a'.repeat(129), value: 'v' }] },
+      { local: [{ key: 'a', value: 'v'.repeat(32 * 1024 + 1) }] },
+      { local: Array.from({ length: 17 }, (_, index) => ({ key: `key-${index}`, value: 'v' })) }
+    ]) {
+      expect(
+        parseSiteSessionPacket(
+          JSON.stringify({ targetId: 'deepseek', status: 'ok', cookies: [], storage })
+        )
+      ).toBeNull()
+    }
+  })
 })
 
 describe('site session bridge', () => {
@@ -211,6 +283,11 @@ describe('site session bridge', () => {
     writeQuarantineMarker.mockReset()
     writeQuarantineMarker.mockResolvedValue(true)
     refreshSiteSessionViews.mockClear()
+    importSiteSessionStorage.mockReset()
+    importSiteSessionStorage.mockImplementation(async (_partition, _origin, entries) => ({
+      written: entries.length,
+      failed: 0
+    }))
     activeTargets.list = [TARGET]
     clearSiteSessionQuarantine('chatgpt')
     clearSiteSessionQuarantine('google')
@@ -223,7 +300,13 @@ describe('site session bridge', () => {
     expect(list.protocolVersion).toBe(SITE_SESSION_PROTOCOL_VERSION)
     expect(list.configVersion).toBe(3)
     expect(list.targets).toEqual([
-      { siteId: 'chatgpt', label: 'ChatGPT', cookieDomains: ['.chatgpt.com', '.openai.com'] }
+      {
+        siteId: 'chatgpt',
+        label: 'ChatGPT',
+        cookieDomains: ['.chatgpt.com', '.openai.com'],
+        origins: ['https://chatgpt.com'],
+        storageKeys: []
+      }
     ])
   })
 
@@ -428,6 +511,75 @@ describe('site session bridge', () => {
       cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com', secure: true }]
     })
     expect(recordResult).toHaveBeenCalledWith('chatgpt', 'imported', undefined)
+  })
+
+  it('writes the allowlisted storage after the cookies of the site', async () => {
+    activeTargets.list = [DEEPSEEK_TARGET]
+    read.mockResolvedValue(stateWithDeepseek(true))
+
+    const outcome = await acceptSiteSessionPacket({
+      targetId: 'deepseek',
+      status: 'ok',
+      cookies: [{ name: 'waf', value: 'v', domain: '.deepseek.com', secure: true }],
+      storage: {
+        local: [
+          { key: 'userToken', value: 'token-value' },
+          { key: 'not-allowlisted', value: 'ignored' }
+        ]
+      }
+    })
+
+    expect(outcome.accepted).toBe(true)
+    expect(outcome.importSucceeded).toBe(true)
+    expect(importSiteSessionStorage).toHaveBeenCalledWith(
+      'persist:ai_deepseek',
+      'https://chat.deepseek.com',
+      [{ key: 'userToken', value: 'token-value' }]
+    )
+    expect(recordResult).toHaveBeenCalledWith('deepseek', 'imported', undefined)
+    expect(refreshSiteSessionViews).toHaveBeenCalledWith('persist:ai_deepseek')
+  })
+
+  it('imports storage even when the browser holds no cookies', async () => {
+    activeTargets.list = [DEEPSEEK_TARGET]
+    read.mockResolvedValue(stateWithDeepseek(true))
+
+    const outcome = await acceptSiteSessionPacket({
+      targetId: 'deepseek',
+      status: 'ok',
+      cookies: [],
+      storage: { local: [{ key: 'userToken', value: 'token-value' }] }
+    })
+
+    expect(outcome.accepted).toBe(true)
+    expect(outcome.importSucceeded).toBe(true)
+    expect(importSiteSessionStorage).toHaveBeenCalledWith(
+      'persist:ai_deepseek',
+      'https://chat.deepseek.com',
+      [{ key: 'userToken', value: 'token-value' }]
+    )
+    expect(recordResult).toHaveBeenCalledWith('deepseek', 'imported', undefined)
+  })
+
+  it('reports a storage write failure without hiding the cookie import', async () => {
+    activeTargets.list = [DEEPSEEK_TARGET]
+    read.mockResolvedValue(stateWithDeepseek(true))
+    importSiteSessionStorage.mockResolvedValueOnce({
+      written: 0,
+      failed: 1,
+      error: 'load_timeout'
+    })
+
+    const outcome = await acceptSiteSessionPacket({
+      targetId: 'deepseek',
+      status: 'ok',
+      cookies: [{ name: 'waf', value: 'v', domain: '.deepseek.com', secure: true }],
+      storage: { local: [{ key: 'userToken', value: 'token-value' }] }
+    })
+
+    expect(outcome.accepted).toBe(true)
+    expect(outcome.importSucceeded).toBe(true)
+    expect(recordResult).toHaveBeenCalledWith('deepseek', 'imported', 'storage_import_failed')
   })
 
   it('records an empty browser session without touching the session', async () => {

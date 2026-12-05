@@ -161,19 +161,25 @@ reading the cookie jar, and signs each site's packet separately. The app
 validates the site, enabled switch and cookie domain before writing to that
 site's partition.
 
-## Limits of cookie import
+## Limits of cookie and storage import
 
 The bridge transfers cookies, including HttpOnly cookies supported by Chrome's
-cookies API. It does not copy localStorage, IndexedDB, browser device keys or
+cookies API. For a site whose sign-in also needs localStorage, the worker reads
+only the keys in that site's allowlist and the app writes them into the site's
+partition through a hidden origin window. DeepSeek is the first such site; its
+allowlist lives in `shared/constants/siteSessionStorage.ts`. The bridge never
+copies the whole localStorage, sessionStorage, IndexedDB, browser device keys or
 partitioned third-party cookies. A service which binds authentication to those
 stores, requires re-verification, or rejects embedded browsers can still require
-manual sign-in in Quizlab. An imported-cookie status confirms the write, not a
+manual sign-in in Quizlab. An imported status confirms the write, not a
 successful authenticated visit to the service.
 
-Domain configuration is in `shared/constants/siteSessionCookieDomains.ts`.
-Provider-specific auth domains should be added only when verified; unrelated
-account domains are not collected speculatively. Real authenticated Chrome/Electron
-login checks are separate from the mocked bridge, permission and routing tests.
+Domain configuration is in `shared/constants/siteSessionCookieDomains.ts` and
+the storage allowlist in `shared/constants/siteSessionStorage.ts`.
+Provider-specific auth domains and keys should be added only when verified;
+unrelated account data is not collected speculatively. Real authenticated
+Chrome/Electron login checks are separate from the mocked bridge, permission and
+routing tests.
 
 Chrome reads every cookie under the URL its `Secure` flag implies: a plain
 cookie is checked against `http://<domain>/`, a `Secure` one against

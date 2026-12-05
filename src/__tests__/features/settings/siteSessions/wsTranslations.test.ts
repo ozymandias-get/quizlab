@@ -83,6 +83,7 @@ const ERROR_CODES = [
   'import_failed',
   'session_restore_failed',
   'flush_failed',
+  'storage_import_failed',
   'packet_too_large',
   'Unauthorized',
   'web_dev_mode_only'
