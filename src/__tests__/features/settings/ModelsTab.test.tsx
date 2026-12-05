@@ -2,8 +2,8 @@ import type { AiPlatform } from '@shared-core/types'
 
 import ModelsTab from '@features/settings/ui/ModelsTab'
 
-import { fireEvent, render, screen } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { MouseEvent, ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -17,9 +17,17 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn()
 }))
 
+const CUSTOM_ID = 'custom_11111111-1111-4111-8111-111111111111'
+
 const aiSites = {
   chatgpt: { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com' },
-  claude: { id: 'claude', name: 'Claude', url: 'https://claude.ai' }
+  claude: { id: 'claude', name: 'Claude', url: 'https://claude.ai' },
+  [CUSTOM_ID]: {
+    id: CUSTOM_ID,
+    name: 'Custom AI',
+    url: 'https://custom.example.com',
+    isCustom: true
+  }
 } satisfies Record<string, AiPlatform>
 
 const catalog = vi.hoisted(() => ({
@@ -63,17 +71,24 @@ vi.mock('@features/settings/ui/models/AiModelList', () => ({
   default: ({
     modelsList,
     enabledModels,
-    toggleModel
+    toggleModel,
+    handleDeleteAi
   }: {
     modelsList: string[]
     enabledModels: string[]
     toggleModel: (key: string) => void
+    handleDeleteAi: (event: MouseEvent, id: string, name: string) => Promise<void>
   }) => (
     <div>
       {modelsList.map((id) => (
-        <button key={id} type="button" onClick={() => toggleModel(id)}>
-          {`${id}:${enabledModels.includes(id) ? 'on' : 'off'}`}
-        </button>
+        <div key={id}>
+          <button type="button" onClick={() => toggleModel(id)}>
+            {`${id}:${enabledModels.includes(id) ? 'on' : 'off'}`}
+          </button>
+          <button type="button" onClick={(event) => void handleDeleteAi(event, id, id)}>
+            {`delete:${id}`}
+          </button>
+        </div>
       ))}
     </div>
   )
@@ -132,5 +147,19 @@ describe('AI platforms tab', () => {
 
     expect(mocks.setEnabledModels).toHaveBeenCalledWith(['chatgpt'])
     expect(mocks.setDefaultAiModel).not.toHaveBeenCalled()
+  })
+
+  it('moves to one safe fallback when the last enabled custom platform is deleted', async () => {
+    catalog.enabledModels = [CUSTOM_ID]
+    catalog.defaultAiModel = CUSTOM_ID
+    mocks.confirm.mockResolvedValue(true)
+    mocks.deleteCustomAi.mockResolvedValue(true)
+    render(<ModelsTab />)
+
+    fireEvent.click(screen.getByRole('button', { name: `delete:${CUSTOM_ID}` }))
+
+    await waitFor(() => expect(mocks.deleteCustomAi).toHaveBeenCalledWith(CUSTOM_ID))
+    expect(mocks.setEnabledModels).toHaveBeenCalledWith(['chatgpt'])
+    expect(mocks.setDefaultAiModel).toHaveBeenCalledWith('chatgpt')
   })
 })

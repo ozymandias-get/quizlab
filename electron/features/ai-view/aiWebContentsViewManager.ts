@@ -23,7 +23,12 @@ import { isUrlTrustedForTarget } from './aiViewTargets.js'
  * so the rest of the process keeps addressing one module.
  */
 
-export { attachAiView, destroyAiView, destroyAllAiViews } from './aiViewAttachLifecycle.js'
+export {
+  attachAiView,
+  destroyAiView,
+  destroyAiViewsForPlatform,
+  destroyAllAiViews
+} from './aiViewAttachLifecycle.js'
 export { detachAiViewHost, releaseAllAiViewHosts, syncAiViewHost } from './aiViewHostSync.js'
 export { getManagedAiView, listManagedAiViewIds, setAiViewEventSink } from './aiViewState.js'
 

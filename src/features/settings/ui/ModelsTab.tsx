@@ -77,9 +77,17 @@ const ModelsTab = memo(() => {
 
         if (enabledModels.includes(id)) {
           const newModels = enabledModels.filter((model) => model !== id)
-          setEnabledModels(newModels)
+          const enabledAfterDelete = newModels.filter((modelId) => modelsList.includes(modelId))
+          // Deleting the last enabled platform must not leave the app with no
+          // platform, and must not switch on every platform the user had turned
+          // off. Move to exactly one safe fallback instead.
+          const fallbackModel = modelsList.find((modelId) => modelId !== id)
+          const nextModels =
+            enabledAfterDelete.length > 0 ? newModels : fallbackModel ? [fallbackModel] : []
+          setEnabledModels(nextModels)
+
           if (defaultAiModel === id) {
-            const nextDefault = newModels.find((modelId) => modelsList.includes(modelId))
+            const nextDefault = enabledAfterDelete[0] ?? fallbackModel
             if (nextDefault) setDefaultAiModel(nextDefault)
           }
         }

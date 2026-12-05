@@ -1,7 +1,7 @@
 import type { AiPlatform, CustomAiResult } from '@shared-core/types'
 
 import crypto from 'crypto'
-import { app } from 'electron'
+import { app, session as electronSession } from 'electron'
 import fs from 'fs'
 import path from 'path'
 
@@ -15,6 +15,7 @@ import { setupAiSession } from '../../app/window/sessions.js'
 import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
+import { destroyAiViewsForPlatform } from '../ai-view/aiWebContentsViewManager.js'
 import { getSiteSessionConfig } from '../web-session/siteSessionConfig.js'
 import { AI_REGISTRY, CHROME_USER_AGENT, DEFAULT_AI_ID, INACTIVE_PLATFORMS } from './aiManager.js'
 import { filterLegacySitePlatforms, getCustomPlatformStore } from './customPlatformStore.js'
@@ -64,8 +65,7 @@ let handlersRegistered = false
  *
  * A platform that is no longer in the catalogue must not stay switched on in
  * the session-import state, or the extension would keep pushing a site the app
- * cannot show. The session itself is not wiped here: the platform is gone from
- * every catalogue, and a custom platform never became a site-session target.
+ * cannot show.
  *
  * A failed write throws: the caller must not delete the platform entry and
  * report success while the switch that names it is still on disk.
@@ -79,6 +79,63 @@ async function forgetDeletedPlatformSession(platformId: string): Promise<void> {
       cause: error
     })
   }
+}
+
+/**
+ * Clears every store of a custom platform's dedicated partition.
+ *
+ * The partition belongs to one custom platform only, so a partition-wide wipe
+ * is safe here: unlike the shared Google partition, no other site can lose its
+ * session. Cookies, origin storage, service workers and the HTTP cache go
+ * through the existing Electron session API; the auth cache and both flushes
+ * are needed as well, or a restart can load the removed session back from disk.
+ *
+ * A failed wipe returns false so the caller keeps the platform record and the
+ * user can retry instead of being told the platform was removed while its
+ * credentials survive.
+ */
+async function wipeCustomPlatformSession(partition: string): Promise<boolean> {
+  const targetSession = electronSession.fromPartition(partition)
+  let failed = false
+
+  try {
+    await targetSession.clearCache()
+  } catch (error) {
+    failed = true
+    Logger.warn('[AI] The cache of the deleted platform could not be cleared:', error)
+  }
+
+  try {
+    await targetSession.clearStorageData({
+      storages: [...APP_CONFIG.CLEANUP.PARTITION_STORAGE_TYPES]
+    })
+  } catch (error) {
+    failed = true
+    Logger.warn('[AI] The storage of the deleted platform could not be cleared:', error)
+  }
+
+  try {
+    await targetSession.clearAuthCache()
+  } catch (error) {
+    failed = true
+    Logger.warn('[AI] The auth cache of the deleted platform could not be cleared:', error)
+  }
+
+  try {
+    await targetSession.flushStorageData()
+  } catch (error) {
+    failed = true
+    Logger.warn('[AI] The storage of the deleted platform could not be flushed:', error)
+  }
+
+  try {
+    await targetSession.cookies.flushStore()
+  } catch (error) {
+    failed = true
+    Logger.warn('[AI] The cookie store of the deleted platform could not be flushed:', error)
+  }
+
+  return !failed
 }
 
 export function registerAiRegistryHandlers() {
@@ -167,30 +224,50 @@ export function registerAiRegistryHandlers() {
         return success(false)
       }
       try {
+        const partition = `persist:ai_custom_${id}`
+
+        // Close the live guest first: a page that is still running can write
+        // cookies back into the partition while it is being wiped.
+        await destroyAiViewsForPlatform(id)
+
         // The session-import switch is keyed by the custom site id the older
         // builds used. Forgetting it is idempotent and keeps a stale switch
         // from naming a platform the catalogue no longer contains.
         await forgetDeletedPlatformSession(`custom:${id}`)
+
+        // Only this custom platform's dedicated partition is touched. The
+        // shared Google partition and every other AI partition stay untouched.
+        if (!(await wipeCustomPlatformSession(partition))) {
+          return failure(
+            'internal_error',
+            'The session of the AI platform could not be completely cleared.'
+          )
+        }
 
         const deleted = await manager.deleteItem(id)
         if (!deleted) {
           return failure('internal_error', 'The AI platform could not be removed.')
         }
 
-        // The session is already wiped, so the on-disk partition is only a
-        // best-effort cleanup of a site that will never be opened again.
+        // An attach that resolved before the record was deleted can still land
+        // after the first destroy. Close it too, so it cannot keep writing into
+        // the partition after the wipe.
+        await destroyAiViewsForPlatform(id)
+
+        // The credentials are already gone and flushed. The directory removal is
+        // therefore only a best-effort disk cleanup: Windows may keep the files
+        // mapped while Chromium holds the session object, and that must not turn
+        // a completed deletion into a failed one.
         try {
           const partitionDir = path.join(app.getPath('userData'), 'Partitions', `ai_custom_${id}`)
           await fs.promises.rm(partitionDir, { recursive: true, force: true }).catch((error) => {
-            // The session itself is already wiped. A locked directory is a
-            // cleanup problem, not a reason to claim the delete failed.
-            Logger.warn('[AI] The partition directory of the deleted site remains:', error)
+            Logger.warn('[AI] The partition directory of the deleted platform remains:', error)
           })
         } catch (error) {
           Logger.warn('[AI] The partition directory path could not be resolved:', error)
         }
 
-        unregisterCustomPlatformOrigin(`persist:ai_custom_${id}`)
+        unregisterCustomPlatformOrigin(partition)
 
         return success(true)
       } catch (error) {

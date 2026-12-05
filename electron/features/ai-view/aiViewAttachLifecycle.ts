@@ -368,3 +368,26 @@ export function destroyAllAiViews(): Promise<void> {
   const ids = new Set([...views.keys(), ...lifecycleTails.keys()])
   return Promise.all([...ids].map((viewId) => destroyAiView(viewId))).then(() => undefined)
 }
+
+/**
+ * Closes every managed view that belongs to one AI platform.
+ *
+ * The registry entry of a custom platform can disappear while its page is
+ * still live. The view has to close before the partition is wiped and before
+ * the platform record is deleted, or the guest can write cookies back into a
+ * session the user just removed.
+ *
+ * Only views whose resolved source is this platform are touched: another AI
+ * tab, the Google group and the Drive panel keep their own sessions. A view
+ * whose attach is still resolving is not in `views` yet, so the delete flow
+ * calls this once more after the record is gone; its late attach then cannot
+ * resolve the removed platform.
+ */
+export async function destroyAiViewsForPlatform(modelId: string): Promise<void> {
+  const sourceKey = sourceKeyOf({ kind: 'ai-platform', modelId })
+  const ids = [...views.values()]
+    .filter((entry) => entry.sourceKey === sourceKey)
+    .map((entry) => entry.viewId)
+
+  await Promise.all(ids.map((viewId) => destroyAiView(viewId)))
+}

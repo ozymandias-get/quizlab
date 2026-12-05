@@ -100,7 +100,7 @@ export type AiTabsSliceState = AiTabsListSliceState & AiTabFocusSliceState
 /** Yükleme + UA — model/site listesinden ayrı; PDF viewer yalnızca buna abone olabilir. */
 export type AiRegistryMetaSliceState = Pick<AiContextState, 'isRegistryLoaded' | 'chromeUserAgent'>
 
-/** Siteler + etkin modeller — UA değişmeden güncellenebilir. */
+/** Platformlar + etkin modeller — UA değişmeden güncellenebilir. */
 export type AiModelsCatalogSliceState = Pick<
   AiContextState,
   'enabledModels' | 'favoriteModels' | 'defaultAiModel' | 'aiSites'

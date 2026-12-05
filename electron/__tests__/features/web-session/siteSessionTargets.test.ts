@@ -111,6 +111,11 @@ describe('session target catalogue', () => {
     )
   })
 
+  it('does not expose a legacy custom site target', async () => {
+    const targets = await buildSiteSessionTargets()
+    expect(targets.some((target) => target.siteId.startsWith('custom:'))).toBe(false)
+  })
+
   it('warns when a built-in platform carries an url that cannot be parsed', async () => {
     // The registry is replaced so that one platform carries an url the parser
     // refuses. A built-in site that vanishes from the settings list without a

@@ -83,8 +83,8 @@ surface or focus changes and the target site does not have to be open. The
 selectors are verified the first time the user sends a real message, and the
 existing three-success policy decides promotion. A config write failure is
 reported separately from a timeout or a broken bridge connection. A pick works
-while **Siteleri Chrome ile otomatik eşitle** is off: the selector transfer has
-its own endpoint and never touches the cookie queue.
+while the site's session-import switch is off: the selector transfer has its own
+endpoint and never touches the cookie queue.
 
 ### Automatic detection and behavioral learning
 

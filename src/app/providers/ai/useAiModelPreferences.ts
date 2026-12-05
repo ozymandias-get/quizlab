@@ -95,9 +95,15 @@ export function useAiModelPreferences({
     const nextEnabled =
       filteredEnabled.length > 0
         ? filteredEnabled
-        : defaultEnabled.length > 0
-          ? defaultEnabled
-          : [fallbackModelId]
+        : // The user had enabled platforms, but every one of them is gone (a
+          // deleted custom platform, a retired id from an older build). Seeding
+          // the full default catalogue here would silently switch back on every
+          // platform the user had turned off. Keep exactly one usable fallback.
+          currentEnabled.length > 0
+          ? [fallbackModelId]
+          : defaultEnabled.length > 0
+            ? defaultEnabled
+            : [fallbackModelId]
 
     if (!areStringArraysEqual(nextEnabled, currentEnabled)) {
       setEnabledModels(nextEnabled)
