@@ -32,7 +32,6 @@ import {
 } from './useAiSessionContentView'
 
 const AiErrorView = lazy(() => import('./AiErrorView'))
-const ApiChatPage = lazy(() => import('./ApiChatPage'))
 
 interface AiSessionProps {
   tab: Tab
@@ -88,7 +87,6 @@ const AiSession = memo(
     const { sleepTimeoutMs, isNeverSleepSite } = useAiLifecycleSettings()
 
     const siteConfig = aiSites[tab.modelId]
-    const isApiChat = tab.modelId === 'api-chat'
 
     const { isSleeping, handleWakeUp } = useAiSessionSleep(
       isActive,
@@ -140,7 +138,7 @@ const AiSession = memo(
       isActive && isSurfaceActive
     )
 
-    const canHostRemoteView = Boolean(siteConfig) && !isApiChat && !isSleeping
+    const canHostRemoteView = Boolean(siteConfig) && !isSleeping
 
     const reportNavigationUrl = useCallback(
       (url: string) => {
@@ -248,11 +246,7 @@ const AiSession = memo(
     return (
       <div className="absolute inset-0 flex flex-col" style={visibilityStyle}>
         <div className="relative flex min-h-0 flex-1 flex-col">
-          {isApiChat ? (
-            <Suspense fallback={<AiSiteLoader modelId={tab.modelId} iconKey={siteConfig?.icon} />}>
-              <ApiChatPage tabId={tab.id} />
-            </Suspense>
-          ) : isSleeping ? (
+          {isSleeping ? (
             <SleepPlaceholderView onWakeUp={handleWakeUp} t={t} />
           ) : (
             <div ref={setHostElement} className="h-full w-full flex-1" data-ai-view-host={tab.id} />
@@ -265,13 +259,13 @@ const AiSession = memo(
             loading flag left the panel with only its background whenever a
             redirect hop ended the flag before the first reveal.
           */}
-          {!hasLoadedOnce && !error && isActive && !isSleeping && !isApiChat && (
+          {!hasLoadedOnce && !error && isActive && !isSleeping && (
             <BlurFade duration={0.3} className="absolute inset-0 z-10">
               <AiSiteLoader modelId={tab.modelId} iconKey={siteConfig?.icon} />
             </BlurFade>
           )}
 
-          {error && isActive && !isSleeping && !isApiChat && (
+          {error && isActive && !isSleeping && (
             <Suspense fallback={null}>
               <AiErrorView error={error} onRetry={handleRetry} aiName={siteConfig?.displayName} />
             </Suspense>

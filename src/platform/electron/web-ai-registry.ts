@@ -78,14 +78,5 @@ export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
     color: '#00a4ef',
     submitMode: 'mixed'
   },
-  'api-chat': {
-    id: 'api-chat',
-    name: 'API Chat',
-    displayName: 'API Chat',
-    url: '',
-    icon: 'api-chat',
-    color: '#f59e0b',
-    submitMode: 'enter_key'
-  },
   ...ADDITIONAL_AI_CHAT_PLATFORMS
 }

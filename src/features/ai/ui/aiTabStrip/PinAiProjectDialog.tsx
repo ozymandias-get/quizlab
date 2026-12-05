@@ -9,7 +9,7 @@ import { getAiIcon } from '@ui/components/Icons'
 
 import { Radio, RadioGroup } from '@heroui/react'
 import { ArrowLeft, Pin } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface PinAiProjectDialogProps {
@@ -47,7 +47,7 @@ const PinAiProjectDialog = function PinAiProjectDialog({
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
-  const pinnableTabs = useMemo(() => tabs.filter((tab) => tab.modelId !== 'api-chat'), [tabs])
+  const pinnableTabs = tabs
 
   useEffect(() => {
     if (!isOpen) {

@@ -93,11 +93,6 @@ export const IPC_CHANNELS = {
   APP_FLUSH_PENDING_STATE: 'app-flush-pending-state',
   /** Renderer → main: the pending writes finished (or timed out). */
   APP_FLUSH_COMPLETE: 'app-flush-complete',
-  GET_API_CHAT_CONFIG: 'get-api-chat-config',
-  SAVE_API_CHAT_CONFIG: 'save-api-chat-config',
-  SEND_API_CHAT_REQUEST: 'send-api-chat-request',
-  CANCEL_API_CHAT_REQUEST: 'cancel-api-chat-request',
-  FETCH_API_CHAT_MODELS: 'fetch-api-chat-models',
 
   // App settings sync (renderer localStorage <-> main ConfigManager)
   GET_APP_SETTINGS: 'get-app-settings',

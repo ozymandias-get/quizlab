@@ -66,9 +66,6 @@ export function planSingleMessageSend(pending: AiDraftItem[]): SingleMessagePlan
  *
  * ## Bu liste ne kanıtlar, ne kanıtlamaz
  *
- * - **`api-chat`**: depoyu biz yönetiyoruz. `addAttachment` N ek alabilir ve
- *   gönderim tek bir mesaj dizisi olarak kurulur — bu **tasarım gereği
- *   doğrulanabilir** bir yetenektir.
  * - **Web platformları**: liste bir **beyan**dır, çalışma zamanı kanıtı değil.
  *   Kayıtlı platformların yapıştırma ile çoklu görsel kabul ettiği bilinen bir
  *   gerçektir, ancak bu uygulamanın elinde her site için "üç ek de duruyor mu?"
@@ -101,6 +98,5 @@ const MULTI_IMAGE_WEB_PROVIDERS = new Set([
 export function supportsSingleMessageBulk(providerId: string, imageCount: number): boolean {
   // Tek görsel her zaman tek mesajdadır; yetenek sorusu doğmaz.
   if (imageCount <= 1) return true
-  if (providerId === 'api-chat') return true
   return MULTI_IMAGE_WEB_PROVIDERS.has(providerId)
 }

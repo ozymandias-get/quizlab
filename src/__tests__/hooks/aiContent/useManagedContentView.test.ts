@@ -222,8 +222,8 @@ describe('useManagedContentView - view lifecycle', () => {
   })
 
   it('destroys the view on a real content close, not on a host swap', async () => {
-    // `isEnabled: false` is the lifecycle owner's signal (sleep, api-chat, no
-    // site); unmount is only the host owner's, so the two must not be confused.
+    // `isEnabled: false` is the lifecycle owner's signal (sleep, no site);
+    // unmount is only the host owner's, so the two must not be confused.
     const { rerender, unmount } = await mount()
     expect(aiViewClient.destroy).not.toHaveBeenCalled()
 

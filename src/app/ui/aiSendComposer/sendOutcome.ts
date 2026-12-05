@@ -96,7 +96,7 @@ const BUSY_ERRORS = new Set(['send_in_progress'])
  * Aşama taşımayan bir iptalde elimizde kanıt yoktur; "kanıt yok" da "mutasyon
  * yok" demek değildir. Bu yüzden bilgi eksikliği **belirsiz** sayılır ve tekrar
  * kapatılır. Hiçbir şey yapıldığını bilen üreticiler bunu açıkça bildirir
- * (`stage: 'not_started'`, bkz. `cancelScheduledApiChatSends`).
+ * (`stage: 'not_started'`).
  */
 const UNSTAGED_CANCEL_ERRORS = new Set(['cancelled'])
 

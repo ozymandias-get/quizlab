@@ -18,7 +18,6 @@ type CoreHelpers = typeof import('../../core/coreHelpers.js')
 const PATHS: Array<[keyof CoreHelpers, string]> = [
   ['getCustomPlatformsPath', 'ai_custom_platforms.json'],
   ['getAiConfigPath', 'ai_custom_selectors.json'],
-  ['getApiChatConfigPath', 'api_chat_config.json'],
   ['getAppSettingsPath', 'app_settings.json']
 ]
 

@@ -22,7 +22,6 @@ import type {
   AiViewTabRequest,
   AiViewTextRequest
 } from './aiView.js'
-import type { ApiChatMessage, ApiConfig } from './apiChat.js'
 import type { AiSelectorConfig, AutomationConfig } from './automation.js'
 import type {
   NativeMessagingExtensionInfo,
@@ -182,18 +181,6 @@ export interface ElectronApi {
    * background (pre-paint/resize gaps) and the Windows caption glyph colour.
    */
   setWindowTheme: (theme: 'dark' | 'light') => Promise<boolean>
-  getApiChatConfig: () => Promise<ApiConfig | null>
-  saveApiChatConfig: (config: ApiConfig) => Promise<boolean>
-  /** Abort one in-flight chat request by id, or every active request when omitted. */
-  cancelApiChatRequest: (requestId?: string) => Promise<boolean>
-  sendApiChatRequest: (
-    messages: ApiChatMessage[],
-    selectedModel?: string,
-    generalPrompt?: string,
-    providerId?: string,
-    requestId?: string
-  ) => Promise<ApiChatMessage | null>
-  fetchApiChatModels: (providerId: string) => Promise<string[] | null>
   /**
    * Per-site Chrome session sharing: the settings list of sites that may pull
    * their login from the user's Chrome profile.

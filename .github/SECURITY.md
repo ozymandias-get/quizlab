@@ -75,21 +75,11 @@ it is regressed:
   resolves opaque in-process ids only, requires the file to be on a persistent
   allowlist, validates the request origin, and serves byte ranges. It never
   accepts a raw filesystem path from the renderer.
-- **Outbound request hardening** — API chat endpoints must be HTTPS (or
-  localhost), are rejected for private and reserved address space, are pinned to
-  the resolved IP with TLS SNI preserved
-  (`electron/features/ai/apiChatHandlers/ssrf.ts`), and drop the
-  `Authorization` header across redirects.
 - **Extension bridge** — a loopback HTTP server that requires an exact
   extension origin, verifies an HMAC-SHA256 signature over the request body in
   constant time, caps the body at 512 KB, and only accepts cookies for
   `.google.com` and `.youtube.com`
   (`electron/features/native-messaging/`).
-- **Secret storage** — API keys are written with mode `0600` on POSIX (Windows
-  ACLs are unchanged) and encrypted with
-  Electron `safeStorage` where the OS keychain is available, falling back to
-  AES-256-GCM under a PBKDF2-derived machine key. The fallback obfuscates the
-  value at rest; it is not a substitute for a keychain.
 - **Automated scanning** — Electronegativity, Semgrep, `npm audit` and
   dependency-cruiser all run in the release quality CI job. The Electronegativity
   baseline (14 MEDIUM, 1 LOW) is documented in

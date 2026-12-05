@@ -20,7 +20,6 @@ import type {
   AiViewTabRequest,
   AiViewTextRequest
 } from './aiView.js'
-import type { ApiChatMessage, ApiConfig } from './apiChat.js'
 import type { AiSelectorConfig, AutomationConfig } from './automation.js'
 import type { CacheInfoResponse, WaitForSubmitReadyOptions } from './electronApi.js'
 import type {
@@ -135,37 +134,6 @@ export interface IpcInvokeRequestMap {
   [IPC_CHANNELS.APP_FLUSH_COMPLETE]: {
     args: [saved: boolean, requestId?: number]
     result: IpcResult<boolean>
-  }
-
-  [IPC_CHANNELS.GET_API_CHAT_CONFIG]: {
-    args: []
-    result: IpcResult<ApiConfig>
-  }
-
-  [IPC_CHANNELS.SAVE_API_CHAT_CONFIG]: {
-    args: [config: ApiConfig]
-    result: IpcResult<boolean>
-  }
-
-  [IPC_CHANNELS.CANCEL_API_CHAT_REQUEST]: {
-    args: [requestId?: string]
-    result: IpcResult<boolean>
-  }
-
-  [IPC_CHANNELS.SEND_API_CHAT_REQUEST]: {
-    args: [
-      messages: ApiChatMessage[],
-      selectedModel?: string,
-      generalPrompt?: string,
-      providerId?: string,
-      requestId?: string
-    ]
-    result: IpcResult<ApiChatMessage>
-  }
-
-  [IPC_CHANNELS.FETCH_API_CHAT_MODELS]: {
-    args: [providerId: string]
-    result: IpcResult<string[]>
   }
 
   [IPC_CHANNELS.CLEAR_CACHE]: {

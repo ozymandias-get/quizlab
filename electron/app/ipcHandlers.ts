@@ -2,7 +2,6 @@ import { Logger } from '../core/logger.js'
 import { registerSystemHandlers } from '../core/systemHandlers/systemHandlers.js'
 import { registerAiConfigHandlers } from '../features/ai/aiConfigHandlers.js'
 import { registerAiRegistryHandlers } from '../features/ai/aiRegistryHandlers.js'
-import { registerApiChatHandlers } from '../features/ai/apiChatHandlers/apiChatHandlers.js'
 import { registerAiViewHandlers } from '../features/ai-view/aiViewHandlers.js'
 import { reloadManagedViewsInPartition } from '../features/ai-view/aiWebContentsViewManager.js'
 import { registerAutomationHandlers } from '../features/automation/automationHandlers.js'
@@ -32,7 +31,6 @@ export function registerGeneralHandlers() {
   registerShellOpenHandlers()
   registerAiConfigHandlers()
   registerAiRegistryHandlers()
-  registerApiChatHandlers()
   registerAutomationHandlers()
   registerSiteSessionHandlers()
   // An import writes into a partition, not into the page already loaded there.

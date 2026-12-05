@@ -2,7 +2,6 @@ import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 import enAi from './locales/en/ai.json'
-import enAiChat from './locales/en/ai-chat.json'
 import enAiSend from './locales/en/ai-send.json'
 import enAppearance from './locales/en/appearance.json'
 import enAutoSend from './locales/en/auto-send.json'
@@ -18,7 +17,6 @@ import enSettings from './locales/en/settings.json'
 import enToasts from './locales/en/toasts.json'
 import enWs from './locales/en/ws.json'
 import trAi from './locales/tr/ai.json'
-import trAiChat from './locales/tr/ai-chat.json'
 import trAiSend from './locales/tr/ai-send.json'
 import trAppearance from './locales/tr/appearance.json'
 import trAutoSend from './locales/tr/auto-send.json'
@@ -43,7 +41,6 @@ const enResources = {
   ...enPdfRecent,
   ...enAi,
   ...enAiSend,
-  ...enAiChat,
   ...enSelectors,
   ...enWs,
   ...enErrors,
@@ -62,7 +59,6 @@ const trResources = {
   ...trPdfRecent,
   ...trAi,
   ...trAiSend,
-  ...trAiChat,
   ...trSelectors,
   ...trWs,
   ...trErrors,

@@ -43,11 +43,9 @@ export default defineConfig({
           globals: true,
           pool: 'threads',
           maxWorkers: 4,
-          // Vitest 5 flips this default to true. Suites such as
-          // electron/__tests__/features/ai/apiChatHandlers/*.test.ts rely on the IPC
-          // handler registrations recorded during the first test of the file, so
-          // clearing the history before every test would make the later ones look up
-          // an unregistered channel.
+          // Vitest 5 flips this default to true. Some suites register IPC handlers
+          // on first import, so clearing the mock history before every test would
+          // make later tests in the same file look up an unregistered channel.
           clearMocks: false,
           setupFiles: './src/__tests__/setup.ts',
           include: [`src/__tests__/${TEST_FILES}`, `electron/__tests__/${TEST_FILES}`],
@@ -112,12 +110,6 @@ export default defineConfig({
           statements: 41,
           branches: 37,
           functions: 48
-        },
-        'electron/features/ai/apiChatHandlers/**/*.ts': {
-          lines: 21,
-          statements: 22,
-          branches: 31,
-          functions: 24
         }
       }
     }

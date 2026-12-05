@@ -1,21 +1,11 @@
-import { MagicCard } from '@app/components/ui/magic-card'
 import type { GridDragReorderState } from '@shared/hooks/useGridDragReorder'
-import { Button } from '@shared/ui/components/primitives'
-import { getAiIcon } from '@ui/components/Icons'
 
-import { ArrowUpRight } from 'lucide-react'
 import { type DragEvent, memo, useCallback, useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import type { AiSiteMap, SectionTone } from '../../model/home'
-import { safeAiAccentColor } from '../../model/home'
-import GridCard, { AI_HOME_GRID_CARD_MIN_HEIGHT } from './aiHomeCards/GridCard'
+import GridCard from './aiHomeCards/GridCard'
 
 export { default as EmptySitesState } from './aiHomeCards/EmptySitesState'
-
-/** Mirrors the `api-chat` entry in the platform registry. Used when the model
- *  is not present in `aiSites` so the card still renders with its brand color. */
-const API_CHAT_FALLBACK_ACCENT = '#f59e0b'
 
 interface AiHomeCardGridProps {
   activeModelIds: Set<string>
@@ -25,7 +15,6 @@ interface AiHomeCardGridProps {
   ids: string[]
   onOpenModel: (id: string) => void
   tone: SectionTone
-  showApiChat?: boolean
 }
 
 const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
@@ -35,17 +24,10 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
   dragState,
   ids,
   onOpenModel,
-  tone,
-  showApiChat = true
+  tone
 }: AiHomeCardGridProps) {
-  const { t } = useTranslation()
   const [reorderAnnouncement, setReorderAnnouncement] = useState('')
   const gridStyle = useMemo(() => ({ gridTemplateColumns: cardColumns }), [cardColumns])
-  const apiChatAccent = useMemo(
-    () => safeAiAccentColor(aiSites['api-chat']?.color ?? API_CHAT_FALLBACK_ACCENT),
-    [aiSites]
-  )
-  const isApiChatActive = activeModelIds.has('api-chat')
 
   const {
     handleDragOver: onGridDragOver,
@@ -68,13 +50,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
     [onGridDragLeave]
   )
 
-  const visibleIds = useMemo(
-    () =>
-      ids.filter(
-        (id) => !(tone === 'model' && showApiChat && id === 'api-chat') && Boolean(aiSites[id])
-      ),
-    [aiSites, ids, showApiChat, tone]
-  )
+  const visibleIds = useMemo(() => ids.filter((id) => Boolean(aiSites[id])), [aiSites, ids])
 
   const handleCardMove = useCallback(
     (itemId: string, delta: -1 | 1) => {
@@ -96,66 +72,6 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
         {reorderAnnouncement}
       </span>
       <div className="grid gap-2.5 contain-content" style={gridStyle}>
-        {tone === 'model' && showApiChat && (
-          <div role="presentation">
-            <div className="h-full">
-              <MagicCard
-                className={`h-full rounded-xl ${isApiChatActive ? 'ring-accent/40 ring-1' : ''}`}
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => onOpenModel('api-chat')}
-                  aria-current={isApiChatActive ? 'true' : undefined}
-                  style={AI_HOME_GRID_CARD_MIN_HEIGHT}
-                  className={`group relative flex h-auto w-full items-center justify-start overflow-hidden rounded-xl border bg-transparent p-3 text-left ${
-                    isApiChatActive
-                      ? 'border-focus/50 bg-default-hover hover:bg-default-hover'
-                      : 'border-transparent hover:bg-transparent'
-                  } md:h-auto`}
-                >
-                  <div className="flex w-full items-center gap-3">
-                    <div
-                      className="motion-normal flex size-8 shrink-0 items-center justify-center rounded-lg"
-                      style={{
-                        color: apiChatAccent,
-                        backgroundColor: `color-mix(in srgb, ${apiChatAccent} 13%, transparent)`
-                      }}
-                    >
-                      {getAiIcon('api-chat')}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3
-                        className="text-ql-13 text-foreground truncate font-semibold"
-                        title={t('api_chat_home_card_title')}
-                      >
-                        {t('api_chat_home_card_title')}
-                      </h3>
-                      <p
-                        className="text-ql-11 text-muted mt-0.5 truncate"
-                        title={t('api_chat_home_card_desc')}
-                      >
-                        {t('api_chat_home_card_desc')}
-                      </p>
-                    </div>
-                    <span className="flex size-2 shrink-0 items-center justify-center">
-                      {isApiChatActive && (
-                        <span
-                          className="size-2 rounded-full"
-                          style={{ background: apiChatAccent }}
-                        />
-                      )}
-                    </span>
-                    <div className="text-muted/60 group-hover:text-foreground shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100">
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </div>
-                  </div>
-                </Button>
-              </MagicCard>
-            </div>
-          </div>
-        )}
-
         {visibleIds.map((id) => {
           const site = aiSites[id]
           if (!site) return null

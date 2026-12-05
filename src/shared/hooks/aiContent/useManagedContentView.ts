@@ -71,7 +71,7 @@ interface UseManagedContentViewResult {
  * - unmounting releases the host claim but does not destroy the view, so an
  *   inactive tab keeps its conversation and a focus-mode swap is a pure
  *   reposition;
- * - `isEnabled: false` *is* a destroy (sleep, api-chat, no site): the content
+ * - `isEnabled: false` *is* a destroy (sleep, no site): the content
  *   identity is being replaced, not moved.
  *
  * Because unmount is a host event, closing a tab or evicting it from the
@@ -130,9 +130,9 @@ export function useManagedContentView({
   const { isLoading, error, hasLoadedOnce, handleRetry } = useAiContentLifecycle({
     currentAI: modelId,
     controller,
-    // An api-chat or sleeping tab owns a controller object but no remote view.
-    // Publishing it would make `hasActiveContent` true and enable reload/picker
-    // actions that have nothing to address.
+    // A sleeping tab owns a controller object but no remote view. Publishing it
+    // would make `hasActiveContent` true and enable reload/picker actions that
+    // have nothing to address.
     registerContent: isEnabled ? registerContent : undefined,
     t,
     showWarning,

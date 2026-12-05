@@ -79,10 +79,6 @@ Selectors — the Magic Picker's saved selectors and health per AI site:
 
 ![Settings - Selectors tab with per-site selector health](docs/images/settings-selectors.png)
 
-API chat — provider templates and optional stored instructions:
-
-![Settings - API Chat tab with provider templates](docs/images/settings-api-chat.png)
-
 Appearance — hub opacity and scale, and the selection colour:
 
 ![Settings - Appearance tab with opacity, scale and selection colour](docs/images/settings-appearance.png)
@@ -99,7 +95,7 @@ Appearance — hub opacity and scale, and the selection colour:
   Claude, Kimi and M365 Copilot are registered out of the box; NotebookLM is
   available through the Google site group (opt in), and custom sites can be
   added. Each site runs in its own persistent session, so logins survive
-  restarts. An `API Chat` tab provides a native, renderer-drawn chat surface.
+  restarts.
 - **Send composer** — selected text, a whole page as text or as an image, or a
   cropped area image are queued and combined into a single outgoing message in
   the order they were added (images attach to that one message; one submit).
@@ -113,18 +109,6 @@ Appearance — hub opacity and scale, and the selection colour:
   self-heal: when a saved selector breaks, the runtime recovers a replacement
   and promotes it only after confidence and flapping checks and three
   consecutive successful sends.
-- **Direct API chat** — bring your own API key and talk to models over an
-  OpenAI-compatible `/chat/completions` and `/models` endpoint. All providers —
-  including the Anthropic, Google and NVIDIA templates — use that OpenAI-shaped
-  wire format; `providerType` only selects the base URL and input hints.
-  Templates ship for OpenAI, Anthropic, Google and NVIDIA, and `custom` covers
-  any compatible gateway. Requests come from the main process with SSRF
-  validation and DNS pinning (TLS SNI preserved). HTTPS is required by default;
-  plain HTTP is allowed for `localhost`/`127.0.0.1` and, with the per-provider
-  `Allow local network` consent, for LAN/local-model addresses. Chat requests
-  time out after 60 s by default; model listings default to 15 s and are capped
-  at 30 s (both derived from the provider's `requestTimeout`). Request bodies are
-  capped at 20 MB and responses at 50 MB.
 - **Site sessions** — every site you use has its own "Pull from Chrome" switch
   in **Settings → Session Import**. With it on, the Chrome extension installed
   from that panel hands the site the cookies of your Chrome profile over a localhost bridge;
@@ -189,7 +173,6 @@ Appearance — hub opacity and scale, and the selection colour:
 - Git
 - A Google account, only if you want to use the Google sites (Gemini, AI Studio,
   YouTube, Google Drive)
-- API keys, only if you want the direct API chat
 - Google Chrome, only if you want the session-bridge extension
 
 ## Installation
@@ -246,12 +229,6 @@ Settings → Session Import copies it to a stable folder in the user-data
 directory. CI also publishes it as a standalone `quizlab-session-extension.zip`.
 There is no database.
 
-**API keys** are stored in `api_chat_config.json` (written with mode `0600` on
-POSIX; Windows ACLs are unchanged) encrypted with Electron `safeStorage` where
-the OS keychain is available, and otherwise with AES-256-GCM under a key derived
-from a machine fingerprint via PBKDF2. The fallback obfuscates the value at rest;
-it is not a substitute for a keychain.
-
 ## Usage
 
 1. Launch the app. On first run, pick a language.
@@ -288,19 +265,18 @@ Main (electron/)
   (the screen-share picker uses isolated per-instance channels)
   feature modules: ai-view, ai, automation, native-messaging,
                    pdf, screenshot, settings, shell-open, web-session
-  core: config store, encryption, CSP, logging, cache accounting, updater
+  core: config store, CSP, logging, cache accounting, updater
          |
          +--> local-pdf:// protocol  -> local PDF files (allowlist, byte ranges)
          +--> AiWebContentsViewManager -> WebContentsView / provider partitions
          |                            remote commands and event bridge
          +--> remoteContentSecurity -> navigation, popups, TLS, clipboard
          +--> permissionPolicy      -> partition + registered origin permissions
-         +--> model provider HTTP   -> direct API chat (SSRF-validated)
          +--> GitHub Releases API   -> update notifier
 ```
 
 Shared contracts live in `shared/`: channel names
-(`shared/constants/ipcChannels.ts`, 67 channels) and the request/result map
+(`shared/constants/ipcChannels.ts`) and the request/result map
 (`shared/types/ipcContract.ts` — `IpcInvokeRequestMap` and `IpcEventMap`). The
 `@shared-core/*` alias resolves to `shared/` in tsconfig and Vite; renderer code
 and tests use it, while preload and main runtime imports use relative `.js`
@@ -310,7 +286,7 @@ Two design points worth knowing before changing things: navigation is state,
 not routing — there is no router, and the PDF tabs (Zustand) and AI tabs
 (`useState` behind split contexts) are independent; and web-session automation
 uses `AiContentController` and typed IPC to run main-generated scripts in the
-managed remote view. API Chat uses provider HTTP requests.
+managed remote view.
 
 Host ownership and content lifecycle are independent. Unmounting a host
 placeholder releases its ownership token and hides/mutes the native view, but
@@ -320,8 +296,7 @@ attaches a fresh view with a new generation and keeps it hidden until its first
 load settles. The default `maxAliveTabs` is 3 and the default sleep timeout is
 10 minutes, so a ChatGPT → Gemini → Claude loop keeps all three views warm and
 reuses their conversations; raise or lower the limit in Settings for more speed
-or less RAM. API Chat has no native view and does not consume one of those warm
-slots. Host bounds are coalesced into one animation frame, and native views are
+or less RAM. Host bounds are coalesced into one animation frame, and native views are
 hidden while a dialog, overlay, tab switch or focus reveal covers them.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layer boundaries, the
@@ -332,7 +307,7 @@ import rules enforced by dependency-cruiser, and the selector self-healing flow.
 ```
 electron/            Main process
   app/               Entry point, window creation, session/CSP/security, IPC wiring
-  core/              Config store, encryption, logging, cache, updater, typed IPC
+  core/              Config store, logging, cache, updater, typed IPC
   features/          Feature handlers (ai, automation,
                      native-messaging, pdf, screenshot, settings, shell-open,
                      web-session)
@@ -422,8 +397,8 @@ move with every commit, so they are deliberately not restated here.
 
 Coverage thresholds are enforced per scope in `vitest.config.mts` — globally
 50% lines, with separate floors for `electron/features/web-session`,
-`electron/features/automation`, `electron/core`, `electron/features/ai/apiChatHandlers`
-and the PDF feature. `npm run analyze:mutation` runs Stryker.
+`electron/features/automation`, `electron/core` and the PDF feature.
+`npm run analyze:mutation` runs Stryker.
 
 ## Build
 
@@ -503,13 +478,6 @@ Verified properties of this build:
 - **Strict CSP** — in packaged builds a nonce-based policy is injected into the
   main frame; development builds use a nonce-less `unsafe-inline` CSP. Both
   declare a `frame-src` allowlist.
-- **Outbound hardening** — API chat URLs must be HTTPS, except `localhost` /
-  `127.0.0.1` and LAN/ULA addresses when the provider explicitly opted into
-  local-network access. Hosts are checked against private and special-use space
-  (link-local/metadata stays blocked even with consent), pinned to a resolved IP
-  with TLS SNI preserved, and limited to five same-origin redirects.
-  Cross-origin redirects are rejected; 301/302/303 that rewrite a body-carrying
-  request to GET drop the `Authorization` header (307/308 retain it).
 - **Bridge authentication** - the cookie bridge requires an exact extension
   origin and HMAC-SHA256 over the request body with the pairing code shared
   with the extension, compared in constant time, plus a 512 KB body cap and a
@@ -519,9 +487,8 @@ Verified properties of this build:
 - **Electronegativity and Semgrep** run in CI.
 
 What this does **not** give you: live AI session cookies are stored by Chromium
-in its own partition store and are not encrypted by the application; the
-machine-derived AES key is obfuscation, not protection against someone with
-access to your machine profile; and builds are unsigned.
+in its own partition store and are not encrypted by the application; and builds
+are unsigned.
 
 ## Contributing
 

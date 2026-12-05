@@ -90,9 +90,6 @@ type RendererParityChecks = [
   RendererCovers<typeof IPC_CHANNELS.PDF_REGISTER_PATH, ElectronApi['registerPdfPath']>,
   RendererCovers<typeof IPC_CHANNELS.CAPTURE_SCREEN, ElectronApi['captureScreen']>,
   RendererCovers<typeof IPC_CHANNELS.GET_APP_SETTINGS, ElectronApi['getAppSettings']>,
-  RendererCovers<typeof IPC_CHANNELS.GET_API_CHAT_CONFIG, ElectronApi['getApiChatConfig']>,
-  RendererCovers<typeof IPC_CHANNELS.SEND_API_CHAT_REQUEST, ElectronApi['sendApiChatRequest']>,
-  RendererCovers<typeof IPC_CHANNELS.FETCH_API_CHAT_MODELS, ElectronApi['fetchApiChatModels']>,
   RendererCovers<typeof IPC_CHANNELS.GET_AI_CONFIG, ElectronApi['getAiConfig']>,
   RendererCovers<
     typeof IPC_CHANNELS.SHELL_INTEGRATION_STATUS,
@@ -150,9 +147,6 @@ type RendererKeyParityChecks = [
   RendererKeysMatch<typeof IPC_CHANNELS.PDF_REGISTER_PATH, ElectronApi['registerPdfPath']>,
   RendererKeysMatch<typeof IPC_CHANNELS.CAPTURE_SCREEN, ElectronApi['captureScreen']>,
   RendererKeysMatch<typeof IPC_CHANNELS.GET_APP_SETTINGS, ElectronApi['getAppSettings']>,
-  RendererKeysMatch<typeof IPC_CHANNELS.GET_API_CHAT_CONFIG, ElectronApi['getApiChatConfig']>,
-  RendererKeysMatch<typeof IPC_CHANNELS.SEND_API_CHAT_REQUEST, ElectronApi['sendApiChatRequest']>,
-  RendererKeysMatch<typeof IPC_CHANNELS.FETCH_API_CHAT_MODELS, ElectronApi['fetchApiChatModels']>,
   RendererKeysMatch<
     typeof IPC_CHANNELS.SHELL_INTEGRATION_STATUS,
     ElectronApi['shellIntegration']['getStatus']
@@ -233,11 +227,6 @@ assertInvokeChannel(IPC_CHANNELS.SITE_SESSION_SET_ENABLED)
 assertInvokeChannel(IPC_CHANNELS.SITE_SESSION_CLEAR)
 assertInvokeChannel(IPC_CHANNELS.CACHE_INFO)
 assertInvokeChannel(IPC_CHANNELS.DEEP_CLEAN_CACHE)
-assertInvokeChannel(IPC_CHANNELS.GET_API_CHAT_CONFIG)
-assertInvokeChannel(IPC_CHANNELS.SAVE_API_CHAT_CONFIG)
-assertInvokeChannel(IPC_CHANNELS.SEND_API_CHAT_REQUEST)
-assertInvokeChannel(IPC_CHANNELS.FETCH_API_CHAT_MODELS)
-assertInvokeChannel(IPC_CHANNELS.CANCEL_API_CHAT_REQUEST)
 
 // SELECT_PDF's contract is `[options?: PdfSelectOptions]`, so an empty tuple is
 // legal and a bare string is not. The aliases keep the two declarations below

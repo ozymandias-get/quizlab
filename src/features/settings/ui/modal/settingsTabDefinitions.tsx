@@ -8,7 +8,6 @@ import {
   Info,
   Languages,
   LayoutGrid,
-  MessagesSquare,
   MousePointerClick,
   Palette,
   PanelBottom,
@@ -70,15 +69,6 @@ export const SETTINGS_TABS = [
     icon: Activity,
     accent: 'from-violet-300/28 via-purple-200/12 to-transparent',
     glow: '#8b5cf6'
-  },
-  {
-    id: 'api-chat',
-    group: 'integration',
-    labelKey: 'api_chat_settings_title',
-    descriptionKey: 'api_chat_settings_desc',
-    icon: MessagesSquare,
-    accent: 'from-amber-300/28 via-amber-200/12 to-transparent',
-    glow: '#f59e0b'
   },
   {
     id: 'site-sessions',

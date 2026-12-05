@@ -75,7 +75,7 @@ describe('AI Home favorites', () => {
     expect(searchInput).toHaveValue('')
   })
 
-  it('lists every service even when only three are enabled, with API Chat kept as a separate card', () => {
+  it('lists every service even when only three are enabled', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     const section = modelsSection()
     for (const platform of Object.values(WEB_AI_REGISTRY).filter((p) => p.url && !p.isSite)) {
@@ -83,7 +83,6 @@ describe('AI Home favorites', () => {
         section.getByRole('button', { name: platform.displayName || platform.name })
       ).toBeInTheDocument()
     }
-    expect(section.getByText('api_chat_home_card_title')).toBeInTheDocument()
     expect(mockSetEnabled).not.toHaveBeenCalled()
   })
 
@@ -97,28 +96,22 @@ describe('AI Home favorites', () => {
   })
 
   it('does not enable disabled services while reordering the full catalogue', () => {
-    mockEnabled = ['chatgpt', 'claude', 'api-chat', 'youtube']
+    mockEnabled = ['chatgpt', 'claude', 'grok', 'youtube']
     render(<AiHomePage onOpenModel={vi.fn()} />)
     const section = modelsSection()
     fireEvent.dragStart(section.getByRole('button', { name: 'Poe' }).closest('[draggable]')!)
     const chatgpt = section.getByRole('button', { name: 'ChatGPT' }).closest('[draggable]')!
     fireEvent.dragOver(chatgpt, { dataTransfer: { dropEffect: 'move' } })
     fireEvent.drop(chatgpt)
-    expect(mockSetEnabled).toHaveBeenCalledExactlyOnceWith([
-      'chatgpt',
-      'claude',
-      'api-chat',
-      'youtube'
-    ])
+    expect(mockSetEnabled).toHaveBeenCalledExactlyOnceWith(['chatgpt', 'claude', 'grok', 'youtube'])
   })
 
   it('explains how to add favorites when the list is empty', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     expect(favoritesSection().getByText('ai_home.favorites_empty')).toBeInTheDocument()
-    expect(favoritesSection().queryByText('api_chat_home_card_title')).not.toBeInTheDocument()
   })
 
-  it('opens a favorite and hides disabled or deleted favorites without injecting an API card', () => {
+  it('opens a favorite and hides disabled or deleted favorites', () => {
     mockFavorites = ['poe', 'grok', 'removed-service']
     const open = vi.fn()
     render(<AiHomePage onOpenModel={open} />)
@@ -126,7 +119,6 @@ describe('AI Home favorites', () => {
     fireEvent.click(section.getByRole('button', { name: 'Poe' }))
     expect(open).toHaveBeenCalledWith('poe')
     expect(section.queryByRole('button', { name: 'Grok' })).not.toBeInTheDocument()
-    expect(section.queryByText('api_chat_home_card_title')).not.toBeInTheDocument()
   })
 
   it('reorders favorites independently of the full model list', () => {
@@ -140,25 +132,23 @@ describe('AI Home favorites', () => {
     expect(mockReorder).toHaveBeenCalledWith(['claude', 'poe', 'grok'])
   })
 
-  it('renders API Chat consistently as a draggable card in favorites and supports keyboard reorder', () => {
-    mockEnabled = ['chatgpt', 'claude', 'api-chat']
-    mockFavorites = ['claude', 'api-chat']
+  it('renders every favorite as a draggable card and supports keyboard reorder', () => {
+    mockEnabled = ['chatgpt', 'claude', 'poe']
+    mockFavorites = ['claude', 'poe']
     render(<AiHomePage onOpenModel={vi.fn()} />)
     const section = favoritesSection()
     const cardButtons = section
       .getAllByRole('button')
       .filter((button) => !button.hasAttribute('aria-expanded'))
-    expect(cardButtons.map((b) => b.textContent?.trim())).toEqual(['Claude', 'API Chat'])
-    const apiChatDraggable = section
-      .getByRole('button', { name: 'API Chat' })
-      .closest('[draggable]')
-    expect(apiChatDraggable).not.toBeNull()
+    expect(cardButtons.map((b) => b.textContent?.trim())).toEqual(['Claude', 'Poe'])
+    const poeDraggable = section.getByRole('button', { name: 'Poe' }).closest('[draggable]')
+    expect(poeDraggable).not.toBeNull()
 
-    fireEvent.keyDown(section.getByRole('button', { name: 'API Chat' }), {
+    fireEvent.keyDown(section.getByRole('button', { name: 'Poe' }), {
       key: 'ArrowLeft',
       altKey: true
     })
-    expect(mockReorder).toHaveBeenCalledWith(['api-chat', 'claude'])
+    expect(mockReorder).toHaveBeenCalledWith(['poe', 'claude'])
   })
 
   // The active card was only marked with a ring and a dot; assistive technology

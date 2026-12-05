@@ -75,6 +75,17 @@ describe('sanitizeStoredTabs', () => {
     const result = sanitizeStoredTabs([{ id: 'a', modelId: 'gpt', title: '  My Tab  ' }], validIds)
     expect(result).toEqual([{ id: 'a', modelId: 'gpt' }])
   })
+
+  it('drops a persisted API chat tab so startup never opens a removed platform', () => {
+    const result = sanitizeStoredTabs(
+      [
+        { id: 'chat-1', modelId: 'api-chat' },
+        { id: 'gpt-1', modelId: 'gpt' }
+      ],
+      validIds
+    )
+    expect(result).toEqual([{ id: 'gpt-1', modelId: 'gpt' }])
+  })
 })
 
 describe('areStoredTabsEqual', () => {

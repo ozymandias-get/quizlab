@@ -59,11 +59,7 @@ describe('IPC_CHANNELS - required channels present', () => {
     'ADD_CUSTOM_AI',
     'DELETE_CUSTOM_AI',
     'CLEAR_CACHE',
-    'APP_QUIT',
-    'GET_API_CHAT_CONFIG',
-    'SAVE_API_CHAT_CONFIG',
-    'SEND_API_CHAT_REQUEST',
-    'FETCH_API_CHAT_MODELS'
+    'APP_QUIT'
   ]
 
   it('defines every channel the renderer and the main process share', () => {

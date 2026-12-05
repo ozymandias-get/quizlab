@@ -28,7 +28,6 @@ const SitesTab = lazy(() => import('../SitesTab'))
 const ModelsTab = lazy(() => import('../ModelsTab'))
 const AppearanceTab = lazy(() => import('../AppearanceTab'))
 const PromptsTab = lazy(() => import('../PromptsTab'))
-const ApiChatTab = lazy(() => import('../ApiSettingsTab'))
 const NotificationsTab = lazy(() => import('../NotificationsTab'))
 const AiLifecycleTab = lazy(() => import('../AiLifecycleTab'))
 const BottomBarSettingsTab = lazy(() => import('../BottomBarSettingsTab'))
@@ -47,6 +46,5 @@ export const SETTINGS_TAB_COMPONENTS: Record<SettingsTabId, ComponentType<Settin
   'bottom-bar': BottomBarSettingsTab,
   language: LanguageTab,
   about: AboutTabWrapper,
-  'api-chat': ApiChatTab,
   storage: StorageTab
 }

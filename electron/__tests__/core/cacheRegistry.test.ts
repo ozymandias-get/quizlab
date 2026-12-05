@@ -77,7 +77,8 @@ describe('cacheRegistry', () => {
       'pdf-allowlist.json',
       // The files that hold state a cache sweep must never be able to delete:
       // the Magic Selector's saved selectors, the AI provider config, the
-      // per-site import switches and the legacy file they are migrated from.
+      // legacy API chat config (kept so old encrypted keys are not destroyed),
+      // the per-site import switches and the legacy file they are migrated from.
       'ai_custom_selectors.json',
       'ai_custom_platforms.json',
       'api_chat_config.json',

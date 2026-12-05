@@ -140,15 +140,6 @@ describe('AiVisibleTabButton', () => {
     expect(dot?.className).not.toContain('animate-pulse')
   })
 
-  it('keeps the pulse for a streaming session and announces it as busy', () => {
-    renderTab({ isActive: true, isStreaming: true })
-
-    const dot = document.querySelector('[data-ai-tab-status="generating"]')
-    expect(dot?.className).toContain('animate-pulse')
-    expect(dot?.className).toContain('bg-warning')
-    expect(screen.getByLabelText('Original, Generating')).toHaveAttribute('aria-busy', 'true')
-  })
-
   // The corner dot is colour-only and aria-hidden; a sleeping tab used to carry
   // no status at all for assistive technology.
   it('names the sleeping state instead of relying on the dot colour', () => {

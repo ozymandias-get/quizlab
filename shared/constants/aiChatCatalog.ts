@@ -61,7 +61,6 @@ const AI_SERVICE_COLORS: Record<string, string> = {
   aistudio: '#4285f4',
   youtube: '#ff0033',
   m365: '#00a4ef',
-  'api-chat': '#f59e0b',
   gdrive: '#1a73e8',
   globe: '#64748b',
   copilot: '#0ea5e9',

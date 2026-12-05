@@ -2,7 +2,7 @@
 
 The app's web chat services have local brand icons and Chrome session targets.
 Gemini, AI Studio, YouTube, Google Drive and NotebookLM share the **Google**
-target and partition. API Chat has no browser session to import.
+target and partition.
 
 ## Two builds of one source
 

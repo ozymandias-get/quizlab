@@ -26,8 +26,7 @@ interface AiVisibleTabButtonProps {
   dropSide: AiTabDropSide | null
   tr: (key: string, fallback: string) => string
   iconKey?: string
-  /** Explicit session signals; callers that do not know them omit them. */
-  isStreaming?: boolean
+  /** Explicit session signal; callers that do not know it omit it. */
   isSleeping?: boolean
   onSelect: (tabId: string) => void
   onContextMenu: (event: ReactMouseEvent, tabId: string) => void
@@ -42,7 +41,6 @@ function AiVisibleTabButton({
   dropSide,
   tr,
   iconKey,
-  isStreaming = false,
   isSleeping = false,
   onSelect,
   onContextMenu,
@@ -66,14 +64,10 @@ function AiVisibleTabButton({
   )
   const handleClose = useCallback(() => onClose(tabId), [onClose, tabId])
 
-  // The corner dot is decorative and colour-only; a sleeping or streaming tab
-  // has to say so in its accessible name too. Mirrors the dock icons' spoken
-  // status, and skips the suffix when the label already contains it.
-  const spokenStatus = isSleeping
-    ? tr('dock_status_sleeping', 'Sleeping')
-    : isStreaming
-      ? tr('dock_status_generating', 'Generating')
-      : null
+  // The corner dot is decorative and colour-only; a sleeping tab has to say so
+  // in its accessible name too. Mirrors the dock icons' spoken status, and skips
+  // the suffix when the label already contains it.
+  const spokenStatus = isSleeping ? tr('dock_status_sleeping', 'Sleeping') : null
   const accessibleLabel =
     spokenStatus && !label.includes(spokenStatus) ? `${label}, ${spokenStatus}` : label
 
@@ -115,9 +109,6 @@ function AiVisibleTabButton({
             // `AiTabStrip` moves focus with Arrow/Home/End.
             tabIndex={isActive ? 0 : -1}
             aria-label={accessibleLabel}
-            // The dot is decorative; an in-progress session is announced through
-            // the tab's own busy state, not through a colour.
-            aria-busy={isStreaming || undefined}
           >
             <span className="relative flex shrink-0 items-center justify-center">
               <TabPillIcon>
@@ -125,18 +116,12 @@ function AiVisibleTabButton({
                   <span className="text-ql-10 font-bold uppercase">{label.charAt(0)}</span>
                 )}
               </TabPillIcon>
-              {(isStreaming || isActive || isSleeping) && (
+              {(isActive || isSleeping) && (
                 <span
                   aria-hidden
-                  data-ai-tab-status={
-                    isStreaming ? 'generating' : isSleeping ? 'sleeping' : 'active'
-                  }
+                  data-ai-tab-status={isSleeping ? 'sleeping' : 'active'}
                   className={`ring-border absolute -right-1 -bottom-1 size-1.5 rounded-full ring-2 ${
-                    isStreaming
-                      ? 'bg-warning motion-safe:animate-pulse'
-                      : isSleeping
-                        ? 'bg-border-tertiary'
-                        : 'bg-success'
+                    isSleeping ? 'bg-border-tertiary' : 'bg-success'
                   }`}
                 />
               )}

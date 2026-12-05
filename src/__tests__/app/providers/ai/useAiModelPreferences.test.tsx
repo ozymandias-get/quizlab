@@ -97,4 +97,18 @@ describe('AI catalogue preferences', () => {
     )
     await waitFor(() => expect(result.current.enabledModels).toEqual(['poe']))
   })
+
+  it('replaces a legacy API chat selection with a valid platform on startup', async () => {
+    localStorage.setItem(STORAGE_KEYS.LAST_SELECTED_AI, 'api-chat')
+    localStorage.setItem(STORAGE_KEYS.DEFAULT_AI_MODEL, 'api-chat')
+    localStorage.setItem(STORAGE_KEYS.ENABLED_MODELS, JSON.stringify(['api-chat', 'chatgpt']))
+
+    const { result } = renderHook(() =>
+      useAiModelPreferences({ registryData, isLoading: false, isError: false })
+    )
+
+    await waitFor(() => expect(result.current.lastSelectedAI).toBe('chatgpt'))
+    expect(result.current.defaultAiModel).toBe('chatgpt')
+    expect(result.current.enabledModels).toEqual(['chatgpt'])
+  })
 })

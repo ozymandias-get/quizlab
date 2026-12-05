@@ -20,7 +20,6 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { createPinnedAiProject, savePinnedAiProject } from '../lib/pinnedProjects'
-import { useChatUiStore } from '../store/chatUiStore'
 import AiOverflowMenu from './aiTabStrip/AiOverflowMenu'
 import AiTabContextMenu from './aiTabStrip/AiTabContextMenu'
 import AiTabStripPinButton from './aiTabStrip/AiTabStripPinButton'
@@ -48,7 +47,6 @@ function AiTabStrip({
 }: AiTabStripProps) {
   const { tabs, activeTabId } = useAiTabsSliceState()
   const isLayoutSwapped = useAppearance((s) => s.isLayoutSwapped)
-  const isStreamingByTab = useChatUiStore((s) => s.isStreamingByTab)
   const aiSites = useAiSites()
   const { hasActiveContent } = useAiContentPresence()
   const { setActiveTab, closeTab, moveTab } = useAiTabActions()
@@ -146,7 +144,7 @@ function AiTabStrip({
         />
 
         <AiTabStripPinButton
-          disabled={tabs.length === 0 || tabs.every((tab) => tab.modelId === 'api-chat')}
+          disabled={tabs.length === 0}
           title={t('ai_home.pin_project')}
           onPin={handleOpenPin}
         />
@@ -165,7 +163,6 @@ function AiTabStrip({
             }
             tr={helpers.tr}
             iconKey={aiSites[tab.modelId]?.icon || tab.modelId}
-            isStreaming={isStreamingByTab[tab.id] ?? false}
             isSleeping={sleepingTabIds?.has(tab.id) ?? false}
             onSelect={handleSelectTab}
             onContextMenu={actions.handleOpenContextMenu}

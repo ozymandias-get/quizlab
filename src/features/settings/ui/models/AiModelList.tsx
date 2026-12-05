@@ -193,7 +193,7 @@ const AiModelList = memo(function AiModelList({
             />
             {searchQuery && (
               <SearchField.ClearButton
-                aria-label={t('api_chat_clear_search')}
+                aria-label={t('clear_search')}
                 className="text-muted hover:text-foreground me-1"
               />
             )}

@@ -111,25 +111,6 @@ const electronApi: ElectronApi = {
     unwrapIpcResult(typedInvoke(IPC_CHANNELS.SAVE_APP_SETTINGS, key, value)),
   setWindowTheme: (theme) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.SET_WINDOW_THEME, theme)),
 
-  getApiChatConfig: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.GET_API_CHAT_CONFIG)),
-  saveApiChatConfig: (config) =>
-    unwrapIpcResult(typedInvoke(IPC_CHANNELS.SAVE_API_CHAT_CONFIG, config)),
-  sendApiChatRequest: (messages, selectedModel?, generalPrompt?, providerId?, requestId?) =>
-    unwrapIpcResult(
-      typedInvoke(
-        IPC_CHANNELS.SEND_API_CHAT_REQUEST,
-        messages,
-        selectedModel,
-        generalPrompt,
-        providerId,
-        requestId
-      )
-    ),
-  fetchApiChatModels: (providerId) =>
-    unwrapIpcResult(typedInvoke(IPC_CHANNELS.FETCH_API_CHAT_MODELS, providerId)),
-  cancelApiChatRequest: (requestId?) =>
-    unwrapIpcResult(typedInvoke(IPC_CHANNELS.CANCEL_API_CHAT_REQUEST, requestId)),
-
   siteSession: {
     list: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.SITE_SESSION_LIST)),
     setEnabled: (siteId, enabled) =>

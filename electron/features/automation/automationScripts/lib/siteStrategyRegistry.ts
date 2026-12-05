@@ -449,8 +449,7 @@ function ensureBuiltinsRegistered(): void {
     ['builtin:gemini', ['gemini.google.com']],
     ['builtin:aistudio', ['aistudio.google.com']],
     ['builtin:m365', ['copilot.microsoft.com']],
-    ['builtin:youtube', ['youtube.com']],
-    ['builtin:api-chat', ['api-chat']]
+    ['builtin:youtube', ['youtube.com']]
   ] as const) {
     registerBuiltinStrategy(
       {

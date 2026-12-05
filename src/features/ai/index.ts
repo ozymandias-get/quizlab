@@ -20,7 +20,6 @@ export {
   type QuickPresetKey,
   useQuickAiPresets
 } from './hooks/useQuickAiPresets'
-export { prepareImageForUpload } from './lib/imageDownscale'
 export {
   createRecentAiWorkEntry,
   RECENT_AI_WORK_LIMIT,
@@ -45,8 +44,6 @@ export {
 export { nowMs, roundMs } from './lib/send/sendDiagnostics'
 export { resolveAutoSend } from './lib/sendUtils'
 export type { AiSendOptions, AiSendResult, SendStage } from './model/types'
-export { sendApiChatMessage } from './queries/useSendMessageMutation'
-export { useChatUiStore } from './store/chatUiStore'
 /**
  * Per-hostname serialization for selector config writes. Exported so the
  * manual Element Picker save path can join the same total order as the

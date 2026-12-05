@@ -263,24 +263,6 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
       onInteraction: () => () => {},
       onUnavailable: () => () => {}
     },
-    getApiChatConfig: stubReturn({
-      providers: [],
-      generalPrompt: '',
-      memoryPrompt: '',
-      characterPrompt: '',
-      selectedProviderId: '',
-      selectedModel: ''
-    }),
-    saveApiChatConfig: stubReturn(true),
-    sendApiChatRequest: async () => ({
-      id: `msg-${Date.now()}`,
-      role: 'assistant',
-      content: 'API Chat is not available in browser mode. Please run the app in Electron.',
-      timestamp: Date.now()
-    }),
-    fetchApiChatModels: stubReturn([]),
-    cancelApiChatRequest: stubReturn(true),
-
     log: () => {}
   }
 }

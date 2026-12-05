@@ -10,8 +10,8 @@ import { Disclosure } from '@heroui/react'
 import { Loader2, Plus } from 'lucide-react'
 import { type FormEvent, memo, useId, useState } from 'react'
 
-import { validateProviderBaseUrl } from '../apiSettings/providerValidation'
 import { useSettingsDirty } from '../modal/settingsDirtyGuard'
+import { validateProviderBaseUrl } from './providerValidation'
 
 interface AddAiModelFormProps {
   showAddForm: boolean

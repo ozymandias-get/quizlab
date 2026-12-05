@@ -48,8 +48,8 @@ export function useAiContentRegistry(activeTabId: string) {
     getContentController,
     // `activeContentCount` is the re-render trigger; the answer is scoped to
     // the active tab, so an alive background tab cannot enable actions that
-    // would address the api-chat tab. api-chat/sleeping hosts do not register
-    // a controller at all (see `useManagedContentView`).
+    // would address a different tab. Sleeping hosts do not register a
+    // controller at all (see `useManagedContentView`).
     hasActiveContent: activeContentCount > 0 && Boolean(contentControllersRef.current[activeTabId])
   }
 }

@@ -133,9 +133,8 @@ function hostnameOf(url: string | undefined): string | null {
  * One built-in platform as a session target, or null when it cannot be one.
  *
  * A platform is skipped when it belongs to the Google group, when it has no
- * partition (the `api-chat` model has none), when its URL cannot be parsed, or
- * when the cookie domain table holds no domain for it — a site without a
- * domain has no cookie to import.
+ * partition, when its URL cannot be parsed, or when the cookie domain table
+ * holds no domain for it — a site without a domain has no cookie to import.
  */
 function buildPlatformTarget(platform: AiPlatform): SiteSessionTargetRow | null {
   if (GOOGLE_MEMBER_APP_IDS.has(platform.id)) return null
@@ -145,9 +144,8 @@ function buildPlatformTarget(platform: AiPlatform): SiteSessionTargetRow | null 
   const origin = originOf(platform.url)
   const hostname = hostnameOf(platform.url)
   if (!origin || !hostname) {
-    // An absent URL is a configuration choice (the `api-chat` model has none),
-    // but an unparsable one is a defect: the site would disappear from the
-    // settings list without a trace.
+    // An absent URL is a configuration choice, but an unparsable one is a
+    // defect: the site would disappear from the settings list without a trace.
     if (platform.url) {
       Logger.warn(
         `[Web Session] The platform "${platform.id}" is skipped: its url cannot be parsed.`

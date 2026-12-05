@@ -118,6 +118,9 @@ function buildProtectedFiles(): Set<string> {
     'pdf-allowlist.json',
     'ai_custom_selectors.json',
     'ai_custom_platforms.json',
+    // Legacy API chat config: the feature is gone, but the file still holds a
+    // user's encrypted API keys. It is never read or rewritten again; keeping
+    // it protected means a cache sweep cannot destroy it without consent.
     'api_chat_config.json',
     // The per-site import switches, and the legacy file they are migrated from.
     'site-sessions.json',

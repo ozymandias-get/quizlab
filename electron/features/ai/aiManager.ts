@@ -42,16 +42,7 @@ const platforms: AiRegistry = {
   qwen: enhancePlatform(qwen),
   claude: enhancePlatform(claude),
   kimi: enhancePlatform(kimi),
-  m365: enhancePlatform(m365),
-  'api-chat': {
-    id: 'api-chat',
-    name: 'API Chat',
-    displayName: 'API Chat',
-    url: '',
-    icon: 'api-chat',
-    color: '#f59e0b',
-    submitMode: 'enter_key'
-  }
+  m365: enhancePlatform(m365)
 } as const
 
 const inactivePlatforms: InactivePlatforms = {

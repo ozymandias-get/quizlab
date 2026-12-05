@@ -141,7 +141,7 @@ describe('AiModelList', () => {
     fireEvent.change(search, { target: { value: 'POE.COM' } })
     expect(screen.getAllByRole('switch')).toHaveLength(1)
 
-    fireEvent.click(screen.getByRole('button', { name: 'api_chat_clear_search' }))
+    fireEvent.click(screen.getByRole('button', { name: 'clear_search' }))
 
     expect(search).toHaveValue('')
     expect(screen.getAllByRole('switch')).toHaveLength(50)

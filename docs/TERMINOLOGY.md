@@ -31,8 +31,6 @@ authoritative sources for the strings themselves are
 | Session         | Oturum             | A signed-in AI web session                                   |
 | Site session    | Site oturumu       | One site's login, taken from Chrome or made in the app       |
 | Model           | Model              | A site or API model shortcut (untranslated)                  |
-| Provider        | Sağlayıcı          | An API Chat provider (OpenAI, Anthropic, …)                  |
-| API Chat        | API Sohbet         | The native renderer-drawn chat surface                       |
 | Web session     | Web oturumu        | An AI session hosted in a managed WebContentsView            |
 
 ## Managed remote content
@@ -133,7 +131,7 @@ Translation keys in `src/shared/i18n/locales/` use **flat `snake_case` with a
 domain prefix**:
 
 ```
-<domain>_<feature>_<action>   e.g.  toast_unhandled_error, api_chat_save, ws_extension_title
+<domain>_<feature>_<action>   e.g.  toast_unhandled_error, ws_extension_title
 ```
 
 Rules:
@@ -141,7 +139,7 @@ Rules:
 - **New keys must use this format.** Do not introduce `nested.dot.notation` for
   new features; existing dotted keys are grandfathered and will be migrated
   gradually.
-- The prefix identifies the owning domain (`api_chat_*`, `ws_*`, `pdf_*`,
+- The prefix identifies the owning domain (`ws_*`, `pdf_*`,
   `toast_*`, `error_*`, `selectors_*`, …) so `src/__tests__/i18n.test.ts`
   and simple `rg` searches reliably find missing translations.
 - Keep the flat JSON structure — one file per domain (`ai-chat.json`,

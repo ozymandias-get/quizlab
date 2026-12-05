@@ -15,7 +15,6 @@ export type {
   CustomAiResult,
   InactivePlatforms
 } from './ai.js'
-export type { ApiChatMessage, ApiConfig, ApiProviderConfig } from './apiChat.js'
 export type {
   AiSelectorConfig,
   AutomationConfig,

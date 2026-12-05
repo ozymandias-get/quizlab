@@ -95,10 +95,6 @@ describe('supportsSingleMessageBulk', () => {
     expect(supportsSingleMessageBulk('anything', 0)).toBe(true)
   })
 
-  it('supports multi-image for api-chat (attachment array by design)', () => {
-    expect(supportsSingleMessageBulk('api-chat', 5)).toBe(true)
-  })
-
   it('supports multi-image for verified web providers', () => {
     expect(supportsSingleMessageBulk('chatgpt', 3)).toBe(true)
     expect(supportsSingleMessageBulk('gemini', 3)).toBe(true)

@@ -35,12 +35,12 @@ describe('webAiRegistry', () => {
     expect(WEB_AI_REGISTRY).toHaveProperty('chatgpt')
     expect(WEB_AI_REGISTRY).toHaveProperty('gemini')
     expect(WEB_AI_REGISTRY).toHaveProperty('claude')
-    expect(WEB_AI_REGISTRY).toHaveProperty('api-chat')
+    expect(WEB_AI_REGISTRY).toHaveProperty('deepseek')
   })
 
   it.each([
     ['chatgpt', 'mixed', 'https://chatgpt.com'],
-    ['api-chat', 'enter_key', '']
+    ['deepseek', 'mixed', 'https://chat.deepseek.com']
   ])('%s carries the expected submit mode and url', (id, submitMode, url) => {
     const platform = WEB_AI_REGISTRY[id]
     expect(platform.submitMode).toBe(submitMode)

@@ -88,8 +88,6 @@
   "ws_error_flush_failed": "Oturum çerezleri yazıldı ancak diske kaydedilemedi.",
   "ws_error_storage_import_failed": "Çerezler aktarıldı ancak sitenin tarayıcı depolaması yazılamadı. Siteyi Chrome'da açıp aktarımı yeniden deneyin.",
   "ws_error_storage_restore_failed": "Sitenin tarayıcı depolaması yazılamadı ve önceki değerler geri yüklenemedi. Bu sitenin oturumunu temizleyip yeniden giriş yapın.",
-  "ws_error_storage_result_unknown": "Tarayıcı depolaması yazımı doğrulanamadı. Site hâlâ çıkış yapmış görünüyorsa açıp yeniden giriş yapın.",
-  "ws_error_storage_write_failed": "Tarayıcı depolaması yazılamadı.",
   "ws_error_invalid_origin": "Sitenin depolama adresi geçerli bir web adresi değil.",
   "ws_error_packet_too_large": "Oturum aktarılamayacak kadar büyüktü; Chrome köprünün kabul ettiğinden daha fazla çerez gönderdi.",
   "ws_error_switch_off_wipe_failed": "Anahtar kapatıldı ama oturum temizlenemedi.",

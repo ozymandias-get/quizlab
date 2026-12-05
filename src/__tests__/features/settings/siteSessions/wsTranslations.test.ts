@@ -85,8 +85,6 @@ const ERROR_CODES = [
   'flush_failed',
   'storage_import_failed',
   'storage_restore_failed',
-  'storage_result_unknown',
-  'storage_write_failed',
   'packet_too_large',
   'Unauthorized',
   'web_dev_mode_only'

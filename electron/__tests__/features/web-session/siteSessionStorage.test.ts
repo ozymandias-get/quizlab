@@ -55,13 +55,7 @@ vi.mock('electron', () => {
       scripts: { code: string }[]
     ): Promise<unknown> {
       this.lastScript = scripts[0]?.code ?? ''
-      return Promise.resolve({
-        written: 1,
-        failed: 0,
-        changed: true,
-        rolledBack: false,
-        rollbackFailed: false
-      })
+      return Promise.resolve({ written: 1, failed: 0, rolledBack: false, rollbackFailed: false })
     }
   }
 
@@ -148,7 +142,12 @@ describe('site session storage import', () => {
       [{ key: 'userToken', value: 'test-token' }]
     )
 
-    expect(result).toEqual({ written: 1, failed: 0 })
+    expect(result).toEqual({
+      written: 1,
+      failed: 0,
+      rolledBack: false,
+      rollbackFailed: false
+    })
     expect(state.flushCalls).toBe(1)
     const window = lastWindow()
     expect(window.options).toMatchObject({
@@ -261,135 +260,6 @@ describe('site session storage import', () => {
     expect(result.written).toBe(0)
     expect(result.failed).toBe(1)
     expect(result.error).toBe('load_timeout')
-    expect(result.uncertain).toBeUndefined()
-    expect(lastWindow().destroyed).toBe(true)
-  })
-
-  it('marks a write timeout as uncertain and destroys the window', async () => {
-    vi.useFakeTimers()
-    const executeSpy = vi
-      .spyOn(state.FakeWebContents.prototype, 'executeJavaScriptInIsolatedWorld')
-      .mockImplementation(() => new Promise(() => {}))
-
-    const pending = importSiteSessionStorage('persist:ai_deepseek', 'https://chat.deepseek.com', [
-      { key: 'userToken', value: 'test-token' }
-    ])
-    await vi.advanceTimersByTimeAsync(5_000)
-    const result = await pending
-
-    executeSpy.mockRestore()
-    vi.useRealTimers()
-    expect(result).toMatchObject({
-      written: 0,
-      failed: 1,
-      uncertain: true,
-      error: 'write_timeout'
-    })
-    expect(lastWindow().destroyed).toBe(true)
-  })
-
-  it('marks a renderer error during the write as uncertain', async () => {
-    const executeSpy = vi
-      .spyOn(state.FakeWebContents.prototype, 'executeJavaScriptInIsolatedWorld')
-      .mockRejectedValue(new Error('renderer_gone'))
-
-    const result = await importSiteSessionStorage(
-      'persist:ai_deepseek',
-      'https://chat.deepseek.com',
-      [{ key: 'userToken', value: 'test-token' }]
-    )
-
-    executeSpy.mockRestore()
-    expect(result).toMatchObject({ written: 0, failed: 1, uncertain: true, error: 'renderer_gone' })
-    expect(lastWindow().destroyed).toBe(true)
-  })
-
-  it('treats an unreadable script result as uncertain, not as a clean failure', async () => {
-    const executeSpy = vi
-      .spyOn(state.FakeWebContents.prototype, 'executeJavaScriptInIsolatedWorld')
-      .mockResolvedValue('not-an-object')
-
-    const result = await importSiteSessionStorage(
-      'persist:ai_deepseek',
-      'https://chat.deepseek.com',
-      [{ key: 'userToken', value: 'test-token' }]
-    )
-
-    executeSpy.mockRestore()
-    expect(result).toMatchObject({ written: 0, failed: 1, uncertain: true, error: 'write_failed' })
-  })
-
-  it('keeps a verified rollback as a clean failure', async () => {
-    const executeSpy = vi
-      .spyOn(state.FakeWebContents.prototype, 'executeJavaScriptInIsolatedWorld')
-      .mockResolvedValue({
-        written: 0,
-        failed: 1,
-        changed: true,
-        rolledBack: true,
-        rollbackFailed: false,
-        error: 'write_failed'
-      })
-
-    const result = await importSiteSessionStorage(
-      'persist:ai_deepseek',
-      'https://chat.deepseek.com',
-      [{ key: 'userToken', value: 'test-token' }]
-    )
-
-    executeSpy.mockRestore()
-    expect(result).toMatchObject({
-      written: 0,
-      failed: 1,
-      rolledBack: true,
-      error: 'write_failed'
-    })
-    expect(result.uncertain).toBeUndefined()
-  })
-
-  it('marks a failed rollback as uncertain', async () => {
-    const executeSpy = vi
-      .spyOn(state.FakeWebContents.prototype, 'executeJavaScriptInIsolatedWorld')
-      .mockResolvedValue({
-        written: 0,
-        failed: 1,
-        changed: true,
-        rolledBack: false,
-        rollbackFailed: true,
-        error: 'write_failed'
-      })
-
-    const result = await importSiteSessionStorage(
-      'persist:ai_deepseek',
-      'https://chat.deepseek.com',
-      [{ key: 'userToken', value: 'test-token' }]
-    )
-
-    executeSpy.mockRestore()
-    expect(result).toMatchObject({
-      written: 0,
-      failed: 1,
-      rollbackFailed: true,
-      uncertain: true,
-      error: 'write_failed'
-    })
-  })
-
-  it('still destroys the window when listener cleanup throws', async () => {
-    const removeSpy = vi
-      .spyOn(state.FakeWebContents.prototype, 'removeListener')
-      .mockImplementation(() => {
-        throw new Error('destroyed')
-      })
-
-    const result = await importSiteSessionStorage(
-      'persist:ai_deepseek',
-      'https://chat.deepseek.com',
-      [{ key: 'userToken', value: 'test-token' }]
-    )
-
-    removeSpy.mockRestore()
-    expect(result).toEqual({ written: 1, failed: 0 })
     expect(lastWindow().destroyed).toBe(true)
   })
 })

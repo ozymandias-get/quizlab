@@ -130,12 +130,6 @@ function notifySettingsSyncFailure(key: string): void {
   }
 }
 
-// Single source of truth: any external storage mutation must refresh the
-// corresponding React Query cache, otherwise a stale in-memory copy (e.g. an
-// open composer holding the old prompt list) will overwrite the fresh value
-// when it next writes to disk.
-const SESSIONS_STORAGE_KEY = STORAGE_KEYS.API_CHAT_SESSIONS
-
 export function isSyncableSettingKey(key: string): boolean {
   return SYNC_KEY_SET.has(key)
 }
@@ -247,18 +241,17 @@ export function installSettingsSync(): () => void {
   // a stale `customPrompts` list held by an open composer would overwrite
   // a freshly added prompt when the composer next writes.
   const handleExternalStorage = (e: StorageEvent) => {
-    if (e.key && (isSyncableSettingKey(e.key) || e.key === SESSIONS_STORAGE_KEY)) {
+    if (e.key && isSyncableSettingKey(e.key)) {
       invalidateQueriesForStorageKey(queryClient, e.key)
     } else if (e.key === null) {
       // `clear()` — invalidate all known sync keys
       for (const k of SETTINGS_SYNC_KEYS) invalidateQueriesForStorageKey(queryClient, k)
-      invalidateQueriesForStorageKey(queryClient, SESSIONS_STORAGE_KEY)
     }
   }
 
   const handleLocalSyncEvent = (e: Event) => {
     const detail = (e as CustomEvent<{ key: string; value: string }>).detail
-    if (detail?.key && (isSyncableSettingKey(detail.key) || detail.key === SESSIONS_STORAGE_KEY)) {
+    if (detail?.key && isSyncableSettingKey(detail.key)) {
       invalidateQueriesForStorageKey(queryClient, detail.key)
     }
   }

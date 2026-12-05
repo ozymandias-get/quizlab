@@ -1,7 +1,5 @@
 import { useAiRegistry } from '@platform/electron/api/useAiApi'
 
-import { useChatUiStore } from '@features/ai'
-
 import { retireManagedView } from '@shared/hooks/aiContent/managedViewLifecycle'
 import { useToastActions } from '@shared/stores/toastStore'
 import { Button } from '@shared/ui/components/primitives'
@@ -90,8 +88,8 @@ function AiProvider({ children }: { children: ReactNode }) {
   const tabsRef = useRef(tabs)
   tabsRef.current = tabs
   // `getActiveTab` is called from async send paths that outlive the render that
-  // opened an api-chat tab. Reading the id through a ref keeps those calls from
-  // polling the tab that used to be active.
+  // opened a tab. Reading the id through a ref keeps those calls from polling
+  // the tab that used to be active.
   const activeTabIdRef = useRef(activeTabId)
   activeTabIdRef.current = activeTabId
 
@@ -141,10 +139,6 @@ function AiProvider({ children }: { children: ReactNode }) {
       // renderer process for every closed tab running in the background.
       registerContent(tabId, null)
       void retireManagedView(tabId)
-      // Drop the closed tab's per-tab chat UI state (input, attachments,
-      // streaming buffers...). Tab ids are never reused, so leaving entries
-      // behind only leaks memory and risks stale-state reads.
-      useChatUiStore.getState().resetTabState(tabId)
     },
     [registerContent]
   )

@@ -25,7 +25,7 @@ export function useAiHomeState() {
     () =>
       mergeOrderedIds(
         enabledModels,
-        Object.keys(aiSites).filter((id) => aiSites[id] && !aiSites[id].isSite && id !== 'api-chat')
+        Object.keys(aiSites).filter((id) => aiSites[id] && !aiSites[id].isSite)
       ),
     [aiSites, enabledModels]
   )

@@ -20,7 +20,6 @@ import { useCallback, useMemo } from 'react'
 
 import { waitForContentReadyForSend } from './aiContentSendReadiness'
 import { toErrorToastKey } from './errorToastKey'
-import { useApiChatMessaging } from './useApiChatMessaging'
 
 /**
  * İçerik hazırlık ve uçtan uca süreleri sonuca işler.
@@ -64,8 +63,6 @@ async function captureRecentAiWork(
   readLiveUrl: () => string | undefined,
   documentName?: string
 ): Promise<void> {
-  if (modelId === 'api-chat') return
-
   const initialUrl = readLiveUrl() ?? baselineUrl
   const initialEntry = initialUrl
     ? createRecentAiWorkEntry(modelId, initialUrl, Date.now(), documentName)
@@ -142,13 +139,6 @@ export function useAiMessaging({
     sendBulkToAI: rawSendBulk,
     cancelOngoing
   } = useAiSender(contentRefProxy, currentAI, autoSend, aiRegistry, activeTabId)
-
-  const apiChat = useApiChatMessaging({
-    getActiveTab,
-    autoSend,
-    showWarning,
-    openAiWorkspace
-  })
 
   const waitForContentReady = useCallback(
     (timeoutMs = 10_000) => waitForContentReadyForSend(getContentController, timeoutMs),
@@ -229,26 +219,22 @@ export function useAiMessaging({
 
   const sendTextToAI = useCallback(
     async (text: string, options?: AiSendOptions): Promise<AiSendResult> => {
-      if (currentAI === 'api-chat') return apiChat.sendText(text, options)
-
       const context = await prepareContentSend('Content did not become ready in time')
       if (!context) return { success: false, error: 'webview_not_ready' }
       return finalizeContentSend(await rawSendText(text, options), context, options)
     },
-    [apiChat, currentAI, finalizeContentSend, prepareContentSend, rawSendText]
+    [finalizeContentSend, prepareContentSend, rawSendText]
   )
 
   const sendImageToAI = useCallback(
     async (imageData: string, options?: AiSendOptions): Promise<AiSendResult> => {
-      if (currentAI === 'api-chat') return apiChat.sendImage(imageData, options)
-
       const context = await prepareContentSend(
         'Content did not become ready in time for image send'
       )
       if (!context) return { success: false, error: 'webview_not_ready' }
       return finalizeContentSend(await rawSendImage(imageData, options), context, options)
     },
-    [apiChat, currentAI, finalizeContentSend, prepareContentSend, rawSendImage]
+    [finalizeContentSend, prepareContentSend, rawSendImage]
   )
 
   /**
@@ -263,14 +249,12 @@ export function useAiMessaging({
    */
   const sendBulkToAI = useCallback(
     async (imageDataUrls: string[], options?: AiSendOptions): Promise<AiSendResult> => {
-      if (currentAI === 'api-chat') return apiChat.sendBulk(imageDataUrls, options)
-
       const context = await prepareContentSend('Content did not become ready in time for bulk send')
       if (!context) return { success: false, error: 'webview_not_ready' }
       if (!rawSendBulk) return { success: false, error: 'bulk_not_supported' }
       return finalizeContentSend(await rawSendBulk(imageDataUrls, options), context, options)
     },
-    [apiChat, currentAI, finalizeContentSend, prepareContentSend, rawSendBulk]
+    [finalizeContentSend, prepareContentSend, rawSendBulk]
   )
 
   return {

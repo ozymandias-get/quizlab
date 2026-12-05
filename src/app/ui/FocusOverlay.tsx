@@ -184,7 +184,7 @@ function FocusOverlay({
   )
 
   const closeLabel = t('focus_close_aria')
-  const focusTitle = mode === 'pdf' ? t('pdf_documents') : t('api_chat_title')
+  const focusTitle = mode === 'pdf' ? t('pdf_documents') : t('ai_chat')
 
   return (
     <div

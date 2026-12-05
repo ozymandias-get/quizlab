@@ -225,7 +225,7 @@ Directory responsibilities:
   (`window/permissionPolicy.ts`), the IPC aggregator (`ipcHandlers.ts:17`), and
   the display-media picker window (`displayMediaPicker.ts`).
 - `electron/core/` — `ConfigManager.ts` (serialized JSON store with
-  prototype-pollution protection), `logger.ts`, `encryption.ts`, CSP builder,
+  prototype-pollution protection), `logger.ts`, CSP builder,
   cache accounting/cleanup, `updater.ts`, and the IPC plumbing:
   `typedIpcMain.ts`, `ipcSecurity.ts`, `ipcPayloadGuards.ts`,
   `systemHandlers/`.
@@ -659,16 +659,13 @@ geometry and visibility are decided there, not by React:
 
 Liveness settings live in `src/features/ai/hooks/useAiLifecycleSettings.ts`
 (`AI_MAX_ALIVE_TABS`, `AI_SLEEP_TIMEOUT_MS`, `AI_NEVER_SLEEP_SITES`). Their
-defaults are three warm views and a ten-minute sleep timeout. Only tabs that can
-own a native view take a warm slot: API Chat is mounted by the same surface but
-does not evict a site view.
+defaults are three warm views and a ten-minute sleep timeout.
 
 ### F.4 Persistence
 
 | What                                                                                        | Where it is written                                    | Owner                                                                                                                   |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | Preferences (theme, prompts, pinned AI tabs, model list, layout, language, reading history) | `localStorage` **and** mirrored to `app_settings.json` | `src/app/lib/settingsSync.ts:17` (`SETTINGS_SYNC_KEYS`) ↔ `electron/features/settings/appSettingsHandlers.ts:33`        |
-| API Chat sessions                                                                           | `localStorage` key `quizlab_api_chat_sessions_v2`      | `src/features/ai/store/apiChatPersistence.ts:17` (`LOCAL_STORAGE_KEY`), debounced save, quota-aware                     |
 | Per-host AI selectors + automation config                                                   | JSON under the user-data folder                        | `electron/features/ai/aiConfigHandlers.ts:21` + `aiConfigSanitize.ts:30` / `aiConfigDomain.ts`, through `ConfigManager` |
 | Site session import switches                                                                | `site-sessions.json`                                   | `electron/features/web-session/siteSessionConfig.ts`                                                                    |
 | PDF allowlist / reading resume                                                              | `pdf-allowlist.json`, `STORAGE_KEYS.LAST_PDF_READING`  | `electron/features/pdf/pdfProtocol.ts`, `src/features/pdf/hooks/readingHistoryRepository.ts`                            |

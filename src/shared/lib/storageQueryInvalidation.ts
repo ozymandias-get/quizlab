@@ -1,6 +1,3 @@
-import { STORAGE_KEYS } from '@shared/constants/storageKeys'
-import { QUERY_KEYS } from '@shared/query/queryKeys'
-
 /**
  * Invalidation policy for storage-backed React Query caches.
  *
@@ -16,10 +13,7 @@ interface QueryInvalidator {
 }
 
 function queryKeysForStorageKey(key: string): unknown[][] {
-  if (key === STORAGE_KEYS.API_CHAT_SESSIONS) {
-    return [QUERY_KEYS.AI.SESSIONS as unknown as unknown[]]
-  }
-  // Most storage-backed queries use [storageKey] as their key.
+  // Storage-backed queries use [storageKey] as their key.
   return [[key]]
 }
 

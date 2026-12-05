@@ -26,7 +26,6 @@ Thank you for your interest in contributing. This guide reflects the current rep
 - **npm**
 - **Git**
 - **Google account** (optional, for the Google sites: Gemini, AI Studio, YouTube, Google Drive)
-- **API keys** (optional, for the direct API chat)
 
 ### Initial Setup
 

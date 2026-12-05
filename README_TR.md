@@ -83,10 +83,6 @@ Selektörler — Magic Picker'ın site başına kayıtlı seçicileri ve sağlı
 
 ![Ayarlar - site başına seçici sağlığının bulunduğu Selektörler sekmesi](docs/images/settings-selectors.png)
 
-API sohbeti — sağlayıcı şablonları ve isteğe bağlı saklanan talimatlar:
-
-![Ayarlar - sağlayıcı şablonlarının bulunduğu API Sohbet Ayarları sekmesi](docs/images/settings-api-chat.png)
-
 Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
 
 ![Ayarlar - saydamlık, ölçek ve seçim renginin bulunduğu Görünüm sekmesi](docs/images/settings-appearance.png)
@@ -103,8 +99,7 @@ Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
   DeepSeek, Qwen, Claude, Kimi ve M365 Copilot hazır olarak kayıtlıdır;
   NotebookLM Google site grubu üzerinden kullanılabilir (katılım isteğe bağlıdır)
   ve kendi siteleriniz de eklenebilir. Her site kendi kalıcı oturumunda çalışır,
-  böylece girişler yeniden başlatmalardan sonra korunur. `API Chat` sekmesi ise
-  uygulama içinde çizilen yerel bir sohbet yüzeyi sunar.
+  böylece girişler yeniden başlatmalardan sonra korunur.
 - **Gönderme bileşeni** — seçilen metin, sayfanın tamamı metin veya görsel olarak,
   ya da kırpılmış alan görseli kuyruğa alınır ve eklenme sırasıyla tek bir mesajda
   birleştirilir (görseller o tek mesaja ek, tek gönderim). Otomatik Gönderim genel
@@ -118,18 +113,6 @@ Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
   saklanır ve kendini onarır: kayıtlı seçici bozulduğunda çalışma zamanı yeni bir
   seçici bulur; güven ve titreme denetimlerinden ve üç ardışık başarılı
   gönderimden sonra bunu kalıcılaştırır.
-- **Doğrudan API sohbeti** — kendi API anahtarınızı kullanın ve OpenAI uyumlu
-  `/chat/completions` ve `/models` uç noktaları üzerinden modellerle konuşun.
-  Anthropic, Google ve NVIDIA şablonları dahil tüm sağlayıcılar aynı OpenAI
-  biçimli hat protokolünü kullanır; `providerType` yalnızca temel adresi ve giriş
-  ipuçlarını seçer. OpenAI, Anthropic, Google ve NVIDIA için hazır sağlayıcı
-  şablonları gelir; `custom` ise uyumlu herhangi bir geçidi kapsar. İstekler SSRF
-  doğrulaması ve DNS sabitleme ile ana süreçten yapılır (TLS SNI korunur).
-  Varsayılan olarak HTTPS zorunludur; düz HTTP yalnızca `localhost`/`127.0.0.1`
-  için ve sağlayıcı başına `Yerel ağa izin ver` onayı varsa LAN/yerel-model
-  adresleri için açılır. Sohbet istekleri varsayılan olarak 60 sn, model listeleri
-  varsayılan 15 sn (en fazla 30 sn) sonra zaman aşımına uğrar; ikisi de sağlayıcının
-  `requestTimeout` değerinden türetilir. İstek gövdesi 20 MB, yanıt 50 MB ile sınırlıdır.
 - **Site oturumları** — kullandığınız her sitenin **Ayarlar → Oturum Aktarımı**
   bölümünde kendi "Chrome'dan çek" anahtarı bulunur. Anahtar açıkken bu panelden
   kurulan Chrome eklentisi sitenin çerezlerini kendi Chrome profilinizden yerel köprü
@@ -193,7 +176,6 @@ Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
 - npm — kilit dosyası `package-lock.json`, CI `npm ci` kullanır
 - Git
 - Yalnızca Google sitelerini (Gemini, AI Studio, YouTube, Google Drive) kullanacaksanız Google hesabı
-- Yalnızca doğrudan API sohbetini istiyorsanız API anahtarları
 - Yalnızca oturum köprüsü eklentisini istiyorsanız Google Chrome
 
 ## Kurulum
@@ -251,12 +233,6 @@ anahtarı. Eklenti uygulamayla birlikte `resources/extension` olarak gelir;
 dizinindeki sabit bir klasöre kopyalar. CI ayrıca bağımsız bir
 `quizlab-session-extension.zip` yayımlar. Veritabanı yoktur.
 
-**API anahtarları** `api_chat_config.json` içinde saklanır (POSIX'te `0600`
-modunda yazılır; Windows ACL'leri değişmez); işletim sistemi anahtar deposu varsa
-Electron `safeStorage` ile, yoksa makine parmak izinden PBKDF2 ile türetilen
-anahtarla AES-256-GCM kullanılarak şifrelenir. Yedek yöntem değeri diskte yalnızca
-gizler; makine profilinize erişimi olan biri için anahtar deposunun yerine geçmez.
-
 ## Kullanım
 
 1. Uygulamayı başlatın. İlk çalıştırmada dil seçin.
@@ -295,19 +271,18 @@ Main (electron/)
   (ekran paylaşımı seçicisi örnek başına ayrı kanallar kullanır)
   özellik modülleri: ai-view, ai, automation, native-messaging,
                      pdf, screenshot, settings, shell-open, web-session
-  core: yapılandırma deposu, şifreleme, CSP, günlükleme, önbellek, güncelleyici
+  core: yapılandırma deposu, CSP, günlükleme, önbellek, güncelleyici
          |
          +--> local-pdf:// protokolü -> yerel PDF dosyaları (izin listesi, bayt aralıkları)
          +--> AiWebContentsViewManager -> WebContentsView / sağlayıcı bölümleri
          |                            uzak komutlar ve olay köprüsü
          +--> remoteContentSecurity -> gezinme, popup, TLS, pano
          +--> permissionPolicy      -> bölüm + kayıtlı kaynak izinleri
-         +--> model sağlayıcı HTTP -> doğrudan API sohbeti (SSRF doğrulamalı)
          +--> GitHub Releases API  -> güncelleme bildirimi
 ```
 
 Ortak sözleşmeler `shared/` dizinindedir: kanal adları
-(`shared/constants/ipcChannels.ts`, 67 kanal) ve istek/sonuç haritası
+(`shared/constants/ipcChannels.ts`) ve istek/sonuç haritası
 (`shared/types/ipcContract.ts` — `IpcInvokeRequestMap` ve `IpcEventMap`).
 `@shared-core/*` alias'i tsconfig ve Vite'ta `shared/` dizinine çözülür;
 renderer kodu ve testler bu alias'i kullanır, preload ve ana süreç çalışma zamanı
@@ -317,8 +292,7 @@ Değişiklik yapmadan önce bilinmesi gereken iki tasarım noktası: gezinme dur
 yönlendirme değil — bir yönlendirici yoktur ve PDF sekmeleri (Zustand) ile
 yapay zeka sekmeleri (bölünmüş context'ler arkasında `useState`) birbirinden
 bağımsızdır; web oturumu otomasyonu `AiContentController` ve tipli IPC üzerinden
-ana süreçte üretilen betikleri yönetilen uzak görünümde çalıştırır. API Sohbet
-sağlayıcı HTTP isteklerini kullanır.
+ana süreçte üretilen betikleri yönetilen uzak görünümde çalıştırır.
 
 Host sahipliği ile içerik yaşam döngüsü bağımsızdır. Host placeholder kaldırılınca
 sahiplik token'ı bırakılır ve native görünüm gizlenip sessize alınır; görünüm yok
@@ -328,8 +302,7 @@ uyandırma yeni generation'lı bir görünüm ekler ve ilk yükleme tamamlanana 
 gizli tutar. Varsayılan `maxAliveTabs` değeri 3, varsayılan uyku süresi 10
 dakikadır; ChatGPT → Gemini → Claude döngüsünde üç görünüm de canlı kalır ve
 sohbetleri yeniden yüklenmez. Daha fazla hız için sınırı artırın, daha az RAM
-için düşürün. API Sohbet'in native görünümü yoktur ve bu canlı sekmelerden birini
-tüketmez. Host sınırları tek animasyon karesinde birleştirilir; dialog, örtü, sekme geçişi
+için düşürün. Host sınırları tek animasyon karesinde birleştirilir; dialog, örtü, sekme geçişi
 veya odak açılışı sırasında native görünüm gizlenir.
 
 Katman sınırları, dependency-cruiser'ın uyguladığı import kuralları ve seçici
@@ -341,7 +314,7 @@ dosyasına bakın.
 ```
 electron/            Ana süreç
   app/               Giriş noktası, pencere oluşturma, oturum/CSP/güvenlik, IPC bağlantısı
-  core/              Yapılandırma deposu, şifreleme, günlükleme, önbellek, güncelleyici, tipli IPC
+  core/              Yapılandırma deposu, günlükleme, önbellek, güncelleyici, tipli IPC
   features/          Özellik handler'ları (ai, automation,
                      native-messaging, pdf, screenshot, settings, shell-open,
                      web-session)
@@ -434,8 +407,7 @@ sayılar her commit ile değiştiği için burada kasıtlı olarak tekrarlanmıy
 
 Coverage eşikleri `vitest.config.mts` içinde kapsam başına uygulanır — genel
 olarak satır için %50, ayrıca `electron/features/web-session`,
-`electron/features/automation`, `electron/core`,
-`electron/features/ai/apiChatHandlers` ve PDF özelliği için ayrı tabanlar.
+`electron/features/automation`, `electron/core` ve PDF özelliği için ayrı tabanlar.
 `npm run analyze:mutation` ile Stryker çalıştırılır.
 
 ## Derleme
@@ -515,13 +487,6 @@ Bu derlemenin doğrulanmış özellikleri:
 - **Katı CSP** — paketlenmiş derlemelerde ana çerçeveye nonce tabanlı bir politika
   enjekte edilir; geliştirme derlemelerinde nonce'suz `unsafe-inline` CSP kullanılır.
   İkisi de `frame-src` izin listesi bildirir.
-- **Giden istek sertleştirmesi** — API sohbeti adresleri HTTPS olmalı; istisna,
-  `localhost`/`127.0.0.1` ve sağlayıcının yerel ağ erişimini açıkça onaylaması
-  durumunda LAN/ULA adresleridir. Adresler özel ve özel kullanım alanlarına karşı
-  denetlenir (link-local/metadata, onay olsa da engelli kalır), TLS SNI korunarak
-  çözülen IP'ye sabitlenir ve beş aynı kaynaklı yönlendirmeyle sınırlıdır.
-  Farklı kaynağa yönlendirmeler reddedilir; gövdeli bir isteği GET'e çeviren
-  301/302/303 `Authorization` başlığını düşürür (307/308 korur).
 - **Köprü kimlik doğrulaması** - çerez köprüsü tam bir eklenti kaynağı ister,
   gövdeyi eklentiyle paylaşılan eşleştirme koduyla HMAC-SHA256 ile imzalar ve
   sabit zamanlı karşılaştırır, 512 KB gövde sınırı uygular ve çerez alan adı
@@ -532,8 +497,7 @@ Bu derlemenin doğrulanmış özellikleri:
 
 Bunların size **sağlamadığı** şeyler: canlı yapay zeka oturum çerezleri
 Chromium'un kendi bölüm deposunda saklanır ve uygulama tarafından şifrelenmez;
-makine kaynaklı AES anahtarı gizlemedir, makine profilinize erişimi olan birine
-karşı koruma değildir; ve derlemeler imzasızdır.
+ve derlemeler imzasızdır.
 
 ## Katkıda bulunma
 

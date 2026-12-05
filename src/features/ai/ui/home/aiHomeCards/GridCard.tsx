@@ -18,12 +18,12 @@ import { safeAiAccentColor } from '../../../model/home'
 
 /**
  * A card that carries a subtitle is two text lines tall, a model launcher is
- * one. Reserving the two-line height for every card keeps the API-chat card,
- * model cards and site cards on the same baseline grid instead of letting one
- * row grow taller than the rest. `1.625rem` covers the vertical padding plus
- * the subtitle's top margin; `38px` is the fixed two-line text stack and border.
+ * one. Reserving the two-line height for every card keeps model cards and site
+ * cards on the same baseline grid instead of letting one row grow taller than
+ * the rest. `1.625rem` covers the vertical padding plus the subtitle's top
+ * margin; `38px` is the fixed two-line text stack and border.
  */
-export const AI_HOME_GRID_CARD_MIN_HEIGHT: CSSProperties = {
+const AI_HOME_GRID_CARD_MIN_HEIGHT: CSSProperties = {
   minHeight: 'calc(1.625rem + 38px)'
 }
 

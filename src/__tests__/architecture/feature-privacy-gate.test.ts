@@ -80,7 +80,7 @@ describe('architecture gate: eslint feature-privacy rule', () => {
     )
 
     deepDynamic = await lintProbe(
-      ["const s = () => import('@features/ai/store/chatUiStore')", 'export { s }', ''].join('\n'),
+      ["const s = () => import('@features/ai/hooks/useAiSender')", 'export { s }', ''].join('\n'),
       'src/app/__gate_probe__.ts'
     )
 

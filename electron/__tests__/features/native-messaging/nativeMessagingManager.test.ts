@@ -91,6 +91,13 @@ vi.mock('http', () => ({
 
 vi.mock('../../../app/constants', () => ({
   APP_CONFIG: {
+    // The manager imports the session setup, which imports the cache registry;
+    // that module reads these two sections at module scope.
+    PARTITIONS: { AI: 'persist:ai_session' },
+    CLEANUP: {
+      CACHE_FILE_TTL_MS: 7 * 24 * 60 * 60 * 1000,
+      SAFE_CACHE_DIRS: ['Cache', 'Code Cache', 'GPUCache']
+    },
     IPC_CHANNELS: {
       NATIVE_MESSAGING_EXTENSION_CONNECTED: 'native-messaging:extension-connected',
       NATIVE_MESSAGING_EXTENSION_DISCONNECTED: 'native-messaging:extension-disconnected'

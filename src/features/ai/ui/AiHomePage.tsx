@@ -83,12 +83,6 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
     }
 
     const models = modelOrder.filter(matchesSite)
-    const apiChatLabel = t('api_chat_home_card_title').toLocaleLowerCase()
-    const apiChatDesc = t('api_chat_home_card_desc').toLocaleLowerCase()
-    const includeApiChat =
-      apiChatLabel.includes(normalizedQuery) ||
-      apiChatDesc.includes(normalizedQuery) ||
-      'api-chat'.includes(normalizedQuery)
     const sites = siteOrder.filter(matchesSite)
 
     const recent = recentWorks.filter((entry) => {
@@ -107,11 +101,10 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
       )
     })
 
-    const total =
-      models.length + (includeApiChat ? 1 : 0) + sites.length + recent.length + pinned.length
+    const total = models.length + sites.length + recent.length + pinned.length
 
-    return { models, includeApiChat, sites, recent, pinned, total }
-  }, [aiSites, isSearching, modelOrder, normalizedQuery, pinnedProjects, recentWorks, siteOrder, t])
+    return { models, sites, recent, pinned, total }
+  }, [aiSites, isSearching, modelOrder, normalizedQuery, pinnedProjects, recentWorks, siteOrder])
 
   return (
     <div
@@ -158,7 +151,7 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
                 </div>
               ) : (
                 <>
-                  {(filteredResults.models.length > 0 || filteredResults.includeApiChat) && (
+                  {filteredResults.models.length > 0 && (
                     <section className="border-border/80 bg-surface rounded-2xl border p-4">
                       <h2 className="text-ql-12 text-muted mb-3 font-semibold">
                         {t('ai_home.models_title')}
@@ -171,7 +164,6 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
                         ids={filteredResults.models}
                         onOpenModel={handleOpenModel}
                         tone="model"
-                        showApiChat={filteredResults.includeApiChat}
                       />
                     </section>
                   )}
@@ -247,7 +239,6 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
                     ids={favoriteOrder}
                     onOpenModel={onOpenModel}
                     tone="model"
-                    showApiChat={false}
                   />
                 ) : (
                   <p className="text-ql-12 text-muted py-2">{t('ai_home.favorites_empty')}</p>
