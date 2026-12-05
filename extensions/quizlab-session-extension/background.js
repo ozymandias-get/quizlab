@@ -130,9 +130,13 @@ const SYNC_NO_COOKIES = 'no_cookies'
 const SYNC_PERMISSION_MISSING = 'permission_missing'
 /** Some sessions were imported, some sites had nothing to import. */
 const SYNC_PARTIAL = 'partial'
+/** The cookies were taken, but the site storage part failed or is unknown. */
+const SYNC_STORAGE_INCOMPLETE = 'storage_incomplete'
 
 /** The app imported the packet (or took a packet that carried no cookies). */
 const PACKET_SENT = 'sent'
+/** The cookies were taken, but the site storage part was not confirmed. */
+const PACKET_STORAGE_INCOMPLETE = 'storage_incomplete'
 /** The app recorded the browser state; there was nothing to import. */
 const PACKET_ACCEPTED = 'accepted'
 /** The app refused the packet because it was too large to read. */
@@ -1231,7 +1235,19 @@ async function postPacket(packet, port, secret) {
         // import, and sending the same report again would only repeat it.
         return PACKET_ACCEPTED
       }
-      if (result.importSucceeded === true) return PACKET_SENT
+      if (result.importSucceeded === true) {
+        // The cookie part reached the app, but the site-specific storage part
+        // failed or could not be proven. This is not a full success; the app
+        // row already carries the detailed reason.
+        if (
+          result.storageFailed === true ||
+          result.storageUncertain === true ||
+          result.storageRollbackFailed === true
+        ) {
+          return PACKET_STORAGE_INCOMPLETE
+        }
+        return PACKET_SENT
+      }
       // The app took the packet but the session was not written. A retry is
       // worth it only when the app says so; a failed rollback is final.
       return retryable ? PACKET_RETRY : PACKET_REFUSED
@@ -1323,7 +1339,8 @@ async function pushTargets(targets, port, secret, options = {}) {
     permissionMissing: 0,
     tooLarge: 0,
     refused: 0,
-    retry: 0
+    retry: 0,
+    storageIncomplete: 0
   }
   for (const target of targets) {
     if (tooLargeSiteIds.has(target.siteId)) continue
@@ -1348,6 +1365,12 @@ async function pushTargets(targets, port, secret, options = {}) {
       if (packet.status === 'permission_missing') summary.permissionMissing += 1
       else if (packet.status === 'no_cookies') summary.noCookies += 1
       else summary.imported += 1
+    } else if (outcome === PACKET_STORAGE_INCOMPLETE) {
+      // The cookies reached the app, but its site-specific storage part did
+      // not. Sending the same packet again would not make an unknown or
+      // failed write succeed; the row already carries the detailed reason.
+      pendingSiteIds.delete(target.siteId)
+      summary.storageIncomplete += 1
     } else if (outcome === PACKET_TOO_LARGE) {
       pendingSiteIds.delete(target.siteId)
       tooLargeSiteIds.add(target.siteId)
@@ -1677,6 +1700,12 @@ async function sendCookiesToApp(options) {
     // tell the user a session was transferred that never existed.
     if (summary.permissionMissing > 0) return SYNC_PERMISSION_MISSING
     if (summary.noCookies > 0) return SYNC_NO_COOKIES
+  }
+  if (summary.storageIncomplete > 0) {
+    // The cookies arrived, but at least one storage part failed or could not
+    // be proven. A plain "ok" would claim a complete transfer that never
+    // happened; the settings row has the per-site reason.
+    return SYNC_STORAGE_INCOMPLETE
   }
   if (summary.noCookies > 0 || summary.permissionMissing > 0) {
     // Some sessions were imported, but not all of them: a plain "ok" would let

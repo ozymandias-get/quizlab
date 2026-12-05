@@ -166,6 +166,8 @@ interface HarnessOptions {
   tooLargePackets?: number
   /** How many of the first cookie packets never reach the app. */
   failPosts?: number
+  /** How many cookie responses report a failed site-storage part. */
+  storageFailedPackets?: number
   /** The port the bridge answers on; every other port refuses the connection. */
   bridgePort?: number
   /** The permissions API fails instead of answering. */
@@ -349,6 +351,7 @@ function createHarness(options: HarnessOptions = {}): Harness {
   let failingPackets = options.failPackets ?? 0
   let tooLargePackets = options.tooLargePackets ?? 0
   let failingPosts = options.failPosts ?? 0
+  let storageFailedPackets = options.storageFailedPackets ?? 0
   let failingCookieDomain: string | null = null
   let selectorResponseAnswer = options.selectorResponse ?? {
     status: 200,
@@ -642,6 +645,16 @@ function createHarness(options: HarnessOptions = {}): Harness {
         return jsonResponse({ error: 'Internal error' }, 500)
       }
       packets.push(packet)
+      if (storageFailedPackets > 0) {
+        storageFailedPackets -= 1
+        return jsonResponse({
+          success: true,
+          accepted: true,
+          importSucceeded: true,
+          storageWritten: 0,
+          storageFailed: true
+        })
+      }
       return jsonResponse({ success: true })
     }
     if (target.endsWith(HEALTH_PATH)) {
@@ -920,6 +933,17 @@ describe('extension bridge behaviour', () => {
     expect(harness.packets[0].storage).toEqual({
       local: [{ key: 'userToken', value: 'test-token' }]
     })
+  })
+
+  it('does not report a cookie packet with failed storage as a full success', async () => {
+    const harness = createHarness({ storageFailedPackets: 100 })
+    await harness.settle()
+
+    const response = await harness.message({ type: 'sync_now' })
+    await harness.settle()
+
+    expect(response.result).toBe('storage_incomplete')
+    expect(response.success).toBe(false)
   })
 
   it('does not read a new service until its optional host permission is granted', async () => {

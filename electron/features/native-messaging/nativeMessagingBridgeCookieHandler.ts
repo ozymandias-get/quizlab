@@ -240,6 +240,14 @@ export function handleCookiePost(
         failed: outcome.failed ?? 0,
         ...(outcome.staleCookiesKept !== undefined
           ? { staleCookiesKept: outcome.staleCookiesKept }
+          : {}),
+        ...(outcome.storageWritten !== undefined ? { storageWritten: outcome.storageWritten } : {}),
+        ...(outcome.storageFailed !== undefined ? { storageFailed: outcome.storageFailed } : {}),
+        ...(outcome.storageUncertain !== undefined
+          ? { storageUncertain: outcome.storageUncertain }
+          : {}),
+        ...(outcome.storageRollbackFailed !== undefined
+          ? { storageRollbackFailed: outcome.storageRollbackFailed }
           : {})
       })
     } catch (error) {

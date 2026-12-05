@@ -404,6 +404,7 @@ async function handleSiteSessionPacket(
   // keys are its own.
   let storageFailed = false
   let storageRollbackFailed = false
+  let storageUncertain = false
   let storageWritten = 0
   const storageEntries = packet.storage?.local ?? []
   const storageEligible =
@@ -430,6 +431,7 @@ async function handleSiteSessionPacket(
       storageWritten = storageResult.written
       storageFailed = storageResult.failed > 0 || storageResult.error !== undefined
       storageRollbackFailed = storageResult.rollbackFailed === true
+      storageUncertain = storageResult.uncertain === true
     }
   }
 
@@ -452,6 +454,7 @@ async function handleSiteSessionPacket(
   if (rollbackFailed) error = 'session_restore_failed'
   else if (flushFailed) error = 'flush_failed'
   else if (storageRollbackFailed) error = 'storage_restore_failed'
+  else if (storageUncertain) error = 'storage_result_unknown'
   else if (storageFailed) error = 'storage_import_failed'
 
   if (rollbackFailed) {
@@ -462,7 +465,9 @@ async function handleSiteSessionPacket(
       config,
       target.siteId,
       importSucceeded ? 'imported' : 'failed',
-      importSucceeded && !storageFailed ? undefined : error
+      importSucceeded && !storageFailed && !storageUncertain && !storageRollbackFailed
+        ? undefined
+        : error
     )
   }
 
@@ -474,7 +479,15 @@ async function handleSiteSessionPacket(
     rolledBack: rolledBack === true,
     rollbackFailed: rollbackFailed === true,
     retryable: !rollbackFailed && !wroteSomething,
-    ...(staleCookiesKept !== undefined ? { staleCookiesKept } : {})
+    ...(staleCookiesKept !== undefined ? { staleCookiesKept } : {}),
+    ...(storageEntries.length > 0
+      ? {
+          storageWritten,
+          storageFailed,
+          storageUncertain,
+          storageRollbackFailed
+        }
+      : {})
   }
 }
 

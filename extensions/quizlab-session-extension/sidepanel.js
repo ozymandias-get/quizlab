@@ -597,6 +597,11 @@ async function initPairingControls() {
               'Eşleştirildi. Bazı oturumlar aktarıldı; bazı sitelerde Chrome oturumu yok ya da izin eksik.',
               false
             )
+          } else if (response.result === 'storage_incomplete') {
+            showFeedback(
+              'Eşleştirildi. Çerezler aktarıldı ancak oturum verisi doğrulanamadı; Quizlab’daki site satırını kontrol edin.',
+              false
+            )
           } else if (response.result === 'no_cookies') {
             showFeedback('Eşleştirildi. Chrome’da bu siteler için oturum bulunamadı.', true)
           } else if (response.result === 'permission_missing') {
@@ -714,6 +719,11 @@ async function initImportControls() {
         } else if (!error && response?.result === 'partial') {
           showFeedback(
             'Bazı oturumlar aktarıldı; bazı sitelerde Chrome oturumu yok ya da izin eksik.',
+            false
+          )
+        } else if (!error && response?.result === 'storage_incomplete') {
+          showFeedback(
+            'Çerezler aktarıldı ancak oturum verisi doğrulanamadı. Quizlab’daki site satırındaki durumu kontrol edin.',
             false
           )
         } else if (!error && response?.success) {

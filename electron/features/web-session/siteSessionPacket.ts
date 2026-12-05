@@ -74,6 +74,14 @@ export interface SiteSessionPacketOutcome {
   rolledBack?: boolean
   /** Whether the rollback itself failed and the session is now quarantined. */
   rollbackFailed?: boolean
+  /** How many allowlisted storage entries were written. */
+  storageWritten?: number
+  /** Whether the storage part of the packet failed. */
+  storageFailed?: boolean
+  /** Whether the storage result could not be proven. */
+  storageUncertain?: boolean
+  /** Whether a failed storage rollback left the partition unverified. */
+  storageRollbackFailed?: boolean
   /** Whether sending the same packet again could reasonably succeed. */
   retryable?: boolean
   /** Stale cookies kept because the removal API could not target them safely. */

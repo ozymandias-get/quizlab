@@ -140,6 +140,19 @@ describe('extension popup import feedback', () => {
     )
   })
 
+  it('does not call a cookie transfer with unconfirmed storage a full success', async () => {
+    await popup({ response: { success: false, result: 'storage_incomplete', autoSync: true } })
+
+    document.getElementById('sync-btn')!.click()
+
+    expect(document.getElementById('sync-feedback')?.textContent).toContain(
+      'oturum verisi doğrulanamadı'
+    )
+    expect(document.getElementById('sync-feedback')?.textContent).not.toContain(
+      'Aktarım tamamlandı'
+    )
+  })
+
   it('reports a partially transferred pairing as a partial success', async () => {
     await popup({
       response: (message) =>

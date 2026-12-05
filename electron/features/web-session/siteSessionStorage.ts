@@ -13,9 +13,12 @@
  * exists, so a navigation or redirect cannot move the write to another origin
  * between the check and the script.
  *
- * The write is all-or-nothing: the current values are snapshotted first, every
- * value is read back after writing, and a failure restores the snapshot. A
- * partial token set must not be left behind as if it were a valid session.
+ * The write is best-effort atomic inside the isolated script: the current
+ * values are snapshotted first, every value is read back after writing, and a
+ * failure restores the snapshot. This is not a transaction across a renderer
+ * crash, a timeout or a forced window close; when the script cannot report a
+ * verified result, the caller marks the outcome uncertain instead of claiming
+ * success or a clean rollback.
  *
  * Values never reach a log, a renderer message or the settings file. Errors are
  * reduced to safe codes; raw page or navigation errors are not logged.
@@ -44,6 +47,15 @@ export interface SiteSessionStorageImportResult {
   failed: number
   rolledBack?: boolean
   rollbackFailed?: boolean
+  /**
+   * The process could not prove what the partition now holds.
+   *
+   * This is set when the write was interrupted (timeout, renderer crash,
+   * window close, flush failure) or the script returned no readable result.
+   * The caller must not present such an outcome as a clean failure or a clean
+   * rollback.
+   */
+  uncertain?: boolean
   error?: string
 }
 
@@ -95,11 +107,26 @@ function installNavigationGuard(window: BrowserWindow, origin: string): () => vo
   window.webContents.on('will-navigate', guard)
   window.webContents.on('will-redirect', guard)
   return () => {
-    window.webContents.removeListener('will-navigate', guard)
-    window.webContents.removeListener('will-redirect', guard)
+    try {
+      window.webContents.removeListener('will-navigate', guard)
+    } catch {
+      // A destroyed WebContents cannot be reached; the window is already gone.
+    }
+    try {
+      window.webContents.removeListener('will-redirect', guard)
+    } catch {
+      // Same as above.
+    }
   }
 }
 
+/**
+ * Rejects the caller after a deadline; it does not cancel the underlying work.
+ *
+ * The caller destroys the hidden window to stop the renderer, but a timed-out
+ * write may already have changed the partition. The caller marks that result
+ * uncertain rather than reporting it as a clean failure.
+ */
 function withTimeout<T>(promise: Promise<T>, ms: number, code: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     let settled = false
@@ -139,10 +166,18 @@ async function waitForDomReady(window: BrowserWindow, origin: string): Promise<v
     let settled = false
     let timer: ReturnType<typeof setTimeout> | null = null
     const removeListeners = (): void => {
-      window.webContents.removeListener('dom-ready', onReady)
-      window.webContents.removeListener('did-fail-load', onFail)
-      window.webContents.removeListener('render-process-gone', onGone)
-      window.webContents.removeListener('destroyed', onDestroyed)
+      try {
+        window.webContents.removeListener('dom-ready', onReady)
+      } catch {}
+      try {
+        window.webContents.removeListener('did-fail-load', onFail)
+      } catch {}
+      try {
+        window.webContents.removeListener('render-process-gone', onGone)
+      } catch {}
+      try {
+        window.webContents.removeListener('destroyed', onDestroyed)
+      } catch {}
     }
     const finish = (error?: Error): void => {
       if (settled) return
@@ -182,6 +217,10 @@ async function waitForDomReady(window: BrowserWindow, origin: string): Promise<v
  * It snapshots the previous values, writes the new ones, reads them back, and
  * restores the snapshot on any failure. The page cannot replace the isolated
  * world's `Storage` prototype, so the prototype calls are the native ones.
+ *
+ * `changed` says whether any write may have reached the store. The caller uses
+ * it to tell a clean failure (nothing changed) from an uncertain one (a
+ * rollback may not have run, or may not have been verified).
  */
 function storageWriteScript(entries: readonly SiteSessionStorageEntry[]): string {
   return `(() => {
@@ -197,7 +236,14 @@ function storageWriteScript(entries: readonly SiteSessionStorageEntry[]): string
         value: getItem.call(storage, entry.key)
       }))
     } catch {
-      return { written: 0, failed: entries.length, rolledBack: false, rollbackFailed: false, error: 'write_failed' }
+      return {
+        written: 0,
+        failed: entries.length,
+        changed: false,
+        rolledBack: false,
+        rollbackFailed: false,
+        error: 'write_failed'
+      }
     }
     let written = 0
     let failed = false
@@ -218,7 +264,7 @@ function storageWriteScript(entries: readonly SiteSessionStorageEntry[]): string
       }
     }
     if (!failed) {
-      return { written, failed: 0, rolledBack: false, rollbackFailed: false }
+      return { written, failed: 0, changed: true, rolledBack: false, rollbackFailed: false }
     }
     let rollbackFailed = false
     for (const item of snapshot) {
@@ -229,9 +275,19 @@ function storageWriteScript(entries: readonly SiteSessionStorageEntry[]): string
         rollbackFailed = true
       }
     }
+    if (!rollbackFailed) {
+      try {
+        rollbackFailed = !snapshot.every(
+          (item) => getItem.call(storage, item.key) === item.value
+        )
+      } catch {
+        rollbackFailed = true
+      }
+    }
     return {
       written: 0,
       failed: entries.length,
+      changed: written > 0,
       rolledBack: !rollbackFailed,
       rollbackFailed,
       error: 'write_failed'
@@ -266,6 +322,7 @@ export async function importSiteSessionStorage(
 
   let window: BrowserWindow | null = null
   let removeNavigationGuard = (): void => {}
+  let writeStarted = false
   try {
     setupAiSession(partition)
     window = new BrowserWindow({
@@ -307,6 +364,7 @@ export async function importSiteSessionStorage(
       throw new Error('origin_changed')
     }
 
+    writeStarted = true
     const raw = await withTimeout(
       window.webContents.executeJavaScriptInIsolatedWorld(STORAGE_WORLD_ID, [
         { code: storageWriteScript(entries) }
@@ -315,36 +373,71 @@ export async function importSiteSessionStorage(
       'write_timeout'
     )
     const result = Array.isArray(raw) ? raw[raw.length - 1] : raw
+    const readable = result !== null && typeof result === 'object'
     const written =
-      result && typeof result === 'object' && Number.isFinite(result.written)
+      readable && Number.isFinite(result.written)
         ? Math.max(0, Math.min(entries.length, Number(result.written)))
         : 0
-    const rolledBack = result && typeof result === 'object' && result.rolledBack === true
-    const rollbackFailed = result && typeof result === 'object' && result.rollbackFailed === true
-    const error =
-      result && typeof result === 'object' && typeof result.error === 'string'
-        ? result.error
-        : written === entries.length
-          ? undefined
-          : 'write_failed'
+    const changed = readable ? result.changed === true : written > 0
+    const rolledBack = readable && result.rolledBack === true
+    const rollbackFailed = readable && result.rollbackFailed === true
+    const scriptError = readable && typeof result.error === 'string' ? result.error : undefined
+    // The isolated script owns this code; anything else is treated as the
+    // generic write failure so a page cannot invent a code of its own.
+    const safeScriptError = scriptError === 'write_failed' ? 'write_failed' : undefined
+    const writeConfirmed = written === entries.length && safeScriptError === undefined
+    // A rollback that the script verified is a clean failure. Anything that
+    // changed the store without a verified rollback is uncertain.
+    const uncertain = !readable || (changed && !rolledBack && !writeConfirmed)
 
-    await electronSession.fromPartition(partition).flushStorageData()
+    let flushFailed = false
+    try {
+      await electronSession.fromPartition(partition).flushStorageData()
+    } catch {
+      flushFailed = true
+    }
+
+    if (flushFailed) {
+      return {
+        written,
+        failed: Math.max(0, entries.length - written),
+        uncertain: true,
+        error: 'storage_write_failed'
+      }
+    }
+
     return {
       written,
       failed: Math.max(0, entries.length - written),
-      rolledBack,
-      rollbackFailed,
-      ...(error ? { error } : {})
+      ...(rolledBack ? { rolledBack } : {}),
+      ...(rollbackFailed ? { rollbackFailed } : {}),
+      ...(uncertain ? { uncertain } : {}),
+      ...(!writeConfirmed ? { error: safeScriptError ?? 'write_failed' } : {})
     }
   } catch (error) {
     const code = safeErrorCode(error)
     Logger.warn(`[SiteSessionStorage] The storage of "${origin}" could not be written (${code}).`)
-    return { written: 0, failed: entries.length, error: code }
+    const uncertain =
+      writeStarted &&
+      (code === 'write_timeout' ||
+        code === 'renderer_gone' ||
+        code === 'window_closed' ||
+        code === 'storage_write_failed')
+    return {
+      written: 0,
+      failed: entries.length,
+      ...(uncertain ? { uncertain: true } : {}),
+      error: code
+    }
   } finally {
-    removeNavigationGuard()
-    if (window && !window.isDestroyed()) {
+    try {
+      removeNavigationGuard()
+    } catch {
+      // A cleanup failure must not skip the window teardown below.
+    }
+    if (window) {
       try {
-        window.destroy()
+        if (!window.isDestroyed()) window.destroy()
       } catch {
         // The window is already gone; nothing else to release.
       }
