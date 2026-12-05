@@ -72,6 +72,7 @@ function createFakeWebContents(): FakeWebContents {
   const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
   let currentUrl = ''
   let destroyed = false
+  let closeScheduled = false
 
   const webContents = {
     listeners,
@@ -80,12 +81,15 @@ function createFakeWebContents(): FakeWebContents {
     }),
     reload: vi.fn(),
     close: vi.fn(() => {
-      if (destroyed) return
-      destroyed = true
-      // Electron emits `destroyed` after the close has been processed, not in
-      // the same synchronous call. A microtask reproduces that ordering without
-      // a wall-clock wait.
-      queueMicrotask(() => webContents.emit('destroyed'))
+      if (destroyed || closeScheduled) return
+      closeScheduled = true
+      // Real Electron keeps `isDestroyed()` false immediately after close();
+      // the flag flips and `destroyed` fires only when the close completes. A
+      // microtask reproduces that ordering without a wall-clock wait.
+      queueMicrotask(() => {
+        destroyed = true
+        webContents.emit('destroyed')
+      })
     }),
     isDestroyed: () => destroyed,
     getURL: () => currentUrl,
@@ -364,9 +368,13 @@ describe('AiWebContentsViewManager - platform deletion guard', () => {
     expect(manager.getManagedAiView('tab-H')).toBeNull()
   })
 
-  it('does not close a view re-attached to another platform while the strict destroy is queued', async () => {
+  it('waits for the old guest when the same view id moves to another platform', async () => {
     await manager.destroyAllAiViews()
     await manager.attachAiView({ viewId: 'shared-tab', source: CUSTOM })
+    const oldEntry = manager.getManagedAiView('shared-tab')!
+    vi.mocked(oldEntry.webContents.close).mockImplementationOnce(() => {
+      // The old guest is closing, but its `destroyed` event is held back.
+    })
 
     let releaseQueue: () => void = () => {}
     const queueGate = new Promise<void>((resolve) => {
@@ -378,8 +386,7 @@ describe('AiWebContentsViewManager - platform deletion guard', () => {
     expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
     const deleting = manager.destroyAiViewsForPlatform('custom_1')
 
-    // The strict destroy is queued, but the old custom view is still the one in
-    // the map because the queued gate has not been released.
+    // The strict destroy is queued; the old custom view is still the map entry.
     expect(manager.getManagedAiView('shared-tab')?.sourceKey).toBe('ai:custom_1')
 
     releaseQueue()
@@ -388,6 +395,20 @@ describe('AiWebContentsViewManager - platform deletion guard', () => {
     const switchedEntry = manager.getManagedAiView('shared-tab')!
     const newWebContents = switchedEntry.webContents
 
+    let settled = false
+    void deleting.then(
+      () => {
+        settled = true
+      },
+      () => {
+        settled = true
+      }
+    )
+    await reachAttach()
+    expect(settled).toBe(false)
+
+    ;(oldEntry.webContents as unknown as { isDestroyed: () => boolean }).isDestroyed = () => true
+    oldEntry.webContents.emit('destroyed')
     await expect(deleting).resolves.toBeUndefined()
 
     const current = manager.getManagedAiView('shared-tab')
@@ -398,9 +419,13 @@ describe('AiWebContentsViewManager - platform deletion guard', () => {
     expect(newWebContents.close).not.toHaveBeenCalled()
   })
 
-  it('treats a view removed by a normal destroy before the queued strict destroy as safe', async () => {
+  it('waits for a guest closed by the normal tab path before wiping', async () => {
     await manager.destroyAllAiViews()
     await manager.attachAiView({ viewId: 'tab-normal', source: CUSTOM })
+    const oldEntry = manager.getManagedAiView('tab-normal')!
+    vi.mocked(oldEntry.webContents.close).mockImplementationOnce(() => {
+      // The tab close was requested; the destroyed event is held back.
+    })
 
     let releaseQueue: () => void = () => {}
     const queueGate = new Promise<void>((resolve) => {
@@ -415,6 +440,21 @@ describe('AiWebContentsViewManager - platform deletion guard', () => {
     releaseQueue()
     await queued
     await normalDestroy
+
+    let settled = false
+    void deleting.then(
+      () => {
+        settled = true
+      },
+      () => {
+        settled = true
+      }
+    )
+    await reachAttach()
+    expect(settled).toBe(false)
+
+    ;(oldEntry.webContents as unknown as { isDestroyed: () => boolean }).isDestroyed = () => true
+    oldEntry.webContents.emit('destroyed')
     await expect(deleting).resolves.toBeUndefined()
 
     expect(manager.getManagedAiView('tab-normal')).toBeNull()
@@ -435,6 +475,30 @@ describe('AiWebContentsViewManager - platform deletion guard', () => {
 
     await manager.destroyAiViewsForPlatform('custom_1')
     expect(manager.getManagedAiView('tab-close')).toBeNull()
+  })
+
+  it('retries a failed normal close before it lets the platform delete', async () => {
+    await manager.destroyAllAiViews()
+    await manager.attachAiView({ viewId: 'tab-retry', source: CUSTOM })
+    const oldEntry = manager.getManagedAiView('tab-retry')!
+    vi.mocked(oldEntry.webContents.close)
+      .mockImplementationOnce(() => {
+        throw new Error('normal close failed')
+      })
+      .mockImplementationOnce(() => {
+        throw new Error('retry close failed')
+      })
+
+    await manager.destroyAiView('tab-retry')
+    expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
+
+    await expect(manager.destroyAiViewsForPlatform('custom_1')).rejects.toThrow(
+      'platform_view_close_failed'
+    )
+
+    // The record survived the failed retry, so the next delete can close it and
+    // finish instead of losing the still-live WebContents.
+    await expect(manager.destroyAiViewsForPlatform('custom_1')).resolves.toBeUndefined()
   })
 
   it('does not finish a strict close before the WebContents reports destroyed', async () => {
