@@ -40,7 +40,7 @@ describe('AI catalogue preferences', () => {
     expect(useAppearance.getState().visibleModels.poe).toBe(false)
   })
 
-  it('keeps favorites while loading and removes deleted, duplicate and site-only entries once loaded', async () => {
+  it('keeps favorites while loading and removes deleted, duplicate and retired entries once loaded', async () => {
     localStorage.setItem(
       STORAGE_KEYS.FAVORITE_AI_MODELS,
       JSON.stringify(['poe', 'removed', 'poe', 'youtube'])

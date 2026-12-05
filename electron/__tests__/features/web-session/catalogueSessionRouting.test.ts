@@ -1,17 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { AI_REGISTRY } from '../../../features/ai/aiManager.js'
 import { routeCookiePacket } from '../../../features/web-session/siteSessionCookieRouter.js'
 import { buildBuiltinSiteSessionTargets } from '../../../features/web-session/siteSessionTargets.js'
-
-vi.mock('../../../features/ai/customPlatformStore.js', () => ({
-  readCustomPlatforms: async () => ({})
-}))
 
 describe('catalogue Chrome session routing', () => {
   const targets = buildBuiltinSiteSessionTargets()
 
   it('routes every chat service to its own partition or the shared Google session', () => {
-    const chats = Object.values(AI_REGISTRY).filter((p) => p.url && !p.isSite)
+    const chats = Object.values(AI_REGISTRY).filter((p) => p.url)
     expect(chats).toHaveLength(50)
     for (const platform of chats) {
       const target = targets.find((t) => t.memberAppIds.includes(platform.id))!

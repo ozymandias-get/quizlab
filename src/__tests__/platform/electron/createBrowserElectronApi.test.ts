@@ -31,8 +31,7 @@ describe('createBrowserElectronApi', () => {
     const api = createBrowserElectronApi()
     const result = await api.addCustomAi({
       name: 'My Tool',
-      url: 'https://example.com/tool',
-      isSite: true
+      url: 'https://example.com/tool'
     })
     expect(result.ok).toBe(true)
 
@@ -46,8 +45,7 @@ describe('createBrowserElectronApi', () => {
     const api = createBrowserElectronApi()
     const result = await api.addCustomAi({
       name: 'Unsafe Tool',
-      url: 'javascript:alert(1)',
-      isSite: true
+      url: 'javascript:alert(1)'
     })
 
     expect(result.ok).toBe(false)

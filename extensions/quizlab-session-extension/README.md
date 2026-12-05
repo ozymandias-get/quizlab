@@ -1,8 +1,8 @@
 # Quizlab Site Session Bridge
 
 The app's web chat services have local brand icons and Chrome session targets.
-Gemini, AI Studio, YouTube, Google Drive and NotebookLM share the **Google**
-target and partition.
+Gemini, AI Studio, Google Drive and NotebookLM share the **Google** target and
+partition.
 
 ## Two builds of one source
 

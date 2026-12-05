@@ -1,5 +1,5 @@
 {
-  "active_models": "Aktif Modeller",
+  "active_platforms": "Aktif Platformlar",
   "active_prompt": "Aktif Prompt",
   "add": "Ekle",
   "adding": "Ekleniyor...",
@@ -47,7 +47,6 @@
   "page": "Sayfa",
   "page_load_failed": "Sayfa yüklenemedi",
   "placeholder_ai_name": "örn. Benim Yapay Zekam",
-  "placeholder_site_name": "örn. Google",
   "report_issue_desc": "GitHub issue bildirimleri için tek tıkla tanılama log paketi oluşturur.",
   "report_issue_title": "Sorun Bildir",
   "reset": "Sıfırla",

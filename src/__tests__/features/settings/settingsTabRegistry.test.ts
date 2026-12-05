@@ -22,10 +22,15 @@ describe('settings tab registry', () => {
 
   it.each([
     ['the removed tutorial tab', 'tutorial'],
+    ['the removed Sites tab', 'sites'],
     ['an unknown tab id', 'not-a-real-tab'],
     ['an empty string', ''],
     ['undefined', undefined]
   ])('treats %s as unknown', (_label, value) => {
     expect(toSettingsTabId(value)).toBeNull()
+  })
+
+  it('offers no separate Sites tab', () => {
+    expect(SETTINGS_TABS.map((tab) => tab.id)).not.toContain('sites')
   })
 })

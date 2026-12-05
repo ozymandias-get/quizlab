@@ -34,8 +34,6 @@ const HOST_PERMISSIONS = [
   // Google session.
   'http://google.com/*',
   'http://*.google.com/*',
-  'https://*.youtube.com/*',
-  'http://*.youtube.com/*',
   'https://*.chatgpt.com/*',
   'https://*.openai.com/*',
   'https://*.claude.ai/*',

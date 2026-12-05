@@ -1,5 +1,5 @@
 {
-  "active_models": "Active Models",
+  "active_platforms": "Active Platforms",
   "active_prompt": "Active Prompt",
   "add": "Add",
   "adding": "Adding...",
@@ -47,7 +47,6 @@
   "page": "Page",
   "page_load_failed": "Page failed to load",
   "placeholder_ai_name": "e.g. My AI",
-  "placeholder_site_name": "e.g. Google",
   "report_issue_desc": "Create a one-click diagnostic log package for GitHub issue reports.",
   "report_issue_title": "Report Issue",
   "reset": "Reset",

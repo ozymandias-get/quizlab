@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 interface AiSiteLoaderProps {
   /** Model id used to resolve the site's icon. */
   modelId: string
-  /** Registry override (custom sites can point at another icon). */
+  /** Registry override (a custom platform can point at another icon). */
   iconKey?: string
 }
 

@@ -38,31 +38,28 @@ const ModelsTab = memo(() => {
 
   const { confirm, props: confirmProps } = useConfirmDialog()
 
+  const modelsList = useMemo(() => Object.values(aiSites).map((site) => site.id), [aiSites])
+
   const toggleModel = useCallback(
     (key: string) => {
-      let newModels: string[]
-
       if (enabledModels.includes(key)) {
-        if (enabledModels.length <= MIN_ENABLED_MODELS) return
-        newModels = enabledModels.filter((model) => model !== key)
-        if (defaultAiModel === key && newModels.length > 0) {
-          setDefaultAiModel(newModels[0])
+        // Count only ids that are still in the catalogue: a stale id left by an
+        // older build must not make the last real AI platform look removable.
+        const enabledModelIds = enabledModels.filter((id) => modelsList.includes(id))
+        if (enabledModelIds.length <= MIN_ENABLED_MODELS) return
+
+        const newModels = enabledModels.filter((model) => model !== key)
+        if (defaultAiModel === key) {
+          const nextDefault = newModels.find((id) => modelsList.includes(id))
+          if (nextDefault) setDefaultAiModel(nextDefault)
         }
-      } else {
-        newModels = [...enabledModels, key]
+        setEnabledModels(newModels)
+        return
       }
 
-      setEnabledModels(newModels)
+      setEnabledModels([...enabledModels, key])
     },
-    [enabledModels, setEnabledModels, defaultAiModel, setDefaultAiModel]
-  )
-
-  const modelsList = useMemo(
-    () =>
-      Object.values(aiSites)
-        .filter((site) => !site.isSite)
-        .map((site) => site.id),
-    [aiSites]
+    [enabledModels, modelsList, setEnabledModels, defaultAiModel, setDefaultAiModel]
   )
 
   const enabledModelsCount = useMemo(
@@ -81,8 +78,9 @@ const ModelsTab = memo(() => {
         if (enabledModels.includes(id)) {
           const newModels = enabledModels.filter((model) => model !== id)
           setEnabledModels(newModels)
-          if (defaultAiModel === id && newModels.length > 0) {
-            setDefaultAiModel(newModels[0])
+          if (defaultAiModel === id) {
+            const nextDefault = newModels.find((modelId) => modelsList.includes(modelId))
+            if (nextDefault) setDefaultAiModel(nextDefault)
           }
         }
       } catch (error) {
@@ -93,6 +91,7 @@ const ModelsTab = memo(() => {
     [
       t,
       enabledModels,
+      modelsList,
       setEnabledModels,
       deleteCustomAi,
       defaultAiModel,
@@ -127,7 +126,7 @@ const ModelsTab = memo(() => {
         const platform = aiSites[id]
         await clearAiModelData({
           id,
-          partition: platform?.partition || (platform?.isSite ? undefined : 'persist:ai_session')
+          partition: platform?.partition || 'persist:ai_session'
         })
         reloadActiveContent()
       } catch (error) {
@@ -145,7 +144,7 @@ const ModelsTab = memo(() => {
         showAddForm={showAddForm}
         addLabel={t('add_custom_ai')}
         cancelLabel={t('cancel')}
-        description={t('models_description')}
+        description={t('ai_platforms_description')}
         onToggleAddForm={() => setShowAddForm((current) => !current)}
         addForm={
           <AddAiModelForm
@@ -153,11 +152,10 @@ const ModelsTab = memo(() => {
             setShowAddForm={setShowAddForm}
             onSuccess={handleAddSuccess}
             t={t}
-            isSite={false}
           />
         }
         list={
-          <SettingsSection icon={<GridIcon className="h-4 w-4" />} title={t('models')}>
+          <SettingsSection icon={<GridIcon className="h-4 w-4" />} title={t('ai_platforms')}>
             <AiModelList
               modelsList={modelsList}
               enabledModels={enabledModels}
@@ -179,13 +177,13 @@ const ModelsTab = memo(() => {
         footer={
           <div className="border-border space-y-1 border-t px-1 pt-4">
             <p className="text-ql-12 text-muted">
-              {t('active_models')}:{' '}
+              {t('active_platforms')}:{' '}
               <span className="text-foreground tabular-nums">
                 {enabledModelsCount} / {modelsList.length}
               </span>{' '}
-              {t('models_count')}
+              {t('ai_platforms_count')}
             </p>
-            <p className="text-ql-12 text-muted">{t('ai_catalog_hint')}</p>
+            <p className="text-ql-12 text-muted">{t('ai_platforms_hint')}</p>
           </div>
         }
       />

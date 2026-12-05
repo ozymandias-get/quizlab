@@ -59,16 +59,6 @@ export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
     color: '#4285f4',
     submitMode: 'mixed'
   },
-  youtube: {
-    id: 'youtube',
-    name: 'YouTube',
-    displayName: 'YouTube',
-    url: 'https://www.youtube.com/',
-    icon: 'youtube',
-    isSite: true,
-    color: '#ff0033',
-    submitMode: 'mixed'
-  },
   m365: {
     id: 'm365',
     name: 'M365 Copilot',

@@ -23,22 +23,13 @@ const {
       icon: 'chatgpt',
       displayName: 'ChatGPT',
       name: 'ChatGPT',
-      url: 'https://chat.openai.com',
-      isSite: false
+      url: 'https://chat.openai.com'
     },
     'custom-ai': {
       id: 'custom-ai',
       displayName: 'Custom AI',
       name: 'Custom AI',
-      url: 'https://chat.custom.example/app',
-      isSite: false
-    },
-    website: {
-      id: 'website',
-      displayName: 'Example Site',
-      name: 'Example Site',
-      url: 'https://example.com',
-      isSite: true
+      url: 'https://chat.custom.example/app'
     }
   } satisfies Record<string, AiPlatform>
 

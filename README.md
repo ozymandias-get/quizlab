@@ -61,9 +61,10 @@ Prompts — quick commands and the prompt library:
 
 ![Settings - Prompts tab with quick commands and prompt library](docs/images/settings-prompts.png)
 
-Models — enable, reorder and pin the models you use, or add your own:
+AI Platforms — enable, reorder and pin the AI platforms you use, or add your
+own:
 
-![Settings - Models tab with per-model toggles](docs/images/settings-models.png)
+![Settings - AI Platforms tab with per-platform toggles](docs/images/settings-models.png)
 
 About — version, update check, Windows right-click menu, cache cleaning and
 diagnostics:
@@ -91,11 +92,10 @@ Appearance — hub opacity and scale, and the selection colour:
   PDF search opens from the toolbar.
 - **Split-screen layout** — a draggable divider sets the PDF/AI ratio, and focus
   mode expands either the PDF or the AI side to full width.
-- **Tabbed AI sessions** — ChatGPT, Gemini, AI Studio, YouTube, DeepSeek, Qwen,
-  Claude, Kimi and M365 Copilot are registered out of the box; NotebookLM is
-  available through the Google site group (opt in), and custom sites can be
-  added. Each site runs in its own persistent session, so logins survive
-  restarts.
+- **Tabbed AI sessions** — ChatGPT, Gemini, AI Studio, DeepSeek, Qwen, Claude,
+  Kimi and M365 Copilot are registered out of the box; NotebookLM is available
+  through the Google site group (opt in), and custom AI platforms can be added.
+  Each platform runs in its own persistent session, so logins survive restarts.
 - **Send composer** — selected text, a whole page as text or as an image, or a
   cropped area image are queued and combined into a single outgoing message in
   the order they were added (images attach to that one message; one submit).
@@ -114,8 +114,8 @@ Appearance — hub opacity and scale, and the selection colour:
   from that panel hands the site the cookies of your Chrome profile over a localhost bridge;
   with it off, the site asks you to sign in inside the app. Every site holds a
   single session in its own persistent cookie-jar partition, and the Google
-  family (Gemini, AI Studio, YouTube, NotebookLM and Google Drive) shares one
-  account group and one settings row.
+  family (Gemini, AI Studio, NotebookLM and Google Drive) shares one account
+  group and one settings row.
 - **Appearance** — configurable hub opacity and scale, a user-chosen selection
   colour (which also tints AI send buttons), and a configurable hub/dock for the
   tools and models you actually use.
@@ -171,8 +171,8 @@ Appearance — hub opacity and scale, and the selection colour:
   publish)
 - npm — the lockfile is `package-lock.json` and CI uses `npm ci`
 - Git
-- A Google account, only if you want to use the Google sites (Gemini, AI Studio,
-  YouTube, Google Drive)
+- A Google account, only if you want to use the Google services (Gemini,
+  AI Studio, NotebookLM, Google Drive)
 - Google Chrome, only if you want the session-bridge extension
 
 ## Installation
@@ -234,8 +234,8 @@ There is no database.
 1. Launch the app. On first run, pick a language.
 2. Drop a PDF on the left panel or use the file picker in the PDF toolbar. A tab
    opens per document.
-3. Open an AI site from the home panel on the right, or add your own under
-   **Settings → Sites**. Sign in once; the session is remembered.
+3. Open an AI platform from the home panel on the right, or add your own under
+   **Settings → AI Platforms**. Sign in once; the session is remembered.
 4. Select text in the PDF, or right-click the page for _Add This Page's Text to
    AI_ / _Send Page as Image to AI_ / _Add Area Selection as Image to AI_.
 5. Content lands in the send composer, where the queue is combined into one

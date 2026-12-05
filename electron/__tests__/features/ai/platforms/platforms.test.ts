@@ -15,7 +15,6 @@ import geminiPlatform from '../../../../features/ai/platforms/gemini.js'
 import kimiPlatform from '../../../../features/ai/platforms/kimi.js'
 import m365Platform from '../../../../features/ai/platforms/m365.js'
 import qwenPlatform from '../../../../features/ai/platforms/qwen.js'
-import youtubePlatform from '../../../../features/ai/platforms/youtube.js'
 
 type Platform = Record<string, unknown> & { meta: Record<string, unknown> }
 
@@ -27,14 +26,13 @@ const platforms: Record<string, Platform> = {
   gemini: geminiPlatform as Platform,
   kimi: kimiPlatform as Platform,
   m365: m365Platform as Platform,
-  qwen: qwenPlatform as Platform,
-  youtube: youtubePlatform as Platform
+  qwen: qwenPlatform as Platform
 }
 
 const entries = Object.entries(platforms)
 
-/** The Google trio runs in one browser partition; everyone else gets their own. */
-const googlePartitions = ['gemini', 'aistudio', 'youtube']
+/** The Google apps run in one browser partition; everyone else gets their own. */
+const googlePartitions = ['gemini', 'aistudio']
 
 describe('AI platform config shape', () => {
   it.each(entries)('%s identifies itself by its own id', (id, platform) => {
@@ -59,18 +57,10 @@ describe('AI platform config shape', () => {
     expect(() => new RegExp(platform.meta.domainRegex as string)).not.toThrow()
   })
 
-  it.each(entries)(
-    '%s has selectors and a submit mode, unless it is a plain site',
-    (_id, platform) => {
-      if (platform.isSite) {
-        expect(platform.selectors).toBeUndefined()
-        expect(platform.meta.submitMode).toBeUndefined()
-        return
-      }
-      expect(platform.selectors).toBeDefined()
-      expect(platform.meta.submitMode).toMatch(/^(mixed|click|enter_key)$/)
-    }
-  )
+  it.each(entries)('%s has selectors and a submit mode', (_id, platform) => {
+    expect(platform.selectors).toBeDefined()
+    expect(platform.meta.submitMode).toMatch(/^(mixed|click|enter_key)$/)
+  })
 })
 
 describe('AI platform input selectors', () => {
@@ -108,13 +98,9 @@ describe('AI platform partitions', () => {
   )
 })
 
-describe('YouTube is the only plain site', () => {
-  // One case for all nine platforms instead of nine one-boolean cases: the
-  // interesting property is the set of sites, not each entry in isolation.
-  it('marks exactly youtube as isSite', () => {
-    expect(entries.filter(([, platform]) => platform.isSite === true).map(([id]) => id)).toEqual([
-      'youtube'
-    ])
+describe('retired catalogue entries', () => {
+  it('does not ship YouTube as a platform', () => {
+    expect(entries.map(([id]) => id)).not.toContain('youtube')
   })
 })
 

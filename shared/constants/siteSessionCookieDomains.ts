@@ -23,7 +23,7 @@ const MICROSOFT_COOKIE_DOMAINS = ['.microsoft.com', '.microsoftonline.com', '.li
 export const SITE_SESSION_COOKIE_DOMAINS = {
   chatgpt: ['.chatgpt.com', '.openai.com'],
   claude: ['.claude.ai', '.anthropic.com'],
-  google: ['.google.com', '.gemini.google.com', '.aistudio.google.com', '.youtube.com'],
+  google: ['.google.com', '.gemini.google.com', '.aistudio.google.com'],
   deepseek: ['.deepseek.com'],
   qwen: ['.qwenlm.ai', '.qwen.ai'],
   kimi: ['.kimi.com', '.moonshot.cn'],

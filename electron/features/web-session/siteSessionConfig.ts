@@ -481,8 +481,8 @@ export class SiteSessionConfig {
   /**
    * Removes the state of a site that does not exist any more.
    *
-   * A user-added site the user deleted leaves an entry behind otherwise, and
-   * an entry that says "switched on" for a site that is gone would keep the
+   * A platform the user deleted leaves an entry behind otherwise, and an
+   * entry that says "switched on" for a target that is gone would keep the
    * extension pushing a site the app does not know.
    *
    * The version advances: the extension polls it, and a site that is gone has

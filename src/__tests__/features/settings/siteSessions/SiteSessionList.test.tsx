@@ -30,7 +30,7 @@ const VIEWS: SiteSessionView[] = [
     labelKey: 'ws_target_google',
     hostname: 'accounts.google.com',
     kind: 'google',
-    memberAppIds: ['gemini', 'aistudio', 'youtube', 'gdrive'],
+    memberAppIds: ['gemini', 'aistudio', 'gdrive', 'notebooklm'],
     enabled: false,
     status: 'signed_out',
     importedAt: null,

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 describe('catalogue brand icons', () => {
   it('renders a local brand icon for every one of the 50 web chat services', async () => {
-    const platforms = Object.values(WEB_AI_REGISTRY).filter((p) => p.url && !p.isSite)
+    const platforms = Object.values(WEB_AI_REGISTRY).filter((p) => p.url)
     render(
       <div>
         {platforms.map((platform) => (

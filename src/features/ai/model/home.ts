@@ -2,7 +2,6 @@ import type { AiPlatform } from '@shared-core/types'
 
 import { isValidHexColor } from '@shared/lib/uiUtils'
 
-export type SectionTone = 'model' | 'site'
 export type AiSiteMap = Record<string, AiPlatform | undefined>
 
 const DEFAULT_AI_ACCENT = '#6ee7b7'
@@ -22,19 +21,4 @@ export function mergeOrderedIds(previous: string[], nextIds: string[]) {
   ]
 
   return areIdsEqual(previous, next) ? previous : next
-}
-
-export function getEnabledAiIdsByType(
-  enabledModels: string[],
-  aiSites: AiSiteMap,
-  tone: SectionTone
-) {
-  return enabledModels.filter((id) => {
-    const site = aiSites[id]
-    if (!site) {
-      return false
-    }
-
-    return tone === 'site' ? site.isSite : !site.isSite
-  })
 }

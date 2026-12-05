@@ -11,17 +11,15 @@ import {
   Suspense,
   useRef
 } from 'react'
-import { useTranslation } from 'react-i18next'
 
-import type { AiSiteMap, SectionTone } from '../../../model/home'
+import type { AiSiteMap } from '../../../model/home'
 import { safeAiAccentColor } from '../../../model/home'
 
 /**
- * A card that carries a subtitle is two text lines tall, a model launcher is
- * one. Reserving the two-line height for every card keeps model cards and site
- * cards on the same baseline grid instead of letting one row grow taller than
- * the rest. `1.625rem` covers the vertical padding plus the subtitle's top
- * margin; `38px` is the fixed two-line text stack and border.
+ * Reserving the same minimum height for every card keeps the grid rows on one
+ * baseline instead of letting a shorter label shrink its row. `1.625rem` covers
+ * the vertical padding plus the text top margin; `38px` is the fixed text stack
+ * and border.
  */
 const AI_HOME_GRID_CARD_MIN_HEIGHT: CSSProperties = {
   minHeight: 'calc(1.625rem + 38px)'
@@ -40,7 +38,6 @@ interface GridCardProps {
   onDrop: (event: DragEvent) => void
   onMove?: (itemId: string, delta: -1 | 1) => void
   site: NonNullable<AiSiteMap[string]>
-  tone: SectionTone
 }
 
 const GridCard = memo<GridCardProps>(function GridCard({
@@ -55,20 +52,12 @@ const GridCard = memo<GridCardProps>(function GridCard({
   onDragStart,
   onDrop,
   onMove,
-  site,
-  tone
+  site
 }: GridCardProps) {
-  const { t } = useTranslation()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const accent = safeAiAccentColor(site.color)
   const displayName = site.displayName || site.name || itemId
   const icon = getAiIcon(site.icon || itemId)
-  // Sites carry a real subtitle (their host). Models are pure launchers, so
-  // repeating "ready flow" on every card is noise — they render name only.
-  const subtitle =
-    tone === 'site'
-      ? site.url?.replace(/^https?:\/\//, '').replace(/\/$/, '') || t('ai_home.custom_site')
-      : null
 
   // A missing logo becomes a deliberate monogram, not a bare letter: same
   // gradient/ring language as the rest of the card surfaces.
@@ -160,11 +149,6 @@ const GridCard = memo<GridCardProps>(function GridCard({
                 >
                   {displayName}
                 </h3>
-                {subtitle && (
-                  <p className="text-ql-11 text-muted mt-0.5 truncate" title={subtitle}>
-                    {subtitle}
-                  </p>
-                )}
               </div>
               {/* Always reserve the status slot so activating a card never
                   changes the text width or shifts the arrow. */}

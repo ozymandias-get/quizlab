@@ -53,8 +53,7 @@ describe('AI Home favorites', () => {
       /ai_home.favorites_title/,
       /ai_home.recent_title/,
       /ai_home.pinned_title/,
-      /ai_home.models_title/,
-      /ai_home.sites_title/
+      /ai_home.models_title/
     ]) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false')
     }
@@ -78,7 +77,7 @@ describe('AI Home favorites', () => {
   it('lists every service even when only three are enabled', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     const section = modelsSection()
-    for (const platform of Object.values(WEB_AI_REGISTRY).filter((p) => p.url && !p.isSite)) {
+    for (const platform of Object.values(WEB_AI_REGISTRY).filter((p) => p.url)) {
       expect(
         section.getByRole('button', { name: platform.displayName || platform.name })
       ).toBeInTheDocument()
@@ -96,14 +95,14 @@ describe('AI Home favorites', () => {
   })
 
   it('does not enable disabled services while reordering the full catalogue', () => {
-    mockEnabled = ['chatgpt', 'claude', 'grok', 'youtube']
+    mockEnabled = ['chatgpt', 'claude', 'grok']
     render(<AiHomePage onOpenModel={vi.fn()} />)
     const section = modelsSection()
     fireEvent.dragStart(section.getByRole('button', { name: 'Poe' }).closest('[draggable]')!)
     const chatgpt = section.getByRole('button', { name: 'ChatGPT' }).closest('[draggable]')!
     fireEvent.dragOver(chatgpt, { dataTransfer: { dropEffect: 'move' } })
     fireEvent.drop(chatgpt)
-    expect(mockSetEnabled).toHaveBeenCalledExactlyOnceWith(['chatgpt', 'claude', 'grok', 'youtube'])
+    expect(mockSetEnabled).toHaveBeenCalledExactlyOnceWith(['chatgpt', 'claude', 'grok'])
   })
 
   it('explains how to add favorites when the list is empty', () => {

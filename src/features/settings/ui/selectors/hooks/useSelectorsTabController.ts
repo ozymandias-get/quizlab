@@ -60,10 +60,7 @@ export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabCo
   const selectors = useMemo(() => normalizeSelectorsData(selectorsData), [selectorsData])
 
   const aiEntries = useMemo<AiEntry[]>(
-    () =>
-      Object.entries(aiSites)
-        .filter(([, ai]) => !ai.isSite)
-        .map(([key, ai]) => ({ key, ai })),
+    () => Object.entries(aiSites).map(([key, ai]) => ({ key, ai })),
     [aiSites]
   )
 

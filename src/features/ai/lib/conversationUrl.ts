@@ -9,16 +9,15 @@
  * well: a tab restored from an older session keeps the pre-redirect URL, while a
  * live send reports the canonical one, and without this the same chat would be
  * stored as two rows. Only aliases verified to preserve the path are listed.
- * `www` is deliberately not stripped in general, because YouTube and Perplexity
- * use the `www` host as their canonical one. Query parameters are left untouched:
- * they can carry provider state (for example the selected model).
+ * `www` is deliberately not stripped in general, because Perplexity uses the
+ * `www` host as its canonical one. Query parameters are left untouched: they
+ * can carry provider state (for example the selected model).
  */
 const HOST_ALIASES = new Map([
   ['chat.openai.com', 'chatgpt.com'],
   ['www.chatgpt.com', 'chatgpt.com'],
   ['www.claude.ai', 'claude.ai'],
-  ['perplexity.ai', 'www.perplexity.ai'],
-  ['youtube.com', 'www.youtube.com']
+  ['perplexity.ai', 'www.perplexity.ai']
 ])
 
 export function normalizeConversationUrl(rawUrl: string): string | null {

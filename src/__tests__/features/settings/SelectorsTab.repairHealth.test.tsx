@@ -26,8 +26,7 @@ const { selectorsData, stubs } = vi.hoisted(() => {
       icon: 'chatgpt',
       displayName: 'ChatGPT',
       name: 'ChatGPT',
-      url: 'https://chat.openai.com',
-      isSite: false
+      url: 'https://chat.openai.com'
     }
   } satisfies Record<string, AiPlatform>
 

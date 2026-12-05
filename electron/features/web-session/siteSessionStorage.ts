@@ -64,7 +64,7 @@ export interface SiteSessionStorageImportResult {
  *
  * Only https is accepted: the values are credentials, and loading the write
  * target over plain HTTP would let a network attacker serve the page that
- * receives them. Built-in sites and custom sites with storage keys are https.
+ * receives them. Every built-in platform with storage keys is https.
  */
 function storageOriginOf(raw: string): string | null {
   try {

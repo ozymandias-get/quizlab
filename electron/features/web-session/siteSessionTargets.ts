@@ -25,7 +25,6 @@ import type {
 } from '../../../shared/types/siteSession.js'
 import { Logger } from '../../core/logger.js'
 import { AI_REGISTRY, INACTIVE_PLATFORMS } from '../ai/aiManager.js'
-import { readCustomPlatforms } from '../ai/customPlatformStore.js'
 
 /**
  * The apps that make up the Google site.
@@ -38,10 +37,10 @@ import { readCustomPlatforms } from '../ai/customPlatformStore.js'
  */
 const GOOGLE_MEMBER_APP_IDS = new Set<string>(GOOGLE_WEB_SESSION_APPS.map((app) => app.id))
 
-/** The origins of the five Google apps: one per app, one partition. */
+/** The origins of the Google apps: one per app, one partition. */
 const GOOGLE_ORIGINS = GOOGLE_WEB_SESSION_APPS.map((app) => new URL(app.url).origin)
 
-/** The hosts of the five Google apps, as the settings row shows them. */
+/** The hosts of the Google apps, as the settings row shows them. */
 const GOOGLE_HOSTS = GOOGLE_WEB_SESSION_APPS.map((app) => new URL(app.url).hostname).join(', ')
 
 /** A target row plus the fields the renderer needs but the routing does not. */
@@ -192,42 +191,13 @@ export function buildBuiltinSiteSessionTargets(): SiteSessionTargetRow[] {
 }
 
 /**
- * Every site session target: the built-in sites plus the user-added ones.
+ * Every site session target the app ships with.
  *
- * A user-added platform only becomes a site when it was added as one; the
- * API-only custom models are not browsable and have nothing to import.
+ * User-added platforms are AI platforms, not generic sites: they never became
+ * a session target, so they are not part of this list either.
  */
 export async function buildSiteSessionTargets(): Promise<SiteSessionTargetRow[]> {
-  const targets = buildBuiltinSiteSessionTargets()
-  const customPlatforms = await readCustomPlatforms()
-
-  for (const [id, platform] of Object.entries(customPlatforms)) {
-    if (!platform.isSite) continue
-    const partition = platform.partition
-    if (!partition) {
-      Logger.warn(`[Web Session] The custom site "${id}" is skipped: it has no partition.`)
-      continue
-    }
-    const origin = originOf(platform.url)
-    const hostname = hostnameOf(platform.url)
-    if (!origin || !hostname) {
-      Logger.warn(`[Web Session] The custom site "${id}" is skipped: it has no usable url.`)
-      continue
-    }
-
-    targets.push({
-      siteId: `custom:${id}`,
-      hostname,
-      origins: [origin],
-      partition,
-      cookieDomains: [`.${hostname}`],
-      labelKey: 'ws_target_custom',
-      kind: 'custom',
-      memberAppIds: [platform.id]
-    })
-  }
-
-  return targets
+  return buildBuiltinSiteSessionTargets()
 }
 
 /**

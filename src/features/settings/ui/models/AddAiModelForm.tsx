@@ -18,15 +18,13 @@ interface AddAiModelFormProps {
   setShowAddForm: (show: boolean) => void
   onSuccess: (id: string) => void
   t: (key: string) => string
-  isSite?: boolean
 }
 
 const AddAiModelForm = memo(function AddAiModelForm({
   showAddForm,
   setShowAddForm,
   onSuccess,
-  t,
-  isSite = false
+  t
 }: AddAiModelFormProps) {
   const { mutateAsync: addCustomAi, isPending: isAdding } = useAddCustomAi()
   const { showError } = useToastActions()
@@ -41,10 +39,7 @@ const AddAiModelForm = memo(function AddAiModelForm({
 
   // Only a visible form with typed content can lose data. Opening the form and
   // closing it again must not make the modal ask for confirmation.
-  useSettingsDirty(
-    isSite ? 'add-site-form' : 'add-ai-model-form',
-    showAddForm && Boolean(newAiName.trim() || newAiUrl.trim())
-  )
+  useSettingsDirty('add-ai-model-form', showAddForm && Boolean(newAiName.trim() || newAiUrl.trim()))
 
   function validateName(value: string): string {
     if (!value.trim()) return t('error_name_required')
@@ -72,8 +67,7 @@ const AddAiModelForm = memo(function AddAiModelForm({
     try {
       const result = await addCustomAi({
         name: newAiName.trim(),
-        url: newAiUrl.trim(),
-        isSite: isSite
+        url: newAiUrl.trim()
       })
 
       if (result.ok) {
@@ -92,17 +86,14 @@ const AddAiModelForm = memo(function AddAiModelForm({
     }
   }
 
-  // The form is shown by the surrounding models/sites toolbar, not by a
+  // The form is shown by the surrounding AI platforms toolbar, not by a
   // disclosure trigger of its own. A bare HeroUI `Disclosure` still owns the
   // height/opacity transition and keeps the form mounted (hidden) while closed,
   // so a half-typed draft survives hiding the panel.
   return (
     <Disclosure isExpanded={showAddForm}>
       <Disclosure.Content>
-        <SettingsSection
-          icon={<Plus className="h-4 w-4" />}
-          title={isSite ? t('add_site') : t('add_custom_ai')}
-        >
+        <SettingsSection icon={<Plus className="h-4 w-4" />} title={t('add_custom_ai')}>
           <form onSubmit={handleAddAi} className="flex flex-col gap-4">
             <div className="@container">
               <div className="grid grid-cols-1 gap-4 @min-[520px]:grid-cols-2">
@@ -118,7 +109,7 @@ const AddAiModelForm = memo(function AddAiModelForm({
                       if (nameError) setNameError(validateName(e.target.value))
                     }}
                     onBlur={() => setNameError(validateName(newAiName))}
-                    placeholder={isSite ? t('placeholder_site_name') : t('placeholder_ai_name')}
+                    placeholder={t('placeholder_ai_name')}
                     aria-invalid={!!nameError}
                     aria-describedby={nameError ? nameErrorId : undefined}
                     className="text-ql-12"

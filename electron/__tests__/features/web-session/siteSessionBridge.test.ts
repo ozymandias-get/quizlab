@@ -27,10 +27,10 @@ const GOOGLE_TARGET = {
   hostname: 'gemini.google.com, aistudio.google.com',
   origins: ['https://gemini.google.com', 'https://aistudio.google.com'],
   partition: 'persist:gemini_web_profile',
-  cookieDomains: ['.google.com', '.gemini.google.com', '.aistudio.google.com', '.youtube.com'],
+  cookieDomains: ['.google.com', '.gemini.google.com', '.aistudio.google.com'],
   labelKey: 'ws_target_google',
   kind: 'google' as const,
-  memberAppIds: ['gemini', 'aistudio', 'youtube', 'gdrive', 'notebooklm']
+  memberAppIds: ['gemini', 'aistudio', 'gdrive', 'notebooklm']
 }
 
 const activeTargets = vi.hoisted(() => ({ list: [] as unknown[] }))

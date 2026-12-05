@@ -11,7 +11,6 @@ import gemini from './platforms/gemini.js'
 import kimi from './platforms/kimi.js'
 import m365 from './platforms/m365.js'
 import qwen from './platforms/qwen.js'
-import youtube from './platforms/youtube.js'
 
 /**
  * AI Modül Yöneticisi (Registry)
@@ -37,7 +36,6 @@ const platforms: AiRegistry = {
   chatgpt: enhancePlatform(chatgpt),
   gemini: enhancePlatform(gemini),
   aistudio: enhancePlatform(aistudio),
-  youtube: enhancePlatform(youtube),
   deepseek: enhancePlatform(deepseek),
   qwen: enhancePlatform(qwen),
   claude: enhancePlatform(claude),

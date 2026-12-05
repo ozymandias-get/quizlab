@@ -1,14 +1,14 @@
 import { Button } from '@shared/ui/components/primitives'
 
 import { Accordion } from '@heroui/react'
-import { Globe, History, Pin, Search, Sparkles, Star } from 'lucide-react'
+import { History, Pin, Search, Sparkles, Star } from 'lucide-react'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAiHomeState } from '../hooks/useAiHomeState'
 import { usePinnedAiProjects } from '../hooks/usePinnedAiProjects'
 import { useRecentAiWork } from '../hooks/useRecentAiWork'
-import AiHomeCardGrid, { EmptySitesState } from './home/AiHomeCards'
+import AiHomeCardGrid from './home/AiHomeCards'
 import AiHomeHero from './home/AiHomeHero'
 import AiHomePinnedProjects from './home/AiHomePinnedProjects'
 import AiHomeRecentWork from './home/AiHomeRecentWork'
@@ -18,7 +18,6 @@ import AiHomeSection from './home/AiHomeSection'
  *  `AiHomeSection` actually works (inline JSX creates a new element on
  *  every render of the parent, breaking shallow comparison). */
 const MODELS_SECTION_ICON = <Sparkles className="h-4 w-4" />
-const SITES_SECTION_ICON = <Globe className="h-4 w-4" />
 const FAVORITES_SECTION_ICON = <Star className="h-4 w-4 text-amber-500" />
 const RECENT_SECTION_ICON = <History className="h-4 w-4" />
 const PINNED_SECTION_ICON = <Pin className="h-4 w-4" />
@@ -48,8 +47,6 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
     modelDrag,
     modelOrder,
     pageRef,
-    siteDrag,
-    siteOrder,
     tabs
   } = useAiHomeState()
   const { recentWorks, removeRecentWork } = useRecentAiWork()
@@ -70,7 +67,7 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
   const filteredResults = useMemo(() => {
     if (!isSearching) return null
 
-    const matchesSite = (id: string) => {
+    const matchesModel = (id: string) => {
       const site = aiSites[id]
       if (!site) return false
       const displayName = (site.displayName || site.name || id).toLocaleLowerCase()
@@ -82,8 +79,7 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
       )
     }
 
-    const models = modelOrder.filter(matchesSite)
-    const sites = siteOrder.filter(matchesSite)
+    const models = modelOrder.filter(matchesModel)
 
     const recent = recentWorks.filter((entry) => {
       const site = aiSites[entry.modelId]
@@ -101,10 +97,10 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
       )
     })
 
-    const total = models.length + sites.length + recent.length + pinned.length
+    const total = models.length + recent.length + pinned.length
 
-    return { models, sites, recent, pinned, total }
-  }, [aiSites, isSearching, modelOrder, normalizedQuery, pinnedProjects, recentWorks, siteOrder])
+    return { models, recent, pinned, total }
+  }, [aiSites, isSearching, modelOrder, normalizedQuery, pinnedProjects, recentWorks])
 
   return (
     <div
@@ -163,24 +159,6 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
                         dragState={modelDrag}
                         ids={filteredResults.models}
                         onOpenModel={handleOpenModel}
-                        tone="model"
-                      />
-                    </section>
-                  )}
-
-                  {filteredResults.sites.length > 0 && (
-                    <section className="border-border/80 bg-surface rounded-2xl border p-4">
-                      <h2 className="text-ql-12 text-muted mb-3 font-semibold">
-                        {t('ai_home.sites_title')}
-                      </h2>
-                      <AiHomeCardGrid
-                        activeModelIds={activeModelIds}
-                        aiSites={aiSites}
-                        cardColumns={cardColumns}
-                        dragState={siteDrag}
-                        ids={filteredResults.sites}
-                        onOpenModel={onOpenModel}
-                        tone="site"
                       />
                     </section>
                   )}
@@ -238,7 +216,6 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
                     dragState={favoriteDrag}
                     ids={favoriteOrder}
                     onOpenModel={onOpenModel}
-                    tone="model"
                   />
                 ) : (
                   <p className="text-ql-12 text-muted py-2">{t('ai_home.favorites_empty')}</p>
@@ -297,30 +274,7 @@ function AiHomePage({ onOpenModel, onOpenTab, onOpenRecent, onOpenPinned }: AiHo
                   dragState={modelDrag}
                   ids={modelOrder}
                   onOpenModel={handleOpenModel}
-                  tone="model"
                 />
-              </AiHomeSection>
-
-              <AiHomeSection
-                id="sites"
-                title={t('ai_home.sites_title')}
-                detail={t('ai_home.sites_detail')}
-                icon={SITES_SECTION_ICON}
-                count={siteOrder.length}
-              >
-                {siteOrder.length > 0 ? (
-                  <AiHomeCardGrid
-                    activeModelIds={activeModelIds}
-                    aiSites={aiSites}
-                    cardColumns={cardColumns}
-                    dragState={siteDrag}
-                    ids={siteOrder}
-                    onOpenModel={onOpenModel}
-                    tone="site"
-                  />
-                ) : (
-                  <EmptySitesState />
-                )}
               </AiHomeSection>
             </Accordion>
           )}

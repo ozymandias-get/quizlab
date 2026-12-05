@@ -9,8 +9,8 @@
  * only.
  */
 
-/** Where a site comes from: a built-in platform, the Google family, or a user-added site. */
-export type SiteSessionKind = 'builtin' | 'google' | 'custom'
+/** Where a site comes from: a built-in platform or the Google family. */
+export type SiteSessionKind = 'builtin' | 'google'
 
 export type SiteSessionStatusCode =
   | 'extension_missing'

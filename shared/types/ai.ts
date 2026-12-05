@@ -21,7 +21,6 @@ export type AiPlatform = {
   id: string
   name: string
   url: string
-  isSite?: boolean
   defaultEnabled?: boolean
   defaultDockVisible?: boolean
   partition?: string
@@ -55,7 +54,7 @@ export type AiRegistryResponse = {
   chromeUserAgent: string
 }
 
-export type CustomAiInput = { name: string; url: string; isSite?: boolean }
+export type CustomAiInput = { name: string; url: string }
 type CustomAiPayload = {
   id: string
   platform: AiPlatform

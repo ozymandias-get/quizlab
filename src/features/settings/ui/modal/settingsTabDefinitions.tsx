@@ -7,7 +7,6 @@ import {
   HardDrive,
   Info,
   Languages,
-  LayoutGrid,
   MousePointerClick,
   Palette,
   PanelBottom,
@@ -46,20 +45,11 @@ export const SETTINGS_TABS = [
   {
     id: 'models',
     group: 'workspace',
-    labelKey: 'models',
-    descriptionKey: 'models_description',
+    labelKey: 'ai_platforms',
+    descriptionKey: 'ai_platforms_description',
     icon: Bot,
     accent: 'from-sky-300/28 via-cyan-200/12 to-transparent',
     glow: '#38bdf8'
-  },
-  {
-    id: 'sites',
-    group: 'workspace',
-    labelKey: 'ai_sites',
-    descriptionKey: 'sites_description',
-    icon: LayoutGrid,
-    accent: 'from-emerald-300/28 via-teal-200/12 to-transparent',
-    glow: '#34d399'
   },
   {
     id: 'ai-lifecycle',

@@ -5,7 +5,7 @@
   "selectors": "Selektörler",
   "selectors_active": "SELEKTÖRLER AKTİF",
   "selectors_chrome_hint": "Elementleri Chrome eklentisindeki Sihirli Seçici ile seçin: Chrome’da siteyi açın, eklenti simgesine tıklayın, hedef alanı seçip elementi işaretleyin. Seçim QuizLab’a hemen aktarılır ve ilk mesaj gönderiminizde doğrulanır; bu ekran selektörleri yönetmeye, test etmeye ve sıfırlamaya devam eder.",
-  "selectors_description_simple": "Yapay zeka siteleri için özel selektörleri görüntüleyin ve yönetin. Selektörler, uygulamanın otomatik olarak metin ve buton girişi yapmasını sağlar. Normal web siteleri için selektör kaydedilmez.",
+  "selectors_description_simple": "AI platformlarınız için özel selektörleri görüntüleyin ve yönetin. Selektörler, uygulamanın otomatik olarak metin ve buton girişi yapmasını sağlar.",
   "selectors_health_ready": "Hazır",
   "selectors_health_migrated": "Taşındı",
   "selectors_health_repaired": "Otomatik onarıldı",

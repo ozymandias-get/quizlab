@@ -790,7 +790,8 @@ describe('extension bridge contract', () => {
     // https-only manifest silently drops them and imports an incomplete
     // session - the failure this contract exists to prevent.
     expect(MANIFEST_HOST_PERMISSIONS).toContain('http://*.google.com/*')
-    expect(MANIFEST_HOST_PERMISSIONS).toContain('http://*.youtube.com/*')
+    expect(MANIFEST_HOST_PERMISSIONS).not.toContain('http://*.youtube.com/*')
+    expect(MANIFEST_HOST_PERMISSIONS).not.toContain('https://*.youtube.com/*')
   })
 
   it('reports the protocol version it speaks', () => {
@@ -1175,12 +1176,7 @@ describe('extension bridge behaviour', () => {
           {
             siteId: 'google',
             label: 'Google',
-            cookieDomains: [
-              '.google.com',
-              '.gemini.google.com',
-              '.aistudio.google.com',
-              '.youtube.com'
-            ]
+            cookieDomains: ['.google.com', '.gemini.google.com', '.aistudio.google.com']
           }
         ]
       },
@@ -1198,9 +1194,6 @@ describe('extension bridge behaviour', () => {
           },
           { name: 'APISID', value: 'v', domain: '.google.com', path: '/', secure: false }
         ],
-        '.youtube.com': [
-          { name: 'SID', value: 'v', domain: '.youtube.com', path: '/', secure: false }
-        ],
         '.gemini.google.com': [
           {
             name: '__Secure-OSID',
@@ -1213,9 +1206,7 @@ describe('extension bridge behaviour', () => {
       },
       // Exactly the Google patterns the manifest declares. The plain cookies
       // are readable only because the http patterns are part of that list.
-      grantedOrigins: MANIFEST_HOST_PERMISSIONS.filter(
-        (pattern) => pattern.includes('google.com') || pattern.includes('youtube.com')
-      )
+      grantedOrigins: MANIFEST_HOST_PERMISSIONS.filter((pattern) => pattern.includes('google.com'))
     })
     await harness.settle()
 
@@ -1226,7 +1217,7 @@ describe('extension bridge behaviour', () => {
         .filter((cookie) => cookie.name === 'SID')
         .map((cookie) => cookie.domain)
         .sort()
-    ).toEqual(['.google.com', '.youtube.com'])
+    ).toEqual(['.google.com'])
     expect(packet?.cookies.some((cookie) => cookie.name === 'HSID')).toBe(true)
     expect(packet?.cookies.some((cookie) => cookie.name === 'APISID')).toBe(true)
   })
@@ -1244,12 +1235,7 @@ describe('extension bridge behaviour', () => {
           {
             siteId: 'google',
             label: 'Google',
-            cookieDomains: [
-              '.google.com',
-              '.gemini.google.com',
-              '.aistudio.google.com',
-              '.youtube.com'
-            ]
+            cookieDomains: ['.google.com', '.gemini.google.com', '.aistudio.google.com']
           }
         ]
       },
@@ -1262,8 +1248,7 @@ describe('extension bridge behaviour', () => {
       grantedOrigins: [
         'https://*.google.com/*',
         'https://*.gemini.google.com/*',
-        'https://*.aistudio.google.com/*',
-        'https://*.youtube.com/*'
+        'https://*.aistudio.google.com/*'
       ]
     })
     await harness.settle()

@@ -188,7 +188,6 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
         name,
         displayName: name,
         url: parsedUrl.toString(),
-        isSite: input.isSite ?? true,
         isCustom: true,
         submitMode: 'enter_key'
       }

@@ -8,7 +8,7 @@ const mocked = vi.hoisted(() => ({
   currentAI: 'gemini',
   activeTabId: 'tab-gemini',
   contentController: { executeJavaScript: vi.fn() as any },
-  aiSites: { gemini: { isSite: false, name: 'Gemini' } },
+  aiSites: { gemini: { name: 'Gemini' } },
   openAiWorkspace: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),

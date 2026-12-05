@@ -20,19 +20,17 @@ describe('conversation URL identity', () => {
     ['https://chat.openai.com/c/abc', 'https://chatgpt.com/c/abc'],
     ['https://www.chatgpt.com/c/abc', 'https://chatgpt.com/c/abc'],
     ['https://www.claude.ai/chat/abc', 'https://claude.ai/chat/abc'],
-    ['https://perplexity.ai/search/abc', 'https://www.perplexity.ai/search/abc'],
-    ['https://youtube.com/watch?v=abc', 'https://www.youtube.com/watch?v=abc']
+    ['https://perplexity.ai/search/abc', 'https://www.perplexity.ai/search/abc']
   ])('rewrites the verified alias %s', (raw, canonical) => {
     expect(normalizeConversationUrl(raw)).toBe(canonical)
   })
 
-  it.each([
-    'https://www.youtube.com/watch?v=abc',
-    'https://www.perplexity.ai/search/abc',
-    'https://example.com/Path'
-  ])('leaves a canonical or unknown host alone: %s', (raw) => {
-    expect(normalizeConversationUrl(raw)).toBe(raw)
-  })
+  it.each(['https://www.perplexity.ai/search/abc', 'https://example.com/Path'])(
+    'leaves a canonical or unknown host alone: %s',
+    (raw) => {
+      expect(normalizeConversationUrl(raw)).toBe(raw)
+    }
+  )
 
   it('keeps provider query parameters, which can carry conversation state', () => {
     expect(normalizeConversationUrl('https://chatgpt.com/c/abc?model=gpt-5')).toBe(

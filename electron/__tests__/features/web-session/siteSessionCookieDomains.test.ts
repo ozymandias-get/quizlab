@@ -25,7 +25,7 @@ interface SessionExtensionManifest {
 const EXPECTED_COOKIE_DOMAINS: Record<string, readonly string[]> = {
   chatgpt: ['.chatgpt.com', '.openai.com'],
   claude: ['.claude.ai', '.anthropic.com'],
-  google: ['.google.com', '.gemini.google.com', '.aistudio.google.com', '.youtube.com'],
+  google: ['.google.com', '.gemini.google.com', '.aistudio.google.com'],
   deepseek: ['.deepseek.com'],
   qwen: ['.qwenlm.ai', '.qwen.ai'],
   kimi: ['.kimi.com', '.moonshot.cn'],

@@ -25,7 +25,7 @@ Thank you for your interest in contributing. This guide reflects the current rep
   jsdom 31's range, which is stricter than the ranges Vite and Vitest publish)
 - **npm**
 - **Git**
-- **Google account** (optional, for the Google sites: Gemini, AI Studio, YouTube, Google Drive)
+- **Google account** (optional, for the Google services: Gemini, AI Studio, NotebookLM, Google Drive)
 
 ### Initial Setup
 

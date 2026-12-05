@@ -24,4 +24,15 @@ describe('resolveAiViewTarget - Google apps', () => {
     expect(target?.partition).toBe('persist:gemini_web_profile')
     expect(target?.url).toBe('https://gemini.google.com/app')
   })
+
+  it('keeps Google Drive reachable for the PDF panel', async () => {
+    const target = await resolveAiViewTarget({ kind: 'google-web-app', appId: 'gdrive' })
+    expect(target?.partition).toBe('persist:gemini_web_profile')
+    expect(target?.url).toBe('https://drive.google.com/drive/my-drive')
+  })
+
+  it('no longer resolves YouTube', async () => {
+    const target = await resolveAiViewTarget({ kind: 'google-web-app', appId: 'youtube' })
+    expect(target).toBeNull()
+  })
 })

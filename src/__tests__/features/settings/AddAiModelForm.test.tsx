@@ -1,11 +1,13 @@
 import AddAiModelForm from '@features/settings/ui/models/AddAiModelForm'
 import { useHasDirtySettings } from '@features/settings/ui/modal/settingsDirtyGuard'
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const { mockAddCustomAi } = vi.hoisted(() => ({ mockAddCustomAi: vi.fn() }))
+
 vi.mock('@platform/electron/api/useSettingsAiApi', () => ({
-  useAddCustomAi: () => ({ mutateAsync: vi.fn(), isPending: false })
+  useAddCustomAi: () => ({ mutateAsync: mockAddCustomAi, isPending: false })
 }))
 
 vi.mock('@app/providers', () => ({
@@ -80,5 +82,32 @@ describe('AddAiModelForm unsaved state', () => {
     const describedBy = name.getAttribute('aria-describedby')
     expect(describedBy).toBeTruthy()
     expect(document.getElementById(describedBy as string)).toHaveTextContent('error_name_required')
+  })
+
+  it('adds a custom AI platform without the retired site flag', async () => {
+    mockAddCustomAi.mockResolvedValue({ ok: true, data: { id: 'custom_1' } })
+    const onSuccess = vi.fn()
+    render(
+      <AddAiModelForm
+        showAddForm
+        setShowAddForm={vi.fn()}
+        onSuccess={onSuccess}
+        t={(key: string) => key}
+      />
+    )
+
+    fireEvent.change(screen.getByLabelText('name'), { target: { value: 'My AI' } })
+    fireEvent.change(screen.getByLabelText('url'), {
+      target: { value: 'https://my-ai.example.com' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'save_platform' }))
+
+    await waitFor(() =>
+      expect(mockAddCustomAi).toHaveBeenCalledWith({
+        name: 'My AI',
+        url: 'https://my-ai.example.com'
+      })
+    )
+    expect(onSuccess).toHaveBeenCalledWith('custom_1')
   })
 })

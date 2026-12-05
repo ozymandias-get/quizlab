@@ -3,26 +3,9 @@
  * AI home screen layout. Regressions here cause the wrong platforms to
  * be shown in the model/site sections.
  */
-import type { AiPlatform } from '@shared-core/types'
-
 import { describe, expect, it } from 'vitest'
 
-import {
-  type AiSiteMap,
-  getEnabledAiIdsByType,
-  mergeOrderedIds,
-  safeAiAccentColor
-} from '../../../../features/ai/model/home'
-
-function makeSite(id: string, opts: Partial<AiPlatform> = {}): AiPlatform {
-  return {
-    id,
-    name: id,
-    url: `https://${id}.com`,
-    isSite: false,
-    ...opts
-  } as AiPlatform
-}
+import { mergeOrderedIds, safeAiAccentColor } from '../../../../features/ai/model/home'
 
 describe('safeAiAccentColor', () => {
   const DEFAULT_ACCENT = '#6ee7b7'
@@ -74,50 +57,5 @@ describe('mergeOrderedIds', () => {
     const result = mergeOrderedIds(prev, ['a', 'b', 'c'])
     expect(result).not.toBe(prev)
     expect(result).toEqual(['a', 'b', 'c'])
-  })
-})
-
-describe('getEnabledAiIdsByType', () => {
-  const aiSites: AiSiteMap = {
-    chatgpt: { isSite: false } as AiPlatform,
-    gemini: { isSite: true } as AiPlatform,
-    claude: { isSite: false } as AiPlatform,
-    youtube: { isSite: true } as AiPlatform,
-    unknown: undefined
-  }
-
-  it('returns only models (non-site) when tone is "model"', () => {
-    const result = getEnabledAiIdsByType(['chatgpt', 'gemini', 'claude'], aiSites, 'model')
-    expect(result).toEqual(['chatgpt', 'claude'])
-  })
-
-  it('returns only sites (isSite) when tone is "site"', () => {
-    const result = getEnabledAiIdsByType(['chatgpt', 'gemini', 'youtube'], aiSites, 'site')
-    expect(result).toEqual(['gemini', 'youtube'])
-  })
-
-  it('filters out unknown ids (not in aiSites map)', () => {
-    const result = getEnabledAiIdsByType(['unknown', 'missing'], aiSites, 'model')
-    expect(result).toEqual([])
-  })
-
-  it('returns empty for empty enabledModels', () => {
-    const result = getEnabledAiIdsByType([], aiSites, 'model')
-    expect(result).toEqual([])
-  })
-
-  it('returns empty for empty aiSites', () => {
-    const result = getEnabledAiIdsByType(['chatgpt'], {}, 'model')
-    expect(result).toEqual([])
-  })
-
-  it('preserves the input order of enabledModels', () => {
-    const sites: Record<string, AiPlatform> = {
-      a: makeSite('a'),
-      b: makeSite('b'),
-      c: makeSite('c')
-    }
-    const result = getEnabledAiIdsByType(['c', 'a', 'b'], sites, 'model')
-    expect(result).toEqual(['c', 'a', 'b'])
   })
 })

@@ -42,7 +42,7 @@ için GitHub Releases sorgusu.
 
 ## Ekran görüntüleri
 
-**Çalışma alanı ana ekranı** — kayıtlı tüm modeller ve siteler tek bir başlangıç
+**Çalışma alanı ana ekranı** — kayıtlı tüm AI platformları tek bir başlangıç
 panelinde, yanında PDF paneli ve araç merkezi:
 
 ![Yapay zeka modelleri, PDF paneli ve araç merkezi ile çalışma alanı ana ekranı](docs/images/workspace-home-ai-models.png)
@@ -64,10 +64,10 @@ Promptlar — hızlı komutlar ve prompt kütüphanesi:
 
 ![Ayarlar - hızlı komutlar ve prompt kütüphanesi olan Promptlar sekmesi](docs/images/settings-prompts.png)
 
-Modeller — kullandığınız modelleri etkinleştirin, sıralayın, sabitleyin ya da
-kendi modelinizi ekleyin:
+AI Platformları — kullandığınız platformları etkinleştirin, sıralayın,
+sabitleyin ya da kendi platformunuzu ekleyin:
 
-![Ayarlar - model başına anahtarların bulunduğu Modeller sekmesi](docs/images/settings-models.png)
+![Ayarlar - platform başına anahtarların bulunduğu AI Platformları sekmesi](docs/images/settings-models.png)
 
 Hakkında — sürüm, güncelleme denetimi, Windows sağ tık menüsü, önbellek temizliği
 ve tanılama araçları:
@@ -95,10 +95,10 @@ Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
   dosya seçiciyle açın; aramayı araç çubuğundan açın.
 - **Bölünmüş ekran düzeni** — sürüklenebilir ayraç PDF/yapay zeka oranını ayarlar,
   odak modu ise PDF veya yapay zeka tarafından birini tam genişliğe açar.
-- **Sekmeli yapay zeka oturumları** — ChatGPT, Gemini, AI Studio, YouTube,
-  DeepSeek, Qwen, Claude, Kimi ve M365 Copilot hazır olarak kayıtlıdır;
-  NotebookLM Google site grubu üzerinden kullanılabilir (katılım isteğe bağlıdır)
-  ve kendi siteleriniz de eklenebilir. Her site kendi kalıcı oturumunda çalışır,
+- **Sekmeli yapay zeka oturumları** — ChatGPT, Gemini, AI Studio, DeepSeek,
+  Qwen, Claude, Kimi ve M365 Copilot hazır olarak kayıtlıdır; NotebookLM Google
+  site grubu üzerinden kullanılabilir (katılım isteğe bağlıdır) ve kendi AI
+  platformlarınızı ekleyebilirsiniz. Her platform kendi kalıcı oturumunda çalışır,
   böylece girişler yeniden başlatmalardan sonra korunur.
 - **Gönderme bileşeni** — seçilen metin, sayfanın tamamı metin veya görsel olarak,
   ya da kırpılmış alan görseli kuyruğa alınır ve eklenme sırasıyla tek bir mesajda
@@ -118,8 +118,8 @@ Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
   kurulan Chrome eklentisi sitenin çerezlerini kendi Chrome profilinizden yerel köprü
   üzerinden devreder; kapalıyken site uygulama içinde doğrudan giriş ister. Her
   site kendi kalıcı Chromium çerez kavanozunda (cookie jar) tek oturum tutar.
-  Google ailesi (Gemini, AI Studio, YouTube, NotebookLM ve Google Drive) tek bir
-  hesap grubunu paylaşır ve tek satırda birleştirilmiştir.
+  Google ailesi (Gemini, AI Studio, NotebookLM ve Google Drive) tek bir hesap
+  grubunu paylaşır ve tek satırda birleştirilmiştir.
 - **Görünüm** — merkez çubuğunun ayarlanabilir saydamlığı ve ölçeği, kullanıcı
   tarafından seçilen seçim rengi (AI gönder düğmelerini de renklendirir) ve
   araçlar ile modeller için yapılandırılabilir merkez (hub).
@@ -175,7 +175,7 @@ Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
   aralıklardan daha katıdır)
 - npm — kilit dosyası `package-lock.json`, CI `npm ci` kullanır
 - Git
-- Yalnızca Google sitelerini (Gemini, AI Studio, YouTube, Google Drive) kullanacaksanız Google hesabı
+- Yalnızca Google servislerini (Gemini, AI Studio, NotebookLM, Google Drive) kullanacaksanız Google hesabı
 - Yalnızca oturum köprüsü eklentisini istiyorsanız Google Chrome
 
 ## Kurulum
@@ -238,8 +238,8 @@ dizinindeki sabit bir klasöre kopyalar. CI ayrıca bağımsız bir
 1. Uygulamayı başlatın. İlk çalıştırmada dil seçin.
 2. PDF'yi sol panele bırakın veya PDF araç çubuğundaki dosya seçiciyle açın. Belge
    başına bir sekme açılır.
-3. Sağdaki ana panelden bir yapay zeka sitesi açın veya **Ayarlar → Siteler**
-   altından kendi sitenizi ekleyin. Bir kez giriş yapın; oturum hatırlanır.
+3. Sağdaki ana panelden bir AI platformu açın veya **Ayarlar → AI Platformları**
+   altından kendi platformunuzu ekleyin. Bir kez giriş yapın; oturum hatırlanır.
 4. PDF içinde metin seçin veya sayfaya sağ tıklayıp _Bu Sayfanın Metnini AI'ye
    Ekle_ / _Sayfayı Görsel Olarak AI'ye Ekle_ / _Alan Seçerek Görseli AI'ye Ekle_
    seçeneklerinden birini kullanın.

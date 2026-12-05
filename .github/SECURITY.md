@@ -77,8 +77,8 @@ it is regressed:
   accepts a raw filesystem path from the renderer.
 - **Extension bridge** — a loopback HTTP server that requires an exact
   extension origin, verifies an HMAC-SHA256 signature over the request body in
-  constant time, caps the body at 512 KB, and only accepts cookies for
-  `.google.com` and `.youtube.com`
+  constant time, caps the body at 512 KB, and only accepts cookies for the
+  domains declared in `shared/constants/siteSessionCookieDomains.ts`
   (`electron/features/native-messaging/`).
 - **Automated scanning** — Electronegativity, Semgrep, `npm audit` and
   dependency-cruiser all run in the release quality CI job. The Electronegativity

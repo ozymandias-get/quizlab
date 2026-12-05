@@ -311,7 +311,7 @@ describe('window/permissionPolicy', () => {
     it.each([
       'https://gemini.google.com/app',
       'https://aistudio.google.com/welcome',
-      'https://www.youtube.com/',
+      'https://notebook.google.com/',
       'https://drive.google.com/drive/my-drive'
     ])('binds %s to the gemini partition', (requestingUrl) => {
       const d = ask({
@@ -327,6 +327,15 @@ describe('window/permissionPolicy', () => {
         partition: 'persist:gemini_web_profile',
         permission: 'notifications',
         requestingUrl: 'https://evil.com/'
+      })
+      expect(d.granted).toBe(false)
+    })
+
+    it('no longer trusts YouTube on the gemini partition', () => {
+      const d = ask({
+        partition: 'persist:gemini_web_profile',
+        permission: 'notifications',
+        requestingUrl: 'https://www.youtube.com/'
       })
       expect(d.granted).toBe(false)
     })

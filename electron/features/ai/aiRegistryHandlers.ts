@@ -1,7 +1,7 @@
 import type { AiPlatform, CustomAiResult } from '@shared-core/types'
 
 import crypto from 'crypto'
-import { app, session as electronSession } from 'electron'
+import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
 
@@ -16,13 +16,10 @@ import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import { getSiteSessionConfig } from '../web-session/siteSessionConfig.js'
-import { withSiteSessionLock } from '../web-session/siteSessionLock.js'
-import { buildSiteSessionTargets, isPartitionShared } from '../web-session/siteSessionTargets.js'
-import { wipeSiteSession } from '../web-session/siteSessionWipe.js'
 import { AI_REGISTRY, CHROME_USER_AGENT, DEFAULT_AI_ID, INACTIVE_PLATFORMS } from './aiManager.js'
-import { getCustomPlatformStore } from './customPlatformStore.js'
+import { filterLegacySitePlatforms, getCustomPlatformStore } from './customPlatformStore.js'
 
-type AddCustomAiInput = { name: string; url: string; isSite?: boolean }
+type AddCustomAiInput = { name: string; url: string }
 const MAX_CUSTOM_AI_NAME = 80
 const MAX_CUSTOM_AI_URL = 2048
 
@@ -63,44 +60,22 @@ export const normalizeCustomAiUrl = (url: unknown): string | null => {
 let handlersRegistered = false
 
 /**
- * The session of a site the user deleted.
+ * Forgets the Chrome session state of a platform the user deleted.
  *
- * Two things have to go with the site: the session the app holds for it and
- * the state that says the site takes its session from Chrome. The first is
- * wiped through the session target the app derives from the registry, the
- * second through the site session state.
+ * A platform that is no longer in the catalogue must not stay switched on in
+ * the session-import state, or the extension would keep pushing a site the app
+ * cannot show. The session itself is not wiped here: the platform is gone from
+ * every catalogue, and a custom platform never became a site-session target.
  *
- * The wipe runs under the lock of the site — the same lock the import of
- * that site runs under — so an import that is already on its way writes its
- * cookies before the wipe and not after it.
- *
- * A failed wipe throws: the caller must not delete the platform entry and
- * report success while the session it held is still usable. The platform stays
- * in the list and the user can retry once the session can be cleared.
+ * A failed write throws: the caller must not delete the platform entry and
+ * report success while the switch that names it is still on disk.
  */
-async function clearDeletedSiteSession(siteId: string): Promise<void> {
-  // The target has to be looked up before the platform is deleted: the target
-  // list is derived from the registry, and the deleted site is no longer in it
-  // afterwards.
-  const targets = await buildSiteSessionTargets()
-  const target = targets.find((candidate) => candidate.siteId === siteId)
-  if (target) {
-    const result = await withSiteSessionLock(siteId, () =>
-      wipeSiteSession(electronSession.fromPartition(target.partition), target, {
-        clearAuthCache: !isPartitionShared(target.partition, targets, target.siteId)
-      })
-    )
-    if (!result.ok) {
-      Logger.warn('[AI] The session of the deleted site was only partly cleared:', result)
-      throw new Error('The session of the deleted site could not be cleared.')
-    }
-  }
-
+async function forgetDeletedPlatformSession(platformId: string): Promise<void> {
   try {
-    await getSiteSessionConfig().forget(siteId)
+    await getSiteSessionConfig().forget(platformId)
   } catch (error) {
-    Logger.warn('[AI] The session state of the deleted site could not be removed:', error)
-    throw new Error('The session state of the deleted site could not be removed.', {
+    Logger.warn('[AI] The session state of the deleted platform could not be removed:', error)
+    throw new Error('The session state of the deleted platform could not be removed.', {
       cause: error
     })
   }
@@ -135,7 +110,6 @@ export function registerAiRegistryHandlers() {
           icon: 'globe',
           selectors: { input: null, button: null, waitFor: null },
           isCustom: true,
-          isSite: Boolean(platformData.isSite),
           partition: `persist:ai_custom_${id}`,
           color: undefined as string | undefined
         }
@@ -193,13 +167,10 @@ export function registerAiRegistryHandlers() {
         return success(false)
       }
       try {
-        const siteId = `custom:${id}`
-
-        // The session of a site the user deletes goes with it. Deleting the
-        // partition directory on disk is not enough: the session Electron
-        // already holds in memory would survive, and the site would still be
-        // signed in the next time the app opened it.
-        await clearDeletedSiteSession(siteId)
+        // The session-import switch is keyed by the custom site id the older
+        // builds used. Forgetting it is idempotent and keeps a stale switch
+        // from naming a platform the catalogue no longer contains.
+        await forgetDeletedPlatformSession(`custom:${id}`)
 
         const deleted = await manager.deleteItem(id)
         if (!deleted) {
@@ -236,7 +207,7 @@ export function registerAiRegistryHandlers() {
     IPC_CHANNELS.GET_AI_REGISTRY,
     async (_event, forceRefresh: boolean = false) => {
       try {
-        const customPlatforms = await manager.read(forceRefresh)
+        const customPlatforms = filterLegacySitePlatforms(await manager.read(forceRefresh))
 
         const mergedRegistry: Record<string, AiPlatform> = { ...AI_REGISTRY, ...customPlatforms }
 

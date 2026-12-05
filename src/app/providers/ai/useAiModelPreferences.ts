@@ -45,7 +45,7 @@ export function useAiModelPreferences({
   const setVisibleModel = useAppearance((state) => state.setVisibleModel)
   const toggleFavoriteModel = useCallback(
     (id: string) => {
-      if (!Object.hasOwn(aiRegistry, id) || aiRegistry[id].isSite) return
+      if (!Object.hasOwn(aiRegistry, id)) return
       const adding = !favoriteModels.includes(id)
       setFavoriteModels((current) =>
         adding ? [...new Set([...current, id])] : current.filter((key) => key !== id)
@@ -58,8 +58,8 @@ export function useAiModelPreferences({
 
   useEffect(() => {
     if (!isRegistryLoaded) return
-    const validFavorites = [...new Set(favoriteModels)].filter(
-      (id) => Object.hasOwn(aiRegistry, id) && !aiRegistry[id].isSite
+    const validFavorites = [...new Set(favoriteModels)].filter((id) =>
+      Object.hasOwn(aiRegistry, id)
     )
     if (!areStringArraysEqual(validFavorites, favoriteModels)) setFavoriteModels(validFavorites)
   }, [isRegistryLoaded, aiRegistry, favoriteModels, setFavoriteModels])

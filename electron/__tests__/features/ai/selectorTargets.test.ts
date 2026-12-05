@@ -12,10 +12,9 @@ vi.mock('../../../features/ai/customPlatformStore.js', () => ({
   readCustomPlatforms: async () => ({
     'my-site': {
       id: 'my-site',
-      name: 'My Site',
+      name: 'My AI',
       url: 'https://chat.example.org/',
-      partition: 'persist:custom_my_site',
-      isSite: true
+      partition: 'persist:custom_my_site'
     }
   })
 }))

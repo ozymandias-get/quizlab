@@ -63,7 +63,7 @@ const STATUS_CODES = [
 ]
 
 /** The sites the app knows about. */
-const TARGET_IDS = ['google', 'custom', ...Object.keys(SITE_SESSION_COOKIE_DOMAINS)]
+const TARGET_IDS = ['google', ...Object.keys(SITE_SESSION_COOKIE_DOMAINS)]
 
 /**
  * The error codes the service and the IPC handlers can produce.

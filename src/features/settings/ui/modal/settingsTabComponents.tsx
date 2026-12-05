@@ -24,7 +24,6 @@ const AboutTabWrapper = memo(function AboutTabWrapper() {
 })
 
 const LanguageTab = lazy(() => import('../LanguageTab'))
-const SitesTab = lazy(() => import('../SitesTab'))
 const ModelsTab = lazy(() => import('../ModelsTab'))
 const AppearanceTab = lazy(() => import('../AppearanceTab'))
 const PromptsTab = lazy(() => import('../PromptsTab'))
@@ -37,7 +36,6 @@ const StorageTab = lazy(() => import('../StorageTab'))
 export const SETTINGS_TAB_COMPONENTS: Record<SettingsTabId, ComponentType<SettingsContext>> = {
   prompts: PromptsTab,
   models: ModelsTab,
-  sites: SitesTab,
   'ai-lifecycle': AiLifecycleTab,
   'site-sessions': SiteSessionsTab,
   selectors: SelectorsTabWrapper,

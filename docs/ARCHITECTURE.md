@@ -742,10 +742,10 @@ connection, which would lose the 413 and make the extension retry. The rest of
 the upload is never read, hashed or kept, and because its signature is therefore
 not verified nothing is recorded for its site.
 
-The Google family is the one group: Gemini, AI Studio, YouTube, NotebookLM and
-Google Drive share one account and one partition, so they are **one row**
+The Google family is the one group: Gemini, AI Studio, NotebookLM and Google
+Drive share one account and one partition, so they are **one row**
 (`siteId: 'google'`) — see `shared/constants/googleAiWebApps.ts`. The row owns
-the five origins of its apps, so a wipe clears the storage of all of them.
+the origins of its apps, so a wipe clears the storage of all of them.
 
 Two consequences of that shared row matter:
 

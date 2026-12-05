@@ -59,7 +59,6 @@ const AI_SERVICE_COLORS: Record<string, string> = {
   qwen: '#6366f1',
   kimi: '#f97316',
   aistudio: '#4285f4',
-  youtube: '#ff0033',
   m365: '#00a4ef',
   gdrive: '#1a73e8',
   globe: '#64748b',

@@ -174,7 +174,7 @@ const customTrustedHosts = new Map<string, Set<string>>()
  *
  * Registering the origin is what lets a custom platform keep working
  * normally; it deliberately does not add the partition to
- * PARTITION_AMBIENT_ALLOWLIST, so custom sites stay default-deny for
+ * PARTITION_AMBIENT_ALLOWLIST, so custom platforms stay default-deny for
  * camera/mic/location.
  */
 export function registerCustomPlatformOrigin(partition: string, url: string): void {

@@ -93,6 +93,13 @@ const AiModelList = memo(function AiModelList({
 
   const enabledSet = useMemo(() => new Set(enabledModels), [enabledModels])
   const favoriteSet = useMemo(() => new Set(favoriteModels), [favoriteModels])
+  const modelIdSet = useMemo(() => new Set(modelsList), [modelsList])
+  // A stale id from an older catalogue must not count as an enabled platform:
+  // otherwise the last real platform could be switched off.
+  const enabledModelCount = useMemo(
+    () => enabledModels.filter((id) => modelIdSet.has(id)).length,
+    [enabledModels, modelIdSet]
+  )
 
   const filteredModelsList = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -167,8 +174,8 @@ const AiModelList = memo(function AiModelList({
       <EmptyState
         bare
         icon={Globe}
-        title={t('ai_home.empty_sites_title')}
-        description={t('ai_home.empty_sites_description')}
+        title={t('ai_home.empty_models_title')}
+        description={t('ai_home.empty_models_description')}
         size="sm"
       />
     )
@@ -207,7 +214,7 @@ const AiModelList = memo(function AiModelList({
       )}
       {filteredModelsList.map((key, index) => {
         const isEnabled = enabledSet.has(key)
-        const isLastModel = isEnabled && enabledModels.length <= minEnabledModels
+        const isLastModel = isEnabled && enabledModelCount <= minEnabledModels
         return (
           <AiModelRow
             key={key}

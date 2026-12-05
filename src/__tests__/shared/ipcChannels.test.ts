@@ -3,10 +3,7 @@
  * type contract between the renderer and the main process. A renamed or
  * removed constant will silently break IPC, so we pin them down here.
  */
-import {
-  GOOGLE_WEB_SESSION_APPS,
-  GOOGLE_WEB_SESSION_REGISTRY_IDS
-} from '@shared-core/constants/googleAiWebApps'
+import { GOOGLE_WEB_SESSION_APPS } from '@shared-core/constants/googleAiWebApps'
 import { IPC_CHANNELS } from '@shared-core/constants/ipcChannels'
 
 import { describe, expect, it } from 'vitest'
@@ -77,11 +74,15 @@ describe('GOOGLE_WEB_SESSION_APPS - registry invariants', () => {
   })
 
   it('every entry has a non-empty id from the GoogleWebSessionAppId union', () => {
-    const validIds = new Set(['gemini', 'aistudio', 'youtube', 'gdrive', 'notebooklm'])
+    const validIds = new Set(['gemini', 'aistudio', 'gdrive', 'notebooklm'])
     for (const app of GOOGLE_WEB_SESSION_APPS) {
       expect(typeof app.id).toBe('string')
       expect(validIds.has(app.id)).toBe(true)
     }
+  })
+
+  it('no longer contains YouTube', () => {
+    expect(GOOGLE_WEB_SESSION_APPS.map((app) => app.id)).not.toContain('youtube')
   })
 
   it('ids are unique', () => {
@@ -108,11 +109,5 @@ describe('GOOGLE_WEB_SESSION_APPS - registry invariants', () => {
     for (const app of GOOGLE_WEB_SESSION_APPS) {
       expect(app.color).toMatch(/^#[\dA-Fa-f]{3,6}$/)
     }
-  })
-})
-
-describe('GOOGLE_WEB_SESSION_REGISTRY_IDS', () => {
-  it('does not include registry-ineligible apps (e.g. gdrive)', () => {
-    expect(GOOGLE_WEB_SESSION_REGISTRY_IDS).not.toContain('gdrive')
   })
 })

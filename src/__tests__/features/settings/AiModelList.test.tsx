@@ -36,8 +36,7 @@ describe('AiModelList', () => {
         displayName: 'ChatGPT',
         name: 'ChatGPT',
         url: 'https://chatgpt.com',
-        isCustom: false,
-        isSite: false
+        isCustom: false
       },
       'custom-model': {
         id: 'custom-model',
@@ -45,8 +44,7 @@ describe('AiModelList', () => {
         displayName: 'Custom Display',
         name: 'Custom Name',
         url: 'https://custom.example',
-        isCustom: true,
-        isSite: false
+        isCustom: true
       }
     }
 
@@ -112,7 +110,7 @@ describe('AiModelList', () => {
     const props = createProps({
       aiSites: WEB_AI_REGISTRY,
       modelsList: Object.values(WEB_AI_REGISTRY)
-        .filter((p) => !p.isSite && p.url)
+        .filter((p) => p.url)
         .map((p) => p.id)
     })
     renderWithTooltip(<AiModelList {...props} />)
@@ -132,7 +130,7 @@ describe('AiModelList', () => {
     const props = createProps({
       aiSites: WEB_AI_REGISTRY,
       modelsList: Object.values(WEB_AI_REGISTRY)
-        .filter((p) => !p.isSite && p.url)
+        .filter((p) => p.url)
         .map((p) => p.id)
     })
     renderWithTooltip(<AiModelList {...props} />)
@@ -151,7 +149,7 @@ describe('AiModelList', () => {
     const props = createProps({
       aiSites: WEB_AI_REGISTRY,
       modelsList: Object.values(WEB_AI_REGISTRY)
-        .filter((p) => !p.isSite && p.url)
+        .filter((p) => p.url)
         .map((p) => p.id)
     })
     renderWithTooltip(<AiModelList {...props} />)

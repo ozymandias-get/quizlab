@@ -5,7 +5,29 @@ import { getCustomPlatformsPath } from '../../core/coreHelpers.js'
 
 export type CustomPlatformsMap = Record<string, AiPlatform>
 
+/**
+ * An entry written by a build that still let the user add plain websites.
+ *
+ * The field is gone from `AiPlatform`, but the stored records are not rewritten:
+ * a legacy entry is hidden from every catalogue instead, so the user's file
+ * stays untouched.
+ */
+type LegacySiteFlag = { isSite?: unknown }
+
 let store: ConfigManager<CustomPlatformsMap> | null = null
+
+export function isLegacySitePlatform(platform: AiPlatform): boolean {
+  return (platform as LegacySiteFlag).isSite === true
+}
+
+export function filterLegacySitePlatforms(platforms: CustomPlatformsMap): CustomPlatformsMap {
+  const filtered: CustomPlatformsMap = {}
+  for (const [id, platform] of Object.entries(platforms)) {
+    if (isLegacySitePlatform(platform)) continue
+    filtered[id] = platform
+  }
+  return filtered
+}
 
 /**
  * Single accessor for the user-added platform store.
@@ -21,5 +43,5 @@ export function getCustomPlatformStore(): ConfigManager<CustomPlatformsMap> {
 }
 
 export async function readCustomPlatforms(force = false): Promise<CustomPlatformsMap> {
-  return getCustomPlatformStore().read(force)
+  return filterLegacySitePlatforms(await getCustomPlatformStore().read(force))
 }

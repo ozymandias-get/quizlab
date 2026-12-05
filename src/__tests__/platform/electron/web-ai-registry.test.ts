@@ -38,6 +38,10 @@ describe('webAiRegistry', () => {
     expect(WEB_AI_REGISTRY).toHaveProperty('deepseek')
   })
 
+  it('no longer includes YouTube', () => {
+    expect(WEB_AI_REGISTRY).not.toHaveProperty('youtube')
+  })
+
   it.each([
     ['chatgpt', 'mixed', 'https://chatgpt.com'],
     ['deepseek', 'mixed', 'https://chat.deepseek.com']

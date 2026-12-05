@@ -2,10 +2,8 @@ import type { GridDragReorderState } from '@shared/hooks/useGridDragReorder'
 
 import { type DragEvent, memo, useCallback, useMemo, useState } from 'react'
 
-import type { AiSiteMap, SectionTone } from '../../model/home'
+import type { AiSiteMap } from '../../model/home'
 import GridCard from './aiHomeCards/GridCard'
-
-export { default as EmptySitesState } from './aiHomeCards/EmptySitesState'
 
 interface AiHomeCardGridProps {
   activeModelIds: Set<string>
@@ -14,7 +12,6 @@ interface AiHomeCardGridProps {
   dragState: GridDragReorderState
   ids: string[]
   onOpenModel: (id: string) => void
-  tone: SectionTone
 }
 
 const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
@@ -23,8 +20,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
   cardColumns,
   dragState,
   ids,
-  onOpenModel,
-  tone
+  onOpenModel
 }: AiHomeCardGridProps) {
   const [reorderAnnouncement, setReorderAnnouncement] = useState('')
   const gridStyle = useMemo(() => ({ gridTemplateColumns: cardColumns }), [cardColumns])
@@ -90,7 +86,6 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
               onDrop={dragState.handleDrop}
               onMove={handleCardMove}
               site={site}
-              tone={tone}
             />
           )
         })}

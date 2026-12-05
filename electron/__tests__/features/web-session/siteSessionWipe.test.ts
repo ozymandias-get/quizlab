@@ -60,8 +60,8 @@ describe('wipeSiteSession', () => {
       origins: [
         'https://gemini.google.com',
         'https://aistudio.google.com',
-        'https://www.youtube.com',
-        'https://drive.google.com'
+        'https://drive.google.com',
+        'https://notebook.google.com'
       ]
     })
 
@@ -69,8 +69,8 @@ describe('wipeSiteSession', () => {
     expect(clearedOrigins).toEqual([
       'https://gemini.google.com',
       'https://aistudio.google.com',
-      'https://www.youtube.com',
-      'https://drive.google.com'
+      'https://drive.google.com',
+      'https://notebook.google.com'
     ])
   })
 

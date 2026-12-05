@@ -7,7 +7,7 @@ import { useGridDragReorder } from '@shared/hooks/useGridDragReorder'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { getEnabledAiIdsByType, mergeOrderedIds } from '../model/home'
+import { mergeOrderedIds } from '../model/home'
 import { useAiHomeLayout } from './useAiHomeLayout'
 
 export function useAiHomeState() {
@@ -24,35 +24,24 @@ export function useAiHomeState() {
   const modelIds = useMemo(
     () =>
       mergeOrderedIds(
-        enabledModels,
-        Object.keys(aiSites).filter((id) => aiSites[id] && !aiSites[id].isSite)
+        enabledModels.filter((id) => Boolean(aiSites[id])),
+        Object.keys(aiSites)
       ),
-    [aiSites, enabledModels]
-  )
-  const siteIds = useMemo(
-    () => getEnabledAiIdsByType(enabledModels, aiSites, 'site'),
     [aiSites, enabledModels]
   )
 
   const [modelOrder, setModelOrder] = useState<string[]>(modelIds)
-  const [siteOrder, setSiteOrder] = useState<string[]>(siteIds)
 
   const modelIdsKey = useMemo(() => modelIds.join('|'), [modelIds])
-  const siteIdsKey = useMemo(() => siteIds.join('|'), [siteIds])
 
   useEffect(() => {
     setModelOrder((previous) => mergeOrderedIds(previous, modelIds))
   }, [modelIdsKey, modelIds])
 
-  useEffect(() => {
-    setSiteOrder((previous) => mergeOrderedIds(previous, siteIds))
-  }, [siteIdsKey, siteIds])
-
   const resolvedModelOrder = useMemo(
     () => mergeOrderedIds(modelOrder, modelIds),
     [modelOrder, modelIds]
   )
-  const resolvedSiteOrder = useMemo(() => mergeOrderedIds(siteOrder, siteIds), [siteOrder, siteIds])
 
   // Stable Set — only recreated when `tabs` actually changes content.
   // The `useMemo` ensures the Set reference stays the same when `tabs`
@@ -73,38 +62,9 @@ export function useAiHomeState() {
     [setEnabledModels]
   )
 
-  const handleSiteReorder = useCallback(
-    (newOrder: string[]) => {
-      setSiteOrder(newOrder)
-      const current = enabledModelsRef.current
-      const isKnownSite = (id: string) => aiSites[id]?.isSite === true
-      const currentSiteIds = current.filter(isKnownSite)
-      if (currentSiteIds.length === 0) return
-
-      // Reorder only the known site slots. Non-site entries and ids that are
-      // temporarily missing from the catalog stay exactly where they were, and
-      // only currently enabled sites are considered (reordering never enables).
-      const orderedSites = newOrder.filter((id) => isKnownSite(id) && current.includes(id))
-      for (const id of currentSiteIds) {
-        if (!orderedSites.includes(id)) orderedSites.push(id)
-      }
-      if (orderedSites.length !== currentSiteIds.length) return
-
-      let siteIndex = 0
-      const next = current.map((id) => (isKnownSite(id) ? orderedSites[siteIndex++] : id))
-      enabledModelsRef.current = next
-      setEnabledModels(next)
-    },
-    [aiSites, setEnabledModels]
-  )
-
   const modelDrag = useGridDragReorder(resolvedModelOrder, handleModelReorder)
-  const siteDrag = useGridDragReorder(resolvedSiteOrder, handleSiteReorder)
   const favoriteOrder = useMemo(
-    () =>
-      favoriteModels.filter(
-        (id) => enabledModels.includes(id) && aiSites[id] && !aiSites[id].isSite
-      ),
+    () => favoriteModels.filter((id) => enabledModels.includes(id) && aiSites[id]),
     [favoriteModels, enabledModels, aiSites]
   )
   const handleFavoriteReorder = useCallback(
@@ -146,8 +106,6 @@ export function useAiHomeState() {
       modelDrag,
       modelOrder: resolvedModelOrder,
       pageRef,
-      siteDrag,
-      siteOrder: resolvedSiteOrder,
       tabs
     }),
     [
@@ -162,8 +120,6 @@ export function useAiHomeState() {
       modelDrag,
       resolvedModelOrder,
       pageRef,
-      siteDrag,
-      resolvedSiteOrder,
       tabs
     ]
   )
