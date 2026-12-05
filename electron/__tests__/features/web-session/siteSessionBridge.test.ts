@@ -69,6 +69,7 @@ const importSiteSessionStorage = vi.fn(
     failed: number
     rolledBack?: boolean
     rollbackFailed?: boolean
+    uncertain?: boolean
     error?: string
   }> => ({
     written: entries.length,
@@ -573,6 +574,28 @@ describe('site session bridge', () => {
       [{ key: 'userToken', value: 'token-value' }]
     )
     expect(recordResult).toHaveBeenCalledWith('deepseek', 'imported', undefined)
+  })
+
+  it('reports an uncertain storage outcome distinctly', async () => {
+    activeTargets.list = [DEEPSEEK_TARGET]
+    read.mockResolvedValue(stateWithDeepseek(true))
+    importSiteSessionStorage.mockResolvedValueOnce({
+      written: 0,
+      failed: 1,
+      uncertain: true,
+      error: 'write_timeout'
+    })
+
+    const outcome = await acceptSiteSessionPacket({
+      targetId: 'deepseek',
+      status: 'ok',
+      cookies: [{ name: 'waf', value: 'v', domain: '.deepseek.com', secure: true }],
+      storage: { local: [{ key: 'userToken', value: 'token-value' }] }
+    })
+
+    expect(outcome.accepted).toBe(true)
+    expect(outcome.importSucceeded).toBe(true)
+    expect(recordResult).toHaveBeenCalledWith('deepseek', 'imported', 'storage_result_unknown')
   })
 
   it('reports a failed storage rollback with its own reason code', async () => {
