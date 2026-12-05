@@ -1,4 +1,4 @@
-import type { AutomationConfig, TextInputMode } from '@shared-core/types'
+import type { AutomationConfig } from '@shared-core/types'
 
 import { useElectronMutation } from '../useElectron'
 
@@ -24,19 +24,10 @@ export function useGenerateAutoSendScript() {
       text: string
       submit: boolean
       append?: boolean
-      textInputMode?: TextInputMode
-      typingSpeed?: number
     }
   >(
-    (api, { config, text, submit, append, textInputMode, typingSpeed }) =>
-      api.automation.generateAutoSendScript(
-        config,
-        text,
-        submit,
-        append === true,
-        textInputMode,
-        typingSpeed
-      ),
+    (api, { config, text, submit, append }) =>
+      api.automation.generateAutoSendScript(config, text, submit, append === true),
     { showErrorToast: false }
   )
 }

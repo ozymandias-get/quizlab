@@ -62,8 +62,6 @@ function baseParams(content: AiContentController, autoSend: boolean) {
     promptText: undefined,
     text: 'Merhaba',
     effectiveAutoSend: autoSend,
-    textInputMode: 'auto' as never,
-    typingSpeed: 0,
     requestStartedAt: Date.now(),
     diagnostics: { timings: {} } as never,
     canUseContent: () => true,

@@ -19,8 +19,6 @@ interface AiSendStageTimings {
   textInsertionMs?: number
   /** Metnin alana girdiği mekanizma: synthetic_paste / exec_command / ... */
   textInputStrategy?: string | null
-  /** Yapıştırma doğrulanamadığı için yazım fallback'i kullanıldıysa dolu. */
-  textInputFallback?: string | null
   clipboardMs?: number
   /** Görsel gönderiminde sistem panosunun geri yüklenmesi süresi. */
   clipboardRestoreMs?: number

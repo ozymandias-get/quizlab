@@ -88,8 +88,6 @@ function baseParams(content: AiContentController, scripts: string[]) {
       'data:image/png;base64,CCC'
     ],
     effectiveAutoSend: true,
-    textInputMode: 'auto' as never,
-    typingSpeed: 0,
     requestStartedAt: Date.now(),
     diagnostics: { timings: {} } as never,
     canUseContent: () => true,

@@ -47,9 +47,6 @@ export function recordScriptStageTimings(
   if (script.textInputStrategy) {
     timings.textInputStrategy = script.textInputStrategy
   }
-  if (script.textInputFallback) {
-    timings.textInputFallback = script.textInputFallback
-  }
   if (typeof script.preSubmitWaitMs === 'number' && script.preSubmitWaitMs > 0) {
     timings.preSubmitWaitMs = roundMs((timings.preSubmitWaitMs ?? 0) + script.preSubmitWaitMs)
   }

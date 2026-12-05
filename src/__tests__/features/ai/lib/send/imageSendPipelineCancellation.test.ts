@@ -73,8 +73,6 @@ function baseParams(content: AiContentController) {
     promptText: undefined,
     imageDataUrls: ['data:image/png;base64,AAA'],
     effectiveAutoSend: false,
-    textInputMode: 'auto' as never,
-    typingSpeed: 0,
     requestStartedAt: Date.now(),
     diagnostics: { timings: {} } as never,
     canUseContent: () => true,

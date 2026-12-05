@@ -11,10 +11,6 @@ vi.mock('@features/ai/hooks/usePrompts', () => ({
   usePrompts: mockState.mockUsePrompts
 }))
 
-vi.mock('@features/ai/hooks/useTextInputMode', () => ({
-  useTextInputMode: mockState.mockUseTextInputMode
-}))
-
 import { useAiSender } from '@features/ai/hooks/useAiSender'
 
 import { act, renderHook } from '@testing-library/react'

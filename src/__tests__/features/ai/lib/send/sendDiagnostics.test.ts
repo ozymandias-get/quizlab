@@ -173,13 +173,11 @@ describe('recordScriptStageTimings', () => {
       diagnostics,
       makeScript({
         textInputStrategy: 'synthetic_paste',
-        textInputFallback: 'human_typing',
         preSubmitWaitMs: 500
       })
     )
 
     expect(diagnostics.timings.textInputStrategy).toBe('synthetic_paste')
-    expect(diagnostics.timings.textInputFallback).toBe('human_typing')
     expect(diagnostics.timings.preSubmitWaitMs).toBe(500)
   })
 

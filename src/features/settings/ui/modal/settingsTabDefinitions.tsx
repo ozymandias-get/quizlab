@@ -6,7 +6,6 @@ import {
   Bot,
   HardDrive,
   Info,
-  Keyboard,
   Languages,
   LayoutGrid,
   MessagesSquare,
@@ -71,15 +70,6 @@ export const SETTINGS_TABS = [
     icon: Activity,
     accent: 'from-violet-300/28 via-purple-200/12 to-transparent',
     glow: '#8b5cf6'
-  },
-  {
-    id: 'text-muted-mode',
-    group: 'workspace',
-    labelKey: 'text_input_mode',
-    descriptionKey: 'text_input_mode_description',
-    icon: Keyboard,
-    accent: 'from-orange-300/28 via-amber-200/12 to-transparent',
-    glow: '#f97316'
   },
   {
     id: 'api-chat',

@@ -23,7 +23,7 @@ import type {
   AiViewTextRequest
 } from './aiView.js'
 import type { ApiChatMessage, ApiConfig } from './apiChat.js'
-import type { AiSelectorConfig, AutomationConfig, TextInputMode } from './automation.js'
+import type { AiSelectorConfig, AutomationConfig } from './automation.js'
 import type {
   NativeMessagingExtensionInfo,
   NativeMessagingExtensionInstallResult,
@@ -91,9 +91,7 @@ export interface ElectronApi {
       config: AutomationConfig,
       text: string,
       submit: boolean,
-      append?: boolean,
-      textInputMode?: TextInputMode,
-      typingSpeed?: number
+      append?: boolean
     ) => Promise<string | null>
     generateValidateSelectorsScript: (config: AutomationConfig) => Promise<string | null>
     generateWaitForSubmitReadyScript: (

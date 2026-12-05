@@ -70,14 +70,7 @@ describe('automationHandlers', () => {
       true
     )
     expect(explicit).toEqual({ ok: true, data: 'auto-script' })
-    expect(generateAutoSendScript).toHaveBeenLastCalledWith(
-      config,
-      'hello',
-      false,
-      true,
-      undefined,
-      undefined
-    )
+    expect(generateAutoSendScript).toHaveBeenLastCalledWith(config, 'hello', false, true)
 
     const omitted = await handler?.(
       trustedEvent,
@@ -91,9 +84,7 @@ describe('automationHandlers', () => {
       { input: '#prompt' },
       'hello',
       true,
-      false,
-      undefined,
-      undefined
+      false
     )
   })
 

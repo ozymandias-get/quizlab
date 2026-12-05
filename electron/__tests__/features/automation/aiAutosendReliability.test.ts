@@ -116,8 +116,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
         const result = await window.eval(script)
@@ -147,8 +145,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -215,8 +211,6 @@ describe('aiAutosendReliability', () => {
             'merhaba',
             true,
             false,
-            'auto',
-            30,
             FAST_BUDGET
           )
         )
@@ -243,8 +237,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -320,8 +312,6 @@ describe('aiAutosendReliability', () => {
           prompt,
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -398,7 +388,6 @@ describe('aiAutosendReliability', () => {
         )
       )
       expect(second.diagnostics.textVerifyResult).toBe('verified')
-      expect(second.diagnostics.textInputFallback).toBeFalsy()
     }, 5000)
 
     it('accepts decomposed Unicode that the editor recomposed to NFC', async () => {
@@ -543,8 +532,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -590,8 +577,6 @@ describe('aiAutosendReliability', () => {
             'merhaba',
             true,
             false,
-            'auto',
-            30,
             FAST_BUDGET
           )
         )
@@ -666,8 +651,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -706,8 +689,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -750,8 +731,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -778,8 +757,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -861,8 +838,6 @@ describe('aiAutosendReliability', () => {
             'merhaba',
             true,
             false,
-            'auto',
-            30,
             FAST_BUDGET
           )
         )
@@ -904,8 +879,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -952,8 +925,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -984,8 +955,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -1014,8 +983,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )
@@ -1046,8 +1013,6 @@ describe('aiAutosendReliability', () => {
           'merhaba',
           true,
           false,
-          'auto',
-          30,
           FAST_BUDGET
         )
       )

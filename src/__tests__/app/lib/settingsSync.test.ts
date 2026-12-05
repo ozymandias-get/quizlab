@@ -108,7 +108,7 @@ describe('settingsSync', () => {
           deferred.push(resolve)
         })
     )
-    const key = STORAGE_KEYS.TYPING_SPEED
+    const key = STORAGE_KEYS.APP_LANGUAGE
 
     const first = syncSettingToMain(key, 'A')
     await Promise.resolve()

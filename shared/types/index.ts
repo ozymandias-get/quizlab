@@ -33,10 +33,8 @@ export type {
   SelectorRepairKind,
   SelectorRepairReason,
   SelectorRepairState,
-  SubmitMode,
-  TextInputMode
+  SubmitMode
 } from './automation.js'
-export { TEXT_INPUT_MODE_VALUES } from './automation.js'
 export type { CacheInfoResponse } from './ipcContract.js'
 export type {
   ChromeExtensionCookie,

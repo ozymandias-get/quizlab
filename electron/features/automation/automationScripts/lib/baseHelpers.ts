@@ -115,11 +115,9 @@ export const getBaseHelpers = (ambiguousSelectorBehavior: 'pick' | 'reject') => 
         submitMs: 0,
         // Metnin alana hangi mekanizmayla girdiği (native_paste /
         // synthetic_paste / exec_command / beforeinput / dom_insert /
-        // value_setter / human_typing). Ölçüm alanı: içerik veya kullanıcı
-        // verisi taşımaz, yalnızca strateji adıdır.
+        // value_setter). Ölçüm alanı: içerik veya kullanıcı verisi taşımaz,
+        // yalnızca strateji adıdır.
         textInputStrategy: null,
-        // Yapıştırma doğrulanamadığı için yazım fallback'i kullanıldıysa dolu.
-        textInputFallback: null,
         // Submit gönderim yolu: 'button_click' | 'enter_key' | null.
         submitMethod: null,
         // Gönderim tetiklendikten sonra arayüzde beklenen etki GÖZLEMLENDİ mi?

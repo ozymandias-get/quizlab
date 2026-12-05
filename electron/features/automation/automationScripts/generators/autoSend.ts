@@ -1,8 +1,7 @@
-import type { AutomationConfig, TextInputMode } from '@shared-core/types'
+import type { AutomationConfig } from '@shared-core/types'
 
 import { buildInjectedComposerPairHelpers } from '../../lib/injectedPickerDom.js'
 import { serializeAutomationConfig } from '../../scripts/config.js'
-import { buildHumanTypingScript } from '../../scripts/humanTyping.js'
 import { buildSetInputValueScript } from '../../scripts/setInputValue.js'
 import { buildPerformSubmitScript, type SubmitBudgetOptions } from '../../scripts/submit.js'
 import { buildTextVerificationScript } from '../../scripts/verifyTextPlacement.js'
@@ -89,6 +88,14 @@ const buildSubmitBlock = (shouldSubmit: boolean) => `
             };`
 
 /**
+ * Tek otomatik metin aktarım yolu.
+ *
+ * Metin önce `setInputValue` üzerinden alana aktarılır. Bu yardımcı, sentetik
+ * yapıştırma → parçalı `execCommand` → `beforeinput` → DOM sırasıyla hızlı ve
+ * karakter bazlı olmayan mekanizmaları dener. Ardından içerik tam olarak
+ * doğrulanır; doğrulama başarısızsa gönderim yapılmaz ve kullanıcının mevcut
+ * taslağı korunur.
+ *
  * @param budget Test-only wait-budget overrides. Production call sites pass
  *   nothing, so the emitted script always carries the measured defaults
  *   (see `SubmitBudgetOptions`).
@@ -98,8 +105,6 @@ const generateAutoSendScript = (
   text: string,
   shouldSubmit: boolean = true,
   appendMode: boolean = false,
-  textInputMode: TextInputMode = 'auto',
-  typingSpeed: number = 30,
   budget?: SubmitBudgetOptions
 ): string => {
   const serialized = serializeAutomationConfig(config)
@@ -108,176 +113,6 @@ const generateAutoSendScript = (
     includeInputLookupForEnter: false,
     ...budget
   })
-
-  if (textInputMode === 'typing') {
-    return `
-    ${createScriptPreamble('auto_send', serialized, true)}
-${buildInjectedComposerPairHelpers()}
-        const APPEND_TEXT_MODE = ${appendMode ? 'true' : 'false'};
-
-${buildHumanTypingScript()}
-
-${buildTextVerificationScript()}
-
-${performSubmitScript}
-
-        try {
-            const inputResult = await waitForElement(config.input, 'input', diagnostics.input, config, 10000, false);
-            const inputElement = inputResult.element;
-            if (!inputElement) {
-                const error = resolveLookupError(config.input, 'input_not_found', config.health);
-                return {
-                    success: false,
-                    error,
-                    diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, error)
-                };
-            }
-${buildPairPreflight(shouldSubmit)}
-
-            const beforeTextVariants = readFieldTextVariants(inputElement);
-            await humanType(inputElement, ${safeText}, ${typingSpeed}, ${appendMode ? 'true' : 'false'});
-            if (isAborted()) {
-                __finalizeSelectorRepair(diagnostics.input, 'input', false);
-                return {
-                    success: false,
-                    error: 'cancelled',
-                    submitOutcome: 'not_attempted',
-                    diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, 'cancelled')
-                };
-            }
-
-            const placement = await verifyTextPlacementWithRetries(inputElement, ${safeText}, beforeTextVariants);
-            diagnostics.textVerifyResult = placement.applied ? 'verified' : placement.state;
-            diagnostics.textVerifyDelta = placement.delta;
-
-            if (!placement.applied) {
-                const verifyError = placement.state === 'partial' ? 'text_input_partial' : 'text_input_unverified';
-                __finalizeSelectorRepair(diagnostics.input, 'input', false);
-                return {
-                    success: false,
-                    error: verifyError,
-                    diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, verifyError)
-                };
-            }
-
-            // Text insertion really landed, so an input recovery is now an
-            // observed success. Without this the self-healing loop would only
-            // ever see "element found", which is exactly the false positive the
-            // staged promotion policy exists to prevent.
-            __finalizeSelectorRepair(diagnostics.input, 'input', true);
-${buildSubmitBlock(shouldSubmit)}
-        } catch (error) {
-            __finalizeSelectorRepair(diagnostics.input, 'input', false);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : 'script_failed',
-                diagnostics: finalizeDiagnostics(
-                    diagnostics,
-                    scriptStartedAt,
-                    error instanceof Error ? error.message : 'script_failed'
-                )
-            };
-        }
-    })();
-    `
-  }
-
-  if (textInputMode === 'auto') {
-    return `
-    ${createScriptPreamble('auto_send', serialized, true)}
-${buildInjectedComposerPairHelpers()}
-        const APPEND_TEXT_MODE = ${appendMode ? 'true' : 'false'};
-
-${buildSetInputValueScript()}
-
-${buildHumanTypingScript()}
-
-${buildTextVerificationScript()}
-
-${performSubmitScript}
-
-        try {
-            const inputResult = await waitForElement(config.input, 'input', diagnostics.input, config, 10000, false);
-            const inputElement = inputResult.element;
-            if (!inputElement) {
-                const error = resolveLookupError(config.input, 'input_not_found', config.health);
-                return {
-                    success: false,
-                    error,
-                    diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, error)
-                };
-            }
-${buildPairPreflight(shouldSubmit)}
-
-            // Doğrulama başarıyı yalnızca GÖZLENEN değişiklikle ilişkilendirir:
-            // yerleştirme öncesi içerik yakalanmadan "metin zaten alandaydı"
-            // durumu kanıt sayılamaz (eski baş/son örnek kontrolü bu yüzden
-            // yanlış pozitif üretiyordu).
-            const beforeTextVariants = readFieldTextVariants(inputElement);
-            await setInputValue(inputElement, ${safeText});
-            let placement = await verifyTextPlacementWithRetries(inputElement, ${safeText}, beforeTextVariants);
-
-            // Fallback yalnızca alan HİÇ değişmediyse: o durumda içerik
-            // eklenmemiştir, yazım güvenli bir tamamlayıcıdır. Kısmi
-            // yerleştirmede yeniden yazmak mükerrer içerik üretir; metin zaten
-            // mevcutsa (ambiguous) yapıştırmanın etkisi kanıtlanamaz.
-            if (!placement.applied && placement.state === 'unchanged') {
-                // Doğrulanamayan yapıştırma güvenli tarafta kalınarak yazımla
-                // tamamlanır; ama cap'li hızla: 100ms/karakter'lik bir ayar
-                // uzun promptta dakikalar sürer ve aynı görünümün kuyruğunu
-                // kilitler (bkz. humanTyping iptal notu). Append modunda
-                // önceki içerik korunur.
-                diagnostics.textInputFallback = 'human_typing';
-                await humanType(inputElement, ${safeText}, ${Math.min(typingSpeed, 30)}, ${appendMode ? 'true' : 'false'});
-                if (isAborted()) {
-                    __finalizeSelectorRepair(diagnostics.input, 'input', false);
-                    return {
-                        success: false,
-                        error: 'cancelled',
-                        submitOutcome: 'not_attempted',
-                        diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, 'cancelled')
-                    };
-                }
-                placement = await verifyTextPlacementWithRetries(inputElement, ${safeText}, beforeTextVariants);
-            }
-
-            diagnostics.textVerifyResult = placement.applied ? 'verified' : placement.state;
-            diagnostics.textVerifyDelta = placement.delta;
-
-            if (!placement.applied) {
-                // İçerik uygulanmış gibi davranıp göndermek yerine aşamayı
-                // açıkça bildir: submit edilmez, kullanıcı içeriği korunur.
-                // Kısmi yerleştirme ayrı kod taşır (mükerrer risk; otomatik
-                // retry yok). Selector onarımı "operation_failed" işaretlenir:
-                // seçici bulundu ama metin gerçekten girmedi.
-                const verifyError = placement.state === 'partial' ? 'text_input_partial' : 'text_input_unverified';
-                __finalizeSelectorRepair(diagnostics.input, 'input', false);
-                return {
-                    success: false,
-                    error: verifyError,
-                    diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, verifyError)
-                };
-            }
-
-            // Pasted or typed text is now verifiably inside the field: this is
-            // the "real usage" signal the self-healing loop counts.
-            __finalizeSelectorRepair(diagnostics.input, 'input', true);
-${buildSubmitBlock(shouldSubmit)}
-        } catch (error) {
-            __finalizeSelectorRepair(diagnostics.input, 'input', false);
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : 'script_failed',
-                diagnostics: finalizeDiagnostics(
-                    diagnostics,
-                    scriptStartedAt,
-                    error instanceof Error ? error.message : 'script_failed'
-                )
-            };
-        }
-    })();
-    `
-  }
 
   return `
     ${createScriptPreamble('auto_send', serialized, true)}
@@ -303,9 +138,10 @@ ${performSubmitScript}
             }
 ${buildPairPreflight(shouldSubmit)}
 
-            // "paste" modu kullanıcının açık tercihi: yazım fallback'i yoktur.
-            // Yine de doğrulamasız submit edilmez — metin gerçekten girmediyse
-            // sessizce boş gönderim yapmak yerine hata döndürülür.
+            // Doğrulama başarıyı yalnızca GÖZLENEN değişiklikle ilişkilendirir:
+            // yerleştirme öncesi içerik yakalanmadan "metin zaten alandaydı"
+            // durumu kanıt sayılamaz (eski baş/son örnek kontrolü bu yüzden
+            // yanlış pozitif üretiyordu).
             const beforeTextVariants = readFieldTextVariants(inputElement);
             await setInputValue(inputElement, ${safeText});
             const placement = await verifyTextPlacementWithRetries(inputElement, ${safeText}, beforeTextVariants);
@@ -314,6 +150,11 @@ ${buildPairPreflight(shouldSubmit)}
             diagnostics.textVerifyDelta = placement.delta;
 
             if (!placement.applied) {
+                // İçerik uygulanmış gibi davranıp göndermek yerine aşamayı
+                // açıkça bildir: submit edilmez, kullanıcı içeriği korunur.
+                // Kısmi yerleştirme ayrı kod taşır (mükerrer risk; otomatik
+                // retry yok). Selector onarımı "operation_failed" işaretlenir:
+                // seçici bulundu ama metin gerçekten girmedi.
                 const verifyError = placement.state === 'partial' ? 'text_input_partial' : 'text_input_unverified';
                 __finalizeSelectorRepair(diagnostics.input, 'input', false);
                 return {
@@ -323,6 +164,8 @@ ${buildPairPreflight(shouldSubmit)}
                 };
             }
 
+            // Pasted text is now verifiably inside the field: this is
+            // the "real usage" signal the self-healing loop counts.
             __finalizeSelectorRepair(diagnostics.input, 'input', true);
 ${buildSubmitBlock(shouldSubmit)}
         } catch (error) {

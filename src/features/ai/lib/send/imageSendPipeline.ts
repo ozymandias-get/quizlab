@@ -1,4 +1,4 @@
-import type { AiPlatform, TextInputMode } from '@shared-core/types'
+import type { AiPlatform } from '@shared-core/types'
 import type { AiContentController } from '@shared-core/types/aiContent'
 
 import { safeContentPaste } from '@shared/lib/aiContentUtils'
@@ -51,8 +51,6 @@ interface ImageSendPipelineParams {
   /** Tek mesajın tüm görsel ekleri (sıralı, data: URL). */
   imageDataUrls: string[]
   effectiveAutoSend: boolean
-  textInputMode: TextInputMode
-  typingSpeed: number
   requestStartedAt: number
   diagnostics: AiSendDiagnostics
   canUseContent: (content: AiContentController, expected?: AiContentController | null) => boolean
@@ -62,8 +60,6 @@ interface ImageSendPipelineParams {
     text: string
     submit: boolean
     append?: boolean
-    textInputMode?: TextInputMode
-    typingSpeed?: number
   }) => Promise<string | null>
   generateFocusScript: (config: ReturnType<typeof toAutomationConfig>) => Promise<string | null>
   generateWaitForSubmitReadyScript: (params: {
@@ -99,8 +95,6 @@ export async function executeImageSendPipeline(
     appendPromptAfterPaste,
     imageDataUrls,
     effectiveAutoSend,
-    textInputMode,
-    typingSpeed,
     requestStartedAt,
     diagnostics,
     canUseContent,
@@ -414,9 +408,7 @@ export async function executeImageSendPipeline(
             config: toAutomationConfig(resolved.aiConfig),
             text: effectivePromptText,
             submit: false,
-            append: shouldAppendPromptAfterPaste,
-            textInputMode,
-            typingSpeed
+            append: shouldAppendPromptAfterPaste
           }),
         onTiming: (ms) => (diagnostics.timings.promptScriptGenerationMs = ms),
         onExecuteTiming: (ms) => (diagnostics.timings.promptExecuteJavaScriptMs = ms),

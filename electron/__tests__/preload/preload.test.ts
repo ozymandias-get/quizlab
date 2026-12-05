@@ -38,9 +38,7 @@ type ExposedApi = {
       config: Record<string, unknown>,
       text: string,
       submit: boolean,
-      append?: boolean,
-      textInputMode?: 'auto' | 'paste' | 'typing',
-      typingSpeed?: number
+      append?: boolean
     ) => Promise<string | null>
   }
   onTriggerScreenshot: (callback: (type: 'selection' | 'window' | 'screen') => void) => () => void
@@ -84,9 +82,7 @@ describe('preload electronAPI', () => {
       config,
       'hello',
       false,
-      true,
-      undefined,
-      undefined
+      true
     )
     expect(invoke).toHaveBeenNthCalledWith(
       2,
@@ -95,9 +91,7 @@ describe('preload electronAPI', () => {
       config,
       'hello-2',
       true,
-      false,
-      undefined,
-      undefined
+      false
     )
     expect(invoke).toHaveBeenNthCalledWith(3, IPC_CHANNELS.CLEAR_AI_MODEL_DATA, {
       id: 'chatgpt',

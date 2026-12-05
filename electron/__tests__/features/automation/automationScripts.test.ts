@@ -13,6 +13,8 @@ describe('automationScripts', () => {
     document.body.innerHTML = ''
     delete (window as typeof window & { __quizlabReaderAutomationCache?: unknown })
       .__quizlabReaderAutomationCache
+    delete (window as typeof window & { __quizlabSpaNavListenerInstalled?: unknown })
+      .__quizlabSpaNavListenerInstalled
   })
 
   it('reuses cached input elements across repeated sends', async () => {
@@ -38,6 +40,31 @@ describe('automationScripts', () => {
     expect(secondResult.diagnostics.input.strategy).toBe('cache')
     expect(secondResult.diagnostics.input.cacheHits).toBeGreaterThan(0)
     expect(querySpy.mock.calls.length).toBe(queryCountAfterFirstRun)
+  })
+
+  it('registers the SPA navigation listener only once across injections', async () => {
+    document.body.innerHTML = `
+            <textarea id="input"></textarea>
+            <button id="send" type="button">Send</button>
+        `
+    const addSpy = vi.spyOn(window, 'addEventListener')
+    const countSpaNavListeners = () =>
+      addSpy.mock.calls.filter(([type]) => type === '__quizlabSpaNav').length
+
+    const script = generateAutoSendScript(
+      { input: '#input', button: '#send', submitMode: 'click' },
+      'hello',
+      false
+    )
+
+    await window.eval(script)
+    const afterFirst = countSpaNavListeners()
+    await window.eval(script)
+    await window.eval(script)
+
+    expect(afterFirst).toBe(1)
+    expect(countSpaNavListeners()).toBe(1)
+    addSpy.mockRestore()
   })
 
   it.each([null, '#nonexistent-selector'])(
@@ -455,7 +482,7 @@ describe('automationScripts', () => {
     const CONFIG = { input: '#input', button: '#send', submitMode: 'click' } as const
 
     it('actually substitutes every budget when one is supplied', () => {
-      const script = generateAutoSendScript(CONFIG, 'hello', true, false, 'auto', 30, {
+      const script = generateAutoSendScript(CONFIG, 'hello', true, false, {
         submitBudgetMs: 400,
         unconfiguredButtonProbeMs: 120,
         stableBlockedExitMs: 50,
@@ -473,7 +500,7 @@ describe('automationScripts', () => {
     })
 
     it('falls back to production budgets when an override is unusable', () => {
-      const script = generateAutoSendScript(CONFIG, 'hello', true, false, 'auto', 30, {
+      const script = generateAutoSendScript(CONFIG, 'hello', true, false, {
         submitBudgetMs: Number.NaN,
         stableBlockedExitMs: -1,
         observeAttempts: 0
@@ -496,7 +523,7 @@ describe('automationScripts', () => {
    * yazılıyordu (30ms/karakter → uzun promptlarda dakikalar + kuyruk kilidi).
    */
   describe('paste application verification', () => {
-    it('does not fall back to character typing when the editor rewrote block newlines', async () => {
+    it('does not emit per-character input when the editor rewrote block newlines', async () => {
       document.body.innerHTML = `
               <div role="textbox" contenteditable="true" id="composer">draft</div>
               <button id="send" type="button">Send</button>
@@ -530,50 +557,9 @@ describe('automationScripts', () => {
       const result = await window.eval(script)
 
       expect(result.success).toBe(true)
-      // Karakter karakter yazım her karakter için bir `input` event üretir;
-      // onlarca event fallback'in çalıştığının doğrudan kanıtıdır.
+      // Metin tek seferde aktarılır: karakter başına bir `input` event
+      // üretilseydi olay sayısı prompt uzunluğuyla ölçeklenirdi.
       expect(inputEvents.length).toBeLessThanOrEqual(3)
-      expect(result.diagnostics.textInputFallback).toBeFalsy()
-      expect(result.diagnostics.textInputStrategy).not.toBe('human_typing')
-    })
-
-    it('records the human-typing fallback and caps its speed when the paste is unverifiable', async () => {
-      document.body.innerHTML = `
-              <div role="textbox" contenteditable="true" id="composer"></div>
-              <button id="send" type="button">Send</button>
-          `
-      const composer = document.getElementById('composer') as HTMLDivElement
-
-      // Editör içeriği hiç gözlemlenebilir kılmıyor: doğrulama başarısız
-      // kalır ve güvenli taraf (yazım fallback'i) devreye girer.
-      const rawTextContent = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent')
-      Object.defineProperty(composer, 'textContent', {
-        configurable: true,
-        get() {
-          return ''
-        },
-        set(value: string) {
-          rawTextContent?.set?.call(this, value)
-        }
-      })
-
-      const script = generateAutoSendScript(
-        { input: '#composer', button: '#send', submitMode: 'click' },
-        'hello',
-        false,
-        false,
-        'auto',
-        100
-      )
-
-      // typingSpeed 100 olsa bile fallback hızı üretimde 30ms ile sınırlıdır:
-      // yüzlerce karakterlik bir prompt'un fallback'te dakikalarca yazılması
-      // engellenir. Bu davranış humanTyping.test.ts'te gerçek zamanlı olarak
-      // da doğrulanır; buradaki iddia fallback'in SEÇİLDİĞİ.
-      const result = await window.eval(script)
-
-      expect(result.diagnostics.textInputFallback).toBe('human_typing')
-      expect(result.diagnostics.textInputStrategy).toBe('human_typing')
     })
 
     it('never touches the system clipboard during a synthetic paste', async () => {
@@ -643,9 +629,7 @@ describe('automationScripts', () => {
         { input: '#input', submitMode: 'enter_key' },
         'hello',
         true,
-        false,
-        'auto',
-        1
+        false
       )
 
       // Sabit settle, yalnızca etkileşim kapısı olmayan enter_key yolunda
@@ -809,13 +793,12 @@ describe('automationScripts', () => {
         expect(textarea.value).toBe(prompt)
         expect(result.diagnostics.textVerifyResult).toBe('verified')
         expect(result.diagnostics.textInputStrategy).toBe('value_setter')
-        expect(result.diagnostics.textInputFallback).toBeFalsy()
         expect(result.diagnostics.setInputMs).toBeTypeOf('number')
       },
       15000
     )
 
-    it('accepts editor line-ending normalization without a typing fallback', async () => {
+    it('accepts editor line-ending normalization without extra input events', async () => {
       document.body.innerHTML = `
               <div contenteditable="true" id="composer"></div>
               <button id="send" type="button">Send</button>
@@ -846,11 +829,10 @@ describe('automationScripts', () => {
 
       expect(result.success).toBe(true)
       expect(result.diagnostics.textVerifyResult).toBe('verified')
-      expect(result.diagnostics.textInputFallback).toBeFalsy()
       expect(inputEvents.length).toBeLessThanOrEqual(3)
     })
 
-    it('catches a late DOM update within the retry window without typing', async () => {
+    it('catches a late DOM update within the retry window without per-character input', async () => {
       document.body.innerHTML = `
               <textarea id="input"></textarea>
               <button id="send" type="button">Send</button>
@@ -862,14 +844,13 @@ describe('automationScripts', () => {
 
         expect(result.success).toBe(true)
         expect(result.diagnostics.textVerifyResult).toBe('verified')
-        expect(result.diagnostics.textInputFallback).toBeFalsy()
       } finally {
         restore()
       }
     })
 
     // Üç kısmi-yerleştirme biçimi tek bir davranışın varyantları: hiçbiri
-    // "başarılı" sayılmamalı, hiçbiri fallback tetiklememeli ve hiçbiri
+    // "başarılı" sayılmamalı, hiçbiri mükerrer yazım tetiklememeli ve hiçbiri
     // sessizce gönderim yapmamalı. `middle` biçimi eski baş/son-40 kontrolünün
     // yanlış pozitifini kilitler: ilk 40 ve son 40 karakter mevcut ama orta
     // kısım hiç girmemiş.
@@ -894,18 +875,17 @@ describe('automationScripts', () => {
         expect(result.success).toBe(false)
         expect(result.error).toBe('text_input_partial')
         expect(result.diagnostics.textVerifyResult).toBe('partial')
-        expect(result.diagnostics.textInputFallback).toBeFalsy()
         expect(result.diagnostics.input.operationSucceeded).toBe(false)
         expect(clicks).not.toHaveBeenCalled()
         const textarea = document.getElementById('input') as HTMLTextAreaElement
-        // Kısmi içerik kullanıcıya bırakılır; hiçbir fallback mükerrer ekleme yapmaz.
+        // Kısmi içerik kullanıcıya bırakılır; hiçbir ek yazım mükerrer ekleme yapmaz.
         expect(textarea.value).toBe(placed)
       } finally {
         restore()
       }
     })
 
-    it('never reports success when nothing was placed, even after the typing fallback', async () => {
+    it('never reports success when nothing was placed', async () => {
       document.body.innerHTML = `
               <textarea id="input"></textarea>
               <button id="send" type="button">Send</button>
@@ -922,7 +902,6 @@ describe('automationScripts', () => {
 
         expect(result.success).toBe(false)
         expect(result.error).toBe('text_input_unverified')
-        expect(result.diagnostics.textInputFallback).toBe('human_typing')
         expect(result.diagnostics.textVerifyResult).toBe('unchanged')
         expect(clicks).not.toHaveBeenCalled()
         const textarea = document.getElementById('input') as HTMLTextAreaElement
@@ -946,8 +925,7 @@ describe('automationScripts', () => {
         expect(result.success).toBe(false)
         expect(result.error).toBe('text_input_unverified')
         expect(result.diagnostics.textVerifyResult).toBe('ambiguous')
-        // Metin zaten alanda: fallback çalıştırmak mükerrer ekleme üretirdi.
-        expect(result.diagnostics.textInputFallback).toBeFalsy()
+        // Metin zaten alanda: yeniden yazmak mükerrer ekleme üretirdi.
         expect(clicks).not.toHaveBeenCalled()
         const textarea = document.getElementById('input') as HTMLTextAreaElement
         expect(textarea.value).toBe('hello')
@@ -956,7 +934,7 @@ describe('automationScripts', () => {
       }
     })
 
-    it('returns an explicit error in paste-only mode instead of submitting blind', async () => {
+    it('returns an explicit error instead of submitting when the transfer cannot be verified', async () => {
       document.body.innerHTML = `
               <textarea id="input"></textarea>
               <button id="send" type="button">Send</button>
@@ -964,12 +942,11 @@ describe('automationScripts', () => {
       const clicks = countSendClicks()
       const restore = installTextareaWriteTransform((_next, previous) => previous)
       try {
-        const script = generateAutoSendScript(config, 'hello', true, false, 'paste')
+        const script = generateAutoSendScript(config, 'hello', true, false)
         const result = await window.eval(script)
 
         expect(result.success).toBe(false)
         expect(result.error).toBe('text_input_unverified')
-        expect(result.diagnostics.textInputFallback).toBeFalsy()
         expect(clicks).not.toHaveBeenCalled()
       } finally {
         restore()

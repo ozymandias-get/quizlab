@@ -4,10 +4,6 @@
 
 export type SubmitMode = 'click' | 'enter_key' | 'mixed'
 
-export type TextInputMode = 'auto' | 'paste' | 'typing'
-
-export const TEXT_INPUT_MODE_VALUES: readonly TextInputMode[] = ['auto', 'paste', 'typing'] as const
-
 /**
  * Selector lifecycle health.
  *
@@ -216,8 +212,6 @@ export interface AutomationExecutionDiagnostics {
    * içerik veya kullanıcı verisi taşımaz.
    */
   textInputStrategy?: string | null
-  /** Yapıştırma doğrulanamadığı için yazım fallback'i kullanıldıysa dolu. */
-  textInputFallback?: string | null
   /**
    * Metin yerleştirme doğrulamasının sonucu: `verified` (tam içerik doğrulandı),
    * `partial` (alan değişti ama içerik eksik/bozuk), `ambiguous` (metin zaten

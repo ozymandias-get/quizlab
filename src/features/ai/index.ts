@@ -20,7 +20,6 @@ export {
   type QuickPresetKey,
   useQuickAiPresets
 } from './hooks/useQuickAiPresets'
-export { TYPING_SPEED_OPTIONS, useTextInputMode } from './hooks/useTextInputMode'
 export { prepareImageForUpload } from './lib/imageDownscale'
 export {
   createRecentAiWorkEntry,

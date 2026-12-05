@@ -32,7 +32,6 @@ const ApiChatTab = lazy(() => import('../ApiSettingsTab'))
 const NotificationsTab = lazy(() => import('../NotificationsTab'))
 const AiLifecycleTab = lazy(() => import('../AiLifecycleTab'))
 const BottomBarSettingsTab = lazy(() => import('../BottomBarSettingsTab'))
-const TextInputModeTab = lazy(() => import('../TextInputModeTab'))
 const SiteSessionsTab = lazy(() => import('../siteSessions/SiteSessionsTab'))
 const StorageTab = lazy(() => import('../StorageTab'))
 
@@ -41,7 +40,6 @@ export const SETTINGS_TAB_COMPONENTS: Record<SettingsTabId, ComponentType<Settin
   models: ModelsTab,
   sites: SitesTab,
   'ai-lifecycle': AiLifecycleTab,
-  'text-muted-mode': TextInputModeTab,
   'site-sessions': SiteSessionsTab,
   selectors: SelectorsTabWrapper,
   notifications: NotificationsTab,

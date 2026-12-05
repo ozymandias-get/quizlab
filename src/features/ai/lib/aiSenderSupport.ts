@@ -224,7 +224,7 @@ export function queueForContent<T>(
   // version mismatch, not via shared mutation).
   //
   // Version mismatch only stops the *next* pipeline step. If a script is
-  // already executing, tell the page to abort it as well so a long typing run
+  // already executing, tell the page to abort it as well so a long-running script
   // or submit wait cannot keep writing while the new send is queued.
   if (contentRunningVersions.has(content)) requestAutomationAbort(content)
 

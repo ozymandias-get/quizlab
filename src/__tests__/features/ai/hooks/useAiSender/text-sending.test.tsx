@@ -10,10 +10,6 @@ vi.mock('@features/ai/hooks/usePrompts', () => ({
   usePrompts: mockState.mockUsePrompts
 }))
 
-vi.mock('@features/ai/hooks/useTextInputMode', () => ({
-  useTextInputMode: mockState.mockUseTextInputMode
-}))
-
 import { useAiSender } from '@features/ai/hooks/useAiSender'
 
 import { act, renderHook } from '@testing-library/react'
@@ -66,9 +62,7 @@ describe('useAiSender - text sending', () => {
       expect.objectContaining({ input: '#input' }),
       'hello',
       false,
-      true,
-      'auto',
-      30
+      true
     )
     expect(mockContent.executeJavaScript).toHaveBeenCalled()
     expect(res.diagnostics?.tabId).toBe('tab-1')
@@ -132,9 +126,7 @@ describe('useAiSender - text sending', () => {
       expect.anything(),
       'Act as a expert\n\nhello',
       false,
-      true,
-      'auto',
-      30
+      true
     )
   })
 
@@ -165,9 +157,7 @@ describe('useAiSender - text sending', () => {
       expect.anything(),
       'Act as a expert\n\nFocus on key terms\n\nhello',
       true,
-      true,
-      'auto',
-      30
+      true
     )
   })
 

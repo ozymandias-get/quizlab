@@ -76,18 +76,14 @@ describe('useAutomationApi', () => {
       config: mockConfig as any,
       text: 'Hello',
       submit: true,
-      append: false,
-      textInputMode: 'type' as any,
-      typingSpeed: 50
+      append: true
     }
     const script = await result.current.mutateAsync(params)
     expect(mockAutomation.generateAutoSendScript).toHaveBeenCalledWith(
       mockConfig,
       'Hello',
       true,
-      false,
-      'type',
-      50
+      true
     )
     expect(script).toBe('console.log("autoSend")')
 
@@ -103,9 +99,7 @@ describe('useAutomationApi', () => {
       mockConfig,
       'Hi',
       false,
-      false,
-      undefined,
-      undefined
+      false
     )
   })
 

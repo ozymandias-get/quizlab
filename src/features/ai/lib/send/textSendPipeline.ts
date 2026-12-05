@@ -1,5 +1,4 @@
 import type { AiPlatform } from '@shared-core/types'
-import type { TextInputMode } from '@shared-core/types'
 import type { AiContentController } from '@shared-core/types/aiContent'
 
 import type { QueryClient } from '@tanstack/react-query'
@@ -66,8 +65,6 @@ interface TextSendPipelineParams {
   promptText?: string
   text: string
   effectiveAutoSend: boolean
-  textInputMode: TextInputMode
-  typingSpeed: number
   requestStartedAt: number
   diagnostics: AiSendDiagnostics
   canUseContent: (content: AiContentController, expected?: AiContentController | null) => boolean
@@ -76,8 +73,6 @@ interface TextSendPipelineParams {
     text: string
     submit: boolean
     append?: boolean
-    textInputMode?: TextInputMode
-    typingSpeed?: number
   }) => Promise<string | null>
 }
 
@@ -96,8 +91,6 @@ export async function executeTextSendPipeline(
     promptText,
     text,
     effectiveAutoSend,
-    textInputMode,
-    typingSpeed,
     requestStartedAt,
     diagnostics,
     canUseContent,
@@ -139,9 +132,7 @@ export async function executeTextSendPipeline(
         config: toAutomationConfig(resolved.aiConfig),
         text: finalText,
         submit: effectiveAutoSend,
-        append: true,
-        textInputMode,
-        typingSpeed
+        append: true
       }),
     onTiming: (ms) => (diagnostics.timings.scriptGenerationMs = ms),
     onExecuteTiming: (ms) => (diagnostics.timings.executeJavaScriptMs = ms),

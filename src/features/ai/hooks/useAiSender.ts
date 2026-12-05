@@ -34,7 +34,6 @@ import type {
   SendTextResult
 } from '../model/types'
 import { usePrompts } from './usePrompts'
-import { useTextInputMode } from './useTextInputMode'
 
 /** A registry entry that satisfies the selector shape required by the send pipeline. */
 type SenderRegistry = Record<string, AiPlatform>
@@ -47,7 +46,6 @@ export function useAiSender(
   activeTabId?: string
 ): UseAiSenderReturn {
   const { activePromptText } = usePrompts()
-  const { textInputMode, typingSpeed } = useTextInputMode()
   const queryClient = useQueryClient()
   const { mutateAsync: generateAutoSendScript } = useGenerateAutoSendScript()
   const { mutateAsync: generateFocusScript } = useGenerateFocusScript()
@@ -166,8 +164,6 @@ export function useAiSender(
             promptText: options.promptText,
             text,
             effectiveAutoSend,
-            textInputMode,
-            typingSpeed,
             requestStartedAt,
             diagnostics,
             canUseContent,
@@ -186,8 +182,6 @@ export function useAiSender(
       executeQueued,
       generateAutoSendScript,
       queryClient,
-      textInputMode,
-      typingSpeed,
       contentRef
     ]
   )
@@ -243,8 +237,6 @@ export function useAiSender(
             appendPromptAfterPaste: options.appendPromptAfterPaste,
             imageDataUrls,
             effectiveAutoSend,
-            textInputMode,
-            typingSpeed,
             requestStartedAt,
             diagnostics,
             canUseContent,
@@ -271,8 +263,6 @@ export function useAiSender(
       generateFocusScript,
       generateWaitForSubmitReadyScript,
       queryClient,
-      textInputMode,
-      typingSpeed,
       contentRef
     ]
   )

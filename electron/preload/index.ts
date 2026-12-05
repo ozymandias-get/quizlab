@@ -17,7 +17,7 @@ const electronApi: ElectronApi = {
       unwrapIpcResult(
         typedInvoke(IPC_CHANNELS.GET_AUTOMATION_SCRIPTS, 'generateClickSendScript', config)
       ),
-    generateAutoSendScript: (config, text, submit, append, textInputMode, typingSpeed) =>
+    generateAutoSendScript: (config, text, submit, append) =>
       unwrapIpcResult(
         typedInvoke(
           IPC_CHANNELS.GET_AUTOMATION_SCRIPTS,
@@ -25,9 +25,7 @@ const electronApi: ElectronApi = {
           config,
           text,
           submit,
-          append === true,
-          textInputMode,
-          typingSpeed
+          append === true
         )
       ),
     generateValidateSelectorsScript: (config) =>

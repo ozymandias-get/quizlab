@@ -10,10 +10,6 @@ vi.mock('@features/ai/hooks/usePrompts', () => ({
   usePrompts: mockState.mockUsePrompts
 }))
 
-vi.mock('@features/ai/hooks/useTextInputMode', () => ({
-  useTextInputMode: mockState.mockUseTextInputMode
-}))
-
 import { useAiSender } from '@features/ai/hooks/useAiSender'
 
 import { act, renderHook } from '@testing-library/react'
@@ -109,9 +105,7 @@ describe('useAiSender - image sending', () => {
       expect.anything(),
       'Describe this',
       false,
-      true,
-      'auto',
-      30
+      true
     )
     expect(mockGenerateWaitForSubmitReadyScript).toHaveBeenCalledWith(
       expect.anything(),
@@ -228,9 +222,7 @@ describe('useAiSender - image sending', () => {
       expect.anything(),
       'Bu grafiği açıkla',
       false,
-      true,
-      'auto',
-      30
+      true
     )
   })
 
@@ -280,13 +272,6 @@ describe('useAiSender - image sending', () => {
       })
     })
 
-    expect(mockGenerateAutoSendScript).toHaveBeenCalledWith(
-      expect.anything(),
-      'note',
-      false,
-      false,
-      'auto',
-      30
-    )
+    expect(mockGenerateAutoSendScript).toHaveBeenCalledWith(expect.anything(), 'note', false, false)
   })
 })

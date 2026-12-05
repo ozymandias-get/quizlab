@@ -1,4 +1,4 @@
-import type { AutomationConfig, TextInputMode } from '@shared-core/types'
+import type { AutomationConfig } from '@shared-core/types'
 import type {
   AutomationScriptAction,
   AutomationScriptArgsByAction,
@@ -42,14 +42,8 @@ const actionGuard: {
   generateClickSendScript: (args): args is [config: Record<string, unknown>] => isObject(args[0]),
   generateAutoSendScript: (
     args
-  ): args is [
-    config: AutomationConfig,
-    text: string,
-    submit: boolean,
-    append?: boolean,
-    textInputMode?: TextInputMode,
-    typingSpeed?: number
-  ] => isObject(args[0]) && typeof args[1] === 'string' && typeof args[2] === 'boolean',
+  ): args is [config: AutomationConfig, text: string, submit: boolean, append?: boolean] =>
+    isObject(args[0]) && typeof args[1] === 'string' && typeof args[2] === 'boolean',
   generateValidateSelectorsScript: (args): args is [config: Record<string, unknown>] =>
     isObject(args[0]),
   generateWaitForSubmitReadyScript: (
@@ -63,8 +57,8 @@ const actionHandlers: {
 } = {
   generateFocusScript: (config) => generateFocusScript(config),
   generateClickSendScript: (config) => generateClickSendScript(config),
-  generateAutoSendScript: (config, text, submit, append, textInputMode, typingSpeed) =>
-    generateAutoSendScript(config, text, submit, append === true, textInputMode, typingSpeed),
+  generateAutoSendScript: (config, text, submit, append) =>
+    generateAutoSendScript(config, text, submit, append === true),
   generateValidateSelectorsScript: (config) => generateValidateSelectorsScript(config),
   generateWaitForSubmitReadyScript: (config, options) =>
     generateWaitForSubmitReadyScript(config, options)

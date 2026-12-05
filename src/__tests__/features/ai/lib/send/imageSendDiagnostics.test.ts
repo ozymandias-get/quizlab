@@ -58,8 +58,6 @@ function baseParams(overrides: Record<string, unknown> = {}) {
     activePromptText: null,
     imageDataUrls: [PNG],
     effectiveAutoSend: true,
-    textInputMode: 'value' as never,
-    typingSpeed: 0,
     requestStartedAt: Date.now(),
     diagnostics,
     canUseContent: vi.fn().mockReturnValue(true),
