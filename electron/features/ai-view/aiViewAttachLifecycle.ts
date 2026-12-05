@@ -308,23 +308,9 @@ export function attachAiView(request: AiViewAttachRequest): Promise<AiViewAttach
  * lifecycle slot (or from `destroyAllAiViews`, which drains the queues first), so
  * it cannot race a pending attach for the same id.
  */
-function destroyEntry(viewId: string, strictClose = false): boolean {
+function destroyEntry(viewId: string): boolean {
   const entry = views.get(viewId)
   if (!entry) return false
-
-  // The platform-deletion path needs a real close. Close first, while the
-  // entry is still owned by the map, so a failed `close()` leaves the view
-  // tracked and a retry can try again. The general path keeps its old order
-  // and best-effort behaviour for tab closes and shutdown.
-  if (strictClose && !entry.webContents.isDestroyed()) {
-    try {
-      entry.webContents.close()
-    } catch (error) {
-      Logger.warn('[AiView] webContents.close() failed for a deleting platform:', error)
-      return false
-    }
-  }
-
   views.delete(viewId)
 
   try {
@@ -360,7 +346,7 @@ function destroyEntry(viewId: string, strictClose = false): boolean {
     // View may already be detached.
   }
 
-  if (!strictClose && !entry.webContents.isDestroyed()) {
+  if (!entry.webContents.isDestroyed()) {
     // `close()` is Electron's teardown for a WebContents we own: it drops the
     // renderer process instead of leaving an orphaned one behind.
     //
@@ -392,17 +378,81 @@ export function destroyAiView(viewId: string): Promise<boolean> {
 }
 
 /**
+ * A close that was requested but has not produced `destroyed` yet.
+ *
+ * Electron's `close()` with the default options does not wait for
+ * `beforeunload`, but the WebContents is not necessarily destroyed in the same
+ * tick. A real Electron probe showed `isDestroyed()` still false immediately
+ * and after a 0 ms timer; the `destroyed` event arrives later. Wiping the
+ * partition before that event would let the still-live page write its session
+ * back. The timeout only covers a close that never settles; it is not a retry
+ * loop.
+ */
+const PLATFORM_VIEW_CLOSE_TIMEOUT_MS = 1000
+
+type PlatformViewDeletionResult = 'closed' | 'not_owned' | 'close_failed'
+
+function closeWebContentsForPlatformDeletion(entry: ManagedAiView): Promise<boolean> {
+  const webContents = entry.webContents
+  if (webContents.isDestroyed()) return Promise.resolve(true)
+
+  return new Promise((resolve) => {
+    let settled = false
+    let timeout: NodeJS.Timeout | null = null
+
+    const finish = (destroyed: boolean) => {
+      if (settled) return
+      settled = true
+      try {
+        webContents.removeListener('destroyed', onDestroyed)
+      } catch {
+        // A WebContents that has already emitted `destroyed` may reject
+        // listener operations; the event has done its job.
+      }
+      if (timeout) {
+        clearTimeout(timeout)
+        timeout = null
+      }
+      resolve(destroyed)
+    }
+
+    const onDestroyed = () => finish(true)
+
+    webContents.once('destroyed', onDestroyed)
+    timeout = setTimeout(() => finish(false), PLATFORM_VIEW_CLOSE_TIMEOUT_MS)
+
+    try {
+      webContents.close()
+    } catch (error) {
+      Logger.warn('[AiView] webContents.close() failed for a deleting platform:', error)
+      finish(false)
+    }
+  })
+}
+
+/**
  * Strict teardown used only by platform deletion.
  *
- * A failed `close()` must leave the entry in the map and report false: the
- * caller then keeps the platform record and the user can retry. The general
- * destroy path keeps its best-effort close so tab closes and shutdown are not
- * made brittle by one guest.
+ * The sourceKey is checked again when the queued operation actually runs: the
+ * same view id may have been re-attached to another platform while this
+ * destroy waited behind an attach in the per-view queue. Only the expected
+ * platform is closed; a missing or re-owned view is already safe for this
+ * deletion.
  */
-function destroyAiViewForPlatformDeletion(viewId: string): Promise<boolean> {
+function destroyAiViewForPlatformDeletion(
+  viewId: string,
+  expectedSourceKey: string
+): Promise<PlatformViewDeletionResult> {
   const id = parseViewId(viewId)
-  if (!id) return Promise.resolve(false)
-  return enqueueLifecycle(id, () => destroyEntry(id, true))
+  if (!id) return Promise.resolve('not_owned')
+
+  return enqueueLifecycle(id, async () => {
+    const entry = views.get(id)
+    if (!entry || entry.sourceKey !== expectedSourceKey) return 'not_owned'
+
+    if (!(await closeWebContentsForPlatformDeletion(entry))) return 'close_failed'
+    return destroyEntry(id) ? 'closed' : 'not_owned'
+  })
 }
 
 export function destroyAllAiViews(): Promise<void> {
@@ -433,8 +483,10 @@ export async function destroyAiViewsForPlatform(modelId: string): Promise<void> 
     .filter((entry) => entry.sourceKey === sourceKey)
     .map((entry) => entry.viewId)
 
-  const results = await Promise.all(ids.map((viewId) => destroyAiViewForPlatformDeletion(viewId)))
-  if (results.some((destroyed) => !destroyed)) {
+  const results = await Promise.all(
+    ids.map((viewId) => destroyAiViewForPlatformDeletion(viewId, sourceKey))
+  )
+  if (results.includes('close_failed')) {
     throw new Error('platform_view_close_failed')
   }
 }
