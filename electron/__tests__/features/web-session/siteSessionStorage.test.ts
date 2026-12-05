@@ -17,8 +17,12 @@ vi.mock('electron', () => {
     lastScript = ''
     setUserAgent = () => {}
 
-    once(event: string, listener: Listener): void {
+    on(event: string, listener: Listener): void {
       this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener])
+    }
+
+    once(event: string, listener: Listener): void {
+      this.on(event, listener)
     }
 
     removeListener(event: string, listener: Listener): void {
@@ -46,13 +50,24 @@ vi.mock('electron', () => {
       return this.destroyed
     }
 
-    executeJavaScript(script: string): Promise<number> {
-      this.lastScript = script
-      return Promise.resolve(1)
+    executeJavaScriptInIsolatedWorld(
+      _worldId: number,
+      scripts: { code: string }[]
+    ): Promise<unknown> {
+      this.lastScript = scripts[0]?.code ?? ''
+      return Promise.resolve({ written: 1, failed: 0, rolledBack: false, rollbackFailed: false })
     }
   }
 
   class FakeBrowserWindow {
+    static getFocusedWindow(): null {
+      return null
+    }
+
+    static getAllWindows(): unknown[] {
+      return []
+    }
+
     readonly webContents = new FakeWebContents()
     destroyed = false
     readonly options: unknown
@@ -68,6 +83,8 @@ vi.mock('electron', () => {
 
     destroy(): void {
       this.destroyed = true
+      this.webContents.destroyed = true
+      this.webContents.emit('destroyed')
     }
   }
 
@@ -125,7 +142,12 @@ describe('site session storage import', () => {
       [{ key: 'userToken', value: 'test-token' }]
     )
 
-    expect(result).toEqual({ written: 1, failed: 0 })
+    expect(result).toEqual({
+      written: 1,
+      failed: 0,
+      rolledBack: false,
+      rollbackFailed: false
+    })
     expect(state.flushCalls).toBe(1)
     const window = lastWindow()
     expect(window.options).toMatchObject({
@@ -137,10 +159,12 @@ describe('site session storage import', () => {
     expect(window.destroyed).toBe(true)
   })
 
-  it('refuses an origin that is not a web address', async () => {
-    const result = await importSiteSessionStorage('persist:ai_deepseek', 'not-a-url', [
-      { key: 'userToken', value: 'test-token' }
-    ])
+  it('refuses a plain-http origin', async () => {
+    const result = await importSiteSessionStorage(
+      'persist:ai_deepseek',
+      'http://chat.deepseek.com',
+      [{ key: 'userToken', value: 'test-token' }]
+    )
 
     expect(result).toEqual({ written: 0, failed: 1, error: 'invalid_origin' })
     expect(state.windows).toHaveLength(0)
@@ -165,5 +189,77 @@ describe('site session storage import', () => {
     expect(result.written).toBe(0)
     expect(result.failed).toBe(1)
     expect(result.error).toBe('origin_changed')
+  })
+
+  it('blocks a navigation to another origin while the write window is open', async () => {
+    const navigation = { defaultPrevented: false, preventDefault: () => {} }
+    navigation.preventDefault = () => {
+      navigation.defaultPrevented = true
+    }
+    const loadSpy = vi
+      .spyOn(state.FakeWebContents.prototype, 'loadURL')
+      .mockImplementation(function (this: any, ..._args: unknown[]) {
+        this.url = 'https://chat.deepseek.com/'
+        this.emit('will-navigate', navigation, 'https://evil.example/')
+        queueMicrotask(() => this.emit('dom-ready'))
+        return Promise.resolve()
+      })
+
+    const result = await importSiteSessionStorage(
+      'persist:ai_deepseek',
+      'https://chat.deepseek.com',
+      [{ key: 'userToken', value: 'test-token' }]
+    )
+
+    loadSpy.mockRestore()
+    expect(navigation.defaultPrevented).toBe(true)
+    expect(result.written).toBe(1)
+  })
+
+  it('catches a main-frame failure after a subframe failure', async () => {
+    const loadSpy = vi
+      .spyOn(state.FakeWebContents.prototype, 'loadURL')
+      .mockImplementation(function (this: any, ..._args: unknown[]) {
+        this.url = 'https://chat.deepseek.com/'
+        queueMicrotask(() => {
+          this.emit('did-fail-load', {}, -1, 'subframe failed', '', false)
+          this.emit('did-fail-load', {}, -2, 'main frame failed', '', true)
+        })
+        return Promise.resolve()
+      })
+
+    const result = await importSiteSessionStorage(
+      'persist:ai_deepseek',
+      'https://chat.deepseek.com',
+      [{ key: 'userToken', value: 'test-token' }]
+    )
+
+    loadSpy.mockRestore()
+    expect(result.written).toBe(0)
+    expect(result.failed).toBe(1)
+    expect(result.error).toBe('load_failed')
+  })
+
+  it('closes the hidden window and reports a load timeout', async () => {
+    vi.useFakeTimers()
+    const loadSpy = vi
+      .spyOn(state.FakeWebContents.prototype, 'loadURL')
+      .mockImplementation(function (this: any, ..._args: unknown[]) {
+        this.url = 'https://chat.deepseek.com/'
+        return new Promise<void>(() => {})
+      })
+
+    const pending = importSiteSessionStorage('persist:ai_deepseek', 'https://chat.deepseek.com', [
+      { key: 'userToken', value: 'test-token' }
+    ])
+    await vi.advanceTimersByTimeAsync(15_000)
+    const result = await pending
+
+    loadSpy.mockRestore()
+    vi.useRealTimers()
+    expect(result.written).toBe(0)
+    expect(result.failed).toBe(1)
+    expect(result.error).toBe('load_timeout')
+    expect(lastWindow().destroyed).toBe(true)
   })
 })

@@ -118,17 +118,23 @@ function parseStoragePayload(value: unknown): SiteSessionStoragePacket | null | 
   if (!Array.isArray(candidate.local)) return null
   if (candidate.local.length > MAX_SITE_SESSION_STORAGE_ENTRIES) return null
 
+  const prohibited = new Set(['__proto__', 'constructor', 'prototype'])
+  const seen = new Set<string>()
   const local: SiteSessionStoragePacket['local'] = []
-  let totalLength = 0
+  let totalBytes = 0
   for (const entry of candidate.local) {
     if (typeof entry !== 'object' || entry === null) return null
     const key = (entry as { key?: unknown }).key
     const entryValue = (entry as { value?: unknown }).value
     if (typeof key !== 'string' || typeof entryValue !== 'string') return null
-    if (!key || key.length > MAX_SITE_SESSION_STORAGE_KEY_LENGTH) return null
-    if (entryValue.length > MAX_SITE_SESSION_STORAGE_VALUE_LENGTH) return null
-    totalLength += key.length + entryValue.length
-    if (totalLength > MAX_SITE_SESSION_STORAGE_TOTAL_LENGTH) return null
+    if (!key || prohibited.has(key) || seen.has(key)) return null
+    const keyBytes = Buffer.byteLength(key, 'utf8')
+    const valueBytes = Buffer.byteLength(entryValue, 'utf8')
+    if (keyBytes > MAX_SITE_SESSION_STORAGE_KEY_LENGTH) return null
+    if (valueBytes > MAX_SITE_SESSION_STORAGE_VALUE_LENGTH) return null
+    totalBytes += keyBytes + valueBytes
+    if (totalBytes > MAX_SITE_SESSION_STORAGE_TOTAL_LENGTH) return null
+    seen.add(key)
     local.push({ key, value: entryValue })
   }
 

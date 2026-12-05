@@ -87,6 +87,7 @@
   "ws_error_session_restore_failed": "The previous session could not be restored after the failed import. Import the session again.",
   "ws_error_flush_failed": "The session cookies were written but could not be saved to disk.",
   "ws_error_storage_import_failed": "The cookies were imported, but the site's browser storage could not be written. Open the site in Chrome and try the transfer again.",
+  "ws_error_storage_restore_failed": "The site's browser storage could not be written and the previous values could not be restored. Clear this site's session and sign in again.",
   "ws_error_invalid_origin": "The site's storage origin is not a valid web address.",
   "ws_error_packet_too_large": "The session was too big to transfer; Chrome sent more cookies than the bridge accepts.",
   "ws_error_switch_off_wipe_failed": "The switch was turned off but the session could not be cleared.",

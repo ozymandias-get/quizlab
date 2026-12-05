@@ -64,7 +64,13 @@ const importSiteSessionStorage = vi.fn(
     _partition: string,
     _origin: string,
     entries: { key: string; value: string }[]
-  ): Promise<{ written: number; failed: number; error?: string }> => ({
+  ): Promise<{
+    written: number
+    failed: number
+    rolledBack?: boolean
+    rollbackFailed?: boolean
+    error?: string
+  }> => ({
     written: entries.length,
     failed: 0
   })
@@ -254,6 +260,14 @@ describe('site session packet parsing', () => {
       { local: [{ key: '', value: 'v' }] },
       { local: [{ key: 'a'.repeat(129), value: 'v' }] },
       { local: [{ key: 'a', value: 'v'.repeat(32 * 1024 + 1) }] },
+      { local: [{ key: 'a', value: '😀'.repeat(9000) }] },
+      {
+        local: [
+          { key: 'a', value: 'v' },
+          { key: 'a', value: 'w' }
+        ]
+      },
+      { local: [{ key: '__proto__', value: 'v' }] },
       { local: Array.from({ length: 17 }, (_, index) => ({ key: `key-${index}`, value: 'v' })) }
     ]) {
       expect(
@@ -559,6 +573,28 @@ describe('site session bridge', () => {
       [{ key: 'userToken', value: 'token-value' }]
     )
     expect(recordResult).toHaveBeenCalledWith('deepseek', 'imported', undefined)
+  })
+
+  it('reports a failed storage rollback with its own reason code', async () => {
+    activeTargets.list = [DEEPSEEK_TARGET]
+    read.mockResolvedValue(stateWithDeepseek(true))
+    importSiteSessionStorage.mockResolvedValueOnce({
+      written: 0,
+      failed: 1,
+      rollbackFailed: true,
+      error: 'write_failed'
+    })
+
+    const outcome = await acceptSiteSessionPacket({
+      targetId: 'deepseek',
+      status: 'ok',
+      cookies: [{ name: 'waf', value: 'v', domain: '.deepseek.com', secure: true }],
+      storage: { local: [{ key: 'userToken', value: 'token-value' }] }
+    })
+
+    expect(outcome.accepted).toBe(true)
+    expect(outcome.importSucceeded).toBe(true)
+    expect(recordResult).toHaveBeenCalledWith('deepseek', 'imported', 'storage_restore_failed')
   })
 
   it('reports a storage write failure without hiding the cookie import', async () => {

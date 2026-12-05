@@ -36,19 +36,26 @@ export function getSiteSessionStorageKeys(siteId: string): readonly string[] {
 /**
  * Whether a key may be read from the browser and written into a partition.
  *
- * The allowlist is the first gate; this one also rejects keys that could modify
- * an object prototype if a caller ever passed the key to a plain object.
+ * The key must match the allowlist exactly. Trimming would accept
+ * `" userToken "` and then write that different key into the partition, which
+ * is not the key the site reads. A key with surrounding whitespace is rejected.
  */
 export function isAllowedSiteSessionStorageKey(siteId: string, key: string): boolean {
-  const normalized = typeof key === 'string' ? key.trim() : ''
-  if (!normalized || PROHIBITED_KEYS.has(normalized)) return false
-  return getSiteSessionStorageKeys(siteId).includes(normalized)
+  if (typeof key !== 'string' || key.length === 0) return false
+  if (PROHIBITED_KEYS.has(key)) return false
+  return getSiteSessionStorageKeys(siteId).includes(key)
 }
 
-/** The largest key and value the bridge accepts for one storage entry. */
+/**
+ * The storage limits, in UTF-8 bytes.
+ *
+ * The packet parser measures bytes, not JavaScript string length: a string of
+ * 32K multi-byte characters is much larger than a 32K-byte value. The
+ * extension measures the same way so a value it sends is not refused by the app.
+ */
 export const MAX_SITE_SESSION_STORAGE_KEY_LENGTH = 128
 export const MAX_SITE_SESSION_STORAGE_VALUE_LENGTH = 32 * 1024
 /** The largest number of entries one site may carry. */
 export const MAX_SITE_SESSION_STORAGE_ENTRIES = 16
-/** The largest combined key + value size of one site's storage packet. */
+/** The largest combined key + value size of one site's storage packet, in bytes. */
 export const MAX_SITE_SESSION_STORAGE_TOTAL_LENGTH = 48 * 1024

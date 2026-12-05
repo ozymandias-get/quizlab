@@ -989,10 +989,32 @@ function normalizeCookie(cookie) {
   }
 }
 
-/** The largest value one storage entry may carry. */
+/** The largest value one storage entry may carry, in UTF-8 bytes. */
 const MAX_STORAGE_VALUE_LENGTH = 32 * 1024
+/** The largest combined key + value size of one site's storage payload. */
+const MAX_STORAGE_TOTAL_LENGTH = 48 * 1024
 /** How long a temporary storage tab gets to finish loading. */
 const STORAGE_TAB_TIMEOUT_MS = 10_000
+/** How long the page may take to answer the storage read. */
+const STORAGE_READ_TIMEOUT_MS = 5_000
+const storageByteLength = (value) => new TextEncoder().encode(value).length
+
+/** Rejects a promise that does not settle within the given time. */
+function withTimeout(promise, timeoutMs, message) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), timeoutMs)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      }
+    )
+  })
+}
 
 /** Waits until a tab has finished loading, or reports that it did not. */
 async function waitForTabComplete(tabId, timeoutMs = STORAGE_TAB_TIMEOUT_MS) {
@@ -1045,39 +1067,44 @@ async function readTargetLocalStorage(target, allowTemporaryTab = false) {
       if (!complete) return { entries: [], tabOpen: false }
     }
 
-    const injection = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: (storageKeys) => {
-        const entries = []
-        for (const key of storageKeys) {
-          try {
-            const value = window.localStorage.getItem(key)
-            if (typeof value === 'string') entries.push({ key, value })
-          } catch {
-            // A key the page refuses to read is skipped, not reported.
+    const injection = await withTimeout(
+      chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: (storageKeys) => {
+          const entries = []
+          for (const key of storageKeys) {
+            try {
+              const value = window.localStorage.getItem(key)
+              if (typeof value === 'string') entries.push({ key, value })
+            } catch {
+              // A key the page refuses to read is skipped, not reported.
+            }
           }
-        }
-        return entries
-      },
-      args: [keys]
-    })
+          return entries
+        },
+        args: [keys]
+      }),
+      STORAGE_READ_TIMEOUT_MS,
+      'storage_read_timeout'
+    )
     const result = Array.isArray(injection) ? injection[0] : null
     const rawEntries = Array.isArray(result?.result) ? result.result : []
     const entries = []
+    let totalBytes = 0
     for (const entry of rawEntries) {
       if (!entry || typeof entry !== 'object') continue
       if (!keys.includes(entry.key) || typeof entry.value !== 'string') continue
-      if (entry.value.length > MAX_STORAGE_VALUE_LENGTH) continue
+      const valueBytes = storageByteLength(entry.value)
+      if (valueBytes > MAX_STORAGE_VALUE_LENGTH) return { entries: [], tabOpen: true }
+      totalBytes += storageByteLength(entry.key) + valueBytes
+      if (totalBytes > MAX_STORAGE_TOTAL_LENGTH) return { entries: [], tabOpen: true }
       entries.push({ key: entry.key, value: entry.value })
     }
     return { entries, tabOpen: true }
-  } catch (error) {
-    console.warn(
-      '[Quizlab Bridge] The browser storage of',
-      target.siteId,
-      'could not be read:',
-      errorMessage(error)
-    )
+  } catch {
+    // The raw error can carry a page URL. The site id and the outcome are
+    // enough for the log; no storage key or value is ever logged.
+    console.warn('[Quizlab Bridge] The browser storage of', target.siteId, 'could not be read.')
     return { entries: [], tabOpen: false }
   } finally {
     if (createdTabId !== null) {
@@ -1085,6 +1112,7 @@ async function readTargetLocalStorage(target, allowTemporaryTab = false) {
         await chrome.tabs.remove(createdTabId)
       } catch {
         // The tab may already be gone; nothing else to release.
+        console.warn('[Quizlab Bridge] The temporary storage tab could not be closed.')
       }
     }
   }

@@ -403,6 +403,7 @@ async function handleSiteSessionPacket(
   // again here: the packet parser bounds the data, but the site decides which
   // keys are its own.
   let storageFailed = false
+  let storageRollbackFailed = false
   let storageWritten = 0
   const storageEntries = packet.storage?.local ?? []
   const storageEligible =
@@ -428,6 +429,7 @@ async function handleSiteSessionPacket(
       )
       storageWritten = storageResult.written
       storageFailed = storageResult.failed > 0 || storageResult.error !== undefined
+      storageRollbackFailed = storageResult.rollbackFailed === true
     }
   }
 
@@ -449,6 +451,7 @@ async function handleSiteSessionPacket(
   let error = 'import_failed'
   if (rollbackFailed) error = 'session_restore_failed'
   else if (flushFailed) error = 'flush_failed'
+  else if (storageRollbackFailed) error = 'storage_restore_failed'
   else if (storageFailed) error = 'storage_import_failed'
 
   if (rollbackFailed) {

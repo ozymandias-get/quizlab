@@ -41,6 +41,7 @@ describe('site session auth modes', () => {
     expect(getSiteSessionStorageKeys('deepseek')).toContain('userToken')
     expect(isAllowedSiteSessionStorageKey('deepseek', 'userToken')).toBe(true)
     expect(isAllowedSiteSessionStorageKey('deepseek', 'not-a-key')).toBe(false)
+    expect(isAllowedSiteSessionStorageKey('deepseek', ' userToken ')).toBe(false)
     expect(isAllowedSiteSessionStorageKey('chatgpt', 'userToken')).toBe(false)
   })
 
