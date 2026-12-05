@@ -13,7 +13,7 @@
  * test-only hook in the manager itself.
  */
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const addChildView = vi.fn()
 const removeChildView = vi.fn()
@@ -139,7 +139,15 @@ vi.mock('../../../app/window/permissionPolicy.js', () => ({
 }))
 
 vi.mock('../../../features/ai/aiManager.js', () => ({
-  AI_REGISTRY: {},
+  AI_REGISTRY: {
+    chatgpt: {
+      id: 'chatgpt',
+      name: 'ChatGPT',
+      displayName: 'ChatGPT',
+      url: 'https://chatgpt.com',
+      partition: 'persist:ai_chatgpt'
+    }
+  },
   INACTIVE_PLATFORMS: {},
   CHROME_USER_AGENT: 'Mozilla/5.0 Chrome/999'
 }))
@@ -192,6 +200,7 @@ vi.mock('../../../features/ai/customPlatformStore.js', () => ({
 const manager = await import('../../../features/ai-view/aiWebContentsViewManager.js')
 
 const CUSTOM = { kind: 'ai-platform' as const, modelId: 'custom_1' }
+const CHATGPT = { kind: 'ai-platform' as const, modelId: 'chatgpt' }
 
 /** Lets the attach reach the point where it is waiting on the store. */
 async function reachAttach(): Promise<void> {
@@ -300,6 +309,85 @@ describe('AiWebContentsViewManager - attach / destroy ordering', () => {
 
     expect(manager.listManagedAiViewIds()).toEqual([])
     expect(manager.getManagedAiView('tab-F')).toBeNull()
+  })
+})
+
+describe('AiWebContentsViewManager - platform deletion guard', () => {
+  afterEach(async () => {
+    storeGate.releaseAll()
+    manager.endPlatformDeletion('custom_1')
+    await manager.destroyAllAiViews()
+  })
+
+  it('blocks a new attach while the platform is being deleted', async () => {
+    await manager.destroyAllAiViews()
+    WebContentsViewMock.mockClear()
+
+    expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
+
+    await expect(manager.attachAiView({ viewId: 'tab-G', source: CUSTOM })).rejects.toThrow(
+      'platform_deletion_in_progress'
+    )
+    expect(WebContentsViewMock).not.toHaveBeenCalled()
+
+    manager.endPlatformDeletion('custom_1')
+    const attached = await manager.attachAiView({ viewId: 'tab-G', source: CUSTOM })
+    expect(attached.generation).toBeGreaterThan(0)
+  })
+
+  it('stops an attach that was already resolving when deletion begins', async () => {
+    await manager.destroyAllAiViews()
+    WebContentsViewMock.mockClear()
+
+    storeGate.block(1)
+    const pending = manager.attachAiView({ viewId: 'tab-H', source: CUSTOM })
+    await reachAttach()
+    expect(manager.getManagedAiView('tab-H')).toBeNull()
+
+    expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
+    storeGate.releaseAll()
+
+    await expect(pending).rejects.toThrow('platform_deletion_in_progress')
+    expect(WebContentsViewMock).not.toHaveBeenCalled()
+    expect(manager.getManagedAiView('tab-H')).toBeNull()
+  })
+
+  it('does not close a view that the same id moved to another platform', async () => {
+    await manager.destroyAllAiViews()
+    await manager.attachAiView({ viewId: 'shared-tab', source: CUSTOM })
+
+    expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
+    await manager.attachAiView({ viewId: 'shared-tab', source: CHATGPT })
+    expect(manager.getManagedAiView('shared-tab')?.sourceKey).toBe('ai:chatgpt')
+
+    await manager.destroyAiViewsForPlatform('custom_1')
+    expect(manager.getManagedAiView('shared-tab')?.sourceKey).toBe('ai:chatgpt')
+  })
+
+  it('keeps a view tracked while its strict close fails, then closes it on retry', async () => {
+    await manager.destroyAllAiViews()
+    await manager.attachAiView({ viewId: 'tab-close', source: CUSTOM })
+    const entry = manager.getManagedAiView('tab-close')!
+    vi.mocked(entry.webContents.close).mockImplementationOnce(() => {
+      throw new Error('close failed')
+    })
+
+    await expect(manager.destroyAiViewsForPlatform('custom_1')).rejects.toThrow(
+      'platform_view_close_failed'
+    )
+    expect(manager.getManagedAiView('tab-close')).not.toBeNull()
+
+    await manager.destroyAiViewsForPlatform('custom_1')
+    expect(manager.getManagedAiView('tab-close')).toBeNull()
+  })
+
+  it('releases a failed deletion guard and allows a retry', () => {
+    expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
+    expect(manager.beginPlatformDeletion('custom_1')).toBe(false)
+
+    manager.endPlatformDeletion('custom_1')
+    expect(manager.isPlatformDeletionInProgress('custom_1')).toBe(false)
+    expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
   })
 })
 

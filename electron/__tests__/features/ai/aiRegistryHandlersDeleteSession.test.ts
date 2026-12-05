@@ -10,6 +10,22 @@ const forget = vi.fn()
 const deleteItem = vi.fn(async (_id: string) => true)
 const destroyAiViewsForPlatform = vi.fn(async (_id: string) => undefined)
 const events = vi.hoisted(() => [] as string[])
+const deletionGuard = vi.hoisted(() => new Set<string>())
+const destroyControl = vi.hoisted(() => {
+  let resolveStarted: () => void = () => {}
+  let resolveRelease: () => void = () => {}
+  return {
+    blockNext: false,
+    started: new Promise<void>((resolve) => {
+      resolveStarted = resolve
+    }),
+    released: new Promise<void>((resolve) => {
+      resolveRelease = resolve
+    }),
+    markStarted: () => resolveStarted(),
+    release: () => resolveRelease()
+  }
+})
 
 const trustedSender = { id: 1, getURL: vi.fn(() => 'http://localhost:5173') }
 const sessions = new Map<string, FakeSession>()
@@ -100,8 +116,24 @@ vi.mock('../../../features/ai/customPlatformStore.js', () => ({
 }))
 
 vi.mock('../../../features/ai-view/aiWebContentsViewManager.js', () => ({
+  beginPlatformDeletion: (id: string) => {
+    events.push(`begin:${id}`)
+    if (deletionGuard.has(id)) return false
+    deletionGuard.add(id)
+    return true
+  },
+  endPlatformDeletion: (id: string) => {
+    deletionGuard.delete(id)
+    events.push(`end:${id}`)
+  },
+  isPlatformDeletionInProgress: (id: string) => deletionGuard.has(id),
   destroyAiViewsForPlatform: async (id: string) => {
     events.push(`destroy:${id}`)
+    if (destroyControl.blockNext) {
+      destroyControl.blockNext = false
+      destroyControl.markStarted()
+      await destroyControl.released
+    }
     return destroyAiViewsForPlatform(id)
   }
 }))
@@ -120,6 +152,8 @@ describe('deleting a custom AI platform', () => {
     destroyAiViewsForPlatform.mockReset().mockResolvedValue(undefined)
     sessions.clear()
     events.length = 0
+    deletionGuard.clear()
+    destroyControl.blockNext = false
   })
 
   async function deletePlatform(id: string) {
@@ -159,6 +193,7 @@ describe('deleting a custom AI platform', () => {
     await deletePlatform(DELETED_ID)
 
     expect(events).toEqual([
+      `begin:${DELETED_ID}`,
       `destroy:${DELETED_ID}`,
       'cache',
       'storage',
@@ -166,8 +201,43 @@ describe('deleting a custom AI platform', () => {
       'flush-storage',
       'flush-cookies',
       'delete',
-      `destroy:${DELETED_ID}`
+      `destroy:${DELETED_ID}`,
+      `end:${DELETED_ID}`
     ])
+  })
+
+  it('returns a failure and releases the guard when the views cannot be closed', async () => {
+    destroyAiViewsForPlatform.mockRejectedValueOnce(new Error('close failed'))
+
+    const result = await deletePlatform(DELETED_ID)
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'internal_error' } })
+    expect(deleteItem).not.toHaveBeenCalled()
+    expect(deletionGuard.has(DELETED_ID)).toBe(false)
+  })
+
+  it('lets the platform be retried after a failed deletion', async () => {
+    destroyAiViewsForPlatform.mockRejectedValueOnce(new Error('close failed'))
+    expect(await deletePlatform(DELETED_ID)).toMatchObject({ ok: false })
+
+    const retry = await deletePlatform(DELETED_ID)
+    expect(retry).toMatchObject({ ok: true, data: true })
+    expect(deleteItem).toHaveBeenCalledWith(DELETED_ID)
+  })
+
+  it('serialises two deletions of the same platform', async () => {
+    destroyControl.blockNext = true
+
+    const first = deletePlatform(DELETED_ID)
+    await destroyControl.started
+
+    const second = await deletePlatform(DELETED_ID)
+    expect(second).toMatchObject({ ok: false, error: { code: 'internal_error' } })
+
+    destroyControl.release()
+    expect(await first).toMatchObject({ ok: true, data: true })
+    expect(deleteItem).toHaveBeenCalledTimes(1)
+    expect(deletionGuard.has(DELETED_ID)).toBe(false)
   })
 
   it('keeps the platform when the session cannot be completely cleared', async () => {

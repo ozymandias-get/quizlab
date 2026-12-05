@@ -15,7 +15,11 @@ import { setupAiSession } from '../../app/window/sessions.js'
 import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
-import { destroyAiViewsForPlatform } from '../ai-view/aiWebContentsViewManager.js'
+import {
+  beginPlatformDeletion,
+  destroyAiViewsForPlatform,
+  endPlatformDeletion
+} from '../ai-view/aiWebContentsViewManager.js'
 import { getSiteSessionConfig } from '../web-session/siteSessionConfig.js'
 import { AI_REGISTRY, CHROME_USER_AGENT, DEFAULT_AI_ID, INACTIVE_PLATFORMS } from './aiManager.js'
 import { filterLegacySitePlatforms, getCustomPlatformStore } from './customPlatformStore.js'
@@ -223,6 +227,9 @@ export function registerAiRegistryHandlers() {
       if (typeof id !== 'string' || !CUSTOM_AI_ID_REGEX.test(id)) {
         return success(false)
       }
+      if (!beginPlatformDeletion(id)) {
+        return failure('internal_error', 'The AI platform is already being deleted.')
+      }
       try {
         const partition = `persist:ai_custom_${id}`
 
@@ -274,6 +281,8 @@ export function registerAiRegistryHandlers() {
         const message = error instanceof Error ? error.message : String(error)
         Logger.error('[IPC] Failed to delete custom AI:', message)
         return failure('internal_error', message)
+      } finally {
+        endPlatformDeletion(id)
       }
     },
     requireTrustedIpcSender,

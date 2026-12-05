@@ -18,6 +18,7 @@ import {
   emit,
   enqueueLifecycle,
   isAlive,
+  isPlatformDeletionInProgress,
   lifecycleTails,
   type ManagedAiView,
   nextGeneration,
@@ -276,13 +277,28 @@ function attachResolved(
   }
 }
 
+function isDeletionBlocked(source: AiViewAttachRequest['source']): boolean {
+  return source.kind === 'ai-platform' && isPlatformDeletionInProgress(source.modelId)
+}
+
 export function attachAiView(request: AiViewAttachRequest): Promise<AiViewAttachResponse> {
   const viewId = parseViewId(request?.viewId)
   if (!viewId) return Promise.reject(new Error('invalid_view_id'))
+  if (isDeletionBlocked(request.source)) {
+    return Promise.reject(new Error('platform_deletion_in_progress'))
+  }
 
   return enqueueLifecycle(viewId, async () => {
+    // The attach may have been queued before the deletion began. Re-check
+    // before the target read and once more after it: the store read is the
+    // only await between "this platform is still allowed" and creating a
+    // WebContentsView.
+    if (isDeletionBlocked(request.source)) throw new Error('platform_deletion_in_progress')
+
     const target = await resolveAiViewTarget(request.source)
     if (!target) throw new Error('unknown_view_target')
+    if (isDeletionBlocked(request.source)) throw new Error('platform_deletion_in_progress')
+
     return attachResolved(viewId, request, target)
   })
 }
@@ -292,9 +308,23 @@ export function attachAiView(request: AiViewAttachRequest): Promise<AiViewAttach
  * lifecycle slot (or from `destroyAllAiViews`, which drains the queues first), so
  * it cannot race a pending attach for the same id.
  */
-function destroyEntry(viewId: string): boolean {
+function destroyEntry(viewId: string, strictClose = false): boolean {
   const entry = views.get(viewId)
   if (!entry) return false
+
+  // The platform-deletion path needs a real close. Close first, while the
+  // entry is still owned by the map, so a failed `close()` leaves the view
+  // tracked and a retry can try again. The general path keeps its old order
+  // and best-effort behaviour for tab closes and shutdown.
+  if (strictClose && !entry.webContents.isDestroyed()) {
+    try {
+      entry.webContents.close()
+    } catch (error) {
+      Logger.warn('[AiView] webContents.close() failed for a deleting platform:', error)
+      return false
+    }
+  }
+
   views.delete(viewId)
 
   try {
@@ -330,7 +360,7 @@ function destroyEntry(viewId: string): boolean {
     // View may already be detached.
   }
 
-  if (!entry.webContents.isDestroyed()) {
+  if (!strictClose && !entry.webContents.isDestroyed()) {
     // `close()` is Electron's teardown for a WebContents we own: it drops the
     // renderer process instead of leaving an orphaned one behind.
     //
@@ -361,6 +391,20 @@ export function destroyAiView(viewId: string): Promise<boolean> {
   return enqueueLifecycle(id, () => destroyEntry(id))
 }
 
+/**
+ * Strict teardown used only by platform deletion.
+ *
+ * A failed `close()` must leave the entry in the map and report false: the
+ * caller then keeps the platform record and the user can retry. The general
+ * destroy path keeps its best-effort close so tab closes and shutdown are not
+ * made brittle by one guest.
+ */
+function destroyAiViewForPlatformDeletion(viewId: string): Promise<boolean> {
+  const id = parseViewId(viewId)
+  if (!id) return Promise.resolve(false)
+  return enqueueLifecycle(id, () => destroyEntry(id, true))
+}
+
 export function destroyAllAiViews(): Promise<void> {
   // Ids with a queued-but-unfinished lifecycle operation are included: their view
   // does not exist yet, so listing `views` alone would let a pending attach
@@ -389,5 +433,8 @@ export async function destroyAiViewsForPlatform(modelId: string): Promise<void> 
     .filter((entry) => entry.sourceKey === sourceKey)
     .map((entry) => entry.viewId)
 
-  await Promise.all(ids.map((viewId) => destroyAiView(viewId)))
+  const results = await Promise.all(ids.map((viewId) => destroyAiViewForPlatformDeletion(viewId)))
+  if (results.some((destroyed) => !destroyed)) {
+    throw new Error('platform_view_close_failed')
+  }
 }

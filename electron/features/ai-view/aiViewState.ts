@@ -102,6 +102,34 @@ export interface ManagedAiView {
 export const views = new Map<string, ManagedAiView>()
 let generationCounter = 0
 
+/**
+ * AI platforms whose deletion is in progress.
+ *
+ * A deletion is asynchronous: it closes the live guests, wipes the partition
+ * and only then removes the registry record. Without this guard an attach that
+ * is already resolving its target can create a new view after the first
+ * destroy and write cookies back into a session the user is deleting.
+ *
+ * The set is process-local and deliberately tiny: one entry per platform, held
+ * only for the duration of the delete IPC call.
+ */
+const deletingPlatforms = new Set<string>()
+
+export function beginPlatformDeletion(modelId: string): boolean {
+  const id = modelId.trim()
+  if (!id || deletingPlatforms.has(id)) return false
+  deletingPlatforms.add(id)
+  return true
+}
+
+export function endPlatformDeletion(modelId: string): void {
+  deletingPlatforms.delete(modelId.trim())
+}
+
+export function isPlatformDeletionInProgress(modelId: string): boolean {
+  return deletingPlatforms.has(modelId.trim())
+}
+
 /** The next view generation; every snapshot and document token is keyed on it. */
 export function nextGeneration(): number {
   return ++generationCounter

@@ -30,7 +30,14 @@ export {
   destroyAllAiViews
 } from './aiViewAttachLifecycle.js'
 export { detachAiViewHost, releaseAllAiViewHosts, syncAiViewHost } from './aiViewHostSync.js'
-export { getManagedAiView, listManagedAiViewIds, setAiViewEventSink } from './aiViewState.js'
+export {
+  beginPlatformDeletion,
+  endPlatformDeletion,
+  getManagedAiView,
+  isPlatformDeletionInProgress,
+  listManagedAiViewIds,
+  setAiViewEventSink
+} from './aiViewState.js'
 
 /**
  * How long an identical navigation may stay "in flight" before a repeat is
