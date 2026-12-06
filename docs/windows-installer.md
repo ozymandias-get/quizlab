@@ -130,13 +130,21 @@ Rules:
   resetting it.
 - **Explicit opt-out survives upgrades.** The app writes
   `HKCU\Software\Quizlab Reader\Integrations\PdfContextMenu` (`1` enabled,
-  `0` disabled) only after a successful Settings action. The installer reads
-  it in `customInit` (before the old uninstaller removes the verb) and skips
-  recreating the entry when it is `0`. A fresh install still creates the
-  entry by default. An install from before this preference existed is
-  migrated from the verb itself: present = enabled, absent on an existing
-  install = the user removed it. Uninstall clears both the verb and the
-  preference.
+  `0` disabled) before it changes the verb, and verifies the value can be read
+  back. The installer reads it in `customInit` (before the old uninstaller
+  removes the verb) and skips recreating the entry when it is `0`. A fresh
+  install still creates the entry by default. An install from before this
+  preference existed is migrated from the verb itself: a label **or** a command
+  value means the verb exists and is treated as enabled (a missing label alone
+  does not prove an opt-out); a completely absent verb on an existing install
+  is treated as the user's opt-out. If the hive or preference cannot be read,
+  the installer leaves both the verb and the preference untouched instead of
+  guessing. Uninstall clears both the verb and the preference.
+- **Preference-first writes.** Both the runtime manager and the installer
+  record the intended preference before changing the verb. A failed label,
+  icon, command or delete step is reported as a failure and leaves the
+  preference pointing at the user's last explicit choice; the next run can
+  repair or finish the cleanup instead of silently reversing that choice.
 - **Multi-select** starts one process per selected file (Explorer
   behavior for a plain verb). Each instance forwards its path to the
   running window via `second-instance`, so every selected PDF still
@@ -151,11 +159,14 @@ Rules:
   (status / install / remove) and the Settings → About row. It only
   writes and deletes the verb key above.
 - **Status is validated, not just detected.** The manager reads the registry
-  command and requires a quoted executable matching the running app, the
-  `%1` PDF argument, and an existing executable. A registration pointing at
-  an old install, missing `%1`, malformed, or unreadable is reported as
-  `repair`/`unknown` instead of "installed". An unpackaged DEV build is
-  read-only and never rewrites the production entry.
+  command and accepts only the exact `"<exe>" "%1"` shape QuizLab writes. It
+  requires the executable to match the running app and exist. A registration
+  pointing at an old install, missing/unquoted `%1`, extra arguments, broken
+  quotes, malformed values, or an unreadable key is reported as
+  `repair`/`unknown` instead of "installed". Exit code 1 from `reg.exe` is not
+  treated as "missing" on its own: the parent key listing (and a hive probe)
+  must confirm the key is absent. An unpackaged DEV build is read-only and
+  never rewrites the production entry.
 - **Upgrade** rewrites the keys idempotently (no duplicate entries).
   **Uninstall** deletes the `QuizlabReader` verb key and the preference.
 - Out of scope on purpose: no default `.pdf` association, no custom URL

@@ -1,8 +1,8 @@
 /**
- * Static contract check for the NSIS include. This is not an installer
- * execution test: it pins the branches that keep an explicitly disabled
- * context-menu entry disabled across upgrades, and the cleanup performed on
- * uninstall. Real install/upgrade verification still needs a Windows VM.
+ * Static contract check for the NSIS include plus the installed
+ * electron-builder template order. This is not an installer execution test:
+ * real fresh-install / upgrade / uninstall verification still needs a Windows
+ * VM or an isolated test account.
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -12,6 +12,21 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const installer = readFileSync(join(ROOT, 'installer', 'installer.nsh'), 'utf-8')
+const customInstall = installer.slice(
+  installer.indexOf('!macro customInstall'),
+  installer.indexOf('!macro customUnInstall')
+)
+
+const nsisTemplates = join(ROOT, 'node_modules', 'app-builder-lib', 'templates', 'nsis')
+const installerTemplate = readFileSync(join(nsisTemplates, 'installer.nsi'), 'utf-8')
+const installSectionTemplate = readFileSync(join(nsisTemplates, 'installSection.nsh'), 'utf-8')
+const uninstallerTemplate = readFileSync(join(nsisTemplates, 'uninstaller.nsh'), 'utf-8')
+
+function indexOfOrFail(source: string, needle: string): number {
+  const index = source.indexOf(needle)
+  expect(index, `missing: ${needle}`).toBeGreaterThanOrEqual(0)
+  return index
+}
 
 describe('installer.nsh context-menu preference', () => {
   it('keeps the per-user verb scope', () => {
@@ -30,12 +45,47 @@ describe('installer.nsh context-menu preference', () => {
     expect(installer).toContain('$QuizlabPdfMenuPreference')
   })
 
+  it('probes registry readability and reads both label and command', () => {
+    expect(installer).toContain('EnumRegKey $0 HKCU "Software" 0')
+    expect(installer).toContain('StrCpy $QuizlabPdfMenuPreference "unknown"')
+    expect(installer).toContain('ReadRegStr $QuizlabPdfMenuLabel HKCU "${QUIZLAB_PDF_MENU_KEY}" ""')
+    expect(installer).toContain(
+      `ReadRegStr $QuizlabPdfMenuCommand HKCU "\${QUIZLAB_PDF_MENU_KEY}\\command" ""`
+    )
+    expect(installer).toContain('${OrIf} $QuizlabPdfMenuCommand != ""')
+    expect(installer).toContain(
+      'EnumRegKey $1 HKCU "Software\\Classes\\SystemFileAssociations\\.pdf\\shell" $0'
+    )
+    expect(installer).toContain('StrCmp $1 "QuizlabReader"')
+  })
+
   it('does not recreate the entry when the user disabled it', () => {
     expect(installer).toMatch(/\$QuizlabPdfMenuPreference == "0"/)
     expect(installer).toContain('DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"')
     expect(installer).toContain(
       'WriteRegStr HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}" "0"'
     )
+  })
+
+  it('records the preference before changing the verb in either branch', () => {
+    const disabledPref = indexOfOrFail(
+      customInstall,
+      'WriteRegStr HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}" "0"'
+    )
+    const deleteVerb = indexOfOrFail(customInstall, 'DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"')
+    const enabledPref = indexOfOrFail(
+      customInstall,
+      'WriteRegStr HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}" "1"'
+    )
+    const writeLabel = indexOfOrFail(customInstall, 'WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" ""')
+
+    expect(disabledPref).toBeLessThan(deleteVerb)
+    expect(enabledPref).toBeLessThan(writeLabel)
+  })
+
+  it('leaves the state untouched when the registry is unreadable', () => {
+    expect(installer).toContain('$QuizlabPdfMenuPreference == "unknown"')
+    expect(installer).toContain('$QuizlabRegistryReadable == "0"')
   })
 
   it('rewrites an enabled entry to the current install directory with %1', () => {
@@ -47,14 +97,42 @@ describe('installer.nsh context-menu preference', () => {
     )
   })
 
-  it('clears the verb, preference and legacy COM key on uninstall', () => {
-    expect(installer).toMatch(/!macro customUnInstall/)
-    expect(installer).toContain('DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"')
-    expect(installer).toContain(
+  it('clears the preference, verb and legacy COM key on uninstall', () => {
+    const uninstall = installer.slice(installer.indexOf('!macro customUnInstall'))
+    const clearPreference = indexOfOrFail(
+      uninstall,
       'DeleteRegValue HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}"'
     )
+    const deleteVerb = indexOfOrFail(uninstall, 'DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"')
+
+    expect(clearPreference).toBeLessThan(deleteVerb)
     expect(installer).toContain(
       'DeleteRegKey HKCU "Software\\Classes\\CLSID\\{C7D9E4A1-5B2F-4C8D-9E1F-2A3B4C5D6E7F}"'
     )
+  })
+})
+
+describe('electron-builder NSIS template order', () => {
+  it('runs customInit after initMultiUser and before the old uninstaller', () => {
+    const initMultiUser = indexOfOrFail(installerTemplate, '!insertmacro initMultiUser')
+    const customInit = indexOfOrFail(installerTemplate, '!insertmacro customInit')
+    const installSection = indexOfOrFail(installSectionTemplate, '!insertmacro customInstall')
+    const uninstallOld = indexOfOrFail(
+      installSectionTemplate,
+      '!insertmacro uninstallOldVersion SHELL_CONTEXT'
+    )
+
+    expect(initMultiUser).toBeLessThan(customInit)
+    expect(uninstallOld).toBeLessThan(installSection)
+  })
+
+  it('runs customUnInstall before the uninstaller removes the install registry keys', () => {
+    const customUnInstall = indexOfOrFail(uninstallerTemplate, '!insertmacro customUnInstall')
+    const deleteUninstallKey = indexOfOrFail(
+      uninstallerTemplate,
+      'DeleteRegKey SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}"'
+    )
+
+    expect(customUnInstall).toBeLessThan(deleteUninstallKey)
   })
 })

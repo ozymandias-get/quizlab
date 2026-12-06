@@ -32,6 +32,9 @@
 Var QuizlabHadPreviousInstall
 Var QuizlabPdfMenuPreference
 Var QuizlabPdfMenuLabel
+Var QuizlabPdfMenuCommand
+Var QuizlabPdfMenuVerbExists
+Var QuizlabRegistryReadable
 
 !macro customHeader
   !system "echo QuizLab Reader custom NSIS header loaded"
@@ -55,15 +58,55 @@ Var QuizlabPdfMenuLabel
     StrCpy $QuizlabHadPreviousInstall "1"
   ${EndIf}
 
+  ; Probe read access without requiring a value that may legitimately be
+  ; absent. HKCU\Software always exists; EnumRegKey only succeeds when the
+  ; hive is readable, which separates "missing" from "cannot read".
+  ClearErrors
+  EnumRegKey $0 HKCU "Software" 0
+  ${If} ${Errors}
+    StrCpy $QuizlabRegistryReadable "0"
+  ${Else}
+    StrCpy $QuizlabRegistryReadable "1"
+  ${EndIf}
+
   ReadRegStr $QuizlabPdfMenuPreference HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}"
   ReadRegStr $QuizlabPdfMenuLabel HKCU "${QUIZLAB_PDF_MENU_KEY}" ""
+  ReadRegStr $QuizlabPdfMenuCommand HKCU "${QUIZLAB_PDF_MENU_KEY}\command" ""
 
-  ${If} $QuizlabPdfMenuPreference == ""
-    ; Installs from before this preference always created the verb. A missing
-    ; verb on an existing install is therefore evidence that the user removed
-    ; it in Settings; a fresh install keeps the historical default (enabled).
-    ; No preference is invented for an install that did not exist.
-    ${If} $QuizlabPdfMenuLabel != ""
+  ; A label alone is not proof that the verb was intentionally disabled: an
+  ; old/partial write can leave the label out while the command still exists.
+  ; Either value is evidence of an existing verb. When both are missing, also
+  ; check the key itself so an empty/corrupt verb is not mistaken for opt-out.
+  StrCpy $QuizlabPdfMenuVerbExists "0"
+  ${If} $QuizlabPdfMenuLabel != ""
+  ${OrIf} $QuizlabPdfMenuCommand != ""
+    StrCpy $QuizlabPdfMenuVerbExists "1"
+  ${Else}
+    StrCpy $0 "0"
+    quizlab_enum_verb:
+      ClearErrors
+      EnumRegKey $1 HKCU "Software\Classes\SystemFileAssociations\.pdf\shell" $0
+      IfErrors quizlab_enum_verb_done
+      StrCmp $1 "" quizlab_enum_verb_done
+      StrCmp $1 "QuizlabReader" 0 quizlab_enum_verb_next
+        StrCpy $QuizlabPdfMenuVerbExists "1"
+        Goto quizlab_enum_verb_done
+      quizlab_enum_verb_next:
+      IntOp $0 $0 + 1
+      Goto quizlab_enum_verb
+    quizlab_enum_verb_done:
+  ${EndIf}
+
+  ${If} $QuizlabRegistryReadable == "0"
+    ; Do not guess from an unreadable registry; customInstall leaves both the
+    ; verb and the preference untouched in this case.
+    StrCpy $QuizlabPdfMenuPreference "unknown"
+  ${ElseIf} $QuizlabPdfMenuPreference == ""
+    ; Installs from before this preference always created the verb. An
+    ; existing verb (label or command) is migrated as enabled. Only a fully
+    ; absent verb on an existing install is treated as the user's opt-out.
+    ; Fresh installs keep the historical default (enabled).
+    ${If} $QuizlabPdfMenuVerbExists == "1"
       StrCpy $QuizlabPdfMenuPreference "1"
     ${ElseIf} $QuizlabHadPreviousInstall == "1"
       StrCpy $QuizlabPdfMenuPreference "0"
@@ -78,11 +121,18 @@ Var QuizlabPdfMenuLabel
   ; Per-user HKCU only (no UAC, asInvoker-safe). This does NOT hijack the
   ; default PDF handler — it only adds an extra right-click entry for .pdf
   ; files under SystemFileAssociations (ProgID-independent).
-  ${If} $QuizlabPdfMenuPreference == "0"
-    ; Explicitly disabled by the user: an upgrade must not re-enable it. A
-    ; stale key from an older build is removed so the UI and Registry agree.
-    DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"
+  ${If} $QuizlabPdfMenuPreference == "unknown"
+    ; The registry could not be read. Preserve whatever is there instead of
+    ; creating or deleting the entry based on a guess.
+  ${ElseIf} $QuizlabPdfMenuPreference == "0"
+    ; Explicitly disabled by the user: an upgrade must not re-enable it.
+    ; Record the intent first; if the preference cannot be written, leave the
+    ; existing verb untouched rather than letting the two diverge.
+    ClearErrors
     WriteRegStr HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}" "0"
+    ${IfNot} ${Errors}
+      DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"
+    ${EndIf}
   ${Else}
     ; Keep an existing label (the app can relabel from Settings) so an upgrade
     ; does not silently reset the user's language. Fresh installs use the
@@ -95,10 +145,13 @@ Var QuizlabPdfMenuLabel
         StrCpy $QuizlabPdfMenuLabel "Open with QuizLab"
       ${EndIf}
     ${EndIf}
-    WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "" "$QuizlabPdfMenuLabel"
-    WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon" "$INSTDIR\Quizlab Reader.exe,0"
-    WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}\command" "" '"$INSTDIR\Quizlab Reader.exe" "%1"'
+    ClearErrors
     WriteRegStr HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}" "1"
+    ${IfNot} ${Errors}
+      WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "" "$QuizlabPdfMenuLabel"
+      WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon" "$INSTDIR\Quizlab Reader.exe,0"
+      WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}\command" "" '"$INSTDIR\Quizlab Reader.exe" "%1"'
+    ${EndIf}
   ${EndIf}
 
   ; --- Chrome extension bridge ---
@@ -110,12 +163,12 @@ Var QuizlabPdfMenuLabel
 
 !macro customUnInstall
   ; --- Explorer context menu: remove the "QuizLab ile Aç" entry. ---
-  DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"
-  ; Clear the preference too: a later fresh install is a new choice, not a
+  ; Clear the preference first: a later fresh install is a new choice, not a
   ; resurrection of an old one. During an upgrade this runs after customInit
   ; captured the value, and customInstall writes it back.
   DeleteRegValue HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}"
   DeleteRegKey /ifempty HKCU "${QUIZLAB_INTEGRATIONS_KEY}"
+  DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"
   ; --- Legacy IExplorerCommand COM extension (removed after v6.0.4). ---
   ; Installs up to v6.0.4 registered an in-proc COM shell extension under
   ; this CLSID to give the classic verb multi-select. It is no longer

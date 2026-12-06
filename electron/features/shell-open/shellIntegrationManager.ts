@@ -61,8 +61,22 @@ export interface ShellIntegrationOperationResult {
 
 export interface ParsedShellCommand {
   executable: string
-  /** True only when the command forwards the selected PDF (`%1`). */
-  hasFileArg: boolean
+}
+
+/**
+ * QuizLab writes exactly one shape:
+ *   "<executable>" "%1"
+ * Anything else — unquoted paths, single-quoted `%1`, extra arguments, a
+ * missing file argument — is not executable by Explorer the way QuizLab
+ * expects and is reported as `repair`.
+ */
+const SHELL_COMMAND_PATTERN = /^\s*"([^"]+)"\s+"%1"\s*$/
+
+export function parseShellCommand(raw: string): ParsedShellCommand | null {
+  const match = SHELL_COMMAND_PATTERN.exec(raw)
+  if (!match) return null
+  const executable = match[1].trim()
+  return executable ? { executable } : null
 }
 
 export function getShellMenuLabel(locale?: string): string {
@@ -81,10 +95,15 @@ function currentExePath(): string {
 function isMissingExit(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code
   // `reg` reports a missing key with exit code 1. Access failures can share
-  // that code, but their messages are localized, so this stays the only
-  // language-independent signal; any other failure is treated as `error`
-  // rather than as a disabled entry.
+  // that code, and their messages are localized, so a bare exit code is never
+  // enough on its own. `createRegistryQuery` verifies the parent key (and the
+  // registry hive) before it calls a result `missing`.
   return code === 1 || code === '1'
+}
+
+/** Small seam so the production classification can be tested without a real hive. */
+export interface RegRunner {
+  (args: string[]): Promise<{ stdout: string }>
 }
 
 /**
@@ -102,25 +121,76 @@ export function extractRegistryValue(stdout: string): string | null {
   return value
 }
 
+function parentRegistryKey(key: string): string | null {
+  const index = key.lastIndexOf('\\')
+  return index > 0 ? key.slice(0, index) : null
+}
+
+/** `reg query` prints the long root name even when the input used `HKCU`. */
+function expandRegistryRoot(key: string): string {
+  return key
+    .replace(/^HKCU\\/i, 'HKEY_CURRENT_USER\\')
+    .replace(/^HKLM\\/i, 'HKEY_LOCAL_MACHINE\\')
+    .toLowerCase()
+}
+
+/** Exact key-name match; avoids a sibling such as `QuizlabReaderLegacy`. */
+function listingContainsKey(stdout: string, key: string): boolean {
+  const normalized = expandRegistryRoot(key)
+  return stdout.split(/\r?\n/).some((line) => expandRegistryRoot(line.trim()) === normalized)
+}
+
 /**
- * Reads the default value of a key. `/ve` is used deliberately: it makes
- * "key missing" (exit 1) distinguishable from "key present without a default
- * value" (exit 0 + localized placeholder) without parsing error messages.
+ * Builds the read side of the production adapter around an injected `reg`
+ * runner. Exit code 1 is ambiguous, so `missing` is only returned after the
+ * parent listing proves the key is absent, or after a readable hive probe
+ * confirms the whole branch is gone. Unreadable parents/hives become `error`.
  */
-async function regQuery(key: string, valueName?: string): Promise<RegistryQueryResult> {
-  const args = valueName ? ['query', key, '/v', valueName] : ['query', key, '/ve']
-  try {
-    const { stdout } = await execFileAsync('reg', args, { windowsHide: true })
-    return { status: 'ok', value: extractRegistryValue(stdout) }
-  } catch (error) {
-    return { status: isMissingExit(error) ? 'missing' : 'error', value: null }
+export function createRegistryQuery(run: RegRunner) {
+  async function classifyExitOne(key: string): Promise<RegistryQueryResult> {
+    const parent = parentRegistryKey(key)
+    if (!parent) return { status: 'error', value: null }
+
+    try {
+      const { stdout } = await run(['query', parent])
+      return listingContainsKey(stdout, key)
+        ? { status: 'error', value: null }
+        : { status: 'missing', value: null }
+    } catch (error) {
+      if (!isMissingExit(error)) return { status: 'error', value: null }
+      try {
+        // The parent is absent (normal on a clean machine) or unreadable.
+        // A readable hive makes the absence of the whole branch credible.
+        // `/ve` keeps the probe small even when `HKCU\Software` has many keys.
+        await run(['query', 'HKCU\\Software', '/ve'])
+        return { status: 'missing', value: null }
+      } catch {
+        return { status: 'error', value: null }
+      }
+    }
+  }
+
+  return async function query(key: string, valueName?: string): Promise<RegistryQueryResult> {
+    const args = valueName ? ['query', key, '/v', valueName] : ['query', key, '/ve']
+    try {
+      const { stdout } = await run(args)
+      return { status: 'ok', value: extractRegistryValue(stdout) }
+    } catch (error) {
+      if (!isMissingExit(error)) return { status: 'error', value: null }
+      // A named value that cannot be read is reported as missing; the caller
+      // (preference verification) only accepts an exact, readable value.
+      if (valueName) return { status: 'missing', value: null }
+      return classifyExitOne(key)
+    }
   }
 }
 
-async function reg(args: string[]): Promise<{ stdout: string }> {
+async function runReg(args: string[]): Promise<{ stdout: string }> {
   const result = await execFileAsync('reg', args, { windowsHide: true })
   return { stdout: result.stdout }
 }
+
+const regQuery = createRegistryQuery(runReg)
 
 const defaultAdapter: ShellIntegrationAdapter = {
   environment: () => ({
@@ -129,7 +199,7 @@ const defaultAdapter: ShellIntegrationAdapter = {
     exePath: currentExePath()
   }),
   query: regQuery,
-  run: reg,
+  run: runReg,
   exists: existsSync
 }
 
@@ -142,56 +212,6 @@ export function normalizeWindowsPath(filePath: string): string {
     .replaceAll(/\\{2,}/g, '\\')
     .replaceAll(/\\+$/g, '')
     .toLowerCase()
-}
-
-function splitArguments(value: string): string[] {
-  return value
-    .split(/\s+/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => {
-      if (part.length >= 2) {
-        const first = part[0]
-        const last = part[part.length - 1]
-        if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
-          return part.slice(1, -1)
-        }
-      }
-      return part
-    })
-}
-
-/**
- * Splits a registry command without executing it. The only supported shape is
- * `"<exe>" "<arg>..."` (what Explorer writes); an unquoted executable is still
- * parsed so a broken value can be reported instead of silently treated as
- * healthy.
- */
-export function parseShellCommand(raw: string): ParsedShellCommand | null {
-  const command = raw.trim()
-  if (!command) return null
-
-  let executable: string
-  let rest: string
-
-  if (command.startsWith('"')) {
-    const closing = command.indexOf('"', 1)
-    if (closing <= 1) return null
-    executable = command.slice(1, closing).trim()
-    rest = command.slice(closing + 1).trim()
-  } else {
-    const spaceIndex = command.search(/\s/)
-    if (spaceIndex === -1) return null
-    executable = command.slice(0, spaceIndex).trim()
-    rest = command.slice(spaceIndex + 1).trim()
-  }
-
-  if (!executable) return null
-
-  return {
-    executable,
-    hasFileArg: splitArguments(rest).includes('%1')
-  }
 }
 
 function sameExecutable(left: string, right: string): boolean {
@@ -249,7 +269,7 @@ export function createShellIntegrationManager(adapter: ShellIntegrationAdapter) 
     }
 
     const parsed = parseShellCommand(command.value)
-    if (!parsed || !parsed.hasFileArg) {
+    if (!parsed) {
       return { ...base, installed: true, label, state: 'repair' }
     }
 
@@ -268,22 +288,29 @@ export function createShellIntegrationManager(adapter: ShellIntegrationAdapter) 
   }
 
   async function writePreference(enabled: boolean): Promise<void> {
-    await adapter.run([
-      'add',
-      PREFERENCE_KEY,
-      '/v',
-      PREFERENCE_VALUE,
-      '/d',
-      enabled ? '1' : '0',
-      '/f'
-    ])
+    const expected = enabled ? '1' : '0'
+    await adapter.run(['add', PREFERENCE_KEY, '/v', PREFERENCE_VALUE, '/d', expected, '/f'])
+    // The preference is the installer's only record of user intent. Never
+    // continue with the shell keys unless the write is readable back.
+    const stored = await adapter.query(PREFERENCE_KEY, PREFERENCE_VALUE)
+    if (stored.status !== 'ok' || stored.value?.trim() !== expected) {
+      throw new Error('preference_verification_failed')
+    }
+  }
+
+  async function assertRegistryReadable(): Promise<void> {
+    const current = await adapter.query(SHELL_KEY)
+    if (current.status === 'error') {
+      // Do not write a preference when the real menu state is unknown.
+      throw new Error('registry_query_failed')
+    }
   }
 
   async function deleteKeyIfPresent(key: string): Promise<void> {
     const existing = await adapter.query(key)
     if (existing.status === 'missing') return
-    // An unreadable key must not be reported as removed. The caller surfaces
-    // the failure instead of writing a "disabled" preference it cannot trust.
+    // An unreadable key must not be reported as removed. The caller returns a
+    // failure; a retry can finish the cleanup with the recorded preference.
     if (existing.status === 'error') throw new Error('registry_query_failed')
     await adapter.run(['delete', key, '/f'])
   }
@@ -301,12 +328,20 @@ export function createShellIntegrationManager(adapter: ShellIntegrationAdapter) 
     const command = `"${env.exePath}" "%1"`
 
     try {
+      await assertRegistryReadable()
+      // Preference first: if any later step fails, the installer still knows
+      // the user's last intent and can repair/clean up on the next run. A
+      // preference write that cannot be verified aborts before the verb is
+      // touched, so the registry and preference never diverge silently.
+      await writePreference(true)
       await adapter.run(['add', SHELL_KEY, '/ve', '/d', menuLabel, '/f'])
       await adapter.run(['add', SHELL_KEY, '/v', 'Icon', '/d', `${env.exePath},0`, '/f'])
       await adapter.run(['add', SHELL_COMMAND_KEY, '/ve', '/d', command, '/f'])
-      // Written last: a partial install keeps the previous preference and is
-      // reported as a failure, so the UI can re-check the real registry.
-      await writePreference(true)
+
+      const status = await readStatus()
+      if (status.state !== 'enabled') {
+        return { success: false, error: 'verification_failed' }
+      }
       return { success: true }
     } catch (error) {
       Logger.error('[ShellIntegration] Install failed:', error)
@@ -327,11 +362,20 @@ export function createShellIntegrationManager(adapter: ShellIntegrationAdapter) 
     }
 
     try {
+      await assertRegistryReadable()
+      // Record the disabled intent before deleting anything. If a later step
+      // fails, the installer will not re-enable the entry on the next upgrade;
+      // a retry can finish the cleanup.
+      await writePreference(false)
       await deleteKeyIfPresent(SHELL_KEY)
       // Eski sürümlerden kalan COM kaydını da temizle; aksi halde
       // paketlenmeyen bir DLL'e işaret eden ölü bir giriş kalır.
       await deleteKeyIfPresent(LEGACY_SHELL_EXT_CLSID_KEY)
-      await writePreference(false)
+
+      const status = await readStatus()
+      if (status.state !== 'disabled') {
+        return { success: false, error: 'verification_failed' }
+      }
       return { success: true }
     } catch (error) {
       Logger.error('[ShellIntegration] Remove failed:', error)
