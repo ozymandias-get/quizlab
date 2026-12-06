@@ -1,53 +1,44 @@
 /**
- * Render coverage for the Storage settings tab.
+ * Render coverage for the simplified Storage settings tab.
  *
- * The tab is a controller over four section components and one pure
- * view-model, so these tests pin the wiring the user actually sees: which
- * sections appear for a given cache-info payload, and which mutation each
- * control fires.
+ * The tab exposes exactly two things: a measured cache size and one manual
+ * cleanup button. These tests pin the removed controls, the truthful loading /
+ * error states, and the result wording that must not turn a partial cleanup
+ * into a full success.
  */
 import StorageTab from '@features/settings/ui/StorageTab'
 
-import { TooltipProvider } from '@shared/ui/components/primitives'
-
-import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react'
-import type { ReactElement } from 'react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-/** The partition rows use tooltips, so the provider has to wrap every render. */
-function render(ui: ReactElement) {
-  return rtlRender(<TooltipProvider delayDuration={0}>{ui}</TooltipProvider>)
-}
-
-const {
-  clearCache,
-  clearPartitionCache,
-  deepCleanCache,
-  refetchCache,
-  setCacheAutoClean,
-  smartCacheAction
-} = vi.hoisted(() => ({
+const { clearCache, refetchCache, clearState, cacheState } = vi.hoisted(() => ({
   clearCache: vi.fn(),
-  clearPartitionCache: vi.fn(),
-  deepCleanCache: vi.fn(),
   refetchCache: vi.fn(),
-  setCacheAutoClean: vi.fn(),
-  smartCacheAction: vi.fn()
+  clearState: {
+    isPending: false,
+    data: undefined as unknown,
+    error: null as Error | null
+  },
+  cacheState: {
+    data: undefined as unknown,
+    isLoading: false,
+    isError: false
+  }
 }))
 
-const cacheInfo = { current: undefined as unknown }
-
 vi.mock('@platform/electron/api/useSettingsSystemApi', () => ({
-  useCacheInfo: () => ({ data: cacheInfo.current, refetch: refetchCache }),
+  useCacheInfo: () => ({
+    data: cacheState.data,
+    isLoading: cacheState.isLoading,
+    isError: cacheState.isError,
+    refetch: refetchCache
+  }),
   useClearCache: () => ({
     mutate: clearCache,
-    isPending: false,
-    isSuccess: false
-  }),
-  useClearPartitionCache: () => ({ mutate: clearPartitionCache }),
-  useDeepCleanCache: () => ({ mutate: deepCleanCache, isPending: false }),
-  useSetCacheAutoClean: () => ({ mutate: setCacheAutoClean }),
-  useSmartCacheAction: () => ({ mutate: smartCacheAction, isPending: false })
+    isPending: clearState.isPending,
+    data: clearState.data,
+    error: clearState.error
+  })
 }))
 
 vi.mock('react-i18next', () => ({
@@ -63,37 +54,17 @@ vi.mock('@ui/components/Icons', () => ({
 }))
 
 function setCacheInfo(overrides: Record<string, unknown> = {}) {
-  cacheInfo.current = {
+  cacheState.data = {
     breakdown: {
       chromiumCache: 10,
       codeCache: 20,
       gpuCache: 30,
       partitionCaches: {},
       tempFiles: 40,
-      total: 100
+      total: 1536
     },
     lastCleanup: null,
-    lastCleanupResult: null,
     isIdle: false,
-    ...overrides
-  }
-}
-
-function makeSmart(
-  overrides: Record<string, unknown> = {},
-  recommendation: Record<string, unknown> = { action: 'clean_cold' }
-) {
-  return {
-    pressureLevel: 'warning',
-    pressurePercentage: 80,
-    recommendation: {
-      reason: 'cold partitions',
-      targetPartitions: ['ai_chatgpt'],
-      estimatedFreeBytes: 0,
-      ...recommendation
-    },
-    partitionDetails: [],
-    autoClean: { enabled: false, lastAutoCleanAt: null },
     ...overrides
   }
 }
@@ -101,150 +72,132 @@ function makeSmart(
 describe('StorageTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    cacheInfo.current = undefined
+    cacheState.data = undefined
+    cacheState.isLoading = false
+    cacheState.isError = false
+    clearState.isPending = false
+    clearState.data = undefined
+    clearState.error = null
   })
 
-  it('hides the root cache section while the cache info is still loading', () => {
+  it('shows a loading state instead of a fake 0 B while measuring', () => {
+    cacheState.isLoading = true
+
     render(<StorageTab />)
 
-    expect(screen.queryByText('root_caches')).not.toBeInTheDocument()
-    expect(screen.getByText('clear_cache_title')).toBeInTheDocument()
+    expect(screen.getByText('cache_measuring')).toBeInTheDocument()
+    expect(screen.queryByText('0 B')).not.toBeInTheDocument()
   })
 
-  it('falls back to the byte budget for the pressure badge before a classification exists', () => {
+  it('shows the measured total in readable units and the last cleanup time', () => {
+    setCacheInfo({ lastCleanup: Date.now() - 5 * 60 * 1000 })
+
+    render(<StorageTab />)
+
+    expect(screen.getByText('1.5 KB')).toBeInTheDocument()
+    expect(screen.getByText(/^cache_last_cleanup:/)).toBeInTheDocument()
+  })
+
+  it('does not invent a cleanup history when none is known', () => {
     setCacheInfo()
 
     render(<StorageTab />)
 
-    expect(screen.getByText(/^cache_pressure_normal · 0%$/)).toBeInTheDocument()
+    expect(screen.getByText('cache_never_cleaned')).toBeInTheDocument()
   })
 
-  it('shows pressure from the byte budget and hides a "none" recommendation button', () => {
-    setCacheInfo({
-      breakdown: {
-        chromiumCache: 0,
-        codeCache: 0,
-        gpuCache: 0,
-        partitionCaches: {},
-        tempFiles: 0,
-        total: Math.ceil(1024 * 1024 * 1024 * 0.8)
-      },
-      smart: makeSmart({}, { action: 'none' })
-    })
+  it('shows a measurement error without pretending the cache is empty', () => {
+    cacheState.isError = true
 
     render(<StorageTab />)
 
-    expect(screen.getByText(/^cache_pressure_warning · 80%$/)).toBeInTheDocument()
+    expect(screen.getByText('cache_measure_failed')).toBeInTheDocument()
+    expect(screen.queryByText('0 B')).not.toBeInTheDocument()
+  })
+
+  it('removes the auto-clean switch and the duplicate cleanup controls', () => {
+    setCacheInfo()
+
+    render(<StorageTab />)
+
+    expect(screen.queryByLabelText('cache_auto_clean')).not.toBeInTheDocument()
+    expect(screen.queryByText('deep_clean')).not.toBeInTheDocument()
     expect(screen.queryByText('smart_clean_cold')).not.toBeInTheDocument()
+    expect(screen.queryByText('refresh')).not.toBeInTheDocument()
+    expect(screen.queryByText('root_caches')).not.toBeInTheDocument()
+    expect(screen.queryByText('browser_cache')).not.toBeInTheDocument()
+    expect(screen.queryByText('storage_services_count')).not.toBeInTheDocument()
   })
 
-  it('maps a recommendation to the right smart-cache action and label', async () => {
-    setCacheInfo({ smart: makeSmart() })
-    const { unmount } = render(<StorageTab />)
-
-    fireEvent.click(screen.getByText('smart_clean_cold'))
-    expect(smartCacheAction).toHaveBeenCalledWith('clean_cold')
-    unmount()
-
-    smartCacheAction.mockClear()
-    deepCleanCache.mockClear()
-    setCacheInfo({ smart: makeSmart({}, { action: 'deep_clean' }) })
-    render(<StorageTab />)
-
-    // `deep_clean` labels both the plain deep-clean button and the smart-clean
-    // button, in that DOM order; the smart one is the follow-up control. A
-    // recommendation that means "wipe everything" has to ask first.
-    fireEvent.click(screen.getAllByText('deep_clean').at(-1) as HTMLElement)
-    expect(smartCacheAction).not.toHaveBeenCalled()
-    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'deep_clean_confirm_action' }))
-    await waitFor(() => expect(deepCleanCache).toHaveBeenCalled())
-  })
-
-  it('falls back to clean_cold when the recommendation action is unrecognised', () => {
-    // The action string comes straight off the scheduler, so an unknown or empty
-    // value must still reach the cache handler as the cold sweep rather than
-    // being silently swallowed.
-    setCacheInfo({ smart: makeSmart({}, { action: '' }) })
-    const { unmount } = render(<StorageTab />)
-
-    fireEvent.click(screen.getByText('smart_clean_cold'))
-    expect(smartCacheAction).toHaveBeenCalledWith('clean_cold')
-    unmount()
-
-    smartCacheAction.mockClear()
-    setCacheInfo({ smart: makeSmart({}, { action: 'something_new' }) })
-    render(<StorageTab />)
-
-    fireEvent.click(screen.getByText('smart_clean_cold'))
-    expect(smartCacheAction).toHaveBeenCalledWith('clean_cold')
-  })
-
-  it('reports the auto-clean toggle state and forwards the change', () => {
-    setCacheInfo({ smart: makeSmart() })
-
-    render(<StorageTab />)
-
-    const toggle = screen.getByLabelText('cache_auto_clean')
-    expect(toggle).toBeInTheDocument()
-    fireEvent.click(toggle)
-    expect(setCacheAutoClean).toHaveBeenCalledWith(true)
-  })
-
-  it('maps a partition row to its persistent partition key', () => {
-    setCacheInfo({
-      smart: makeSmart({
-        partitionDetails: [
-          { key: 'ai_chatgpt', size: 50_000, category: 'active', lastActive: 1, ttlMs: 0 }
-        ]
-      })
-    })
-
-    render(<StorageTab />)
-
-    fireEvent.click(screen.getByLabelText('partition_clear_aria:{"name":"Chatgpt"}'))
-    expect(clearPartitionCache).toHaveBeenCalledWith({ partition: 'persist:ai_chatgpt' })
-  })
-
-  it('fires the plain clear, deep clean and refresh mutations', async () => {
+  it('fires the single manual cleanup button', () => {
     setCacheInfo()
 
     render(<StorageTab />)
 
     fireEvent.click(screen.getByText('clear_cache'))
-    expect(clearCache).toHaveBeenCalled()
 
-    // Deep clean is session-destroying: it must ask before touching anything.
-    fireEvent.click(screen.getByText('deep_clean'))
-    expect(deepCleanCache).not.toHaveBeenCalled()
-    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'deep_clean_confirm_action' }))
-    await waitFor(() => expect(deepCleanCache).toHaveBeenCalled())
-
-    fireEvent.click(screen.getByText('refresh'))
-    expect(refetchCache).toHaveBeenCalled()
+    expect(clearCache).toHaveBeenCalledTimes(1)
   })
 
-  it('names the AI sessions that the deep clean will sign out', async () => {
-    setCacheInfo({
-      smart: makeSmart({
-        partitionDetails: [
-          { key: 'ai_chatgpt', size: 50_000, category: 'active', lastActive: 1, ttlMs: 0 },
-          { key: 'ai_gemini', size: 40_000, category: 'active', lastActive: 1, ttlMs: 0 }
-        ]
-      })
-    })
+  it('blocks a second cleanup while the first is still running', () => {
+    setCacheInfo()
+    clearState.isPending = true
 
     render(<StorageTab />)
-    fireEvent.click(screen.getByText('deep_clean'))
 
-    const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent('deep_clean_confirm_title')
-    // The names come from the same partition rows the tab renders.
-    expect(dialog).toHaveTextContent('Chatgpt')
-    expect(dialog).toHaveTextContent('Gemini')
-    expect(deepCleanCache).not.toHaveBeenCalled()
+    const button = screen.getByText('clearing').closest('button')
+    expect(button).toBeDisabled()
+    fireEvent.click(button as HTMLButtonElement)
+    expect(clearCache).not.toHaveBeenCalled()
+  })
+
+  it('reports a partial cleanup without claiming the whole cache was removed', () => {
+    setCacheInfo()
+    clearState.data = {
+      status: 'partial',
+      filesDeleted: 4,
+      bytesFreed: 2048,
+      errors: 2,
+      skippedPartitions: 1
+    }
+
+    render(<StorageTab />)
+
+    expect(screen.getByText('cache_clear_partial')).toBeInTheDocument()
+    expect(screen.queryByText('cache_clear_success')).not.toBeInTheDocument()
+    expect(screen.getByText(/^cache_clear_bytes_freed:/)).toBeInTheDocument()
+    expect(screen.getByText(/^cache_clear_skipped_partitions:/)).toBeInTheDocument()
+  })
+
+  it('reports a failed cleanup as an error', () => {
+    setCacheInfo()
+    clearState.data = {
+      status: 'failed',
+      filesDeleted: 0,
+      bytesFreed: 0,
+      errors: 3,
+      skippedPartitions: 0
+    }
+
+    render(<StorageTab />)
+
+    expect(screen.getByText('cache_clear_failed')).toBeInTheDocument()
+    expect(screen.queryByText('cache_clear_success')).not.toBeInTheDocument()
+  })
+
+  it('shows the freed bytes for a successful cleanup only when some were measured', () => {
+    setCacheInfo()
+    clearState.data = {
+      status: 'success',
+      filesDeleted: 2,
+      bytesFreed: 2048,
+      errors: 0,
+      skippedPartitions: 0
+    }
+
+    render(<StorageTab />)
+
+    expect(screen.getByText('cache_clear_success')).toBeInTheDocument()
+    expect(screen.getByText(/^cache_clear_bytes_freed:/)).toBeInTheDocument()
   })
 })

@@ -1,4 +1,4 @@
-import { useToastActions } from '@shared/stores/toastStore'
+import type { CacheCleanupResult } from '@shared-core/types'
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -7,38 +7,6 @@ import { useElectronMutation, useElectronQuery } from '../useElectron'
 
 const SYSTEM_VERSION_KEY = ['system', 'version']
 const SYSTEM_CACHE_INFO_KEY = ['system', 'cache-info']
-
-async function requireCacheSuccess(operation: Promise<boolean>): Promise<boolean> {
-  if (!(await operation)) throw new Error('cache_operation_failed')
-  return true
-}
-
-/**
- * Shared toast/invalidation options for every cache mutation.
- *
- * All cache actions answer the same question ("the cache changed"), so a
- * partial invalidation or a different success title would make the settings
- * screen disagree with itself.
- */
-function useCacheMutationOptions(withSuccessToast = false) {
-  const queryClient = useQueryClient()
-  const { showSuccess } = useToastActions()
-  const { t } = useTranslation()
-
-  return {
-    errorMessage: t('toast_cache_cleared_failed'),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: SYSTEM_CACHE_INFO_KEY })
-    },
-    ...(withSuccessToast
-      ? {
-          onSuccess: () => {
-            showSuccess(t('toast_cache_cleared'), t('toast_system_title'))
-          }
-        }
-      : {})
-  }
-}
 
 export function useAppVersion() {
   return useElectronQuery<string>({
@@ -50,18 +18,24 @@ export function useAppVersion() {
   })
 }
 
+/**
+ * The single manual cache cleanup.
+ *
+ * The outcome is rendered inline by the Storage tab, so this mutation does not
+ * raise a success toast: the previous screen-level "cleared" toast duplicated
+ * the result it was already showing. A transport failure still reaches the
+ * shared error toast through `useElectronMutation`.
+ */
 export function useClearCache() {
-  return useElectronMutation<boolean, void>(
-    (api) => requireCacheSuccess(api.clearCache()),
-    useCacheMutationOptions(true)
-  )
-}
+  const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
-export function useDeepCleanCache() {
-  return useElectronMutation<boolean, void>(
-    (api) => requireCacheSuccess(api.deepCleanCache()),
-    useCacheMutationOptions(true)
-  )
+  return useElectronMutation<CacheCleanupResult, void>((api) => api.clearCache(), {
+    errorMessage: t('toast_cache_cleared_failed'),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: SYSTEM_CACHE_INFO_KEY })
+    }
+  })
 }
 
 export function useCacheInfo() {
@@ -73,29 +47,4 @@ export function useCacheInfo() {
       refetchOnWindowFocus: false
     }
   })
-}
-
-export function useSetCacheAutoClean() {
-  return useElectronMutation<boolean, boolean>(
-    (api, enabled) => requireCacheSuccess(api.setCacheAutoClean(enabled)),
-    useCacheMutationOptions()
-  )
-}
-
-export function useSmartCacheAction() {
-  return useElectronMutation<boolean, 'clean_cold' | 'clean_all'>(
-    (api, action) => requireCacheSuccess(api.smartCacheAction(action)),
-    useCacheMutationOptions(true)
-  )
-}
-
-export function useClearPartitionCache() {
-  return useElectronMutation<boolean, { partition: string }>((api, input) => {
-    const partition = input.partition.startsWith('persist:')
-      ? input.partition
-      : `persist:${input.partition}`
-    const rawKey = partition.replace(/^persist:/, '')
-    const id = rawKey.startsWith('ai_') ? rawKey.replace(/^ai_/, '') : rawKey
-    return requireCacheSuccess(api.clearAiModelData({ id, partition, cacheOnly: true }))
-  }, useCacheMutationOptions(true))
 }

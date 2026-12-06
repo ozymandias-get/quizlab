@@ -20,22 +20,16 @@ import { getCachePressure, shouldTriggerAutoClean, SMART_CACHE_CONFIG } from './
 const IDLE_REPEAT_INTERVAL_MS = 30 * 60 * 1000 // 30 dakika
 const SMART_CHECK_INTERVAL_MS = 5 * 60 * 1000 // 5 dakika akıllı baskı kontrolü
 
-// Otomatik temizlik durumu
+// Otomatik temizlik durumu. Always on: the user no longer has a switch, and the
+// idle/quick-check paths run regardless, so a partial switch would be a lie.
 let lastAutoCleanAt: number | null = null
-let autoCleanEnabled: boolean = SMART_CACHE_CONFIG.AUTO_CLEAN_ENABLED_DEFAULT
 let isAutoCleaning = false
 
-export function getAutoCleanConfig() {
+function getAutoCleanConfig() {
   return {
-    enabled: autoCleanEnabled,
     lastAutoCleanAt,
     cooldownMs: SMART_CACHE_CONFIG.AUTO_CLEAN_COOLDOWN_MS
   }
-}
-
-export function setAutoCleanEnabled(enabled: boolean): void {
-  autoCleanEnabled = enabled
-  Logger.info(`[CacheScheduler] Auto-clean ${enabled ? 'enabled' : 'disabled'}`)
 }
 
 function markAutoCleanExecuted(): void {
@@ -164,8 +158,7 @@ export function startCacheScheduler(): void {
 
   Logger.info(
     `[CacheScheduler] Started: smart=${SMART_CHECK_INTERVAL_MS / 1000}s, ` +
-      `idleRepeat=${IDLE_REPEAT_INTERVAL_MS / 1000}s ` +
-      `(autoClean=${autoCleanEnabled ? 'on' : 'off'})`
+      `idleRepeat=${IDLE_REPEAT_INTERVAL_MS / 1000}s (autoClean=on)`
   )
 }
 

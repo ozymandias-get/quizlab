@@ -146,15 +146,14 @@ export function getRecommendation(
   return { action: 'none', reason: 'normal', estimatedFreeBytes: 0, targetPartitions: [] }
 }
 
-// Otomatik temizlik cooldown ve min interval
+// Otomatik temizlik cooldown ve min interval. The policy is app-managed: there
+// is no user switch, so the only remaining gate is pressure plus cooldown.
 export const SMART_CACHE_CONFIG = {
-  AUTO_CLEAN_ENABLED_DEFAULT: true,
   AUTO_CLEAN_COOLDOWN_MS: 10 * 60 * 1000, // 10 dk
   WATERMARKS
 } as const
 
 export type AutoCleanConfig = {
-  enabled: boolean
   lastAutoCleanAt: number | null
   cooldownMs: number
 }
@@ -164,7 +163,6 @@ export function shouldTriggerAutoClean(
   config: AutoCleanConfig,
   now: number = Date.now()
 ): boolean {
-  if (!config.enabled) return false
   if (!pressure.shouldAutoClean) return false
   if (config.lastAutoCleanAt !== null) {
     const elapsed = now - config.lastAutoCleanAt

@@ -72,6 +72,19 @@ describe('systemHandlers/cache', () => {
     expect(isProtectedPartition('persist:ai_chatgpt')).toBe(true)
   })
 
+  it('protects a live partition even when its activity category is cold', async () => {
+    const { isProtectedPartition } = await import('../../../core/systemHandlers/cache.js')
+    const { registerLivePartition, resetLivePartitionsForTest } =
+      await import('../../../core/livePartitionRegistry.js')
+
+    const release = registerLivePartition('persist:ai_chatgpt')
+    expect(isProtectedPartition('persist:ai_chatgpt')).toBe(true)
+
+    release()
+    resetLivePartitionsForTest()
+    expect(isProtectedPartition('persist:ai_chatgpt')).toBe(false)
+  })
+
   it('resolveAiModelPartition returns null for empty input', async () => {
     const { resolveAiModelPartition } = await import('../../../core/systemHandlers/cache.js')
     expect(resolveAiModelPartition({})).toBeNull()
@@ -160,7 +173,10 @@ describe('systemHandlers/cache', () => {
     }) as any)
     try {
       const { clearSafeCacheDirectories } = await import('../../../core/systemHandlers/cache.js')
-      await expect(clearSafeCacheDirectories(root, new Set(), true)).resolves.toBeUndefined()
+      await expect(clearSafeCacheDirectories(root, new Set(), true)).resolves.toEqual({
+        removed: 3,
+        failed: 0
+      })
       expect(attempts).toBeGreaterThanOrEqual(2)
       await expect(fs.access(cacheDir)).rejects.toThrow()
     } finally {
@@ -184,7 +200,10 @@ describe('systemHandlers/cache', () => {
     }) as any)
     try {
       const { clearSafeCacheDirectories } = await import('../../../core/systemHandlers/cache.js')
-      await expect(clearSafeCacheDirectories(root, new Set(), true)).resolves.toBeUndefined()
+      await expect(clearSafeCacheDirectories(root, new Set(), true)).resolves.toEqual({
+        removed: 2,
+        failed: 1
+      })
       await expect(fs.access(cacheDir)).rejects.toThrow()
       await expect(fs.access(lockedDir)).resolves.toBeUndefined()
     } finally {

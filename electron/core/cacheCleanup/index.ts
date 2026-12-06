@@ -1,7 +1,7 @@
 import { app } from 'electron'
 
 import { APP_CONFIG } from '../../app/constants.js'
-import { measureCacheBreakdown, measureSmartCacheBreakdown } from '../cacheMonitor.js'
+import { measureCacheBreakdown } from '../cacheMonitor.js'
 import { Logger } from '../logger.js'
 import { cleanupOrphanedTempFiles, formatBytes } from './cacheCleanupHelpers.js'
 import { isIdleState } from './idle.js'
@@ -15,8 +15,26 @@ const { MAX_TOTAL_CACHE_BYTES } = APP_CONFIG.CLEANUP
 const STARTUP_CLEANUP_COOLDOWN_MS = 4 * 60 * 60 * 1000 // 4 saat
 
 let lastCleanupTime: number | null = null
-let lastCleanupResult: CleanupResult | null = null
 let startupCleanupCooldownUntil = 0
+
+/**
+ * Serialises the sweeps that touch the same cache tree.
+ *
+ * Automatic runs (startup, idle, quick check) and a manual clear can overlap;
+ * without a shared queue both would delete the same files, count a lock caused
+ * by the other sweep as a real error, and report inflated freed bytes. The
+ * queue is process-local and promise-based, so it adds no polling or worker.
+ */
+let cleanupTail: Promise<unknown> = Promise.resolve()
+
+function runWithCleanupLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = cleanupTail.then(task, task)
+  cleanupTail = run.then(
+    () => undefined,
+    () => undefined
+  )
+  return run
+}
 
 function buildResult(
   filesDeleted: number,
@@ -37,7 +55,7 @@ function buildResult(
  * Ölçüm, kullanıcıData ağacının tamamı üzerinde maliyetli bir işlem olduğu için
  * her çağrıda tekrarlanması ciddi I/O ve allocation yükü demektir.
  */
-export async function runQuickCheck(knownTotalBytes?: number): Promise<CleanupResult> {
+async function runQuickCheckUnlocked(knownTotalBytes?: number): Promise<CleanupResult> {
   const startTime = Date.now()
   let filesDeleted = 0
   let bytesFreed = 0
@@ -67,6 +85,10 @@ export async function runQuickCheck(knownTotalBytes?: number): Promise<CleanupRe
   }
 
   return buildResult(filesDeleted, bytesFreed, errors, duration)
+}
+
+export function runQuickCheck(knownTotalBytes?: number): Promise<CleanupResult> {
+  return runWithCleanupLock(() => runQuickCheckUnlocked(knownTotalBytes))
 }
 
 interface CleanupStepsOptions {
@@ -117,92 +139,92 @@ async function runCleanupSteps({
   return buildResult(filesDeleted, bytesFreed, errors, Date.now() - startTime)
 }
 
-function rememberCleanup(result: CleanupResult): void {
+function rememberCleanup(): void {
   lastCleanupTime = Date.now()
-  lastCleanupResult = result
 }
 
-export async function runStartupCleanup(): Promise<CleanupResult> {
-  const now = Date.now()
-  if (now < startupCleanupCooldownUntil) {
-    return buildResult(0, 0, 0, 0)
-  }
-
-  const result = await runCleanupSteps({
-    label: 'Startup',
-    removeExpiredCacheFiles: false
-  })
-  rememberCleanup(result)
-  startupCleanupCooldownUntil = now + STARTUP_CLEANUP_COOLDOWN_MS
-
-  Logger.info(
-    `[CacheCleanup] Completed: ${result.filesDeleted} files, ${formatBytes(result.bytesFreed)} freed, ${result.errors} errors, ${result.duration}ms ` +
-      `(next startup cleanup in ${STARTUP_CLEANUP_COOLDOWN_MS / 1000 / 60 / 60}h)`
-  )
-
-  return result
+/** What a caller's own directory sweep contributed to a manual cleanup. */
+export interface DirectorySweepResult {
+  removed: number
+  failed: number
 }
 
-export async function runIdleCleanup(): Promise<CleanupResult> {
-  const result = await runCleanupSteps({ label: 'Idle', removeExpiredCacheFiles: true })
-  rememberCleanup(result)
+export interface ManualCleanupResult extends CleanupResult {
+  /** Whole cache directories removed by the caller's directory sweep. */
+  removedDirectories: number
+  /** Directories that stayed on disk because Windows still had them locked. */
+  blockedDirectories: number
+}
 
-  if (result.filesDeleted > 0 || result.errors > 0) {
+export function runStartupCleanup(): Promise<CleanupResult> {
+  return runWithCleanupLock(async () => {
+    const now = Date.now()
+    if (now < startupCleanupCooldownUntil) {
+      return buildResult(0, 0, 0, 0)
+    }
+
+    const result = await runCleanupSteps({
+      label: 'Startup',
+      removeExpiredCacheFiles: false
+    })
+    rememberCleanup()
+    startupCleanupCooldownUntil = now + STARTUP_CLEANUP_COOLDOWN_MS
+
     Logger.info(
-      `[CacheCleanup] Idle completed: ${result.filesDeleted} files, ${formatBytes(result.bytesFreed)} freed, ${result.errors} errors, ${result.duration}ms`
+      `[CacheCleanup] Completed: ${result.filesDeleted} files, ${formatBytes(result.bytesFreed)} freed, ${result.errors} errors, ${result.duration}ms ` +
+        `(next startup cleanup in ${STARTUP_CLEANUP_COOLDOWN_MS / 1000 / 60 / 60}h)`
     )
-  }
 
-  return result
+    return result
+  })
 }
 
-export async function runManualCleanup(): Promise<CleanupResult> {
-  const result = await runCleanupSteps({ label: 'Manual', removeExpiredCacheFiles: true })
-  rememberCleanup(result)
+export function runIdleCleanup(): Promise<CleanupResult> {
+  return runWithCleanupLock(async () => {
+    const result = await runCleanupSteps({ label: 'Idle', removeExpiredCacheFiles: true })
+    rememberCleanup()
 
-  Logger.info(
-    `[CacheCleanup] Manual completed: ${result.filesDeleted} files, ${formatBytes(result.bytesFreed)} freed, ${result.errors} errors, ${result.duration}ms`
-  )
+    if (result.filesDeleted > 0 || result.errors > 0) {
+      Logger.info(
+        `[CacheCleanup] Idle completed: ${result.filesDeleted} files, ${formatBytes(result.bytesFreed)} freed, ${result.errors} errors, ${result.duration}ms`
+      )
+    }
 
-  return result
+    return result
+  })
+}
+
+/**
+ * The standard manual cleanup: an optional caller-owned directory sweep, then
+ * orphaned temp files, expired cache files and the size budget, all under the
+ * shared lock. `serviceworkers` and `cachestorage` stay out of this path on
+ * purpose; they hold more than HTTP cache and are not needed to reclaim disk.
+ */
+export function runManualCleanup(
+  beforeSweep?: () => Promise<DirectorySweepResult>
+): Promise<ManualCleanupResult> {
+  return runWithCleanupLock(async () => {
+    const directorySweep = beforeSweep ? await beforeSweep() : { removed: 0, failed: 0 }
+    const result = await runCleanupSteps({ label: 'Manual', removeExpiredCacheFiles: true })
+    rememberCleanup()
+
+    Logger.info(
+      `[CacheCleanup] Manual completed: ${result.filesDeleted} files, ${formatBytes(result.bytesFreed)} freed, ${result.errors} errors, ${result.duration}ms` +
+        (directorySweep.failed > 0 ? `, ${directorySweep.failed} locked directories` : '')
+    )
+
+    return {
+      ...result,
+      removedDirectories: directorySweep.removed,
+      blockedDirectories: directorySweep.failed
+    }
+  })
 }
 
 export async function getCacheInfo(): Promise<CacheInfo> {
-  try {
-    const smartBreakdown = await measureSmartCacheBreakdown()
-    const autoClean: { enabled: boolean; lastAutoCleanAt: number | null } = {
-      enabled: true,
-      lastAutoCleanAt: lastCleanupTime
-    }
-
-    return {
-      breakdown: {
-        chromiumCache: smartBreakdown.chromiumCache,
-        codeCache: smartBreakdown.codeCache,
-        gpuCache: smartBreakdown.gpuCache,
-        partitionCaches: smartBreakdown.partitionCaches,
-        tempFiles: smartBreakdown.tempFiles,
-        total: smartBreakdown.total
-      },
-      lastCleanup: lastCleanupTime,
-      lastCleanupResult,
-      isIdle: isIdleState(),
-      smart: {
-        pressureLevel: smartBreakdown.pressureLevel,
-        pressurePercentage: smartBreakdown.pressurePercentage,
-        recommendation: smartBreakdown.recommendation!,
-        partitionDetails: smartBreakdown.partitionDetails,
-        autoClean
-      }
-    }
-  } catch {
-    // Fallback: eski yöntem
-    const breakdown = await measureCacheBreakdown()
-    return {
-      breakdown,
-      lastCleanup: lastCleanupTime,
-      lastCleanupResult,
-      isIdle: isIdleState()
-    }
+  return {
+    breakdown: await measureCacheBreakdown(),
+    lastCleanup: lastCleanupTime,
+    isIdle: isIdleState()
   }
 }

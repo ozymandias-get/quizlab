@@ -1,16 +1,14 @@
 /**
  * Tests for src/platform/electron/api/useSettingsSystemApi.ts
  *
- * Covers app version, cache operations, and external link mutations.
+ * The manual cache cleanup returns a structured outcome and refreshes the cache
+ * info; it must not raise a duplicate success toast because the Storage tab
+ * renders the same result inline.
  */
 import {
   useAppVersion,
   useCacheInfo,
-  useClearCache,
-  useDeepCleanCache,
-  useClearPartitionCache,
-  useSetCacheAutoClean,
-  useSmartCacheAction
+  useClearCache
 } from '@platform/electron/api/useSettingsSystemApi'
 
 import { getElectronApi } from '@shared/lib/electronApi'
@@ -43,6 +41,14 @@ vi.mock('react-i18next', () => ({
   })
 }))
 
+const cleanResult = {
+  status: 'success' as const,
+  filesDeleted: 2,
+  bytesFreed: 4096,
+  errors: 0,
+  skippedPartitions: 0
+}
+
 describe('useSettingsSystemApi', () => {
   let queryClient: QueryClient
   let wrapper: React.FC<{ children: React.ReactNode }>
@@ -63,13 +69,8 @@ describe('useSettingsSystemApi', () => {
 
     mockElectronApi = {
       getAppVersion: vi.fn().mockResolvedValue('4.0.0'),
-      clearCache: vi.fn().mockResolvedValue(true),
-      deepCleanCache: vi.fn().mockResolvedValue(true),
-      clearAiModelData: vi.fn().mockResolvedValue(true),
-      setCacheAutoClean: vi.fn().mockResolvedValue(true),
-      smartCacheAction: vi.fn().mockResolvedValue(true),
-      getCacheInfo: vi.fn().mockResolvedValue({ size: 1024, entries: 10 }),
-      openExternal: vi.fn().mockResolvedValue(true)
+      clearCache: vi.fn().mockResolvedValue(cleanResult),
+      getCacheInfo: vi.fn().mockResolvedValue({ breakdown: { total: 1024 } })
     }
     vi.mocked(getElectronApi).mockReturnValue(mockElectronApi)
   })
@@ -81,62 +82,29 @@ describe('useSettingsSystemApi', () => {
     expect(result.current.data).toBe('4.0.0')
   })
 
-  it('useClearCache and useDeepCleanCache invalidate the info and show success', async () => {
+  it('useClearCache returns the outcome, invalidates the info and skips the success toast', async () => {
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
 
     const clear = renderHook(() => useClearCache(), { wrapper })
-    await clear.result.current.mutateAsync()
+    await expect(clear.result.current.mutateAsync()).resolves.toEqual(cleanResult)
+
     expect(mockElectronApi.clearCache).toHaveBeenCalled()
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['system', 'cache-info'] })
-    expect(showSuccessMock).toHaveBeenCalledWith(
-      'translated_toast_cache_cleared',
-      'translated_toast_system_title'
-    )
-
-    const deep = renderHook(() => useDeepCleanCache(), { wrapper })
-    await deep.result.current.mutateAsync()
-    expect(mockElectronApi.deepCleanCache).toHaveBeenCalled()
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['system', 'cache-info'] })
-    expect(showSuccessMock).toHaveBeenCalledTimes(2)
-  })
-
-  it('uses cache-only mode with the selected partition', async () => {
-    const { result } = renderHook(() => useClearPartitionCache(), { wrapper })
-    await result.current.mutateAsync({ partition: 'persist:ai_chatgpt' })
-    expect(mockElectronApi.clearAiModelData).toHaveBeenCalledWith({
-      id: 'chatgpt',
-      partition: 'persist:ai_chatgpt',
-      cacheOnly: true
-    })
-  })
-
-  it.each([
-    ['clearCache', useClearCache, undefined],
-    ['deepCleanCache', useDeepCleanCache, undefined],
-    ['clearAiModelData', useClearPartitionCache, { partition: 'persist:ai_chatgpt' }],
-    ['setCacheAutoClean', useSetCacheAutoClean, true],
-    ['smartCacheAction', useSmartCacheAction, 'clean_cold']
-  ] as const)('reports %s returning false as failure', async (method, hook, argument) => {
-    mockElectronApi[method].mockResolvedValue(false)
-    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
-    const { result } = renderHook(() => hook(), { wrapper })
-    await expect(
-      (result.current.mutateAsync as (value: unknown) => Promise<boolean>)(argument)
-    ).rejects.toThrow('cache_operation_failed')
     expect(showSuccessMock).not.toHaveBeenCalled()
+  })
+
+  it('surfaces a transport failure through the shared error path', async () => {
+    mockElectronApi.clearCache.mockRejectedValue(new Error('ipc down'))
+
+    const { result } = renderHook(() => useClearCache(), { wrapper })
+    await expect(result.current.mutateAsync()).rejects.toThrow('ipc down')
     expect(showErrorMock).toHaveBeenCalled()
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['system', 'cache-info'] })
   })
 
   it('useCacheInfo should return cache info', async () => {
     const { result } = renderHook(() => useCacheInfo(), { wrapper })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(mockElectronApi.getCacheInfo).toHaveBeenCalled()
-    expect(result.current.data).toEqual({ size: 1024, entries: 10 })
+    expect(result.current.data).toEqual({ breakdown: { total: 1024 } })
   })
-
-  // `useOpenExternal` is deliberately NOT tested here: this module re-exports the
-  // one implementation from `useSystemApi` (see its source), which is already
-  // covered by useSystemApi.test.tsx. Re-testing a re-export would only pin the
-  // re-export itself.
 })

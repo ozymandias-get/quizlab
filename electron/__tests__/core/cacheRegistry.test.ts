@@ -32,7 +32,8 @@ vi.mock('@electron/app/constants', () => ({
 vi.mock('@electron/features/ai/aiManager', () => ({
   AI_REGISTRY: {
     gemini: { partition: 'persist:gemini' },
-    chatgpt: { partition: 'persist:chatgpt' }
+    chatgpt: { partition: 'persist:chatgpt' },
+    google: { partition: 'persist:gemini_web_profile' }
   },
   INACTIVE_PLATFORMS: {
     old_platform: { partition: 'persist:old_platform' }
@@ -40,7 +41,7 @@ vi.mock('@electron/features/ai/aiManager', () => ({
 }))
 
 // Import after mocks are set up
-const { getCacheRules, isProtectedPath, isSymlinkSafe } =
+const { getCacheRules, isManagedCachePartition, isProtectedPath, isSymlinkSafe } =
   await import('@electron/core/cacheRegistry')
 
 beforeEach(() => {
@@ -68,6 +69,13 @@ describe('cacheRegistry', () => {
       const partitionRules = rules.filter((r) => r.relativePath.includes('Partitions'))
       // Should have rules for ai_session, gemini, chatgpt, old_platform
       expect(partitionRules.length).toBeGreaterThanOrEqual(4 * 3) // 4 partitions × 3 dirs
+    })
+
+    it('does not expose the shared Google session as one platform cache', () => {
+      expect(isManagedCachePartition('persist:chatgpt')).toBe(true)
+      expect(isManagedCachePartition('persist:ai_session')).toBe(true)
+      expect(isManagedCachePartition('persist:gemini_web_profile')).toBe(false)
+      expect(isManagedCachePartition('persist:pdf_viewer')).toBe(false)
     })
   })
 

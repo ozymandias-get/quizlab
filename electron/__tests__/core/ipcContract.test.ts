@@ -226,7 +226,6 @@ assertInvokeChannel(IPC_CHANNELS.SITE_SESSION_LIST)
 assertInvokeChannel(IPC_CHANNELS.SITE_SESSION_SET_ENABLED)
 assertInvokeChannel(IPC_CHANNELS.SITE_SESSION_CLEAR)
 assertInvokeChannel(IPC_CHANNELS.CACHE_INFO)
-assertInvokeChannel(IPC_CHANNELS.DEEP_CLEAN_CACHE)
 
 // SELECT_PDF's contract is `[options?: PdfSelectOptions]`, so an empty tuple is
 // legal and a bare string is not. The aliases keep the two declarations below

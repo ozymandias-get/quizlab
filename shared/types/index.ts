@@ -34,7 +34,7 @@ export type {
   SelectorRepairState,
   SubmitMode
 } from './automation.js'
-export type { CacheInfoResponse } from './ipcContract.js'
+export type { CacheCleanupResult } from './ipcContract.js'
 export type {
   ChromeExtensionCookie,
   NativeMessagingConnectionStatus,

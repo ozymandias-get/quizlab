@@ -16,7 +16,7 @@ export interface CacheBreakdown {
   total: number
 }
 
-export interface PartitionDetail {
+interface PartitionDetail {
   key: string
   size: number
   category: 'active' | 'passive' | 'cold'

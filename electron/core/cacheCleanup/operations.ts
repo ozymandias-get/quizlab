@@ -3,7 +3,13 @@ import path from 'path'
 
 import { APP_CONFIG } from '../../app/constants.js'
 import { collectExpiredFiles, getDirectorySize, measureCacheBreakdown } from '../cacheMonitor.js'
-import { compareEvictionPriority, getActivityCategory, getCacheRules } from '../cacheRegistry.js'
+import {
+  compareEvictionPriority,
+  getActivityCategory,
+  getCacheRules,
+  isManagedCachePartition
+} from '../cacheRegistry.js'
+import { isLivePartition } from '../livePartitionRegistry.js'
 import { Logger } from '../logger.js'
 import { deleteBatch } from './cacheCleanupHelpers.js'
 
@@ -26,6 +32,9 @@ async function cleanupExpiredCacheFiles(
   const rules = getCacheRules()
   for (const rule of rules) {
     if (!rule.ttlMs) continue
+    // A live guest still has its cache mapped. Deleting expired files under it
+    // would remove data the running page can be actively reading or rewriting.
+    if (rule.partitionKey && isLivePartition(rule.partitionKey)) continue
 
     const dirPath = path.join(userDataPath, rule.relativePath)
     try {
@@ -67,6 +76,13 @@ async function trimPartitionCache(
   let totalFreed = 0
   let totalErrors = 0
 
+  // Defence in depth: the size sweep filters this before calling, but the
+  // helper must never trim a partition that a live guest still owns.
+  if (isLivePartition(partitionKey)) {
+    Logger.warn(`[CacheCleanup] Skipping live partition ${partitionKey} during trim`)
+    return { deleted: 0, freed: 0, errors: 0 }
+  }
+
   const dirs = SAFE_CACHE_DIRS.map((dir) =>
     path.join(userDataPath, 'Partitions', partitionKey, dir)
   )
@@ -105,8 +121,12 @@ async function enforceSizeLimits(
   let bytesToFree = excessBytes
   const batchSize = BATCH_DELETE_SIZE_HEAVY
 
-  // Akıllı eviction: soğuk > pasif > aktif, aynı kategoride büyük önce
+  // Akıllı eviction: soğuk > pasif > aktif, aynı kategoride büyük önce.
+  // Only app-managed partitions are eligible, and a live guest always wins over
+  // its activity category: the category is a recent-use hint, not ownership.
   const partitionEntries = Object.entries(breakdown.partitionCaches)
+    .filter(([key]) => isManagedCachePartition(key))
+    .filter(([key]) => !isLivePartition(key))
     .map(([key, size]) => ({ key, size, category: getActivityCategory(key) }))
     .sort(compareEvictionPriority)
 
@@ -181,6 +201,14 @@ async function enforceSizeLimits(
         }
       }
     }
+  }
+
+  if (bytesToFree > 0) {
+    // The sweep could not reach the budget. This is not a silent success: keep
+    // the pressure on record so the next tick and the logs agree with reality.
+    Logger.warn(
+      `[enforceSizeLimits] ${Math.ceil(bytesToFree / 1024 / 1024)}MB still over budget after cleanup; live or protected partitions were skipped`
+    )
   }
 
   return { deleted: totalDeleted, freed: totalFreed, errors: totalErrors }

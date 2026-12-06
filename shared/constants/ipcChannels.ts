@@ -78,9 +78,6 @@ export const IPC_CHANNELS = {
   CLEAR_CACHE: 'clear-cache',
   CLEAR_AI_MODEL_DATA: 'clear-ai-model-data',
   CACHE_INFO: 'cache-info',
-  DEEP_CLEAN_CACHE: 'deep-clean-cache',
-  SET_CACHE_AUTO_CLEAN: 'set-cache-auto-clean',
-  SMART_CACHE_ACTION: 'smart-cache-action',
   // Site oturumları (Chrome eklentisi ile paylaşılan oturumlar)
   SITE_SESSION_LIST: 'site-session-list',
   SITE_SESSION_SET_ENABLED: 'site-session-set-enabled',

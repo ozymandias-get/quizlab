@@ -1,26 +1,15 @@
-import {
-  useCacheInfo,
-  useClearCache,
-  useDeepCleanCache
-} from '@platform/electron/api/useSettingsSystemApi'
-
-import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
 import type { UpdateInfo } from '@app/providers'
-import { formatBytes } from '@shared/lib/formatUtils'
 import { SettingsTabIcon, SettingsTabIntro } from '@shared/ui/components/primitives'
 import { InfoIcon } from '@ui/components/Icons'
 
-import { memo, useCallback, useMemo } from 'react'
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import AppInfoSection from './about/AppInfoSection'
-import CacheControl from './about/CacheControl'
 import IssueReportCard from './about/IssueReportCard'
 import RepositoryLink from './about/RepositoryLink'
 import ShellIntegrationCard from './about/ShellIntegrationCard'
 import UpdatesCard from './about/UpdatesCard'
-import { groupPartitionCacheRows, resolvePartitionCacheRows } from './storage/cacheUsageSummary'
-import { useDeepCleanConfirm } from './storage/useDeepCleanConfirm'
 
 interface AboutTabProps {
   appVersion: string | null
@@ -30,39 +19,15 @@ interface AboutTabProps {
   openReleasesPage: () => Promise<void>
 }
 
+/**
+ * About is app metadata only. Cache management lives exclusively in the Storage
+ * tab; duplicating its size readout, clear action and deep-clean confirmation
+ * here made the two screens disagree and gave a second, unlabelled path to the
+ * same destructive operation.
+ */
 const AboutTab = memo(
   ({ appVersion, updateStatus, updateInfo, checkForUpdates, openReleasesPage }: AboutTabProps) => {
-    const { t, i18n } = useTranslation()
-    const language = i18n.language
-
-    const {
-      mutate: clearCache,
-      isPending: isClearing,
-      isSuccess: isClearSuccess,
-      reset: resetClear
-    } = useClearCache()
-    const { mutate: deepCleanCache, isPending: isDeepCleaning } = useDeepCleanCache()
-    const { data: cacheInfo } = useCacheInfo()
-
-    const handleDeepCleanConfirmed = useCallback(() => {
-      resetClear()
-      deepCleanCache()
-    }, [deepCleanCache, resetClear])
-
-    const groups = useMemo(
-      () => groupPartitionCacheRows(resolvePartitionCacheRows(cacheInfo, t), t),
-      [cacheInfo, t]
-    )
-    const { requestDeepClean, confirmProps: deepCleanConfirmProps } = useDeepCleanConfirm({
-      groups,
-      t,
-      onConfirm: handleDeepCleanConfirmed
-    })
-
-    const cacheSize = useMemo(() => {
-      if (!cacheInfo?.breakdown?.total) return null
-      return formatBytes(cacheInfo.breakdown.total)
-    }, [cacheInfo])
+    const { t } = useTranslation()
 
     return (
       <div className="space-y-4 pb-4">
@@ -90,22 +55,8 @@ const AboutTab = memo(
 
           <ShellIntegrationCard />
 
-          <CacheControl
-            t={t}
-            language={language}
-            handleClearCache={clearCache}
-            isClearing={isClearing}
-            isClearSuccess={isClearSuccess}
-            handleDeepClean={requestDeepClean}
-            isDeepCleaning={isDeepCleaning}
-            cacheSize={cacheSize}
-            lastCleanupTime={cacheInfo?.lastCleanup ?? null}
-          />
-
           <IssueReportCard t={t} appVersion={appVersion} />
         </div>
-
-        <ConfirmDialog {...deepCleanConfirmProps} />
       </div>
     )
   }

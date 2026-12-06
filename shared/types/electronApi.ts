@@ -45,34 +45,25 @@ export type CacheInfoResponse = {
     total: number
   }
   lastCleanup: number | null
-  lastCleanupResult: {
-    filesDeleted: number
-    bytesFreed: number
-    errors: number
-    duration: number
-  } | null
   isIdle: boolean
-  smart?: {
-    pressureLevel: 'normal' | 'moderate' | 'warning' | 'high' | 'critical'
-    pressurePercentage: number
-    recommendation: {
-      action: string
-      reason: string
-      targetPartitions: string[]
-      estimatedFreeBytes: number
-    }
-    partitionDetails: Array<{
-      key: string
-      size: number
-      category: 'active' | 'passive' | 'cold'
-      lastActive: number | null
-      ttlMs: number
-    }>
-    autoClean: {
-      enabled: boolean
-      lastAutoCleanAt: number | null
-    }
-  }
+}
+
+/**
+ * Outcome of the single manual cache cleanup.
+ *
+ * `success` means every target that could be reached was cleaned. `partial`
+ * means some files or directories were locked by the OS (or could not be
+ * removed) while other work completed. `failed` means nothing was removed and
+ * the cleanup should be shown as an error. `skippedPartitions` counts sessions
+ * deliberately left untouched because they are live or in active use; that is
+ * a safe skip, not a failure.
+ */
+export type CacheCleanupResult = {
+  status: 'success' | 'partial' | 'failed'
+  filesDeleted: number
+  bytesFreed: number
+  errors: number
+  skippedPartitions: number
 }
 
 export type WaitForSubmitReadyOptions = {
@@ -157,12 +148,9 @@ export interface ElectronApi {
   notifyAppFlushComplete: (saved: boolean, requestId?: number) => Promise<boolean>
   checkForUpdates: () => Promise<UpdateCheckResult>
   getAppVersion: () => Promise<string>
-  clearCache: () => Promise<boolean>
+  clearCache: () => Promise<CacheCleanupResult>
   clearAiModelData: (input: ClearAiModelDataInput) => Promise<boolean>
   getCacheInfo: () => Promise<CacheInfoResponse>
-  deepCleanCache: () => Promise<boolean>
-  setCacheAutoClean: (enabled: boolean) => Promise<boolean>
-  smartCacheAction: (action: 'clean_cold' | 'clean_all') => Promise<boolean>
   saveAiConfig: (hostname: string, config: AiSelectorConfig) => Promise<boolean>
   getAiConfig: (
     hostname?: string

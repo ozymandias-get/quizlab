@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import path from 'path'
 
+import { GOOGLE_AI_WEB_SESSION_PARTITION } from '../../shared/constants/googleAiWebApps.js'
 import { APP_CONFIG } from '../app/constants.js'
 import { AI_REGISTRY, INACTIVE_PLATFORMS } from '../features/ai/aiManager.js'
 import { getPartitionDirectoryName } from './partitionPaths.js'
@@ -8,6 +9,8 @@ import { getPartitionDirectoryName } from './partitionPaths.js'
 export interface CacheRule {
   relativePath: string
   ttlMs: number | null
+  /** Set for partition rules so a live guest can be skipped by the sweeper. */
+  partitionKey?: string
 }
 
 /**
@@ -108,7 +111,8 @@ function partitionCacheRules(partitionKey: string): CacheRule[] {
   const directory = getPartitionDirectoryName(partitionKey)
   return SAFE_CACHE_DIRS.map((dir) => ({
     relativePath: path.join('Partitions', directory, dir),
-    ttlMs
+    ttlMs,
+    partitionKey
   }))
 }
 
@@ -156,10 +160,15 @@ const BASE_RULES: CacheRule[] = SAFE_CACHE_DIRS.map((dir) => ({
   ttlMs: CACHE_FILE_TTL_MS
 }))
 
+/** The shared Google session is not a single platform's private cache. */
+const SHARED_GOOGLE_PARTITION = GOOGLE_AI_WEB_SESSION_PARTITION.replace(/^persist:/, '')
+
 /**
- * Tüm AI partition'larının anahtarlarını toplar.
- * Hem aktif (AI_REGISTRY) hem pasif (INACTIVE_PLATFORMS) platformları
- * hem de varsayılan AI partition'ını kapsar.
+ * Partition keys whose cache directories the app may sweep.
+ *
+ * Deliberately smaller than "every folder under Partitions": the shared Google
+ * session (Gemini/AI Studio/NotebookLM live in it) and non-AI partitions such
+ * as the PDF viewer are left alone even when the total budget is exceeded.
  */
 function collectAllPartitionKeys(): Set<string> {
   const keys = new Set<string>()
@@ -179,12 +188,21 @@ function collectAllPartitionKeys(): Set<string> {
     if (p.partition) keys.add(p.partition.replace('persist:', ''))
   }
 
-  // 4. Dinamik (özel platform) aktif partition'lar
+  // 4. Dinamik (özel platform) aktif partition'lar. Only `ai_*` keys are app
+  // platform partitions; a Google web-session key may also be in activity.
   for (const key of partitionActivity.keys()) {
-    keys.add(key)
+    if (key.startsWith('ai_')) keys.add(key)
   }
 
+  keys.delete(SHARED_GOOGLE_PARTITION)
   return keys
+}
+
+/** True when a partition's cache is owned by one app-managed AI platform. */
+export function isManagedCachePartition(partitionKey: string): boolean {
+  const normalized = partitionKey.replace(/^persist:/, '')
+  if (!normalized || normalized === SHARED_GOOGLE_PARTITION) return false
+  return collectAllPartitionKeys().has(normalized)
 }
 
 export function getCacheRules(): CacheRule[] {

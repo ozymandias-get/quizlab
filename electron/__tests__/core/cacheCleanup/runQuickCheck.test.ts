@@ -32,7 +32,6 @@ vi.mock('../../../app/constants', () => ({
     },
     IPC_CHANNELS: {
       CACHE_INFO: 'cache-info',
-      DEEP_CLEAN_CACHE: 'deep-clean-cache',
       CLEAR_CACHE: 'clear-cache',
       CLEAR_AI_MODEL_DATA: 'clear-ai-model-data',
       APP_QUIT: 'app-quit'

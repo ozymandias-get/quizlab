@@ -5,6 +5,7 @@ import type { AiViewAttachRequest, AiViewAttachResponse } from '../../../shared/
 import { applyRemoteContentSecurity } from '../../app/window/remoteContentSecurity.js'
 import { setupAiSession } from '../../app/window/sessions.js'
 import { getMainWindow } from '../../app/windowManager.js'
+import { registerLivePartition } from '../../core/livePartitionRegistry.js'
 import { Logger } from '../../core/logger.js'
 import { CHROME_USER_AGENT } from '../ai/aiManager.js'
 import { noteFocusedSurface, raiseToastOverlay } from '../toast-overlay/toastOverlayView.js'
@@ -167,6 +168,11 @@ function attachResolved(
   })
 
   const webContents = view.webContents
+  // Hold the partition until Chromium really destroys this guest. A destroy
+  // entry leaves `views` before `close()` settles, so releasing there would
+  // re-expose a partition that is still winding down to a disk sweep.
+  const releaseLivePartition = registerLivePartition(target.partition)
+  webContents.once('destroyed', releaseLivePartition)
   const generation = nextGeneration()
   const entry: ManagedAiView = {
     view,

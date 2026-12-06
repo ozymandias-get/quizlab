@@ -15,6 +15,16 @@ const fromPartition = vi.fn(() => ({
 const fromId = vi.fn()
 const getMainWindow = vi.fn()
 const runCleanup = vi.hoisted(() => vi.fn(async () => undefined))
+const runManualCleanup = vi.hoisted(() =>
+  vi.fn(async () => ({
+    filesDeleted: 0,
+    bytesFreed: 0,
+    errors: 0,
+    duration: 0,
+    removedDirectories: 0,
+    blockedDirectories: 0
+  }))
+)
 
 // Only `electron` is mocked here — the clipboard adapter under the handlers is
 // the real one, so a write really travels through `ClipboardItem` and the
@@ -78,6 +88,12 @@ vi.mock('../../app/windowManager', () => ({
 
 vi.mock('../../core/appCleanup', () => ({ runCleanup }))
 
+vi.mock('../../core/cacheCleanup/index.js', () => ({
+  getCacheInfo: vi.fn(async () => ({ breakdown: { total: 0 }, lastCleanup: null, isIdle: false })),
+  runManualCleanup: (...args: unknown[]) =>
+    (runManualCleanup as (...a: unknown[]) => unknown)(...args)
+}))
+
 describe('systemHandlers', () => {
   // trustedSender doubles as both the IPC event.sender (a WebContents-like
   // object) and mainWindow.webContents, so it must answer isDestroyed() for
@@ -103,6 +119,7 @@ describe('systemHandlers', () => {
     fromId.mockReset()
     getMainWindow.mockReset()
     runCleanup.mockClear()
+    runManualCleanup.mockClear()
     trustedSender = {
       id: 'trusted',
       isDestroyed: vi.fn(() => false),
@@ -128,10 +145,7 @@ describe('systemHandlers', () => {
       APP_CONFIG.IPC_CHANNELS.CLEAR_AI_MODEL_DATA,
       APP_CONFIG.IPC_CHANNELS.CLEAR_CACHE,
       APP_CONFIG.IPC_CHANNELS.COPY_TEXT,
-      APP_CONFIG.IPC_CHANNELS.DEEP_CLEAN_CACHE,
-      APP_CONFIG.IPC_CHANNELS.OPEN_EXTERNAL,
-      APP_CONFIG.IPC_CHANNELS.SET_CACHE_AUTO_CLEAN,
-      APP_CONFIG.IPC_CHANNELS.SMART_CACHE_ACTION
+      APP_CONFIG.IPC_CHANNELS.OPEN_EXTERNAL
     ])
   })
 
@@ -297,61 +311,69 @@ describe('systemHandlers', () => {
     expect(fromPartition).not.toHaveBeenCalled()
   })
 
-  it('clears only cache data for the exact partition requested by Storage', async () => {
+  it('clears the HTTP cache and safe cache directories without touching storage data', async () => {
     const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
     getMainWindow.mockReturnValue({ isDestroyed: () => false, webContents: trustedSender })
     registerSystemHandlers()
     const handler = ipcHandle.mock.calls.find(
-      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.CLEAR_AI_MODEL_DATA
+      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.CLEAR_CACHE
     )?.[1]
-    await expect(
-      handler?.(
-        { sender: trustedSender },
-        {
-          id: 'chatgpt',
-          partition: 'persist:ai_chatgpt',
-          cacheOnly: true
-        }
-      )
-    ).resolves.toEqual({ ok: true, data: true })
-    expect(fromPartition).toHaveBeenCalledWith('persist:ai_chatgpt')
-    expect(partitionClearStorageData).toHaveBeenCalledWith({
-      storages: ['serviceworkers', 'cachestorage']
+
+    await expect(handler?.({ sender: trustedSender })).resolves.toEqual({
+      ok: true,
+      data: {
+        status: 'success',
+        filesDeleted: 0,
+        bytesFreed: 0,
+        errors: 0,
+        skippedPartitions: 0
+      }
+    })
+
+    expect(defaultSessionClearCache).toHaveBeenCalledTimes(1)
+    expect(runManualCleanup).toHaveBeenCalledTimes(1)
+    // serviceworkers/cachestorage are no longer part of standard cleanup.
+    expect(partitionClearStorageData).not.toHaveBeenCalled()
+  })
+
+  it('reports a partial cleanup instead of a full success', async () => {
+    runManualCleanup.mockResolvedValueOnce({
+      filesDeleted: 2,
+      bytesFreed: 20,
+      errors: 1,
+      duration: 4,
+      removedDirectories: 1,
+      blockedDirectories: 2
+    })
+    const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
+    getMainWindow.mockReturnValue({ isDestroyed: () => false, webContents: trustedSender })
+    registerSystemHandlers()
+    const handler = ipcHandle.mock.calls.find(
+      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.CLEAR_CACHE
+    )?.[1]
+
+    await expect(handler?.({ sender: trustedSender })).resolves.toMatchObject({
+      ok: true,
+      data: { status: 'partial', filesDeleted: 2, errors: 3 }
     })
   })
 
-  it('keeps cookies and local storage during deep cache cleaning', async () => {
+  it('skips the shared Google session and reports it as a safe skip', async () => {
     const cache = await import('../../core/systemHandlers/cache.js')
-    vi.spyOn(cache, 'getStoredPartitions').mockResolvedValue(new Set(['persist:ai_chatgpt']))
+    vi.spyOn(cache, 'getStoredPartitions').mockResolvedValue(
+      new Set(['persist:ai_chatgpt', 'persist:gemini_web_profile'])
+    )
     const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
     getMainWindow.mockReturnValue({ isDestroyed: () => false, webContents: trustedSender })
     registerSystemHandlers()
     const handler = ipcHandle.mock.calls.find(
-      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.DEEP_CLEAN_CACHE
+      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.CLEAR_CACHE
     )?.[1]
-    await expect(handler?.({ sender: trustedSender })).resolves.toEqual({ ok: true, data: true })
-    expect(partitionClearStorageData).toHaveBeenCalled()
-    for (const [options] of partitionClearStorageData.mock.calls) {
-      expect(options.storages).not.toContain('cookies')
-      expect(options.storages).not.toContain('localstorage')
-      expect(options.storages).not.toContain('indexdb')
-    }
-  })
 
-  it('rejects unsafe cache-only partition paths', async () => {
-    const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
-    getMainWindow.mockReturnValue({ isDestroyed: () => false, webContents: trustedSender })
-    registerSystemHandlers()
-    const handler = ipcHandle.mock.calls.find(
-      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.CLEAR_AI_MODEL_DATA
-    )?.[1]
-    await expect(
-      handler?.(
-        { sender: trustedSender },
-        { id: 'chatgpt', partition: 'persist:../../bad', cacheOnly: true }
-      )
-    ).resolves.toEqual({ ok: true, data: false })
-    expect(fromPartition).not.toHaveBeenCalled()
+    await expect(handler?.({ sender: trustedSender })).resolves.toMatchObject({
+      ok: true,
+      data: { status: 'success', skippedPartitions: 1 }
+    })
   })
 
   it('copies sanitized text through the clipboard adapter', async () => {

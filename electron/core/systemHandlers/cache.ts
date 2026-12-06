@@ -6,23 +6,22 @@ import { APP_CONFIG } from '../../app/constants.js'
 import { AI_REGISTRY, INACTIVE_PLATFORMS } from '../../features/ai/aiManager.js'
 import type { getCacheInfo } from '../cacheCleanup/index.js'
 import { getActivityCategory } from '../cacheRegistry.js'
+import { isLivePartition } from '../livePartitionRegistry.js'
 import { Logger } from '../logger.js'
 import { getPartitionDirectory, getPartitionDirectoryName } from '../partitionPaths.js'
 
 const SAFE_CACHE_DIRS = APP_CONFIG.CLEANUP.SAFE_CACHE_DIRS
 const MODEL_STORAGE_TYPES = [...APP_CONFIG.CLEANUP.PARTITION_STORAGE_TYPES] as const
 
-const protectedPartitions = new Set<string>()
-
 export { MODEL_STORAGE_TYPES }
 
+/**
+ * A partition must be left untouched when a live guest owns it, or when its
+ * recent activity makes it the working session of the user. The activity
+ * category is only a hint; live ownership is the hard safety gate.
+ */
 export function isProtectedPartition(partition: string): boolean {
-  const normalized = partition.replace(/^persist:/, '')
-  return (
-    protectedPartitions.has(partition) ||
-    protectedPartitions.has(normalized) ||
-    getActivityCategory(partition) === 'active'
-  )
+  return isLivePartition(partition) || getActivityCategory(partition) === 'active'
 }
 
 let cachedCacheInfo: Awaited<ReturnType<typeof getCacheInfo>> | null = null
@@ -87,7 +86,7 @@ export async function clearSafeCacheDirectories(
   userDataPath: string,
   partitions: Set<string>,
   includeRoot = true
-) {
+): Promise<{ removed: number; failed: number }> {
   const roots = new Set<string>(includeRoot ? [userDataPath] : [])
 
   for (const partition of partitions) {
@@ -100,34 +99,33 @@ export async function clearSafeCacheDirectories(
   const targets = [...roots].flatMap((rootPath) =>
     SAFE_CACHE_DIRS.map((dirName) => path.join(rootPath, dirName))
   )
-  const failed = (
-    await Promise.all(
-      targets.map(async (target) => {
-        try {
-          await fsRetry(() => fs.rm(target, { recursive: true, force: true }))
-          return null
-        } catch (error) {
-          return { target, error }
-        }
-      })
-    )
-  ).filter((failure): failure is { target: string; error: unknown } => failure !== null)
+  const results = await Promise.all(
+    targets.map(async (target) => {
+      try {
+        await fsRetry(() => fs.rm(target, { recursive: true, force: true }))
+        return null
+      } catch (error) {
+        return { target, error }
+      }
+    })
+  )
+  const failed = results.filter(
+    (failure): failure is { target: string; error: unknown } => failure !== null
+  )
+  const removed = results.length - failed.length
 
   // Cache clearing is best-effort: a directory that is still mapped by the
   // running Chromium process is normal and must not turn the whole action into
-  // a failure. Keep the remaining files and report which paths were skipped.
+  // a failure. Keep the remaining files and report how many were skipped so the
+  // caller does not claim a complete cleanup.
   if (failed.length > 0) {
     Logger.warn(
       `[Cache] ${failed.length} cache director${failed.length === 1 ? 'y' : 'ies'} could not be removed because they are still in use:`,
       failed.map((failure) => failure.target)
     )
   }
-}
 
-/** Cache-only requests address exactly the partition shown by the storage UI. */
-export function resolveCacheOnlyPartition(input: unknown): string | null {
-  if (typeof input !== 'string' || input.length > 128) return null
-  return /^persist:[a-z0-9_-]+$/i.test(input) ? input : null
+  return { removed, failed: failed.length }
 }
 
 function normalizeClearablePartition(input: unknown): string | null {

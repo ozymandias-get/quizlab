@@ -145,7 +145,13 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
 
     checkForUpdates: stubReturn({ available: false, cached: true } as UpdateCheckResult),
     getAppVersion: stubReturn('dev-web'),
-    clearCache: stubReturn(true),
+    clearCache: stubReturn({
+      status: 'success',
+      filesDeleted: 0,
+      bytesFreed: 0,
+      errors: 0,
+      skippedPartitions: 0
+    }),
     clearAiModelData: stubReturn(true),
     getCacheInfo: stubReturn({
       breakdown: {
@@ -157,12 +163,8 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
         total: 0
       },
       lastCleanup: null,
-      lastCleanupResult: null,
       isIdle: false
     }),
-    deepCleanCache: stubReturn(true),
-    setCacheAutoClean: stubReturn(true),
-    smartCacheAction: stubReturn(true),
 
     saveAiConfig: async (hostname, config) => {
       aiConfigs.set(hostname, config)

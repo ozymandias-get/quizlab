@@ -1,165 +1,101 @@
 /**
- * The cleanup-actions section: the safe clear, the session-destroying deep
- * clean (always confirmed before it runs), the recommendation-driven smart
- * clean and a manual refresh — plus the read-out of when the cache was last
- * cleaned.
+ * The single manual cache cleanup.
+ *
+ * The old screen offered safe clear, smart clean, deep clean and a manual
+ * refresh side by side; three of those were the same disk sweep with different
+ * labels. One button, one honest result.
  */
+import type { CacheCleanupResult } from '@shared-core/types'
+
 import { formatBytes } from '@shared/lib/formatUtils'
 import { Button, SettingsSection } from '@shared/ui/components/primitives'
 
 import type { TFunction } from 'i18next'
-import { Check, Loader2, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
+import { Loader2, Trash2 } from 'lucide-react'
 import { memo } from 'react'
-
-import { formatTimeAgo } from './storageUtils'
-
-interface CacheCleanupReadout {
-  /** Timestamp of the last manual cleanup, if one has run. */
-  lastCleanup: number | null
-  /** Only rendered when both are known numbers. */
-  filesDeleted?: number
-  bytesFreed?: number
-  /** Timestamp of the last automatic cleanup, if one has run. */
-  lastAutoCleanAt: number | null
-}
 
 export const CacheActionsSection = memo(function CacheActionsSection({
   isClearing,
-  isClearSuccess,
-  isDeepCleaning,
-  isSmartCleaning,
-  showSmartClean,
-  smartCleanLabel,
-  lastCleanup,
+  result,
+  error,
   onClear,
-  onDeepClean,
-  onSmartClean,
-  onRefresh,
-  language,
   t
 }: {
   isClearing: boolean
-  isClearSuccess: boolean
-  isDeepCleaning: boolean
-  isSmartCleaning: boolean
-  /** False when the scheduler has no recommendation worth a button. */
-  showSmartClean: boolean
-  smartCleanLabel: string
-  lastCleanup: CacheCleanupReadout | null
+  /** The outcome of this run, or `undefined` before the first click. */
+  result: CacheCleanupResult | undefined
+  /** A transport/query failure, distinct from a cleanup that ran and failed. */
+  error: Error | null
   onClear: () => void
-  onDeepClean: () => void
-  onSmartClean: () => void
-  onRefresh: () => void
-  language: string
   t: TFunction
 }) {
+  // A previous run's result must not sit on screen pretending to describe the
+  // run that is currently in progress.
+  const status = isClearing ? undefined : result?.status
+  const visibleError = isClearing ? null : error
+
   return (
     <SettingsSection
       icon={<Trash2 className="h-4 w-4" />}
       title={t('clear_cache_title')}
       detail={t('clear_cache_desc')}
     >
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div>
         <Button
           type="button"
           onClick={onClear}
           disabled={isClearing}
+          aria-busy={isClearing}
           variant="secondary"
           size="sm"
           className="gap-1.5"
         >
           {isClearing ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {t('clearing')}
-            </>
-          ) : isClearSuccess ? (
-            <>
-              <Check className="h-3.5 w-3.5" />
-              {t('cleared')}
-            </>
+            <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden />
           ) : (
-            <>
-              <Trash2 className="h-3.5 w-3.5" />
-              {t('clear_cache')}
-            </>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
           )}
-        </Button>
-
-        <Button
-          type="button"
-          onClick={onDeepClean}
-          disabled={isDeepCleaning}
-          variant="destructive-outline"
-          size="sm"
-          className="gap-1.5"
-        >
-          {isDeepCleaning ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Trash2 className="h-3.5 w-3.5" />
-          )}
-          <span className="text-ql-12">{t('deep_clean')}</span>
-        </Button>
-
-        {showSmartClean && (
-          <Button
-            type="button"
-            onClick={onSmartClean}
-            disabled={isSmartCleaning}
-            variant="secondary"
-            size="sm"
-            className="gap-1.5"
-          >
-            {isSmartCleaning ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            <span className="text-ql-12">{smartCleanLabel}</span>
-          </Button>
-        )}
-
-        <Button
-          type="button"
-          onClick={onRefresh}
-          variant="outline"
-          size="sm"
-          className="ml-auto gap-1.5"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span className="text-ql-12">{t('refresh')}</span>
+          {isClearing ? t('clearing') : t('clear_cache')}
         </Button>
       </div>
 
-      <p className="text-ql-11 text-muted">{t('deep_clean_hint')}</p>
-
-      {lastCleanup && (
-        <div className="space-y-1">
-          {lastCleanup.lastCleanup && (
+      {visibleError ? (
+        <p role="alert" className="text-ql-11 text-danger">
+          {t('toast_cache_cleared_failed')}
+        </p>
+      ) : status === 'failed' ? (
+        <p role="alert" className="text-ql-11 text-danger">
+          {t('cache_clear_failed')}
+        </p>
+      ) : status === 'partial' ? (
+        <div role="status" className="space-y-1">
+          <p className="text-ql-11 text-amber-500">{t('cache_clear_partial')}</p>
+          {result && result.bytesFreed > 0 && (
             <p className="text-ql-11 text-muted">
-              {t('cache_last_cleanup', {
-                time: formatTimeAgo(lastCleanup.lastCleanup, language)
-              })}
-              {lastCleanup.filesDeleted !== undefined &&
-                lastCleanup.bytesFreed !== undefined &&
-                ` ${t('storage_cleanup_result', {
-                  files: lastCleanup.filesDeleted,
-                  bytes: formatBytes(lastCleanup.bytesFreed)
-                })}`}
+              {t('cache_clear_bytes_freed', { bytes: formatBytes(result.bytesFreed) })}
             </p>
           )}
-          {lastCleanup.lastAutoCleanAt ? (
+          {result && result.skippedPartitions > 0 && (
             <p className="text-ql-11 text-muted">
-              {t('cache_last_auto_clean', {
-                time: formatTimeAgo(lastCleanup.lastAutoCleanAt, language)
-              })}
+              {t('cache_clear_skipped_partitions', { count: result.skippedPartitions })}
             </p>
-          ) : (
-            <p className="text-ql-11 text-muted">{t('cache_never_auto_cleaned')}</p>
           )}
         </div>
-      )}
+      ) : status === 'success' ? (
+        <div role="status" className="space-y-1">
+          <p className="text-ql-11 text-success">{t('cache_clear_success')}</p>
+          {result && result.bytesFreed > 0 && (
+            <p className="text-ql-11 text-muted">
+              {t('cache_clear_bytes_freed', { bytes: formatBytes(result.bytesFreed) })}
+            </p>
+          )}
+          {result && result.skippedPartitions > 0 && (
+            <p className="text-ql-11 text-muted">
+              {t('cache_clear_skipped_partitions', { count: result.skippedPartitions })}
+            </p>
+          )}
+        </div>
+      ) : null}
     </SettingsSection>
   )
 })

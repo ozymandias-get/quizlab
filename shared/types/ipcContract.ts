@@ -21,7 +21,11 @@ import type {
   AiViewTextRequest
 } from './aiView.js'
 import type { AiSelectorConfig, AutomationConfig } from './automation.js'
-import type { CacheInfoResponse, WaitForSubmitReadyOptions } from './electronApi.js'
+import type {
+  CacheCleanupResult,
+  CacheInfoResponse,
+  WaitForSubmitReadyOptions
+} from './electronApi.js'
 import type {
   NativeMessagingExtensionInfo,
   NativeMessagingExtensionInstallResult,
@@ -138,7 +142,7 @@ export interface IpcInvokeRequestMap {
 
   [IPC_CHANNELS.CLEAR_CACHE]: {
     args: []
-    result: IpcResult<boolean>
+    result: IpcResult<CacheCleanupResult>
   }
 
   [IPC_CHANNELS.CLEAR_AI_MODEL_DATA]: {
@@ -149,21 +153,6 @@ export interface IpcInvokeRequestMap {
   [IPC_CHANNELS.CACHE_INFO]: {
     args: []
     result: IpcResult<CacheInfoResponse>
-  }
-
-  [IPC_CHANNELS.DEEP_CLEAN_CACHE]: {
-    args: []
-    result: IpcResult<boolean>
-  }
-
-  [IPC_CHANNELS.SET_CACHE_AUTO_CLEAN]: {
-    args: [enabled: boolean]
-    result: IpcResult<boolean>
-  }
-
-  [IPC_CHANNELS.SMART_CACHE_ACTION]: {
-    args: [action: 'clean_cold' | 'clean_all']
-    result: IpcResult<boolean>
   }
 
   [IPC_CHANNELS.CHECK_FOR_UPDATES]: {
@@ -446,4 +435,4 @@ export type AutomationScriptInvokeArgs = {
   [A in AutomationScriptAction]: [action: A, ...args: AutomationScriptArgsByAction[A]]
 }[AutomationScriptAction]
 
-export type { CacheInfoResponse, ElectronApi } from './electronApi.js'
+export type { CacheCleanupResult, ElectronApi } from './electronApi.js'
