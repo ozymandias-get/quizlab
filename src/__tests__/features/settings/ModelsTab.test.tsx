@@ -91,17 +91,23 @@ vi.mock('@features/settings/ui/models/AiModelList', () => ({
     enabledModels,
     toggleModel,
     expandedPlatformId,
+    exitingPlatformId,
     onToggleExpanded,
+    onCloseAnimationEnd,
     renderDetails
   }: {
     modelsList: string[]
     enabledModels: string[]
     toggleModel: (key: string) => void
     expandedPlatformId?: string | null
+    exitingPlatformId?: string | null
     onToggleExpanded?: (key: string) => void
+    onCloseAnimationEnd?: (key: string) => void
     renderDetails?: (key: string) => ReactNode
   }) => (
     <div>
+      <span>{`open:${expandedPlatformId ?? ''}`}</span>
+      <span>{`exiting:${exitingPlatformId ?? ''}`}</span>
       {modelsList.map((id) => (
         <div key={id}>
           <button type="button" onClick={() => toggleModel(id)}>
@@ -110,7 +116,12 @@ vi.mock('@features/settings/ui/models/AiModelList', () => ({
           <button type="button" onClick={() => onToggleExpanded?.(id)}>
             {`expand:${id}`}
           </button>
-          {expandedPlatformId === id && renderDetails ? renderDetails(id) : null}
+          <button type="button" onClick={() => onCloseAnimationEnd?.(id)}>
+            {`exit-end:${id}`}
+          </button>
+          {(expandedPlatformId === id || exitingPlatformId === id) && renderDetails
+            ? renderDetails(id)
+            : null}
         </div>
       ))}
     </div>
@@ -228,6 +239,21 @@ describe('AI platforms tab', () => {
 
     expect(mocks.setEnabledModels).toHaveBeenCalledWith(['chatgpt'])
     expect(mocks.setDefaultAiModel).not.toHaveBeenCalled()
+  })
+
+  it('keeps one platform open and lets the previous panel finish closing', () => {
+    render(<ModelsTab />)
+
+    openPlatform('chatgpt')
+    expect(screen.getByText('open:chatgpt')).toBeInTheDocument()
+    expect(screen.getByText('exiting:')).toBeInTheDocument()
+
+    openPlatform('gemini')
+    expect(screen.getByText('open:gemini')).toBeInTheDocument()
+    expect(screen.getByText('exiting:chatgpt')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'exit-end:chatgpt' }))
+    expect(screen.getByText('exiting:')).toBeInTheDocument()
   })
 
   it('sets the default platform from the General section', () => {

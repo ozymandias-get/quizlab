@@ -44,8 +44,8 @@ const PlatformGeneralSection = memo(function PlatformGeneralSection({
   const usesGooglePartition = site.partition === GOOGLE_AI_WEB_SESSION_PARTITION
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="border-border bg-surface flex flex-col gap-2 rounded-lg border px-3 py-2.5">
+    <div className="border-border bg-surface divide-border flex flex-col divide-y rounded-lg border">
+      <div className="flex flex-col gap-2 px-3 py-2.5">
         <span className="text-ql-10 tracking-ql-label text-muted font-semibold uppercase">
           {t('ai_platform_default_label')}
         </span>
@@ -73,7 +73,7 @@ const PlatformGeneralSection = memo(function PlatformGeneralSection({
       </div>
 
       {hostname && (
-        <div className="border-border bg-surface flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
           <span className="text-ql-10 tracking-ql-label text-muted font-semibold uppercase">
             {t('ai_platform_address_label')}
           </span>
@@ -83,7 +83,7 @@ const PlatformGeneralSection = memo(function PlatformGeneralSection({
         </div>
       )}
 
-      <div className="border-border flex flex-col gap-2.5 rounded-lg border px-3 py-3">
+      <div className="flex flex-col gap-2.5 px-3 py-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-ql-12 text-foreground font-semibold">{t('clear_ai_model_data')}</p>

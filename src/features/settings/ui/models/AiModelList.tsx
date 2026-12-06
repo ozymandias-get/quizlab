@@ -19,8 +19,11 @@ interface AiModelListProps {
   t: (key: string) => string
   /** Unified screen: the platform whose details are open, if any. */
   expandedPlatformId?: string | null
+  /** Platform whose panel is still playing its close animation. */
+  exitingPlatformId?: string | null
   onToggleExpanded?: (key: string) => void
-  /** Rendered only for the expanded platform. */
+  onCloseAnimationEnd?: (key: string) => void
+  /** Rendered only for the open (or still-closing) platform. */
   renderDetails?: (key: string) => ReactNode
 }
 
@@ -41,7 +44,9 @@ const AiModelList = memo(function AiModelList({
   minEnabledModels,
   t,
   expandedPlatformId,
+  exitingPlatformId,
   onToggleExpanded,
+  onCloseAnimationEnd,
   renderDetails
 }: AiModelListProps) {
   const [searchQuery, setSearchQuery] = useState('')
@@ -141,10 +146,12 @@ const AiModelList = memo(function AiModelList({
           {t('ai_catalog_no_results')}
         </p>
       )}
-      {filteredModelsList.map((key, index) => {
+      {filteredModelsList.map((key) => {
         const isEnabled = enabledSet.has(key)
         const isLastModel = isEnabled && enabledModelCount <= minEnabledModels
         const isExpanded = expandedPlatformId === key
+        const isExiting = exitingPlatformId === key
+        const showsDetails = isExpanded || isExiting
         return (
           <AiModelRow
             key={key}
@@ -155,13 +162,13 @@ const AiModelList = memo(function AiModelList({
             isFavorite={favoriteSet.has(key)}
             canFavorite={!!toggleFavoriteModel}
             searchQuery={searchQuery}
-            animationDelay={Math.min(index, 6) * 0.03}
             t={t}
             onToggle={handleToggle}
             onToggleFavorite={handleToggleFavorite}
             isExpanded={isExpanded}
             onToggleExpanded={onToggleExpanded}
-            details={isExpanded && renderDetails ? renderDetails(key) : null}
+            details={showsDetails && renderDetails ? renderDetails(key) : null}
+            onCloseAnimationEnd={isExiting ? onCloseAnimationEnd : undefined}
           />
         )
       })}

@@ -60,6 +60,9 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
   const { mutateAsync: clearAiModelData, isPending: isClearingModelData } = useClearAiModelData()
   const [showAddForm, setShowAddForm] = useState(false)
   const [expandedPlatformId, setExpandedPlatformId] = useState<string | null>(null)
+  const [exitingPlatformId, setExitingPlatformId] = useState<string | null>(null)
+  const expandedPlatformIdRef = useRef<string | null>(null)
+  expandedPlatformIdRef.current = expandedPlatformId
   const MIN_ENABLED_MODELS = 1
 
   const { confirm, props: confirmProps } = useConfirmDialog()
@@ -179,7 +182,29 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
   )
 
   const handleToggleExpanded = useCallback((key: string) => {
-    setExpandedPlatformId((current) => (current === key ? null : key))
+    const current = expandedPlatformIdRef.current
+
+    if (current === key) {
+      // Keep the heavy details mounted while HeroUI animates the panel closed.
+      setExitingPlatformId(key)
+      setExpandedPlatformId(null)
+      return
+    }
+
+    // Opening another platform starts its close immediately, so a quick switch
+    // never waits for the previous panel. At most the closing and opening rows
+    // hold details during the transition.
+    if (current) {
+      setExitingPlatformId(current)
+    } else {
+      // Reopening a row that is still collapsing cancels its exit.
+      setExitingPlatformId((previous) => (previous === key ? null : previous))
+    }
+    setExpandedPlatformId(key)
+  }, [])
+
+  const handleCloseAnimationEnd = useCallback((key: string) => {
+    setExitingPlatformId((current) => (current === key ? null : current))
   }, [])
 
   const handleManageGoogleSession = useCallback(() => {
@@ -324,7 +349,9 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
               minEnabledModels={MIN_ENABLED_MODELS}
               t={t}
               expandedPlatformId={expandedPlatformId}
+              exitingPlatformId={exitingPlatformId}
               onToggleExpanded={handleToggleExpanded}
+              onCloseAnimationEnd={handleCloseAnimationEnd}
               renderDetails={renderDetails}
             />
 

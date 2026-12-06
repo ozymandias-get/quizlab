@@ -4,7 +4,7 @@ import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
 import AiModelList from '@features/settings/ui/models/AiModelList'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ComponentProps, ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -185,11 +185,38 @@ describe('AiModelList', () => {
     fireEvent.click(screen.getByRole('button', { name: 'add_favorite_model — Custom Display' }))
     expect(onToggleExpanded).toHaveBeenCalledTimes(1)
 
+    fireEvent.click(screen.getByRole('switch', { name: 'ChatGPT Translated' }))
+    expect(onToggleExpanded).toHaveBeenCalledTimes(1)
+
     view.rerender(
       <TooltipProvider>
         <AiModelList {...props} expandedPlatformId="chatgpt" />
       </TooltipProvider>
     )
     expect(screen.getByText('details-chatgpt')).toBeInTheDocument()
+  })
+
+  it('keeps the closing details mounted until the panel reports completion', async () => {
+    const onCloseAnimationEnd = vi.fn()
+    const props = createProps({
+      expandedPlatformId: 'chatgpt',
+      onToggleExpanded: vi.fn(),
+      onCloseAnimationEnd,
+      renderDetails: (key: string) => <div>{`details-${key}`}</div>
+    })
+
+    const view = renderWithTooltip(<AiModelList {...props} />)
+    expect(screen.getByText('details-chatgpt')).toBeInTheDocument()
+
+    view.rerender(
+      <TooltipProvider>
+        <AiModelList {...props} expandedPlatformId={null} exitingPlatformId="chatgpt" />
+      </TooltipProvider>
+    )
+
+    // The panel is collapsing, but the content is still there for HeroUI to
+    // measure and fade instead of snapping to an empty strip.
+    expect(screen.getByText('details-chatgpt')).toBeInTheDocument()
+    await waitFor(() => expect(onCloseAnimationEnd).toHaveBeenCalledWith('chatgpt'))
   })
 })

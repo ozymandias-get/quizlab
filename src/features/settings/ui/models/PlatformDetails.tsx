@@ -74,6 +74,9 @@ const PlatformDetails = memo(function PlatformDetails({
   onManageGoogleSession
 }: PlatformDetailsProps) {
   const [section, setSection] = useState<PlatformSection>('general')
+  // The first section is part of the panel's own open animation. Only a later
+  // switch gets the short content fade, so the two opacity layers never stack.
+  const [hasChangedSection, setHasChangedSection] = useState(false)
 
   return (
     <div className="flex flex-col gap-3">
@@ -83,7 +86,10 @@ const PlatformDetails = memo(function PlatformDetails({
         selectedKeys={[section]}
         onSelectionChange={(keys) => {
           const next = [...keys][0]
-          if (typeof next === 'string') setSection(next as PlatformSection)
+          if (typeof next === 'string' && next !== section) {
+            setHasChangedSection(true)
+            setSection(next as PlatformSection)
+          }
         }}
         className="border-border bg-surface flex w-fit max-w-full flex-wrap gap-1 rounded-lg border p-1"
         aria-label={t('ai_platform_sections_label')}
@@ -108,46 +114,51 @@ const PlatformDetails = memo(function PlatformDetails({
         </ToggleButton>
       </ToggleButtonGroup>
 
-      {section === 'general' && (
-        <PlatformGeneralSection
-          site={site}
-          isEnabled={isEnabled}
-          isDefault={isDefault}
-          isDeleting={isDeleting}
-          isClearingData={isClearingData}
-          onSetDefault={onSetDefault}
-          onClearData={onClearData}
-          onDelete={onDelete}
-          t={t}
-        />
-      )}
+      <div
+        key={section}
+        className={hasChangedSection ? 'animate-fade-in motion-reduce:animate-none' : undefined}
+      >
+        {section === 'general' && (
+          <PlatformGeneralSection
+            site={site}
+            isEnabled={isEnabled}
+            isDefault={isDefault}
+            isDeleting={isDeleting}
+            isClearingData={isClearingData}
+            onSetDefault={onSetDefault}
+            onClearData={onClearData}
+            onDelete={onDelete}
+            t={t}
+          />
+        )}
 
-      {section === 'selectors' && (
-        <PlatformSelectorsSection
-          aiKey={aiKey}
-          view={selectorView}
-          isSaving={isSavingSelectors}
-          isDeleting={isDeletingSelectors}
-          isTesting={isTestingSelectors}
-          onOpenSite={onOpenSite}
-          onSubmitModeChange={onSubmitModeChange}
-          onTestSelectors={onTestSelectors}
-          onDeleteSelectors={onDeleteSelectors}
-          t={t}
-        />
-      )}
+        {section === 'selectors' && (
+          <PlatformSelectorsSection
+            aiKey={aiKey}
+            view={selectorView}
+            isSaving={isSavingSelectors}
+            isDeleting={isDeletingSelectors}
+            isTesting={isTestingSelectors}
+            onOpenSite={onOpenSite}
+            onSubmitModeChange={onSubmitModeChange}
+            onTestSelectors={onTestSelectors}
+            onDeleteSelectors={onDeleteSelectors}
+            t={t}
+          />
+        )}
 
-      {section === 'session' && (
-        <PlatformSessionSection
-          view={sessionView}
-          queryState={sessionQueryState}
-          isGoogleShared={isGoogleSharedSession}
-          isBusy={isSessionBusy}
-          onToggle={onToggleSession}
-          onManageGoogle={onManageGoogleSession}
-          t={t}
-        />
-      )}
+        {section === 'session' && (
+          <PlatformSessionSection
+            view={sessionView}
+            queryState={sessionQueryState}
+            isGoogleShared={isGoogleSharedSession}
+            isBusy={isSessionBusy}
+            onToggle={onToggleSession}
+            onManageGoogle={onManageGoogleSession}
+            t={t}
+          />
+        )}
+      </div>
     </div>
   )
 })
