@@ -1,13 +1,11 @@
 import type { UpdateInfo } from '@app/providers'
-import { SettingsTabIcon, SettingsTabIntro } from '@shared/ui/components/primitives'
-import { InfoIcon } from '@ui/components/Icons'
 
+import { Card } from '@heroui/react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import AppInfoSection from './about/AppInfoSection'
 import IssueReportCard from './about/IssueReportCard'
-import RepositoryLink from './about/RepositoryLink'
 import ShellIntegrationCard from './about/ShellIntegrationCard'
 import UpdatesCard from './about/UpdatesCard'
 
@@ -24,25 +22,23 @@ interface AboutTabProps {
  * tab; duplicating its size readout, clear action and deep-clean confirmation
  * here made the two screens disagree and gave a second, unlabelled path to the
  * same destructive operation.
+ *
+ * The screen is one compact card with four rows. App information, updates,
+ * Windows integration and support are sections of the same surface, not four
+ * large cards competing for attention.
  */
 const AboutTab = memo(
   ({ appVersion, updateStatus, updateInfo, checkForUpdates, openReleasesPage }: AboutTabProps) => {
-    const { t } = useTranslation()
+    const { t, i18n } = useTranslation()
 
     return (
-      <div className="space-y-4 pb-4">
-        <SettingsTabIntro
-          icon={
-            <SettingsTabIcon>
-              <InfoIcon className="h-5 w-5" />
-            </SettingsTabIcon>
-          }
-          description={t('configure_settings')}
-        />
+      <div className="pb-4">
+        <Card
+          variant="default"
+          className="border-border flex flex-col gap-0 rounded-2xl border p-0 shadow-none"
+        >
+          <AppInfoSection t={t} appVersion={appVersion} />
 
-        <AppInfoSection t={t} appVersion={appVersion} />
-
-        <div className="space-y-4">
           <UpdatesCard
             updateStatus={updateStatus}
             updateInfo={updateInfo}
@@ -51,12 +47,10 @@ const AboutTab = memo(
             openReleasesPage={openReleasesPage}
           />
 
-          <RepositoryLink t={t} />
-
           <ShellIntegrationCard />
 
-          <IssueReportCard t={t} appVersion={appVersion} />
-        </div>
+          <IssueReportCard t={t} appVersion={appVersion} language={i18n.language} />
+        </Card>
       </div>
     )
   }

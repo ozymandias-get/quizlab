@@ -1,53 +1,25 @@
 import type { UpdateInfo } from '@app/providers'
-import { Button, SettingsSection } from '@shared/ui/components/primitives'
-import { DownloadIcon, LoaderIcon, RefreshIcon } from '@ui/components/Icons'
+import { Button, InlineSpinner } from '@shared/ui/components/primitives'
+import { DownloadIcon } from '@ui/components/Icons'
 
 import { memo, type ReactNode } from 'react'
 
 type UpdateStatus = 'idle' | 'checking' | 'available' | 'latest' | 'error'
-type UpdatesActionTone = 'accent' | 'neutral' | 'success'
 
-interface UpdateStatusMessageProps {
-  status: UpdateStatus
+interface UpdatesCardProps {
+  updateStatus: UpdateStatus
   updateInfo: UpdateInfo | null
   t: (key: string) => string
+  checkForUpdates: () => Promise<void>
+  openReleasesPage: () => Promise<void>
 }
 
-interface UpdatesActionButtonProps {
-  children: ReactNode
-  icon?: ReactNode
-  onClick: () => Promise<void> | void
-  tone: UpdatesActionTone
-}
-
-const UPDATE_ACTION_BUTTON_VARIANTS: Record<UpdatesActionTone, 'outline' | 'secondary'> = {
-  accent: 'outline',
-  // `default` is `bg-default`, which is a near-white surface in dark mode —
-  // at this button's width it read as a glaring white slab. `secondary` keeps
-  // the emphasis without the glare.
-  neutral: 'secondary',
-  success: 'secondary'
-}
-
-function UpdatesActionButton({
-  children,
-  icon,
-  onClick,
-  tone,
-  disabled
-}: UpdatesActionButtonProps & { disabled?: boolean }) {
+function StatusDot({ tone }: { tone: 'success' | 'danger' }) {
   return (
-    <Button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      variant={UPDATE_ACTION_BUTTON_VARIANTS[tone]}
-      size="sm"
-      className="w-full gap-2 sm:flex-1"
-    >
-      {icon}
-      <span className="text-ql-12 inline-flex items-center gap-1.5 font-medium">{children}</span>
-    </Button>
+    <span
+      aria-hidden
+      className={`size-1.5 shrink-0 rounded-full ${tone === 'success' ? 'bg-emerald-500' : 'bg-danger'}`}
+    />
   )
 }
 
@@ -55,34 +27,33 @@ function renderUpdateStatusContent(
   status: UpdateStatus,
   updateInfo: UpdateInfo | null,
   t: (key: string) => string
-) {
+): ReactNode {
   switch (status) {
     case 'idle':
-      return <p className="text-ql-12 text-muted">{t('update_not_available')}</p>
+      // `idle` means no check has finished yet, not that an update is absent.
+      return <p className="text-ql-11 text-muted">{t('update_not_checked')}</p>
     case 'latest':
       return (
-        <div className="text-ql-12 flex items-center gap-2.5 font-semibold text-emerald-400">
-          <div className="h-2 w-2 rounded-full bg-emerald-500" />
+        <div className="text-ql-11 flex items-center gap-2 font-medium">
+          <StatusDot tone="success" />
           {t('you_have_latest')}
         </div>
       )
     case 'checking':
       return (
-        <div className="text-ql-12 text-muted flex items-center gap-2.5">
-          <LoaderIcon className="h-3.5 w-3.5 animate-spin" />
+        <div className="text-ql-11 text-muted flex items-center gap-2">
+          <InlineSpinner size="xs" aria-label={t('checking_updates')} />
           {t('checking_updates')}
         </div>
       )
     case 'available':
-      if (!updateInfo) {
-        return null
-      }
+      if (!updateInfo) return null
 
       return (
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="text-ql-12 font-semibold text-emerald-400">{t('new_version')}:</span>
-            <span className="text-ql-12 text-foreground font-mono font-medium">
+        <div className="space-y-0.5">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span className="text-ql-11 text-foreground font-semibold">{t('new_version')}:</span>
+            <span className="text-ql-11 text-foreground font-mono font-medium">
               {updateInfo.version}
             </span>
           </div>
@@ -98,8 +69,8 @@ function renderUpdateStatusContent(
       )
     case 'error':
       return (
-        <div className="text-ql-12 text-danger flex items-center gap-2.5 font-semibold">
-          <div className="bg-danger h-2 w-2 rounded-full" />
+        <div className="text-ql-11 text-danger flex items-center gap-2 font-medium">
+          <StatusDot tone="danger" />
           {t('update_error')}
         </div>
       )
@@ -108,76 +79,53 @@ function renderUpdateStatusContent(
   }
 }
 
-const UpdateStatusMessage = memo(({ status, updateInfo, t }: UpdateStatusMessageProps) => {
-  return (
-    <div key={status} className="flex items-center gap-3">
-      {renderUpdateStatusContent(status, updateInfo, t)}
-    </div>
-  )
-})
-
-UpdateStatusMessage.displayName = 'UpdateStatusMessage'
-
-interface UpdatesCardProps {
-  updateStatus: UpdateStatus
-  updateInfo: UpdateInfo | null
-  t: (key: string) => string
-  checkForUpdates: () => Promise<void>
-  openReleasesPage: () => Promise<void>
-}
-
-const SHOW_CHECK_BUTTON_STATUSES: UpdateStatus[] = ['idle', 'error', 'latest', 'checking']
-
 const UpdatesCard = memo(
   ({ updateStatus, updateInfo, t, checkForUpdates, openReleasesPage }: UpdatesCardProps) => {
-    const showCheckForUpdatesButton = SHOW_CHECK_BUTTON_STATUSES.includes(updateStatus)
-    const showDownloadButton = updateStatus === 'available'
+    const isChecking = updateStatus === 'checking'
+    const isAvailable = updateStatus === 'available'
 
     return (
-      <SettingsSection
-        icon={<RefreshIcon className="h-4 w-4" />}
-        title={t('updates')}
-        action={
-          showDownloadButton ? (
-            <span className="text-ql-10 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-semibold text-emerald-400">
-              {t('update_available')}
-            </span>
-          ) : null
-        }
+      <section
+        aria-labelledby="about-updates-title"
+        className="border-border flex items-start justify-between gap-3 border-t px-4 py-3"
       >
-        <div className="border-border bg-surface-secondary rounded-xl border p-4">
-          <UpdateStatusMessage status={updateStatus} updateInfo={updateInfo} t={t} />
+        <div className="min-w-0 flex-1">
+          <h3
+            id="about-updates-title"
+            className="text-ql-12 text-foreground tracking-ql-tight font-semibold"
+          >
+            {t('updates')}
+          </h3>
+          <div className="mt-1 min-w-0">
+            {renderUpdateStatusContent(updateStatus, updateInfo, t)}
+          </div>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {showCheckForUpdatesButton && (
-            <UpdatesActionButton
-              onClick={checkForUpdates}
-              tone="neutral"
-              disabled={updateStatus === 'checking'}
-            >
-              {updateStatus === 'checking' ? (
-                <>
-                  <LoaderIcon className="h-3.5 w-3.5 animate-spin" />
-                  {t('checking_updates')}
-                </>
-              ) : (
-                t('check_for_updates')
-              )}
-            </UpdatesActionButton>
-          )}
-
-          {showDownloadButton && (
-            <UpdatesActionButton
-              onClick={openReleasesPage}
-              tone="success"
-              icon={<DownloadIcon className="h-4 w-4" />}
-            >
-              {t('download_from_github')}
-            </UpdatesActionButton>
-          )}
-        </div>
-      </SettingsSection>
+        {isAvailable ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => void openReleasesPage()}
+            className="shrink-0 gap-1.5"
+          >
+            <DownloadIcon className="size-3.5" />
+            <span className="text-ql-12 font-medium">{t('download_from_github')}</span>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => void checkForUpdates()}
+            disabled={isChecking}
+            aria-busy={isChecking}
+            className="shrink-0 whitespace-nowrap"
+          >
+            <span className="text-ql-12 font-medium">{t('check_for_updates')}</span>
+          </Button>
+        )}
+      </section>
     )
   }
 )

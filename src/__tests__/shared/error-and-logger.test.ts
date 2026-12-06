@@ -193,4 +193,19 @@ describe('Logger - createIssueLogReport', () => {
     expect(report).toContain('## Reproduction Steps')
     expect(report).toContain('1.')
   })
+
+  it('keeps sensitive values redacted in the copied report', () => {
+    Logger.info('pairing token: super-secret-value')
+    Logger.info('request api_key=sk-live-123456')
+
+    const report = createIssueLogReport({
+      appVersion: '0.1.0',
+      language: 'en'
+    })
+
+    expect(report).not.toContain('super-secret-value')
+    expect(report).not.toContain('sk-live-123456')
+    expect(report).toContain('token=[REDACTED]')
+    expect(report).toContain('api_key=[REDACTED]')
+  })
 })

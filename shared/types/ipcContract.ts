@@ -34,6 +34,7 @@ import type {
   NativeMessagingProfileSelectionResult
 } from './native-messaging.js'
 import type { PdfSelection, PdfSelectOptions, PdfStreamResult, PdfViewerZoomAction } from './pdf.js'
+import type { ShellIntegrationStatus } from './shellIntegration.js'
 import type { SiteSessionActionResult, SiteSessionListResult } from './siteSession.js'
 import type { ScreenshotType, UpdateCheckResult } from './system.js'
 import type { ToastOverlayIntent, ToastOverlayState } from './toastOverlay.js'
@@ -75,12 +76,7 @@ export interface IpcInvokeRequestMap {
 
   [IPC_CHANNELS.SHELL_INTEGRATION_STATUS]: {
     args: []
-    result: IpcResult<{
-      supported: boolean
-      installed: boolean
-      label: string | null
-      exePath: string | null
-    }>
+    result: IpcResult<ShellIntegrationStatus>
   }
 
   [IPC_CHANNELS.SHELL_INTEGRATION_INSTALL]: {

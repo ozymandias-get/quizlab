@@ -88,7 +88,7 @@ export const SETTINGS_TABS = [
     id: 'about',
     group: 'app',
     labelKey: 'about',
-    descriptionKey: 'configure_settings',
+    descriptionKey: 'about_description',
     icon: Info,
     accent: 'from-foreground/20 via-border to-transparent',
     glow: '#94a3b8'

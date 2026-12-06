@@ -37,7 +37,7 @@ describe('useSettings', () => {
 
   it.each([
     ['a reported version', '1.2.3', '1.2.3'],
-    ['an unavailable version', undefined, '1.0.0']
+    ['an unavailable version', undefined, null]
   ])('reports %s as %s', (_label, data, expected) => {
     mockUseAppVersion.mockReturnValue({ data })
 

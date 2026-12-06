@@ -1,13 +1,8 @@
+import type { ShellIntegrationStatus } from '@shared-core/types'
+
 import { getElectronApi, hasElectronApi } from '@shared/lib/electronApi'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-
-interface ShellIntegrationStatus {
-  supported: boolean
-  installed: boolean
-  label: string | null
-  exePath: string | null
-}
 
 const SHELL_INTEGRATION_KEY = ['shell-integration', 'status'] as const
 

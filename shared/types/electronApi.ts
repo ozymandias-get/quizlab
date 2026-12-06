@@ -31,6 +31,7 @@ import type {
   NativeMessagingProfileSelectionResult
 } from './native-messaging.js'
 import type { PdfSelection, PdfSelectOptions, PdfStreamResult, PdfViewerZoomAction } from './pdf.js'
+import type { ShellIntegrationStatus } from './shellIntegration.js'
 import type { SiteSessionActionResult, SiteSessionListResult } from './siteSession.js'
 import type { ScreenshotType, UpdateCheckResult } from './system.js'
 import type { ToastOverlayIntent, ToastOverlayState } from './toastOverlay.js'
@@ -112,12 +113,7 @@ export interface ElectronApi {
    */
   notifyShellPdfReady: () => void
   shellIntegration: {
-    getStatus: () => Promise<{
-      supported: boolean
-      installed: boolean
-      label: string | null
-      exePath: string | null
-    } | null>
+    getStatus: () => Promise<ShellIntegrationStatus | null>
     install: (locale?: string) => Promise<{ success: boolean; error?: string }>
     remove: () => Promise<{ success: boolean; error?: string }>
   }

@@ -52,4 +52,5 @@ export type {
   PdfViewerZoomAction,
   SelectionPosition
 } from './pdf.js'
+export type { ShellIntegrationStatus } from './shellIntegration.js'
 export type { UpdateCheckResult } from './system.js'

@@ -1,33 +1,8 @@
 import UpdatesCard from '@features/settings/ui/about/UpdatesCard'
 
 import { fireEvent, render, screen } from '@testing-library/react'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-
-vi.mock('@ui/components/Icons', () => ({
-  RefreshIcon: ({ className }: { className?: string }) => (
-    <span className={className}>RefreshIcon</span>
-  ),
-  InfoIcon: ({ className }: { className?: string }) => <span className={className}>InfoIcon</span>,
-  DownloadIcon: ({ className }: { className?: string }) => (
-    <span className={className}>DownloadIcon</span>
-  ),
-  LoaderIcon: ({ className }: { className?: string }) => (
-    <span className={className}>LoaderIcon</span>
-  )
-}))
-
-// Only the tooltip is stubbed: it renders through a portal, so a click on the
-// wrapped control never reaches the trigger from this test. The barrel re-exports
-// this module, so the stub has to define every name it exports — `WithTooltip`
-// included — or the barrel's own initialisation fails.
-vi.mock('@shared/ui/components/primitives/tooltip', () => ({
-  Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
-  TooltipTrigger: ({ children, ...props }: any) => <span {...props}>{children}</span>,
-  TooltipContent: ({ children }: { children: ReactNode }) => <>{children}</>,
-  TooltipProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
-  WithTooltip: ({ children }: { children: ReactNode }) => <>{children}</>
-}))
 
 describe('UpdatesCard', () => {
   const createProps = (overrides: Partial<ComponentProps<typeof UpdatesCard>> = {}) => ({
@@ -39,7 +14,38 @@ describe('UpdatesCard', () => {
     ...overrides
   })
 
-  it('shows the available status and opens the releases page', () => {
+  it('does not claim the latest version before a check has finished', () => {
+    render(<UpdatesCard {...createProps()} />)
+
+    expect(screen.getByText('update_not_checked')).toBeInTheDocument()
+    expect(screen.queryByText('you_have_latest')).not.toBeInTheDocument()
+  })
+
+  it('disables the check action while checking and never starts a duplicate request', () => {
+    const props = createProps({ updateStatus: 'checking' })
+    render(<UpdatesCard {...props} />)
+
+    expect(screen.getByText('checking_updates')).toBeInTheDocument()
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+
+    const button = screen.getByRole('button', { name: /check_for_updates/i })
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+
+    expect(props.checkForUpdates).not.toHaveBeenCalled()
+  })
+
+  it('shows the latest status and keeps the refresh action callable', () => {
+    const props = createProps({ updateStatus: 'latest' })
+    render(<UpdatesCard {...props} />)
+
+    expect(screen.getByText('you_have_latest')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /check_for_updates/i }))
+
+    expect(props.checkForUpdates).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the available version and opens the releases page', () => {
     const props = createProps({
       updateStatus: 'available',
       updateInfo: { available: true, version: '2.0.0', releaseName: 'Launch Notes' }
@@ -47,7 +53,6 @@ describe('UpdatesCard', () => {
 
     render(<UpdatesCard {...props} />)
 
-    expect(screen.getByText('update_available')).toBeInTheDocument()
     expect(screen.getByText('2.0.0')).toBeInTheDocument()
     expect(screen.getByText('\u201cLaunch Notes\u201d')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /check_for_updates/i })).not.toBeInTheDocument()
@@ -57,13 +62,11 @@ describe('UpdatesCard', () => {
     expect(props.openReleasesPage).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the refresh action callable for latest status', () => {
-    const props = createProps({ updateStatus: 'latest' })
-
+  it('shows an error status without hiding the retry action', () => {
+    const props = createProps({ updateStatus: 'error' })
     render(<UpdatesCard {...props} />)
 
-    expect(screen.getByText('you_have_latest')).toBeInTheDocument()
-
+    expect(screen.getByText('update_error')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /check_for_updates/i }))
 
     expect(props.checkForUpdates).toHaveBeenCalledTimes(1)

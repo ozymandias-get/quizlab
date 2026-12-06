@@ -21,6 +21,18 @@
 !include "WordFunc.nsh"
 !include "FileFunc.nsh"
 
+; --- Explorer context menu identity + user preference -----------------------
+; The verb key is installer/app owned and per-user. The preference value only
+; answers "did the user deliberately turn the entry off?"; the verb key itself
+; remains the source of truth for whether the entry exists.
+!define QUIZLAB_PDF_MENU_KEY "Software\Classes\SystemFileAssociations\.pdf\shell\QuizlabReader"
+!define QUIZLAB_INTEGRATIONS_KEY "Software\Quizlab Reader\Integrations"
+!define QUIZLAB_PDF_MENU_PREF "PdfContextMenu"
+
+Var QuizlabHadPreviousInstall
+Var QuizlabPdfMenuPreference
+Var QuizlabPdfMenuLabel
+
 !macro customHeader
   !system "echo QuizLab Reader custom NSIS header loaded"
 !macroend
@@ -32,8 +44,33 @@
 !macroend
 
 !macro customInit
-  ; No custom init pages. electron-builder provides the standard
-  ; language selection (EN/TR), directory page and progress pages.
+  ; This runs before electron-builder's old-version uninstaller, which deletes
+  ; the verb key on upgrade. Capture the previous install + preference here so
+  ; customInstall can tell "fresh install" from "user turned it off".
+  StrCpy $QuizlabHadPreviousInstall "0"
+  ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+  ReadRegStr $1 HKCU "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
+  ${If} $0 != ""
+  ${OrIf} $1 != ""
+    StrCpy $QuizlabHadPreviousInstall "1"
+  ${EndIf}
+
+  ReadRegStr $QuizlabPdfMenuPreference HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}"
+  ReadRegStr $QuizlabPdfMenuLabel HKCU "${QUIZLAB_PDF_MENU_KEY}" ""
+
+  ${If} $QuizlabPdfMenuPreference == ""
+    ; Installs from before this preference always created the verb. A missing
+    ; verb on an existing install is therefore evidence that the user removed
+    ; it in Settings; a fresh install keeps the historical default (enabled).
+    ; No preference is invented for an install that did not exist.
+    ${If} $QuizlabPdfMenuLabel != ""
+      StrCpy $QuizlabPdfMenuPreference "1"
+    ${ElseIf} $QuizlabHadPreviousInstall == "1"
+      StrCpy $QuizlabPdfMenuPreference "0"
+    ${Else}
+      StrCpy $QuizlabPdfMenuPreference "1"
+    ${EndIf}
+  ${EndIf}
 !macroend
 
 !macro customInstall
@@ -41,16 +78,28 @@
   ; Per-user HKCU only (no UAC, asInvoker-safe). This does NOT hijack the
   ; default PDF handler — it only adds an extra right-click entry for .pdf
   ; files under SystemFileAssociations (ProgID-independent).
-  ; The menu label follows the installer language: Turkish setup writes
-  ; "QuizLab ile Aç" (LANG_TR = 1055), every other language writes
-  ; "Open with QuizLab". The app can relabel it later from Settings.
-  ${If} $LANGUAGE == 1055
-    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\QuizlabReader" "" "QuizLab ile Aç"
+  ${If} $QuizlabPdfMenuPreference == "0"
+    ; Explicitly disabled by the user: an upgrade must not re-enable it. A
+    ; stale key from an older build is removed so the UI and Registry agree.
+    DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"
+    WriteRegStr HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}" "0"
   ${Else}
-    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\QuizlabReader" "" "Open with QuizLab"
+    ; Keep an existing label (the app can relabel from Settings) so an upgrade
+    ; does not silently reset the user's language. Fresh installs use the
+    ; installer language: Turkish setup writes "QuizLab ile Aç" (LANG_TR = 1055),
+    ; every other language writes "Open with QuizLab".
+    ${If} $QuizlabPdfMenuLabel == ""
+      ${If} $LANGUAGE == 1055
+        StrCpy $QuizlabPdfMenuLabel "QuizLab ile Aç"
+      ${Else}
+        StrCpy $QuizlabPdfMenuLabel "Open with QuizLab"
+      ${EndIf}
+    ${EndIf}
+    WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "" "$QuizlabPdfMenuLabel"
+    WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon" "$INSTDIR\Quizlab Reader.exe,0"
+    WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}\command" "" '"$INSTDIR\Quizlab Reader.exe" "%1"'
+    WriteRegStr HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}" "1"
   ${EndIf}
-  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\QuizlabReader" "Icon" "$INSTDIR\Quizlab Reader.exe,0"
-  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\QuizlabReader\command" "" '"$INSTDIR\Quizlab Reader.exe" "%1"'
 
   ; --- Chrome extension bridge ---
   ; The session bridge is a loopback HTTP server plus an unpacked extension
@@ -61,7 +110,12 @@
 
 !macro customUnInstall
   ; --- Explorer context menu: remove the "QuizLab ile Aç" entry. ---
-  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\QuizlabReader"
+  DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"
+  ; Clear the preference too: a later fresh install is a new choice, not a
+  ; resurrection of an old one. During an upgrade this runs after customInit
+  ; captured the value, and customInstall writes it back.
+  DeleteRegValue HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}"
+  DeleteRegKey /ifempty HKCU "${QUIZLAB_INTEGRATIONS_KEY}"
   ; --- Legacy IExplorerCommand COM extension (removed after v6.0.4). ---
   ; Installs up to v6.0.4 registered an in-proc COM shell extension under
   ; this CLSID to give the classic verb multi-select. It is no longer

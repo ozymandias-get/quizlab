@@ -23,7 +23,7 @@ export function useSettings(): UseSettingsReturn {
     checkForUpdates: appCheckForUpdates
   } = useUpdate()
 
-  const { data: appVersion = '1.0.0' } = useAppVersion()
+  const { data: appVersion } = useAppVersion()
   const { mutate: openExternal } = useOpenExternal()
 
   const updateStatus = useMemo(() => {
@@ -44,7 +44,7 @@ export function useSettings(): UseSettingsReturn {
 
   return useMemo(
     () => ({
-      appVersion,
+      appVersion: appVersion ?? null,
       updateStatus,
       updateInfo: appUpdateInfo,
       checkForUpdates,

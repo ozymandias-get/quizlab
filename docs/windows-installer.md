@@ -126,7 +126,17 @@ Rules:
   installer.
 - **Label follows the installer language**, and the app can relabel it
   later from Settings ("Onar / Dili Güncelle"), which writes the label
-  from the current UI locale.
+  from the current UI locale. Upgrades keep an existing label instead of
+  resetting it.
+- **Explicit opt-out survives upgrades.** The app writes
+  `HKCU\Software\Quizlab Reader\Integrations\PdfContextMenu` (`1` enabled,
+  `0` disabled) only after a successful Settings action. The installer reads
+  it in `customInit` (before the old uninstaller removes the verb) and skips
+  recreating the entry when it is `0`. A fresh install still creates the
+  entry by default. An install from before this preference existed is
+  migrated from the verb itself: present = enabled, absent on an existing
+  install = the user removed it. Uninstall clears both the verb and the
+  preference.
 - **Multi-select** starts one process per selected file (Explorer
   behavior for a plain verb). Each instance forwards its path to the
   running window via `second-instance`, so every selected PDF still
@@ -138,10 +148,16 @@ Rules:
   the renderer opens every PDF in a new tab (`openPdfInTab`) — the
   split-screen / AI panel is untouched.
 - **Runtime manager:** `electron/features/shell-open/shellIntegrationManager.ts`
-  (status / install / remove) and the Settings → About card. It only
+  (status / install / remove) and the Settings → About row. It only
   writes and deletes the verb key above.
+- **Status is validated, not just detected.** The manager reads the registry
+  command and requires a quoted executable matching the running app, the
+  `%1` PDF argument, and an existing executable. A registration pointing at
+  an old install, missing `%1`, malformed, or unreadable is reported as
+  `repair`/`unknown` instead of "installed". An unpackaged DEV build is
+  read-only and never rewrites the production entry.
 - **Upgrade** rewrites the keys idempotently (no duplicate entries).
-  **Uninstall** deletes the `QuizlabReader` verb key.
+  **Uninstall** deletes the `QuizlabReader` verb key and the preference.
 - Out of scope on purpose: no default `.pdf` association, no custom URL
   protocol, no COM shell extension.
 

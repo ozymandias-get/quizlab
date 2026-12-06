@@ -1,7 +1,9 @@
+import { APP_CONSTANTS } from '@shared/constants/appConstants'
 import { useClipboard } from '@shared/hooks/useClipboard'
-import { Button } from '@shared/ui/components/primitives'
+import { Button, WithTooltip } from '@shared/ui/components/primitives'
+import { GithubIcon } from '@ui/components/Icons'
 
-import { Check } from 'lucide-react'
+import { Check, ExternalLink } from 'lucide-react'
 import { memo } from 'react'
 
 interface AppInfoSectionProps {
@@ -13,8 +15,8 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
   const { copy, isCopied } = useClipboard()
 
   return (
-    <header className="border-border bg-surface flex flex-col items-center rounded-2xl border p-5">
-      <div className="mb-4">
+    <header className="flex items-start justify-between gap-3 px-4 py-4">
+      <div className="flex min-w-0 items-center gap-3">
         <img
           // `BASE_URL` is `'/'` under the dev server and `'./'` in the packaged
           // build; an absolute `/icon.png` would resolve to the drive root once
@@ -22,35 +24,47 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
           src={`${import.meta.env.BASE_URL}icon.png`}
           alt=""
           aria-hidden
-          className="border-border size-16 rounded-xl border"
+          className="border-border size-10 shrink-0 rounded-xl border"
         />
-      </div>
 
-      <div className="flex flex-col items-center gap-2 text-center">
-        <h3 className="text-ql-18 text-foreground tracking-ql-tight font-semibold">
-          {t('app_name')}
-        </h3>
-        <div className="flex items-center justify-center gap-2">
-          <span className="text-muted text-ql-10 tracking-ql-label font-semibold uppercase">
-            {t('version')}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={() => {
-              if (appVersion) void copy(appVersion)
-            }}
-            disabled={!appVersion}
-            title={t('copy_version')}
-            aria-label={t('copy_version')}
-            className="text-ql-12 border-border bg-surface-tertiary text-foreground hover:bg-default-hover gap-1 px-2 py-0.5 font-mono font-semibold"
-          >
-            {appVersion}
-            {isCopied && <Check className="text-success m-0 size-3" aria-hidden />}
-          </Button>
+        <div className="min-w-0">
+          <h2 className="text-ql-15 text-foreground tracking-ql-tight truncate font-semibold">
+            {t('app_name')}
+          </h2>
+          <div className="mt-1 flex min-w-0 items-center gap-1.5">
+            <span className="text-ql-11 text-muted shrink-0">{t('version')}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => {
+                if (appVersion) void copy(appVersion)
+              }}
+              disabled={!appVersion}
+              title={isCopied ? t('copied') : t('copy_version')}
+              aria-label={t('copy_version')}
+              className="text-ql-12 text-foreground hover:bg-default-hover min-w-0 gap-1 px-2 font-mono font-semibold"
+            >
+              <span className="truncate">{appVersion ?? t('loading')}</span>
+              {isCopied && <Check className="text-success size-3 shrink-0" aria-hidden />}
+            </Button>
+          </div>
         </div>
       </div>
+
+      <WithTooltip label={t('github_repository')}>
+        <a
+          href={APP_CONSTANTS.GITHUB_REPO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t('github_repository')}
+          className="text-muted hover:text-foreground hover:bg-default focus-visible:ring-focus flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <GithubIcon className="size-4" aria-hidden />
+          <span className="text-ql-12 hidden font-medium sm:inline">{t('github_repository')}</span>
+          <ExternalLink className="size-3 shrink-0" aria-hidden />
+        </a>
+      </WithTooltip>
     </header>
   )
 })
