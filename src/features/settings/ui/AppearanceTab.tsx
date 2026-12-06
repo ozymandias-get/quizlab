@@ -6,8 +6,6 @@ import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
-import AppearancePreviewCard from './appearance/AppearancePreviewCard'
-import BarAppearanceSettings from './appearance/BarAppearanceSettings'
 import SelectionColorSettings from './appearance/SelectionColorSettings'
 import ThemeModeSettings from './appearance/ThemeModeSettings'
 
@@ -18,19 +16,8 @@ const APPEARANCE_ICON = (
 )
 
 const AppearanceTab = memo(() => {
-  const {
-    bottomBarOpacity,
-    setBottomBarOpacity,
-    bottomBarScale,
-    setBottomBarScale,
-    selectionColor,
-    setSelectionColor
-  } = useAppearance(
+  const { selectionColor, setSelectionColor } = useAppearance(
     useShallow((s) => ({
-      bottomBarOpacity: s.bottomBarOpacity,
-      setBottomBarOpacity: s.setBottomBarOpacity,
-      bottomBarScale: s.bottomBarScale,
-      setBottomBarScale: s.setBottomBarScale,
       selectionColor: s.selectionColor,
       setSelectionColor: s.setSelectionColor
     }))
@@ -44,21 +31,6 @@ const AppearanceTab = memo(() => {
 
       <div className="space-y-4">
         <ThemeModeSettings />
-
-        <AppearancePreviewCard
-          selectionColor={selectionColor}
-          bottomBarOpacity={bottomBarOpacity}
-          bottomBarScale={bottomBarScale}
-          label={t('appearance_preview')}
-        />
-
-        <BarAppearanceSettings
-          bottomBarOpacity={bottomBarOpacity}
-          setBottomBarOpacity={setBottomBarOpacity}
-          bottomBarScale={bottomBarScale}
-          setBottomBarScale={setBottomBarScale}
-          t={t}
-        />
 
         <SelectionColorSettings
           selectionColor={selectionColor}

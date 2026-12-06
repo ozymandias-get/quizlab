@@ -17,7 +17,6 @@ import {
   SettingsTabIntro
 } from '@shared/ui/components/primitives'
 import { GridIcon, SliderIcon } from '@ui/components/Icons'
-import Slider from '@ui/components/Slider'
 
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { memo, type ReactNode, useCallback, useMemo, useRef } from 'react'
@@ -78,21 +77,12 @@ const BottomBarSettingsTab = memo(() => {
   const { enabledModels, aiSites, favoriteModels = [] } = useAiModelsCatalog()
   const { setEnabledModels } = useAiModelActions()
 
-  const {
-    visibleTools,
-    setVisibleTool,
-    visibleModels,
-    setVisibleModel,
-    bottomBarMaxIcons,
-    setBottomBarMaxIcons
-  } = useAppearance(
+  const { visibleTools, setVisibleTool, visibleModels, setVisibleModel } = useAppearance(
     useShallow((s) => ({
       visibleTools: s.visibleTools,
       setVisibleTool: s.setVisibleTool,
       visibleModels: s.visibleModels,
-      setVisibleModel: s.setVisibleModel,
-      bottomBarMaxIcons: s.bottomBarMaxIcons ?? 5,
-      setBottomBarMaxIcons: s.setBottomBarMaxIcons
+      setVisibleModel: s.setVisibleModel
     }))
   )
 
@@ -232,34 +222,6 @@ const BottomBarSettingsTab = memo(() => {
       </SettingsSection>
 
       <SettingsSection
-        icon={<SliderIcon className="h-4 w-4" />}
-        title={t('bottom_bar_max_icons')}
-        detail={t('bottom_bar_max_icons_desc')}
-      >
-        <div className="border-border bg-surface flex flex-col gap-3 rounded-xl border p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-foreground text-ql-12 font-medium">
-              {t('bottom_bar_max_icons_label')}
-            </span>
-            <span className="text-foreground text-ql-11 border-border bg-default shrink-0 rounded-md border px-2 py-0.5 font-semibold tabular-nums">
-              {bottomBarMaxIcons} {t('bottom_bar_max_icons_unit')}
-            </span>
-          </div>
-          <Slider
-            min={1}
-            max={50}
-            step={1}
-            value={[bottomBarMaxIcons]}
-            onValueChange={(value) => setBottomBarMaxIcons(value[0] ?? 5)}
-            aria-label={t('bottom_bar_max_icons')}
-          />
-          <p className="text-muted text-ql-11">
-            {t('bottom_bar_max_icons_hint', { count: bottomBarMaxIcons })}
-          </p>
-        </div>
-      </SettingsSection>
-
-      <SettingsSection
         icon={<GridIcon className="h-4 w-4" />}
         title={t('model_visibility')}
         detail={t('model_visibility_desc')}
@@ -326,16 +288,10 @@ const BottomBarSettingsTab = memo(() => {
         </div>
 
         <SectionCaption>
-          {visibleModelCount > bottomBarMaxIcons
-            ? t('bottom_bar_showing_limited', {
-                visible: visibleModelCount,
-                total: enabledModels.length,
-                limit: bottomBarMaxIcons
-              })
-            : t('models_visible_count', {
-                visible: visibleModelCount,
-                total: enabledModels.length
-              })}
+          {t('models_visible_count', {
+            visible: visibleModelCount,
+            total: enabledModels.length
+          })}
         </SectionCaption>
       </SettingsSection>
     </div>

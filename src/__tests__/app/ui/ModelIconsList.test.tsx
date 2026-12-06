@@ -5,7 +5,6 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 let mockEnabled = Object.keys(WEB_AI_REGISTRY)
-let mockLimit = 5
 let mockFavorites: string[] = []
 const mockOpenWorkspace = vi.fn()
 
@@ -16,8 +15,8 @@ vi.mock('@platform/electron/api/useSiteSessionApi', () => ({
   hasSiteSessionNeedingAttention: vi.fn()
 }))
 vi.mock('@app/providers', () => ({
-  useAppearance: (select: (state: { bottomBarMaxIcons: number }) => unknown) =>
-    select({ bottomBarMaxIcons: mockLimit }),
+  useAppearance: (selector: (state: Record<string, unknown>) => unknown) =>
+    selector({ toggleLayoutSwap: vi.fn(), isLayoutSwapped: false, toggleFocusMode: vi.fn() }),
   useAppToolActions: vi.fn()
 }))
 vi.mock('@app/providers/ai-context', () => ({
@@ -45,41 +44,72 @@ vi.mock('@app/ui/BottomBar/FloatingDockIcon', () => ({
   )
 }))
 
+const allVisible = () =>
+  Object.fromEntries(Object.keys(WEB_AI_REGISTRY).map((id) => [id, true] as const))
+
 describe('catalogue dock shortcuts', () => {
   beforeEach(() => {
     mockEnabled = Object.keys(WEB_AI_REGISTRY)
-    mockLimit = 5
     mockFavorites = []
     mockOpenWorkspace.mockClear()
   })
 
-  it('shows only five shortcuts even when all 50 web chats are enabled', () => {
-    render(<ModelIconsList visibleModels={{}} />)
-    expect(screen.getAllByRole('button')).toHaveLength(5)
-    expect(screen.queryByRole('button', { name: 'Poe' })).not.toBeInTheDocument()
+  it('mounts every selected shortcut and reports the measured row capacity', () => {
+    const { container } = render(
+      <ModelIconsList visibleModels={allVisible()} availableHeight={76} />
+    )
+
+    expect(screen.getAllByRole('button')).toHaveLength(mockEnabled.length)
+    const viewport = container.firstElementChild as HTMLElement
+    expect(viewport).toHaveClass('overflow-y-auto')
+    expect(viewport.dataset.dockCapacity).toBe('2')
+    expect(viewport.style.maxHeight).toBe('76px')
   })
 
-  it('shows a new service only after separate shortcut selection', () => {
+  it('changes capacity with the available height without changing the shortcut set', () => {
+    const { container, rerender } = render(
+      <ModelIconsList visibleModels={allVisible()} availableHeight={40} />
+    )
+    const viewport = container.firstElementChild as HTMLElement
+    const count = screen.getAllByRole('button').length
+
+    expect(viewport.dataset.dockCapacity).toBe('1')
+    expect(viewport.style.maxHeight).toBe('40px')
+
+    rerender(<ModelIconsList visibleModels={allVisible()} availableHeight={112} />)
+
+    expect(viewport.dataset.dockCapacity).toBe('3')
+    expect(viewport.style.maxHeight).toBe('112px')
+    expect(screen.getAllByRole('button')).toHaveLength(count)
+  })
+
+  it('keeps a service hidden until its shortcut is selected', () => {
     mockEnabled = ['chatgpt', 'poe', 'you']
-    const { unmount } = render(<ModelIconsList visibleModels={{}} />)
+    const { unmount } = render(
+      <ModelIconsList visibleModels={{ poe: false, you: false }} availableHeight={112} />
+    )
     expect(screen.getAllByRole('button')).toHaveLength(1)
+
     unmount()
-    render(<ModelIconsList visibleModels={{ poe: true }} />)
+    render(<ModelIconsList visibleModels={{ poe: true, you: false }} availableHeight={112} />)
     expect(screen.getByRole('button', { name: 'Poe' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'You.com' })).not.toBeInTheDocument()
   })
 
-  it('prioritizes favorites and keeps every favorite reachable past the visible icon limit', () => {
+  it('prioritizes favorites and keeps every favorite reachable past the visible rows', () => {
     mockFavorites = ['poe', 'you', 'lumo', 'venice', 'pi', 'character']
-    const { container } = render(<ModelIconsList visibleModels={{}} />)
+    const { container } = render(
+      <ModelIconsList visibleModels={allVisible()} availableHeight={40} />
+    )
+
     expect(
-      screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label'))
+        .slice(0, 6)
     ).toEqual(['Poe', 'You.com', 'Lumo', 'Venice', 'Pi', 'Character.AI'])
-    expect(container.firstElementChild).toHaveClass('overflow-y-auto')
-    // The height cap follows the icon limit (5 * 36 + 8), not the longer
-    // favorites list; the viewport clamp comes second so the dock can never
-    // exceed the window.
-    expect((container.firstElementChild as HTMLElement).style.maxHeight).toContain('188px')
+    // One visible row, six mounted shortcuts: the rest stay reachable by scroll.
+    expect((container.firstElementChild as HTMLElement).dataset.dockCapacity).toBe('1')
     fireEvent.click(screen.getByRole('button', { name: 'Character.AI' }))
     expect(mockOpenWorkspace).toHaveBeenCalledWith('character')
   })

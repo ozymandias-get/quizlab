@@ -45,9 +45,7 @@ vi.mock('@app/providers', () => ({
       visibleTools: {},
       visibleModels: mockVisibility,
       setVisibleTool: vi.fn(),
-      setVisibleModel: mockSetVisibleModel,
-      bottomBarMaxIcons: 10,
-      setBottomBarMaxIcons: vi.fn()
+      setVisibleModel: mockSetVisibleModel
     })
 }))
 
@@ -84,6 +82,14 @@ describe('BottomBarSettingsTab', () => {
     for (const name of ['tool_settings', 'tool_swap', 'tool_pdf_focus', 'tool_ai_focus']) {
       expect(screen.getByRole('switch', { name })).toBeInTheDocument()
     }
+  })
+
+  it('hides the manual icon-limit slider; capacity is automatic', () => {
+    mockEnabledModels = ['chatgpt', 'poe']
+    render(<BottomBarSettingsTab />)
+
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+    expect(screen.queryByText('bottom_bar_max_icons')).not.toBeInTheDocument()
   })
 
   it('keeps an enabled catalogue service hidden until its shortcut is selected', () => {

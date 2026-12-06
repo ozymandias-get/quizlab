@@ -59,11 +59,14 @@ describe('settingsSync', () => {
     uninstallSync = installSettingsSync()
 
     window.localStorage.setItem(STORAGE_KEYS.CUSTOM_PROMPTS, '["p1"]')
-    window.localStorage.setItem('appearance-storage', '{"bottomBarOpacity":0.7}')
+    window.localStorage.setItem('appearance-storage', '{"selectionColor":"#EAB308"}')
     window.localStorage.setItem('transient-key', 'not-synced')
 
     expect(saveAppSetting).toHaveBeenCalledWith(STORAGE_KEYS.CUSTOM_PROMPTS, '["p1"]')
-    expect(saveAppSetting).toHaveBeenCalledWith('appearance-storage', '{"bottomBarOpacity":0.7}')
+    expect(saveAppSetting).toHaveBeenCalledWith(
+      'appearance-storage',
+      '{"selectionColor":"#EAB308"}'
+    )
     expect(saveAppSetting).not.toHaveBeenCalledWith('transient-key', 'not-synced')
   })
 
@@ -138,7 +141,7 @@ describe('settingsSync', () => {
 
   it('hydrateSettingsFromMain writes persisted settings without forwarding back', async () => {
     getAppSettings.mockResolvedValue({
-      'appearance-storage': '{"bottomBarOpacity":0.7}',
+      'appearance-storage': '{"selectionColor":"#EAB308"}',
       [STORAGE_KEYS.CUSTOM_PROMPTS]: '["p1"]',
       'not-synced-key': 'ignored'
     })
@@ -146,7 +149,7 @@ describe('settingsSync', () => {
 
     await hydrateSettingsFromMain()
 
-    expect(window.localStorage.getItem('appearance-storage')).toBe('{"bottomBarOpacity":0.7}')
+    expect(window.localStorage.getItem('appearance-storage')).toBe('{"selectionColor":"#EAB308"}')
     expect(window.localStorage.getItem(STORAGE_KEYS.CUSTOM_PROMPTS)).toBe('["p1"]')
     expect(window.localStorage.getItem('not-synced-key')).toBeNull()
     expect(saveAppSetting).not.toHaveBeenCalled()

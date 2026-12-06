@@ -62,16 +62,12 @@
   background: var(--focus);
 }
 
-/* Center floating rail surface - responds to `--bar-opacity-factor` configured
-   in Settings > Appearance > Bar Appearance. The rail is a solid surface with a
-   single hairline, never a blurred stack. */
+/* Center floating rail surface. Colour comes from the shared theme tokens so
+   light and dark mode stay readable; the rail is a solid surface with a single
+   hairline, never a blurred stack. */
 
 .dock-surface {
-  background-color: color-mix(
-    in oklch,
-    var(--surface) calc(60% + (var(--bar-opacity-factor, 0.7) * 40%)),
-    transparent
-  );
+  background-color: var(--surface);
   border-color: var(--border);
   box-shadow: var(--surface-shadow);
 }
@@ -88,16 +84,14 @@
     background-color var(--duration-normal) var(--ease-standard);
 }
 
-/* The dock is scaled as a whole, so its visual edge sits above/below the flex
-   slot the drag strips are laid out around. Offset each pill by that overflow
-   so a tall rail cannot paint over its own resize handles. */
+/* The handle pills sit just inside the drag strips around the dock slot. */
 
 .resizer-handle--above {
-  bottom: calc(0.375rem + var(--dock-visual-overflow, 0px));
+  bottom: 0.375rem;
 }
 
 .resizer-handle--below {
-  top: calc(0.375rem + var(--dock-visual-overflow, 0px));
+  top: 0.375rem;
 }
 
 .resizer-drag-area:hover .resizer-handle,

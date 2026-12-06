@@ -6,18 +6,20 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@app/providers', () => ({
-  useAppearance: () => ({
-    bottomBarOpacity: 1,
-    bottomBarScale: 1,
-    toggleLayoutSwap: vi.fn(),
-    visibleTools: {
-      'tour-target-tool-settings': true,
-      'tour-target-tool-swap': true,
-      'tour-target-tool-pdf-focus': true,
-      'tour-target-tool-ai-focus': true
-    },
-    visibleModels: {}
-  }),
+  useAppearance: (selector?: (state: Record<string, unknown>) => unknown) => {
+    const state = {
+      toggleLayoutSwap: vi.fn(),
+      isLayoutSwapped: false,
+      visibleTools: {
+        'tour-target-tool-settings': true,
+        'tour-target-tool-swap': true,
+        'tour-target-tool-pdf-focus': true,
+        'tour-target-tool-ai-focus': true
+      },
+      visibleModels: {}
+    }
+    return selector ? selector(state) : state
+  },
   useAppToolActions: () => ({})
 }))
 
@@ -134,5 +136,15 @@ describe('BottomBar', () => {
     expect(onHoverChange).toHaveBeenCalledWith(true)
     fireEvent.mouseLeave(hub)
     expect(onHoverChange).toHaveBeenCalledWith(false)
+  })
+
+  it('disconnects its resize observers on unmount', () => {
+    const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect')
+    const { unmount } = renderBar()
+
+    unmount()
+
+    expect(disconnect).toHaveBeenCalled()
+    disconnect.mockRestore()
   })
 })

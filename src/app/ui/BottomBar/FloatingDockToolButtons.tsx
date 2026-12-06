@@ -16,6 +16,7 @@ import { ArrowLeftRight, Globe, Maximize2, Settings, Sparkles } from 'lucide-rea
 import { memo, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { getDockModelCapacity, getDockModelListViewportHeight } from './dockCapacity'
 import { FloatingDockIcon } from './FloatingDockIcon'
 
 export const SettingsToolButton = memo(function SettingsToolButton({
@@ -124,29 +125,35 @@ export const GeminiToolButton = memo(function GeminiToolButton({
 })
 
 export const ModelIconsList = memo(function ModelIconsList({
-  visibleModels
+  visibleModels,
+  availableHeight
 }: {
   visibleModels: Record<string, boolean>
+  /** Space left for the model rail after the fixed tool block. */
+  availableHeight?: number
 }) {
   const { enabledModels, aiSites, favoriteModels = [] } = useAiModelsCatalog()
-  const bottomBarMaxIcons = useAppearance((s) => s.bottomBarMaxIcons ?? 5)
   const displayModels = useMemo(() => {
     const isVisible = (id: string) =>
       aiSites[id] && isAiDockVisible(id, visibleModels, aiSites[id], favoriteModels)
     const favorites = favoriteModels.filter((id) => enabledModels.includes(id) && isVisible(id))
     const others = enabledModels.filter((id) => !favoriteModels.includes(id) && isVisible(id))
-    // Favorites always remain reachable; the viewport stays at the user's icon limit.
-    return [...favorites, ...others].slice(0, Math.max(bottomBarMaxIcons, favorites.length))
-  }, [enabledModels, aiSites, favoriteModels, visibleModels, bottomBarMaxIcons])
+    // Capacity is a viewport property, not a filter: every selected shortcut
+    // stays mounted (and reachable by scrolling) while the measured height
+    // decides how many rows are visible at once.
+    return [...favorites, ...others]
+  }, [enabledModels, aiSites, favoriteModels, visibleModels])
+
+  const capacity = getDockModelCapacity(availableHeight ?? 0)
+  const viewportHeight = getDockModelListViewportHeight(availableHeight ?? 0)
+  const hasMeasuredViewport = typeof availableHeight === 'number'
 
   return (
     <div
       className="scrollbar-hidden flex min-h-0 w-full flex-col items-center gap-1 overflow-y-auto py-1"
+      data-dock-capacity={capacity}
       style={{
-        // One limit only: the user's icon cap, clamped by the viewport space
-        // the tools/padding leave. The old `!important` class silently won
-        // over this inline value, so the two maxima disagreed.
-        maxHeight: `min(${bottomBarMaxIcons * 36 + 8}px, calc(100dvh - 12rem))`
+        maxHeight: hasMeasuredViewport ? `${viewportHeight}px` : 'calc(100dvh - 12rem)'
       }}
     >
       {displayModels.map((modelKey) => (

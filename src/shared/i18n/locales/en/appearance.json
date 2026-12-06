@@ -1,7 +1,6 @@
 {
   "appearance": "Appearance",
-  "appearance_preview": "Live preview",
-  "appearance_description": "Customize app appearance and bar position.",
+  "appearance_description": "Choose the interface theme and the colour used for text selection.",
   "selection_color_desc": "Personalize text selection and AI send button color.",
   "selection_color_preview_hint": "Preview (Check by selecting text)",
   "selection_color_settings": "Selector Color",

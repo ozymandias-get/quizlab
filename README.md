@@ -80,9 +80,9 @@ Selectors — the Magic Picker's saved selectors and health per AI site:
 
 ![Settings - Selectors tab with per-site selector health](docs/images/settings-selectors.png)
 
-Appearance — hub opacity and scale, and the selection colour:
+Appearance — theme (light, dark, system) and the selection colour:
 
-![Settings - Appearance tab with opacity, scale and selection colour](docs/images/settings-appearance.png)
+![Settings - Appearance tab with theme and selection colour](docs/images/settings-appearance.png)
 
 ## Features
 
@@ -116,9 +116,10 @@ Appearance — hub opacity and scale, and the selection colour:
   single session in its own persistent cookie-jar partition, and the Google
   family (Gemini, AI Studio, NotebookLM and Google Drive) shares one account
   group and one settings row.
-- **Appearance** — configurable hub opacity and scale, a user-chosen selection
+- **Appearance** — light, dark and system themes, a user-chosen selection
   colour (which also tints AI send buttons), and a configurable hub/dock for the
-  tools and models you actually use.
+  tools and models you actually use. The dock sizes itself to the available
+  window height, so no icon limit needs tuning.
 - **Language** — English and Turkish, selectable on first run and changeable in
   settings. 17 per-domain JSON bundles per language.
 - **Storage and cache management** — measured cache totals, a scheduled cleanup

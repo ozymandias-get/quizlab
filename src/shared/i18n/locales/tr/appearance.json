@@ -1,7 +1,6 @@
 {
   "appearance": "Görünüm",
-  "appearance_preview": "Canlı önizleme",
-  "appearance_description": "Uygulama görünümü ve çubuğun konumunu özelleştirin.",
+  "appearance_description": "Arayüz temasını ve metin seçimi için kullanılan rengi seçin.",
   "selection_color_desc": "Metin seçme ve AI gönder butonu rengini kişiselleştirin.",
   "selection_color_preview_hint": "Önizleme (Metin seçerek kontrol edebilirsiniz)",
   "selection_color_settings": "Seçici Rengi",

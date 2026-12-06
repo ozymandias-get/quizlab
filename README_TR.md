@@ -83,9 +83,9 @@ Selektörler — Magic Picker'ın site başına kayıtlı seçicileri ve sağlı
 
 ![Ayarlar - site başına seçici sağlığının bulunduğu Selektörler sekmesi](docs/images/settings-selectors.png)
 
-Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
+Görünüm — tema (açık, koyu, sistem) ve seçim rengi:
 
-![Ayarlar - saydamlık, ölçek ve seçim renginin bulunduğu Görünüm sekmesi](docs/images/settings-appearance.png)
+![Ayarlar - tema ve seçim renginin bulunduğu Görünüm sekmesi](docs/images/settings-appearance.png)
 
 ## Özellikler
 
@@ -120,9 +120,10 @@ Görünüm — merkez çubuğu saydamlığı/ölçeği ve seçim rengi:
   site kendi kalıcı Chromium çerez kavanozunda (cookie jar) tek oturum tutar.
   Google ailesi (Gemini, AI Studio, NotebookLM ve Google Drive) tek bir hesap
   grubunu paylaşır ve tek satırda birleştirilmiştir.
-- **Görünüm** — merkez çubuğunun ayarlanabilir saydamlığı ve ölçeği, kullanıcı
-  tarafından seçilen seçim rengi (AI gönder düğmelerini de renklendirir) ve
-  araçlar ile modeller için yapılandırılabilir merkez (hub).
+- **Görünüm** — açık, koyu ve sistem temaları, kullanıcı tarafından seçilen
+  seçim rengi (AI gönder düğmelerini de renklendirir) ve araçlar ile modeller
+  için yapılandırılabilir merkez (hub). Dock, kullanılabilir pencere yüksekliğine
+  göre kendi boyutlanır; ikon limiti ayarlamak gerekmez.
 - **Dil** — İngilizce ve Türkçe; ilk çalıştırmada seçilir, ayarlardan değiştirilir.
   Dil başına 17 alan adı JSON dosyası vardır.
 - **Depolama ve önbellek yönetimi** — ölçülen önbellek toplamı, zamanlanmış temizlik

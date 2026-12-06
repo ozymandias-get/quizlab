@@ -3,20 +3,15 @@ import AppearanceTab from '@features/settings/ui/AppearanceTab'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSetBottomBarOpacity, mockSetBottomBarScale, mockSetSelectionColor } = vi.hoisted(
-  () => ({
-    mockSetBottomBarOpacity: vi.fn(),
-    mockSetBottomBarScale: vi.fn(),
-    mockSetSelectionColor: vi.fn()
-  })
-)
+const { mockSetThemeMode, mockSetSelectionColor } = vi.hoisted(() => ({
+  mockSetThemeMode: vi.fn(),
+  mockSetSelectionColor: vi.fn()
+}))
 
 vi.mock('@app/providers', () => ({
   useAppearance: () => ({
-    bottomBarOpacity: 1,
-    setBottomBarOpacity: mockSetBottomBarOpacity,
-    bottomBarScale: 1,
-    setBottomBarScale: mockSetBottomBarScale,
+    themeMode: 'dark',
+    setThemeMode: mockSetThemeMode,
     selectionColor: '#00ff00',
     setSelectionColor: mockSetSelectionColor
   })
@@ -24,10 +19,7 @@ vi.mock('@app/providers', () => ({
 
 vi.mock('@ui/components/Icons', () => ({
   EyeIcon: () => <div data-testid="icon-eye" />,
-
-  SelectionIcon: () => <div data-testid="icon-selection" />,
-  SliderIcon: () => <div data-testid="icon-slider" />,
-  MagicWandIcon: () => <div data-testid="icon-magic-wand" />
+  SelectionIcon: () => <div data-testid="icon-selection" />
 }))
 
 vi.mock('@features/settings/ui/ColorPicker', () => ({
@@ -44,40 +36,42 @@ vi.mock('@features/settings/ui/ColorPicker', () => ({
   )
 }))
 
-vi.mock('@ui/components/Slider', () => {
-  const MockSlider = ({ label, value, onValueChange }: any) => (
-    <div data-testid="slider">
-      <label>{label}</label>
-      <input
-        type="range"
-        value={Array.isArray(value) ? value[0] : value}
-        onChange={(e) => onValueChange([parseFloat(e.target.value)])}
-        data-testid="slider-input"
-      />
-    </div>
-  )
-  return { Slider: MockSlider, default: MockSlider }
-})
-
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
 }))
+
 describe('AppearanceTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('changes opacity slider', () => {
+  it('only offers theme and selection colour', () => {
     render(<AppearanceTab />)
-    const sliderInput = screen.getAllByTestId('slider-input')[0]
-    fireEvent.change(sliderInput, { target: { value: '0.9' } })
-    expect(mockSetBottomBarOpacity).toHaveBeenCalledWith(0.9)
+
+    expect(screen.getByText('theme_mode')).toBeInTheDocument()
+    expect(screen.getByText('selection_color_settings')).toBeInTheDocument()
+    // The dock opacity/scale sliders and the separate live-preview card are gone.
+    expect(screen.queryByText('appearance_preview')).not.toBeInTheDocument()
+    expect(screen.queryByText('bar_appearance')).not.toBeInTheDocument()
+    expect(screen.queryByText('opacity')).not.toBeInTheDocument()
+    expect(screen.queryByText('scale')).not.toBeInTheDocument()
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 
-  it('updates selection color', async () => {
+  it('changes the theme mode', () => {
     render(<AppearanceTab />)
+
+    fireEvent.click(screen.getByRole('radio', { name: 'theme_light' }))
+
+    expect(mockSetThemeMode).toHaveBeenCalledWith('light')
+  })
+
+  it('updates the selection colour', async () => {
+    render(<AppearanceTab />)
+
     const colorInput = await screen.findByDisplayValue('#00ff00')
     fireEvent.change(colorInput, { target: { value: '#ff0000' } })
+
     expect(mockSetSelectionColor).toHaveBeenCalledWith('#ff0000')
   })
 })

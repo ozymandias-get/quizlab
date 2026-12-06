@@ -13,7 +13,6 @@ const mockToggleFocusMode = vi.fn()
 vi.mock('@app/providers', () => ({
   useAppearance: (selector: (s: any) => any) =>
     selector({
-      bottomBarScale: 1.0,
       isLayoutSwapped: false,
       focusMode: null,
       setFocusMode: mockSetFocusMode,

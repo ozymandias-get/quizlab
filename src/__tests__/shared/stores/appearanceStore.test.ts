@@ -13,9 +13,6 @@ beforeEach(() => {
   useAppearance.persist.clearStorage()
   useAppearance.setState({
     themeMode: 'dark',
-    bottomBarOpacity: 0.7,
-    bottomBarScale: 1.0,
-    bottomBarMaxIcons: 5,
     selectionColor: '#EAB308',
     isLayoutSwapped: false,
     focusMode: null,
@@ -31,16 +28,6 @@ beforeEach(() => {
 })
 
 describe('appearanceStore', () => {
-  describe('bottom bar settings', () => {
-    it('updates bottom bar opacity and scale', () => {
-      useAppearance.getState().setBottomBarOpacity(1.0)
-      expect(useAppearance.getState().bottomBarOpacity).toBe(1.0)
-
-      useAppearance.getState().setBottomBarScale(1.5)
-      expect(useAppearance.getState().bottomBarScale).toBe(1.5)
-    })
-  })
-
   describe('removed background settings', () => {
     // The ambient glow was removed with its settings. `merge` used to spread the
     // whole persisted entry over the current state, which re-hydrated `bgMode`
@@ -61,8 +48,6 @@ describe('appearanceStore', () => {
         'appearance-storage',
         JSON.stringify({
           state: {
-            bottomBarOpacity: 0.9,
-            bottomBarScale: 1.2,
             selectionColor: '#ff0000',
             isLayoutSwapped: true,
             visibleTools: {},
@@ -94,8 +79,23 @@ describe('appearanceStore', () => {
       await useAppearance.persist.rehydrate()
 
       const state = useAppearance.getState()
-      expect(state.bottomBarOpacity).toBe(0.9)
-      expect(state.bottomBarScale).toBe(1.2)
+      expect(state.selectionColor).toBe('#ff0000')
+      expect(state.isLayoutSwapped).toBe(true)
+    })
+
+    it('ignores the removed dock opacity, scale and icon-limit values', async () => {
+      persistEntry({
+        bottomBarOpacity: 0.15,
+        bottomBarScale: 1.3,
+        bottomBarMaxIcons: 42
+      })
+      await useAppearance.persist.rehydrate()
+
+      const state = useAppearance.getState()
+      expect(state).not.toHaveProperty('bottomBarOpacity')
+      expect(state).not.toHaveProperty('bottomBarScale')
+      expect(state).not.toHaveProperty('bottomBarMaxIcons')
+      // The rest of the profile is preserved.
       expect(state.selectionColor).toBe('#ff0000')
       expect(state.isLayoutSwapped).toBe(true)
     })
@@ -137,7 +137,7 @@ describe('appearanceStore', () => {
       await rehydrateWith({ themeMode: null })
       expect(useAppearance.getState().themeMode).toBe('dark')
 
-      await rehydrateWith({ bottomBarOpacity: 0.4 })
+      await rehydrateWith({ selectionColor: '#123456' })
       expect(useAppearance.getState().themeMode).toBe('dark')
     })
 
@@ -233,19 +233,6 @@ describe('appearanceStore', () => {
 
       useAppearance.getState().setVisibleModel('gemini', false)
       expect(useAppearance.getState().visibleModels['gemini']).toBe(false)
-    })
-  })
-
-  describe('bottom bar max icons', () => {
-    it('updates within allowed range 1 to 50', () => {
-      useAppearance.getState().setBottomBarMaxIcons(15)
-      expect(useAppearance.getState().bottomBarMaxIcons).toBe(15)
-
-      useAppearance.getState().setBottomBarMaxIcons(0)
-      expect(useAppearance.getState().bottomBarMaxIcons).toBe(1)
-
-      useAppearance.getState().setBottomBarMaxIcons(99)
-      expect(useAppearance.getState().bottomBarMaxIcons).toBe(50)
     })
   })
 })

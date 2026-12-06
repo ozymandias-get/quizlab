@@ -1,21 +1,17 @@
-import { useAppearance } from '@app/providers'
 import { setDockHovered } from '@shared/stores/dockHoverStore'
 
 import { GripVertical } from 'lucide-react'
 import {
-  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   memo,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useCallback,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useShallow } from 'zustand/react/shallow'
 
 import FloatingDockInner from './FloatingDockInner'
 import SettingsModalPortal from './SettingsModalPortal'
@@ -43,10 +39,8 @@ const HANDLE_CLASS =
   'resizer-handle pointer-events-none absolute left-1/2 flex h-10 w-5 -translate-x-1/2 items-center justify-center'
 
 /**
- * The dock is scaled as a whole, so its visual box grows past the flex slot it
- * occupies. The handles sit in the drag strips around that slot; the scale
- * overflow (computed in BottomBar) moves them out to the real visual edge
- * instead of leaving them underneath the dock surface.
+ * The dock no longer scales as a whole, so its visual box matches the flex
+ * slot it occupies. The handles still sit in the drag strips around that slot.
  */
 const handlebarAboveDock = (
   <div className={`${HANDLE_CLASS} resizer-handle--above`}>
@@ -122,67 +116,32 @@ function BottomBar({
   isResizeReversed = false
 }: BottomBarProps) {
   const { t } = useTranslation()
-  const { bottomBarOpacity, bottomBarScale } = useAppearance(
-    useShallow((s) => ({
-      bottomBarOpacity: s.bottomBarOpacity,
-      bottomBarScale: s.bottomBarScale
-    }))
-  )
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [settingsInitialTab, setSettingsInitialTab] = useState<string | undefined>()
 
-  const { shellStyle, stackStyle, clampedScale } = useBottomBarStyles(
-    bottomBarOpacity,
-    bottomBarScale
-  )
+  const { shellStyle, stackStyle } = useBottomBarStyles()
   const shellRef = useRef<HTMLDivElement>(null)
-  const stackRef = useRef<HTMLDivElement>(null)
-  const [dockMetrics, setDockMetrics] = useState({ maxVisualHeight: 0, overflow: 0 })
+  const [maxVisualHeight, setMaxVisualHeight] = useState(0)
 
   // Measure the actual rail slot instead of assuming a fixed viewport inset.
-  // The main workspace padding changes at the md/lg breakpoints, and the dock
-  // itself is scaled, so the handles need both the shell height and the
-  // transform overflow to stay outside the dock surface.
+  // The main workspace padding changes at the md/lg breakpoints, so the model
+  // list needs the real height the shell leaves for it.
   useLayoutEffect(() => {
     const shell = shellRef.current
-    const stack = stackRef.current
-    if (!shell || !stack) return
+    if (!shell) return
 
     const measure = () => {
-      const shellHeight = shell.clientHeight
-      const layoutHeight = stack.offsetHeight
-      const overflow = Math.max(0, (layoutHeight * (clampedScale - 1)) / 2)
-      const maxVisualHeight =
-        shellHeight > 0 ? Math.max(120, shellHeight - DOCK_HANDLE_CLEARANCE * 2) : 0
-
-      setDockMetrics((previous) =>
-        previous.maxVisualHeight === maxVisualHeight && Math.abs(previous.overflow - overflow) < 0.5
-          ? previous
-          : { maxVisualHeight, overflow }
-      )
+      const next =
+        shell.clientHeight > 0 ? Math.max(120, shell.clientHeight - DOCK_HANDLE_CLEARANCE * 2) : 0
+      setMaxVisualHeight((previous) => (previous === next ? previous : next))
     }
 
     measure()
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
-    if (observer) {
-      observer.observe(shell)
-      observer.observe(stack)
-    }
+    observer?.observe(shell)
 
     return () => observer?.disconnect()
-  }, [clampedScale])
-
-  const shellStyleWithDock = useMemo<CSSProperties>(
-    () =>
-      ({
-        ...shellStyle,
-        ...(dockMetrics.maxVisualHeight > 0
-          ? { '--dock-max-visual-height': `${dockMetrics.maxVisualHeight}px` }
-          : {}),
-        '--dock-visual-overflow': `${dockMetrics.overflow}px`
-      }) as CSSProperties,
-    [dockMetrics, shellStyle]
-  )
+  }, [])
 
   const handleResizerKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -225,7 +184,7 @@ function BottomBar({
         ref={shellRef}
         role="presentation"
         className="resizer-hub-container relative"
-        style={shellStyleWithDock}
+        style={shellStyle}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >
@@ -242,11 +201,10 @@ function BottomBar({
         />
 
         <div
-          ref={stackRef}
           className="bottom-bar-stack relative flex w-full flex-col items-center"
           style={stackStyle}
         >
-          <FloatingDockInner onOpenSettings={openSettings} />
+          <FloatingDockInner onOpenSettings={openSettings} maxVisualHeight={maxVisualHeight} />
         </div>
 
         <ResizerDragArea

@@ -41,13 +41,6 @@ interface AppearanceState {
   themeMode: ThemeMode
   setThemeMode: (mode: ThemeMode) => void
 
-  bottomBarOpacity: number
-  setBottomBarOpacity: (value: number) => void
-  bottomBarScale: number
-  setBottomBarScale: (value: number) => void
-  bottomBarMaxIcons: number
-  setBottomBarMaxIcons: (value: number) => void
-
   selectionColor: string
   setSelectionColor: (color: string) => void
   isLayoutSwapped: boolean
@@ -73,14 +66,6 @@ export const useAppearance = create<AppearanceState>()(
     (set) => ({
       themeMode: 'dark',
       setThemeMode: (mode) => set({ themeMode: mode }),
-
-      bottomBarOpacity: 0.7,
-      setBottomBarOpacity: (value) => set({ bottomBarOpacity: value }),
-      bottomBarScale: 1.0,
-      setBottomBarScale: (value) => set({ bottomBarScale: value }),
-      bottomBarMaxIcons: 5,
-      setBottomBarMaxIcons: (value) =>
-        set({ bottomBarMaxIcons: Math.max(1, Math.min(50, Math.round(value))) }),
 
       selectionColor: '#EAB308',
       setSelectionColor: (color) => set({ selectionColor: color }),
@@ -110,9 +95,6 @@ export const useAppearance = create<AppearanceState>()(
       storage: createDebouncedStorageAdapter<Partial<AppearanceState>>(300),
       partialize: (state) => ({
         themeMode: state.themeMode,
-        bottomBarOpacity: state.bottomBarOpacity,
-        bottomBarScale: state.bottomBarScale,
-        bottomBarMaxIcons: state.bottomBarMaxIcons,
         selectionColor: state.selectionColor,
         isLayoutSwapped: state.isLayoutSwapped,
         visibleTools: state.visibleTools,
@@ -134,7 +116,13 @@ export const useAppearance = create<AppearanceState>()(
        * unknown value falls back to dark instead of leaving <html> with no
        * valid theme class.
        *
-       * The removed keys stay on disk. Rewriting the entry would need `version`
+       * The dock opacity, scale and icon-limit preferences were removed with
+       * the appearance controls. They stay on disk for older profiles, so the
+       * merge destructures them out instead of spreading them into state that
+       * no longer reads them.
+       *
+       * The removed keys stay on disk until the next normal persist write.
+       * Rewriting the entry during hydration would need `version`
        * + `migrate`, and `migrate` marking the state dirty makes the persist
        * middleware write back — including after `settingsSync` restores state
        * from the main process, which is a restore that must not re-persist.
@@ -146,11 +134,17 @@ export const useAppearance = create<AppearanceState>()(
           bgMode: _bgMode,
           bgSolidColor: _bgSolidColor,
           theme: _theme,
+          bottomBarOpacity: _bottomBarOpacity,
+          bottomBarScale: _bottomBarScale,
+          bottomBarMaxIcons: _bottomBarMaxIcons,
           ...stillOwned
         } = (persisted ?? {}) as Record<string, unknown> & {
           bgMode?: unknown
           bgSolidColor?: unknown
           theme?: unknown
+          bottomBarOpacity?: unknown
+          bottomBarScale?: unknown
+          bottomBarMaxIcons?: unknown
         }
         return {
           ...currentState,
