@@ -1,123 +1,62 @@
-.resizer-hub-container {
+/* Full-height divider between the PDF and AI panels. The element itself is the
+   pointer hit area; the visible line is drawn by `::after` so the reading
+   canvas never depends on a card or hover band. */
+
+.panel-resizer {
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex: 0 0 10px;
   align-items: center;
   justify-content: center;
-  width: 44px;
+  width: 10px;
   height: 100%;
-  flex-shrink: 0;
-  z-index: var(--z-resizer-hub);
+  cursor: col-resize;
+  z-index: var(--z-panel-resizer);
   transform: translateZ(0);
 }
 
-/* The dock surface sits on the panel canvas, so the divider never needs a
-   full-height hover band behind it. The drag area paints its own 1px track. */
-
-.resizer-hub-container > * {
-  position: relative;
-  z-index: 2;
-}
-
-.resizer-drag-area {
-  flex: 1;
-  width: 10px;
-  cursor: col-resize;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto;
-}
-
-.resizer-drag-area::after {
+.panel-resizer::after {
   content: '';
   position: absolute;
-  left: 50%;
   top: 0;
   bottom: 0;
+  left: 50%;
   width: 1px;
   border-radius: var(--radius-full);
-  transform: translateX(-50%) translateZ(0);
-  /* The divider is chrome, not a hover-only surprise: a faint 1px line is
-     always present so the two workspaces read as separate panes, and it grows
-     into the accent on hover to advertise that it can be dragged. */
   background: var(--border);
-  opacity: 1;
+  transform: translateX(-50%) translateZ(0);
   transition:
     width var(--duration-slow) var(--ease-standard),
     background var(--duration-slow) var(--ease-standard);
 }
 
-.resizer-drag-area:hover::after {
+.panel-resizer:hover::after {
   width: 3px;
   background: color-mix(in oklch, var(--selection-color-source, var(--accent)) 55%, transparent);
 }
 
-/* Keyboard focus is a neutral state cue. The selection-coloured rail belongs
+/* Keyboard focus is a neutral state cue; the selection-coloured rail belongs
    to hover/drag, where it advertises the resize action. */
 
-.resizer-drag-area:focus-visible::after {
+.panel-resizer:focus-visible::after {
   width: 3px;
   background: var(--focus);
 }
 
-/* Center floating rail surface. Colour comes from the shared theme tokens so
-   light and dark mode stay readable; the rail is a solid surface with a single
-   hairline, never a blurred stack. */
-
-.dock-surface {
-  background-color: var(--surface);
-  border-color: var(--border);
-  box-shadow: var(--surface-shadow);
-}
-
-/* Handlebar pill - minimal at rest so it doesn't clutter the center column,
-   surfacing clearly when the drag track is hovered or focused. */
-
-.resizer-handle {
-  background-color: transparent;
-  border-radius: var(--radius-full);
-  opacity: 0.3;
-  transition:
-    opacity var(--duration-normal) var(--ease-standard),
-    background-color var(--duration-normal) var(--ease-standard);
-}
-
-/* The handle pills sit just inside the drag strips around the dock slot. */
-
-.resizer-handle--above {
-  bottom: 0.375rem;
-}
-
-.resizer-handle--below {
-  top: 0.375rem;
-}
-
-.resizer-drag-area:hover .resizer-handle,
-.resizer-drag-area:focus-visible .resizer-handle {
-  opacity: 1;
-  background-color: var(--default);
-}
-
-.resizer-drag-area:hover .resizer-handle svg,
-.resizer-drag-area:focus-visible .resizer-handle svg {
-  color: var(--foreground);
-}
-
-.dragging .resizer-drag-area::after,
-.resizer-hub-container.dragging .resizer-drag-area::after {
+.panel-resizer.dragging::after,
+body.panel-resizing .panel-resizer::after {
   width: 3px;
-  opacity: 1;
   background: var(--selection-color-source, var(--accent));
-}
-
-body.panel-resizing .resizer-drag-area::after,
-.resizer-hub-container.dragging .resizer-drag-area::after {
   animation: none !important;
   transition: none !important;
 }
 
-body.panel-resizing .resizer-drag-area {
+body.panel-resizing .panel-resizer {
   cursor: col-resize;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-resizer::after {
+    transition: none;
+  }
 }

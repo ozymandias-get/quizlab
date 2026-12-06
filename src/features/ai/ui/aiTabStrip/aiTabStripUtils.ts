@@ -13,6 +13,8 @@ const AI_TAB_GAP = 6
 const HOME_BUTTON_WIDTH = 32
 const REFRESH_BUTTON_WIDTH = 32
 const PIN_BUTTON_WIDTH = 32
+const SETTINGS_BUTTON_WIDTH = 28
+const FOCUS_BUTTON_WIDTH = 28
 const DIVIDER_WIDTH = 1
 const OVERFLOW_BUTTON_WIDTH = 44
 const ROW_GAP = 6
@@ -21,6 +23,10 @@ interface AiTabStripCapacity {
   hasHome?: boolean
   hasRefresh?: boolean
   hasPin?: boolean
+  /** The settings action is always rendered, so it is always reserved. */
+  hasSettings?: boolean
+  /** Focus entry is hidden inside the AI focus overlay. */
+  hasFocus?: boolean
   /** The overflow button only exists while at least one tab is hidden. */
   hasOverflow?: boolean
 }
@@ -30,16 +36,21 @@ export function getAiTabStripChromeWidth({
   hasHome = false,
   hasRefresh = false,
   hasPin = false,
+  hasSettings = false,
+  hasFocus = false,
   hasOverflow = true
 }: AiTabStripCapacity = {}): number {
   return (
     (hasHome ? HOME_BUTTON_WIDTH : 0) +
     (hasRefresh ? REFRESH_BUTTON_WIDTH : 0) +
     (hasPin ? PIN_BUTTON_WIDTH : 0) +
+    (hasSettings ? SETTINGS_BUTTON_WIDTH : 0) +
+    (hasFocus ? FOCUS_BUTTON_WIDTH : 0) +
     DIVIDER_WIDTH +
     (hasOverflow ? OVERFLOW_BUTTON_WIDTH : 0) +
-    // Home/refresh/pin/divider before the pills, overflow after them.
-    (hasPin ? 5 : 4) * ROW_GAP
+    // Home/refresh/pin/divider before the pills; overflow, settings and focus
+    // after them. Every rendered control needs one gap.
+    (4 + (hasPin ? 1 : 0) + (hasSettings ? 1 : 0) + (hasFocus ? 1 : 0)) * ROW_GAP
   )
 }
 

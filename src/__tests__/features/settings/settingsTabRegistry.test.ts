@@ -54,10 +54,18 @@ describe('settings tab registry', () => {
     expect(ids).not.toContain('site-sessions')
   })
 
+  it('no longer offers the removed Hub tab', () => {
+    expect(SETTINGS_TABS.map((tab) => tab.id)).not.toContain('bottom-bar')
+  })
+
   it.each([
     ['Selectors', 'selectors'],
     ['Session Import', 'site-sessions']
   ])('routes the legacy %s deep link to AI Platforms', (_label, legacyId) => {
     expect(toSettingsTabId(legacyId)).toBe('models')
+  })
+
+  it('routes a persisted Hub tab id to Appearance instead of opening empty', () => {
+    expect(toSettingsTabId('bottom-bar')).toBe('appearance')
   })
 })

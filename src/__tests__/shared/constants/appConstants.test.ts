@@ -9,15 +9,4 @@ describe('APP_CONSTANTS', () => {
   ])('should have %s as a valid GitHub URL', (key, pattern) => {
     expect(APP_CONSTANTS[key as 'GITHUB_REPO_URL']).toMatch(pattern)
   })
-
-  it('should expose complete, prefixed TOUR_TARGETS', () => {
-    expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('TOOL_SWAP')
-    expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('TOOL_SETTINGS')
-    expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('TOOL_PDF_FOCUS')
-    expect(APP_CONSTANTS.TOUR_TARGETS).toHaveProperty('TOOL_AI_FOCUS')
-
-    Object.values(APP_CONSTANTS.TOUR_TARGETS).forEach((value) => {
-      expect(value).toMatch(/^tour-target-/)
-    })
-  })
 })

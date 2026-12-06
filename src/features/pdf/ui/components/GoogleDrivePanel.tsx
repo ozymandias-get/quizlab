@@ -2,7 +2,6 @@ import { useToastActions } from '@app/providers'
 import { useIsAnyPdfViewOccluded } from '@shared/hooks'
 import { useManagedContentView } from '@shared/hooks/aiContent/useManagedContentView'
 import { registerDomSlot, unregisterDomSlot } from '@shared/lib/domSlot'
-import { useDockHovered } from '@shared/stores/dockHoverStore'
 import { Button } from '@shared/ui/components/primitives'
 import { getAiIcon, RefreshIcon } from '@ui/components/Icons'
 
@@ -46,7 +45,6 @@ function GoogleDrivePanel({
   const viewId = `gdrive:${tabId}`
   const driveDraftSlotRef = useRef<HTMLDivElement>(null)
   const isDialogOpen = useIsAnyPdfViewOccluded()
-  const isDockHovered = useDockHovered()
   const { showWarning } = useToastActions()
   useEffect(() => {
     const element = driveDraftSlotRef.current
@@ -72,9 +70,9 @@ function GoogleDrivePanel({
     hideWhenError: true,
     // A dialog is the only thing that has to occlude the view, because a native
     // view paints above the DOM. `isInteractionBlocked` deliberately does not
-    // drive this: it also covers "the dock is hovered", which used to blank the
-    // whole panel every time the pointer crossed the divider.
-    //
+    // drive this: it also covers panel resizing, and blanking the whole panel
+    // whenever the divider is dragged would be worse than the few frames of
+    // overlap.
     visible: !isDialogOpen
   })
 
@@ -157,7 +155,7 @@ function GoogleDrivePanel({
           </div>
         )}
 
-        {(isInteractionBlocked || isDockHovered) && !error && (
+        {isInteractionBlocked && !error && (
           <div className="pointer-events-auto absolute inset-0 z-10 bg-transparent" />
         )}
       </div>

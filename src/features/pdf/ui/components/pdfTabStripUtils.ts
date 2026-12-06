@@ -19,6 +19,7 @@ export const PDF_TAB_MAX_WIDTH = 240
 export const PDF_TAB_GAP = 6
 const HOME_BUTTON_WIDTH = 32
 const ADD_BUTTON_WIDTH = 32
+const FOCUS_BUTTON_WIDTH = 32
 const OVERFLOW_BUTTON_WIDTH = 44
 
 interface PdfTabStripCapacity {
@@ -31,9 +32,10 @@ export function getPdfTabStripChromeWidth(hasHome: boolean, hasOverflow = true):
   return (
     (hasHome ? HOME_BUTTON_WIDTH : 0) +
     ADD_BUTTON_WIDTH +
+    FOCUS_BUTTON_WIDTH +
     (hasOverflow ? OVERFLOW_BUTTON_WIDTH : 0) +
-    // Home/tabs/overflow/add sit in one row; keep the same 6px gap as CSS.
-    3 * PDF_TAB_GAP
+    // Home/tabs/overflow/focus/add sit in one row; keep the same gap as CSS.
+    (hasHome ? 4 : 3) * PDF_TAB_GAP
   )
 }
 

@@ -3,9 +3,10 @@ import AppearanceTab from '@features/settings/ui/AppearanceTab'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSetThemeMode, mockSetSelectionColor } = vi.hoisted(() => ({
+const { mockSetThemeMode, mockSetSelectionColor, mockSetIsLayoutSwapped } = vi.hoisted(() => ({
   mockSetThemeMode: vi.fn(),
-  mockSetSelectionColor: vi.fn()
+  mockSetSelectionColor: vi.fn(),
+  mockSetIsLayoutSwapped: vi.fn()
 }))
 
 vi.mock('@app/providers', () => ({
@@ -13,7 +14,9 @@ vi.mock('@app/providers', () => ({
     themeMode: 'dark',
     setThemeMode: mockSetThemeMode,
     selectionColor: '#00ff00',
-    setSelectionColor: mockSetSelectionColor
+    setSelectionColor: mockSetSelectionColor,
+    isLayoutSwapped: false,
+    setIsLayoutSwapped: mockSetIsLayoutSwapped
   })
 }))
 
@@ -45,10 +48,11 @@ describe('AppearanceTab', () => {
     vi.clearAllMocks()
   })
 
-  it('only offers theme and selection colour', () => {
+  it('only offers theme, panel layout and selection colour', () => {
     render(<AppearanceTab />)
 
     expect(screen.getByText('theme_mode')).toBeInTheDocument()
+    expect(screen.getByText('panel_layout')).toBeInTheDocument()
     expect(screen.getByText('selection_color_settings')).toBeInTheDocument()
     // The dock opacity/scale sliders and the separate live-preview card are gone.
     expect(screen.queryByText('appearance_preview')).not.toBeInTheDocument()
@@ -64,6 +68,14 @@ describe('AppearanceTab', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'theme_light' }))
 
     expect(mockSetThemeMode).toHaveBeenCalledWith('light')
+  })
+
+  it('swaps the panel layout', () => {
+    render(<AppearanceTab />)
+
+    fireEvent.click(screen.getByRole('radio', { name: 'panel_layout_ai_left' }))
+
+    expect(mockSetIsLayoutSwapped).toHaveBeenCalledWith(true)
   })
 
   it('updates the selection colour', async () => {

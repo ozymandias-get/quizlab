@@ -147,8 +147,8 @@ const TooltipTrigger = React.forwardRef<HTMLElement, TooltipTriggerProps>(functi
             className: _triggerClassName,
             // React Aria adds `role="button"` to the anchor it creates. The
             // caller's real element already owns its semantics (a tab pill is
-            // `role="tab"`, a dock icon is a button); cloning that role over a
-            // component's own role made the tab strips announce as buttons and
+            // `role="tab"`, a toolbar icon is a button); cloning that role over
+            // a component's own role made the tab strips announce as buttons and
             // left `aria-selected` on an element where it is invalid.
             role: _triggerRole,
             ...triggerProps
@@ -297,7 +297,7 @@ function Tooltip({
         {...contentProps}
         data-app-tooltip-content=""
         // React Aria supports cross-axis alignment in the placement string,
-        // which is what keeps the dock bubble from spilling onto the native
+        // which keeps a toolbar bubble from spilling onto the native
         // WebContentsView on the AI side.
         placement={resolvePlacement(side, align)}
         offset={sideOffset}

@@ -15,15 +15,7 @@ beforeEach(() => {
     themeMode: 'dark',
     selectionColor: '#EAB308',
     isLayoutSwapped: false,
-    focusMode: null,
-    visibleTools: {
-      'tour-target-tool-settings': true,
-      'tool-gemini-web': true,
-      'tour-target-tool-swap': true,
-      'tour-target-tool-pdf-focus': true,
-      'tour-target-tool-ai-focus': true
-    },
-    visibleModels: {}
+    focusMode: null
   })
 })
 
@@ -96,6 +88,20 @@ describe('appearanceStore', () => {
       expect(state).not.toHaveProperty('bottomBarScale')
       expect(state).not.toHaveProperty('bottomBarMaxIcons')
       // The rest of the profile is preserved.
+      expect(state.selectionColor).toBe('#ff0000')
+      expect(state.isLayoutSwapped).toBe(true)
+    })
+
+    it('does not re-hydrate the removed dock tool and model visibility maps', async () => {
+      persistEntry({
+        visibleTools: { 'tool-gemini-web': false },
+        visibleModels: { poe: false }
+      })
+      await useAppearance.persist.rehydrate()
+
+      const state = useAppearance.getState()
+      expect(state).not.toHaveProperty('visibleTools')
+      expect(state).not.toHaveProperty('visibleModels')
       expect(state.selectionColor).toBe('#ff0000')
       expect(state.isLayoutSwapped).toBe(true)
     })
@@ -193,6 +199,19 @@ describe('appearanceStore', () => {
   })
 
   describe('focus mode', () => {
+    it('stays transient across hydration', async () => {
+      await useAppearance.persist.rehydrate()
+      window.localStorage.clear()
+      useAppearance.persist.clearStorage()
+      window.localStorage.setItem(
+        'appearance-storage',
+        JSON.stringify({ state: { focusMode: 'pdf' }, version: 0 })
+      )
+      await useAppearance.persist.rehydrate()
+
+      expect(useAppearance.getState().focusMode).toBeNull()
+    })
+
     it('sets and clears focus mode', () => {
       useAppearance.getState().setFocusMode('pdf')
       expect(useAppearance.getState().focusMode).toBe('pdf')
@@ -213,26 +232,6 @@ describe('appearanceStore', () => {
       useAppearance.getState().toggleFocusMode('pdf')
       useAppearance.getState().toggleFocusMode('pdf')
       expect(useAppearance.getState().focusMode).toBeNull()
-    })
-  })
-
-  describe('tool visibility', () => {
-    it('hides and re-shows a tool', () => {
-      useAppearance.getState().setVisibleTool('tour-target-tool-settings', false)
-      expect(useAppearance.getState().visibleTools['tour-target-tool-settings']).toBe(false)
-
-      useAppearance.getState().setVisibleTool('tour-target-tool-settings', true)
-      expect(useAppearance.getState().visibleTools['tour-target-tool-settings']).toBe(true)
-    })
-  })
-
-  describe('model visibility', () => {
-    it('sets and clears a model visibility', () => {
-      useAppearance.getState().setVisibleModel('gemini', true)
-      expect(useAppearance.getState().visibleModels['gemini']).toBe(true)
-
-      useAppearance.getState().setVisibleModel('gemini', false)
-      expect(useAppearance.getState().visibleModels['gemini']).toBe(false)
     })
   })
 })

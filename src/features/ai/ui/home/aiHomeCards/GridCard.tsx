@@ -2,7 +2,7 @@ import { MagicCard } from '@app/components/ui/magic-card'
 import { Button } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, Star } from 'lucide-react'
 import {
   type CSSProperties,
   type DragEvent,
@@ -11,6 +11,7 @@ import {
   Suspense,
   useRef
 } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import type { AiSiteMap } from '../../../model/home'
 import { safeAiAccentColor } from '../../../model/home'
@@ -29,6 +30,7 @@ interface GridCardProps {
   isActive: boolean
   isDragging: boolean
   isDropTarget?: boolean
+  isFavorite?: boolean
   itemId: string
   onClick: (itemId: string) => void
   onDragEnd: () => void
@@ -37,6 +39,7 @@ interface GridCardProps {
   onDragStart: (itemId: string) => void
   onDrop: (event: DragEvent) => void
   onMove?: (itemId: string, delta: -1 | 1) => void
+  onToggleFavorite?: (itemId: string) => void
   site: NonNullable<AiSiteMap[string]>
 }
 
@@ -44,6 +47,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
   isActive,
   isDragging,
   isDropTarget = false,
+  isFavorite = false,
   itemId,
   onClick,
   onDragEnd,
@@ -52,8 +56,10 @@ const GridCard = memo<GridCardProps>(function GridCard({
   onDragStart,
   onDrop,
   onMove,
+  onToggleFavorite,
   site
 }: GridCardProps) {
+  const { t } = useTranslation()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const accent = safeAiAccentColor(site.color)
   const displayName = site.displayName || site.name || itemId
@@ -95,7 +101,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
       onDragEnd={onDragEnd}
       style={{ opacity: isDragging ? 0.4 : 1 }}
     >
-      <div className="h-full">
+      <div className="relative h-full">
         <MagicCard
           className={`h-full rounded-xl ${
             isDropTarget ? 'ring-accent/70 ring-2' : isActive ? 'ring-accent/40 ring-1' : ''
@@ -114,7 +120,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
               onMove ? 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown' : undefined
             }
             style={AI_HOME_GRID_CARD_MIN_HEIGHT}
-            className={`group relative flex h-auto w-full items-center justify-start overflow-hidden rounded-xl border bg-transparent p-3 text-left ${
+            className={`group relative flex h-auto w-full items-center justify-start overflow-hidden rounded-xl border bg-transparent p-3 pe-12 text-left ${
               isDropTarget
                 ? 'border-accent/40 bg-default hover:bg-default'
                 : isActive
@@ -168,6 +174,27 @@ const GridCard = memo<GridCardProps>(function GridCard({
               </div>
             </div>
           </Button>
+
+          {onToggleFavorite && (
+            <button
+              type="button"
+              aria-pressed={isFavorite}
+              aria-label={t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')}
+              title={t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')}
+              onClick={(event) => {
+                event.stopPropagation()
+                onToggleFavorite(itemId)
+              }}
+              className="text-muted hover:text-foreground hover:bg-default focus-visible:ring-focus motion-normal absolute end-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Star
+                aria-hidden
+                className="size-3.5"
+                fill={isFavorite ? 'currentColor' : 'none'}
+                style={isFavorite ? { color: accent } : undefined}
+              />
+            </button>
+          )}
         </MagicCard>
       </div>
     </div>

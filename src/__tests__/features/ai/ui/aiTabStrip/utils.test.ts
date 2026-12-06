@@ -79,6 +79,19 @@ describe('getMaxVisibleAiTabs', () => {
     )
   })
 
+  it('reserves the settings and focus controls after the pills', () => {
+    expect(
+      getAiTabStripChromeWidth({
+        hasHome: true,
+        hasRefresh: true,
+        hasPin: true,
+        hasSettings: true,
+        hasFocus: true,
+        hasOverflow: true
+      })
+    ).toBe(239)
+  })
+
   it('only reserves overflow when the tab list actually exceeds the roomier estimate', () => {
     expect(getInitialVisibleAiTabs(360, 2, { hasHome: true, hasRefresh: true })).toBe(2)
     expect(getInitialVisibleAiTabs(360, 3, { hasHome: true, hasRefresh: true })).toBe(1)

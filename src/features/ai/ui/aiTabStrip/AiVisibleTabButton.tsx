@@ -65,9 +65,9 @@ function AiVisibleTabButton({
   const handleClose = useCallback(() => onClose(tabId), [onClose, tabId])
 
   // The corner dot is decorative and colour-only; a sleeping tab has to say so
-  // in its accessible name too. Mirrors the dock icons' spoken status, and skips
-  // the suffix when the label already contains it.
-  const spokenStatus = isSleeping ? tr('dock_status_sleeping', 'Sleeping') : null
+  // in its accessible name too. Skips the suffix when the label already
+  // contains it.
+  const spokenStatus = isSleeping ? tr('tab_status_sleeping', 'Sleeping') : null
   const accessibleLabel =
     spokenStatus && !label.includes(spokenStatus) ? `${label}, ${spokenStatus}` : label
 

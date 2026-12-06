@@ -69,7 +69,7 @@
   /* Z-index ladder. Overlay layers must stay above native view placeholders. */
   --z-negative-2: -2;
   --z-negative-1: -1;
-  --z-resizer-hub: 40;
+  --z-panel-resizer: 40;
   --z-dropdown: 100;
   --z-overlay: 200;
   --z-modal: 300;
@@ -107,10 +107,6 @@
 
 @utility z-tooltip {
   z-index: var(--z-tooltip);
-}
-
-@utility z-resizer-hub {
-  z-index: var(--z-resizer-hub);
 }
 
 @utility motion-fast {

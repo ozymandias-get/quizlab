@@ -23,10 +23,11 @@ import { useLocalStorage } from './useLocalStorage'
  * The hook and its arithmetic are now one unit: 293 lines, well inside the
  * 650-line hook limit.
  */
-/** Set on `document.body` synchronously while hub/panel drag runs (before React state updates). */
+/** Set on `document.body` synchronously while divider drag runs (before React state updates). */
 const PANEL_RESIZING_BODY_CLASS = 'panel-resizing'
 
-const DEFAULT_RESIZER_WIDTH = 48
+/** Width of the divider column; matches `.panel-resizer` in `_resizer.css`. */
+const DEFAULT_RESIZER_WIDTH = 10
 const WIDTH_CHANGE_THRESHOLD = 0.3
 
 function setBodyResizingState(isResizing: boolean) {
@@ -48,7 +49,10 @@ function calculatePanelBounds(
   minLeft: number,
   minRight: number
 ) {
-  const effectiveResizerWidth = Math.max(28, resizerWidth)
+  // The divider is a real 10px column now, not a 48px dock rail. No extra
+  // minimum is imposed: the layout and the drag math must agree on the same
+  // width, otherwise the panel edge and the pointer drift apart.
+  const effectiveResizerWidth = Math.max(0, resizerWidth)
   const maxAvailable = Math.max(0, containerWidth - effectiveResizerWidth)
   const safeMinLeft = Math.min(minLeft, maxAvailable)
   const safeMaxLeft = Math.max(safeMinLeft, containerWidth - minRight - effectiveResizerWidth)

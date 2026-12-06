@@ -6,7 +6,7 @@ import { cn } from '@shared/lib/uiUtils'
 import { TabStripHomeButton, ToolbarButton } from '@shared/ui/components/primitives'
 import { TAB_STRIP_BAR_CLASS, TAB_STRIP_ROW_CLASS } from '@shared/ui/tabStripChrome'
 
-import { Plus } from 'lucide-react'
+import { Maximize2, Plus } from 'lucide-react'
 import {
   memo,
   type MouseEvent as ReactMouseEvent,
@@ -55,6 +55,7 @@ function PdfTabStrip({
     activeTabId
   )
   const isLayoutSwapped = useAppearance((s) => s.isLayoutSwapped)
+  const toggleFocusMode = useAppearance((s) => s.toggleFocusMode)
   const rowRef = useRef<HTMLDivElement>(null)
   const contextMenuTriggerRef = useRef<HTMLElement | null>(null)
   const tabsRef = useRef(tabs)
@@ -63,6 +64,17 @@ function PdfTabStrip({
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [maxVisibleTabs, setMaxVisibleTabs] = useState(3)
   const previousTabCountRef = useRef(tabs.length)
+
+  const activeTab = useMemo(
+    () => tabs.find((tab) => tab.id === activeTabId) ?? null,
+    [tabs, activeTabId]
+  )
+  // Same rule the removed dock's PDF focus tool used: a real file or a Drive
+  // tab can enter focus; an empty placeholder tab cannot.
+  const isFocusable = Boolean(activeTab && (activeTab.file || activeTab.kind === 'drive'))
+  const handleTogglePdfFocus = useCallback(() => {
+    if (isFocusable) toggleFocusMode('pdf')
+  }, [isFocusable, toggleFocusMode])
 
   // Closing a tab unmounts the focused close/pill button. If the browser drops
   // focus to the body, move it to the newly active tab instead of leaving the
@@ -255,6 +267,18 @@ function PdfTabStrip({
             onOpenContextMenu={handleOpenContextMenu}
           />
         )}
+
+        <div className="flex shrink-0">
+          <ToolbarButton
+            icon={Maximize2}
+            tooltip={isFocusable ? t('pdf_focus') : t('pdf_focus_no_doc')}
+            tooltipSide="top"
+            tooltipAvoidCollisions={false}
+            disabled={!isFocusable}
+            onClick={handleTogglePdfFocus}
+            className="rounded-full"
+          />
+        </div>
 
         <div className="flex shrink-0">
           <ToolbarButton

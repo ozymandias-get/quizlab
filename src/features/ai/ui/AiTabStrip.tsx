@@ -8,13 +8,14 @@ import {
 } from '@app/providers/ai-context'
 import { useTabStripReorder, useTabStripRoving } from '@shared/hooks'
 import { cn } from '@shared/lib/uiUtils'
-import { TabStripHomeButton } from '@shared/ui/components/primitives'
+import { TabStripHomeButton, ToolbarButton } from '@shared/ui/components/primitives'
 import {
   TAB_STRIP_BAR_CLASS,
   TAB_STRIP_DIVIDER_CLASS,
   TAB_STRIP_ROW_CLASS
 } from '@shared/ui/tabStripChrome'
 
+import { Settings, Sparkles } from 'lucide-react'
 import { memo, useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -36,6 +37,7 @@ interface AiTabStripProps {
   getTabUrl: (tabId: string, modelId: string) => string | undefined
   /** Tabs whose native session has been put to sleep. */
   sleepingTabIds?: ReadonlySet<string>
+  onOpenSettings: (tab?: string) => void
 }
 
 function AiTabStrip({
@@ -43,10 +45,13 @@ function AiTabStrip({
   onShowHome,
   onHideHome,
   getTabUrl,
-  sleepingTabIds
+  sleepingTabIds,
+  onOpenSettings
 }: AiTabStripProps) {
   const { tabs, activeTabId } = useAiTabsSliceState()
   const isLayoutSwapped = useAppearance((s) => s.isLayoutSwapped)
+  const focusMode = useAppearance((s) => s.focusMode)
+  const toggleFocusMode = useAppearance((s) => s.toggleFocusMode)
   const aiSites = useAiSites()
   const { hasActiveContent } = useAiContentPresence()
   const { setActiveTab, closeTab, moveTab } = useAiTabActions()
@@ -54,12 +59,15 @@ function AiTabStrip({
   const { t } = useTranslation()
   const [isPinOpen, setIsPinOpen] = useState(false)
   const [pinTabId, setPinTabId] = useState('')
+  const hasFocusControl = focusMode !== 'ai'
   const { refs, state, helpers, actions } = useAiTabStripState({
     tabs,
     activeTabId,
     aiSites,
     t,
-    hasPin: true
+    hasPin: true,
+    hasSettings: true,
+    hasFocus: hasFocusControl
   })
   const { rowRef } = refs
   const { draggedId, dropTarget, rowDragHandlers } = useTabStripReorder({ onReorder: moveTab })
@@ -122,6 +130,14 @@ function AiTabStrip({
     if (project) savePinnedAiProject(project)
   }, [])
 
+  const handleOpenSettings = useCallback(() => {
+    onOpenSettings()
+  }, [onOpenSettings])
+
+  const handleToggleFocus = useCallback(() => {
+    toggleFocusMode('ai')
+  }, [toggleFocusMode])
+
   return (
     <div
       className={cn(TAB_STRIP_BAR_CLASS, !isLayoutSwapped && 'window-controls-safe')}
@@ -183,6 +199,30 @@ function AiTabStrip({
           onContextMenu={actions.handleOpenContextMenu}
           onCloseTab={closeTab}
         />
+
+        <div className="flex shrink-0">
+          <ToolbarButton
+            icon={Settings}
+            tooltip={t('settings')}
+            tooltipSide="top"
+            tooltipAvoidCollisions={false}
+            size="compact"
+            onClick={handleOpenSettings}
+          />
+        </div>
+
+        {hasFocusControl && (
+          <div className="flex shrink-0">
+            <ToolbarButton
+              icon={Sparkles}
+              tooltip={t('ai_focus')}
+              tooltipSide="top"
+              tooltipAvoidCollisions={false}
+              size="compact"
+              onClick={handleToggleFocus}
+            />
+          </div>
+        )}
       </div>
 
       <AiTabContextMenu

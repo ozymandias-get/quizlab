@@ -288,7 +288,7 @@ export const resetReadingProgressStore = (): void => {
  * Singleton zustand store for PDF reading progress. The previous
  * implementation was a regular hook with local `useState`, so every
  * consumer (LeftPanel, FocusOverlay, etc.) ended up with its own copy of
- * the recent-reading list. That broke the BottomBar Focus button and the
+ * the recent-reading list. That broke the PDF tab strip Focus button and the
  * focus-mode PDF body the same way the PDF tab store did. Sharing the
  * store across the whole tree keeps resume/recent data consistent.
  *

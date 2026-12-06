@@ -1,14 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import {
-  Activity,
-  Bot,
-  HardDrive,
-  Info,
-  Languages,
-  Palette,
-  PanelBottom,
-  WandSparkles
-} from 'lucide-react'
+import { Activity, Bot, HardDrive, Info, Languages, Palette, WandSparkles } from 'lucide-react'
 
 export const SETTINGS_SIDEBAR_GROUP_ORDER = [
   'workspace',
@@ -65,15 +56,6 @@ export const SETTINGS_TABS = [
     icon: Palette,
     accent: 'from-rose-300/28 via-red-200/10 to-transparent',
     glow: '#fb7185'
-  },
-  {
-    id: 'bottom-bar',
-    group: 'preferences',
-    labelKey: 'bottom_bar',
-    descriptionKey: 'bottom_bar_description',
-    icon: PanelBottom,
-    accent: 'from-sky-300/28 via-cyan-200/12 to-transparent',
-    glow: '#38bdf8'
   },
   {
     id: 'language',
@@ -138,7 +120,10 @@ export const SETTINGS_MODAL_MAIN_PANEL_ID = 'settings-modal-main-panel'
  */
 const LEGACY_SETTINGS_TAB_IDS: Readonly<Record<string, SettingsTabId>> = {
   selectors: 'models',
-  'site-sessions': 'models'
+  'site-sessions': 'models',
+  // The old Hub tab was removed with the floating dock; its persisted id or a
+  // deep link from an older build lands on the settings that replaced it.
+  'bottom-bar': 'appearance'
 }
 
 export function toSettingsTabId(value?: string): SettingsTabId | null {

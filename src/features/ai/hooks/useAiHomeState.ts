@@ -13,7 +13,7 @@ import { useAiHomeLayout } from './useAiHomeLayout'
 export function useAiHomeState() {
   const { tabs, activeTabId } = useAiTabsSliceState()
   const { aiSites = {}, enabledModels = [], favoriteModels = [] } = useAiModelsCatalog()
-  const { setEnabledModels, setFavoriteModels } = useAiModelActions()
+  const { setEnabledModels, setFavoriteModels, toggleFavoriteModel } = useAiModelActions()
   const pageRef = useRef<HTMLDivElement>(null)
   const layout = useAiHomeLayout(pageRef)
   const enabledModelsRef = useRef(enabledModels)
@@ -67,6 +67,11 @@ export function useAiHomeState() {
     () => favoriteModels.filter((id) => enabledModels.includes(id) && aiSites[id]),
     [favoriteModels, enabledModels, aiSites]
   )
+  const favoriteModelIds = useMemo(() => new Set(favoriteModels), [favoriteModels])
+  const enabledModelOrder = useMemo(
+    () => resolvedModelOrder.filter((id) => enabledModels.includes(id) && Boolean(aiSites[id])),
+    [resolvedModelOrder, enabledModels, aiSites]
+  )
   const handleFavoriteReorder = useCallback(
     (order: string[]) => {
       const current = favoriteModelsRef.current
@@ -99,6 +104,8 @@ export function useAiHomeState() {
       activeTabId,
       aiSites,
       enableModel,
+      enabledModelOrder,
+      favoriteModelIds,
       favoriteOrder,
       favoriteDrag,
       cardColumns: layout.cardColumns,
@@ -106,13 +113,16 @@ export function useAiHomeState() {
       modelDrag,
       modelOrder: resolvedModelOrder,
       pageRef,
-      tabs
+      tabs,
+      toggleFavoriteModel
     }),
     [
       activeModelIds,
       activeTabId,
       aiSites,
       enableModel,
+      enabledModelOrder,
+      favoriteModelIds,
       favoriteOrder,
       favoriteDrag,
       layout.cardColumns,
@@ -120,7 +130,8 @@ export function useAiHomeState() {
       modelDrag,
       resolvedModelOrder,
       pageRef,
-      tabs
+      tabs,
+      toggleFavoriteModel
     ]
   )
 }

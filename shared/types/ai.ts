@@ -22,7 +22,6 @@ export type AiPlatform = {
   name: string
   url: string
   defaultEnabled?: boolean
-  defaultDockVisible?: boolean
   partition?: string
   icon?: string
   color?: string

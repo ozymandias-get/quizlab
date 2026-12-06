@@ -37,6 +37,7 @@ interface FocusOverlayProps {
   isResizing: boolean
   isAiSurfaceActive: boolean
   aiViewSurfaceState: AiViewSurfaceState
+  onOpenSettings?: (tab?: string) => void
 }
 
 const SHELL_STYLE: CSSProperties = {
@@ -74,7 +75,8 @@ function FocusOverlay({
   isAiSurfaceMounted,
   isResizing,
   isAiSurfaceActive,
-  aiViewSurfaceState
+  aiViewSurfaceState,
+  onOpenSettings
 }: FocusOverlayProps) {
   const { t } = useTranslation()
   const isDialogOpen = useIsAnyDialogOpen()
@@ -245,6 +247,7 @@ function FocusOverlay({
                   isSurfaceActive={isAiSurfaceActive}
                   isRevealInProgress={!isRevealSettled}
                   surfaceState={aiViewSurfaceState}
+                  onOpenSettings={onOpenSettings}
                 />
               ) : (
                 <PanelLoadingPlaceholder />

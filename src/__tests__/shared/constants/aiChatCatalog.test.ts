@@ -1,5 +1,5 @@
 import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
-import { ADDITIONAL_AI_CHAT_PLATFORMS, isAiDockVisible } from '@shared-core/constants/aiChatCatalog'
+import { ADDITIONAL_AI_CHAT_PLATFORMS } from '@shared-core/constants/aiChatCatalog'
 import { describe, expect, it } from 'vitest'
 
 describe('AI chat catalogue integration', () => {
@@ -19,14 +19,9 @@ describe('AI chat catalogue integration', () => {
     }
   })
 
-  it('requires a separate dock opt-in for every additional service', () => {
-    for (const [id, platform] of Object.entries(ADDITIONAL_AI_CHAT_PLATFORMS)) {
+  it('keeps every additional service opt-in by default', () => {
+    for (const platform of Object.values(ADDITIONAL_AI_CHAT_PLATFORMS)) {
       expect(platform.defaultEnabled).toBe(false)
-      expect(isAiDockVisible(id, {}, platform)).toBe(false)
-      expect(isAiDockVisible(id, { [id]: true }, platform)).toBe(true)
-      expect(isAiDockVisible(id, { [id]: false }, platform)).toBe(false)
     }
-    expect(isAiDockVisible('chatgpt', {})).toBe(true)
-    expect(isAiDockVisible('chatgpt', { chatgpt: false })).toBe(false)
   })
 })

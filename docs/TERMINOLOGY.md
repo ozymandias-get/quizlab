@@ -14,7 +14,6 @@ authoritative sources for the strings themselves are
 | Workspace       | Çalışma Alanı      | The split-screen work area (settings group "AI & WORKSPACE") |
 | PDF panel       | PDF paneli         | Left side of the workspace                                   |
 | AI panel        | AI paneli          | Right side of the workspace                                  |
-| Hub             | Merkez             | The floating tool dock between the two panels                |
 | Tab             | Sekme              | PDF tabs and AI tabs                                         |
 | Document        | Belge              | An opened PDF                                                |
 | Reading history | Okuma geçmişi      | Recently opened files and their last page                    |
@@ -48,8 +47,7 @@ authoritative sources for the strings themselves are
 
 Electron `WebContents` and guest page remain valid technical terms. Legacy
 automation error codes and stored `webviewUrl` fields are compatibility values;
-their spelling does not describe the active embedding API. Dock tool ids keep
-their `tour-target-*` spelling because they are persisted user preferences.
+their spelling does not describe the active embedding API.
 
 ## Naming rules
 

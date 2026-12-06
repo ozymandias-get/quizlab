@@ -29,6 +29,10 @@ interface UseAiTabStripStateParams {
   t: (key: string) => string
   /** The pin button occupies chrome width before the first pill. */
   hasPin?: boolean
+  /** The settings action always occupies chrome width after the pills. */
+  hasSettings?: boolean
+  /** Focus entry is hidden inside the AI focus overlay. */
+  hasFocus?: boolean
 }
 
 export function useAiTabStripState({
@@ -36,7 +40,9 @@ export function useAiTabStripState({
   activeTabId,
   aiSites,
   t,
-  hasPin = false
+  hasPin = false,
+  hasSettings = false,
+  hasFocus = false
 }: UseAiTabStripStateParams) {
   const contextMenuRef = useRef<HTMLDivElement>(null)
   const contextMenuTriggerRef = useRef<HTMLElement | null>(null)
@@ -75,10 +81,12 @@ export function useAiTabStripState({
       return getInitialVisibleAiTabs(width, tabsRef.current.length, {
         hasHome: true,
         hasRefresh: true,
-        hasPin
+        hasPin,
+        hasSettings,
+        hasFocus
       })
     },
-    [hasPin]
+    [hasPin, hasSettings, hasFocus]
   )
 
   const lastTabContentSignatureRef = useRef(tabContentSignature)
@@ -137,6 +145,8 @@ export function useAiTabStripState({
         hasHome: true,
         hasRefresh: true,
         hasPin,
+        hasSettings,
+        hasFocus,
         hasOverflow: tabs.length > renderedTabs.length
       })
     const tabWidths = renderedTabs.map((tab) => {
@@ -161,7 +171,7 @@ export function useAiTabStripState({
     else if (next > maxVisibleTabs) blockedCapacityRef.current = null
 
     if (next !== maxVisibleTabs) setMaxVisibleTabs(next)
-  }, [hasPin, maxVisibleTabs, tabs, activeTabId])
+  }, [hasPin, hasSettings, hasFocus, maxVisibleTabs, tabs, activeTabId])
 
   const visibleTabIds = useMemo(
     () => getVisibleTabIds(tabs, activeTabId, maxVisibleTabs),

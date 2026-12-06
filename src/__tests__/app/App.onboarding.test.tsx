@@ -70,7 +70,7 @@ vi.mock('@app/providers', () => ({
 }))
 vi.mock('@app/components/Toast/ToastContainer', () => ({ default: () => null }))
 
-vi.mock('@app/ui/BottomBar', () => ({ default: () => null }))
+vi.mock('@app/ui/PanelResizer', () => ({ default: () => null }))
 
 // Imported after the mocks, as `vi.mock` is hoisted above every import anyway.
 import App from '@app/App'

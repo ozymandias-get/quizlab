@@ -23,16 +23,15 @@ const REPO_ROOT = join(SRC_ROOT, '..')
 /**
  * The files the site-session UI reads its keys from.
  *
- * The tab itself is one folder, but the toolbar button, the tab definitions
- * and the bottom-bar settings live outside it and carry keys of their own.
+ * The tab itself is one folder, but the AI Home status signal and the tab
+ * definitions live outside it and carry keys of their own.
  * The shared constant that names the member apps of a row lives outside the
  * renderer as well, so it is scanned here too.
  */
 const SCANNED_PATHS = [
   join(SRC_ROOT, 'features', 'settings', 'ui', 'siteSessions'),
-  join(SRC_ROOT, 'app', 'ui', 'BottomBar', 'FloatingDockToolButtons.tsx'),
+  join(SRC_ROOT, 'features', 'ai', 'ui', 'home', 'AiHomeChromeStatus.tsx'),
   join(SRC_ROOT, 'features', 'settings', 'ui', 'modal', 'settingsTabDefinitions.tsx'),
-  join(SRC_ROOT, 'features', 'settings', 'ui', 'BottomBarSettingsTab.tsx'),
   join(REPO_ROOT, 'shared', 'constants', 'siteSessionMemberApps.ts')
 ]
 

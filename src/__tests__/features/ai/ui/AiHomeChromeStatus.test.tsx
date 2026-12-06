@@ -1,8 +1,6 @@
 import type { SiteSessionView } from '@shared-core/types/siteSession'
 
-import { GeminiToolButton } from '@app/ui/BottomBar/FloatingDockToolButtons'
-
-import { TooltipProvider } from '@shared/ui/components/primitives'
+import AiHomeChromeStatus from '@features/ai/ui/home/AiHomeChromeStatus'
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -36,51 +34,33 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
 }))
 
-vi.mock('@app/providers', () => ({
-  useAppearance: () => ({}),
-  useAppToolActions: () => ({})
-}))
-
-vi.mock('@app/providers/ai-context', () => ({
-  useAiModelsCatalog: () => ({ enabledModels: [], aiSites: {} }),
-  useAiTabActions: () => ({})
-}))
-
-vi.mock('@features/pdf', () => ({
-  usePdfTabStore: () => ({})
-}))
-
-describe('GeminiToolButton', () => {
+describe('AiHomeChromeStatus', () => {
   beforeEach(() => {
     mockViews = []
   })
 
-  const renderButton = (onOpenSettings: (tab?: string) => void = vi.fn()) =>
-    render(
-      <TooltipProvider>
-        <GeminiToolButton onOpenSettings={onOpenSettings} />
-      </TooltipProvider>
-    )
+  const renderStatus = (onOpenSettings = vi.fn()) =>
+    render(<AiHomeChromeStatus onOpenSettings={onOpenSettings} />)
 
   it('stays hidden while no site imports a session', () => {
-    renderButton()
+    renderStatus()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('opens the site sessions tab', () => {
+  it('opens the AI Platforms settings when clicked', () => {
     mockViews = [{ ...SIGNED_OUT_VIEW, enabled: true }]
     const onOpenSettings = vi.fn()
 
-    renderButton(onOpenSettings)
+    renderStatus(onOpenSettings)
     fireEvent.click(screen.getByRole('button', { name: /ws_toolbar_title/ }))
 
-    expect(onOpenSettings).toHaveBeenCalledWith('site-sessions')
+    expect(onOpenSettings).toHaveBeenCalledWith('models')
   })
 
   it('asks for attention when a site that imports a session cannot work', () => {
     mockViews = [{ ...SIGNED_OUT_VIEW, enabled: true, status: 'permission_missing' }]
 
-    renderButton()
+    renderStatus()
 
     expect(screen.getByRole('button', { name: /ws_toolbar_attention/ })).toBeInTheDocument()
   })
@@ -88,7 +68,7 @@ describe('GeminiToolButton', () => {
   it('asks for attention when Chrome has no session for the site', () => {
     mockViews = [{ ...SIGNED_OUT_VIEW, enabled: true, status: 'no_cookies_in_browser' }]
 
-    renderButton()
+    renderStatus()
 
     expect(screen.getByRole('button', { name: /ws_toolbar_attention/ })).toBeInTheDocument()
   })
@@ -104,7 +84,7 @@ describe('GeminiToolButton', () => {
       }
     ]
 
-    renderButton()
+    renderStatus()
 
     expect(screen.getByRole('button', { name: /ws_toolbar_title/ })).toBeInTheDocument()
   })

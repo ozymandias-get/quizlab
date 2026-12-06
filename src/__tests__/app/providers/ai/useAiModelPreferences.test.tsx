@@ -2,7 +2,6 @@ import { useAiModelPreferences } from '@app/providers/ai/useAiModelPreferences'
 import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
 import type { AiRegistryResponse } from '@shared-core/types'
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
-import { useAppearance } from '@shared/stores/appearanceStore'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -16,10 +15,9 @@ const registryData: AiRegistryResponse = {
 describe('AI catalogue preferences', () => {
   beforeEach(() => {
     localStorage.clear()
-    useAppearance.setState({ visibleModels: {} })
   })
 
-  it('enables a favorited model, pins its shortcut and preserves favorites after restart', async () => {
+  it('enables a favorited model and preserves favorites after restart', async () => {
     localStorage.setItem(STORAGE_KEYS.ENABLED_MODELS, JSON.stringify(['chatgpt']))
     const { result, unmount } = renderHook(() =>
       useAiModelPreferences({ registryData, isLoading: false, isError: false })
@@ -28,7 +26,6 @@ describe('AI catalogue preferences', () => {
     expect(result.current.favoriteModels).toEqual(['poe'])
     expect(result.current.enabledModels).toEqual(['chatgpt', 'poe'])
     expect(result.current.defaultAiModel).toBe('chatgpt')
-    expect(useAppearance.getState().visibleModels.poe).toBe(true)
     unmount()
     const restarted = renderHook(() =>
       useAiModelPreferences({ registryData, isLoading: false, isError: false })
@@ -37,7 +34,6 @@ describe('AI catalogue preferences', () => {
     act(() => restarted.result.current.toggleFavoriteModel('poe'))
     expect(restarted.result.current.favoriteModels).toEqual([])
     expect(restarted.result.current.enabledModels).toContain('poe')
-    expect(useAppearance.getState().visibleModels.poe).toBe(false)
   })
 
   it('keeps favorites while loading and removes deleted, duplicate and retired entries once loaded', async () => {

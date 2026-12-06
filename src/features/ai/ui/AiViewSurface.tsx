@@ -48,6 +48,8 @@ interface AiViewSurfaceProps {
    * PDF-only shell, which mounts no host of its own to hide it).
    */
   surfaceState: AiViewSurfaceState
+  /** App-level settings launcher shared by the tab strip and AI Home. */
+  onOpenSettings?: (tab?: string) => void
 }
 
 /**
@@ -61,10 +63,11 @@ function AiViewSurface({
   isResizing,
   isSurfaceActive,
   isRevealInProgress = false,
-  surfaceState
+  surfaceState,
+  onOpenSettings = () => {}
 }: AiViewSurfaceProps) {
   const { tabs, activeTabId } = useAiTabsSliceState()
-  const { openAiWorkspace, setActiveTab } = useAiTabActions()
+  const { openAiWorkspace } = useAiTabActions()
   const isDialogOpen = useIsAnyAiViewOccluded()
 
   const {
@@ -92,15 +95,6 @@ function AiViewSurface({
       requestTabUrl(tabId, modelId, url)
     },
     [getRestoredUrl, openAiWorkspace, requestTabUrl, tabs]
-  )
-
-  const hideHome = showHideHome.hide
-  const openHomeTab = useCallback(
-    (tabId: string) => {
-      setActiveTab(tabId)
-      hideHome()
-    },
-    [setActiveTab, hideHome]
   )
 
   const openRecentWork = useCallback(
@@ -200,6 +194,7 @@ function AiViewSurface({
           onHideHome={showHideHome.hide}
           getTabUrl={getRestoredUrl}
           sleepingTabIds={surfaceState.coldTabIds}
+          onOpenSettings={onOpenSettings}
         />
 
         <div className="relative min-h-0 flex-1">
@@ -208,9 +203,9 @@ function AiViewSurface({
               <Suspense fallback={null}>
                 <AiHomePage
                   onOpenModel={openAiWorkspace}
-                  onOpenTab={openHomeTab}
                   onOpenRecent={openRecentWork}
                   onOpenPinned={openSavedUrl}
+                  onOpenSettings={onOpenSettings}
                 />
               </Suspense>
             </div>

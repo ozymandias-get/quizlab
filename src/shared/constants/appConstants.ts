@@ -9,12 +9,5 @@ export const APP_CONSTANTS = {
   GITHUB_RELEASES_URL: 'https://github.com/ozymandias-get/quizlab/releases/latest',
   GITHUB_REPO_URL: 'https://github.com/ozymandias-get/quizlab',
 
-  SCREENSHOT_TYPES,
-
-  TOUR_TARGETS: {
-    TOOL_SWAP: 'tour-target-tool-swap',
-    TOOL_SETTINGS: 'tour-target-tool-settings',
-    TOOL_PDF_FOCUS: 'tour-target-tool-pdf-focus',
-    TOOL_AI_FOCUS: 'tour-target-tool-ai-focus'
-  }
+  SCREENSHOT_TYPES
 } as const

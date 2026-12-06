@@ -10,8 +10,11 @@ interface AiHomeCardGridProps {
   aiSites: AiSiteMap
   cardColumns: string
   dragState: GridDragReorderState
+  /** Current favorites; drives the star state on each card. */
+  favoriteModelIds?: ReadonlySet<string>
   ids: string[]
   onOpenModel: (id: string) => void
+  onToggleFavorite?: (id: string) => void
 }
 
 const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
@@ -19,8 +22,10 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
   aiSites,
   cardColumns,
   dragState,
+  favoriteModelIds,
   ids,
-  onOpenModel
+  onOpenModel,
+  onToggleFavorite
 }: AiHomeCardGridProps) {
   const [reorderAnnouncement, setReorderAnnouncement] = useState('')
   const gridStyle = useMemo(() => ({ gridTemplateColumns: cardColumns }), [cardColumns])
@@ -77,6 +82,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
               isActive={activeModelIds.has(id)}
               isDragging={dragState.draggingId === id}
               isDropTarget={dragState.dragOverId === id}
+              isFavorite={favoriteModelIds?.has(id) ?? false}
               itemId={id}
               onClick={onOpenModel}
               onDragEnd={dragState.handleDragEnd}
@@ -85,6 +91,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
               onDragStart={dragState.handleDragStart}
               onDrop={dragState.handleDrop}
               onMove={handleCardMove}
+              onToggleFavorite={onToggleFavorite}
               site={site}
             />
           )

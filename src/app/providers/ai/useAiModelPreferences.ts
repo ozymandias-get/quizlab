@@ -2,7 +2,6 @@ import type { AiPlatform, AiRegistryResponse } from '@shared-core/types'
 
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { useLocalStorage, useLocalStorageBoolean, useLocalStorageString } from '@shared/hooks'
-import { useAppearance } from '@shared/stores/appearanceStore'
 
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
@@ -42,7 +41,6 @@ export function useAiModelPreferences({
     STORAGE_KEYS.FAVORITE_AI_MODELS,
     []
   )
-  const setVisibleModel = useAppearance((state) => state.setVisibleModel)
   const toggleFavoriteModel = useCallback(
     (id: string) => {
       if (!Object.hasOwn(aiRegistry, id)) return
@@ -51,9 +49,8 @@ export function useAiModelPreferences({
         adding ? [...new Set([...current, id])] : current.filter((key) => key !== id)
       )
       if (adding) setEnabledModels((current) => (current.includes(id) ? current : [...current, id]))
-      setVisibleModel(id, adding)
     },
-    [aiRegistry, favoriteModels, setFavoriteModels, setEnabledModels, setVisibleModel]
+    [aiRegistry, favoriteModels, setFavoriteModels, setEnabledModels]
   )
 
   useEffect(() => {

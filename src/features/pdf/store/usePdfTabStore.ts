@@ -29,7 +29,7 @@ export function resetPdfTabStore(): void {
  * The previous implementation lived inside a regular React hook, so every
  * consumer (LeftPanel, ToolsPanel, FocusOverlay, etc.) ended up with its
  * own isolated state. This caused downstream components (notably the
- * BottomBar PDF Focus button and the FocusOverlay PDF body) to think no
+ * PDF tab strip Focus button and the FocusOverlay PDF body) to think no
  * PDF was ever open, even when the LeftPanel had one loaded. Sharing the
  * store across the whole tree fixes that class of bug.
  */

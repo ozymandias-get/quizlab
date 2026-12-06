@@ -8,7 +8,7 @@ const SettingsModal = lazy(() =>
   import('@features/settings').then((module) => ({ default: module.SettingsModal }))
 )
 
-interface SettingsModalPortalProps {
+interface SettingsModalHostProps {
   isOpen: boolean
   onClose: () => void
   initialTab?: string
@@ -29,7 +29,16 @@ function SettingsModalFallback() {
   )
 }
 
-function SettingsModalPortal({ isOpen, onClose, initialTab }: SettingsModalPortalProps) {
+/**
+ * Single app-level owner of the settings dialog.
+ *
+ * The workspace and the focus overlay both host an AI tab strip, so the modal
+ * cannot live under either surface. Keeping one portal at `App` level means the
+ * AI Home, the tab strip and any future caller share the same instance, and the
+ * dialog keeps its existing `document.body` portal and native-view occlusion
+ * contract.
+ */
+function SettingsModalHost({ isOpen, onClose, initialTab }: SettingsModalHostProps) {
   return createPortal(
     <Suspense fallback={<SettingsModalFallback />}>
       {isOpen && <SettingsModal isOpen={isOpen} onClose={onClose} initialTab={initialTab} />}
@@ -38,4 +47,4 @@ function SettingsModalPortal({ isOpen, onClose, initialTab }: SettingsModalPorta
   )
 }
 
-export default SettingsModalPortal
+export default SettingsModalHost

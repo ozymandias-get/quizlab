@@ -23,7 +23,6 @@ const ModelsTab = lazy(() => import('../ModelsTab'))
 const AppearanceTab = lazy(() => import('../AppearanceTab'))
 const PromptsTab = lazy(() => import('../PromptsTab'))
 const AiLifecycleTab = lazy(() => import('../AiLifecycleTab'))
-const BottomBarSettingsTab = lazy(() => import('../BottomBarSettingsTab'))
 const StorageTab = lazy(() => import('../StorageTab'))
 
 export const SETTINGS_TAB_COMPONENTS: Record<SettingsTabId, ComponentType<SettingsContext>> = {
@@ -31,7 +30,6 @@ export const SETTINGS_TAB_COMPONENTS: Record<SettingsTabId, ComponentType<Settin
   models: ModelsTab,
   'ai-lifecycle': AiLifecycleTab,
   appearance: AppearanceTab,
-  'bottom-bar': BottomBarSettingsTab,
   language: LanguageTab,
   about: AboutTabWrapper,
   storage: StorageTab

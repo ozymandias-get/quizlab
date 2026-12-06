@@ -51,11 +51,11 @@ describe('GoogleDrivePanel', () => {
     unsubscribe()
   })
 
-  it('stays visible while the dock is hovered', () => {
-    // Regression guard: visibility used to follow `isInteractionBlocked`, which
-    // also means "the resizer dock is hovered" — so crossing the divider blanked
-    // the whole panel. The dock never overlaps this panel, so nothing has to
-    // give way for it.
+  it('stays visible while the divider is being dragged', () => {
+    // Regression guard: visibility used to follow `isInteractionBlocked` for the
+    // old dock hover too — crossing the divider blanked the whole panel. The
+    // resize block only needs the transparent shield over the content; the
+    // native view itself stays visible.
     render(<GoogleDrivePanel {...baseProps} isInteractionBlocked />)
     expect(lastOptions().visible).toBe(true)
   })

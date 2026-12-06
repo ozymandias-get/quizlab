@@ -214,7 +214,7 @@ xl/2xl` from it in rem, so the rendered values scale with the root font size
   - HeroUI field → `rounded-field` (8px); never a literal radius on an `Input`
   - menu, popover, card, toast → `rounded-xl` (12px)
   - modal, structural panel, section card → `rounded-2xl` (16px)
-  - pill/circle (dock, tab, status dot, avatar) → `rounded-full`
+  - pill/circle (tab, status dot, avatar) → `rounded-full`
   - Arbitrary values such as `rounded-[5px]` are not allowed; geometric
     exceptions (`rounded-[inherit]`) need a comment.
 - Control heights: xs 24px, sm 28px, default 34px, lg 36px, icon 32px.
@@ -236,7 +236,7 @@ xl/2xl` from it in rem, so the rendered values scale with the root font size
 | Level | Token              | Use                                                  |
 | ----- | ------------------ | ---------------------------------------------------- |
 | 0     | none               | Panels, rows, tab strips, inline chat cards          |
-| 1     | `--surface-shadow` | Rail, floating dock, panel chrome, icon tiles        |
+| 1     | `--surface-shadow` | Panel chrome, icon tiles                             |
 | 2     | `--overlay-shadow` | Menus, popovers, dropdowns, modals, toasts, tooltips |
 
 Never combine more than one shadow on a surface. Never use glow or coloured
@@ -358,7 +358,6 @@ Wrappers exist only where QuizLab needs behaviour HeroUI does not provide:
 | `primitives/tooltip.tsx`                                                   | Global dismissal for native-view pointer loss; keeps the compound API                                    |
 | `app/components/ui/dialog.tsx`                                             | Native-view dialog registry + Electron focus rules; unmounts on close (see §8)                           |
 | `app/components/ui/menu.tsx`                                               | Shared menu surface used by portalled context menus                                                      |
-| `app/components/ui/dock.tsx`                                               | Vertical rail geometry tied to the resizer                                                               |
 | `app/components/ui/magic-card.tsx`                                         | Plain token-driven card surface; HeroUI Card's slot padding would change existing row geometry           |
 | `app/components/ui/blur-fade.tsx`                                          | Mount reveal + stagger. Historical name; there is no blur or Motion                                      |
 | `app/components/Toast/ToastContainer.tsx`                                  | Store ↔ `ToastQueue` bridge. HeroUI owns the queue, timers, stack and animation                          |
@@ -436,8 +435,7 @@ Rules:
   never look like the selected row on hover: idle hover is
   `surface-secondary`, selected stays `bg-default`.
 - Hover must not change geometry: no scale, translate, border-width or padding
-  change on a card or row. Dock glyph magnification is the documented
-  exception.
+  change on a card or row.
 - Animate only `background-color`, `border-color`, `color` and `opacity` with
   `motion-normal ease-standard`. Never `transition-all`.
 - HeroUI owns its own button, menu, select and popover transitions; do not

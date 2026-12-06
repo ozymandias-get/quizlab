@@ -24,18 +24,6 @@ export function resolveThemeMode(mode: ThemeMode | unknown): 'dark' | 'light' {
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
 }
 
-const DEFAULT_VISIBLE_TOOLS: Record<string, boolean> = {
-  'tour-target-tool-settings': true,
-  'tool-gemini-web': true,
-  'tour-target-tool-swap': true,
-  'tour-target-tool-pdf-focus': true,
-  'tour-target-tool-ai-focus': true
-}
-
-function mergeVisibleTools(saved?: Record<string, boolean>): Record<string, boolean> {
-  return { ...DEFAULT_VISIBLE_TOOLS, ...(saved ?? {}) }
-}
-
 interface AppearanceState {
   /** Colour theme. Persisted; defaults to the product's dark theme. */
   themeMode: ThemeMode
@@ -51,14 +39,6 @@ interface AppearanceState {
   focusMode: FocusMode
   setFocusMode: (mode: FocusMode) => void
   toggleFocusMode: (mode: Exclude<FocusMode, null>) => void
-
-  // Bottom bar tool visibility
-  visibleTools: Record<string, boolean>
-  setVisibleTool: (toolId: string, visible: boolean) => void
-
-  // Bottom bar model visibility
-  visibleModels: Record<string, boolean>
-  setVisibleModel: (modelId: string, visible: boolean) => void
 }
 
 export const useAppearance = create<AppearanceState>()(
@@ -76,19 +56,7 @@ export const useAppearance = create<AppearanceState>()(
       focusMode: null,
       setFocusMode: (mode) => set({ focusMode: mode }),
       toggleFocusMode: (mode) =>
-        set((state) => ({ focusMode: state.focusMode === mode ? null : mode })),
-
-      visibleTools: { ...DEFAULT_VISIBLE_TOOLS },
-      setVisibleTool: (toolId, visible) =>
-        set((state) => ({
-          visibleTools: { ...state.visibleTools, [toolId]: visible }
-        })),
-
-      visibleModels: {},
-      setVisibleModel: (modelId, visible) =>
-        set((state) => ({
-          visibleModels: { ...state.visibleModels, [modelId]: visible }
-        }))
+        set((state) => ({ focusMode: state.focusMode === mode ? null : mode }))
     }),
     {
       name: 'appearance-storage',
@@ -96,30 +64,26 @@ export const useAppearance = create<AppearanceState>()(
       partialize: (state) => ({
         themeMode: state.themeMode,
         selectionColor: state.selectionColor,
-        isLayoutSwapped: state.isLayoutSwapped,
-        visibleTools: state.visibleTools,
-        visibleModels: state.visibleModels
+        isLayoutSwapped: state.isLayoutSwapped
       }),
       /**
        * Re-hydrates only the fields this store still owns.
        *
-       * A spread of the whole persisted entry would re-hydrate `bgMode` and
-       * `bgSolidColor` as untyped properties nothing reads. Those belong to the
-       * ambient glow that was removed because its continuously repainting 70px
-       * blurred, blend-mode background starved the composited `WebContentsView`
-       * AI panels; leaving them reachable here would keep a removed feature
-       * alive in memory on every install that had ever saved them. `theme` is
-       * the pre-HeroUI key (a single dark/light string): it is discarded so it
-       * cannot shadow `themeMode`, which is the field the renderer reads now.
+       * A spread of the whole persisted entry would re-hydrate removed
+       * features as untyped properties nothing reads. The ambient glow
+       * (`bgMode`, `bgSolidColor`) and the old dock preferences
+       * (`bottomBarOpacity`, `bottomBarScale`, `bottomBarMaxIcons`) stay on
+       * disk for older profiles, so the merge destructures them out instead
+       * of spreading them into state. `visibleTools` and `visibleModels`
+       * belonged to the floating dock and are ignored the same way.
+       *
+       * `theme` is the pre-HeroUI key (a single dark/light string): it is
+       * discarded so it cannot shadow `themeMode`, which is the field the
+       * renderer reads now.
        *
        * `themeMode` is validated because the payload comes from disk: an
        * unknown value falls back to dark instead of leaving <html> with no
        * valid theme class.
-       *
-       * The dock opacity, scale and icon-limit preferences were removed with
-       * the appearance controls. They stay on disk for older profiles, so the
-       * merge destructures them out instead of spreading them into state that
-       * no longer reads them.
        *
        * The removed keys stay on disk until the next normal persist write.
        * Rewriting the entry during hydration would need `version`
@@ -134,25 +98,28 @@ export const useAppearance = create<AppearanceState>()(
           bgMode: _bgMode,
           bgSolidColor: _bgSolidColor,
           theme: _theme,
+          focusMode: _focusMode,
           bottomBarOpacity: _bottomBarOpacity,
           bottomBarScale: _bottomBarScale,
           bottomBarMaxIcons: _bottomBarMaxIcons,
+          visibleTools: _visibleTools,
+          visibleModels: _visibleModels,
           ...stillOwned
         } = (persisted ?? {}) as Record<string, unknown> & {
           bgMode?: unknown
           bgSolidColor?: unknown
           theme?: unknown
+          focusMode?: unknown
           bottomBarOpacity?: unknown
           bottomBarScale?: unknown
           bottomBarMaxIcons?: unknown
+          visibleTools?: unknown
+          visibleModels?: unknown
         }
         return {
           ...currentState,
           ...stillOwned,
-          themeMode: isThemeMode(stillOwned.themeMode) ? stillOwned.themeMode : 'dark',
-          visibleTools: mergeVisibleTools(
-            (stillOwned.visibleTools as Record<string, boolean>) ?? undefined
-          )
+          themeMode: isThemeMode(stillOwned.themeMode) ? stillOwned.themeMode : 'dark'
         }
       }
     }

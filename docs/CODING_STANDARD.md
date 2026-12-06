@@ -216,7 +216,7 @@ Bu kural `STORAGE_KEYS`, `IPC_CHANNELS`, `SCREENSHOT_TYPES`, `APP_CONFIG` gibi t
 ## 13. Stil ve UI Kuralları
 
 - **Tailwind utility class** her zaman önceliklidir. `style={{ ... }}` yalnızca:
-  1. Dinamik renk/konum (color picker, panel dock konumu, canvas animasyonu).
+  1. Dinamik renk/konum (color picker, panel genişliği/konumu, canvas animasyonu).
   2. `data-*` attribute ile conditional style geçişi.
   3. Üçüncü parti kütüphanenin iç API'sinin zorunlu kıldığı durum (örn. PDF.js metin/annotation katmanlarının beklediği `--total-scale-factor` custom property, `NativePdfViewer.tsx:149`).
   - Bu üçü dışında `style` attribute'u PR review'da geri çevrilir.
@@ -237,10 +237,10 @@ Proje, Tailwind v4 `@theme` ile tanımlanmış merkezi bir token sistemine sahip
 | ----------------------------------- | ---------------- | ----------------------------- |
 | `--z-negative-10`                   | -10              | Ambient arkaplan katmanı      |
 | `--z-negative-2` / `--z-negative-1` | -2 / -1          | Glow / panel gölge katmanları |
-| `--z-resizer-hub`                   | 40               | Panel resizer hub             |
+| `--z-panel-resizer`                 | 40               | Panel divider                 |
 | `--z-dropdown` → `--z-max`          | 100 → 2147483647 | Standart z-index skalası      |
 
-`@utility` sınıfları: `z-negative-10`, `z-negative-2`, `z-negative-1`, `z-resizer-hub`, `z-dropdown`, `z-overlay`, `z-modal`, `z-toast`, `z-tooltip`, `z-top`, `z-max`
+`@utility` sınıfları: `z-negative-10`, `z-negative-2`, `z-negative-1`, `z-dropdown`, `z-overlay`, `z-modal`, `z-toast`, `z-tooltip`, `z-top`, `z-max`
 
 **Transition süre tokenları:**
 
@@ -366,7 +366,7 @@ Alan özelinde mock'lar testin kendi yanında tutulur; örnekler için
 - **Pagination**: Liste endpoint'leri (varsa) sayfalı; ileride tüm liste gerekiyorsa limit + cursor sözleşmesi.
 - **Senkron engelleyen iş**: 50 ms+ süren her şey `async` veya web worker.
 - **Re-render**: parent memo'su olmadan tüketilen prop paketleri ya düz primitive olur ya context üzerinden paylaşılır.
-- **Lazy load**: route-level componentler `lazy(() => import('@features/...'))` ile yüklenir; pre-warm `useBottomBarController` gibi yerlerde `scheduleIdlePrefetch` ile yapılır.
+- **Lazy load**: route-level componentler `lazy(() => import('@features/...'))` ile yüklenir; pre-warm AI görünüm yüzeyi gibi yerlerde `scheduleIdlePrefetch` ile yapılır.
 
 ## 18. Sürüm ve Süreç
 

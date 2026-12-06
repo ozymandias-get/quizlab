@@ -1,5 +1,6 @@
 import AiHomePage from '@features/ai/ui/AiHomePage'
 import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
+
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,6 +10,7 @@ let mockTabs: { id: string; modelId: string }[] = []
 let mockActiveTabId = ''
 const mockReorder = vi.fn()
 const mockSetEnabled = vi.fn()
+const mockToggleFavorite = vi.fn()
 
 vi.mock('@app/providers/ai-context', () => ({
   useAiModelsCatalog: () => ({
@@ -16,28 +18,29 @@ vi.mock('@app/providers/ai-context', () => ({
     enabledModels: mockEnabled,
     favoriteModels: mockFavorites
   }),
-  useAiModelActions: () => ({ setEnabledModels: mockSetEnabled, setFavoriteModels: mockReorder }),
+  useAiModelActions: () => ({
+    setEnabledModels: mockSetEnabled,
+    setFavoriteModels: mockReorder,
+    toggleFavoriteModel: mockToggleFavorite
+  }),
   useAiTabsSliceState: () => ({ tabs: mockTabs, activeTabId: mockActiveTabId })
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
-function openSection(name: RegExp) {
-  const toggle = screen.getByRole('button', { name })
-  if (toggle.getAttribute('aria-expanded') !== 'true') {
-    fireEvent.click(toggle)
-  }
-  return within(toggle.closest('section')!)
-}
-
-function modelsSection() {
-  return openSection(/ai_home.models_title/)
+function sectionByTitle(title: string) {
+  return within(screen.getByText(title).closest('section')!)
 }
 
 function favoritesSection() {
-  return openSection(/ai_home.favorites_title/)
+  return sectionByTitle('ai_home.favorites_title')
 }
 
-describe('AI Home favorites', () => {
+function showcaseAllPlatforms() {
+  fireEvent.click(screen.getByRole('button', { name: 'ai_home.show_all_platforms' }))
+  return sectionByTitle('ai_home.all_platforms_title')
+}
+
+describe('AI Home platform access', () => {
   beforeEach(() => {
     mockFavorites = []
     mockEnabled = ['chatgpt', 'claude', 'poe']
@@ -45,16 +48,19 @@ describe('AI Home favorites', () => {
     mockActiveTabId = ''
     mockReorder.mockClear()
     mockSetEnabled.mockClear()
+    mockToggleFavorite.mockClear()
   })
 
-  it('keeps every section collapsed by default', () => {
+  it('shows active platforms without opening any section', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
-    for (const name of [
-      /ai_home.favorites_title/,
-      /ai_home.recent_title/,
-      /ai_home.pinned_title/,
-      /ai_home.models_title/
-    ]) {
+
+    expect(screen.getByText('ai_home.favorites_title')).toBeInTheDocument()
+    expect(screen.getByText('ai_home.other_platforms_title')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ChatGPT' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Claude' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Poe' })).toBeInTheDocument()
+
+    for (const name of [/ai_home.recent_title/, /ai_home.pinned_title/]) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false')
     }
   })
@@ -74,12 +80,12 @@ describe('AI Home favorites', () => {
     expect(searchInput).toHaveValue('')
   })
 
-  it('lists every service even when only three are enabled', () => {
+  it('keeps the full catalogue reachable behind Show all platforms', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
-    const section = modelsSection()
+    showcaseAllPlatforms()
     for (const platform of Object.values(WEB_AI_REGISTRY).filter((p) => p.url)) {
       expect(
-        section.getByRole('button', { name: platform.displayName || platform.name })
+        screen.getByRole('button', { name: platform.displayName || platform.name })
       ).toBeInTheDocument()
     }
     expect(mockSetEnabled).not.toHaveBeenCalled()
@@ -88,7 +94,7 @@ describe('AI Home favorites', () => {
   it('enables only the selected inactive model when opening it from the catalogue', () => {
     const open = vi.fn()
     render(<AiHomePage onOpenModel={open} />)
-    const section = modelsSection()
+    const section = showcaseAllPlatforms()
     fireEvent.click(section.getByRole('button', { name: 'Grok' }))
     expect(mockSetEnabled).toHaveBeenCalledExactlyOnceWith(['chatgpt', 'claude', 'poe', 'grok'])
     expect(open).toHaveBeenCalledExactlyOnceWith('grok')
@@ -97,11 +103,11 @@ describe('AI Home favorites', () => {
   it('does not enable disabled services while reordering the full catalogue', () => {
     mockEnabled = ['chatgpt', 'claude', 'grok']
     render(<AiHomePage onOpenModel={vi.fn()} />)
-    const section = modelsSection()
+    const section = showcaseAllPlatforms()
     fireEvent.dragStart(section.getByRole('button', { name: 'Poe' }).closest('[draggable]')!)
-    const chatgpt = section.getByRole('button', { name: 'ChatGPT' }).closest('[draggable]')!
-    fireEvent.dragOver(chatgpt, { dataTransfer: { dropEffect: 'move' } })
-    fireEvent.drop(chatgpt)
+    const perplexity = section.getByRole('button', { name: 'Perplexity' }).closest('[draggable]')!
+    fireEvent.dragOver(perplexity, { dataTransfer: { dropEffect: 'move' } })
+    fireEvent.drop(perplexity)
     expect(mockSetEnabled).toHaveBeenCalledExactlyOnceWith(['chatgpt', 'claude', 'grok'])
   })
 
@@ -138,7 +144,7 @@ describe('AI Home favorites', () => {
     const section = favoritesSection()
     const cardButtons = section
       .getAllByRole('button')
-      .filter((button) => !button.hasAttribute('aria-expanded'))
+      .filter((button) => Boolean(button.textContent?.trim()))
     expect(cardButtons.map((b) => b.textContent?.trim())).toEqual(['Claude', 'Poe'])
     const poeDraggable = section.getByRole('button', { name: 'Poe' }).closest('[draggable]')
     expect(poeDraggable).not.toBeNull()
@@ -150,15 +156,26 @@ describe('AI Home favorites', () => {
     expect(mockReorder).toHaveBeenCalledWith(['poe', 'claude'])
   })
 
+  it('toggles a favorite from the card without opening the platform', () => {
+    mockFavorites = ['poe']
+    const open = vi.fn()
+    render(<AiHomePage onOpenModel={open} />)
+    const section = favoritesSection()
+
+    fireEvent.click(section.getByRole('button', { name: 'remove_favorite_model' }))
+
+    expect(mockToggleFavorite).toHaveBeenCalledWith('poe')
+    expect(open).not.toHaveBeenCalled()
+  })
+
   // The active card was only marked with a ring and a dot; assistive technology
   // had no state to read.
   it('marks the card of an open tab as the current item', () => {
     mockTabs = [{ id: 'tab-1', modelId: 'poe' }]
     mockActiveTabId = 'tab-1'
     render(<AiHomePage onOpenModel={vi.fn()} />)
-    const section = modelsSection()
 
-    expect(section.getByRole('button', { name: 'Poe' })).toHaveAttribute('aria-current', 'true')
-    expect(section.getByRole('button', { name: 'Claude' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: 'Poe' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('button', { name: 'Claude' })).not.toHaveAttribute('aria-current')
   })
 })

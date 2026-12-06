@@ -1,9 +1,10 @@
 import ToastContainer from '@app/components/Toast/ToastContainer'
 import MainWorkspace from '@app/ui/MainWorkspace'
+import SettingsModalHost from '@app/ui/SettingsModalHost'
 import { useLanguage } from '@shared/stores/languageStore'
 
 import type { RefObject } from 'react'
-import { lazy, memo, Suspense, useCallback, useMemo } from 'react'
+import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react'
 
 const FocusOverlay = lazy(() => import('@app/ui/FocusOverlay'))
 const ScreenshotTool = lazy(() =>
@@ -37,6 +38,19 @@ function App() {
   useCacheThresholdWarning()
   // Chrome eklentisinden kaydedilen selektörleri anında devreye alır.
   useChromeSelectorSync()
+
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [settingsInitialTab, setSettingsInitialTab] = useState<string | undefined>()
+
+  const openSettings = useCallback((tab?: string) => {
+    setSettingsInitialTab(tab)
+    setIsSettingsOpen(true)
+  }, [])
+
+  const closeSettings = useCallback(() => {
+    setIsSettingsOpen(false)
+    setSettingsInitialTab(undefined)
+  }, [])
 
   const {
     updateAvailable,
@@ -147,6 +161,7 @@ function App() {
           isPanelResizing={isPanelResizing}
           isAiSurfaceActive={!isAiFocusSurface}
           aiViewSurfaceState={aiViewSurfaceState}
+          onOpenSettings={openSettings}
         />
       )}
 
@@ -160,9 +175,16 @@ function App() {
             isResizing={false}
             isAiSurfaceActive={isAiFocusSurface}
             aiViewSurfaceState={aiViewSurfaceState}
+            onOpenSettings={openSettings}
           />
         </Suspense>
       )}
+
+      <SettingsModalHost
+        isOpen={isSettingsOpen}
+        onClose={closeSettings}
+        initialTab={settingsInitialTab}
+      />
 
       <Suspense fallback={null}>
         <PendingAiSendLayer />

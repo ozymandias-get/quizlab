@@ -40,11 +40,6 @@ GitHub Releases lookup for the update notifier.
 
 ## Screenshots
 
-**Workspace home** — every registered model and site in one launchpad, next to
-the PDF panel and the tool hub:
-
-![Workspace home with AI models, the PDF panel and the tool hub](docs/images/workspace-home-ai-models.png)
-
 **Reading and sending** — a PDF page on the left, ChatGPT on the right, and PDF
 text staged in the send composer:
 
@@ -110,16 +105,16 @@ Appearance — theme (light, dark, system) and the selection colour:
   and promotes it only after confidence and flapping checks and three
   consecutive successful sends.
 - **Site sessions** — every site you use has its own "Pull from Chrome" switch
-  in **Settings → Session Import**. With it on, the Chrome extension installed
+  in **Settings → AI Platforms**. With it on, the Chrome extension installed
   from that panel hands the site the cookies of your Chrome profile over a localhost bridge;
   with it off, the site asks you to sign in inside the app. Every site holds a
   single session in its own persistent cookie-jar partition, and the Google
   family (Gemini, AI Studio, NotebookLM and Google Drive) shares one account
   group and one settings row.
 - **Appearance** — light, dark and system themes, a user-chosen selection
-  colour (which also tints AI send buttons), and a configurable hub/dock for the
-  tools and models you actually use. The dock sizes itself to the available
-  window height, so no icon limit needs tuning.
+  colour (which also tints AI send buttons), and a panel-layout switch. AI
+  platforms are opened from the AI Home page; the center of the workspace is
+  just the divider that resizes the two panels.
 - **Language** — English and Turkish, selectable on first run and changeable in
   settings. 17 per-domain JSON bundles per language.
 - **Storage and cache management** — measured cache totals, a scheduled cleanup

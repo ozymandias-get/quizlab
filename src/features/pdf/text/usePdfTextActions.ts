@@ -1,7 +1,5 @@
 import type { PdfActionPoint } from '@shared-core/types'
 
-import { getDockHovered } from '@shared/stores/dockHoverStore'
-
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
 import { extractPageTextFromDom, invalidatePageCache } from './extractPageTextFromDom'
@@ -143,8 +141,7 @@ export function usePdfTextActions({
     const container = containerRef.current
     if (!container) return
 
-    const isSelectionEnabled = () =>
-      textSelectionEnabledRef.current && !getDockHovered() && !!onTextSelectionRef.current
+    const isSelectionEnabled = () => textSelectionEnabledRef.current && !!onTextSelectionRef.current
 
     let timeoutId: ReturnType<typeof setTimeout> | null = null
     let frameId: number | null = null

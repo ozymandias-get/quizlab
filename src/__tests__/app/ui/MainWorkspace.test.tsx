@@ -11,8 +11,8 @@ vi.mock('@features/ai/aiViewSurface', () => ({
   AiViewSurface: () => <div data-testid="ai-content">AI Content</div>
 }))
 
-vi.mock('@app/ui/BottomBar', () => ({
-  default: () => <div data-testid="bottom-bar">Bottom Bar</div>
+vi.mock('@app/ui/PanelResizer', () => ({
+  default: () => <div data-testid="panel-resizer" role="separator" />
 }))
 
 vi.mock('@ui/components/PanelLoadingPlaceholder', () => ({
@@ -42,6 +42,7 @@ function workspaceProps(
     isResizing: false,
     leftPanelProps: {} as never,
     isAiSurfaceActive: true,
+    onOpenSettings: vi.fn(),
     aiViewSurfaceState: {
       aliveTabIds: [],
       showHome: true,
@@ -71,6 +72,13 @@ describe('MainWorkspace', () => {
 
     const swapped = renderWorkspace({ isLayoutSwapped: true })
     expect(swapped.container.querySelector('main')?.className).toContain('flex-row-reverse')
+  })
+
+  it('renders a single panel resizer between the two panes', () => {
+    renderWorkspace()
+
+    expect(screen.getAllByRole('separator')).toHaveLength(1)
+    expect(screen.getByTestId('panel-resizer')).toBeInTheDocument()
   })
 
   it('shows the neutral placeholder instead of the content when it is not mounted', () => {

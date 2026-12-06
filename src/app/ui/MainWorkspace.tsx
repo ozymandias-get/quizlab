@@ -1,6 +1,6 @@
 import type { AiViewSurfaceState } from '@features/ai/viewState'
 
-import BottomBar from '@app/ui/BottomBar'
+import PanelResizer from '@app/ui/PanelResizer'
 import PanelLoadingPlaceholder from '@ui/components/PanelLoadingPlaceholder'
 import LeftPanel from '@ui/layout/LeftPanel'
 
@@ -37,6 +37,7 @@ interface MainWorkspaceProps {
   /** Which AI surface this workspace represents; only the active one positions native views. */
   isAiSurfaceActive: boolean
   aiViewSurfaceState: AiViewSurfaceState
+  onOpenSettings: (tab?: string) => void
 }
 
 /**
@@ -65,7 +66,8 @@ function MainWorkspace({
   isInteractionBlocked,
   isPanelResizing,
   isAiSurfaceActive,
-  aiViewSurfaceState
+  aiViewSurfaceState,
+  onOpenSettings
 }: MainWorkspaceProps) {
   return (
     <main
@@ -89,18 +91,17 @@ function MainWorkspace({
         />
       </div>
 
-      <div ref={resizerRef} className="z-resizer-hub relative h-full shrink-0">
-        <BottomBar
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onLostPointerCapture={handleLostPointerCapture}
-          onDoubleClick={handleResizerDoubleClick}
-          onKeyboardResize={onKeyboardResize}
-          panelWidthPercent={leftPanelWidth}
-          isResizeReversed={isResizeReversed}
-        />
-      </div>
+      <PanelResizer
+        ref={resizerRef}
+        panelWidthPercent={leftPanelWidth}
+        isResizeReversed={isResizeReversed}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onLostPointerCapture={handleLostPointerCapture}
+        onDoubleClick={handleResizerDoubleClick}
+        onKeyboardResize={onKeyboardResize}
+      />
 
       <div className="relative flex min-w-[280px] flex-1 flex-col sm:min-w-[320px] lg:min-w-[350px]">
         <Suspense fallback={<PanelLoadingPlaceholder withPanelChrome />}>
@@ -109,6 +110,7 @@ function MainWorkspace({
               isResizing={isResizing}
               isSurfaceActive={isAiSurfaceActive}
               surfaceState={aiViewSurfaceState}
+              onOpenSettings={onOpenSettings}
             />
           ) : (
             <PanelLoadingPlaceholder withPanelChrome />

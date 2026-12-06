@@ -42,11 +42,6 @@ için GitHub Releases sorgusu.
 
 ## Ekran görüntüleri
 
-**Çalışma alanı ana ekranı** — kayıtlı tüm AI platformları tek bir başlangıç
-panelinde, yanında PDF paneli ve araç merkezi:
-
-![Yapay zeka modelleri, PDF paneli ve araç merkezi ile çalışma alanı ana ekranı](docs/images/workspace-home-ai-models.png)
-
 **Okuma ve gönderme** — solda bir PDF sayfası, sağda ChatGPT ve gönderme
 bileşeninde hazırlanmış PDF metni:
 
@@ -113,7 +108,7 @@ Görünüm — tema (açık, koyu, sistem) ve seçim rengi:
   saklanır ve kendini onarır: kayıtlı seçici bozulduğunda çalışma zamanı yeni bir
   seçici bulur; güven ve titreme denetimlerinden ve üç ardışık başarılı
   gönderimden sonra bunu kalıcılaştırır.
-- **Site oturumları** — kullandığınız her sitenin **Ayarlar → Oturum Aktarımı**
+- **Site oturumları** — kullandığınız her sitenin **Ayarlar → AI Platformları**
   bölümünde kendi "Chrome'dan çek" anahtarı bulunur. Anahtar açıkken bu panelden
   kurulan Chrome eklentisi sitenin çerezlerini kendi Chrome profilinizden yerel köprü
   üzerinden devreder; kapalıyken site uygulama içinde doğrudan giriş ister. Her
@@ -121,9 +116,9 @@ Görünüm — tema (açık, koyu, sistem) ve seçim rengi:
   Google ailesi (Gemini, AI Studio, NotebookLM ve Google Drive) tek bir hesap
   grubunu paylaşır ve tek satırda birleştirilmiştir.
 - **Görünüm** — açık, koyu ve sistem temaları, kullanıcı tarafından seçilen
-  seçim rengi (AI gönder düğmelerini de renklendirir) ve araçlar ile modeller
-  için yapılandırılabilir merkez (hub). Dock, kullanılabilir pencere yüksekliğine
-  göre kendi boyutlanır; ikon limiti ayarlamak gerekmez.
+  seçim rengi (AI gönder düğmelerini de renklendirir) ve panel yerleşimi
+  anahtarı. AI platformları AI ana sayfasından açılır; çalışma alanının ortası
+  yalnızca iki paneli boyutlandıran ince ayırıcıdır.
 - **Dil** — İngilizce ve Türkçe; ilk çalıştırmada seçilir, ayarlardan değiştirilir.
   Dil başına 17 alan adı JSON dosyası vardır.
 - **Depolama ve önbellek yönetimi** — ölçülen önbellek toplamı, zamanlanmış temizlik

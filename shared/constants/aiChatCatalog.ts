@@ -3,7 +3,7 @@ import { GOOGLE_AI_WEB_SESSION_PARTITION } from './googleAiWebApps.js'
 
 /** Web chat entry points, not a traffic ranking or an API model inventory.
  * Existing specialised providers keep their selectors and session partitions.
- * Additional providers are opt-in; opening one never pins it to the dock.
+ * Additional providers are opt-in; opening one never changes the enabled set.
  */
 const CHAT_SERVICES = [
   ['copilot', 'Copilot', 'https://copilot.microsoft.com'],
@@ -122,22 +122,9 @@ export const ADDITIONAL_AI_CHAT_PLATFORMS: Record<string, AiPlatform> = Object.f
       color: AI_SERVICE_COLORS[id] ?? '#64748b',
       partition: id === 'notebooklm' ? GOOGLE_AI_WEB_SESSION_PARTITION : `persist:ai_${id}`,
       defaultEnabled: false,
-      defaultDockVisible: false,
       // No provider-specific automation is claimed for catalogue entries.
       selectors: { input: null, button: null, waitFor: null },
       submitMode: 'mixed'
     }
   ])
 )
-
-/** The same default must be used by dock rendering and its settings toggles. */
-export function isAiDockVisible(
-  id: string,
-  visibility: Record<string, boolean>,
-  platform?: Pick<AiPlatform, 'defaultDockVisible'>,
-  favoriteModels: readonly string[] = []
-): boolean {
-  return (
-    visibility[id] ?? (favoriteModels.includes(id) ? true : (platform?.defaultDockVisible ?? true))
-  )
-}

@@ -6,6 +6,7 @@ import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 
+import PanelLayoutSettings from './appearance/PanelLayoutSettings'
 import SelectionColorSettings from './appearance/SelectionColorSettings'
 import ThemeModeSettings from './appearance/ThemeModeSettings'
 
@@ -31,6 +32,8 @@ const AppearanceTab = memo(() => {
 
       <div className="space-y-4">
         <ThemeModeSettings />
+
+        <PanelLayoutSettings />
 
         <SelectionColorSettings
           selectionColor={selectionColor}
