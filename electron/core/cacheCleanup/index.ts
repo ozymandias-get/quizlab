@@ -66,7 +66,7 @@ async function runQuickCheckUnlocked(knownTotalBytes?: number): Promise<CleanupR
     const totalBytes = knownTotalBytes ?? (await measureCacheBreakdown()).total
 
     if (totalBytes > MAX_TOTAL_CACHE_BYTES) {
-      const sizeResult = await enforceSizeLimits(userDataPath)
+      const sizeResult = await enforceSizeLimits(userDataPath, new Set())
       filesDeleted += sizeResult.deleted
       bytesFreed += sizeResult.freed
       errors += sizeResult.errors
@@ -107,11 +107,12 @@ interface CleanupStepsOptions {
 async function runCleanupSteps({
   label,
   removeExpiredCacheFiles
-}: CleanupStepsOptions): Promise<CleanupResult> {
+}: CleanupStepsOptions): Promise<CleanupResult & { skippedPartitions: Set<string> }> {
   const startTime = Date.now()
   let filesDeleted = 0
   let bytesFreed = 0
   let errors = 0
+  const skippedPartitions = new Set<string>()
 
   const add = (step: { deleted: number; freed: number; errors: number }) => {
     filesDeleted += step.deleted
@@ -127,33 +128,54 @@ async function runCleanupSteps({
     // Kullanıcı oturum profilleri otomatik temizlikte silinmez; oturumu
     // sıfırlamak için ayarlardaki "Profili Sıfırla" işlemi kullanılır.
     if (removeExpiredCacheFiles) {
-      add(await cleanupExpiredCacheFiles(userDataPath))
+      add(await cleanupExpiredCacheFiles(userDataPath, skippedPartitions))
     }
 
-    add(await enforceSizeLimits(userDataPath))
+    add(await enforceSizeLimits(userDataPath, skippedPartitions))
   } catch (error) {
     Logger.error(`[CacheCleanup] ${label} cleanup error:`, error)
     errors++
   }
 
-  return buildResult(filesDeleted, bytesFreed, errors, Date.now() - startTime)
+  return {
+    ...buildResult(filesDeleted, bytesFreed, errors, Date.now() - startTime),
+    skippedPartitions
+  }
 }
 
 function rememberCleanup(): void {
   lastCleanupTime = Date.now()
 }
 
-/** What a caller's own directory sweep contributed to a manual cleanup. */
+/** What a caller's own prelude contributed to a manual cleanup. */
 export interface DirectorySweepResult {
+  /** Directories that existed and were removed. */
   removed: number
-  failed: number
+  /** Directories that did not exist; a normal no-op, not success work. */
+  missing: number
+  /** Directories that existed but stayed on disk because they were locked. */
+  blocked: number
+  /** Real filesystem errors other than `ENOENT` or a retryable lock. */
+  errors: number
+  /** Unique partitions skipped because a live guest or another sweep owned them. */
+  skippedPartitions: Set<string>
+  /** False when the explicit default-session HTTP cache clear failed. */
+  defaultSessionCleared: boolean
 }
 
 export interface ManualCleanupResult extends CleanupResult {
   /** Whole cache directories removed by the caller's directory sweep. */
   removedDirectories: number
+  /** Directories already absent before the sweep. */
+  missingDirectories: number
   /** Directories that stayed on disk because Windows still had them locked. */
   blockedDirectories: number
+  /** Real filesystem errors from the directory sweep. */
+  directoryErrors: number
+  /** Unique partitions skipped for safety, including the selection step. */
+  skippedPartitions: Set<string>
+  /** False when `session.defaultSession.clearCache()` did not complete. */
+  defaultSessionCleared: boolean
 }
 
 export function runStartupCleanup(): Promise<CleanupResult> {
@@ -204,19 +226,38 @@ export function runManualCleanup(
   beforeSweep?: () => Promise<DirectorySweepResult>
 ): Promise<ManualCleanupResult> {
   return runWithCleanupLock(async () => {
-    const directorySweep = beforeSweep ? await beforeSweep() : { removed: 0, failed: 0 }
+    const directorySweep: DirectorySweepResult = beforeSweep
+      ? await beforeSweep()
+      : {
+          removed: 0,
+          missing: 0,
+          blocked: 0,
+          errors: 0,
+          skippedPartitions: new Set<string>(),
+          defaultSessionCleared: true
+        }
     const result = await runCleanupSteps({ label: 'Manual', removeExpiredCacheFiles: true })
     rememberCleanup()
 
+    const skippedPartitions = new Set([
+      ...directorySweep.skippedPartitions,
+      ...result.skippedPartitions
+    ])
+
     Logger.info(
       `[CacheCleanup] Manual completed: ${result.filesDeleted} files, ${formatBytes(result.bytesFreed)} freed, ${result.errors} errors, ${result.duration}ms` +
-        (directorySweep.failed > 0 ? `, ${directorySweep.failed} locked directories` : '')
+        (directorySweep.blocked > 0 ? `, ${directorySweep.blocked} locked directories` : '') +
+        (skippedPartitions.size > 0 ? `, ${skippedPartitions.size} live partitions skipped` : '')
     )
 
     return {
       ...result,
       removedDirectories: directorySweep.removed,
-      blockedDirectories: directorySweep.failed
+      missingDirectories: directorySweep.missing,
+      blockedDirectories: directorySweep.blocked,
+      directoryErrors: directorySweep.errors,
+      skippedPartitions,
+      defaultSessionCleared: directorySweep.defaultSessionCleared
     }
   })
 }

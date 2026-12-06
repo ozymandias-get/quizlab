@@ -43,4 +43,18 @@ describe('cleanup lock', () => {
 
     expect(tracker.maxActive).toBe(1)
   })
+
+  it('keeps the queue usable after a cleanup rejects', async () => {
+    await expect(
+      runManualCleanup(async () => {
+        throw new Error('prelude failed')
+      })
+    ).rejects.toThrow('prelude failed')
+
+    await expect(runManualCleanup()).resolves.toMatchObject({
+      filesDeleted: 0,
+      bytesFreed: 0,
+      errors: 0
+    })
+  })
 })

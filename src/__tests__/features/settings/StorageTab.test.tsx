@@ -200,4 +200,21 @@ describe('StorageTab', () => {
     expect(screen.getByText('cache_clear_success')).toBeInTheDocument()
     expect(screen.getByText(/^cache_clear_bytes_freed:/)).toBeInTheDocument()
   })
+
+  it('does not present unmeasured freed bytes as a definite result', () => {
+    setCacheInfo()
+    clearState.data = {
+      status: 'success',
+      filesDeleted: 0,
+      bytesFreed: 0,
+      errors: 0,
+      skippedPartitions: 0,
+      defaultSessionCleared: true
+    }
+
+    render(<StorageTab />)
+
+    expect(screen.getByText('cache_clear_success')).toBeInTheDocument()
+    expect(screen.queryByText(/^cache_clear_bytes_freed:/)).not.toBeInTheDocument()
+  })
 })

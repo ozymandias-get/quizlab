@@ -6,7 +6,11 @@ import { APP_CONFIG } from '../../app/constants.js'
 import { AI_REGISTRY, INACTIVE_PLATFORMS } from '../../features/ai/aiManager.js'
 import type { getCacheInfo } from '../cacheCleanup/index.js'
 import { getActivityCategory } from '../cacheRegistry.js'
-import { isLivePartition } from '../livePartitionRegistry.js'
+import {
+  isLivePartition,
+  normalizePartitionKey,
+  tryBeginPartitionCleanup
+} from '../livePartitionRegistry.js'
 import { Logger } from '../logger.js'
 import { getPartitionDirectory, getPartitionDirectoryName } from '../partitionPaths.js'
 
@@ -82,50 +86,137 @@ async function fsRetry<T>(
   throw lastError!
 }
 
+export interface SafeCacheDirectoryResult {
+  /** Directories that existed and were removed. */
+  removed: number
+  /** Directories that did not exist. This is a no-op, not cleanup work. */
+  missing: number
+  /** Existing directories that stayed because they were locked/in use. */
+  blocked: number
+  /** Real filesystem errors other than `ENOENT` or a retryable lock. */
+  errors: number
+  /** Unique partitions left untouched because live/busy ownership won. */
+  skippedPartitions: Set<string>
+}
+
+type DirectoryOutcome = 'removed' | 'missing' | 'blocked' | 'error'
+
+function errorCode(error: unknown): string | undefined {
+  return (error as NodeJS.ErrnoException | undefined)?.code
+}
+
+function isRetryableFsError(error: unknown): boolean {
+  const code = errorCode(error)
+  return code !== undefined && RETRYABLE_FS_CODES.has(code)
+}
+
+/**
+ * Removes one cache directory and reports what actually happened.
+ *
+ * `fs.rm(..., { force: true })` succeeds for a missing path, which would make
+ * every absent target look like freed work. The lstat first separates "there
+ * was nothing to remove" from a real removal; retryable Windows locks stay
+ * `blocked`, and everything else is a real error.
+ */
+async function removeCacheDirectory(target: string): Promise<DirectoryOutcome> {
+  let isSymlink = false
+  try {
+    isSymlink = (await fs.lstat(target)).isSymbolicLink()
+  } catch (error) {
+    return errorCode(error) === 'ENOENT' ? 'missing' : 'error'
+  }
+
+  try {
+    // Never let a link redirect a recursive delete outside the cache tree.
+    if (isSymlink) await fs.unlink(target)
+    else await fsRetry(() => fs.rm(target, { recursive: true, force: true }))
+    return 'removed'
+  } catch (error) {
+    // A directory can disappear between lstat and rm; that is still a no-op.
+    if (errorCode(error) === 'ENOENT') return 'missing'
+    return isRetryableFsError(error) ? 'blocked' : 'error'
+  }
+}
+
+/**
+ * Clears the safe `Cache`/`Code Cache`/`GPUCache` directories.
+ *
+ * A cleanup lease is taken per partition for the whole destructive window, so
+ * an attach that is resolving this partition waits instead of creating a guest
+ * under a directory being removed. Partitions already live or owned by another
+ * sweep are reported as skipped, never as failures.
+ */
 export async function clearSafeCacheDirectories(
   userDataPath: string,
   partitions: Set<string>,
-  includeRoot = true
-): Promise<{ removed: number; failed: number }> {
-  const roots = new Set<string>(includeRoot ? [userDataPath] : [])
+  includeRoot = true,
+  heldPartitionLeases?: ReadonlySet<string>
+): Promise<SafeCacheDirectoryResult> {
+  const result: SafeCacheDirectoryResult = {
+    removed: 0,
+    missing: 0,
+    blocked: 0,
+    errors: 0,
+    skippedPartitions: new Set<string>()
+  }
+  const failedTargets: string[] = []
 
-  for (const partition of partitions) {
-    const partitionRoot = getPartitionCacheRoot(userDataPath, partition)
-    if (partitionRoot) {
-      roots.add(partitionRoot)
+  const record = (outcome: DirectoryOutcome, target: string) => {
+    if (outcome === 'removed') result.removed += 1
+    else if (outcome === 'missing') result.missing += 1
+    else if (outcome === 'blocked') {
+      result.blocked += 1
+      failedTargets.push(target)
+    } else {
+      result.errors += 1
+      failedTargets.push(target)
     }
   }
 
-  const targets = [...roots].flatMap((rootPath) =>
-    SAFE_CACHE_DIRS.map((dirName) => path.join(rootPath, dirName))
-  )
-  const results = await Promise.all(
-    targets.map(async (target) => {
-      try {
-        await fsRetry(() => fs.rm(target, { recursive: true, force: true }))
-        return null
-      } catch (error) {
-        return { target, error }
-      }
-    })
-  )
-  const failed = results.filter(
-    (failure): failure is { target: string; error: unknown } => failure !== null
-  )
-  const removed = results.length - failed.length
+  const clearRootTargets = async (rootPath: string) => {
+    for (const dirName of SAFE_CACHE_DIRS) {
+      const target = path.join(rootPath, dirName)
+      record(await removeCacheDirectory(target), target)
+    }
+  }
 
-  // Cache clearing is best-effort: a directory that is still mapped by the
-  // running Chromium process is normal and must not turn the whole action into
-  // a failure. Keep the remaining files and report how many were skipped so the
-  // caller does not claim a complete cleanup.
-  if (failed.length > 0) {
+  if (includeRoot) {
+    await clearRootTargets(userDataPath)
+  }
+
+  for (const partition of partitions) {
+    const partitionRoot = getPartitionCacheRoot(userDataPath, partition)
+    if (!partitionRoot) continue
+
+    const key = normalizePartitionKey(partition)
+    const alreadyHeld = heldPartitionLeases?.has(key) === true
+    const release = alreadyHeld ? null : tryBeginPartitionCleanup(partition)
+    if (!alreadyHeld && !release) {
+      result.skippedPartitions.add(key)
+      continue
+    }
+
+    try {
+      // Re-check after acquiring the lease. Attach now waits for us, but an
+      // ownership path outside the AI view lifecycle must still be honoured.
+      if (isLivePartition(partition)) {
+        result.skippedPartitions.add(key)
+        continue
+      }
+      await clearRootTargets(partitionRoot)
+    } finally {
+      release?.()
+    }
+  }
+
+  if (failedTargets.length > 0) {
     Logger.warn(
-      `[Cache] ${failed.length} cache director${failed.length === 1 ? 'y' : 'ies'} could not be removed because they are still in use:`,
-      failed.map((failure) => failure.target)
+      `[Cache] ${failedTargets.length} cache director${failedTargets.length === 1 ? 'y' : 'ies'} could not be removed:`,
+      failedTargets
     )
   }
 
-  return { removed, failed: failed.length }
+  return result
 }
 
 function normalizeClearablePartition(input: unknown): string | null {

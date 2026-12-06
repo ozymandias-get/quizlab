@@ -6,10 +6,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  beginPartitionAttach,
+  beginPartitionCleanup,
   getLivePartitionKeys,
   isLivePartition,
+  isPartitionCleanupActive,
   registerLivePartition,
-  resetLivePartitionsForTest
+  resetLivePartitionsForTest,
+  tryBeginPartitionCleanup
 } from '@electron/core/livePartitionRegistry'
 
 afterEach(() => {
@@ -41,5 +45,59 @@ describe('livePartitionRegistry', () => {
     expect(isLivePartition('persist:')).toBe(false)
     releaseEmpty()
     expect([...getLivePartitionKeys()]).toEqual([])
+  })
+
+  it('refuses a cleanup while a guest owns the partition', () => {
+    const release = registerLivePartition('persist:ai_chatgpt')
+
+    expect(tryBeginPartitionCleanup('persist:ai_chatgpt')).toBeNull()
+
+    release()
+    const cleanupRelease = tryBeginPartitionCleanup('persist:ai_chatgpt')
+    expect(cleanupRelease).not.toBeNull()
+    expect(isPartitionCleanupActive('persist:ai_chatgpt')).toBe(true)
+    cleanupRelease?.()
+    expect(isPartitionCleanupActive('persist:ai_chatgpt')).toBe(false)
+  })
+
+  it('makes an attach wait until the active cleanup releases', async () => {
+    const cleanupRelease = tryBeginPartitionCleanup('persist:ai_chatgpt')
+    expect(cleanupRelease).not.toBeNull()
+
+    let attachSettled = false
+    const attach = beginPartitionAttach('persist:ai_chatgpt').then((release) => {
+      attachSettled = true
+      return release
+    })
+
+    await Promise.resolve()
+    expect(attachSettled).toBe(false)
+    expect(isLivePartition('persist:ai_chatgpt')).toBe(false)
+
+    cleanupRelease?.()
+    const releaseLive = await attach
+    expect(attachSettled).toBe(true)
+    expect(isLivePartition('persist:ai_chatgpt')).toBe(true)
+    releaseLive()
+    expect(isLivePartition('persist:ai_chatgpt')).toBe(false)
+  })
+
+  it('lets a data-reset cleanup wait for an earlier sweep', async () => {
+    const first = tryBeginPartitionCleanup('persist:ai_chatgpt')
+    let settled = false
+    const reset = beginPartitionCleanup('persist:ai_chatgpt').then((release) => {
+      settled = true
+      return release
+    })
+
+    await Promise.resolve()
+    expect(settled).toBe(false)
+
+    first?.()
+    const release = await reset
+    expect(settled).toBe(true)
+    expect(isPartitionCleanupActive('persist:ai_chatgpt')).toBe(true)
+    release?.()
+    expect(isPartitionCleanupActive('persist:ai_chatgpt')).toBe(false)
   })
 })

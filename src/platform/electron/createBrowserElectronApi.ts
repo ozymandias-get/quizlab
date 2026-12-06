@@ -150,7 +150,8 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
       filesDeleted: 0,
       bytesFreed: 0,
       errors: 0,
-      skippedPartitions: 0
+      skippedPartitions: 0,
+      defaultSessionCleared: true
     }),
     clearAiModelData: stubReturn(true),
     getCacheInfo: stubReturn({

@@ -22,7 +22,11 @@ const runManualCleanup = vi.hoisted(() =>
     errors: 0,
     duration: 0,
     removedDirectories: 0,
-    blockedDirectories: 0
+    missingDirectories: 0,
+    blockedDirectories: 0,
+    directoryErrors: 0,
+    skippedPartitions: new Set<string>(),
+    defaultSessionCleared: true
   }))
 )
 
@@ -311,6 +315,21 @@ describe('systemHandlers', () => {
     expect(fromPartition).not.toHaveBeenCalled()
   })
 
+  it('keeps the trusted-sender gate on platform data reset', async () => {
+    const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
+    getMainWindow.mockReturnValue({ isDestroyed: () => false, webContents: trustedSender })
+    registerSystemHandlers()
+    const handler = ipcHandle.mock.calls.find(
+      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.CLEAR_AI_MODEL_DATA
+    )?.[1]
+
+    await expect(handler?.({ sender: { id: 'attacker' } }, { id: 'chatgpt' })).resolves.toEqual({
+      ok: true,
+      data: false
+    })
+    expect(fromPartition).not.toHaveBeenCalled()
+  })
+
   it('clears the HTTP cache and safe cache directories without touching storage data', async () => {
     const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
     getMainWindow.mockReturnValue({ isDestroyed: () => false, webContents: trustedSender })
@@ -326,11 +345,11 @@ describe('systemHandlers', () => {
         filesDeleted: 0,
         bytesFreed: 0,
         errors: 0,
-        skippedPartitions: 0
+        skippedPartitions: 0,
+        defaultSessionCleared: true
       }
     })
 
-    expect(defaultSessionClearCache).toHaveBeenCalledTimes(1)
     expect(runManualCleanup).toHaveBeenCalledTimes(1)
     // serviceworkers/cachestorage are no longer part of standard cleanup.
     expect(partitionClearStorageData).not.toHaveBeenCalled()
@@ -343,7 +362,11 @@ describe('systemHandlers', () => {
       errors: 1,
       duration: 4,
       removedDirectories: 1,
-      blockedDirectories: 2
+      missingDirectories: 0,
+      blockedDirectories: 2,
+      directoryErrors: 0,
+      skippedPartitions: new Set<string>(),
+      defaultSessionCleared: true
     })
     const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
     getMainWindow.mockReturnValue({ isDestroyed: () => false, webContents: trustedSender })
@@ -358,11 +381,19 @@ describe('systemHandlers', () => {
     })
   })
 
-  it('skips the shared Google session and reports it as a safe skip', async () => {
-    const cache = await import('../../core/systemHandlers/cache.js')
-    vi.spyOn(cache, 'getStoredPartitions').mockResolvedValue(
-      new Set(['persist:ai_chatgpt', 'persist:gemini_web_profile'])
-    )
+  it('reports a default session clear failure without work as failed', async () => {
+    runManualCleanup.mockResolvedValueOnce({
+      filesDeleted: 0,
+      bytesFreed: 0,
+      errors: 0,
+      duration: 2,
+      removedDirectories: 0,
+      missingDirectories: 3,
+      blockedDirectories: 0,
+      directoryErrors: 0,
+      skippedPartitions: new Set<string>(),
+      defaultSessionCleared: false
+    })
     const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
     getMainWindow.mockReturnValue({ isDestroyed: () => false, webContents: trustedSender })
     registerSystemHandlers()
@@ -372,7 +403,33 @@ describe('systemHandlers', () => {
 
     await expect(handler?.({ sender: trustedSender })).resolves.toMatchObject({
       ok: true,
-      data: { status: 'success', skippedPartitions: 1 }
+      data: { status: 'failed', errors: 1, defaultSessionCleared: false }
+    })
+  })
+
+  it('reports a default session clear failure with real work as partial', async () => {
+    runManualCleanup.mockResolvedValueOnce({
+      filesDeleted: 0,
+      bytesFreed: 0,
+      errors: 0,
+      duration: 2,
+      removedDirectories: 1,
+      missingDirectories: 2,
+      blockedDirectories: 0,
+      directoryErrors: 0,
+      skippedPartitions: new Set<string>(),
+      defaultSessionCleared: false
+    })
+    const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
+    getMainWindow.mockReturnValue({ isDestroyed: () => false, webContents: trustedSender })
+    registerSystemHandlers()
+    const handler = ipcHandle.mock.calls.find(
+      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.CLEAR_CACHE
+    )?.[1]
+
+    await expect(handler?.({ sender: trustedSender })).resolves.toMatchObject({
+      ok: true,
+      data: { status: 'partial', errors: 1, defaultSessionCleared: false }
     })
   })
 

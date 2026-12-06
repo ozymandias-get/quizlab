@@ -64,6 +64,8 @@ export type CacheCleanupResult = {
   bytesFreed: number
   errors: number
   skippedPartitions: number
+  /** Whether the explicit default-session HTTP cache clear completed. */
+  defaultSessionCleared: boolean
 }
 
 export type WaitForSubmitReadyOptions = {

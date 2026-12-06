@@ -173,10 +173,9 @@ describe('systemHandlers/cache', () => {
     }) as any)
     try {
       const { clearSafeCacheDirectories } = await import('../../../core/systemHandlers/cache.js')
-      await expect(clearSafeCacheDirectories(root, new Set(), true)).resolves.toEqual({
-        removed: 3,
-        failed: 0
-      })
+      const result = await clearSafeCacheDirectories(root, new Set(), true)
+      expect(result).toMatchObject({ removed: 1, missing: 2, blocked: 0, errors: 0 })
+      expect(result.skippedPartitions.size).toBe(0)
       expect(attempts).toBeGreaterThanOrEqual(2)
       await expect(fs.access(cacheDir)).rejects.toThrow()
     } finally {
@@ -194,20 +193,121 @@ describe('systemHandlers/cache', () => {
     const originalRm = fs.rm.bind(fs)
     const rmSpy = vi.spyOn(fs, 'rm').mockImplementation((async (target: any, options: any) => {
       if (path.basename(String(target)) === 'Code Cache') {
-        throw Object.assign(new Error('access denied'), { code: 'EIO' })
+        throw Object.assign(new Error('directory is busy'), { code: 'EBUSY' })
       }
       return (originalRm as any)(target, options)
     }) as any)
     try {
       const { clearSafeCacheDirectories } = await import('../../../core/systemHandlers/cache.js')
-      await expect(clearSafeCacheDirectories(root, new Set(), true)).resolves.toEqual({
-        removed: 2,
-        failed: 1
-      })
+      const result = await clearSafeCacheDirectories(root, new Set(), true)
+      expect(result).toMatchObject({ removed: 1, missing: 1, blocked: 1, errors: 0 })
       await expect(fs.access(cacheDir)).rejects.toThrow()
       await expect(fs.access(lockedDir)).resolves.toBeUndefined()
     } finally {
       rmSpy.mockRestore()
+      await fs.rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('counts an already missing directory as a no-op, not as removed work', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'quizlab-cache-missing-'))
+    try {
+      const { clearSafeCacheDirectories } = await import('../../../core/systemHandlers/cache.js')
+      const result = await clearSafeCacheDirectories(root, new Set(), true)
+      expect(result).toMatchObject({ removed: 0, missing: 3, blocked: 0, errors: 0 })
+      expect(result.skippedPartitions.size).toBe(0)
+    } finally {
+      await fs.rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('counts one locked existing directory as blocked when the others are absent', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'quizlab-cache-locked-only-'))
+    const lockedDir = path.join(root, 'Cache')
+    await fs.mkdir(lockedDir, { recursive: true })
+    const originalRm = fs.rm.bind(fs)
+    const rmSpy = vi.spyOn(fs, 'rm').mockImplementation((async (target: any, options: any) => {
+      if (path.basename(String(target)) === 'Cache') {
+        throw Object.assign(new Error('directory is busy'), { code: 'EBUSY' })
+      }
+      return (originalRm as any)(target, options)
+    }) as any)
+    try {
+      const { clearSafeCacheDirectories } = await import('../../../core/systemHandlers/cache.js')
+      const result = await clearSafeCacheDirectories(root, new Set(), true)
+      expect(result).toMatchObject({ removed: 0, missing: 2, blocked: 1, errors: 0 })
+      await expect(fs.access(lockedDir)).resolves.toBeUndefined()
+    } finally {
+      rmSpy.mockRestore()
+      await fs.rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('reports a real error when it is the only existing target', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'quizlab-cache-error-only-'))
+    const brokenDir = path.join(root, 'Cache')
+    await fs.mkdir(brokenDir, { recursive: true })
+    const originalRm = fs.rm.bind(fs)
+    const rmSpy = vi.spyOn(fs, 'rm').mockImplementation((async (target: any, options: any) => {
+      if (path.basename(String(target)) === 'Cache') {
+        throw Object.assign(new Error('i/o error'), { code: 'EIO' })
+      }
+      return (originalRm as any)(target, options)
+    }) as any)
+    try {
+      const { clearSafeCacheDirectories } = await import('../../../core/systemHandlers/cache.js')
+      const result = await clearSafeCacheDirectories(root, new Set(), true)
+      expect(result).toMatchObject({ removed: 0, missing: 2, blocked: 0, errors: 1 })
+      await expect(fs.access(brokenDir)).resolves.toBeUndefined()
+    } finally {
+      rmSpy.mockRestore()
+      await fs.rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('reports a real filesystem error separately from a retryable lock', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'quizlab-cache-error-'))
+    const cacheDir = path.join(root, 'Cache')
+    const brokenDir = path.join(root, 'Code Cache')
+    await fs.mkdir(cacheDir, { recursive: true })
+    await fs.mkdir(brokenDir, { recursive: true })
+    const originalRm = fs.rm.bind(fs)
+    const rmSpy = vi.spyOn(fs, 'rm').mockImplementation((async (target: any, options: any) => {
+      if (path.basename(String(target)) === 'Code Cache') {
+        throw Object.assign(new Error('i/o error'), { code: 'EIO' })
+      }
+      return (originalRm as any)(target, options)
+    }) as any)
+    try {
+      const { clearSafeCacheDirectories } = await import('../../../core/systemHandlers/cache.js')
+      const result = await clearSafeCacheDirectories(root, new Set(), true)
+      expect(result).toMatchObject({ removed: 1, missing: 1, blocked: 0, errors: 1 })
+      await expect(fs.access(brokenDir)).resolves.toBeUndefined()
+    } finally {
+      rmSpy.mockRestore()
+      await fs.rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('skips a partition that became live before the directory sweep ran', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'quizlab-cache-live-'))
+    try {
+      const partitionCache = path.join(root, 'Partitions', 'ai_chatgpt', 'Cache')
+      await fs.mkdir(partitionCache, { recursive: true })
+      await fs.writeFile(path.join(partitionCache, 'keep'), 'live')
+      const { clearSafeCacheDirectories } = await import('../../../core/systemHandlers/cache.js')
+      const { registerLivePartition, resetLivePartitionsForTest } =
+        await import('../../../core/livePartitionRegistry.js')
+      const release = registerLivePartition('persist:ai_chatgpt')
+
+      const result = await clearSafeCacheDirectories(root, new Set(['persist:ai_chatgpt']), false)
+      expect(result).toMatchObject({ removed: 0, missing: 0, blocked: 0, errors: 0 })
+      expect([...result.skippedPartitions]).toEqual(['ai_chatgpt'])
+      await expect(fs.access(path.join(partitionCache, 'keep'))).resolves.toBeUndefined()
+
+      release()
+      resetLivePartitionsForTest()
+    } finally {
       await fs.rm(root, { recursive: true, force: true })
     }
   })

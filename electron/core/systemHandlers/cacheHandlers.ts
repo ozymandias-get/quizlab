@@ -16,6 +16,7 @@ import { APP_CONFIG } from '../../app/constants.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import { getCacheInfo, runManualCleanup } from '../cacheCleanup/index.js'
 import { requireTrustedIpcSender } from '../ipcSecurity.js'
+import { beginPartitionCleanup, normalizePartitionKey } from '../livePartitionRegistry.js'
 import { Logger } from '../logger.js'
 import {
   clearSafeCacheDirectories,
@@ -71,29 +72,60 @@ export function registerCacheHandlers(): void {
     IPC_CHANNELS.CLEAR_CACHE,
     async () => {
       try {
-        const userDataPath = app.getPath('userData')
-        const allPartitions = [...(await getStoredPartitions(userDataPath))]
-        // A live session, an actively used one, and the shared Google session
-        // are all safe skips. They stay on disk and are reported as such.
-        const partitions = allPartitions.filter(
-          (partition) => !isProtectedPartition(partition) && !isSharedGooglePartition(partition)
-        )
-        const skippedPartitions = allPartitions.length - partitions.length
+        // Everything that reads or changes the cache tree runs inside the
+        // shared cleanup queue, including target discovery and the default
+        // session HTTP cache clear. Starting the session clear before the queue
+        // let it overlap an idle sweep of the same tree.
+        const cleanup = await runManualCleanup(async () => {
+          const userDataPath = app.getPath('userData')
+          const allPartitions = [...(await getStoredPartitions(userDataPath))]
+          // A live session, an actively used one, and the shared Google session
+          // are safe skips. They are recorded as unique keys, not as a stale
+          // snapshot count.
+          const skippedPartitions = new Set<string>()
+          const targets: string[] = []
+          for (const partition of allPartitions) {
+            if (isSharedGooglePartition(partition) || isProtectedPartition(partition)) {
+              skippedPartitions.add(normalizePartitionKey(partition))
+            } else {
+              targets.push(partition)
+            }
+          }
 
-        await session.defaultSession.clearCache()
+          let defaultSessionCleared = true
+          try {
+            await session.defaultSession.clearCache()
+          } catch (error) {
+            defaultSessionCleared = false
+            Logger.error('[IPC] Default session cache clear failed:', error)
+          }
 
-        const cleanup = await runManualCleanup(() =>
-          clearSafeCacheDirectories(userDataPath, new Set(partitions))
-        )
+          const directories = await clearSafeCacheDirectories(userDataPath, new Set(targets))
+          for (const key of directories.skippedPartitions) skippedPartitions.add(key)
+
+          return {
+            removed: directories.removed,
+            missing: directories.missing,
+            blocked: directories.blocked,
+            errors: directories.errors,
+            skippedPartitions,
+            defaultSessionCleared
+          }
+        })
         invalidateCacheInfo()
 
-        const errors = cleanup.errors + cleanup.blockedDirectories
+        const errors =
+          cleanup.errors +
+          cleanup.blockedDirectories +
+          cleanup.directoryErrors +
+          (cleanup.defaultSessionCleared ? 0 : 1)
         const result: CacheCleanupResult = {
           status: classifyCleanup(cleanup.filesDeleted, cleanup.removedDirectories, errors),
           filesDeleted: cleanup.filesDeleted,
           bytesFreed: cleanup.bytesFreed,
           errors,
-          skippedPartitions
+          skippedPartitions: cleanup.skippedPartitions.size,
+          defaultSessionCleared: cleanup.defaultSessionCleared
         }
 
         if (result.status !== 'success') {
@@ -111,7 +143,8 @@ export function registerCacheHandlers(): void {
           filesDeleted: 0,
           bytesFreed: 0,
           errors: 1,
-          skippedPartitions: 0
+          skippedPartitions: 0,
+          defaultSessionCleared: false
         })
       }
     },
@@ -121,9 +154,20 @@ export function registerCacheHandlers(): void {
 
   registerIpcHandler(
     IPC_CHANNELS.CLEAR_AI_MODEL_DATA,
-    async (_event, input: { id?: unknown; partition?: unknown }) => {
+    async (_event, input: { id?: unknown; partition?: unknown; cacheOnly?: unknown }) => {
       try {
-        const partition = resolveAiModelPartition(input || {})
+        const payload = input ?? {}
+
+        // Legacy renderers sent `cacheOnly: true` to mean "cache only" while
+        // the current handler always performs a full platform data reset.
+        // Silently ignoring the field would turn that request into the most
+        // destructive operation. Reject the field outright, not just `true`.
+        if (Object.prototype.hasOwnProperty.call(payload, 'cacheOnly')) {
+          Logger.warn('[IPC] CLEAR_AI_MODEL_DATA rejected legacy cacheOnly payload')
+          return success(false)
+        }
+
+        const partition = resolveAiModelPartition(payload)
         if (!partition) return success(false)
 
         if (isProtectedPartition(partition)) {
@@ -133,14 +177,29 @@ export function registerCacheHandlers(): void {
           return success(false)
         }
 
-        const userDataPath = app.getPath('userData')
-        const targetPartitions = new Set<string>([partition])
+        // Hold the same per-partition lease as the cache sweep so a guest cannot
+        // attach while this reset clears its cache and storage. A live guest
+        // wins and the reset is refused, as before.
+        const release = await beginPartitionCleanup(partition)
+        if (!release) return success(false)
 
-        await clearPartitionCaches(targetPartitions, MODEL_STORAGE_TYPES)
-        await clearSafeCacheDirectories(userDataPath, targetPartitions, false)
-        invalidateCacheInfo()
+        try {
+          const userDataPath = app.getPath('userData')
+          const targetPartitions = new Set<string>([partition])
 
-        return success(true)
+          await clearPartitionCaches(targetPartitions, MODEL_STORAGE_TYPES)
+          await clearSafeCacheDirectories(
+            userDataPath,
+            targetPartitions,
+            false,
+            new Set([normalizePartitionKey(partition)])
+          )
+          invalidateCacheInfo()
+
+          return success(true)
+        } finally {
+          release()
+        }
       } catch (error) {
         invalidateCacheInfo()
         Logger.error('[IPC] Failed to clear model data:', error)

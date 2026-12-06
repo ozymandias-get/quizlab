@@ -9,7 +9,11 @@ import {
   getCacheRules,
   isManagedCachePartition
 } from '../cacheRegistry.js'
-import { isLivePartition } from '../livePartitionRegistry.js'
+import {
+  isLivePartition,
+  normalizePartitionKey,
+  tryBeginPartitionCleanup
+} from '../livePartitionRegistry.js'
 import { Logger } from '../logger.js'
 import { deleteBatch } from './cacheCleanupHelpers.js'
 
@@ -23,7 +27,8 @@ const {
 } = APP_CONFIG.CLEANUP
 
 async function cleanupExpiredCacheFiles(
-  userDataPath: string
+  userDataPath: string,
+  skippedPartitions?: Set<string>
 ): Promise<{ deleted: number; freed: number; errors: number }> {
   let totalDeleted = 0
   let totalFreed = 0
@@ -32,34 +37,63 @@ async function cleanupExpiredCacheFiles(
   const rules = getCacheRules()
   for (const rule of rules) {
     if (!rule.ttlMs) continue
-    // A live guest still has its cache mapped. Deleting expired files under it
-    // would remove data the running page can be actively reading or rewriting.
-    if (rule.partitionKey && isLivePartition(rule.partitionKey)) continue
 
-    const dirPath = path.join(userDataPath, rule.relativePath)
-    try {
-      const stat = await fs.lstat(dirPath)
-      if (!stat.isDirectory()) continue
-    } catch {
+    const partitionKey = rule.partitionKey
+    const release = partitionKey ? tryBeginPartitionCleanup(partitionKey) : null
+    if (partitionKey && !release) {
+      skippedPartitions?.add(normalizePartitionKey(partitionKey))
       continue
     }
 
-    const expired = await collectExpiredFiles(dirPath, userDataPath, rule.ttlMs)
-    if (expired.length === 0) continue
-
-    const sorted = expired.sort((a, b) => a.mtimeMs - b.mtimeMs)
-    const batchSize = sorted.length > 100 ? BATCH_DELETE_SIZE_HEAVY : BATCH_DELETE_SIZE
-
-    for (let i = 0; i < sorted.length; i += batchSize) {
-      const batch = sorted.slice(i, i + batchSize)
-      const result = await deleteBatch(batch, userDataPath, batchSize)
-      totalDeleted += result.deleted
-      totalFreed += result.freed
-      totalErrors += result.errors
-
-      if (i + batchSize < sorted.length) {
-        await new Promise((resolve) => setImmediate(resolve))
+    try {
+      // A live guest still has its cache mapped. Deleting expired files under
+      // it would remove data the running page can be actively reading or
+      // rewriting. Re-check after taking the lease: attach is now waiting, but
+      // an ownership path outside the attach lifecycle must still be respected.
+      if (partitionKey && isLivePartition(partitionKey)) {
+        skippedPartitions?.add(normalizePartitionKey(partitionKey))
+        continue
       }
+
+      const dirPath = path.join(userDataPath, rule.relativePath)
+      try {
+        const stat = await fs.lstat(dirPath)
+        if (!stat.isDirectory()) continue
+      } catch {
+        continue
+      }
+
+      const expired = await collectExpiredFiles(dirPath, userDataPath, rule.ttlMs)
+      if (expired.length === 0) continue
+
+      // Collection is asynchronous. If ownership changed while it ran, stop
+      // before the first destructive operation instead of trusting the earlier
+      // check.
+      if (partitionKey && isLivePartition(partitionKey)) {
+        skippedPartitions?.add(normalizePartitionKey(partitionKey))
+        continue
+      }
+
+      const sorted = expired.sort((a, b) => a.mtimeMs - b.mtimeMs)
+      const batchSize = sorted.length > 100 ? BATCH_DELETE_SIZE_HEAVY : BATCH_DELETE_SIZE
+
+      for (let i = 0; i < sorted.length; i += batchSize) {
+        if (partitionKey && isLivePartition(partitionKey)) {
+          skippedPartitions?.add(normalizePartitionKey(partitionKey))
+          break
+        }
+        const batch = sorted.slice(i, i + batchSize)
+        const result = await deleteBatch(batch, userDataPath, batchSize)
+        totalDeleted += result.deleted
+        totalFreed += result.freed
+        totalErrors += result.errors
+
+        if (i + batchSize < sorted.length) {
+          await new Promise((resolve) => setImmediate(resolve))
+        }
+      }
+    } finally {
+      release?.()
     }
   }
 
@@ -70,7 +104,8 @@ async function trimPartitionCache(
   partitionKey: string,
   targetBytes: number,
   userDataPath: string,
-  batchSize: number
+  batchSize: number,
+  skippedPartitions?: Set<string>
 ): Promise<{ deleted: number; freed: number; errors: number }> {
   let totalDeleted = 0
   let totalFreed = 0
@@ -78,34 +113,53 @@ async function trimPartitionCache(
 
   // Defence in depth: the size sweep filters this before calling, but the
   // helper must never trim a partition that a live guest still owns.
-  if (isLivePartition(partitionKey)) {
-    Logger.warn(`[CacheCleanup] Skipping live partition ${partitionKey} during trim`)
+  const release = tryBeginPartitionCleanup(partitionKey)
+  if (!release || isLivePartition(partitionKey)) {
+    release?.()
+    skippedPartitions?.add(normalizePartitionKey(partitionKey))
+    Logger.warn(`[CacheCleanup] Skipping live or busy partition ${partitionKey} during trim`)
     return { deleted: 0, freed: 0, errors: 0 }
   }
 
-  const dirs = SAFE_CACHE_DIRS.map((dir) =>
-    path.join(userDataPath, 'Partitions', partitionKey, dir)
-  )
-  const sizes = await Promise.all(dirs.map((dir) => getDirectorySize(dir)))
-  let currentSize = sizes.reduce((total, size) => total + size.totalBytes, 0)
-  const files = (await Promise.all(dirs.map((dir) => collectExpiredFiles(dir, userDataPath, 0))))
-    .flat()
-    .sort((a, b) => a.mtimeMs - b.mtimeMs)
+  try {
+    const dirs = SAFE_CACHE_DIRS.map((dir) =>
+      path.join(userDataPath, 'Partitions', partitionKey, dir)
+    )
+    const sizes = await Promise.all(dirs.map((dir) => getDirectorySize(dir)))
+    let currentSize = sizes.reduce((total, size) => total + size.totalBytes, 0)
+    const files = (await Promise.all(dirs.map((dir) => collectExpiredFiles(dir, userDataPath, 0))))
+      .flat()
+      .sort((a, b) => a.mtimeMs - b.mtimeMs)
 
-  for (let i = 0; i < files.length && currentSize > targetBytes; i += batchSize) {
-    const result = await deleteBatch(files.slice(i, i + batchSize), userDataPath, batchSize)
-    totalDeleted += result.deleted
-    totalFreed += result.freed
-    totalErrors += result.errors
-    currentSize -= result.freed
-    if (i + batchSize < files.length) await new Promise((resolve) => setImmediate(resolve))
+    // Measurement and collection both await. Ownership may have changed in a
+    // path that does not use the attach lifecycle; do not delete under it.
+    if (isLivePartition(partitionKey)) {
+      skippedPartitions?.add(normalizePartitionKey(partitionKey))
+      return { deleted: totalDeleted, freed: totalFreed, errors: totalErrors }
+    }
+
+    for (let i = 0; i < files.length && currentSize > targetBytes; i += batchSize) {
+      if (isLivePartition(partitionKey)) {
+        skippedPartitions?.add(normalizePartitionKey(partitionKey))
+        break
+      }
+      const result = await deleteBatch(files.slice(i, i + batchSize), userDataPath, batchSize)
+      totalDeleted += result.deleted
+      totalFreed += result.freed
+      totalErrors += result.errors
+      currentSize -= result.freed
+      if (i + batchSize < files.length) await new Promise((resolve) => setImmediate(resolve))
+    }
+
+    return { deleted: totalDeleted, freed: totalFreed, errors: totalErrors }
+  } finally {
+    release()
   }
-
-  return { deleted: totalDeleted, freed: totalFreed, errors: totalErrors }
 }
 
 async function enforceSizeLimits(
-  userDataPath: string
+  userDataPath: string,
+  skippedPartitions?: Set<string>
 ): Promise<{ deleted: number; freed: number; errors: number }> {
   let totalDeleted = 0
   let totalFreed = 0
@@ -125,8 +179,14 @@ async function enforceSizeLimits(
   // Only app-managed partitions are eligible, and a live guest always wins over
   // its activity category: the category is a recent-use hint, not ownership.
   const partitionEntries = Object.entries(breakdown.partitionCaches)
-    .filter(([key]) => isManagedCachePartition(key))
-    .filter(([key]) => !isLivePartition(key))
+    .filter(([key]) => {
+      if (!isManagedCachePartition(key)) return false
+      if (isLivePartition(key)) {
+        skippedPartitions?.add(normalizePartitionKey(key))
+        return false
+      }
+      return true
+    })
     .map(([key, size]) => ({ key, size, category: getActivityCategory(key) }))
     .sort(compareEvictionPriority)
 
@@ -139,7 +199,13 @@ async function enforceSizeLimits(
     Logger.info(
       `[enforceSizeLimits] Trimming over-limit ${key} (${(size / 1024 / 1024).toFixed(1)}MB → ${(targetBytes / 1024 / 1024).toFixed(1)}MB, cat=${getActivityCategory(key)})`
     )
-    const result = await trimPartitionCache(key, targetBytes, userDataPath, batchSize)
+    const result = await trimPartitionCache(
+      key,
+      targetBytes,
+      userDataPath,
+      batchSize,
+      skippedPartitions
+    )
     totalDeleted += result.deleted
     totalFreed += result.freed
     totalErrors += result.errors
@@ -160,7 +226,13 @@ async function enforceSizeLimits(
       Logger.info(
         `[enforceSizeLimits] Aggressive trim ${key} (cat=${cat}) → target ${target} bytes`
       )
-      const result = await trimPartitionCache(key, target, userDataPath, batchSize)
+      const result = await trimPartitionCache(
+        key,
+        target,
+        userDataPath,
+        batchSize,
+        skippedPartitions
+      )
       totalDeleted += result.deleted
       totalFreed += result.freed
       totalErrors += result.errors

@@ -5,7 +5,7 @@ import type { AiViewAttachRequest, AiViewAttachResponse } from '../../../shared/
 import { applyRemoteContentSecurity } from '../../app/window/remoteContentSecurity.js'
 import { setupAiSession } from '../../app/window/sessions.js'
 import { getMainWindow } from '../../app/windowManager.js'
-import { registerLivePartition } from '../../core/livePartitionRegistry.js'
+import { beginPartitionAttach } from '../../core/livePartitionRegistry.js'
 import { Logger } from '../../core/logger.js'
 import { CHROME_USER_AGENT } from '../ai/aiManager.js'
 import { noteFocusedSurface, raiseToastOverlay } from '../toast-overlay/toastOverlayView.js'
@@ -109,12 +109,16 @@ function cleanupPartialAttach(viewId: string, entry: ManagedAiView): void {
 function attachResolved(
   viewId: string,
   request: AiViewAttachRequest,
-  target: AiViewTarget
+  target: AiViewTarget,
+  releaseLivePartition: () => void
 ): AiViewAttachResponse {
   const sourceKey = sourceKeyOf(request.source)
   const current = views.get(viewId)
   const existing = isAlive(current) ? current : null
   if (existing && existing.sourceKey === sourceKey && existing.partition === target.partition) {
+    // The existing guest already owns the partition; this attach only borrowed
+    // one more live reference while it waited for a sweep to finish.
+    releaseLivePartition()
     const window = getMainWindow()
     if (window && !window.isDestroyed()) {
       const children = (window.contentView as unknown as { children?: unknown[] })?.children
@@ -151,28 +155,36 @@ function attachResolved(
     )
   }
 
-  const view = new WebContentsView({
-    webPreferences: {
-      partition: target.partition,
-      nodeIntegration: false,
-      nodeIntegrationInSubFrames: false,
-      contextIsolation: true,
-      sandbox: true,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      experimentalFeatures: false,
-      spellcheck: false,
-      navigateOnDragDrop: false,
-      plugins: false
-    }
-  })
+  let view: WebContentsView
+  try {
+    view = new WebContentsView({
+      webPreferences: {
+        partition: target.partition,
+        nodeIntegration: false,
+        nodeIntegrationInSubFrames: false,
+        contextIsolation: true,
+        sandbox: true,
+        webSecurity: true,
+        allowRunningInsecureContent: false,
+        experimentalFeatures: false,
+        spellcheck: false,
+        navigateOnDragDrop: false,
+        plugins: false
+      }
+    })
+  } catch (error) {
+    // The guest never existed, so the attach's live reference must be returned
+    // instead of waiting for a `destroyed` event that will never fire.
+    releaseLivePartition()
+    throw error
+  }
 
   const webContents = view.webContents
   // Hold the partition until Chromium really destroys this guest. A destroy
   // entry leaves `views` before `close()` settles, so releasing there would
   // re-expose a partition that is still winding down to a disk sweep.
-  const releaseLivePartition = registerLivePartition(target.partition)
   webContents.once('destroyed', releaseLivePartition)
+  if (webContents.isDestroyed()) releaseLivePartition()
   const generation = nextGeneration()
   const entry: ManagedAiView = {
     view,
@@ -278,6 +290,10 @@ function attachResolved(
 
     return { ...snapshotOf(entry) }
   } catch (error) {
+    // `cleanupPartialAttach` closes the guest when it was registered; the
+    // destroyed listener releases then. Releasing here as well is idempotent
+    // and covers a throw before registration.
+    releaseLivePartition()
     cleanupPartialAttach(viewId, entry)
     throw error
   }
@@ -305,7 +321,16 @@ export function attachAiView(request: AiViewAttachRequest): Promise<AiViewAttach
     if (!target) throw new Error('unknown_view_target')
     if (isDeletionBlocked(request.source)) throw new Error('platform_deletion_in_progress')
 
-    return attachResolved(viewId, request, target)
+    // Register ownership before the native guest exists, after waiting for a
+    // destructive sweep of the same partition. This is the only partition-wide
+    // wait in the attach path; other partitions are unaffected.
+    const releaseLivePartition = await beginPartitionAttach(target.partition)
+    try {
+      return attachResolved(viewId, request, target, releaseLivePartition)
+    } catch (error) {
+      releaseLivePartition()
+      throw error
+    }
   })
 }
 

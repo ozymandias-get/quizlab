@@ -46,7 +46,8 @@ const cleanResult = {
   filesDeleted: 2,
   bytesFreed: 4096,
   errors: 0,
-  skippedPartitions: 0
+  skippedPartitions: 0,
+  defaultSessionCleared: true
 }
 
 describe('useSettingsSystemApi', () => {
