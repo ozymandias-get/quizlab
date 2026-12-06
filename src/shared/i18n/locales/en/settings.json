@@ -90,5 +90,6 @@
   "chrome_integration_title": "Chrome Integration",
   "chrome_integration_description": "Extension connection, Chrome profile and session maintenance.",
   "chrome_integration_management": "Connection and profile management",
-  "ai_platform_clear_google_hint": "Gemini, AI Studio, NotebookLM and Google Drive share this partition. Clearing one of them also signs the other Google apps out."
+  "ai_platform_clear_google_hint": "Gemini, AI Studio, NotebookLM and Google Drive share this partition. Clearing one of them also signs the other Google apps out.",
+  "confirm_clear_ai_model_data_google": "Clear the shared Google session data for {name}? This also affects the shared session of {apps}."
 }

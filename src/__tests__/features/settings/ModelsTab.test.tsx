@@ -1,9 +1,10 @@
 import type { AiPlatform } from '@shared-core/types'
+import { GOOGLE_AI_WEB_SESSION_PARTITION } from '@shared-core/constants/googleAiWebApps'
 
 import ModelsTab from '@features/settings/ui/ModelsTab'
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { MouseEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -20,13 +21,30 @@ const mocks = vi.hoisted(() => ({
 const CUSTOM_ID = 'custom_11111111-1111-4111-8111-111111111111'
 
 const aiSites = {
-  chatgpt: { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com' },
-  claude: { id: 'claude', name: 'Claude', url: 'https://claude.ai' },
+  chatgpt: {
+    id: 'chatgpt',
+    name: 'ChatGPT',
+    url: 'https://chatgpt.com',
+    partition: 'persist:ai_chatgpt'
+  },
+  claude: {
+    id: 'claude',
+    name: 'Claude',
+    url: 'https://claude.ai',
+    partition: 'persist:ai_claude'
+  },
   [CUSTOM_ID]: {
     id: CUSTOM_ID,
     name: 'Custom AI',
     url: 'https://custom.example.com',
+    partition: 'persist:ai_custom',
     isCustom: true
+  },
+  gemini: {
+    id: 'gemini',
+    name: 'Gemini',
+    url: 'https://gemini.google.com/app',
+    partition: GOOGLE_AI_WEB_SESSION_PARTITION
   }
 } satisfies Record<string, AiPlatform>
 
@@ -72,12 +90,16 @@ vi.mock('@features/settings/ui/models/AiModelList', () => ({
     modelsList,
     enabledModels,
     toggleModel,
-    handleDeleteAi
+    expandedPlatformId,
+    onToggleExpanded,
+    renderDetails
   }: {
     modelsList: string[]
     enabledModels: string[]
     toggleModel: (key: string) => void
-    handleDeleteAi: (event: MouseEvent, id: string, name: string) => Promise<void>
+    expandedPlatformId?: string | null
+    onToggleExpanded?: (key: string) => void
+    renderDetails?: (key: string) => ReactNode
   }) => (
     <div>
       {modelsList.map((id) => (
@@ -85,9 +107,10 @@ vi.mock('@features/settings/ui/models/AiModelList', () => ({
           <button type="button" onClick={() => toggleModel(id)}>
             {`${id}:${enabledModels.includes(id) ? 'on' : 'off'}`}
           </button>
-          <button type="button" onClick={(event) => void handleDeleteAi(event, id, id)}>
-            {`delete:${id}`}
+          <button type="button" onClick={() => onToggleExpanded?.(id)}>
+            {`expand:${id}`}
           </button>
+          {expandedPlatformId === id && renderDetails ? renderDetails(id) : null}
         </div>
       ))}
     </div>
@@ -104,6 +127,7 @@ vi.mock('@features/settings/ui/models/GoogleSharedSessionSection', () => ({ defa
 const sessionStub = vi.hoisted(() => ({
   t: (key: string) => key,
   views: [],
+  queryState: 'ready' as const,
   isBusy: false,
   canClearAll: false,
   clearProgress: null,
@@ -147,14 +171,26 @@ vi.mock('@features/settings/ui/shared/SettingsCollectionTabShell', () => ({
   default: ({ list }: { list: ReactNode }) => <div>{list}</div>
 }))
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, params?: Record<string, string>) =>
+      params ? `${key} ${Object.values(params).join(' ')}` : key
+  })
+}))
 
 describe('AI platforms tab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     catalog.enabledModels = ['chatgpt']
     catalog.defaultAiModel = 'chatgpt'
+    mocks.confirm.mockResolvedValue(true)
+    mocks.deleteCustomAi.mockResolvedValue(true)
+    mocks.clearAiModelData.mockResolvedValue(true)
   })
+
+  function openPlatform(id: string) {
+    fireEvent.click(screen.getByRole('button', { name: `expand:${id}` }))
+  }
 
   it('keeps the last enabled AI platform switched on', () => {
     render(<ModelsTab />)
@@ -194,17 +230,72 @@ describe('AI platforms tab', () => {
     expect(mocks.setDefaultAiModel).not.toHaveBeenCalled()
   })
 
+  it('sets the default platform from the General section', () => {
+    catalog.defaultAiModel = 'claude'
+    render(<ModelsTab />)
+
+    openPlatform('chatgpt')
+    fireEvent.click(screen.getByRole('button', { name: 'set_as_default' }))
+
+    expect(mocks.setDefaultAiModel).toHaveBeenCalledWith('chatgpt')
+    expect(mocks.setEnabledModels).not.toHaveBeenCalled()
+  })
+
   it('moves to one safe fallback when the last enabled custom platform is deleted', async () => {
     catalog.enabledModels = [CUSTOM_ID]
     catalog.defaultAiModel = CUSTOM_ID
-    mocks.confirm.mockResolvedValue(true)
-    mocks.deleteCustomAi.mockResolvedValue(true)
     render(<ModelsTab />)
 
-    fireEvent.click(screen.getByRole('button', { name: `delete:${CUSTOM_ID}` }))
+    openPlatform(CUSTOM_ID)
+    fireEvent.click(screen.getByRole('button', { name: 'delete' }))
 
     await waitFor(() => expect(mocks.deleteCustomAi).toHaveBeenCalledWith(CUSTOM_ID))
     expect(mocks.setEnabledModels).toHaveBeenCalledWith(['chatgpt'])
     expect(mocks.setDefaultAiModel).toHaveBeenCalledWith('chatgpt')
+  })
+
+  it('resets a normal platform with its own id and partition', async () => {
+    render(<ModelsTab />)
+
+    openPlatform('chatgpt')
+    fireEvent.click(screen.getByRole('button', { name: /reset/ }))
+
+    await waitFor(() =>
+      expect(mocks.clearAiModelData).toHaveBeenCalledWith({
+        id: 'chatgpt',
+        partition: 'persist:ai_chatgpt'
+      })
+    )
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'confirm_clear_ai_model_data ChatGPT' })
+    )
+  })
+
+  it('names every shared Google app in the destructive confirmation', async () => {
+    render(<ModelsTab />)
+
+    openPlatform('gemini')
+    fireEvent.click(screen.getByRole('button', { name: /reset/ }))
+
+    await waitFor(() =>
+      expect(mocks.clearAiModelData).toHaveBeenCalledWith({
+        id: 'gemini',
+        partition: GOOGLE_AI_WEB_SESSION_PARTITION
+      })
+    )
+    const title = mocks.confirm.mock.calls[0][0].title as string
+    expect(title).toContain('confirm_clear_ai_model_data_google Gemini')
+    expect(title).toContain('Gemini, AI Studio, Google Drive, NotebookLM')
+  })
+
+  it('does not send a reset request when the confirmation is dismissed', async () => {
+    mocks.confirm.mockResolvedValue(false)
+    render(<ModelsTab />)
+
+    openPlatform('chatgpt')
+    fireEvent.click(screen.getByRole('button', { name: /reset/ }))
+
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1))
+    expect(mocks.clearAiModelData).not.toHaveBeenCalled()
   })
 })

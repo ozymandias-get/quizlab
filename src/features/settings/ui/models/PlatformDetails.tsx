@@ -6,6 +6,7 @@ import { memo, useState } from 'react'
 
 import type { SelectorView } from '../selectors/selectorView'
 import type { SelectorEntry, TranslateFn } from '../selectors/types'
+import type { SiteSessionQueryState } from '../siteSessions/types'
 import PlatformGeneralSection from './PlatformGeneralSection'
 import PlatformSelectorsSection from './PlatformSelectorsSection'
 import PlatformSessionSection from './PlatformSessionSection'
@@ -32,6 +33,7 @@ interface PlatformDetailsProps {
   onTestSelectors: (aiKey: string, selectorEntry: SelectorEntry | null, cardId: string) => void
   onDeleteSelectors: (hostname: string) => void
   sessionView: SiteSessionView | null
+  sessionQueryState: SiteSessionQueryState
   isGoogleSharedSession: boolean
   isSessionBusy: boolean
   onToggleSession: (siteId: string) => void
@@ -65,6 +67,7 @@ const PlatformDetails = memo(function PlatformDetails({
   onTestSelectors,
   onDeleteSelectors,
   sessionView,
+  sessionQueryState,
   isGoogleSharedSession,
   isSessionBusy,
   onToggleSession,
@@ -137,6 +140,7 @@ const PlatformDetails = memo(function PlatformDetails({
       {section === 'session' && (
         <PlatformSessionSection
           view={sessionView}
+          queryState={sessionQueryState}
           isGoogleShared={isGoogleSharedSession}
           isBusy={isSessionBusy}
           onToggle={onToggleSession}

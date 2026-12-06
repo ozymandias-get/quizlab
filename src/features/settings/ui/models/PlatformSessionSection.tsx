@@ -10,10 +10,11 @@ import {
   getSiteSessionImportedAt,
   getSiteSessionStatusDotTone
 } from '../siteSessions/sessionStatus'
-import type { SiteSessionTranslate } from '../siteSessions/types'
+import type { SiteSessionQueryState, SiteSessionTranslate } from '../siteSessions/types'
 
 interface PlatformSessionSectionProps {
   view: SiteSessionView | null
+  queryState: SiteSessionQueryState
   isGoogleShared: boolean
   isBusy: boolean
   onToggle: (siteId: string) => void
@@ -30,6 +31,7 @@ interface PlatformSessionSectionProps {
  */
 const PlatformSessionSection = memo(function PlatformSessionSection({
   view,
+  queryState,
   isGoogleShared,
   isBusy,
   onToggle,
@@ -37,6 +39,28 @@ const PlatformSessionSection = memo(function PlatformSessionSection({
   t
 }: PlatformSessionSectionProps) {
   if (!view) {
+    if (queryState === 'loading') {
+      return (
+        <p
+          role="status"
+          className="text-ql-12 text-muted border-border bg-surface rounded-lg border px-3 py-2.5 leading-relaxed"
+        >
+          {t('ws_session_loading')}
+        </p>
+      )
+    }
+
+    if (queryState === 'error') {
+      return (
+        <p
+          role="alert"
+          className="text-ql-12 text-danger border-danger/30 bg-danger/10 rounded-lg border px-3 py-2.5 leading-relaxed"
+        >
+          {t('ws_session_query_error')}
+        </p>
+      )
+    }
+
     return (
       <p className="text-ql-12 text-muted border-border bg-surface rounded-lg border px-3 py-2.5 leading-relaxed">
         {t('ws_session_unavailable')}

@@ -58,6 +58,7 @@ function renderDetails(overrides: Partial<ComponentProps<typeof PlatformDetails>
       onTestSelectors={vi.fn()}
       onDeleteSelectors={vi.fn()}
       sessionView={null}
+      sessionQueryState="ready"
       isGoogleSharedSession={false}
       isSessionBusy={false}
       onToggleSession={vi.fn()}
@@ -94,6 +95,20 @@ describe('unified platform details', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'delete' }))
     expect(onDelete).toHaveBeenCalledTimes(1)
+  })
+
+  it('moves focus between sections with the arrow keys and activates with Space', () => {
+    renderDetails()
+    const general = screen.getByRole('radio', { name: 'ai_platform_tab_general' })
+    general.focus()
+    fireEvent.keyDown(general, { key: 'ArrowRight', code: 'ArrowRight' })
+
+    const selectors = screen.getByRole('radio', { name: 'ai_platform_tab_selectors' })
+    expect(document.activeElement).toBe(selectors)
+
+    fireEvent.keyDown(selectors, { key: ' ', code: 'Space' })
+    fireEvent.keyUp(selectors, { key: ' ', code: 'Space' })
+    expect(selectors).toHaveAttribute('aria-checked', 'true')
   })
 
   it('switches to the platform session and keeps its real transfer state', () => {
@@ -139,5 +154,21 @@ describe('unified platform details', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'ai_platform_tab_session' }))
     expect(screen.getByText('ws_session_unavailable')).toBeInTheDocument()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it('does not claim a platform is unsupported while the session list loads', () => {
+    renderDetails({ sessionQueryState: 'loading' })
+    fireEvent.click(screen.getByRole('radio', { name: 'ai_platform_tab_session' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent('ws_session_loading')
+    expect(screen.queryByText('ws_session_unavailable')).not.toBeInTheDocument()
+  })
+
+  it('reports a failed session query instead of claiming the platform is unsupported', () => {
+    renderDetails({ sessionQueryState: 'error' })
+    fireEvent.click(screen.getByRole('radio', { name: 'ai_platform_tab_session' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('ws_session_query_error')
+    expect(screen.queryByText('ws_session_unavailable')).not.toBeInTheDocument()
   })
 })

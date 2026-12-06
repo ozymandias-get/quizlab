@@ -26,9 +26,18 @@ describe('settings tab registry', () => {
     ['the removed Notifications tab', 'notifications'],
     ['an unknown tab id', 'not-a-real-tab'],
     ['an empty string', ''],
-    ['undefined', undefined]
+    ['undefined', undefined],
+    ['the Object constructor', 'constructor'],
+    ['the Object toString method', 'toString'],
+    ['the Object prototype key', '__proto__']
   ])('treats %s as unknown', (_label, value) => {
     expect(toSettingsTabId(value)).toBeNull()
+  })
+
+  it('keeps every valid tab id addressable by its own value', () => {
+    for (const tab of SETTINGS_TABS) {
+      expect(toSettingsTabId(tab.id)).toBe(tab.id)
+    }
   })
 
   it('offers no separate Sites tab', () => {

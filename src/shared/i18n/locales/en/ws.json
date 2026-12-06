@@ -182,5 +182,8 @@
   "ws_google_shared_description": "Gemini, AI Studio, NotebookLM and Google Drive share one session set.",
   "ws_google_shared_member_title": "This platform uses the shared Google session",
   "ws_google_shared_member_desc": "The transfer switch and its state are managed once in the shared Google section. Turning it off there also affects the other Google apps.",
-  "ws_google_shared_manage_btn": "Manage shared Google session"
+  "ws_google_shared_manage_btn": "Manage shared Google session",
+  "ws_session_loading": "Loading session status...",
+  "ws_session_query_error": "Session status could not be loaded. Check the Chrome Integration section and try again.",
+  "ws_google_shared_unavailable": "The shared Google session is not available right now."
 }

@@ -90,5 +90,6 @@
   "chrome_integration_title": "Chrome Entegrasyonu",
   "chrome_integration_description": "Eklenti bağlantısı, Chrome profili ve oturum bakımı.",
   "chrome_integration_management": "Bağlantı ve profil yönetimi",
-  "ai_platform_clear_google_hint": "Gemini, AI Studio, NotebookLM ve Google Drive bu bölümü paylaşır. Birini temizlemek diğer Google uygulamalarının da oturumunu kapatır."
+  "ai_platform_clear_google_hint": "Gemini, AI Studio, NotebookLM ve Google Drive bu bölümü paylaşır. Birini temizlemek diğer Google uygulamalarının da oturumunu kapatır.",
+  "confirm_clear_ai_model_data_google": "{name} için ortak Google oturum verileri temizlensin mi? Bu işlem {apps} uygulamalarının ortak oturumunu da etkiler."
 }

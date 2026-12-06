@@ -1,27 +1,14 @@
 import type { AiPlatform } from '@shared-core/types'
 
-import {
-  IconButton,
-  InlineSpinner,
-  SettingsRowIcon,
-  WithTooltip
-} from '@shared/ui/components/primitives'
-import { GridIcon, RefreshIcon, TrashIcon } from '@ui/components/Icons'
+import { IconButton, SettingsRowIcon, WithTooltip } from '@shared/ui/components/primitives'
+import { GridIcon } from '@ui/components/Icons'
 
 import { Disclosure } from '@heroui/react'
-import { ChevronRight, CircleCheck, Star } from 'lucide-react'
-import { memo, type MouseEvent, type ReactNode } from 'react'
+import { ChevronRight, Star } from 'lucide-react'
+import { memo, type ReactNode } from 'react'
 
 import { getAiPlatformIcon, getAiPlatformLabel } from '../shared/aiPlatformPresentation'
 import SettingsToggleSwitch from '../shared/SettingsToggleSwitch'
-
-/**
- * Row-level affordances repeat on every card, so they stay hidden at rest and
- * fade in on hover/focus instead of forming a wall of identical icons. Busy
- * rows keep their icon visible so the spinner stays readable.
- */
-const HOVER_AFFORDANCE =
-  'opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 group-focus-visible:opacity-100 motion-reduce:opacity-100'
 
 /** Wraps every case-insensitive occurrence of `query` in a highlight mark. */
 function highlightMatch(text: string, query: string): ReactNode {
@@ -65,23 +52,12 @@ interface AiModelRowProps {
   isEnabled: boolean
   isLastModel: boolean
   isFavorite: boolean
-  isDefault: boolean
   canFavorite: boolean
-  canClear: boolean
-  canDelete?: boolean
-  canSetDefault: boolean
-  isDeleting: boolean
-  isClearingModelData: boolean
-  isCurrentlyDeleting: boolean
-  isCurrentlyClearing: boolean
   searchQuery: string
   animationDelay: number
   t: (key: string) => string
   onToggle: (key: string) => void
   onToggleFavorite: (key: string) => void
-  onSetDefault: (key: string) => void
-  onDelete: (event: MouseEvent, key: string) => void
-  onClear: (event: MouseEvent, key: string) => void
   /** Disclosure state for the unified platform screen. */
   isExpanded?: boolean
   onToggleExpanded?: (key: string) => void
@@ -92,9 +68,14 @@ interface AiModelRowProps {
 /**
  * One catalogue row.
  *
+ * The row owns only what belongs to every platform at a glance: identity,
+ * favourite, enablement and the disclosure. Default selection, reset and
+ * custom-platform deletion live in the expanded General section, so the same
+ * destructive action cannot appear twice.
+ *
  * Kept memoised and fed only primitives plus stable callbacks: toggling a
  * switch changes `enabledModels`, and without this boundary every one of the
- * ~50 Radix switches in the list re-rendered for a single row's change.
+ * ~50 switches in the list re-rendered for a single row's change.
  */
 const AiModelRow = memo(function AiModelRow({
   modelKey,
@@ -102,29 +83,17 @@ const AiModelRow = memo(function AiModelRow({
   isEnabled,
   isLastModel,
   isFavorite,
-  isDefault,
   canFavorite,
-  canClear,
-  canDelete,
-  canSetDefault,
-  isDeleting,
-  isClearingModelData,
-  isCurrentlyDeleting,
-  isCurrentlyClearing,
   searchQuery,
   animationDelay,
   t,
   onToggle,
   onToggleFavorite,
-  onSetDefault,
-  onDelete,
-  onClear,
   isExpanded = false,
   onToggleExpanded,
   details
 }: AiModelRowProps) {
   const isCustom = site.isCustom
-  const showDelete = canDelete ?? isCustom
   const hostname = hostnameOf(site.url)
   const disclosureEnabled = Boolean(onToggleExpanded)
 
@@ -216,28 +185,6 @@ const AiModelRow = memo(function AiModelRow({
                 </IconButton>
               </WithTooltip>
             )}
-            {isEnabled && canSetDefault && (
-              <WithTooltip label={isDefault ? t('is_default_model') : t('set_as_default')}>
-                <IconButton
-                  type="button"
-                  size="compact"
-                  variant="ghost"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    e.stopPropagation()
-                    onSetDefault(modelKey)
-                  }}
-                  className={`group/star ${
-                    isDefault
-                      ? 'text-amber-400 hover:text-amber-300'
-                      : `text-muted ${HOVER_AFFORDANCE}`
-                  }`}
-                  aria-label={isDefault ? t('is_default_model') : t('set_as_default')}
-                >
-                  <CircleCheck className="transition-transform group-hover/star:scale-110" />
-                </IconButton>
-              </WithTooltip>
-            )}
 
             <SettingsToggleSwitch
               aria-label={getAiPlatformLabel(site, modelKey, t)}
@@ -245,40 +192,6 @@ const AiModelRow = memo(function AiModelRow({
               onChange={() => !isLastModel && onToggle(modelKey)}
               disabled={isLastModel}
             />
-
-            {canClear && (
-              <WithTooltip label={t('clear_ai_model_data')}>
-                <IconButton
-                  type="button"
-                  size="compact"
-                  variant="ghost"
-                  onClick={(e) => onClear(e, modelKey)}
-                  disabled={isClearingModelData || isCurrentlyClearing}
-                  className={isCurrentlyClearing ? 'opacity-100' : HOVER_AFFORDANCE}
-                  aria-label={t('clear_ai_model_data')}
-                >
-                  {isCurrentlyClearing ? <InlineSpinner /> : <RefreshIcon />}
-                </IconButton>
-              </WithTooltip>
-            )}
-
-            {showDelete && (
-              <WithTooltip label={t('delete_custom_ai')}>
-                <IconButton
-                  type="button"
-                  size="compact"
-                  variant="ghost"
-                  onClick={(e) => onDelete(e, modelKey)}
-                  disabled={isDeleting || isCurrentlyDeleting}
-                  className={`hover:bg-danger/10 hover:text-danger ${
-                    isCurrentlyDeleting ? 'opacity-100' : HOVER_AFFORDANCE
-                  }`}
-                  aria-label={t('delete_custom_ai')}
-                >
-                  {isCurrentlyDeleting ? <InlineSpinner /> : <TrashIcon />}
-                </IconButton>
-              </WithTooltip>
-            )}
 
             {disclosureEnabled && (
               <WithTooltip label={t(isExpanded ? 'ai_platform_collapse' : 'ai_platform_expand')}>

@@ -1,3 +1,9 @@
+import {
+  GOOGLE_AI_WEB_SESSION_PARTITION,
+  GOOGLE_WEB_SESSION_APPS
+} from '@shared-core/constants/googleAiWebApps'
+import { getSiteSessionMemberAppName } from '@shared-core/constants/siteSessionMemberApps'
+
 import { useClearAiModelData, useDeleteCustomAi } from '@platform/electron/api/useSettingsAiApi'
 
 import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
@@ -12,7 +18,7 @@ import { Logger } from '@shared/lib/logger'
 import { SettingsTabIcon } from '@shared/ui/components/primitives'
 import { GridIcon } from '@ui/components/Icons'
 
-import { memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import AddAiModelForm from './models/AddAiModelForm'
@@ -131,14 +137,6 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
     ]
   )
 
-  const handleDeleteAi = useCallback(
-    async (event: MouseEvent, id: string, name: string) => {
-      event.stopPropagation()
-      await performDeleteAi(id, name)
-    },
-    [performDeleteAi]
-  )
-
   const handleAddSuccess = useCallback(
     (id: string) => {
       if (id && !enabledModels.includes(id)) {
@@ -149,18 +147,24 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
   )
 
   const performClearModelData = useCallback(
-    async (id: string, name: string, onConfirmed?: () => void) => {
-      if (
-        !(await confirm({
-          title: t('confirm_clear_ai_model_data', { name }),
-          variant: 'destructive'
-        }))
-      )
-        return
+    async (id: string, name: string) => {
+      const platform = aiSites[id]
+      const usesGooglePartition = platform?.partition === GOOGLE_AI_WEB_SESSION_PARTITION
+      // The Google apps share one partition. Naming the affected apps here is
+      // the only place the destructive confirmation can tell the user that
+      // resetting Gemini also signs AI Studio, NotebookLM and Drive out.
+      const title = usesGooglePartition
+        ? t('confirm_clear_ai_model_data_google', {
+            name,
+            apps: GOOGLE_WEB_SESSION_APPS.map((app) => getSiteSessionMemberAppName(app.id)).join(
+              ', '
+            )
+          })
+        : t('confirm_clear_ai_model_data', { name })
 
-      onConfirmed?.()
+      if (!(await confirm({ title, variant: 'destructive' }))) return
+
       try {
-        const platform = aiSites[id]
         await clearAiModelData({
           id,
           partition: platform?.partition || 'persist:ai_session'
@@ -172,14 +176,6 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
       }
     },
     [t, aiSites, clearAiModelData, reloadActiveContent, showError, confirm]
-  )
-
-  const handleClearModelData = useCallback(
-    async (event: MouseEvent, id: string, name: string, onConfirmed?: () => void) => {
-      event.stopPropagation()
-      await performClearModelData(id, name, onConfirmed)
-    },
-    [performClearModelData]
   )
 
   const handleToggleExpanded = useCallback((key: string) => {
@@ -236,6 +232,7 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
           onTestSelectors={selectorsController.handleTestSelectors}
           onDeleteSelectors={selectorsController.handleDeleteSelectors}
           sessionView={sessionView}
+          sessionQueryState={sessions.queryState}
           isGoogleSharedSession={isGoogleSharedSessionView(sessionView)}
           isSessionBusy={sessions.isBusy}
           onToggleSession={sessions.onToggle}
@@ -246,6 +243,7 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
     [
       aiSites,
       sessions.views,
+      sessions.queryState,
       sessions.isBusy,
       sessions.onToggle,
       selectorsController.selectors,
@@ -307,15 +305,14 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
               closePairing={sessions.closePairing}
             />
 
-            {googleView && (
-              <GoogleSharedSessionSection
-                ref={googleSectionRef}
-                view={googleView}
-                isBusy={sessions.isBusy}
-                onToggle={sessions.onToggle}
-                t={sessions.t}
-              />
-            )}
+            <GoogleSharedSessionSection
+              ref={googleSectionRef}
+              view={googleView}
+              queryState={sessions.queryState}
+              isBusy={sessions.isBusy}
+              onToggle={sessions.onToggle}
+              t={sessions.t}
+            />
 
             <AiModelList
               modelsList={modelsList}
@@ -324,19 +321,11 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
               toggleFavoriteModel={toggleFavoriteModel}
               aiSites={aiSites}
               toggleModel={toggleModel}
-              handleDeleteAi={handleDeleteAi}
-              handleClearModelData={handleClearModelData}
-              isDeleting={isDeleting}
-              isClearingModelData={isClearingModelData}
               minEnabledModels={MIN_ENABLED_MODELS}
-              defaultAiModel={defaultAiModel}
-              setDefaultAiModel={setDefaultAiModel}
               t={t}
               expandedPlatformId={expandedPlatformId}
               onToggleExpanded={handleToggleExpanded}
               renderDetails={renderDetails}
-              showRowDelete={false}
-              showRowDefault={false}
             />
 
             <div className="border-border space-y-1 border-t px-1 pt-4">

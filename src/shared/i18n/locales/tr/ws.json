@@ -182,5 +182,8 @@
   "ws_google_shared_description": "Gemini, AI Studio, NotebookLM ve Google Drive tek bir oturum kümesini paylaşır.",
   "ws_google_shared_member_title": "Bu platform Google ortak oturumunu kullanır",
   "ws_google_shared_member_desc": "Aktarım anahtarı ve durumu tek bir Google bölümünden yönetilir. Buradan kapatmak diğer Google uygulamalarını da etkiler.",
-  "ws_google_shared_manage_btn": "Ortak Google oturumunu yönet"
+  "ws_google_shared_manage_btn": "Ortak Google oturumunu yönet",
+  "ws_session_loading": "Oturum durumu yükleniyor...",
+  "ws_session_query_error": "Oturum durumu alınamadı. Chrome Entegrasyonu bölümünü kontrol edip yeniden deneyin.",
+  "ws_google_shared_unavailable": "Ortak Google oturumu şu anda kullanılamıyor."
 }

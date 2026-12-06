@@ -13,7 +13,7 @@ import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useMitigationItems, useRiskItems } from './riskContent'
-import type { SiteSessionTranslate } from './types'
+import type { SiteSessionQueryState, SiteSessionTranslate } from './types'
 
 /** The empty list, so the rows keep the same reference between two fetches. */
 const NO_VIEWS: SiteSessionView[] = []
@@ -29,7 +29,8 @@ export function useSiteSessionsState() {
     [translate]
   )
   const { showError, showSuccess, showWarning } = useToastActions()
-  const { data } = useSiteSessionListQuery()
+  const sessionQuery = useSiteSessionListQuery()
+  const { data } = sessionQuery
   const setEnabledMutation = useSetSiteSessionEnabledMutation()
   const clearMutation = useClearSiteSessionMutation()
   const [pairingOpen, setPairingOpen] = useState(false)
@@ -45,6 +46,14 @@ export function useSiteSessionsState() {
   const { confirm, props: confirmProps } = useConfirmDialog()
 
   const views = data?.views ?? NO_VIEWS
+  // Cached data wins over a failed background refetch: the row it describes is
+  // still the best information available, and blanking it would look like the
+  // feature disappeared. Only "no data at all" separates loading from failure.
+  const queryState: SiteSessionQueryState = data
+    ? 'ready'
+    : sessionQuery.isError
+      ? 'error'
+      : 'loading'
   // Confirmation dialogs resolve asynchronously; re-check against the latest
   // render's views instead of the snapshot captured before the dialog opened.
   const viewsRef = useRef(views)
@@ -198,6 +207,8 @@ export function useSiteSessionsState() {
   return {
     t,
     views,
+    /** Whether the list is loading, failed, or has usable data. */
+    queryState,
     /** True while a switch or a clear is on its way to the main process. */
     isBusy: isBulkClearing || setEnabledMutation.isPending || clearMutation.isPending,
     /** Whether there is a session of ours to forget. */

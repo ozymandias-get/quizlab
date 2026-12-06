@@ -33,6 +33,11 @@ const GOOGLE_VIEW: SiteSessionView = {
 
 let mockViews: SiteSessionView[] = []
 
+const mockQuery = vi.hoisted(() => ({
+  hasData: true,
+  isError: false
+}))
+
 const mockSetEnabled = vi.fn()
 const mockClear = vi.fn()
 const mockShowError = vi.fn()
@@ -42,8 +47,11 @@ const mockConfirm = vi.fn()
 
 vi.mock('@platform/electron/api/useSiteSessionApi', () => ({
   useSiteSessionListQuery: () => ({
-    data: { views: mockViews, extensionConnected: true, extensionVersionOk: true },
-    isLoading: false
+    data: mockQuery.hasData
+      ? { views: mockViews, extensionConnected: true, extensionVersionOk: true }
+      : undefined,
+    isError: mockQuery.isError,
+    isPending: !mockQuery.hasData && !mockQuery.isError
   }),
   useSetSiteSessionEnabledMutation: () => ({
     mutateAsync: mockSetEnabled,
@@ -82,9 +90,36 @@ describe('useSiteSessionsState', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockViews = [CHATGPT_VIEW, GOOGLE_VIEW]
+    mockQuery.hasData = true
+    mockQuery.isError = false
     mockSetEnabled.mockResolvedValue({ success: true })
     mockClear.mockResolvedValue({ success: true })
     mockConfirm.mockResolvedValue(true)
+  })
+
+  it('distinguishes the first load from a ready empty list', () => {
+    mockQuery.hasData = false
+    const { result } = renderHook(() => useSiteSessionsState(), { wrapper })
+
+    expect(result.current.queryState).toBe('loading')
+    expect(result.current.views).toEqual([])
+  })
+
+  it('reports a failed query when no cached data exists', () => {
+    mockQuery.hasData = false
+    mockQuery.isError = true
+    const { result } = renderHook(() => useSiteSessionsState(), { wrapper })
+
+    expect(result.current.queryState).toBe('error')
+  })
+
+  it('keeps cached rows usable when a background refetch fails', () => {
+    mockQuery.hasData = true
+    mockQuery.isError = true
+    const { result } = renderHook(() => useSiteSessionsState(), { wrapper })
+
+    expect(result.current.queryState).toBe('ready')
+    expect(result.current.views).toEqual([CHATGPT_VIEW, GOOGLE_VIEW])
   })
 
   it('turns the import of a site on', async () => {

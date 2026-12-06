@@ -1,21 +1,10 @@
 import type { AiPlatform } from '@shared-core/types'
 
-import { ensureErrorMessage } from '@shared/lib/errorUtils'
-import { Logger } from '@shared/lib/logger'
-import { useToastActions } from '@shared/stores/toastStore'
 import { EmptyState } from '@shared/ui/components/primitives'
 
 import { SearchField } from '@heroui/react'
 import { Globe } from 'lucide-react'
-import {
-  memo,
-  type MouseEvent,
-  type ReactNode,
-  useCallback,
-  useMemo,
-  useRef,
-  useState
-} from 'react'
+import { memo, type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 
 import AiModelRow from './AiModelRow'
 
@@ -26,42 +15,19 @@ interface AiModelListProps {
   toggleFavoriteModel?: (key: string) => void
   aiSites: Record<string, AiPlatform>
   toggleModel: (key: string) => void
-  handleDeleteAi: (e: MouseEvent, id: string, name: string) => Promise<void>
-  handleClearModelData?: (
-    e: MouseEvent,
-    id: string,
-    name: string,
-    onConfirmed?: () => void
-  ) => Promise<void>
-  isDeleting: boolean
-  isClearingModelData?: boolean
   minEnabledModels: number
-  defaultAiModel?: string
-  setDefaultAiModel?: (model: string) => void
   t: (key: string) => string
   /** Unified screen: the platform whose details are open, if any. */
   expandedPlatformId?: string | null
   onToggleExpanded?: (key: string) => void
   /** Rendered only for the expanded platform. */
   renderDetails?: (key: string) => ReactNode
-  /** Unified rows keep destructive actions in the General section. */
-  showRowDelete?: boolean
-  /** Unified rows keep the default selection in the General section. */
-  showRowDefault?: boolean
 }
 
 interface LatestHandlers {
   aiSites: Record<string, AiPlatform>
   toggleModel: (key: string) => void
   toggleFavoriteModel?: (key: string) => void
-  setDefaultAiModel?: (model: string) => void
-  handleDeleteAi: (e: MouseEvent, id: string, name: string) => Promise<void>
-  handleClearModelData?: (
-    e: MouseEvent,
-    id: string,
-    name: string,
-    onConfirmed?: () => void
-  ) => Promise<void>
   t: (key: string) => string
 }
 
@@ -72,23 +38,12 @@ const AiModelList = memo(function AiModelList({
   toggleFavoriteModel,
   aiSites,
   toggleModel,
-  handleDeleteAi,
-  handleClearModelData,
-  isDeleting,
-  isClearingModelData,
   minEnabledModels,
-  defaultAiModel,
-  setDefaultAiModel,
   t,
   expandedPlatformId,
   onToggleExpanded,
-  renderDetails,
-  showRowDelete,
-  showRowDefault
+  renderDetails
 }: AiModelListProps) {
-  const { showError } = useToastActions()
-  const [localDeletingId, setLocalDeletingId] = useState<string | null>(null)
-  const [localClearingId, setLocalClearingId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
 
   // The row list must receive stable action identities for memo to work. The
@@ -98,18 +53,12 @@ const AiModelList = memo(function AiModelList({
     aiSites,
     toggleModel,
     toggleFavoriteModel,
-    setDefaultAiModel,
-    handleDeleteAi,
-    handleClearModelData,
     t
   })
   latest.current = {
     aiSites,
     toggleModel,
     toggleFavoriteModel,
-    setDefaultAiModel,
-    handleDeleteAi,
-    handleClearModelData,
     t
   }
 
@@ -148,48 +97,6 @@ const AiModelList = memo(function AiModelList({
   const handleToggleFavorite = useCallback((key: string) => {
     latest.current.toggleFavoriteModel?.(key)
   }, [])
-
-  const handleSetDefault = useCallback((key: string) => {
-    latest.current.setDefaultAiModel?.(key)
-  }, [])
-
-  const handleDelete = useCallback(
-    async (event: MouseEvent, key: string) => {
-      const site = latest.current.aiSites[key]
-      if (!site) return
-      setLocalDeletingId(site.id)
-      try {
-        await latest.current.handleDeleteAi(event, site.id, site.name)
-      } catch (err) {
-        Logger.error('[AiModelList] Delete failed:', err)
-        showError(ensureErrorMessage(err, latest.current.t('toast_ai_config_delete_failed')))
-      } finally {
-        setLocalDeletingId(null)
-      }
-    },
-    [showError]
-  )
-
-  const handleClear = useCallback(
-    async (event: MouseEvent, key: string) => {
-      const { aiSites: sites, handleClearModelData: clearModelData } = latest.current
-      if (!clearModelData) return
-      const site = sites[key]
-      if (!site) return
-      // The row must stay enabled while the confirmation is open: disabling it
-      // first moves focus to <body>, so the shared dialog cannot restore focus
-      // to the trigger when the user cancels.
-      try {
-        await clearModelData(event, site.id, site.name, () => setLocalClearingId(site.id))
-      } catch (err) {
-        Logger.error('[AiModelList] Clear model data failed:', err)
-        showError(ensureErrorMessage(err, latest.current.t('error_invalid_input')))
-      } finally {
-        setLocalClearingId(null)
-      }
-    },
-    [showError]
-  )
 
   if (modelsList.length === 0) {
     return (
@@ -246,25 +153,12 @@ const AiModelList = memo(function AiModelList({
             isEnabled={isEnabled}
             isLastModel={isLastModel}
             isFavorite={favoriteSet.has(key)}
-            isDefault={defaultAiModel === key}
             canFavorite={!!toggleFavoriteModel}
-            canClear={!!handleClearModelData}
-            canDelete={showRowDelete === false ? false : undefined}
-            canSetDefault={
-              showRowDefault !== false && !!setDefaultAiModel && defaultAiModel !== undefined
-            }
-            isDeleting={isDeleting}
-            isClearingModelData={!!isClearingModelData}
-            isCurrentlyDeleting={localDeletingId === aiSites[key].id}
-            isCurrentlyClearing={localClearingId === aiSites[key].id}
             searchQuery={searchQuery}
             animationDelay={Math.min(index, 6) * 0.03}
             t={t}
             onToggle={handleToggle}
             onToggleFavorite={handleToggleFavorite}
-            onSetDefault={handleSetDefault}
-            onDelete={handleDelete}
-            onClear={handleClear}
             isExpanded={isExpanded}
             onToggleExpanded={onToggleExpanded}
             details={isExpanded && renderDetails ? renderDetails(key) : null}

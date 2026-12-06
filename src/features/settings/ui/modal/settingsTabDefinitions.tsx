@@ -145,5 +145,8 @@ export function toSettingsTabId(value?: string): SettingsTabId | null {
   if (!value) return null
   const matchedTab = SETTINGS_TABS.find((tab) => tab.id === value)
   if (matchedTab) return matchedTab.id
-  return LEGACY_SETTINGS_TAB_IDS[value] ?? null
+  // `in` and plain indexing would also answer for Object.prototype keys
+  // (`constructor`, `toString`, `__proto__`). A persisted value is untrusted,
+  // so only an own key may map to a tab.
+  return Object.hasOwn(LEGACY_SETTINGS_TAB_IDS, value) ? LEGACY_SETTINGS_TAB_IDS[value] : null
 }

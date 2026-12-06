@@ -8,6 +8,15 @@ import type { SiteSessionView } from '@shared-core/types/siteSession'
  */
 export type SiteSessionTranslate = (key: string, params?: Record<string, string>) => string
 
+/**
+ * What the session query currently knows.
+ *
+ * `loading` and `error` are not the same as "this platform has no session
+ * target": a platform may be perfectly supported while the first fetch is
+ * still in flight or the bridge is unreachable.
+ */
+export type SiteSessionQueryState = 'loading' | 'error' | 'ready'
+
 export interface SiteSessionCardProps {
   /** The row the main process sent for one site. */
   view: SiteSessionView
