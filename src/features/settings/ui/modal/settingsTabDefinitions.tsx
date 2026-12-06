@@ -2,7 +2,6 @@ import type { LucideIcon } from 'lucide-react'
 import {
   Activity,
   ArrowLeftRight,
-  BellRing,
   Bot,
   HardDrive,
   Info,
@@ -77,15 +76,6 @@ export const SETTINGS_TABS = [
     icon: MousePointerClick,
     accent: 'from-default via-border-secondary to-transparent',
     glow: '#d4d4d8'
-  },
-  {
-    id: 'notifications',
-    group: 'preferences',
-    labelKey: 'notifications',
-    descriptionKey: 'notifications_description',
-    icon: BellRing,
-    accent: 'from-emerald-300/28 via-teal-200/12 to-transparent',
-    glow: '#34d399'
   },
   {
     id: 'appearance',

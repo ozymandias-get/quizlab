@@ -1,5 +1,4 @@
 import { useUpdateNoticeToast } from '@app/hooks/useUpdateNoticeToast'
-import { useNotificationPrefs } from '@shared/stores/notificationStore'
 import { useToastStore } from '@shared/stores/toastStore'
 
 import { renderHook } from '@testing-library/react'
@@ -7,12 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 function resetStores() {
   useToastStore.setState({ toasts: [] })
-  useNotificationPrefs.setState({
-    successEnabled: true,
-    warningEnabled: true,
-    errorEnabled: true,
-    infoEnabled: true
-  })
 }
 
 function renderNotice(initialProps: {
@@ -93,12 +86,23 @@ describe('useUpdateNoticeToast', () => {
     expect(toasts[0]?.params).toEqual({ version: '7.7.0' })
   })
 
-  it('stays silent when info notifications are muted', () => {
-    useNotificationPrefs.setState({ infoEnabled: false })
+  it('still shows the notice when an old profile muted info notifications', () => {
+    window.localStorage.setItem(
+      'notification-storage',
+      JSON.stringify({
+        state: {
+          successEnabled: false,
+          errorEnabled: false,
+          warningEnabled: false,
+          infoEnabled: false
+        },
+        version: 0
+      })
+    )
 
     renderNotice({ shouldShow: true, version: '7.6.0', onDismiss: vi.fn() })
 
-    expect(useToastStore.getState().toasts).toHaveLength(0)
+    expect(useToastStore.getState().toasts).toHaveLength(1)
   })
 
   it('adds nothing without a version to announce', () => {

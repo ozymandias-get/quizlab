@@ -2,7 +2,7 @@ import { TOAST_DURATION } from '@shared/constants/appConstants'
 
 import { create } from 'zustand'
 
-import { type NotificationType, useNotificationPrefs } from './notificationStore'
+export type NotificationType = 'success' | 'error' | 'warning' | 'info'
 
 /** Toast store: max 3 visible. Prefer `useToastActions` when you only show toasts (avoids re-renders on toast list changes). */
 export interface Toast {
@@ -115,10 +115,6 @@ export const useToastStore = create<ToastStoreState>((set, get) => {
       onAction,
       onDismiss
     }: ToastInput) => {
-      if (!useNotificationPrefs.getState().isEnabled(type)) {
-        return ''
-      }
-
       if (isDuplicate(get().toasts, message, type, Boolean(onAction))) {
         return ''
       }

@@ -106,7 +106,7 @@ describe('useSystemApi', () => {
     )
   })
 
-  it('useCaptureScreen should take screenshot and show success toast', async () => {
+  it('useCaptureScreen should take a screenshot without a redundant success toast', async () => {
     const { result } = renderHook(() => useCaptureScreen(), { wrapper })
 
     const dataUrl = await result.current.mutateAsync({ x: 0, y: 0, width: 100, height: 100 })
@@ -119,13 +119,11 @@ describe('useSystemApi', () => {
     })
     // The IPC result is PNG bytes; the hook owns the data-URL conversion.
     expect(dataUrl).toMatch(/^data:image\/png;base64,/)
-    expect(showSuccessMock).toHaveBeenCalledWith(
-      'translated_toast_screenshot_captured',
-      'translated_toast_system_title'
-    )
+    // The captured image is inserted into the visible composer, so no toast.
+    expect(showSuccessMock).not.toHaveBeenCalled()
   })
 
-  it('useCaptureScreen should not show success toast when capture returns null', async () => {
+  it('useCaptureScreen should resolve null when capture returns null', async () => {
     mockElectronApi.captureScreen.mockResolvedValueOnce(null)
     const { result } = renderHook(() => useCaptureScreen(), { wrapper })
 

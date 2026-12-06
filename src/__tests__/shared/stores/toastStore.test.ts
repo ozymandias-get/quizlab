@@ -1,28 +1,17 @@
 /**
  * Tests for src/shared/stores/toastStore.ts
  *
- * Zustand store for toast notifications with deduplication, max count,
- * and notification preference integration.
+ * Zustand store for toast notifications with deduplication and max count.
  * NOTE: useToastActions and useToastList are React hooks, so we use
  * renderHook to call them inside a valid React component context.
  */
+import { useToastActions, useToastList, useToastStore } from '@shared/stores/toastStore'
+
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Must hoist before all imports
-const mockIsEnabled = vi.hoisted(() => vi.fn().mockReturnValue(true))
-vi.mock('@shared/stores/notificationStore', () => ({
-  useNotificationPrefs: {
-    getState: () => ({
-      isEnabled: mockIsEnabled
-    })
-  }
-}))
-
-const { useToastList, useToastActions } = await import('@shared/stores/toastStore')
-
 beforeEach(() => {
-  mockIsEnabled.mockReturnValue(true)
+  useToastStore.setState({ toasts: [] })
 })
 
 afterEach(() => {
@@ -325,16 +314,36 @@ describe('toastStore', () => {
     })
   })
 
-  describe('notification preference integration', () => {
-    it('does not add toast when notification type is disabled', () => {
-      mockIsEnabled.mockReturnValue(false)
-      const { result: actions } = renderHook(() => useToastActions())
+  describe('legacy notification preferences', () => {
+    // Older builds persisted a `notification-storage` record that could mute
+    // error and warning categories. That store is gone; the old record must
+    // stay inert so required notifications still appear.
+    it('ignores a muted notification-storage profile from an older version', () => {
+      window.localStorage.setItem(
+        'notification-storage',
+        JSON.stringify({
+          state: {
+            successEnabled: false,
+            errorEnabled: false,
+            warningEnabled: false,
+            infoEnabled: false
+          },
+          version: 0
+        })
+      )
 
-      let id = ''
+      const { result: actions } = renderHook(() => useToastActions())
+      const { result: list } = renderHook(() => useToastList())
+
       act(() => {
-        id = actions.current.addToast({ message: uniqueMessage('disabled'), type: 'info' })
+        actions.current.showError(uniqueMessage('legacy-error'))
+        actions.current.showWarning(uniqueMessage('legacy-warning'))
       })
-      expect(id).toBe('')
+
+      expect(list.current.toasts).toHaveLength(2)
+      expect(list.current.toasts.map((toast) => toast.type)).toEqual(
+        expect.arrayContaining(['error', 'warning'])
+      )
     })
   })
 })

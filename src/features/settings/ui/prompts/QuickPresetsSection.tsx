@@ -1,6 +1,5 @@
 import { type QuickPresetKey, useQuickAiPresets } from '@features/ai'
 
-import { useToastActions } from '@app/providers'
 import { Button } from '@shared/ui/components/primitives'
 
 import { RotateCcw } from 'lucide-react'
@@ -11,21 +10,18 @@ import { QuickPresetEditorCard } from './QuickPresetEditorCard'
 
 export const QuickPresetsSection = memo(function QuickPresetsSection() {
   const { t } = useTranslation()
-  const { showSuccess } = useToastActions()
   const { presets, hasAnyCustomized, updatePreset, resetPreset, resetAllPresets } =
     useQuickAiPresets()
 
   const handleResetAll = useCallback(() => {
     resetAllPresets()
-    showSuccess(t('quick_preset_reset_done'))
-  }, [resetAllPresets, showSuccess, t])
+  }, [resetAllPresets])
 
   const handleResetOne = useCallback(
     (key: QuickPresetKey) => {
       resetPreset(key)
-      showSuccess(t('quick_preset_reset_done'))
     },
-    [resetPreset, showSuccess, t]
+    [resetPreset]
   )
 
   return (

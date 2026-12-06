@@ -3,9 +3,7 @@
  *
  * Reduces boilerplate for persisted stores.
  */
-import type { StateCreator } from 'zustand'
-import { create } from 'zustand'
-import { createJSONStorage, persist, type PersistOptions } from 'zustand/middleware'
+import { createJSONStorage } from 'zustand/middleware'
 
 /**
  * There was a `createLocalStorageAdapter = <T>() => …` factory here. It held no
@@ -80,24 +78,4 @@ export const createDebouncedStorageAdapter = <T>(delayMs = 250) => {
   }
 
   return createJSONStorage<T>(() => debouncedStorage)
-}
-
-/**
- * Creates a Zustand store with the `persist` middleware, using localStorage.
- *
- * @param name  Storage key in localStorage.
- * @param config  Standard Zustand state creator.
- * @param partialize  Optional — pick which fields survive serialisation.
- */
-export function createPersistedStore<T>(
-  name: string,
-  config: StateCreator<T, [['zustand/persist', unknown]], []>,
-  partialize?: (state: T) => Partial<T>
-) {
-  const persistOptions: PersistOptions<T, Partial<T>> = {
-    name,
-    storage: createJSONStorage<Partial<T>>(() => localStorage),
-    partialize: partialize ?? ((state) => state)
-  }
-  return create<T>()(persist(config, persistOptions))
 }

@@ -27,7 +27,6 @@ const LanguageTab = lazy(() => import('../LanguageTab'))
 const ModelsTab = lazy(() => import('../ModelsTab'))
 const AppearanceTab = lazy(() => import('../AppearanceTab'))
 const PromptsTab = lazy(() => import('../PromptsTab'))
-const NotificationsTab = lazy(() => import('../NotificationsTab'))
 const AiLifecycleTab = lazy(() => import('../AiLifecycleTab'))
 const BottomBarSettingsTab = lazy(() => import('../BottomBarSettingsTab'))
 const SiteSessionsTab = lazy(() => import('../siteSessions/SiteSessionsTab'))
@@ -39,7 +38,6 @@ export const SETTINGS_TAB_COMPONENTS: Record<SettingsTabId, ComponentType<Settin
   'ai-lifecycle': AiLifecycleTab,
   'site-sessions': SiteSessionsTab,
   selectors: SelectorsTabWrapper,
-  notifications: NotificationsTab,
   appearance: AppearanceTab,
   'bottom-bar': BottomBarSettingsTab,
   language: LanguageTab,

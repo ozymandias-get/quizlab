@@ -18,7 +18,7 @@ import { useReadingProgressPersistence } from './useReadingProgressPersistence'
  */
 export function useShellOpenPdf(): void {
   const { t } = useTranslation()
-  const { showError, showSuccess } = useToastActions()
+  const { showError } = useToastActions()
   const { recordPdfOpened } = useReadingProgressPersistence()
   const openingRef = useRef<Set<string>>(new Set())
   // A second Explorer request for the same path arrives while the first is
@@ -60,7 +60,6 @@ export function useShellOpenPdf(): void {
               lastOpenedAt: Date.now()
             })
           }
-          showSuccess('toast_opened', undefined, { fileName: result.name })
         } catch (error) {
           Logger.error('[useShellOpenPdf] Shell open error:', error)
           showError(t('error_pdf_load'))
@@ -80,5 +79,5 @@ export function useShellOpenPdf(): void {
     // only the fallback for a renderer that never sends this signal.
     api.notifyShellPdfReady?.()
     return unsubscribe
-  }, [showError, showSuccess, t, recordPdfOpened])
+  }, [showError, t, recordPdfOpened])
 }

@@ -127,7 +127,7 @@ const ToastContainer = memo(function ToastContainer() {
    * The overlay lives in its own `WebContentsView` above the managed AI/Drive
    * views; it cannot be reached by a DOM `z-index`. It only receives plain
    * presentation data, so the store and queue here still own lifetimes,
-   * dedupe, preferences and the callbacks.
+   * dedupe and the callbacks.
    */
   useEffect(() => {
     const api = overlayApiRef.current

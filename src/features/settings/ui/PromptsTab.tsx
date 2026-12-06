@@ -87,7 +87,7 @@ const PromptSectionHeader = memo(function PromptSectionHeader({
 
 const PromptsTab = memo(() => {
   const { t } = useTranslation()
-  const { showSuccess, showError } = useToastActions()
+  const { showError } = useToastActions()
   const {
     allPrompts,
     selectedPromptId,
@@ -108,17 +108,15 @@ const PromptsTab = memo(() => {
       }
       addPrompt(newPromptText)
       setNewPromptText('')
-      showSuccess(t('prompt_added'))
     },
-    [newPromptText, addPrompt, showSuccess, showError, t]
+    [newPromptText, addPrompt, showError, t]
   )
 
   const handleDeletePrompt = useCallback(
     (id: string) => {
       deletePrompt(id)
-      showSuccess(t('prompt_deleted'))
     },
-    [deletePrompt, showSuccess, t]
+    [deletePrompt]
   )
 
   const customPrompts = allPrompts.filter((p) => !p.isDefault)

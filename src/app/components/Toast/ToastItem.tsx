@@ -1,4 +1,4 @@
-import type { Toast } from '@app/providers'
+import type { NotificationType, Toast } from '@app/providers'
 import { getElectronApi } from '@shared/lib/electronApi'
 import { cn } from '@shared/lib/uiUtils'
 
@@ -7,11 +7,9 @@ import { AlertTriangle, Check, ExternalLink, Info, XCircle } from 'lucide-react'
 import { memo, type ReactNode, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
-type ToastType = Toast['type']
-
 type ToastVariant = 'accent' | 'success' | 'warning' | 'danger'
 
-export function toastVariant(type: ToastType): ToastVariant {
+export function toastVariant(type: NotificationType): ToastVariant {
   switch (type) {
     case 'success':
       return 'success'
@@ -24,7 +22,7 @@ export function toastVariant(type: ToastType): ToastVariant {
   }
 }
 
-const ICONS: Record<ToastType, ReactNode> = {
+const ICONS: Record<NotificationType, ReactNode> = {
   success: <Check className="size-4" />,
   error: <XCircle className="size-4" />,
   warning: <AlertTriangle className="size-4" />,

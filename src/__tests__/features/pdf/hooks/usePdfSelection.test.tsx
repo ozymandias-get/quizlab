@@ -166,7 +166,8 @@ describe('usePdfSelection', () => {
     await waitFor(() => {
       expect(result.current.pdfFile).toEqual(mockResult)
     })
-    expect(mockShowSuccess).toHaveBeenCalled()
+    // The opened PDF is the visible result; no duplicate success toast.
+    expect(mockShowSuccess).not.toHaveBeenCalled()
   })
 
   it('should reject invalid file types on drop', async () => {

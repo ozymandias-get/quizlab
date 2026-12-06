@@ -21,8 +21,6 @@
   "quick_presets_section_title": "Seçim Çubuğu Hazır AI Komutları",
   "quick_presets_section_desc": "Metin seçildiğinde beliren hazır AI butonlarının etiketlerini ve AI'ya gönderilecek talimat metinlerini buradan özelleştirebilirsiniz.",
   "quick_preset_reset_all": "Tümünü Sıfırla",
-  "prompt_added": "Prompt Eklendi",
-  "prompt_deleted": "Prompt Silindi",
   "prompt_empty_error": "Prompt metni boş olamaz",
   "prompt_placeholder": "örn. Bu metni açıkla...",
   "save_platform": "Platformu Kaydet",

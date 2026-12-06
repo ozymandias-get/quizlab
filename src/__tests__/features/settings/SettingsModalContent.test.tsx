@@ -46,4 +46,12 @@ describe('SettingsModalContent', () => {
 
     expect(screen.getByLabelText('prompts-draft')).toHaveValue('unsaved draft')
   })
+
+  it('shows the tab picker instead of an empty panel for a stale tab id', () => {
+    // `notifications` was removed; an old entry point resolving to null must
+    // land on the picker, not a blank settings pane.
+    render(<SettingsModalContent activeTab={null} onClose={vi.fn()} setActiveTab={vi.fn()} />)
+
+    expect(screen.getByText('select_setting_from_list')).toBeInTheDocument()
+  })
 })

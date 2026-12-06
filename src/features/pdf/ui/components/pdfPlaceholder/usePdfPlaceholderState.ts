@@ -138,8 +138,7 @@ export function usePdfPlaceholderState({
     if (!onClearResumePdf) return
     onClearResumePdf()
     setInvalidPaths(new Set<string>())
-    addToast({ type: 'info', message: 'recent_list_cleared' })
-  }, [addToast, onClearResumePdf])
+  }, [onClearResumePdf])
 
   const toggleMobileSearch = useCallback(() => {
     setIsMobileSearchOpen((prev) => !prev)

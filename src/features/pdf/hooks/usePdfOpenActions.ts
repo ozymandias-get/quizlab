@@ -30,7 +30,7 @@ export function usePdfOpenActions({
   flushPendingReadingProgress,
   recentReadingInfoRef
 }: UsePdfOpenActionsProps) {
-  const { showError, showSuccess } = useToastActions()
+  const { showError } = useToastActions()
   const { t } = useTranslation()
 
   const { mutateAsync: selectPdf } = useSelectPdf()
@@ -107,7 +107,6 @@ export function usePdfOpenActions({
         // do not steal tab focus with a stale open.
         if (currentRequestId !== lastLoadRequestId.current || !result) return
         handleOpenPdfWithInfo(result)
-        showSuccess('toast_opened', undefined, { fileName: result.name })
       } catch (error) {
         if (currentRequestId === lastLoadRequestId.current) {
           Logger.error('[usePdfOpenActions] Drop Error:', error)
@@ -115,7 +114,7 @@ export function usePdfOpenActions({
         }
       }
     },
-    [registerPdfPath, showSuccess, showError, handleOpenPdfWithInfo]
+    [registerPdfPath, showError, handleOpenPdfWithInfo]
   )
 
   const resumeLastPdf = useCallback(

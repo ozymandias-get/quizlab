@@ -23,6 +23,7 @@ describe('settings tab registry', () => {
   it.each([
     ['the removed tutorial tab', 'tutorial'],
     ['the removed Sites tab', 'sites'],
+    ['the removed Notifications tab', 'notifications'],
     ['an unknown tab id', 'not-a-real-tab'],
     ['an empty string', ''],
     ['undefined', undefined]
@@ -32,5 +33,9 @@ describe('settings tab registry', () => {
 
   it('offers no separate Sites tab', () => {
     expect(SETTINGS_TABS.map((tab) => tab.id)).not.toContain('sites')
+  })
+
+  it('offers no Notifications tab', () => {
+    expect(SETTINGS_TABS.map((tab) => tab.id)).not.toContain('notifications')
   })
 })

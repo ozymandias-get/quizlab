@@ -1,7 +1,5 @@
 import type { UpdateCheckResult } from '@shared-core/types'
 
-import { useToastActions } from '@shared/stores/toastStore'
-
 import { useTranslation } from 'react-i18next'
 
 import { useElectronMutation, useElectronQuery } from '../useElectron'
@@ -74,7 +72,6 @@ function pngBytesToDataUrl(bytes: Uint8Array): Promise<string | null> {
 }
 
 export function useCaptureScreen() {
-  const { showSuccess } = useToastActions()
   const { t } = useTranslation()
 
   return useElectronMutation<
@@ -87,12 +84,7 @@ export function useCaptureScreen() {
       return pngBytesToDataUrl(png)
     },
     {
-      errorMessage: t('toast_capture_failed'),
-      onSuccess: (data) => {
-        if (data) {
-          showSuccess(t('toast_screenshot_captured'), t('toast_system_title'))
-        }
-      }
+      errorMessage: t('toast_capture_failed')
     }
   )
 }

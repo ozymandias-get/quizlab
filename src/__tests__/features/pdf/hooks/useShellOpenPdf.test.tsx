@@ -67,7 +67,7 @@ describe('useShellOpenPdf', () => {
     installElectronApi()
   })
 
-  it('opens the shell pdf in a new tab and toasts', async () => {
+  it('opens the shell pdf in a new tab without a redundant success toast', async () => {
     mockRegisterPdfPath.mockResolvedValue({
       path: 'C:\\Docs\\a.pdf',
       name: 'a.pdf',
@@ -88,11 +88,8 @@ describe('useShellOpenPdf', () => {
       expect(usePdfTabStore.getState().pdfTabs).toHaveLength(1)
     })
     expect(usePdfTabStore.getState().pdfTabs[0].file?.name).toBe('a.pdf')
-    expect(mockShowSuccess).toHaveBeenCalledWith(
-      'toast_opened',
-      undefined,
-      expect.objectContaining({ fileName: 'a.pdf' })
-    )
+    // The PDF tab opening is the visible result; a success toast adds nothing.
+    expect(mockShowSuccess).not.toHaveBeenCalled()
   })
 
   it('shows an error toast when registration returns null', async () => {
