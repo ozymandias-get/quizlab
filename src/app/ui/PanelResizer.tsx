@@ -26,10 +26,10 @@ interface PanelResizerProps {
  * The single, full-height divider between the PDF and AI panels.
  *
  * It replaces the old floating dock rail: the hit area is the narrow column
- * itself and the visual line is a pseudo-element, so no card, grip or icon
- * stack sits in the middle of the workspace. Pointer capture, keyboard
- * resizing, reset-on-double-click and ARIA separator semantics all live here;
- * the arithmetic stays in `usePanelResize`.
+ * itself and both the small centred grip and the optional guide are drawn by
+ * pseudo-elements, so no extra DOM sits in the middle of the workspace.
+ * Pointer capture, keyboard resizing, reset-on-double-click and ARIA separator
+ * semantics all live here; the arithmetic stays in `usePanelResize`.
  */
 const PanelResizer = memo(
   forwardRef<HTMLDivElement, PanelResizerProps>(function PanelResizer(

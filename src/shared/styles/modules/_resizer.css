@@ -1,6 +1,11 @@
-/* Full-height divider between the PDF and AI panels. The element itself is the
-   pointer hit area; the visible line is drawn by `::after` so the reading
-   canvas never depends on a card or hover band. */
+/* Divider between the PDF and AI panels.
+ *
+ * The element itself is the 10px pointer hit area and must stay exactly 10px:
+ * the resize math, saved widths and native WebContentsView bounds all assume
+ * that column. Only the decoration lives inside it — `::before` is the small
+ * centred grip, `::after` is a neutral full-height guide that appears on hover
+ * and drag. Neither pseudo-element changes layout, takes pointer events or
+ * reads the PDF selection colour. */
 
 .panel-resizer {
   position: relative;
@@ -15,6 +20,38 @@
   transform: translateZ(0);
 }
 
+/* Central grip: 6px wide and 32px tall, so it never spills out of the hit
+   column. The three dots are painted with a gradient instead of extra DOM. */
+
+.panel-resizer::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background-color: var(--default);
+  background-image:
+    radial-gradient(circle, var(--muted) 1px, transparent 1.2px),
+    radial-gradient(circle, var(--muted) 1px, transparent 1.2px),
+    radial-gradient(circle, var(--muted) 1px, transparent 1.2px);
+  background-size: 3px 3px;
+  background-position:
+    center calc(50% - 5px),
+    center center,
+    center calc(50% + 5px);
+  background-repeat: no-repeat;
+  opacity: 0.9;
+  transform: translate(-50%, -50%);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+/* Neutral guide: invisible at rest, a 1px hairline while hovering or dragging. */
+
 .panel-resizer::after {
   content: '';
   position: absolute;
@@ -23,39 +60,62 @@
   left: 50%;
   width: 1px;
   border-radius: var(--radius-full);
-  background: var(--border);
+  background-color: transparent;
   transform: translateX(-50%) translateZ(0);
-  transition:
-    width var(--duration-slow) var(--ease-standard),
-    background var(--duration-slow) var(--ease-standard);
+  transition: background-color var(--duration-normal) var(--ease-standard);
+}
+
+.panel-resizer:hover::before {
+  background-color: var(--default-hover);
+  opacity: 1;
 }
 
 .panel-resizer:hover::after {
-  width: 3px;
-  background: color-mix(in oklch, var(--selection-color-source, var(--accent)) 55%, transparent);
+  background-color: var(--border);
 }
 
-/* Keyboard focus is a neutral state cue; the selection-coloured rail belongs
-   to hover/drag, where it advertises the resize action. */
+/* Keyboard focus is limited to the grip: the global 2px outline would frame
+   the whole 10px column, so this component opts out and rings the grip with
+   the same neutral `--focus` token instead. */
+
+.panel-resizer:focus-visible {
+  outline: none;
+}
+
+.panel-resizer:focus-visible::before {
+  background-color: var(--default-hover);
+  opacity: 1;
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
 
 .panel-resizer:focus-visible::after {
-  width: 3px;
-  background: var(--focus);
+  background-color: var(--border);
+}
+
+/* Active drag: stronger grip and a slightly stronger hairline, with motion
+   disabled so the handle stays locked to the pointer. */
+
+.panel-resizer.dragging::before,
+body.panel-resizing .panel-resizer::before {
+  background-color: var(--muted);
+  background-image:
+    radial-gradient(circle, var(--surface) 1px, transparent 1.2px),
+    radial-gradient(circle, var(--surface) 1px, transparent 1.2px),
+    radial-gradient(circle, var(--surface) 1px, transparent 1.2px);
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.08);
+  transition: none;
 }
 
 .panel-resizer.dragging::after,
 body.panel-resizing .panel-resizer::after {
-  width: 3px;
-  background: var(--selection-color-source, var(--accent));
-  animation: none !important;
-  transition: none !important;
-}
-
-body.panel-resizing .panel-resizer {
-  cursor: col-resize;
+  background-color: var(--border-secondary);
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .panel-resizer::before,
   .panel-resizer::after {
     transition: none;
   }
