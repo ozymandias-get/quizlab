@@ -5,15 +5,18 @@ interface SiteSessionRiskNoticeProps {
   t: (key: string) => string
   riskItems: string[]
   mitigationItems: string[]
+  /** Render without a Section card when another section already groups it. */
+  embedded?: boolean
 }
 
-function SiteSessionRiskNotice({ t, riskItems, mitigationItems }: SiteSessionRiskNoticeProps) {
-  return (
-    <SettingsSection
-      icon={<InfoIcon className="h-4 w-4" />}
-      title={t('ws_warning_title')}
-      detail={t('ws_warning_intro')}
-    >
+function SiteSessionRiskNotice({
+  t,
+  riskItems,
+  mitigationItems,
+  embedded = false
+}: SiteSessionRiskNoticeProps) {
+  const content = (
+    <>
       <div className="border-border bg-surface-secondary flex flex-col gap-5 rounded-xl border p-4">
         <div className="flex flex-col gap-2.5">
           <div className="text-muted flex items-center gap-2">
@@ -66,6 +69,18 @@ function SiteSessionRiskNotice({ t, riskItems, mitigationItems }: SiteSessionRis
           {t('ws_official_warning')}
         </p>
       </div>
+    </>
+  )
+
+  if (embedded) return content
+
+  return (
+    <SettingsSection
+      icon={<InfoIcon className="h-4 w-4" />}
+      title={t('ws_warning_title')}
+      detail={t('ws_warning_intro')}
+    >
+      {content}
     </SettingsSection>
   )
 }

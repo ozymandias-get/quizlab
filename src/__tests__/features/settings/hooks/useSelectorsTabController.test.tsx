@@ -8,7 +8,6 @@ const mocked = vi.hoisted(() => ({
   currentAI: 'gemini',
   activeTabId: 'tab-gemini',
   contentController: { executeJavaScript: vi.fn() as any },
-  aiSites: { gemini: { name: 'Gemini' } },
   openAiWorkspace: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
@@ -32,7 +31,6 @@ vi.mock('@app/providers/ai-context', () => ({
   useAiTabActions: () => ({
     openAiWorkspace: mocked.openAiWorkspace
   }),
-  useAiSites: () => mocked.aiSites,
   useAiTabsList: () => ({ tabs: mocked.tabs }),
   useAiTabFocus: () => ({ activeTabId: mocked.activeTabId, currentAI: mocked.currentAI }),
   useAiContent: () => ({ getContentController: () => mocked.contentController }),
@@ -120,15 +118,14 @@ describe('useSelectorsTabController', () => {
     })
   })
 
-  it('openRepick expands once and resets validation state', async () => {
+  it('opens the platform workspace and resets its validation state', async () => {
     const { result } = renderHook(() => useSelectorsTabController({}))
     await act(async () => {
-      result.current.handleOpenSite('gemini', 'card-1')
-      result.current.handleOpenSite('gemini', 'card-1')
+      result.current.handleOpenSite('gemini')
     })
 
-    expect(result.current.expandedIds).toEqual(['card-1'])
-    expect(result.current.validationState['card-1']).toEqual({ status: 'idle' })
+    expect(mocked.openAiWorkspace).toHaveBeenCalledWith('gemini')
+    expect(result.current.validationState.gemini).toEqual({ status: 'idle' })
   })
 
   it('shows warning when selector entry is missing', async () => {

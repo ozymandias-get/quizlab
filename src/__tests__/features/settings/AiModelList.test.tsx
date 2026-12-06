@@ -191,6 +191,34 @@ describe('AiModelList', () => {
     expect(handleDeleteAi).toHaveBeenCalledWith(expect.any(Object), 'custom-model', 'Custom Name')
   })
 
+  it('opens the platform details without side effects from the row actions', () => {
+    const onToggleExpanded = vi.fn()
+    const toggleFavoriteModel = vi.fn()
+    const props = createProps({
+      expandedPlatformId: null,
+      onToggleExpanded,
+      renderDetails: (key: string) => <div>{`details-${key}`}</div>,
+      favoriteModels: [],
+      toggleFavoriteModel
+    })
+
+    const view = renderWithTooltip(<AiModelList {...props} />)
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'ai_platform_expand' })[0])
+    expect(onToggleExpanded).toHaveBeenCalledWith('chatgpt')
+    expect(props.toggleModel).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'add_favorite_model — Custom Display' }))
+    expect(onToggleExpanded).toHaveBeenCalledTimes(1)
+
+    view.rerender(
+      <TooltipProvider>
+        <AiModelList {...props} expandedPlatformId="chatgpt" />
+      </TooltipProvider>
+    )
+    expect(screen.getByText('details-chatgpt')).toBeInTheDocument()
+  })
+
   it('clears model data without toggling the row', async () => {
     const handleClearModelData = vi.fn(() => Promise.resolve())
     const props = createProps({ handleClearModelData })

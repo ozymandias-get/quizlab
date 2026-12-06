@@ -7,7 +7,15 @@ import { EmptyState } from '@shared/ui/components/primitives'
 
 import { SearchField } from '@heroui/react'
 import { Globe } from 'lucide-react'
-import { memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 
 import AiModelRow from './AiModelRow'
 
@@ -31,6 +39,15 @@ interface AiModelListProps {
   defaultAiModel?: string
   setDefaultAiModel?: (model: string) => void
   t: (key: string) => string
+  /** Unified screen: the platform whose details are open, if any. */
+  expandedPlatformId?: string | null
+  onToggleExpanded?: (key: string) => void
+  /** Rendered only for the expanded platform. */
+  renderDetails?: (key: string) => ReactNode
+  /** Unified rows keep destructive actions in the General section. */
+  showRowDelete?: boolean
+  /** Unified rows keep the default selection in the General section. */
+  showRowDefault?: boolean
 }
 
 interface LatestHandlers {
@@ -62,7 +79,12 @@ const AiModelList = memo(function AiModelList({
   minEnabledModels,
   defaultAiModel,
   setDefaultAiModel,
-  t
+  t,
+  expandedPlatformId,
+  onToggleExpanded,
+  renderDetails,
+  showRowDelete,
+  showRowDefault
 }: AiModelListProps) {
   const { showError } = useToastActions()
   const [localDeletingId, setLocalDeletingId] = useState<string | null>(null)
@@ -215,6 +237,7 @@ const AiModelList = memo(function AiModelList({
       {filteredModelsList.map((key, index) => {
         const isEnabled = enabledSet.has(key)
         const isLastModel = isEnabled && enabledModelCount <= minEnabledModels
+        const isExpanded = expandedPlatformId === key
         return (
           <AiModelRow
             key={key}
@@ -226,7 +249,10 @@ const AiModelList = memo(function AiModelList({
             isDefault={defaultAiModel === key}
             canFavorite={!!toggleFavoriteModel}
             canClear={!!handleClearModelData}
-            canSetDefault={!!setDefaultAiModel && defaultAiModel !== undefined}
+            canDelete={showRowDelete === false ? false : undefined}
+            canSetDefault={
+              showRowDefault !== false && !!setDefaultAiModel && defaultAiModel !== undefined
+            }
             isDeleting={isDeleting}
             isClearingModelData={!!isClearingModelData}
             isCurrentlyDeleting={localDeletingId === aiSites[key].id}
@@ -239,6 +265,9 @@ const AiModelList = memo(function AiModelList({
             onSetDefault={handleSetDefault}
             onDelete={handleDelete}
             onClear={handleClear}
+            isExpanded={isExpanded}
+            onToggleExpanded={onToggleExpanded}
+            details={isExpanded && renderDetails ? renderDetails(key) : null}
           />
         )
       })}

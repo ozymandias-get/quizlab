@@ -1,12 +1,10 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   Activity,
-  ArrowLeftRight,
   Bot,
   HardDrive,
   Info,
   Languages,
-  MousePointerClick,
   Palette,
   PanelBottom,
   WandSparkles
@@ -58,24 +56,6 @@ export const SETTINGS_TABS = [
     icon: Activity,
     accent: 'from-violet-300/28 via-purple-200/12 to-transparent',
     glow: '#8b5cf6'
-  },
-  {
-    id: 'site-sessions',
-    group: 'integration',
-    labelKey: 'ws_title',
-    descriptionKey: 'ws_description',
-    icon: ArrowLeftRight,
-    accent: 'from-violet-300/28 via-indigo-200/12 to-transparent',
-    glow: '#8b5cf6'
-  },
-  {
-    id: 'selectors',
-    group: 'integration',
-    labelKey: 'selectors',
-    descriptionKey: 'selectors_description_simple',
-    icon: MousePointerClick,
-    accent: 'from-default via-border-secondary to-transparent',
-    glow: '#d4d4d8'
   },
   {
     id: 'appearance',
@@ -149,7 +129,21 @@ export interface SettingsSidebarSection {
 
 export const SETTINGS_MODAL_MAIN_PANEL_ID = 'settings-modal-main-panel'
 
+/**
+ * Tab ids that used to be separate screens.
+ *
+ * Selectors and session import now live inside AI Platforms. A persisted id or
+ * an external deep link from an older build still has to land somewhere useful
+ * instead of opening an empty panel.
+ */
+const LEGACY_SETTINGS_TAB_IDS: Readonly<Record<string, SettingsTabId>> = {
+  selectors: 'models',
+  'site-sessions': 'models'
+}
+
 export function toSettingsTabId(value?: string): SettingsTabId | null {
+  if (!value) return null
   const matchedTab = SETTINGS_TABS.find((tab) => tab.id === value)
-  return matchedTab?.id ?? null
+  if (matchedTab) return matchedTab.id
+  return LEGACY_SETTINGS_TAB_IDS[value] ?? null
 }

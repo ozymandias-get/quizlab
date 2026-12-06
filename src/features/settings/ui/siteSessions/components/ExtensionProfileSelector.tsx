@@ -22,6 +22,8 @@ type Translate = (key: string, options?: Record<string, string>) => string
 
 interface ExtensionProfileSelectorProps {
   t: Translate
+  /** Render without a Section card when another section already groups it. */
+  embedded?: boolean
 }
 
 function isProfileOutdated(profile: NativeMessagingExtensionProfile): boolean {
@@ -91,7 +93,7 @@ const REMOVAL_ERRORS = new Set(['unknown_profile', 'write_failed', 'wipe_failed'
  * explicit re-pair brings it back under the next unused number. The
  * confirmation says so.
  */
-function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
+function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelectorProps) {
   const { data } = useNativeMessagingStatusQuery()
   const selectMutation = useSelectExtensionProfileMutation()
   const removeMutation = useRemoveExtensionProfileMutation()
@@ -263,8 +265,8 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
 
   if (profiles.length === 0) return null
 
-  return (
-    <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_profile_title')}>
+  const content = (
+    <>
       <div className="flex flex-col gap-3">
         <p className="text-ql-12 text-muted leading-relaxed">{t('ws_profile_desc')}</p>
 
@@ -412,6 +414,14 @@ function ExtensionProfileSelector({ t }: ExtensionProfileSelectorProps) {
       </div>
 
       <ConfirmDialog {...confirmProps} />
+    </>
+  )
+
+  if (embedded) return content
+
+  return (
+    <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_profile_title')}>
+      {content}
     </SettingsSection>
   )
 }

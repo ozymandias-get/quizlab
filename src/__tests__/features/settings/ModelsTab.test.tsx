@@ -98,6 +98,51 @@ vi.mock('@features/settings/ui/models/AddAiModelForm', () => ({
   default: () => null
 }))
 
+vi.mock('@features/settings/ui/models/ChromeIntegrationSection', () => ({ default: () => null }))
+vi.mock('@features/settings/ui/models/GoogleSharedSessionSection', () => ({ default: () => null }))
+
+const sessionStub = vi.hoisted(() => ({
+  t: (key: string) => key,
+  views: [],
+  isBusy: false,
+  canClearAll: false,
+  clearProgress: null,
+  failedClearSites: [],
+  onClearAll: vi.fn(),
+  onRetryFailedClear: vi.fn(),
+  confirmProps: { isOpen: false, onConfirm: vi.fn(), onCancel: vi.fn(), title: '' },
+  riskItems: [],
+  mitigationItems: [],
+  pairingOpen: false,
+  openPairing: vi.fn(),
+  closePairing: vi.fn(),
+  onToggle: vi.fn()
+}))
+
+const selectorStub = vi.hoisted(() => ({
+  t: (key: string) => key,
+  tabs: [],
+  currentAI: null,
+  hasContent: false,
+  selectors: {},
+  validationState: {},
+  isSaving: false,
+  isDeleting: false,
+  isTesting: false,
+  handleOpenSite: vi.fn(),
+  handleSubmitModeChange: vi.fn(),
+  handleTestSelectors: vi.fn(),
+  handleDeleteSelectors: vi.fn()
+}))
+
+vi.mock('@features/settings/ui/siteSessions/useSiteSessionsState', () => ({
+  useSiteSessionsState: () => sessionStub
+}))
+
+vi.mock('@features/settings/ui/selectors/hooks/useSelectorsTabController', () => ({
+  useSelectorsTabController: () => selectorStub
+}))
+
 vi.mock('@features/settings/ui/shared/SettingsCollectionTabShell', () => ({
   default: ({ list }: { list: ReactNode }) => <div>{list}</div>
 }))

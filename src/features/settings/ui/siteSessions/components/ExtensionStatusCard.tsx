@@ -14,9 +14,11 @@ import { extensionInstallStatus, useExtensionInstall } from './useExtensionInsta
 interface ExtensionStatusCardProps {
   t: (key: string) => string
   onShowPairing: () => void
+  /** Render without a Section card when another section already groups it. */
+  embedded?: boolean
 }
 
-function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
+function ExtensionStatusCard({ t, onShowPairing, embedded = false }: ExtensionStatusCardProps) {
   // Polling + connect/disconnect invalidation live in the platform hook (STD-014).
   const { data: extensionInfo } = useNativeMessagingStatusQuery()
   const { installed, installFailed, isInstalling, isPathCopied, copyPath, install } =
@@ -66,8 +68,8 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
   const installedLoaded = installStatus?.loaded ?? false
   const isDevBuild = extensionInfo?.environment === 'dev'
 
-  return (
-    <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_extension_title')}>
+  const content = (
+    <>
       <div className="border-border bg-surface @container flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <span
@@ -192,6 +194,14 @@ function ExtensionStatusCard({ t, onShowPairing }: ExtensionStatusCardProps) {
           {t('ws_extension_install_error')}
         </p>
       )}
+    </>
+  )
+
+  if (embedded) return content
+
+  return (
+    <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_extension_title')}>
+      {content}
     </SettingsSection>
   )
 }

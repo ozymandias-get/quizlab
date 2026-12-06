@@ -25,5 +25,5 @@ export function buildSettingsSidebarSections(
     id: groupId,
     label: t(`settings_group_${groupId}`),
     tabs: tabDefs.filter((tab) => tab.group === groupId)
-  }))
+  })).filter((section) => section.tabs.length > 0)
 }

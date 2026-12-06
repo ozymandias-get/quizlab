@@ -1,11 +1,5 @@
 import { parseHttpUrl, validateHttpUrl } from '@shared/lib/urlUtils'
 
-/** Returns an i18n error key when the provider name is missing. */
-export function validateProviderName(value: string): string {
-  if (!value.trim()) return 'error_name_required'
-  return ''
-}
-
 /** Returns an i18n error key when the base URL is missing or malformed. */
 export function validateProviderBaseUrl(value: string): string {
   if (!value.trim()) return 'error_url_required'

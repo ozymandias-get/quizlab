@@ -9,15 +9,26 @@ import {
 } from '@app/providers/ai-context'
 import { useConfirmDialog } from '@shared/hooks'
 import { Logger } from '@shared/lib/logger'
-import { SettingsSection, SettingsTabIcon } from '@shared/ui/components/primitives'
+import { SettingsTabIcon } from '@shared/ui/components/primitives'
 import { GridIcon } from '@ui/components/Icons'
 
-import { memo, type MouseEvent, useCallback, useMemo, useState } from 'react'
+import { memo, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import AddAiModelForm from './models/AddAiModelForm'
 import AiModelList from './models/AiModelList'
+import ChromeIntegrationSection from './models/ChromeIntegrationSection'
+import GoogleSharedSessionSection from './models/GoogleSharedSessionSection'
+import PlatformDetails from './models/PlatformDetails'
+import {
+  findGoogleSessionView,
+  findPlatformSessionView,
+  isGoogleSharedSessionView
+} from './models/platformSessionMapping'
+import { useSelectorsTabController } from './selectors/hooks/useSelectorsTabController'
+import { resolveSelectorView } from './selectors/selectorView'
 import SettingsCollectionTabShell from './shared/SettingsCollectionTabShell'
+import { useSiteSessionsState } from './siteSessions/useSiteSessionsState'
 
 const MODELS_ICON = (
   <SettingsTabIcon>
@@ -25,18 +36,30 @@ const MODELS_ICON = (
   </SettingsTabIcon>
 )
 
-const ModelsTab = memo(() => {
+interface ModelsTabProps {
+  onClose?: () => void
+}
+
+const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
   const { enabledModels, favoriteModels, aiSites, defaultAiModel } = useAiModelsCatalog()
   const { setEnabledModels, setDefaultAiModel, toggleFavoriteModel } = useAiModelActions()
   const { reloadActiveContent } = useAiContentHostActions()
   const { t } = useTranslation()
+  const translate = useCallback(
+    (key: string, params?: Record<string, string>) => (params ? t(key, params) : t(key)),
+    [t]
+  )
   const { showError } = useToastActions()
   const { mutateAsync: deleteCustomAi, isPending: isDeleting } = useDeleteCustomAi()
   const { mutateAsync: clearAiModelData, isPending: isClearingModelData } = useClearAiModelData()
   const [showAddForm, setShowAddForm] = useState(false)
+  const [expandedPlatformId, setExpandedPlatformId] = useState<string | null>(null)
   const MIN_ENABLED_MODELS = 1
 
   const { confirm, props: confirmProps } = useConfirmDialog()
+  const sessions = useSiteSessionsState()
+  const selectorsController = useSelectorsTabController({ onCloseSettings: onClose })
+  const googleSectionRef = useRef<HTMLDivElement>(null)
 
   const modelsList = useMemo(() => Object.values(aiSites).map((site) => site.id), [aiSites])
 
@@ -67,9 +90,8 @@ const ModelsTab = memo(() => {
     [enabledModels, modelsList]
   )
 
-  const handleDeleteAi = useCallback(
-    async (e: MouseEvent, id: string, name: string) => {
-      e.stopPropagation()
+  const performDeleteAi = useCallback(
+    async (id: string, name: string) => {
       if (!(await confirm({ title: t('confirm_delete', { name }), variant: 'destructive' }))) return
 
       try {
@@ -109,6 +131,14 @@ const ModelsTab = memo(() => {
     ]
   )
 
+  const handleDeleteAi = useCallback(
+    async (event: MouseEvent, id: string, name: string) => {
+      event.stopPropagation()
+      await performDeleteAi(id, name)
+    },
+    [performDeleteAi]
+  )
+
   const handleAddSuccess = useCallback(
     (id: string) => {
       if (id && !enabledModels.includes(id)) {
@@ -118,9 +148,8 @@ const ModelsTab = memo(() => {
     [enabledModels, setEnabledModels]
   )
 
-  const handleClearModelData = useCallback(
-    async (e: MouseEvent, id: string, name: string, onConfirmed?: () => void) => {
-      e.stopPropagation()
+  const performClearModelData = useCallback(
+    async (id: string, name: string, onConfirmed?: () => void) => {
       if (
         !(await confirm({
           title: t('confirm_clear_ai_model_data', { name }),
@@ -145,6 +174,104 @@ const ModelsTab = memo(() => {
     [t, aiSites, clearAiModelData, reloadActiveContent, showError, confirm]
   )
 
+  const handleClearModelData = useCallback(
+    async (event: MouseEvent, id: string, name: string, onConfirmed?: () => void) => {
+      event.stopPropagation()
+      await performClearModelData(id, name, onConfirmed)
+    },
+    [performClearModelData]
+  )
+
+  const handleToggleExpanded = useCallback((key: string) => {
+    setExpandedPlatformId((current) => (current === key ? null : key))
+  }, [])
+
+  const handleManageGoogleSession = useCallback(() => {
+    const element = googleSectionRef.current
+    if (!element) return
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    element.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'nearest'
+    })
+  }, [])
+
+  const googleView = useMemo(() => findGoogleSessionView(sessions.views), [sessions.views])
+
+  const renderDetails = useCallback(
+    (key: string) => {
+      const site = aiSites[key]
+      if (!site) return null
+      const sessionView = findPlatformSessionView(key, sessions.views)
+      const selectorView = resolveSelectorView({
+        aiKey: key,
+        ai: site,
+        selectors: selectorsController.selectors,
+        tabs: selectorsController.tabs,
+        currentAI: selectorsController.currentAI,
+        hasContent: selectorsController.hasContent,
+        validation: selectorsController.validationState[key]
+      })
+
+      return (
+        <PlatformDetails
+          aiKey={key}
+          site={site}
+          t={translate}
+          isEnabled={enabledModels.includes(key)}
+          isDefault={defaultAiModel === key}
+          isDeleting={isDeleting}
+          isClearingData={isClearingModelData}
+          onSetDefault={() => setDefaultAiModel(key)}
+          onClearData={() => void performClearModelData(site.id, site.name)}
+          onDelete={() => void performDeleteAi(site.id, site.name)}
+          selectorView={selectorView}
+          isSavingSelectors={selectorsController.isSaving}
+          isDeletingSelectors={selectorsController.isDeleting}
+          isTestingSelectors={selectorsController.isTesting}
+          onOpenSite={selectorsController.handleOpenSite}
+          onSubmitModeChange={selectorsController.handleSubmitModeChange}
+          onTestSelectors={selectorsController.handleTestSelectors}
+          onDeleteSelectors={selectorsController.handleDeleteSelectors}
+          sessionView={sessionView}
+          isGoogleSharedSession={isGoogleSharedSessionView(sessionView)}
+          isSessionBusy={sessions.isBusy}
+          onToggleSession={sessions.onToggle}
+          onManageGoogleSession={handleManageGoogleSession}
+        />
+      )
+    },
+    [
+      aiSites,
+      sessions.views,
+      sessions.isBusy,
+      sessions.onToggle,
+      selectorsController.selectors,
+      selectorsController.tabs,
+      selectorsController.currentAI,
+      selectorsController.hasContent,
+      selectorsController.validationState,
+      selectorsController.isSaving,
+      selectorsController.isDeleting,
+      selectorsController.isTesting,
+      selectorsController.handleOpenSite,
+      selectorsController.handleSubmitModeChange,
+      selectorsController.handleTestSelectors,
+      selectorsController.handleDeleteSelectors,
+      enabledModels,
+      defaultAiModel,
+      isDeleting,
+      isClearingModelData,
+      setDefaultAiModel,
+      performClearModelData,
+      performDeleteAi,
+      handleManageGoogleSession,
+      translate
+    ]
+  )
+
   return (
     <>
       <SettingsCollectionTabShell
@@ -152,7 +279,7 @@ const ModelsTab = memo(() => {
         showAddForm={showAddForm}
         addLabel={t('add_custom_ai')}
         cancelLabel={t('cancel')}
-        description={t('ai_platforms_description')}
+        description={t('ai_platforms_unified_description')}
         onToggleAddForm={() => setShowAddForm((current) => !current)}
         addForm={
           <AddAiModelForm
@@ -163,7 +290,33 @@ const ModelsTab = memo(() => {
           />
         }
         list={
-          <SettingsSection icon={<GridIcon className="h-4 w-4" />} title={t('ai_platforms')}>
+          <div className="flex flex-col gap-4">
+            <ChromeIntegrationSection
+              t={sessions.t}
+              isBusy={sessions.isBusy}
+              canClearAll={sessions.canClearAll}
+              clearProgress={sessions.clearProgress}
+              failedClearSites={sessions.failedClearSites}
+              onClearAll={sessions.onClearAll}
+              onRetryFailedClear={sessions.onRetryFailedClear}
+              confirmProps={sessions.confirmProps}
+              riskItems={sessions.riskItems}
+              mitigationItems={sessions.mitigationItems}
+              pairingOpen={sessions.pairingOpen}
+              openPairing={sessions.openPairing}
+              closePairing={sessions.closePairing}
+            />
+
+            {googleView && (
+              <GoogleSharedSessionSection
+                ref={googleSectionRef}
+                view={googleView}
+                isBusy={sessions.isBusy}
+                onToggle={sessions.onToggle}
+                t={sessions.t}
+              />
+            )}
+
             <AiModelList
               modelsList={modelsList}
               enabledModels={enabledModels}
@@ -179,19 +332,23 @@ const ModelsTab = memo(() => {
               defaultAiModel={defaultAiModel}
               setDefaultAiModel={setDefaultAiModel}
               t={t}
+              expandedPlatformId={expandedPlatformId}
+              onToggleExpanded={handleToggleExpanded}
+              renderDetails={renderDetails}
+              showRowDelete={false}
+              showRowDefault={false}
             />
-          </SettingsSection>
-        }
-        footer={
-          <div className="border-border space-y-1 border-t px-1 pt-4">
-            <p className="text-ql-12 text-muted">
-              {t('active_platforms')}:{' '}
-              <span className="text-foreground tabular-nums">
-                {enabledModelsCount} / {modelsList.length}
-              </span>{' '}
-              {t('ai_platforms_count')}
-            </p>
-            <p className="text-ql-12 text-muted">{t('ai_platforms_hint')}</p>
+
+            <div className="border-border space-y-1 border-t px-1 pt-4">
+              <p className="text-ql-12 text-muted">
+                {t('active_platforms')}:{' '}
+                <span className="text-foreground tabular-nums">
+                  {enabledModelsCount} / {modelsList.length}
+                </span>{' '}
+                {t('ai_platforms_count')}
+              </p>
+              <p className="text-ql-12 text-muted">{t('ai_platforms_hint')}</p>
+            </div>
           </div>
         }
       />

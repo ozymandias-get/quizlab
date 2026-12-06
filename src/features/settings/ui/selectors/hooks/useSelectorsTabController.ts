@@ -12,7 +12,6 @@ import { useToastActions } from '@app/providers'
 import {
   useAiContent,
   useAiContentPresence,
-  useAiSites,
   useAiTabActions,
   useAiTabFocus,
   useAiTabsList
@@ -31,7 +30,7 @@ import {
   hasSelectorLocator,
   normalizeSelectorsData
 } from '../selectorUtils'
-import type { AiEntry, SelectorEntry, ValidationState } from '../types'
+import type { SelectorEntry, ValidationState } from '../types'
 
 interface UseSelectorsTabControllerOptions {
   onCloseSettings?: () => void
@@ -43,7 +42,6 @@ const OPEN_TAB_TEST_TIMEOUT_MS = 15_000
 export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabControllerOptions) {
   const { tabs } = useAiTabsList()
   const { activeTabId, currentAI } = useAiTabFocus()
-  const aiSites = useAiSites()
   const { getContentController } = useAiContent()
   const { hasActiveContent } = useAiContentPresence()
   const { openAiWorkspace } = useAiTabActions()
@@ -54,15 +52,9 @@ export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabCo
   const { mutateAsync: saveAiConfig, isPending: isSaving } = useSaveAiConfig()
   const { mutateAsync: generateValidateSelectorsScript, isPending: isTesting } =
     useGenerateValidateSelectorsScript()
-  const [expandedIds, setExpandedIds] = useState<string[]>([])
   const [validationState, setValidationState] = useState<Record<string, ValidationState>>({})
 
   const selectors = useMemo(() => normalizeSelectorsData(selectorsData), [selectorsData])
-
-  const aiEntries = useMemo<AiEntry[]>(
-    () => Object.entries(aiSites).map(([key, ai]) => ({ key, ai })),
-    [aiSites]
-  )
 
   const handleDeleteSelectors = useCallback(
     async (hostname: string) => {
@@ -79,12 +71,6 @@ export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabCo
     },
     [deleteConfig, t, showError]
   )
-
-  const handleToggleExpanded = useCallback((id: string) => {
-    setExpandedIds((current) =>
-      current.includes(id) ? current.filter((entryId) => entryId !== id) : [...current, id]
-    )
-  }, [])
 
   const handleSubmitModeChange = useCallback(
     async (hostname: string, nextMode: SubmitMode) => {
@@ -109,12 +95,11 @@ export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabCo
   }, [])
 
   const handleOpenSite = useCallback(
-    (aiKey: string, cardId: string) => {
-      // The manual pick now runs in the Chrome extension. Opening the platform
-      // here keeps the card expanded and shows where the user will pick; the
-      // selector arrives through the bridge and lands in this same store.
-      setExpandedIds((current) => (current.includes(cardId) ? current : [...current, cardId]))
-      setCardValidation(cardId, { status: 'idle' })
+    (aiKey: string) => {
+      // The manual pick runs in the Chrome extension. Opening the platform here
+      // shows where the user will pick; the selector arrives through the bridge
+      // and lands in this same store.
+      setCardValidation(aiKey, { status: 'idle' })
       openAiWorkspace(aiKey)
       onCloseSettings?.()
     },
@@ -336,14 +321,11 @@ export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabCo
     currentAI,
     hasContent: hasActiveContent,
     selectors,
-    aiEntries,
-    expandedIds,
     validationState,
     isSaving,
     isDeleting,
     isTesting,
     handleDeleteSelectors,
-    handleToggleExpanded,
     handleSubmitModeChange,
     handleOpenSite,
     handleTestSelectors

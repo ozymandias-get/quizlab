@@ -38,4 +38,17 @@ describe('settings tab registry', () => {
   it('offers no Notifications tab', () => {
     expect(SETTINGS_TABS.map((tab) => tab.id)).not.toContain('notifications')
   })
+
+  it('no longer offers Selectors or Session Import as separate tabs', () => {
+    const ids = SETTINGS_TABS.map((tab) => tab.id)
+    expect(ids).not.toContain('selectors')
+    expect(ids).not.toContain('site-sessions')
+  })
+
+  it.each([
+    ['Selectors', 'selectors'],
+    ['Session Import', 'site-sessions']
+  ])('routes the legacy %s deep link to AI Platforms', (_label, legacyId) => {
+    expect(toSettingsTabId(legacyId)).toBe('models')
+  })
 })

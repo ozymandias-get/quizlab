@@ -17,15 +17,7 @@ export interface SiteSessionCardProps {
   onToggle: (siteId: string) => void
   /** True while this site's session is being cleared in a bulk run. */
   isClearing?: boolean
-  t: SiteSessionTranslate
-}
-
-export interface SiteSessionListProps {
-  /** The rows in the order the service returned them. */
-  views: SiteSessionView[]
-  disabled: boolean
-  onToggle: (siteId: string) => void
-  /** Sites currently waiting for a bulk clear. */
-  clearingSiteIds?: string[]
+  /** Render without the card surface when a Section already groups it. */
+  embedded?: boolean
   t: SiteSessionTranslate
 }

@@ -1,13 +1,12 @@
 import { getSiteSessionMemberAppName } from '@shared-core/constants/siteSessionMemberApps'
-import type { SiteSessionView } from '@shared-core/types/siteSession'
 
 import { InlineSpinner, WithTooltip } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
-import i18next from 'i18next'
 import { memo } from 'react'
 
 import SettingsToggleSwitch from '../shared/SettingsToggleSwitch'
+import { getSiteSessionImportedAt, getSiteSessionStatusDotTone } from './sessionStatus'
 import type { SiteSessionCardProps } from './types'
 
 /**
@@ -26,32 +25,6 @@ function idHash(value: string): string {
   return (hash >>> 0).toString(36)
 }
 
-/** Colour of the readiness dot next to the status summary. */
-function statusDotTone(status: SiteSessionView['status']): string {
-  switch (status) {
-    case 'imported':
-    case 'imported_unverified':
-    case 'manual_session':
-      // Transfer completed or local data exists, but the app has no reliable
-      // proof that the site is signed in. A neutral colour keeps this apart
-      // from the green "ready" signal.
-      return 'bg-sky-500'
-    case 'extension_connected':
-      return 'bg-emerald-500'
-    case 'import_failed':
-      return 'bg-danger'
-    case 'sign_in_required':
-    case 'signed_out':
-    case 'no_cookies_in_browser':
-    case 'permission_missing':
-    case 'extension_missing':
-    case 'extension_outdated':
-      return 'bg-amber-500'
-    default:
-      return 'bg-default'
-  }
-}
-
 /**
  * One site: favicon and name on the left, host/app subtitle and the readiness
  * summary in the middle, and the independent switch on the far right.
@@ -61,6 +34,7 @@ function SiteSessionCard({
   disabled,
   onToggle,
   isClearing = false,
+  embedded = false,
   t
 }: SiteSessionCardProps) {
   const idBase = `site-session-${idHash(view.siteId)}`
@@ -80,19 +54,19 @@ function SiteSessionCard({
   // The cookie import is worth showing even when the row cannot claim a
   // verified sign-in: the user can see that the transfer itself happened and
   // that only the in-app sign-in is left.
-  const importedAt =
-    (view.status === 'imported' ||
-      view.status === 'imported_unverified' ||
-      view.status === 'sign_in_required') &&
-    view.importedAt
-      ? new Date(view.importedAt).toLocaleString(i18next.language === 'tr' ? 'tr-TR' : 'en-US')
-      : null
+  const importedAt = getSiteSessionImportedAt(view.status, view.importedAt)
   // Every row carries the same visible label, so the switch names its own row:
   // a screen reader has to tell the sites apart.
   const switchLabel = `${t('ws_toggle_label')} — ${t(view.labelKey)} (${view.hostname})`
 
   return (
-    <div className="border-border bg-surface flex flex-col gap-2.5 rounded-xl border p-4">
+    <div
+      className={
+        embedded
+          ? 'flex flex-col gap-2.5'
+          : 'border-border bg-surface flex flex-col gap-2.5 rounded-xl border p-4'
+      }
+    >
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span
@@ -126,7 +100,7 @@ function SiteSessionCard({
             <p className="text-ql-11 text-muted mt-1 flex min-w-0 items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className={`size-1.5 shrink-0 rounded-full ${statusDotTone(view.status)}`}
+                className={`size-1.5 shrink-0 rounded-full ${getSiteSessionStatusDotTone(view.status)}`}
               />
               <span className="truncate">{t(`ws_status_${view.status}`)}</span>
             </p>

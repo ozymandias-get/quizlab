@@ -176,5 +176,11 @@
   "ws_profile_remove_partial": "Chrome profili kaldırılmadı. Aktarılan oturumların bir kısmı silindi, kalanı silinemedi.",
   "ws_profile_remove_partial_reimport": "Chrome profili kaldırılmadı. Aktarılan oturumların bir kısmı silindi ve eski profilden yeniden aktarım istendi.",
   "ws_profile_remove_error": "Chrome profili kaldırılamadı.",
-  "ws_profile_hint": "Başka bir profil eklemek için aynı eklentiyi o Chrome profiline kurun ve eklenti penceresini açın. Yeni profil bir sonraki numarayı alır; kaldırılan profilin numarası yeniden kullanılmaz."
+  "ws_profile_hint": "Başka bir profil eklemek için aynı eklentiyi o Chrome profiline kurun ve eklenti penceresini açın. Yeni profil bir sonraki numarayı alır; kaldırılan profilin numarası yeniden kullanılmaz.",
+  "ws_session_unavailable": "Bu platform için Chrome oturum aktarımı kullanılamıyor. Özel platformlar oturumunu uygulama içinde tutar.",
+  "ws_google_shared_title": "Google Ortak Oturumu",
+  "ws_google_shared_description": "Gemini, AI Studio, NotebookLM ve Google Drive tek bir oturum kümesini paylaşır.",
+  "ws_google_shared_member_title": "Bu platform Google ortak oturumunu kullanır",
+  "ws_google_shared_member_desc": "Aktarım anahtarı ve durumu tek bir Google bölümünden yönetilir. Buradan kapatmak diğer Google uygulamalarını da etkiler.",
+  "ws_google_shared_manage_btn": "Ortak Google oturumunu yönet"
 }

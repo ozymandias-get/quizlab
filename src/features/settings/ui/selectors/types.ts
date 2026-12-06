@@ -1,14 +1,9 @@
 import type {
-  AiPlatform,
   AiSelectorConfig,
   AutomationExecutionDiagnostics,
   SelectorHealth,
   SubmitMode
 } from '@shared-core/types'
-
-export interface SelectorsTabProps {
-  onCloseSettings?: () => void
-}
 
 export interface SelectorEntry {
   hostname: string
@@ -29,11 +24,6 @@ export interface ValidationState {
 export interface SubmitModeOption {
   value: SubmitMode
   labelKey: string
-}
-
-export interface AiEntry {
-  key: string
-  ai: AiPlatform
 }
 
 export interface HealthTone {

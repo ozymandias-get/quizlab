@@ -18,7 +18,6 @@ export {
   InfoIcon,
   LanguageIcon,
   SelectionIcon,
-  SelectorIcon,
   SettingsIcon,
   SliderIcon
 } from './icons/IconsUI'
