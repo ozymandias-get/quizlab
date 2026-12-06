@@ -269,10 +269,12 @@ function PdfTabStrip({
         )}
 
         <div className="flex shrink-0">
+          {/* Same top-edge rule as the AI strip: keep the bubble in the DOM
+              strip band instead of asking it to flip over the content. */}
           <ToolbarButton
             icon={Maximize2}
             tooltip={isFocusable ? t('pdf_focus') : t('pdf_focus_no_doc')}
-            tooltipSide="top"
+            tooltipSide="left"
             tooltipAvoidCollisions={false}
             disabled={!isFocusable}
             onClick={handleTogglePdfFocus}

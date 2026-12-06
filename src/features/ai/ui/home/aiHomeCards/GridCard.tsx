@@ -178,12 +178,22 @@ const GridCard = memo<GridCardProps>(function GridCard({
           {onToggleFavorite && (
             <button
               type="button"
+              data-favorite-toggle={itemId}
               aria-pressed={isFavorite}
-              aria-label={t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')}
-              title={t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')}
+              aria-label={`${t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')}: ${displayName}`}
+              title={`${t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')}: ${displayName}`}
               onClick={(event) => {
                 event.stopPropagation()
                 onToggleFavorite(itemId)
+                // Adding or removing a favorite moves the card between the
+                // favorites and active grids. The old DOM node unmounts, so
+                // restore focus to the same platform's new star control.
+                requestAnimationFrame(() => {
+                  const nextControl = [
+                    ...document.querySelectorAll<HTMLElement>('[data-favorite-toggle]')
+                  ].find((element) => element.dataset.favoriteToggle === itemId)
+                  nextControl?.focus()
+                })
               }}
               className="text-muted hover:text-foreground hover:bg-default focus-visible:ring-focus motion-normal absolute end-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >

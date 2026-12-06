@@ -10,13 +10,19 @@ export const AI_TAB_MIN_WIDTH = 132
 /** The pill's own max width; a long label is ellipsized, never widened past this. */
 export const AI_TAB_MAX_WIDTH = 240
 const AI_TAB_GAP = 6
-const HOME_BUTTON_WIDTH = 32
-const REFRESH_BUTTON_WIDTH = 32
-const PIN_BUTTON_WIDTH = 32
+/**
+ * Every fixed AI-strip control renders at the compact 28px contract. Keeping
+ * the numbers here in sync with `ToolbarButton` is what lets the capacity pass
+ * reserve the real rows; a mismatch used to let the controls overflow before
+ * a single pill had been hidden.
+ */
+const HOME_BUTTON_WIDTH = 28
+const REFRESH_BUTTON_WIDTH = 28
+const PIN_BUTTON_WIDTH = 28
 const SETTINGS_BUTTON_WIDTH = 28
 const FOCUS_BUTTON_WIDTH = 28
 const DIVIDER_WIDTH = 1
-const OVERFLOW_BUTTON_WIDTH = 44
+const OVERFLOW_BUTTON_WIDTH = 28
 const ROW_GAP = 6
 
 interface AiTabStripCapacity {

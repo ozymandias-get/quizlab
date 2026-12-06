@@ -19,6 +19,7 @@ const AiTabStripRefreshButton = memo(function AiTabStripRefreshButton({
       <ToolbarButton
         icon={RefreshCw}
         disabled={disabled}
+        size="compact"
         tooltip={title}
         tooltipSide="top"
         tooltipAvoidCollisions={false}

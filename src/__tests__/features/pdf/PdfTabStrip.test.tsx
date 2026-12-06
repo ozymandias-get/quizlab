@@ -2,7 +2,7 @@ import type { PdfTab } from '@features/pdf/hooks/types'
 import PdfTabStrip from '@features/pdf/ui/components/PdfTabStrip'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockToggleFocusMode = vi.fn()
@@ -78,6 +78,18 @@ describe('PdfTabStrip focus control', () => {
     fireEvent.click(focus)
 
     expect(mockToggleFocusMode).toHaveBeenCalledWith('pdf')
+  })
+
+  it('still opens the focus tooltip from the top strip', async () => {
+    renderStrip([makeTab({ file: { name: 'document.pdf' } as never })])
+    const focus = screen.getByRole('button', { name: 'pdf_focus' })
+
+    fireEvent.pointerDown(document.body)
+    fireEvent.pointerEnter(focus)
+
+    // jsdom cannot report the resolved floating position; the `left` placement
+    // contract is asserted in the tooltip primitive test and checked visually.
+    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent('pdf_focus'))
   })
 
   it('disables focus for an empty placeholder tab', () => {

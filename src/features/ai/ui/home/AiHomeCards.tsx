@@ -29,29 +29,51 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
 }: AiHomeCardGridProps) {
   const [reorderAnnouncement, setReorderAnnouncement] = useState('')
   const gridStyle = useMemo(() => ({ gridTemplateColumns: cardColumns }), [cardColumns])
+  const visibleIds = useMemo(() => ids.filter((id) => Boolean(aiSites[id])), [aiSites, ids])
 
   const {
+    dragItemRef,
+    dragOverItemRef,
     handleDragOver: onGridDragOver,
     handleDragLeave: onGridDragLeave,
+    handleDrop: onGridDrop,
+    handleDragEnd: onGridDragEnd,
     moveItem: moveGridItem
   } = dragState
 
   // The hook's `handleDragOver` is `(event, id) => void` (React DOM ordering),
   // but `GridCard`'s prop signature is `(id, event) => void` (curried). This
-  // adapter swaps the args. `onGridDragOver` is itself a stable `useCallback`
-  // from the hook (decoupled from `dragState` identity changes), so `GridCard`
-  // memo guards hold across `draggingId`/`dragOverId` updates.
+  // adapter swaps the args and rejects a drag that started in another rendered
+  // group (for example "other active" over "all platforms"): the shared hook
+  // owns the full catalogue order, but a cross-group drop has no visible
+  // meaning and must not reorder either list.
   const handleCardDragOver = useCallback(
-    (itemId: string, event: DragEvent<Element>) => onGridDragOver(event, itemId),
-    [onGridDragOver]
+    (itemId: string, event: DragEvent<Element>) => {
+      const from = dragItemRef.current
+      if (!from || !visibleIds.includes(from) || !visibleIds.includes(itemId)) return
+      onGridDragOver(event, itemId)
+    },
+    [dragItemRef, onGridDragOver, visibleIds]
+  )
+
+  const handleCardDrop = useCallback(
+    (event: DragEvent<Element>) => {
+      const from = dragItemRef.current
+      const to = dragOverItemRef.current
+      if (!from || !to || !visibleIds.includes(from) || !visibleIds.includes(to)) {
+        event.preventDefault()
+        onGridDragEnd()
+        return
+      }
+      onGridDrop(event)
+    },
+    [dragItemRef, dragOverItemRef, onGridDragEnd, onGridDrop, visibleIds]
   )
 
   const handleCardDragLeave = useCallback(
     (itemId: string, event: DragEvent<Element>) => onGridDragLeave(event, itemId),
     [onGridDragLeave]
   )
-
-  const visibleIds = useMemo(() => ids.filter((id) => Boolean(aiSites[id])), [aiSites, ids])
 
   const handleCardMove = useCallback(
     (itemId: string, delta: -1 | 1) => {
@@ -89,7 +111,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
               onDragLeave={handleCardDragLeave}
               onDragOver={handleCardDragOver}
               onDragStart={dragState.handleDragStart}
-              onDrop={dragState.handleDrop}
+              onDrop={handleCardDrop}
               onMove={handleCardMove}
               onToggleFavorite={onToggleFavorite}
               site={site}

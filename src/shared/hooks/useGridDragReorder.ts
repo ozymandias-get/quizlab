@@ -10,6 +10,8 @@ import {
 
 export interface GridDragReorderState {
   dragItemRef: MutableRefObject<string | null>
+  /** Synchronous drop target; lets a grid validate a group before the drop. */
+  dragOverItemRef: MutableRefObject<string | null>
   draggingId: string | null
   dragOverId: string | null
   handleDragEnd: () => void
@@ -160,6 +162,7 @@ export function useGridDragReorder(
   return useMemo(
     () => ({
       dragItemRef,
+      dragOverItemRef,
       draggingId,
       dragOverId,
       handleDragEnd,
@@ -171,6 +174,7 @@ export function useGridDragReorder(
     }),
     [
       dragItemRef,
+      dragOverItemRef,
       draggingId,
       dragOverId,
       handleDragEnd,

@@ -19,6 +19,7 @@ const AiTabStripPinButton = memo(function AiTabStripPinButton({
       <ToolbarButton
         icon={Pin}
         disabled={disabled}
+        size="compact"
         tooltip={title}
         tooltipSide="top"
         tooltipAvoidCollisions={false}

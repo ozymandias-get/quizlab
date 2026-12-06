@@ -59,6 +59,7 @@ function AiOverflowMenu({
       <ToolbarButton
         ref={triggerRef}
         icon={MoreHorizontal}
+        size="compact"
         tooltip={tr('tab_more', 'More tabs')}
         tooltipSide="top"
         isActive={isOverflowOpen}

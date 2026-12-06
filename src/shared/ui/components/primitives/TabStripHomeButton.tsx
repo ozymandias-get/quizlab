@@ -1,5 +1,6 @@
 import { Home } from 'lucide-react'
 
+import type { IconButtonSize } from './icon-button'
 import { ToolbarButton } from './ToolbarButton'
 
 interface TabStripHomeButtonProps {
@@ -7,6 +8,8 @@ interface TabStripHomeButtonProps {
   tooltip: string
   onClick?: () => void
   className?: string
+  /** `compact` keeps the crowded AI strip inside a narrow panel. */
+  size?: IconButtonSize
   tooltipSide?: 'top' | 'right' | 'bottom' | 'left'
   tooltipAvoidCollisions?: boolean
 }
@@ -16,6 +19,7 @@ export function TabStripHomeButton({
   tooltip,
   onClick,
   className,
+  size = 'default',
   tooltipSide = 'top',
   tooltipAvoidCollisions = false
 }: TabStripHomeButtonProps) {
@@ -24,6 +28,7 @@ export function TabStripHomeButton({
       <ToolbarButton
         icon={Home}
         isActive={isActive}
+        size={size}
         tooltip={tooltip}
         tooltipSide={tooltipSide}
         tooltipAvoidCollisions={tooltipAvoidCollisions}

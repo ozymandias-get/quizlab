@@ -151,7 +151,12 @@ function AiTabStrip({
         onKeyDown={handleRowKeyDown}
         {...rowDragHandlers}
       >
-        <TabStripHomeButton isActive={showHome} tooltip={t('ai_home.home')} onClick={onShowHome} />
+        <TabStripHomeButton
+          isActive={showHome}
+          size="compact"
+          tooltip={t('ai_home.home')}
+          onClick={onShowHome}
+        />
 
         <AiTabStripRefreshButton
           disabled={Boolean(showHome) || tabs.length === 0 || !hasActiveContent}
@@ -201,10 +206,14 @@ function AiTabStrip({
         />
 
         <div className="flex shrink-0">
+          {/* The strip sits on the window's top edge. A top tooltip would be
+              clipped there, and flipping it downward would put the bubble under
+              the native AI view. Opening to the left keeps it inside the 44px
+              DOM strip band, where the managed view never composites. */}
           <ToolbarButton
             icon={Settings}
             tooltip={t('settings')}
-            tooltipSide="top"
+            tooltipSide="left"
             tooltipAvoidCollisions={false}
             size="compact"
             onClick={handleOpenSettings}
@@ -216,7 +225,7 @@ function AiTabStrip({
             <ToolbarButton
               icon={Sparkles}
               tooltip={t('ai_focus')}
-              tooltipSide="top"
+              tooltipSide="left"
               tooltipAvoidCollisions={false}
               size="compact"
               onClick={handleToggleFocus}

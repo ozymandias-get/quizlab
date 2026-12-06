@@ -100,6 +100,16 @@ describe('AI Home platform access', () => {
     expect(open).toHaveBeenCalledExactlyOnceWith('grok')
   })
 
+  it('reorders enabled platforms without changing which are enabled', () => {
+    render(<AiHomePage onOpenModel={vi.fn()} />)
+    fireEvent.dragStart(screen.getByRole('button', { name: 'ChatGPT' }).closest('[draggable]')!)
+    const claude = screen.getByRole('button', { name: 'Claude' }).closest('[draggable]')!
+    fireEvent.dragOver(claude, { dataTransfer: { dropEffect: 'move' } })
+    fireEvent.drop(claude)
+
+    expect(mockSetEnabled).toHaveBeenCalledExactlyOnceWith(['claude', 'chatgpt', 'poe'])
+  })
+
   it('does not enable disabled services while reordering the full catalogue', () => {
     mockEnabled = ['chatgpt', 'claude', 'grok']
     render(<AiHomePage onOpenModel={vi.fn()} />)
@@ -109,6 +119,18 @@ describe('AI Home platform access', () => {
     fireEvent.dragOver(perplexity, { dataTransfer: { dropEffect: 'move' } })
     fireEvent.drop(perplexity)
     expect(mockSetEnabled).toHaveBeenCalledExactlyOnceWith(['chatgpt', 'claude', 'grok'])
+  })
+
+  it('rejects a cross-group drop between active and disabled platforms', () => {
+    render(<AiHomePage onOpenModel={vi.fn()} />)
+    const all = showcaseAllPlatforms()
+
+    fireEvent.dragStart(screen.getByRole('button', { name: 'ChatGPT' }).closest('[draggable]')!)
+    const perplexity = all.getByRole('button', { name: 'Perplexity' }).closest('[draggable]')!
+    fireEvent.dragOver(perplexity, { dataTransfer: { dropEffect: 'move' } })
+    fireEvent.drop(perplexity)
+
+    expect(mockSetEnabled).not.toHaveBeenCalled()
   })
 
   it('explains how to add favorites when the list is empty', () => {
@@ -161,8 +183,10 @@ describe('AI Home platform access', () => {
     const open = vi.fn()
     render(<AiHomePage onOpenModel={open} />)
     const section = favoritesSection()
+    const favorite = section.getByRole('button', { name: /remove_favorite_model/ })
 
-    fireEvent.click(section.getByRole('button', { name: 'remove_favorite_model' }))
+    expect(favorite).toHaveAccessibleName(/Poe/)
+    fireEvent.click(favorite)
 
     expect(mockToggleFavorite).toHaveBeenCalledWith('poe')
     expect(open).not.toHaveBeenCalled()

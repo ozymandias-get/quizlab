@@ -194,6 +194,21 @@ describe('Tooltip', () => {
     expect(hint).toHaveAttribute('data-placement', 'top')
   })
 
+  it('resolves the left placement used by top-strip controls', () => {
+    render(
+      <Tooltip defaultOpen>
+        <TooltipTrigger>Trigger</TooltipTrigger>
+        <TooltipContent side="left" avoidCollisions={false}>
+          Hint
+        </TooltipContent>
+      </Tooltip>
+    )
+
+    // The top strip opens its bubbles sideways so they stay inside the DOM
+    // band instead of running off the window edge or under a native view.
+    expect(screen.getByRole('tooltip')).toHaveAttribute('data-placement', 'left')
+  })
+
   it('forwards a caller ref to the asChild trigger element', () => {
     const ref = React.createRef<HTMLElement>()
     render(

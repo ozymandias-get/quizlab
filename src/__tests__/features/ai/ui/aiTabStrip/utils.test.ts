@@ -69,13 +69,13 @@ describe('getMaxVisibleAiTabs', () => {
   })
 
   it('reserves the same chrome width that the measurement pass subtracts', () => {
-    expect(getAiTabStripChromeWidth({ hasHome: true, hasRefresh: true })).toBe(133)
-    expect(getAiTabStripChromeWidth()).toBe(69)
+    expect(getAiTabStripChromeWidth({ hasHome: true, hasRefresh: true })).toBe(109)
+    expect(getAiTabStripChromeWidth()).toBe(53)
   })
 
   it('does not reserve the overflow button when no tab is hidden', () => {
     expect(getAiTabStripChromeWidth({ hasHome: true, hasRefresh: true, hasOverflow: false })).toBe(
-      89
+      81
     )
   })
 
@@ -89,7 +89,33 @@ describe('getMaxVisibleAiTabs', () => {
         hasFocus: true,
         hasOverflow: true
       })
-    ).toBe(239)
+    ).toBe(211)
+  })
+
+  it('fits every fixed control in the narrowest supported AI content box', () => {
+    // 400px minimum AI panel, 152px Windows caption reserve, 24px row padding.
+    const narrowestContentWidth = 400 - 152 - 24
+    const allFixedControls = getAiTabStripChromeWidth({
+      hasHome: true,
+      hasRefresh: true,
+      hasPin: true,
+      hasSettings: true,
+      hasFocus: true,
+      hasOverflow: true
+    })
+
+    expect(allFixedControls).toBeLessThan(narrowestContentWidth)
+    // Even at zero visible pills the controls cannot collide with each other.
+    expect(
+      getMaxVisibleAiTabs(narrowestContentWidth, {
+        hasHome: true,
+        hasRefresh: true,
+        hasPin: true,
+        hasSettings: true,
+        hasFocus: true,
+        hasOverflow: true
+      })
+    ).toBe(0)
   })
 
   it('only reserves overflow when the tab list actually exceeds the roomier estimate', () => {
