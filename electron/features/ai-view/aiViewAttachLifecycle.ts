@@ -53,6 +53,12 @@ function applyUserAgent(webContents: WebContents): void {
   }
 }
 
+interface LivePartitionClaim {
+  release: () => void
+  /** Set once the claim belongs to the guest (or was already released). */
+  transferred: boolean
+}
+
 /**
  * Best-effort teardown for a view whose setup threw before the caller had a
  * usable entry to destroy.
@@ -91,7 +97,12 @@ function cleanupPartialAttach(viewId: string, entry: ManagedAiView): void {
     // The view was never registered with the window.
   }
   try {
-    if (!entry.webContents.isDestroyed()) entry.webContents.close()
+    if (!entry.webContents.isDestroyed()) {
+      // An unregistered partial guest must enter the same pending-close ledger
+      // as a normal teardown: a failed close keeps it visible to platform
+      // deletion, and the partition stays protected until `destroyed` arrives.
+      requestGuestClose(entry)
+    }
   } catch (error) {
     Logger.warn('[AiView] Failed to close a partial WebContents:', error)
   }
@@ -110,7 +121,7 @@ function attachResolved(
   viewId: string,
   request: AiViewAttachRequest,
   target: AiViewTarget,
-  releaseLivePartition: () => void
+  claim: LivePartitionClaim
 ): AiViewAttachResponse {
   const sourceKey = sourceKeyOf(request.source)
   const current = views.get(viewId)
@@ -118,7 +129,8 @@ function attachResolved(
   if (existing && existing.sourceKey === sourceKey && existing.partition === target.partition) {
     // The existing guest already owns the partition; this attach only borrowed
     // one more live reference while it waited for a sweep to finish.
-    releaseLivePartition()
+    claim.transferred = true
+    claim.release()
     const window = getMainWindow()
     if (window && !window.isDestroyed()) {
       const children = (window.contentView as unknown as { children?: unknown[] })?.children
@@ -175,7 +187,8 @@ function attachResolved(
   } catch (error) {
     // The guest never existed, so the attach's live reference must be returned
     // instead of waiting for a `destroyed` event that will never fire.
-    releaseLivePartition()
+    claim.transferred = true
+    claim.release()
     throw error
   }
 
@@ -183,8 +196,12 @@ function attachResolved(
   // Hold the partition until Chromium really destroys this guest. A destroy
   // entry leaves `views` before `close()` settles, so releasing there would
   // re-expose a partition that is still winding down to a disk sweep.
-  webContents.once('destroyed', releaseLivePartition)
-  if (webContents.isDestroyed()) releaseLivePartition()
+  webContents.once('destroyed', claim.release)
+  // From this point the guest owns the live reference. A later setup failure
+  // must not release it early: close() is asynchronous and the partition stays
+  // protected until `destroyed` fires.
+  claim.transferred = true
+  if (webContents.isDestroyed()) claim.release()
   const generation = nextGeneration()
   const entry: ManagedAiView = {
     view,
@@ -290,10 +307,9 @@ function attachResolved(
 
     return { ...snapshotOf(entry) }
   } catch (error) {
-    // `cleanupPartialAttach` closes the guest when it was registered; the
-    // destroyed listener releases then. Releasing here as well is idempotent
-    // and covers a throw before registration.
-    releaseLivePartition()
+    // The claim was already transferred to the guest above. `cleanupPartialAttach`
+    // closes it (through the pending-close ledger); only `destroyed` releases
+    // the partition, so an asynchronous close cannot be outrun by a sweep.
     cleanupPartialAttach(viewId, entry)
     throw error
   }
@@ -324,11 +340,35 @@ export function attachAiView(request: AiViewAttachRequest): Promise<AiViewAttach
     // Register ownership before the native guest exists, after waiting for a
     // destructive sweep of the same partition. This is the only partition-wide
     // wait in the attach path; other partitions are unaffected.
-    const releaseLivePartition = await beginPartitionAttach(target.partition)
+    const claim: LivePartitionClaim = {
+      release: await beginPartitionAttach(target.partition),
+      transferred: false
+    }
     try {
-      return attachResolved(viewId, request, target, releaseLivePartition)
+      // The wait above can outlive the platform record. Re-check the deletion
+      // guard first, then re-resolve the target: a deletion that finished while
+      // we waited has already removed its guard, so the stale target would
+      // otherwise recreate a removed platform's partition.
+      if (isDeletionBlocked(request.source)) {
+        throw new Error('platform_deletion_in_progress')
+      }
+      const currentTarget = await resolveAiViewTarget(request.source)
+      if (
+        !currentTarget ||
+        currentTarget.partition !== target.partition ||
+        currentTarget.url !== target.url
+      ) {
+        throw new Error('unknown_view_target')
+      }
+      // The target read is async too. A deletion that began or finished during
+      // it is caught by this final synchronous check, immediately before the
+      // view is created.
+      if (isDeletionBlocked(request.source)) {
+        throw new Error('platform_deletion_in_progress')
+      }
+      return attachResolved(viewId, request, currentTarget, claim)
     } catch (error) {
-      releaseLivePartition()
+      if (!claim.transferred) claim.release()
       throw error
     }
   })

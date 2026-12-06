@@ -13,10 +13,37 @@
  * test-only hook in the manager itself.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const addChildView = vi.fn()
 const removeChildView = vi.fn()
+
+const attachControl = vi.hoisted(() => ({
+  holdDestroyed: false,
+  closeErrorsRemaining: 0,
+  failConstructor: false
+}))
+
+const mainWindowState = vi.hoisted(() => ({
+  current: null as null | {
+    isDestroyed: () => boolean
+    contentView: {
+      addChildView: (...args: unknown[]) => unknown
+      removeChildView: (...args: unknown[]) => unknown
+    }
+    webContents: { isDestroyed: () => boolean; send: (...args: unknown[]) => unknown }
+  }
+}))
+
+const customPlatforms = vi.hoisted(() => ({
+  custom_1: {
+    id: 'custom_1',
+    name: 'Local',
+    displayName: 'Local',
+    url: 'https://local.test',
+    partition: 'persist:ai_custom_custom_1'
+  }
+}))
 
 const fromPartition = vi.hoisted(() => vi.fn())
 fromPartition.mockReturnValue({
@@ -37,6 +64,10 @@ class FakeWebContentsView {
   webContents: FakeWebContents
 
   constructor(options: { webPreferences: { partition: string }; [key: string]: unknown }) {
+    if (attachControl.failConstructor) {
+      attachControl.failConstructor = false
+      throw new Error('view constructor failed')
+    }
     WebContentsViewMock(options)
     this.viewId = `view-${FakeWebContentsView.allWebContents.length}`
     this.webContents = createFakeWebContents()
@@ -82,7 +113,12 @@ function createFakeWebContents(): FakeWebContents {
     reload: vi.fn(),
     close: vi.fn(() => {
       if (destroyed || closeScheduled) return
+      if (attachControl.closeErrorsRemaining > 0) {
+        attachControl.closeErrorsRemaining -= 1
+        throw new Error('close failed')
+      }
       closeScheduled = true
+      if (attachControl.holdDestroyed) return
       // Real Electron keeps `isDestroyed()` false immediately after close();
       // the flag flips and `destroyed` fires only when the close completes. A
       // microtask reproduces that ordering without a wall-clock wait.
@@ -136,14 +172,7 @@ vi.mock('electron', () => ({
 }))
 
 vi.mock('../../../app/windowManager.js', () => ({
-  getMainWindow: () => ({
-    isDestroyed: () => false,
-    contentView: {
-      addChildView: (...args: unknown[]) => addChildView(...args),
-      removeChildView: (...args: unknown[]) => removeChildView(...args)
-    },
-    webContents: { isDestroyed: () => false, send: vi.fn() }
-  })
+  getMainWindow: () => mainWindowState.current
 }))
 
 vi.mock('../../../app/window/permissionPolicy.js', () => ({
@@ -161,6 +190,13 @@ vi.mock('../../../features/ai/aiManager.js', () => ({
       displayName: 'ChatGPT',
       url: 'https://chatgpt.com',
       partition: 'persist:ai_chatgpt'
+    },
+    setupFail: {
+      id: 'setupFail',
+      name: 'Setup Fail',
+      displayName: 'Setup Fail',
+      url: 'https://setup-fail.test',
+      partition: 'persist:ai_setup_fail'
     }
   },
   INACTIVE_PLATFORMS: {},
@@ -200,23 +236,27 @@ vi.mock('../../../features/ai/customPlatformStore.js', () => ({
     if (storeGate.take()) {
       await new Promise<void>((resolve) => storeGate.register(resolve))
     }
-    return {
-      custom_1: {
-        id: 'custom_1',
-        name: 'Local',
-        displayName: 'Local',
-        url: 'https://local.test',
-        partition: 'persist:ai_custom_custom_1'
-      }
-    }
+    return customPlatforms
   }
 }))
 
+mainWindowState.current = {
+  isDestroyed: () => false,
+  contentView: {
+    addChildView: (...args: unknown[]) => addChildView(...args),
+    removeChildView: (...args: unknown[]) => removeChildView(...args)
+  },
+  webContents: { isDestroyed: () => false, send: vi.fn() }
+}
+
 const manager = await import('../../../features/ai-view/aiWebContentsViewManager.js')
 const { enqueueLifecycle } = await import('../../../features/ai-view/aiViewState.js')
+const { isLivePartition, resetLivePartitionsForTest, tryBeginPartitionCleanup } =
+  await import('../../../core/livePartitionRegistry.js')
 
 const CUSTOM = { kind: 'ai-platform' as const, modelId: 'custom_1' }
 const CHATGPT = { kind: 'ai-platform' as const, modelId: 'chatgpt' }
+const SETUP_FAIL = { kind: 'ai-platform' as const, modelId: 'setupFail' }
 
 /** Lets the attach reach the point where it is waiting on the store. */
 async function reachAttach(): Promise<void> {
@@ -543,6 +583,224 @@ describe('AiWebContentsViewManager - platform deletion guard', () => {
     manager.endPlatformDeletion('custom_1')
     expect(manager.isPlatformDeletionInProgress('custom_1')).toBe(false)
     expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
+  })
+})
+
+describe('AiWebContentsViewManager - partition ownership across deletion and failed attach', () => {
+  const PARTITION = 'persist:ai_custom_custom_1'
+  const originalCustom = {
+    id: 'custom_1',
+    name: 'Local',
+    displayName: 'Local',
+    url: 'https://local.test',
+    partition: PARTITION
+  }
+
+  function restoreCustomPlatform() {
+    customPlatforms.custom_1 = originalCustom
+  }
+
+  beforeEach(async () => {
+    await manager.destroyAllAiViews()
+    storeGate.releaseAll()
+    manager.endPlatformDeletion('custom_1')
+    attachControl.holdDestroyed = false
+    attachControl.closeErrorsRemaining = 0
+    attachControl.failConstructor = false
+    mainWindowState.current = {
+      isDestroyed: () => false,
+      contentView: {
+        addChildView: (...args: unknown[]) => addChildView(...args),
+        removeChildView: (...args: unknown[]) => removeChildView(...args)
+      },
+      webContents: { isDestroyed: () => false, send: vi.fn() }
+    }
+    restoreCustomPlatform()
+    resetLivePartitionsForTest()
+    WebContentsViewMock.mockClear()
+    addChildView.mockReset()
+  })
+
+  afterEach(async () => {
+    storeGate.releaseAll()
+    manager.endPlatformDeletion('custom_1')
+    attachControl.holdDestroyed = false
+    attachControl.closeErrorsRemaining = 0
+    attachControl.failConstructor = false
+    restoreCustomPlatform()
+    await manager.destroyAllAiViews()
+    resetLivePartitionsForTest()
+  })
+
+  it('rejects an attach when deletion starts while it waits for a cleanup lease', async () => {
+    const cleanupRelease = tryBeginPartitionCleanup(PARTITION)
+    expect(cleanupRelease).not.toBeNull()
+
+    const pending = manager.attachAiView({ viewId: 'tab-wait-delete', source: CUSTOM })
+    await reachAttach()
+    expect(WebContentsViewMock).not.toHaveBeenCalled()
+
+    expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
+    cleanupRelease?.()
+
+    await expect(pending).rejects.toThrow('platform_deletion_in_progress')
+    expect(WebContentsViewMock).not.toHaveBeenCalled()
+    expect(manager.getManagedAiView('tab-wait-delete')).toBeNull()
+    expect(isLivePartition(PARTITION)).toBe(false)
+
+    const lease = tryBeginPartitionCleanup(PARTITION)
+    expect(lease).not.toBeNull()
+    lease?.()
+  })
+
+  it('does not revive a platform deleted while the attach waits for cleanup', async () => {
+    const cleanupRelease = tryBeginPartitionCleanup(PARTITION)
+    expect(cleanupRelease).not.toBeNull()
+
+    const pending = manager.attachAiView({ viewId: 'tab-wait-deleted', source: CUSTOM })
+    await reachAttach()
+
+    expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
+    delete (customPlatforms as Record<string, unknown>).custom_1
+    manager.endPlatformDeletion('custom_1')
+    cleanupRelease?.()
+
+    await expect(pending).rejects.toThrow('unknown_view_target')
+    expect(WebContentsViewMock).not.toHaveBeenCalled()
+    expect(manager.getManagedAiView('tab-wait-deleted')).toBeNull()
+    expect(isLivePartition(PARTITION)).toBe(false)
+
+    const lease = tryBeginPartitionCleanup(PARTITION)
+    expect(lease).not.toBeNull()
+    lease?.()
+  })
+
+  it('keeps the partition protected until a partially attached guest is destroyed', async () => {
+    attachControl.holdDestroyed = true
+    addChildView.mockImplementationOnce(() => {
+      throw new Error('addChildView failed')
+    })
+
+    await expect(manager.attachAiView({ viewId: 'tab-partial', source: CUSTOM })).rejects.toThrow(
+      'addChildView failed'
+    )
+
+    const webContents = FakeWebContentsView.allWebContents.at(-1)!
+    expect(webContents.close).toHaveBeenCalledTimes(1)
+    expect(isLivePartition(PARTITION)).toBe(true)
+    expect(tryBeginPartitionCleanup(PARTITION)).toBeNull()
+
+    ;(webContents as unknown as { isDestroyed: () => boolean }).isDestroyed = () => true
+    webContents.emit('destroyed')
+    await Promise.resolve()
+
+    expect(isLivePartition(PARTITION)).toBe(false)
+    const lease = tryBeginPartitionCleanup(PARTITION)
+    expect(lease).not.toBeNull()
+    lease?.()
+  })
+
+  it('keeps protection when the partial guest close fails, then releases on the retried close', async () => {
+    attachControl.holdDestroyed = true
+    attachControl.closeErrorsRemaining = 1
+    addChildView.mockImplementationOnce(() => {
+      throw new Error('addChildView failed')
+    })
+
+    await expect(
+      manager.attachAiView({ viewId: 'tab-partial-close', source: CUSTOM })
+    ).rejects.toThrow('addChildView failed')
+
+    const webContents = FakeWebContentsView.allWebContents.at(-1)!
+    expect(webContents.close).toHaveBeenCalledTimes(1)
+    expect(isLivePartition(PARTITION)).toBe(true)
+    expect(tryBeginPartitionCleanup(PARTITION)).toBeNull()
+
+    expect(manager.beginPlatformDeletion('custom_1')).toBe(true)
+    const deleting = manager.destroyAiViewsForPlatform('custom_1')
+    await reachAttach()
+    expect(webContents.close).toHaveBeenCalledTimes(2)
+    expect(isLivePartition(PARTITION)).toBe(true)
+
+    ;(webContents as unknown as { isDestroyed: () => boolean }).isDestroyed = () => true
+    webContents.emit('destroyed')
+    await expect(deleting).resolves.toBeUndefined()
+    expect(isLivePartition(PARTITION)).toBe(false)
+  })
+
+  it('does not leak the live reference when the view constructor fails', async () => {
+    attachControl.failConstructor = true
+
+    await expect(
+      manager.attachAiView({ viewId: 'tab-constructor', source: CUSTOM })
+    ).rejects.toThrow('view constructor failed')
+
+    expect(isLivePartition(PARTITION)).toBe(false)
+    const lease = tryBeginPartitionCleanup(PARTITION)
+    expect(lease).not.toBeNull()
+    lease?.()
+  })
+
+  it('does not leak the live reference when session setup fails', async () => {
+    fromPartition.mockImplementationOnce(() => {
+      throw new Error('webRequest conflict')
+    })
+
+    await expect(
+      manager.attachAiView({ viewId: 'tab-session', source: SETUP_FAIL })
+    ).rejects.toThrow('session_setup_failed')
+
+    expect(WebContentsViewMock).not.toHaveBeenCalled()
+    expect(isLivePartition('persist:ai_setup_fail')).toBe(false)
+    const lease = tryBeginPartitionCleanup('persist:ai_setup_fail')
+    expect(lease).not.toBeNull()
+    lease?.()
+  })
+
+  it('does not leak the live reference when the main window is gone', async () => {
+    mainWindowState.current = null
+
+    await expect(manager.attachAiView({ viewId: 'tab-no-window', source: CUSTOM })).rejects.toThrow(
+      'main_window_unavailable'
+    )
+
+    expect(WebContentsViewMock).not.toHaveBeenCalled()
+    expect(isLivePartition(PARTITION)).toBe(false)
+    const lease = tryBeginPartitionCleanup(PARTITION)
+    expect(lease).not.toBeNull()
+    lease?.()
+  })
+
+  it('borrows no extra reference on a focus-mode reattach', async () => {
+    const first = await manager.attachAiView({ viewId: 'tab-reattach', source: CUSTOM })
+    const entry = manager.getManagedAiView('tab-reattach')!
+    expect(isLivePartition(PARTITION)).toBe(true)
+
+    const second = await manager.attachAiView({ viewId: 'tab-reattach', source: CUSTOM })
+
+    expect(second.generation).toBe(first.generation)
+    expect(manager.getManagedAiView('tab-reattach')).toBe(entry)
+    expect(isLivePartition(PARTITION)).toBe(true)
+    expect(tryBeginPartitionCleanup(PARTITION)).toBeNull()
+
+    await manager.destroyAiView('tab-reattach')
+    for (let turn = 0; turn < 4; turn += 1) await Promise.resolve()
+    expect(isLivePartition(PARTITION)).toBe(false)
+  })
+
+  it('keeps the partition protected while another guest of the same partition lives', async () => {
+    await manager.attachAiView({ viewId: 'tab-shared-1', source: CUSTOM })
+    await manager.attachAiView({ viewId: 'tab-shared-2', source: CUSTOM })
+
+    await manager.destroyAiView('tab-shared-1')
+    for (let turn = 0; turn < 4; turn += 1) await Promise.resolve()
+
+    expect(isLivePartition(PARTITION)).toBe(true)
+    expect(tryBeginPartitionCleanup(PARTITION)).toBeNull()
+
+    await manager.destroyAiView('tab-shared-2')
+    for (let turn = 0; turn < 4; turn += 1) await Promise.resolve()
+    expect(isLivePartition(PARTITION)).toBe(false)
   })
 })
 
