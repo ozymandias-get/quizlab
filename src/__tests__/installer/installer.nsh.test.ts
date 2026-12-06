@@ -60,9 +60,6 @@ describe('installer.nsh context-menu preference', () => {
     expect(installer).toContain(
       `ReadRegStr $QuizlabPdfMenuCommand HKCU "\${QUIZLAB_PDF_MENU_KEY}\\command" ""`
     )
-    expect(installer).toContain(
-      'ReadRegStr $QuizlabPdfMenuIcon HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon"'
-    )
     expect(installer).toContain('${OrIf} $QuizlabPdfMenuCommand != ""')
     expect(installer).toContain(
       'EnumRegKey $1 HKCU "Software\\Classes\\SystemFileAssociations\\.pdf\\shell" $0'
@@ -105,12 +102,19 @@ describe('installer.nsh context-menu preference', () => {
     expect(explicitOne).toBeLessThan(unreadable)
   })
 
-  it('restores the captured functional verb without inventing a preference', () => {
+  it('recovers with the current command instead of restoring an unverified one', () => {
     expect(unknownBranch).toContain('$QuizlabPdfMenuCommand != ""')
     expect(unknownBranch).toContain(
+      `WriteRegStr HKCU "\${QUIZLAB_PDF_MENU_KEY}\\command" "" '"$INSTDIR\\Quizlab Reader.exe" "%1"'`
+    )
+    expect(unknownBranch).toContain(
+      'WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon" "$INSTDIR\\Quizlab Reader.exe,0"'
+    )
+    expect(unknownBranch).not.toContain(
       `WriteRegStr HKCU "\${QUIZLAB_PDF_MENU_KEY}\\command" "" "$QuizlabPdfMenuCommand"`
     )
     expect(unknownBranch).not.toContain('QUIZLAB_INTEGRATIONS_KEY')
+    expect(installer).not.toContain('$QuizlabPdfMenuIcon')
   })
 
   it('rewrites an enabled entry to the current install directory with %1', () => {

@@ -33,7 +33,6 @@ Var QuizlabHadPreviousInstall
 Var QuizlabPdfMenuPreference
 Var QuizlabPdfMenuLabel
 Var QuizlabPdfMenuCommand
-Var QuizlabPdfMenuIcon
 Var QuizlabPdfMenuVerbExists
 Var QuizlabRegistryReadable
 
@@ -77,7 +76,6 @@ Var QuizlabRegistryReadable
   ${EndIf}
   ReadRegStr $QuizlabPdfMenuLabel HKCU "${QUIZLAB_PDF_MENU_KEY}" ""
   ReadRegStr $QuizlabPdfMenuCommand HKCU "${QUIZLAB_PDF_MENU_KEY}\command" ""
-  ReadRegStr $QuizlabPdfMenuIcon HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon"
 
   ; A label alone is not proof that the verb was intentionally disabled: an
   ; old/partial write can leave the label out while the command still exists.
@@ -133,9 +131,11 @@ Var QuizlabRegistryReadable
   ; default PDF handler — it only adds an extra right-click entry for .pdf
   ; files under SystemFileAssociations (ProgID-independent).
   ${If} $QuizlabPdfMenuPreference == "unknown"
-    ; The preference/state could not be read. The old uninstaller may already
-    ; have deleted the verb, so restore only the functional parts captured in
-    ; customInit. Never invent a preference in this branch.
+    ; The preference/state could not be read. A non-empty captured command is
+    ; only evidence that a verb existed; it may point at an old install, be
+    ; malformed, or not belong to QuizLab. Never restore it verbatim. Recover
+    ; the known QuizLab command shape with the current install directory
+    ; instead. Never invent a preference in this branch.
     ${If} $QuizlabPdfMenuVerbExists == "1"
     ${AndIf} $QuizlabPdfMenuCommand != ""
       ${If} $QuizlabPdfMenuLabel == ""
@@ -146,10 +146,8 @@ Var QuizlabRegistryReadable
         ${EndIf}
       ${EndIf}
       WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "" "$QuizlabPdfMenuLabel"
-      ${If} $QuizlabPdfMenuIcon != ""
-        WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon" "$QuizlabPdfMenuIcon"
-      ${EndIf}
-      WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}\command" "" "$QuizlabPdfMenuCommand"
+      WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon" "$INSTDIR\Quizlab Reader.exe,0"
+      WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}\command" "" '"$INSTDIR\Quizlab Reader.exe" "%1"'
     ${EndIf}
   ${ElseIf} $QuizlabPdfMenuPreference == "0"
     ; Explicitly disabled by the user: an upgrade must not re-enable it.

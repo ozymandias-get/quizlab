@@ -140,10 +140,14 @@ Rules:
   existing install is treated as the user's opt-out. An explicitly readable
   `0`/`1` wins even if the coarse hive probe fails. If no usable preference can
   be read and the hive probe fails, the preference stays `unknown`; the
-  installer does not invent a preference. It restores the label/icon/command
-  captured before the old uninstaller only when a functional command was
-  captured, so the next run can evaluate the real state. Uninstall clears both
-  the verb and the preference.
+  installer does not invent a preference. A non-empty captured command is used
+  only as evidence that a verb existed: recovery recreates the known
+  `"$INSTDIR\Quizlab Reader.exe" "%1"` shape with the current install directory
+  and current icon. The captured command is never restored verbatim, because a
+  non-empty value does not prove it is a valid QuizLab command or that it points
+  at the current install. If the command was empty/unreadable, the unknown
+  branch does not recreate the verb; the old uninstaller may already have
+  removed it. Uninstall clears both the verb and the preference.
 - **Preference-first writes.** Both the runtime manager and the installer
   record the intended preference before changing the verb. A failed label,
   icon, command or delete step is reported as a failure and leaves the
