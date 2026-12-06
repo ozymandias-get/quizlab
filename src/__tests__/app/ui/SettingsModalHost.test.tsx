@@ -9,7 +9,6 @@ interface MockSettingsProps {
   isOpen: boolean
   onClose: () => void
   initialTab?: string
-  onReady?: () => void
 }
 
 const settingsState = vi.hoisted(() => ({
@@ -29,12 +28,9 @@ vi.mock('@features/settings', async () => {
   const React = await import('react')
   const { useDialogBehavior: useDialog } = await import('@shared/hooks')
 
-  function ReadySettings({ isOpen, onClose, onReady }: MockSettingsProps) {
+  function ReadySettings({ isOpen, onClose }: MockSettingsProps) {
     const dialogRef = React.useRef<HTMLDivElement>(null)
     useDialog({ isOpen, onClose, dialogRef })
-    React.useEffect(() => {
-      if (isOpen) onReady?.()
-    }, [isOpen, onReady])
     return React.createElement('div', { ref: dialogRef, 'data-testid': 'settings-ready' })
   }
 
@@ -72,6 +68,7 @@ const occluded = () => screen.getByTestId('occluded')
 describe('SettingsModalHost native view occlusion', () => {
   beforeEach(() => {
     resetSettingsLoad()
+    document.body.style.overflow = ''
   })
 
   it('occludes native views while the lazy fallback is still visible', async () => {
@@ -82,45 +79,80 @@ describe('SettingsModalHost native view occlusion', () => {
     expect(screen.queryByTestId('settings-ready')).not.toBeInTheDocument()
   })
 
-  it('keeps occlusion through the fallback-to-dialog handoff and releases on close', async () => {
-    const { rerender } = render(<HostHarness isOpen />)
-    await waitFor(() => expect(occluded()).toHaveTextContent('true'))
+  it('does not lock body scroll while only the fallback occluder is active', async () => {
+    document.body.style.overflow = 'auto'
+    render(<HostHarness isOpen />)
 
-    await act(async () => {
-      settingsState.loaded = true
-      settingsState.resolve()
-    })
-
-    expect(await screen.findByTestId('settings-ready')).toBeInTheDocument()
-    await waitFor(() => expect(occluded()).toHaveTextContent('true'))
-
-    rerender(<HostHarness isOpen={false} />)
-    await waitFor(() => expect(occluded()).toHaveTextContent('false'))
+    expect(await screen.findByText('Loading...')).toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('auto')
   })
 
-  it('does not leak ownership across repeated opens', async () => {
+  it.each(['', 'auto', 'scroll', 'hidden'])(
+    'restores the pre-existing body overflow (%s) after the real dialog closes',
+    async (initialOverflow) => {
+      document.body.style.overflow = initialOverflow
+      const { rerender } = render(<HostHarness isOpen />)
+      await waitFor(() => expect(occluded()).toHaveTextContent('true'))
+      expect(document.body.style.overflow).toBe(initialOverflow)
+
+      await act(async () => {
+        settingsState.loaded = true
+        settingsState.resolve()
+      })
+
+      expect(await screen.findByTestId('settings-ready')).toBeInTheDocument()
+      await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
+
+      rerender(<HostHarness isOpen={false} />)
+      await waitFor(() => expect(document.body.style.overflow).toBe(initialOverflow))
+      expect(occluded()).toHaveTextContent('false')
+    }
+  )
+
+  it('releases occlusion when settings closes before the lazy module loads', async () => {
+    document.body.style.overflow = 'auto'
+    const { rerender } = render(<HostHarness isOpen />)
+    expect(await screen.findByText('Loading...')).toBeInTheDocument()
+
+    rerender(<HostHarness isOpen={false} />)
+
+    await waitFor(() => expect(occluded()).toHaveTextContent('false'))
+    expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('auto')
+  })
+
+  it('does not leak occlusion or scroll-lock ownership across repeated opens', async () => {
+    document.body.style.overflow = 'auto'
     const { rerender } = render(<HostHarness isOpen />)
     await waitFor(() => expect(occluded()).toHaveTextContent('true'))
+    expect(document.body.style.overflow).toBe('auto')
 
     for (let i = 0; i < 3; i += 1) {
       rerender(<HostHarness isOpen={false} />)
       await waitFor(() => expect(occluded()).toHaveTextContent('false'))
+      expect(document.body.style.overflow).toBe('auto')
       rerender(<HostHarness isOpen />)
       await waitFor(() => expect(occluded()).toHaveTextContent('true'))
+      expect(document.body.style.overflow).toBe('auto')
     }
 
     rerender(<HostHarness isOpen={false} />)
     await waitFor(() => expect(occluded()).toHaveTextContent('false'))
+    expect(document.body.style.overflow).toBe('auto')
   })
 
-  it('leaves another open dialog’s occlusion intact when settings closes', async () => {
+  it('leaves another open dialog’s occlusion and scroll lock intact when settings closes', async () => {
+    document.body.style.overflow = 'auto'
     const { rerender } = render(<HostHarness isOpen otherOpen />)
     await waitFor(() => expect(occluded()).toHaveTextContent('true'))
+    expect(document.body.style.overflow).toBe('hidden')
 
     rerender(<HostHarness isOpen={false} otherOpen />)
     await waitFor(() => expect(occluded()).toHaveTextContent('true'))
+    expect(document.body.style.overflow).toBe('hidden')
 
     rerender(<HostHarness isOpen={false} otherOpen={false} />)
     await waitFor(() => expect(occluded()).toHaveTextContent('false'))
+    expect(document.body.style.overflow).toBe('auto')
   })
 })

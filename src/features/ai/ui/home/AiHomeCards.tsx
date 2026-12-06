@@ -1,6 +1,6 @@
 import type { GridDragReorderState } from '@shared/hooks/useGridDragReorder'
 
-import { type DragEvent, memo, useCallback, useMemo, useState } from 'react'
+import { type DragEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { AiSiteMap } from '../../model/home'
 import GridCard from './aiHomeCards/GridCard'
@@ -14,7 +14,7 @@ interface AiHomeCardGridProps {
   favoriteModelIds?: ReadonlySet<string>
   ids: string[]
   onOpenModel: (id: string) => void
-  onToggleFavorite?: (id: string) => void
+  onToggleFavorite?: (id: string, previousControl?: HTMLElement) => void
 }
 
 const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
@@ -34,12 +34,56 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
   const {
     dragItemRef,
     dragOverItemRef,
+    draggingId,
+    handleDragStart: onGridDragStart,
     handleDragOver: onGridDragOver,
     handleDragLeave: onGridDragLeave,
     handleDrop: onGridDrop,
     handleDragEnd: onGridDragEnd,
     moveItem: moveGridItem
   } = dragState
+
+  // Several rendered groups share one `modelDrag` instance. The shared hook
+  // only knows the full catalogue order, so it cannot notice that a dragged
+  // card left *this* visible group. Track which grid started the current drag
+  // and release only that grid's ownership.
+  const ownedDragIdRef = useRef<string | null>(null)
+  const handleCardDragStart = useCallback(
+    (itemId: string) => {
+      onGridDragStart(itemId)
+      ownedDragIdRef.current = itemId
+    },
+    [onGridDragStart]
+  )
+
+  useEffect(() => {
+    const ownedId = ownedDragIdRef.current
+    if (!ownedId) return
+
+    // Another grid started a newer drag; release ownership without cancelling
+    // that valid drag.
+    if (draggingId !== ownedId) {
+      ownedDragIdRef.current = null
+      return
+    }
+
+    if (!visibleIds.includes(ownedId)) {
+      ownedDragIdRef.current = null
+      onGridDragEnd()
+    }
+  }, [draggingId, onGridDragEnd, visibleIds])
+
+  // A section can unmount mid-drag (show-all collapses, a search result
+  // disappears). Only the owning grid may release the shared state; the live
+  // ref read is intentional because another grid may have started a drag since
+  // this effect was created.
+  const releaseOwnedDrag = useCallback(() => {
+    const ownedId = ownedDragIdRef.current
+    ownedDragIdRef.current = null
+    if (ownedId && dragItemRef.current === ownedId) onGridDragEnd()
+  }, [dragItemRef, onGridDragEnd])
+
+  useEffect(() => releaseOwnedDrag, [releaseOwnedDrag])
 
   // The hook's `handleDragOver` is `(event, id) => void` (React DOM ordering),
   // but `GridCard`'s prop signature is `(id, event) => void` (curried). This
@@ -110,7 +154,7 @@ const AiHomeCardGrid = memo<AiHomeCardGridProps>(function AiHomeCardGrid({
               onDragEnd={dragState.handleDragEnd}
               onDragLeave={handleCardDragLeave}
               onDragOver={handleCardDragOver}
-              onDragStart={dragState.handleDragStart}
+              onDragStart={handleCardDragStart}
               onDrop={handleCardDrop}
               onMove={handleCardMove}
               onToggleFavorite={onToggleFavorite}

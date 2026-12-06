@@ -90,11 +90,22 @@ function getFocusableElements(root: HTMLElement): HTMLElement[] {
  * underneath them and be unclickable. Anything that has to sit above a managed
  * view reads {@link useIsAnyDialogOpen} and steps out of the way.
  */
+/**
+ * Real dialogs only. Body scroll lock and the dialog stack are tied to this
+ * count, so a native-view occluder can never own or release the page lock.
+ */
 let openDialogCount = 0
 /**
- * Full-window layers that sit above every managed view. Kept separate from the
- * AI-only count so an AI tab-strip popup does not blank the Google Drive panel
- * on the other side of the workspace.
+ * Full-window layers that sit above every managed view but are not dialogs
+ * (the screenshot cropper, the settings lazy fallback). They still have to
+ * suppress the AI/PDF views, but adding them to `openDialogCount` used to make
+ * the first real dialog miss its body-overflow snapshot.
+ */
+let openFullWindowOccluderCount = 0
+/**
+ * Panel-scoped layers. Kept separate from the AI-only count so an AI tab-strip
+ * popup does not blank the Google Drive panel on the other side of the
+ * workspace.
  */
 let openAiOccluderCount = 0
 /** PDF-pane popups (the PDF tab overflow list) must not blank the AI pane. */
@@ -114,16 +125,23 @@ function subscribeOpenDialog(listener: () => void): () => void {
   }
 }
 
+function hasFullWindowLayer(): boolean {
+  return openDialogCount > 0 || openFullWindowOccluderCount > 0
+}
+
+// Preserve the existing meaning for consumers such as the focus overlay and
+// PDF pan tool: a full-window layer still owns keyboard/pointer ownership even
+// when it is not a focus-trapping dialog.
 function getOpenDialogSnapshot(): boolean {
-  return openDialogCount > 0
+  return hasFullWindowLayer()
 }
 
 function getOpenAiOccluderSnapshot(): boolean {
-  return openDialogCount > 0 || openAiOccluderCount > 0
+  return hasFullWindowLayer() || openAiOccluderCount > 0
 }
 
 function getOpenPdfOccluderSnapshot(): boolean {
-  return openDialogCount > 0 || openPdfOccluderCount > 0
+  return hasFullWindowLayer() || openPdfOccluderCount > 0
 }
 
 /** True while at least one dialog that follows the shared standard is open. */
@@ -163,12 +181,12 @@ export function useNativeViewOcclusion(
     if (!isActive) return
     if (scope === 'ai') openAiOccluderCount += 1
     else if (scope === 'pdf') openPdfOccluderCount += 1
-    else openDialogCount += 1
+    else openFullWindowOccluderCount += 1
     emitOpenDialogChange()
     return () => {
       if (scope === 'ai') openAiOccluderCount = Math.max(0, openAiOccluderCount - 1)
       else if (scope === 'pdf') openPdfOccluderCount = Math.max(0, openPdfOccluderCount - 1)
-      else openDialogCount = Math.max(0, openDialogCount - 1)
+      else openFullWindowOccluderCount = Math.max(0, openFullWindowOccluderCount - 1)
       emitOpenDialogChange()
     }
   }, [isActive, scope])

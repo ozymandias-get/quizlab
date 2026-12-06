@@ -133,6 +133,57 @@ describe('AI Home platform access', () => {
     expect(mockSetEnabled).not.toHaveBeenCalled()
   })
 
+  it('clears a stale drop target and accepts a fresh drag afterwards', () => {
+    render(<AiHomePage onOpenModel={vi.fn()} />)
+    const all = showcaseAllPlatforms()
+    const chatgpt = screen.getByRole('button', { name: 'ChatGPT' }).closest('[draggable]')!
+    const claude = screen.getByRole('button', { name: 'Claude' }).closest('[draggable]')!
+
+    fireEvent.dragStart(chatgpt)
+    fireEvent.dragOver(claude, { dataTransfer: { dropEffect: 'move' } })
+    fireEvent.drop(all.getByRole('button', { name: 'Perplexity' }).closest('[draggable]')!)
+    expect(mockSetEnabled).not.toHaveBeenCalled()
+
+    fireEvent.dragStart(chatgpt)
+    fireEvent.dragOver(claude, { dataTransfer: { dropEffect: 'move' } })
+    fireEvent.drop(claude)
+    expect(mockSetEnabled).toHaveBeenCalledExactlyOnceWith(['claude', 'chatgpt', 'poe'])
+  })
+
+  it('clears drag state when the dragged card’s section unmounts', () => {
+    mockEnabled = ['chatgpt', 'claude', 'grok']
+    render(<AiHomePage onOpenModel={vi.fn()} />)
+    const all = showcaseAllPlatforms()
+    const poe = all.getByRole('button', { name: 'Poe' }).closest('[draggable]')!
+
+    fireEvent.dragStart(poe)
+    expect(poe).toHaveStyle({ opacity: '0.4' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'ai_home.hide_all_platforms' }))
+    const reopened = showcaseAllPlatforms()
+
+    expect(reopened.getByRole('button', { name: 'Poe' }).closest('[draggable]')).toHaveStyle({
+      opacity: '1'
+    })
+  })
+
+  it('clears drag state when a search filter hides the dragged card', () => {
+    render(<AiHomePage onOpenModel={vi.fn()} />)
+    const searchInput = screen.getByRole('searchbox', { name: 'ai_home.search_placeholder' })
+    fireEvent.change(searchInput, { target: { value: 'grok' } })
+    const grok = screen.getByRole('button', { name: 'Grok' }).closest('[draggable]')!
+
+    fireEvent.dragStart(grok)
+    expect(grok).toHaveStyle({ opacity: '0.4' })
+
+    fireEvent.keyDown(searchInput, { key: 'Escape' })
+    const all = showcaseAllPlatforms()
+
+    expect(all.getByRole('button', { name: 'Grok' }).closest('[draggable]')).toHaveStyle({
+      opacity: '1'
+    })
+  })
+
   it('explains how to add favorites when the list is empty', () => {
     render(<AiHomePage onOpenModel={vi.fn()} />)
     expect(favoritesSection().getByText('ai_home.favorites_empty')).toBeInTheDocument()

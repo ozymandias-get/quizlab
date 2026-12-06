@@ -2,7 +2,7 @@ import { Button } from '@shared/ui/components/primitives'
 
 import { Accordion } from '@heroui/react'
 import { History, Pin, Search, Sparkles, Star } from 'lucide-react'
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAiHomeState } from '../hooks/useAiHomeState'
@@ -62,6 +62,35 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
     },
     [enableModel, onOpenModel]
   )
+
+  const favoriteFocusTokenRef = useRef(0)
+  const handleToggleFavorite = useCallback(
+    (id: string, previousControl?: HTMLElement) => {
+      toggleFavoriteModel?.(id)
+      if (!previousControl) return
+
+      const token = ++favoriteFocusTokenRef.current
+      requestAnimationFrame(() => {
+        // A newer toggle or a closed AI Home supersedes this request.
+        if (token !== favoriteFocusTokenRef.current) return
+        const page = pageRef.current
+        if (!page || !page.isConnected) return
+
+        // Never steal focus from a control the user moved to after the click.
+        const active = document.activeElement
+        if (active && active !== document.body && active !== previousControl) return
+
+        const nextControl = [...page.querySelectorAll<HTMLElement>('[data-favorite-toggle]')].find(
+          (element) => element.dataset.favoriteToggle === id
+        )
+        // The card did not move (for example a search result), or it is gone.
+        if (!nextControl || nextControl === previousControl) return
+        nextControl.focus()
+      })
+    },
+    [pageRef, toggleFavoriteModel]
+  )
+  const favoriteToggleHandler = handleToggleFavorite
 
   // Favorites keep their own preference order; the remaining enabled platforms
   // follow the catalogue order. A platform that is already a favorite is never
@@ -171,7 +200,7 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                         favoriteModelIds={favoriteModelIds}
                         ids={filteredResults.models}
                         onOpenModel={handleOpenModel}
-                        onToggleFavorite={toggleFavoriteModel}
+                        onToggleFavorite={favoriteToggleHandler}
                       />
                     </section>
                   )}
@@ -231,7 +260,7 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                     favoriteModelIds={favoriteModelIds}
                     ids={favoriteOrder}
                     onOpenModel={handleOpenModel}
-                    onToggleFavorite={toggleFavoriteModel}
+                    onToggleFavorite={favoriteToggleHandler}
                   />
                 ) : (
                   <p className="text-ql-12 text-muted py-2">{t('ai_home.favorites_empty')}</p>
@@ -259,7 +288,7 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                     favoriteModelIds={favoriteModelIds}
                     ids={otherEnabledIds}
                     onOpenModel={handleOpenModel}
-                    onToggleFavorite={toggleFavoriteModel}
+                    onToggleFavorite={favoriteToggleHandler}
                   />
                 </section>
               )}
@@ -299,7 +328,7 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                     favoriteModelIds={favoriteModelIds}
                     ids={disabledOtherIds}
                     onOpenModel={handleOpenModel}
-                    onToggleFavorite={toggleFavoriteModel}
+                    onToggleFavorite={favoriteToggleHandler}
                   />
                 </section>
               )}

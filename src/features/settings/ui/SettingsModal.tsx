@@ -5,7 +5,7 @@ import { useConfirmDialog, useDialogBehavior } from '@shared/hooks'
 import { Button } from '@shared/ui/components/primitives'
 import { CloseIcon, SettingsIcon } from '@ui/components/Icons'
 
-import { memo, useCallback, useEffect, useRef } from 'react'
+import { memo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import ResizableHandle from './modal/ResizableHandle'
@@ -19,19 +19,12 @@ interface SettingsModalProps {
   isOpen: boolean
   onClose: () => void
   initialTab?: string
-  /**
-   * Called once the real dialog has registered its own dialog/occlusion state.
-   * The lazy host keeps its fallback occlusion active until this fires, so the
-   * native view never flashes between the fallback and the loaded modal.
-   */
-  onReady?: () => void
 }
 
 const SettingsModal = memo(function SettingsModal({
   isOpen,
   onClose,
-  initialTab,
-  onReady
+  initialTab
 }: SettingsModalProps) {
   const { activeTab, setActiveTab, sidebarScrollRef, sidebarSections } = useSettingsModalState({
     isOpen,
@@ -71,13 +64,6 @@ const SettingsModal = memo(function SettingsModal({
     dialogRef,
     initialFocusRef: closeButtonRef
   })
-
-  // Declared after `useDialogBehavior` on purpose: the dialog's passive effect
-  // registers occlusion first, then this effect releases the host's fallback
-  // ownership. The counter therefore stays above zero for the whole handoff.
-  useEffect(() => {
-    if (isOpen) onReady?.()
-  }, [isOpen, onReady])
 
   const { sidebarWidth, handleSidebarResize, containerRef, isCompact } = useResizableColumns()
 

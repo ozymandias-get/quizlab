@@ -1,7 +1,7 @@
 import { useNativeViewOcclusion } from '@shared/hooks'
 import { InlineSpinner } from '@shared/ui/components/primitives'
 
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
@@ -40,29 +40,14 @@ function SettingsModalFallback() {
  * contract.
  */
 function SettingsModalHost({ isOpen, onClose, initialTab }: SettingsModalHostProps) {
-  const [isModalReady, setIsModalReady] = useState(false)
-  const handleModalReady = useCallback(() => setIsModalReady(true), [])
-
-  // A closed host must start the next open from the fallback ownership again.
-  useEffect(() => {
-    if (!isOpen) setIsModalReady(false)
-  }, [isOpen])
-
-  // Cover the lazy-load window as well. Once the real dialog has registered,
-  // `SettingsModal` calls `onReady`; this ownership is then released and the
-  // dialog's own `useDialogBehavior` registration keeps the view hidden.
-  useNativeViewOcclusion(isOpen && !isModalReady, 'all')
+  // The host owns native occlusion for the whole open period, so the lazy
+  // fallback and the loaded dialog share one uninterrupted cover. This is a
+  // full-window occluder, not a dialog: it does not touch body scroll lock.
+  useNativeViewOcclusion(isOpen, 'all')
 
   return createPortal(
     <Suspense fallback={<SettingsModalFallback />}>
-      {isOpen && (
-        <SettingsModal
-          isOpen={isOpen}
-          onClose={onClose}
-          initialTab={initialTab}
-          onReady={handleModalReady}
-        />
-      )}
+      {isOpen && <SettingsModal isOpen={isOpen} onClose={onClose} initialTab={initialTab} />}
     </Suspense>,
     document.body
   )
