@@ -5,7 +5,7 @@ import { GridIcon } from '@ui/components/Icons'
 
 import { Disclosure } from '@heroui/react'
 import { ChevronRight, Star } from 'lucide-react'
-import { memo, type ReactNode, useEffect, useRef } from 'react'
+import { memo, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { getAiPlatformIcon, getAiPlatformLabel } from '../shared/aiPlatformPresentation'
 import SettingsToggleSwitch from '../shared/SettingsToggleSwitch'
@@ -105,42 +105,88 @@ const AiModelRow = memo(function AiModelRow({
   // RAC/HeroUI measures the panel in a layout effect and animates it through
   // the Web Animations API. While the row is closing its details must stay in
   // the tree until those animations finish; otherwise the measured height is
-  // just the empty wrapper and the panel snaps shut. `getAnimations()` also
-  // resolves immediately when reduced motion removes the transition, so there
-  // is no timer to keep in sync with the CSS.
+  // just the empty wrapper and the panel snaps shut.
   const hasDetails = Boolean(details)
+  const isExpandedRef = useRef(isExpanded)
+  isExpandedRef.current = isExpanded
+  const [motionRevision, setMotionRevision] = useState(0)
+
+  // If the OS switches reduced-motion while a close transition is running,
+  // the CSS transition can disappear without resolving the old animation
+  // promise. Re-running the close effect from the new preference gets the
+  // panel measured again and lets the no-animation path release the details.
+  useEffect(() => {
+    if (
+      isExpanded ||
+      !hasDetails ||
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return
+    }
+
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onChange = () => setMotionRevision((value) => value + 1)
+    if (typeof query.addEventListener === 'function') {
+      query.addEventListener('change', onChange)
+      return () => query.removeEventListener('change', onChange)
+    }
+
+    query.addListener(onChange)
+    return () => query.removeListener(onChange)
+  }, [hasDetails, isExpanded])
 
   useEffect(() => {
     if (isExpanded || !hasDetails || !onCloseAnimationEnd) return
 
     const panel = panelRef.current
     let cancelled = false
-    const finish = () => {
-      if (!cancelled) onCloseAnimationEnd(modelKey)
+    let wake: (() => void) | null = null
+    const finishIfStillClosed = () => {
+      if (cancelled || isExpandedRef.current) return
+      // A transition canceled by a media/preference change never reaches RAC's
+      // own `hidden` follow-up. The panel is already closed, so restore the
+      // same invariant before releasing the details.
+      panel?.setAttribute('hidden', 'until-found')
+      onCloseAnimationEnd(modelKey)
     }
 
     if (!panel || typeof panel.getAnimations !== 'function') {
-      finish()
+      finishIfStillClosed()
       return
     }
 
-    const animations = panel.getAnimations()
-    if (animations.length === 0) {
-      finish()
-      return
+    const waitForClose = async () => {
+      while (!cancelled) {
+        // A canceled transition can be replaced by a fresh one (or by the
+        // reopen animation). Re-read the panel each round instead of assuming
+        // the first `finished` rejection explains why it ended.
+        const running = panel
+          .getAnimations()
+          .filter(
+            (animation) => animation.playState === 'running' || animation.playState === 'paused'
+          )
+        if (running.length === 0) break
+        const settled = Promise.allSettled(running.map((animation) => animation.finished))
+        // A preference change or unmount must be able to end the wait even if
+        // the browser never settles the canceled transition's promise.
+        const released = new Promise<void>((resolve) => {
+          wake = resolve
+        })
+        await Promise.race([settled, released])
+        wake = null
+      }
+      finishIfStillClosed()
     }
 
-    Promise.all(animations.map((animation) => animation.finished))
-      .then(finish)
-      .catch(() => {
-        // A reopened panel cancels its close animation; the parent already
-        // cleared the exiting id, so there is nothing left to do.
-      })
+    void waitForClose()
 
     return () => {
       cancelled = true
+      wake?.()
+      wake = null
     }
-  }, [hasDetails, isExpanded, modelKey, onCloseAnimationEnd])
+  }, [hasDetails, isExpanded, modelKey, motionRevision, onCloseAnimationEnd])
 
   return (
     <Disclosure

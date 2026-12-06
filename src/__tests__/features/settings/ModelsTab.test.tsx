@@ -91,7 +91,7 @@ vi.mock('@features/settings/ui/models/AiModelList', () => ({
     enabledModels,
     toggleModel,
     expandedPlatformId,
-    exitingPlatformId,
+    exitingPlatformIds = [],
     onToggleExpanded,
     onCloseAnimationEnd,
     renderDetails
@@ -100,14 +100,14 @@ vi.mock('@features/settings/ui/models/AiModelList', () => ({
     enabledModels: string[]
     toggleModel: (key: string) => void
     expandedPlatformId?: string | null
-    exitingPlatformId?: string | null
+    exitingPlatformIds?: string[]
     onToggleExpanded?: (key: string) => void
     onCloseAnimationEnd?: (key: string) => void
     renderDetails?: (key: string) => ReactNode
   }) => (
     <div>
       <span>{`open:${expandedPlatformId ?? ''}`}</span>
-      <span>{`exiting:${exitingPlatformId ?? ''}`}</span>
+      <span>{`exiting:${exitingPlatformIds.join(',')}`}</span>
       {modelsList.map((id) => (
         <div key={id}>
           <button type="button" onClick={() => toggleModel(id)}>
@@ -119,9 +119,12 @@ vi.mock('@features/settings/ui/models/AiModelList', () => ({
           <button type="button" onClick={() => onCloseAnimationEnd?.(id)}>
             {`exit-end:${id}`}
           </button>
-          {(expandedPlatformId === id || exitingPlatformId === id) && renderDetails
-            ? renderDetails(id)
-            : null}
+          {(expandedPlatformId === id || exitingPlatformIds.includes(id)) && renderDetails ? (
+            <>
+              <span>{`details:${id}`}</span>
+              {renderDetails(id)}
+            </>
+          ) : null}
         </div>
       ))}
     </div>
@@ -241,7 +244,7 @@ describe('AI platforms tab', () => {
     expect(mocks.setDefaultAiModel).not.toHaveBeenCalled()
   })
 
-  it('keeps one platform open and lets the previous panel finish closing', () => {
+  it('keeps every interrupted close alive while only the newest platform is open', () => {
     render(<ModelsTab />)
 
     openPlatform('chatgpt')
@@ -251,9 +254,39 @@ describe('AI platforms tab', () => {
     openPlatform('gemini')
     expect(screen.getByText('open:gemini')).toBeInTheDocument()
     expect(screen.getByText('exiting:chatgpt')).toBeInTheDocument()
+    expect(screen.getByText('details:chatgpt')).toBeInTheDocument()
+
+    // Claude opens before ChatGPT's close animation has completed.
+    openPlatform('claude')
+    expect(screen.getByText('open:claude')).toBeInTheDocument()
+    expect(screen.getByText('exiting:chatgpt,gemini')).toBeInTheDocument()
+    expect(screen.getByText('details:chatgpt')).toBeInTheDocument()
+    expect(screen.getByText('details:gemini')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'exit-end:chatgpt' }))
+    expect(screen.getByText('exiting:gemini')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'exit-end:gemini' }))
     expect(screen.getByText('exiting:')).toBeInTheDocument()
+  })
+
+  it('cancels the old close when a row is reopened during its animation', () => {
+    render(<ModelsTab />)
+
+    openPlatform('chatgpt')
+    openPlatform('gemini')
+    expect(screen.getByText('exiting:chatgpt')).toBeInTheDocument()
+
+    // Reopen ChatGPT while its close is still in flight.
+    openPlatform('chatgpt')
+
+    expect(screen.getByText('open:chatgpt')).toBeInTheDocument()
+    expect(screen.getByText('exiting:gemini')).toBeInTheDocument()
+
+    // The completed close of Gemini must not affect the freshly opened row.
+    fireEvent.click(screen.getByRole('button', { name: 'exit-end:gemini' }))
+    expect(screen.getByText('open:chatgpt')).toBeInTheDocument()
+    expect(screen.getByText('details:chatgpt')).toBeInTheDocument()
   })
 
   it('sets the default platform from the General section', () => {

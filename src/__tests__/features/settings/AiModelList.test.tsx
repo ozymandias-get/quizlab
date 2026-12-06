@@ -4,7 +4,7 @@ import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
 import AiModelList from '@features/settings/ui/models/AiModelList'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ComponentProps, ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,6 +16,39 @@ vi.mock('@ui/components/Icons', () => ({
   GridIcon: ({ className }: { className?: string }) => <span className={className}>GridIcon</span>,
   getAiIcon: vi.fn((icon: string) => (icon === 'chatgpt' ? <span>ChatGptIcon</span> : null))
 }))
+
+interface FakeAnimation {
+  finished: Promise<unknown>
+  playState: 'running' | 'paused' | 'finished' | 'idle'
+}
+
+function deferred<T = void>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+/**
+ * JSDOM has no Web Animations implementation. The lifecycle code is only
+ * meaningful when `getAnimations()` really returns interrupted/pending
+ * transitions, so these tests install a controlled implementation instead of
+ * relying on the no-animation fallback alone.
+ */
+function stubAnimations(read: () => FakeAnimation[]) {
+  const proto = HTMLElement.prototype as unknown as {
+    getAnimations?: () => FakeAnimation[]
+  }
+  const original = proto.getAnimations
+  proto.getAnimations = read
+  return () => {
+    if (original) proto.getAnimations = original
+    else delete proto.getAnimations
+  }
+}
 
 describe('AiModelList', () => {
   beforeEach(() => {
@@ -210,7 +243,7 @@ describe('AiModelList', () => {
 
     view.rerender(
       <TooltipProvider>
-        <AiModelList {...props} expandedPlatformId={null} exitingPlatformId="chatgpt" />
+        <AiModelList {...props} expandedPlatformId={null} exitingPlatformIds={['chatgpt']} />
       </TooltipProvider>
     )
 
@@ -218,5 +251,205 @@ describe('AiModelList', () => {
     // measure and fade instead of snapping to an empty strip.
     expect(screen.getByText('details-chatgpt')).toBeInTheDocument()
     await waitFor(() => expect(onCloseAnimationEnd).toHaveBeenCalledWith('chatgpt'))
+  })
+
+  it('waits for a running close animation before releasing the camera tree', async () => {
+    const animation = deferred()
+    let current: FakeAnimation[] = [{ finished: animation.promise, playState: 'running' }]
+    const restore = stubAnimations(() => current)
+
+    try {
+      const onCloseAnimationEnd = vi.fn()
+      const props = createProps({
+        expandedPlatformId: 'chatgpt',
+        onToggleExpanded: vi.fn(),
+        onCloseAnimationEnd,
+        renderDetails: (key: string) => <div>{`details-${key}`}</div>
+      })
+      const view = renderWithTooltip(<AiModelList {...props} />)
+
+      view.rerender(
+        <TooltipProvider>
+          <AiModelList {...props} expandedPlatformId={null} exitingPlatformIds={['chatgpt']} />
+        </TooltipProvider>
+      )
+
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onCloseAnimationEnd).not.toHaveBeenCalled()
+
+      current = []
+      await act(async () => {
+        animation.resolve()
+        await animation.promise
+      })
+
+      await waitFor(() => expect(onCloseAnimationEnd).toHaveBeenCalledExactlyOnceWith('chatgpt'))
+    } finally {
+      restore()
+    }
+  })
+
+  it('clears the exiting id when a close animation is cancelled and the panel stays closed', async () => {
+    const animation = deferred()
+    let current: FakeAnimation[] = [{ finished: animation.promise, playState: 'running' }]
+    const restore = stubAnimations(() => current)
+
+    try {
+      const onCloseAnimationEnd = vi.fn()
+      const props = createProps({
+        expandedPlatformId: null,
+        exitingPlatformIds: ['chatgpt'],
+        onToggleExpanded: vi.fn(),
+        onCloseAnimationEnd,
+        renderDetails: (key: string) => <div>{`details-${key}`}</div>
+      })
+      renderWithTooltip(<AiModelList {...props} />)
+
+      current = [{ finished: animation.promise, playState: 'idle' }]
+      await act(async () => {
+        animation.reject(new Error('cancelled'))
+        await animation.promise.catch(() => {})
+      })
+
+      await waitFor(() => expect(onCloseAnimationEnd).toHaveBeenCalledExactlyOnceWith('chatgpt'))
+    } finally {
+      restore()
+    }
+  })
+
+  it('does not let an old close callback remove a reopened row', async () => {
+    const animation = deferred()
+    const current: FakeAnimation[] = [{ finished: animation.promise, playState: 'running' }]
+    const restore = stubAnimations(() => current)
+
+    try {
+      const onCloseAnimationEnd = vi.fn()
+      const props = createProps({
+        expandedPlatformId: null,
+        exitingPlatformIds: ['chatgpt'],
+        onToggleExpanded: vi.fn(),
+        onCloseAnimationEnd,
+        renderDetails: (key: string) => <div>{`details-${key}`}</div>
+      })
+      const view = renderWithTooltip(<AiModelList {...props} />)
+
+      view.rerender(
+        <TooltipProvider>
+          <AiModelList {...props} expandedPlatformId="chatgpt" exitingPlatformIds={[]} />
+        </TooltipProvider>
+      )
+
+      await act(async () => {
+        animation.reject(new Error('reopened'))
+        await animation.promise.catch(() => {})
+      })
+
+      expect(onCloseAnimationEnd).not.toHaveBeenCalled()
+      expect(screen.getByText('details-chatgpt')).toBeInTheDocument()
+    } finally {
+      restore()
+    }
+  })
+
+  it('rechecks the closing panel when reduced-motion changes mid-animation', async () => {
+    const animation = deferred()
+    let current: FakeAnimation[] = [{ finished: animation.promise, playState: 'running' }]
+    const restoreAnimations = stubAnimations(() => current)
+    let motionListener: (() => void) | undefined
+    const originalMatchMedia = window.matchMedia
+
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: (_event: string, listener: () => void) => {
+          motionListener = listener
+        },
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn()
+      }))
+    })
+
+    try {
+      const onCloseAnimationEnd = vi.fn()
+      const props = createProps({
+        expandedPlatformId: null,
+        exitingPlatformIds: ['chatgpt'],
+        onToggleExpanded: vi.fn(),
+        onCloseAnimationEnd,
+        renderDetails: (key: string) => <div>{`details-${key}`}</div>
+      })
+      renderWithTooltip(<AiModelList {...props} />)
+
+      expect(onCloseAnimationEnd).not.toHaveBeenCalled()
+
+      // The CSS transition disappears with the media change; the old promise
+      // never settles. The preference listener must re-run the close effect.
+      current = []
+      await act(async () => {
+        motionListener?.()
+      })
+
+      await waitFor(() => expect(onCloseAnimationEnd).toHaveBeenCalledExactlyOnceWith('chatgpt'))
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia
+      })
+      restoreAnimations()
+    }
+  })
+
+  it('releases exiting ids that a search or catalogue change removed from the list', async () => {
+    const animation = deferred()
+    const current: FakeAnimation[] = [{ finished: animation.promise, playState: 'running' }]
+    const restore = stubAnimations(() => current)
+
+    try {
+      const onCloseAnimationEnd = vi.fn()
+      const allIds = Object.values(WEB_AI_REGISTRY)
+        .filter((platform) => platform.url)
+        .map((platform) => platform.id)
+      const props = createProps({
+        aiSites: WEB_AI_REGISTRY,
+        modelsList: allIds,
+        expandedPlatformId: null,
+        exitingPlatformIds: ['chatgpt'],
+        onToggleExpanded: vi.fn(),
+        onCloseAnimationEnd,
+        renderDetails: (key: string) => <div>{`details-${key}`}</div>
+      })
+      const view = renderWithTooltip(<AiModelList {...props} />)
+
+      fireEvent.change(screen.getByRole('searchbox', { name: 'search_ai_placeholder' }), {
+        target: { value: 'Poe' }
+      })
+      await waitFor(() => expect(onCloseAnimationEnd).toHaveBeenCalledWith('chatgpt'))
+
+      const remainingSites = { ...WEB_AI_REGISTRY }
+      delete remainingSites.chatgpt
+      onCloseAnimationEnd.mockClear()
+      view.rerender(
+        <TooltipProvider>
+          <AiModelList
+            {...props}
+            aiSites={remainingSites}
+            modelsList={allIds.filter((id) => id !== 'chatgpt')}
+            exitingPlatformIds={['chatgpt']}
+          />
+        </TooltipProvider>
+      )
+      await waitFor(() => expect(onCloseAnimationEnd).toHaveBeenCalledWith('chatgpt'))
+    } finally {
+      restore()
+    }
   })
 })

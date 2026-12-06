@@ -4,7 +4,7 @@ import { EmptyState } from '@shared/ui/components/primitives'
 
 import { SearchField } from '@heroui/react'
 import { Globe } from 'lucide-react'
-import { memo, type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import AiModelRow from './AiModelRow'
 
@@ -19,8 +19,8 @@ interface AiModelListProps {
   t: (key: string) => string
   /** Unified screen: the platform whose details are open, if any. */
   expandedPlatformId?: string | null
-  /** Platform whose panel is still playing its close animation. */
-  exitingPlatformId?: string | null
+  /** Platforms whose panels are still playing their close animations. */
+  exitingPlatformIds?: string[]
   onToggleExpanded?: (key: string) => void
   onCloseAnimationEnd?: (key: string) => void
   /** Rendered only for the open (or still-closing) platform. */
@@ -44,7 +44,7 @@ const AiModelList = memo(function AiModelList({
   minEnabledModels,
   t,
   expandedPlatformId,
-  exitingPlatformId,
+  exitingPlatformIds = [],
   onToggleExpanded,
   onCloseAnimationEnd,
   renderDetails
@@ -70,6 +70,7 @@ const AiModelList = memo(function AiModelList({
   const enabledSet = useMemo(() => new Set(enabledModels), [enabledModels])
   const favoriteSet = useMemo(() => new Set(favoriteModels), [favoriteModels])
   const modelIdSet = useMemo(() => new Set(modelsList), [modelsList])
+  const exitingSet = useMemo(() => new Set(exitingPlatformIds), [exitingPlatformIds])
   // A stale id from an older catalogue must not count as an enabled platform:
   // otherwise the last real platform could be switched off.
   const enabledModelCount = useMemo(
@@ -102,6 +103,20 @@ const AiModelList = memo(function AiModelList({
   const handleToggleFavorite = useCallback((key: string) => {
     latest.current.toggleFavoriteModel?.(key)
   }, [])
+
+  // A filtered-out row unmounts before its close animation can report
+  // completion. The same happens when a custom platform leaves the catalogue.
+  // Release those temporary ids from the list itself so a later search cannot
+  // remount stale details.
+  useEffect(() => {
+    if (!onCloseAnimationEnd || exitingSet.size === 0) return
+    const visibleIds = new Set(filteredModelsList)
+    for (const id of exitingSet) {
+      if (!aiSites[id] || !visibleIds.has(id)) {
+        onCloseAnimationEnd(id)
+      }
+    }
+  }, [aiSites, exitingSet, filteredModelsList, onCloseAnimationEnd])
 
   if (modelsList.length === 0) {
     return (
@@ -150,7 +165,7 @@ const AiModelList = memo(function AiModelList({
         const isEnabled = enabledSet.has(key)
         const isLastModel = isEnabled && enabledModelCount <= minEnabledModels
         const isExpanded = expandedPlatformId === key
-        const isExiting = exitingPlatformId === key
+        const isExiting = exitingSet.has(key)
         const showsDetails = isExpanded || isExiting
         return (
           <AiModelRow
