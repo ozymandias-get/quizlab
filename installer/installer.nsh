@@ -33,6 +33,7 @@ Var QuizlabHadPreviousInstall
 Var QuizlabPdfMenuPreference
 Var QuizlabPdfMenuLabel
 Var QuizlabPdfMenuCommand
+Var QuizlabPdfMenuIcon
 Var QuizlabPdfMenuVerbExists
 Var QuizlabRegistryReadable
 
@@ -69,9 +70,14 @@ Var QuizlabRegistryReadable
     StrCpy $QuizlabRegistryReadable "1"
   ${EndIf}
 
+  ClearErrors
   ReadRegStr $QuizlabPdfMenuPreference HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}"
+  ${If} ${Errors}
+    StrCpy $QuizlabPdfMenuPreference ""
+  ${EndIf}
   ReadRegStr $QuizlabPdfMenuLabel HKCU "${QUIZLAB_PDF_MENU_KEY}" ""
   ReadRegStr $QuizlabPdfMenuCommand HKCU "${QUIZLAB_PDF_MENU_KEY}\command" ""
+  ReadRegStr $QuizlabPdfMenuIcon HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon"
 
   ; A label alone is not proof that the verb was intentionally disabled: an
   ; old/partial write can leave the label out while the command still exists.
@@ -97,14 +103,19 @@ Var QuizlabRegistryReadable
     quizlab_enum_verb_done:
   ${EndIf}
 
-  ${If} $QuizlabRegistryReadable == "0"
-    ; Do not guess from an unreadable registry; customInstall leaves both the
-    ; verb and the preference untouched in this case.
+  ; An explicitly readable 0/1 wins even if the coarse hive probe failed:
+  ; the value itself is stronger evidence than the probe.
+  ${If} $QuizlabPdfMenuPreference == "0"
+    ; keep the explicit opt-out
+  ${ElseIf} $QuizlabPdfMenuPreference == "1"
+    ; keep the explicit opt-in
+  ${ElseIf} $QuizlabRegistryReadable == "0"
+    ; No usable preference and the hive probe failed: do not guess.
     StrCpy $QuizlabPdfMenuPreference "unknown"
-  ${ElseIf} $QuizlabPdfMenuPreference == ""
+  ${Else}
     ; Installs from before this preference always created the verb. An
-    ; existing verb (label or command) is migrated as enabled. Only a fully
-    ; absent verb on an existing install is treated as the user's opt-out.
+    ; existing verb (label, command or the key itself) is migrated as enabled.
+    ; Only a fully absent verb on an existing install is treated as opt-out.
     ; Fresh installs keep the historical default (enabled).
     ${If} $QuizlabPdfMenuVerbExists == "1"
       StrCpy $QuizlabPdfMenuPreference "1"
@@ -122,8 +133,24 @@ Var QuizlabRegistryReadable
   ; default PDF handler — it only adds an extra right-click entry for .pdf
   ; files under SystemFileAssociations (ProgID-independent).
   ${If} $QuizlabPdfMenuPreference == "unknown"
-    ; The registry could not be read. Preserve whatever is there instead of
-    ; creating or deleting the entry based on a guess.
+    ; The preference/state could not be read. The old uninstaller may already
+    ; have deleted the verb, so restore only the functional parts captured in
+    ; customInit. Never invent a preference in this branch.
+    ${If} $QuizlabPdfMenuVerbExists == "1"
+    ${AndIf} $QuizlabPdfMenuCommand != ""
+      ${If} $QuizlabPdfMenuLabel == ""
+        ${If} $LANGUAGE == 1055
+          StrCpy $QuizlabPdfMenuLabel "QuizLab ile Aç"
+        ${Else}
+          StrCpy $QuizlabPdfMenuLabel "Open with QuizLab"
+        ${EndIf}
+      ${EndIf}
+      WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "" "$QuizlabPdfMenuLabel"
+      ${If} $QuizlabPdfMenuIcon != ""
+        WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon" "$QuizlabPdfMenuIcon"
+      ${EndIf}
+      WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}\command" "" "$QuizlabPdfMenuCommand"
+    ${EndIf}
   ${ElseIf} $QuizlabPdfMenuPreference == "0"
     ; Explicitly disabled by the user: an upgrade must not re-enable it.
     ; Record the intent first; if the preference cannot be written, leave the

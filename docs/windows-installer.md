@@ -134,17 +134,26 @@ Rules:
   back. The installer reads it in `customInit` (before the old uninstaller
   removes the verb) and skips recreating the entry when it is `0`. A fresh
   install still creates the entry by default. An install from before this
-  preference existed is migrated from the verb itself: a label **or** a command
-  value means the verb exists and is treated as enabled (a missing label alone
-  does not prove an opt-out); a completely absent verb on an existing install
-  is treated as the user's opt-out. If the hive or preference cannot be read,
-  the installer leaves both the verb and the preference untouched instead of
-  guessing. Uninstall clears both the verb and the preference.
+  preference existed is migrated from the verb itself: a label, command value,
+  or the key itself means the verb exists and is treated as enabled (a missing
+  label alone does not prove an opt-out); a completely absent verb on an
+  existing install is treated as the user's opt-out. An explicitly readable
+  `0`/`1` wins even if the coarse hive probe fails. If no usable preference can
+  be read and the hive probe fails, the preference stays `unknown`; the
+  installer does not invent a preference. It restores the label/icon/command
+  captured before the old uninstaller only when a functional command was
+  captured, so the next run can evaluate the real state. Uninstall clears both
+  the verb and the preference.
 - **Preference-first writes.** Both the runtime manager and the installer
   record the intended preference before changing the verb. A failed label,
   icon, command or delete step is reported as a failure and leaves the
   preference pointing at the user's last explicit choice; the next run can
   repair or finish the cleanup instead of silently reversing that choice.
+- **Legacy COM cleanup is best-effort.** The v6.0.4 CLSID is inert and is not
+  part of the user-visible menu. A failure to delete it does not turn a
+  successful menu removal into a failed operation the off switch cannot retry;
+  the next install/uninstall retries it. The main verb removal, the `0`
+  preference and the disabled status remain authoritative.
 - **Multi-select** starts one process per selected file (Explorer
   behavior for a plain verb). Each instance forwards its path to the
   running window via `second-instance`, so every selected PDF still
@@ -164,9 +173,10 @@ Rules:
   pointing at an old install, missing/unquoted `%1`, extra arguments, broken
   quotes, malformed values, or an unreadable key is reported as
   `repair`/`unknown` instead of "installed". Exit code 1 from `reg.exe` is not
-  treated as "missing" on its own: the parent key listing (and a hive probe)
-  must confirm the key is absent. An unpackaged DEV build is read-only and
-  never rewrites the production entry.
+  treated as "missing" on its own: the parent listing (walking up one ancestor
+  at a time only when that listing is unreadable) must confirm the key is
+  absent; an unreadable branch and an unprovable branch are `error`. An
+  unpackaged DEV build is read-only and never rewrites the production entry.
 - **Upgrade** rewrites the keys idempotently (no duplicate entries).
   **Uninstall** deletes the `QuizlabReader` verb key and the preference.
 - Out of scope on purpose: no default `.pdf` association, no custom URL

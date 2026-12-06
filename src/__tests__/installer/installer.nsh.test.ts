@@ -12,9 +12,17 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const installer = readFileSync(join(ROOT, 'installer', 'installer.nsh'), 'utf-8')
+const customInit = installer.slice(
+  installer.indexOf('!macro customInit'),
+  installer.indexOf('!macro customInstall')
+)
 const customInstall = installer.slice(
   installer.indexOf('!macro customInstall'),
   installer.indexOf('!macro customUnInstall')
+)
+const unknownBranch = customInstall.slice(
+  customInstall.indexOf('$QuizlabPdfMenuPreference == "unknown"'),
+  customInstall.indexOf('${ElseIf} $QuizlabPdfMenuPreference == "0"')
 )
 
 const nsisTemplates = join(ROOT, 'node_modules', 'app-builder-lib', 'templates', 'nsis')
@@ -52,6 +60,9 @@ describe('installer.nsh context-menu preference', () => {
     expect(installer).toContain(
       `ReadRegStr $QuizlabPdfMenuCommand HKCU "\${QUIZLAB_PDF_MENU_KEY}\\command" ""`
     )
+    expect(installer).toContain(
+      'ReadRegStr $QuizlabPdfMenuIcon HKCU "${QUIZLAB_PDF_MENU_KEY}" "Icon"'
+    )
     expect(installer).toContain('${OrIf} $QuizlabPdfMenuCommand != ""')
     expect(installer).toContain(
       'EnumRegKey $1 HKCU "Software\\Classes\\SystemFileAssociations\\.pdf\\shell" $0'
@@ -77,15 +88,29 @@ describe('installer.nsh context-menu preference', () => {
       customInstall,
       'WriteRegStr HKCU "${QUIZLAB_INTEGRATIONS_KEY}" "${QUIZLAB_PDF_MENU_PREF}" "1"'
     )
-    const writeLabel = indexOfOrFail(customInstall, 'WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" ""')
+    const enabledBranch = customInstall.slice(enabledPref)
 
     expect(disabledPref).toBeLessThan(deleteVerb)
-    expect(enabledPref).toBeLessThan(writeLabel)
+    expect(enabledBranch).toContain(
+      'WriteRegStr HKCU "${QUIZLAB_PDF_MENU_KEY}" "" "$QuizlabPdfMenuLabel"'
+    )
   })
 
-  it('leaves the state untouched when the registry is unreadable', () => {
-    expect(installer).toContain('$QuizlabPdfMenuPreference == "unknown"')
-    expect(installer).toContain('$QuizlabRegistryReadable == "0"')
+  it('keeps explicit 0/1 stronger than the coarse hive probe', () => {
+    const explicitZero = indexOfOrFail(customInit, '$QuizlabPdfMenuPreference == "0"')
+    const explicitOne = indexOfOrFail(customInit, '$QuizlabPdfMenuPreference == "1"')
+    const unreadable = indexOfOrFail(customInit, '$QuizlabRegistryReadable == "0"')
+
+    expect(explicitZero).toBeLessThan(unreadable)
+    expect(explicitOne).toBeLessThan(unreadable)
+  })
+
+  it('restores the captured functional verb without inventing a preference', () => {
+    expect(unknownBranch).toContain('$QuizlabPdfMenuCommand != ""')
+    expect(unknownBranch).toContain(
+      `WriteRegStr HKCU "\${QUIZLAB_PDF_MENU_KEY}\\command" "" "$QuizlabPdfMenuCommand"`
+    )
+    expect(unknownBranch).not.toContain('QUIZLAB_INTEGRATIONS_KEY')
   })
 
   it('rewrites an enabled entry to the current install directory with %1', () => {

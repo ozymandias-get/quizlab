@@ -30,6 +30,9 @@ const LEGACY_SHELL_EXT_CLSID_KEY =
 const PREFERENCE_KEY = 'HKCU\\Software\\Quizlab Reader\\Integrations'
 const PREFERENCE_VALUE = 'PdfContextMenu'
 
+/** Bounded ancestor walk for ambiguous `reg query` exit codes. */
+const MAX_ANCESTOR_QUERIES = 8
+
 export type { ShellIntegrationStatus }
 
 type RegistryQueryStatus = 'ok' | 'missing' | 'error'
@@ -142,32 +145,38 @@ function listingContainsKey(stdout: string, key: string): boolean {
 
 /**
  * Builds the read side of the production adapter around an injected `reg`
- * runner. Exit code 1 is ambiguous, so `missing` is only returned after the
- * parent listing proves the key is absent, or after a readable hive probe
- * confirms the whole branch is gone. Unreadable parents/hives become `error`.
+ * runner. Exit code 1 is ambiguous, so `missing` is only returned after a
+ * readable parent listing proves the key is absent. If that listing is
+ * unreadable, the same check walks up one ancestor at a time: an unreadable
+ * branch is `error`, an absent branch is `missing`, and running out of
+ * ancestors without proof is `error`.
  */
 export function createRegistryQuery(run: RegRunner) {
   async function classifyExitOne(key: string): Promise<RegistryQueryResult> {
-    const parent = parentRegistryKey(key)
-    if (!parent) return { status: 'error', value: null }
+    let current = key
 
-    try {
-      const { stdout } = await run(['query', parent])
-      return listingContainsKey(stdout, key)
-        ? { status: 'error', value: null }
-        : { status: 'missing', value: null }
-    } catch (error) {
-      if (!isMissingExit(error)) return { status: 'error', value: null }
+    // The target keys are shallow; this bound only protects the helper from a
+    // malformed caller. It is not a registry scan.
+    for (let depth = 0; depth < MAX_ANCESTOR_QUERIES; depth += 1) {
+      const parent = parentRegistryKey(current)
+      if (!parent) return { status: 'error', value: null }
+
       try {
-        // The parent is absent (normal on a clean machine) or unreadable.
-        // A readable hive makes the absence of the whole branch credible.
-        // `/ve` keeps the probe small even when `HKCU\Software` has many keys.
-        await run(['query', 'HKCU\\Software', '/ve'])
-        return { status: 'missing', value: null }
-      } catch {
-        return { status: 'error', value: null }
+        const { stdout } = await run(['query', parent])
+        return listingContainsKey(stdout, current)
+          ? // The key exists but its values could not be read.
+            { status: 'error', value: null }
+          : // The whole branch is absent.
+            { status: 'missing', value: null }
+      } catch (error) {
+        if (!isMissingExit(error)) return { status: 'error', value: null }
+        // The parent itself may be absent or unreadable. Walk up and ask its
+        // parent whether this branch exists at all.
+        current = parent
       }
     }
+
+    return { status: 'error', value: null }
   }
 
   return async function query(key: string, valueName?: string): Promise<RegistryQueryResult> {
@@ -368,9 +377,18 @@ export function createShellIntegrationManager(adapter: ShellIntegrationAdapter) 
       // a retry can finish the cleanup.
       await writePreference(false)
       await deleteKeyIfPresent(SHELL_KEY)
-      // Eski sürümlerden kalan COM kaydını da temizle; aksi halde
-      // paketlenmeyen bir DLL'e işaret eden ölü bir giriş kalır.
-      await deleteKeyIfPresent(LEGACY_SHELL_EXT_CLSID_KEY)
+      // The legacy CLSID is an inert leftover from v6.0.4 and is not part of
+      // the user-visible menu. Cleanup is best-effort: a failure here must not
+      // turn a successful menu removal into a failure the off switch cannot
+      // retry. The next install/uninstall retries this key.
+      try {
+        await deleteKeyIfPresent(LEGACY_SHELL_EXT_CLSID_KEY)
+      } catch (error) {
+        Logger.warn(
+          '[ShellIntegration] Legacy COM cleanup failed; will retry on the next install/uninstall:',
+          error
+        )
+      }
 
       const status = await readStatus()
       if (status.state !== 'disabled') {

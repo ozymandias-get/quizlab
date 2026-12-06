@@ -539,7 +539,7 @@ describe('partial operation recovery', () => {
     await expect(manager.getStatus()).resolves.toMatchObject({ state: 'enabled' })
   })
 
-  it('keeps the disabled intent when legacy cleanup fails after the verb is removed', async () => {
+  it('removes the menu even when legacy cleanup fails, and retries it later', async () => {
     let failLegacy = true
     const { adapter, query } = createAdapter({
       registry: {
@@ -550,13 +550,17 @@ describe('partial operation recovery', () => {
     })
     const manager = createShellIntegrationManager(adapter)
 
-    await expect(manager.remove()).resolves.toMatchObject({ success: false })
+    await expect(manager.remove()).resolves.toEqual({ success: true })
 
     await expect(query(PREFERENCE_KEY, PREFERENCE_VALUE)).resolves.toEqual({
       status: 'ok',
       value: '0'
     })
     await expect(manager.getStatus()).resolves.toMatchObject({ state: 'disabled' })
+    await expect(query(LEGACY_CLSID_KEY)).resolves.toEqual({
+      status: 'ok',
+      value: null
+    })
 
     failLegacy = false
     await expect(manager.remove()).resolves.toEqual({ success: true })
