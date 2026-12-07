@@ -65,6 +65,29 @@ describe('AI Home platform access', () => {
     }
   })
 
+  it('orders pinned and recent work before the remaining platforms and catalogue', () => {
+    render(<AiHomePage onOpenModel={vi.fn()} />)
+    const ordered = [
+      'ai_home.favorites_title',
+      'ai_home.pinned_title',
+      'ai_home.recent_title',
+      'ai_home.other_platforms_title'
+    ].map((title) => screen.getByText(title))
+    const showAll = screen.getByRole('button', { name: 'ai_home.show_all_platforms' })
+
+    for (let index = 1; index < ordered.length; index += 1) {
+      expect(ordered[index - 1].compareDocumentPosition(ordered[index])).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    }
+    expect(ordered.at(-1)!.compareDocumentPosition(showAll)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+    fireEvent.click(showAll)
+    expect(showAll.compareDocumentPosition(screen.getByText('ai_home.all_platforms_title'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+  })
+
   it('filters models via the search bar and clears with Escape', () => {
     const open = vi.fn()
     render(<AiHomePage onOpenModel={open} />)

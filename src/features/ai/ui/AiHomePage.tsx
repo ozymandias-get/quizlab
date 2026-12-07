@@ -267,6 +267,51 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                 )}
               </section>
 
+              <Accordion
+                allowsMultipleExpanded
+                hideSeparator
+                className="flex flex-col gap-3.5"
+                defaultExpandedKeys={DEFAULT_EXPANDED_SECTIONS}
+              >
+                <AiHomeSection
+                  id="pinned"
+                  title={t('ai_home.pinned_title')}
+                  detail={t('ai_home.pinned_detail')}
+                  icon={PINNED_SECTION_ICON}
+                  count={pinnedProjects.length}
+                >
+                  {pinnedProjects.length > 0 ? (
+                    <AiHomePinnedProjects
+                      aiSites={aiSites}
+                      projects={pinnedProjects}
+                      onOpen={handleOpenPinned}
+                      onRemove={removePinnedProject}
+                    />
+                  ) : (
+                    <p className="text-ql-12 text-muted py-2">{t('ai_home.pinned_empty')}</p>
+                  )}
+                </AiHomeSection>
+
+                <AiHomeSection
+                  id="recent"
+                  title={t('ai_home.recent_title')}
+                  detail={t('ai_home.recent_detail')}
+                  icon={RECENT_SECTION_ICON}
+                  count={recentWorks.length}
+                >
+                  {recentWorks.length > 0 ? (
+                    <AiHomeRecentWork
+                      aiSites={aiSites}
+                      entries={recentWorks}
+                      onOpen={handleOpenRecent}
+                      onRemove={removeRecentWork}
+                    />
+                  ) : (
+                    <p className="text-ql-12 text-muted py-2">{t('ai_home.recent_empty')}</p>
+                  )}
+                </AiHomeSection>
+              </Accordion>
+
               {otherEnabledIds.length > 0 && (
                 <section className="border-border/80 bg-surface rounded-2xl border p-4">
                   <div className="mb-3 flex items-center gap-2">
@@ -332,51 +377,6 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                   />
                 </section>
               )}
-
-              <Accordion
-                allowsMultipleExpanded
-                hideSeparator
-                className="flex flex-col gap-3.5"
-                defaultExpandedKeys={DEFAULT_EXPANDED_SECTIONS}
-              >
-                <AiHomeSection
-                  id="pinned"
-                  title={t('ai_home.pinned_title')}
-                  detail={t('ai_home.pinned_detail')}
-                  icon={PINNED_SECTION_ICON}
-                  count={pinnedProjects.length}
-                >
-                  {pinnedProjects.length > 0 ? (
-                    <AiHomePinnedProjects
-                      aiSites={aiSites}
-                      projects={pinnedProjects}
-                      onOpen={handleOpenPinned}
-                      onRemove={removePinnedProject}
-                    />
-                  ) : (
-                    <p className="text-ql-12 text-muted py-2">{t('ai_home.pinned_empty')}</p>
-                  )}
-                </AiHomeSection>
-
-                <AiHomeSection
-                  id="recent"
-                  title={t('ai_home.recent_title')}
-                  detail={t('ai_home.recent_detail')}
-                  icon={RECENT_SECTION_ICON}
-                  count={recentWorks.length}
-                >
-                  {recentWorks.length > 0 ? (
-                    <AiHomeRecentWork
-                      aiSites={aiSites}
-                      entries={recentWorks}
-                      onOpen={handleOpenRecent}
-                      onRemove={removeRecentWork}
-                    />
-                  ) : (
-                    <p className="text-ql-12 text-muted py-2">{t('ai_home.recent_empty')}</p>
-                  )}
-                </AiHomeSection>
-              </Accordion>
             </div>
           )}
         </div>
