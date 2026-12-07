@@ -195,7 +195,54 @@ describe('AiModelList', () => {
     expect(screen.queryByRole('button', { name: 'delete_custom_ai' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'set_as_default' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'is_default_model' })).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'ai_platform_expand' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: /ai_platform_expand/ })).toHaveLength(2)
+  })
+
+  it('names each platform toggle with its platform and opens from the header trigger', () => {
+    const onToggleExpanded = vi.fn()
+    renderWithTooltip(
+      <AiModelList {...createProps({ onToggleExpanded })} expandedPlatformId={null} />
+    )
+
+    const chatgpt = screen.getByRole('button', {
+      name: 'ai_platform_expand — ChatGPT Translated'
+    })
+    const custom = screen.getByRole('button', {
+      name: 'ai_platform_expand — Custom Display'
+    })
+    expect(chatgpt).not.toBe(custom)
+
+    fireEvent.click(chatgpt)
+    expect(onToggleExpanded).toHaveBeenCalledExactlyOnceWith('chatgpt')
+  })
+
+  it('toggles the platform details from the keyboard', () => {
+    const onToggleExpanded = vi.fn()
+    const props = createProps({ onToggleExpanded })
+    const view = renderWithTooltip(<AiModelList {...props} expandedPlatformId={null} />)
+    const trigger = screen.getByRole('button', {
+      name: 'ai_platform_expand — ChatGPT Translated'
+    })
+
+    trigger.focus()
+    fireEvent.keyDown(trigger, { key: 'Enter', code: 'Enter' })
+    fireEvent.keyUp(trigger, { key: 'Enter', code: 'Enter' })
+    expect(onToggleExpanded).toHaveBeenCalledExactlyOnceWith('chatgpt')
+
+    view.rerender(
+      <TooltipProvider>
+        <AiModelList {...props} expandedPlatformId="chatgpt" />
+      </TooltipProvider>
+    )
+    const closeTrigger = screen.getByRole('button', {
+      name: 'ai_platform_collapse — ChatGPT Translated'
+    })
+    closeTrigger.focus()
+    fireEvent.keyDown(closeTrigger, { key: ' ', code: 'Space' })
+    fireEvent.keyUp(closeTrigger, { key: ' ', code: 'Space' })
+
+    expect(onToggleExpanded).toHaveBeenCalledTimes(2)
+    expect(onToggleExpanded).toHaveBeenLastCalledWith('chatgpt')
   })
 
   it('opens the platform details without side effects from the row actions', () => {
@@ -211,7 +258,7 @@ describe('AiModelList', () => {
 
     const view = renderWithTooltip(<AiModelList {...props} />)
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'ai_platform_expand' })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: /ai_platform_expand/ })[0])
     expect(onToggleExpanded).toHaveBeenCalledWith('chatgpt')
     expect(props.toggleModel).not.toHaveBeenCalled()
 

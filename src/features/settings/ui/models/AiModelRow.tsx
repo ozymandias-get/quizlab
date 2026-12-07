@@ -99,6 +99,7 @@ const AiModelRow = memo(function AiModelRow({
 }: AiModelRowProps) {
   const isCustom = site.isCustom
   const hostname = hostnameOf(site.url)
+  const platformLabel = getAiPlatformLabel(site, modelKey, t)
   const disclosureEnabled = Boolean(onToggleExpanded)
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -197,10 +198,22 @@ const AiModelRow = memo(function AiModelRow({
     >
       <div
         role="group"
-        aria-label={getAiPlatformLabel(site, modelKey, t)}
-        className="flex items-center justify-between gap-3 p-3"
+        aria-label={platformLabel}
+        className="group/row relative flex items-center justify-between gap-3 p-3"
       >
-        <div className="flex min-w-0 items-center gap-3">
+        {/* The trigger is a real button stretched over the row instead of
+            wrapping the row: the favourite button and the enable switch stay
+            independent controls, outside the trigger and above it. */}
+        {disclosureEnabled && (
+          <Accordion.Heading className="absolute inset-0 z-0 m-0">
+            <Accordion.Trigger
+              aria-label={`${t(isExpanded ? 'ai_platform_collapse' : 'ai_platform_expand')} — ${platformLabel}`}
+              className="focus-visible:inset-ring-focus h-full w-full cursor-pointer rounded-xl focus-visible:inset-ring-2 focus-visible:outline-none"
+            />
+          </Accordion.Heading>
+        )}
+
+        <div className="pointer-events-none relative z-10 flex min-w-0 items-center gap-3">
           <div className="relative shrink-0">
             <SettingsRowIcon>
               {getAiPlatformIcon(site, modelKey, <GridIcon className="h-5 w-5" />)}
@@ -214,7 +227,7 @@ const AiModelRow = memo(function AiModelRow({
                   isEnabled ? 'text-foreground' : 'text-muted'
                 }`}
               >
-                {highlightMatch(getAiPlatformLabel(site, modelKey, t), searchQuery)}
+                {highlightMatch(platformLabel, searchQuery)}
               </span>
               {isCustom && (
                 <span className="text-accent border-accent/20 bg-default text-ql-10 shrink-0 rounded-md border px-1.5 py-0.5 font-semibold uppercase">
@@ -247,7 +260,7 @@ const AiModelRow = memo(function AiModelRow({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="pointer-events-none relative z-10 flex shrink-0 items-center gap-1.5">
           {canFavorite && (
             <WithTooltip label={t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')}>
               <IconButton
@@ -255,8 +268,8 @@ const AiModelRow = memo(function AiModelRow({
                 size="compact"
                 variant="ghost"
                 aria-pressed={isFavorite}
-                aria-label={`${t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')} — ${getAiPlatformLabel(site, modelKey, t)}`}
-                className={isFavorite ? 'text-amber-400' : 'text-muted'}
+                aria-label={`${t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')} — ${platformLabel}`}
+                className={`pointer-events-auto ${isFavorite ? 'text-amber-400' : 'text-muted'}`}
                 onClick={(event) => {
                   event.preventDefault()
                   event.stopPropagation()
@@ -269,23 +282,19 @@ const AiModelRow = memo(function AiModelRow({
           )}
 
           <SettingsToggleSwitch
-            aria-label={getAiPlatformLabel(site, modelKey, t)}
+            aria-label={platformLabel}
             checked={isEnabled}
             onChange={() => !isLastModel && onToggle(modelKey)}
             disabled={isLastModel}
+            className="pointer-events-auto"
           />
 
           {disclosureEnabled && (
-            <WithTooltip label={t(isExpanded ? 'ai_platform_collapse' : 'ai_platform_expand')}>
-              <Accordion.Trigger
-                aria-label={t(isExpanded ? 'ai_platform_collapse' : 'ai_platform_expand')}
-                className="text-muted hover:bg-default hover:text-foreground focus-visible:inset-ring-focus inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
-              >
-                <Accordion.Indicator className="ms-0 size-4 shrink-0">
-                  <ChevronDown className="size-4" />
-                </Accordion.Indicator>
-              </Accordion.Trigger>
-            </WithTooltip>
+            <span className="pointer-events-none flex size-7 shrink-0 items-center justify-center">
+              <Accordion.Indicator className="text-muted group-hover/row:text-foreground ms-0 size-4 shrink-0 transition-colors">
+                <ChevronDown className="size-4" />
+              </Accordion.Indicator>
+            </span>
           )}
         </div>
       </div>

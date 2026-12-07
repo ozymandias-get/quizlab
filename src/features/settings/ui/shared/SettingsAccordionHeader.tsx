@@ -43,9 +43,11 @@ const SettingsAccordionHeader = memo(function SettingsAccordionHeader({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
+          {/* Wrap before the title is squeezed to nothing: the fixed counter
+              and status pill move to the next line on narrow panels. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <span
-              className="text-ql-13 text-foreground min-w-0 truncate font-semibold"
+              className="text-ql-13 text-foreground max-w-full min-w-0 truncate font-semibold"
               title={title}
             >
               {title}
