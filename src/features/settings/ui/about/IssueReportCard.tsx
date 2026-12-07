@@ -3,9 +3,11 @@ import { createIssueLogReport } from '@shared/lib/logger'
 import { useToastActions } from '@shared/stores/toastStore'
 import { Button, InlineSpinner } from '@shared/ui/components/primitives'
 
-import { Disclosure } from '@heroui/react'
+import { Accordion } from '@heroui/react'
 import { Bug, Copy, RefreshCw } from 'lucide-react'
 import { memo, useCallback, useState } from 'react'
+
+import SettingsAccordionHeader from '../shared/SettingsAccordionHeader'
 
 interface IssueReportCardProps {
   t: (key: string) => string
@@ -74,63 +76,62 @@ const IssueReportCard = memo(({ t, appVersion, language }: IssueReportCardProps)
         {t('support')}
       </h3>
 
-      <Disclosure isExpanded={isExpanded} onExpandedChange={handleExpandedChange} className="mt-1">
-        <Disclosure.Heading className="m-0">
-          <Disclosure.Trigger className="text-muted hover:text-foreground focus-visible:ring-focus flex w-full cursor-pointer items-center justify-between gap-2 rounded-md py-1 text-left select-none focus-visible:ring-2 focus-visible:outline-none">
-            <span className="flex min-w-0 items-center gap-2">
-              <Bug className="size-3.5 shrink-0" aria-hidden />
-              <span className="text-ql-12 text-foreground font-medium">
-                {t('report_issue_title')}
-              </span>
-              <span className="text-ql-11 text-muted hidden truncate sm:inline">
-                {t('report_issue_desc')}
-              </span>
-            </span>
-            <Disclosure.Indicator className="ms-0 size-3.5 shrink-0" />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
+      <Accordion
+        hideSeparator
+        className="mt-1 flex flex-col"
+        expandedKeys={isExpanded ? new Set(['issue-report']) : new Set()}
+        onExpandedChange={(keys) => handleExpandedChange(keys.size > 0)}
+      >
+        <Accordion.Item id="issue-report">
+          <SettingsAccordionHeader
+            icon={<Bug className="size-3.5" aria-hidden />}
+            title={t('report_issue_title')}
+            detail={t('report_issue_desc')}
+            className="-mx-2 rounded-lg px-2 py-1"
+          />
 
-        <Disclosure.Content>
-          <div className="space-y-2 pt-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-ql-11 text-muted">{t('preview_report_data')}</p>
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={handleRefresh}
-                  disabled={isCopying}
-                  className="gap-1"
-                >
-                  <RefreshCw className="size-3" aria-hidden />
-                  <span className="text-ql-11 font-medium">{t('refresh_report')}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => void handleCopy()}
-                  disabled={isCopying}
-                  aria-busy={isCopying}
-                  className="gap-1"
-                >
-                  {isCopying ? (
-                    <InlineSpinner size="xs" aria-label={t('loading')} />
-                  ) : (
-                    <Copy className="size-3" aria-hidden />
-                  )}
-                  <span className="text-ql-11 font-medium">{t('copy_logs')}</span>
-                </Button>
+          <Accordion.Panel>
+            <Accordion.Body className="space-y-2 px-0 pt-2 pb-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-ql-11 text-muted">{t('preview_report_data')}</p>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={handleRefresh}
+                    disabled={isCopying}
+                    className="gap-1"
+                  >
+                    <RefreshCw className="size-3" aria-hidden />
+                    <span className="text-ql-11 font-medium">{t('refresh_report')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => void handleCopy()}
+                    disabled={isCopying}
+                    aria-busy={isCopying}
+                    className="gap-1"
+                  >
+                    {isCopying ? (
+                      <InlineSpinner size="xs" aria-label={t('loading')} />
+                    ) : (
+                      <Copy className="size-3" aria-hidden />
+                    )}
+                    <span className="text-ql-11 font-medium">{t('copy_logs')}</span>
+                  </Button>
+                </div>
               </div>
-            </div>
 
-            <pre className="custom-scrollbar text-ql-11 text-muted border-border bg-surface max-h-56 overflow-auto rounded-lg border p-3 font-mono break-words whitespace-pre-wrap">
-              {report}
-            </pre>
-          </div>
-        </Disclosure.Content>
-      </Disclosure>
+              <pre className="custom-scrollbar text-ql-11 text-muted border-border bg-surface max-h-56 overflow-auto rounded-lg border p-3 font-mono break-words whitespace-pre-wrap">
+                {report}
+              </pre>
+            </Accordion.Body>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
     </section>
   )
 })

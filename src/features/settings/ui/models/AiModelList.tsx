@@ -2,7 +2,7 @@ import type { AiPlatform } from '@shared-core/types'
 
 import { EmptyState } from '@shared/ui/components/primitives'
 
-import { SearchField } from '@heroui/react'
+import { Accordion, SearchField } from '@heroui/react'
 import { Globe } from 'lucide-react'
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -67,6 +67,10 @@ const AiModelList = memo(function AiModelList({
     t
   }
 
+  const expandedKeys = useMemo(
+    () => new Set(expandedPlatformId ? [expandedPlatformId] : []),
+    [expandedPlatformId]
+  )
   const enabledSet = useMemo(() => new Set(enabledModels), [enabledModels])
   const favoriteSet = useMemo(() => new Set(favoriteModels), [favoriteModels])
   const modelIdSet = useMemo(() => new Set(modelsList), [modelsList])
@@ -161,32 +165,46 @@ const AiModelList = memo(function AiModelList({
           {t('ai_catalog_no_results')}
         </p>
       )}
-      {filteredModelsList.map((key) => {
-        const isEnabled = enabledSet.has(key)
-        const isLastModel = isEnabled && enabledModelCount <= minEnabledModels
-        const isExpanded = expandedPlatformId === key
-        const isExiting = exitingSet.has(key)
-        const showsDetails = isExpanded || isExiting
-        return (
-          <AiModelRow
-            key={key}
-            modelKey={key}
-            site={aiSites[key]}
-            isEnabled={isEnabled}
-            isLastModel={isLastModel}
-            isFavorite={favoriteSet.has(key)}
-            canFavorite={!!toggleFavoriteModel}
-            searchQuery={searchQuery}
-            t={t}
-            onToggle={handleToggle}
-            onToggleFavorite={handleToggleFavorite}
-            isExpanded={isExpanded}
-            onToggleExpanded={onToggleExpanded}
-            details={showsDetails && renderDetails ? renderDetails(key) : null}
-            onCloseAnimationEnd={isExiting ? onCloseAnimationEnd : undefined}
-          />
-        )
-      })}
+      <Accordion
+        hideSeparator
+        allowsMultipleExpanded={false}
+        className="flex flex-col gap-2"
+        expandedKeys={expandedKeys}
+        onExpandedChange={(keys) => {
+          if (!onToggleExpanded) return
+          const next = [...keys][0]
+          if (next === expandedPlatformId) return
+          if (next != null) onToggleExpanded(String(next))
+          else if (expandedPlatformId) onToggleExpanded(expandedPlatformId)
+        }}
+      >
+        {filteredModelsList.map((key) => {
+          const isEnabled = enabledSet.has(key)
+          const isLastModel = isEnabled && enabledModelCount <= minEnabledModels
+          const isExpanded = expandedPlatformId === key
+          const isExiting = exitingSet.has(key)
+          const showsDetails = isExpanded || isExiting
+          return (
+            <AiModelRow
+              key={key}
+              modelKey={key}
+              site={aiSites[key]}
+              isEnabled={isEnabled}
+              isLastModel={isLastModel}
+              isFavorite={favoriteSet.has(key)}
+              canFavorite={!!toggleFavoriteModel}
+              searchQuery={searchQuery}
+              t={t}
+              onToggle={handleToggle}
+              onToggleFavorite={handleToggleFavorite}
+              isExpanded={isExpanded}
+              onToggleExpanded={onToggleExpanded}
+              details={showsDetails && renderDetails ? renderDetails(key) : null}
+              onCloseAnimationEnd={isExiting ? onCloseAnimationEnd : undefined}
+            />
+          )
+        })}
+      </Accordion>
     </div>
   )
 })

@@ -12,12 +12,13 @@ import {
 } from '@shared/ui/components/primitives'
 
 import { Accordion } from '@heroui/react'
-import { Check, ChevronDown, Library, Plus, WandSparkles, X, Zap } from 'lucide-react'
+import { Check, Library, Plus, WandSparkles, X, Zap } from 'lucide-react'
 import { type FormEvent, memo, type ReactNode, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { PromptItem } from './prompts/PromptItem'
 import { QuickPresetsSection } from './prompts/QuickPresetsSection'
+import SettingsAccordionHeader from './shared/SettingsAccordionHeader'
 
 interface PromptSectionHeaderProps {
   icon: ReactNode
@@ -28,9 +29,9 @@ interface PromptSectionHeaderProps {
 }
 
 /**
- * Shared accordion header for the two prompt sections. The leading tile borrows
- * the intro chip's selection tint, while the chevron stays a plain glyph so the
- * header keeps one visual anchor instead of two competing boxes.
+ * Shared accordion header for the two prompt sections. It renders the same
+ * tile, title, counter and chevron as the AI Home accordion, with the selected
+ * prompt kept as a compact status pill.
  */
 const PromptSectionHeader = memo(function PromptSectionHeader({
   icon,
@@ -40,48 +41,20 @@ const PromptSectionHeader = memo(function PromptSectionHeader({
   activeLabel
 }: PromptSectionHeaderProps) {
   return (
-    <Accordion.Heading className="m-0">
-      <Accordion.Trigger className="group focus-visible:ring-focus motion-normal ease-standard hover:bg-surface-secondary flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none">
-        <span
-          aria-hidden
-          className="flex size-9 shrink-0 items-center justify-center rounded-xl border"
-          style={{
-            color: 'var(--selection-color-source, var(--accent))',
-            backgroundColor:
-              'color-mix(in srgb, var(--selection-color-source, var(--accent)) 12%, transparent)',
-            borderColor:
-              'color-mix(in srgb, var(--selection-color-source, var(--accent)) 26%, transparent)'
-          }}
-        >
-          {icon}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="text-ql-13 text-foreground truncate font-semibold">{title}</span>
-            {typeof count === 'number' && (
-              <span className="text-ql-10 text-muted border-border bg-default rounded-full border px-1.5 py-px font-medium tabular-nums">
-                {count}
-              </span>
-            )}
-            {activeLabel && (
-              <span className="text-ql-10 text-accent border-accent/25 bg-accent/10 inline-flex items-center gap-1 rounded-full border px-1.5 py-px font-medium">
-                <span aria-hidden className="bg-accent size-1.5 rounded-full" />
-                {activeLabel}
-              </span>
-            )}
-          </div>
-          <p className="text-ql-12 text-muted mt-0.5 line-clamp-1">{description}</p>
-        </div>
-        <span
-          aria-hidden
-          className="text-muted group-hover:text-foreground group-hover:bg-default flex size-7 shrink-0 items-center justify-center rounded-full transition-colors"
-        >
-          <Accordion.Indicator className="ms-0 h-4 w-4">
-            <ChevronDown />
-          </Accordion.Indicator>
-        </span>
-      </Accordion.Trigger>
-    </Accordion.Heading>
+    <SettingsAccordionHeader
+      icon={icon}
+      title={title}
+      detail={description}
+      count={count}
+      status={
+        activeLabel ? (
+          <span className="text-ql-10 text-accent border-accent/25 bg-accent/10 inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-px font-medium">
+            <span aria-hidden className="bg-accent size-1.5 rounded-full" />
+            {activeLabel}
+          </span>
+        ) : undefined
+      }
+    />
   )
 })
 
@@ -157,10 +130,10 @@ const PromptsTab = memo(() => {
       {/* HeroUI owns the open/close height, opacity and indicator rotation for
           both prompt sections. `allowsMultipleExpanded` keeps the previous
           behaviour where quick presets and the library can stay open together. */}
-      <Accordion allowsMultipleExpanded hideSeparator className="flex flex-col gap-4">
+      <Accordion allowsMultipleExpanded hideSeparator className="flex flex-col gap-3.5">
         <Accordion.Item
           id="quick-prompts"
-          className="border-border bg-surface overflow-hidden rounded-2xl border border-solid transition-colors"
+          className="border-border/80 bg-surface overflow-hidden rounded-2xl border border-solid transition-colors"
         >
           <PromptSectionHeader
             icon={<Zap className="h-4 w-4" />}
@@ -168,7 +141,7 @@ const PromptsTab = memo(() => {
             description={t('prompts_quick_desc')}
           />
           <Accordion.Panel>
-            <Accordion.Body className="border-border border-t px-4 py-4">
+            <Accordion.Body className="border-border/40 @container border-t px-4 pt-3 pb-4">
               <QuickPresetsSection />
             </Accordion.Body>
           </Accordion.Panel>
@@ -176,7 +149,7 @@ const PromptsTab = memo(() => {
 
         <Accordion.Item
           id="prompt-library"
-          className="border-border bg-surface overflow-hidden rounded-2xl border border-solid transition-colors"
+          className="border-border/80 bg-surface overflow-hidden rounded-2xl border border-solid transition-colors"
         >
           <PromptSectionHeader
             icon={<Library className="h-4 w-4" />}
@@ -186,7 +159,7 @@ const PromptsTab = memo(() => {
             activeLabel={selectedPrompt ? t('prompts_selected_badge') : undefined}
           />
           <Accordion.Panel>
-            <Accordion.Body className="border-border space-y-4 border-t px-4 py-4">
+            <Accordion.Body className="border-border/40 @container space-y-4 border-t px-4 pt-3 pb-4">
               <p className="text-ql-12 text-muted leading-relaxed">
                 {t('prompts_auto_append_desc')}
               </p>

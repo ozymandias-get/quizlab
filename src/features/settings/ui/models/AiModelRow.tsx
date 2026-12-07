@@ -3,8 +3,8 @@ import type { AiPlatform } from '@shared-core/types'
 import { IconButton, SettingsRowIcon, WithTooltip } from '@shared/ui/components/primitives'
 import { GridIcon } from '@ui/components/Icons'
 
-import { Disclosure } from '@heroui/react'
-import { ChevronRight, Star } from 'lucide-react'
+import { Accordion } from '@heroui/react'
+import { ChevronDown, Star } from 'lucide-react'
 import { memo, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { getAiPlatformIcon, getAiPlatformLabel } from '../shared/aiPlatformPresentation'
@@ -57,7 +57,7 @@ interface AiModelRowProps {
   t: (key: string) => string
   onToggle: (key: string) => void
   onToggleFavorite: (key: string) => void
-  /** Disclosure state for the unified platform screen. */
+  /** Accordion state for the unified platform screen. */
   isExpanded?: boolean
   onToggleExpanded?: (key: string) => void
   /** Rendered while the row is open or still playing its close animation. */
@@ -189,11 +189,8 @@ const AiModelRow = memo(function AiModelRow({
   }, [hasDetails, isExpanded, modelKey, motionRevision, onCloseAnimationEnd])
 
   return (
-    <Disclosure
-      isExpanded={disclosureEnabled ? isExpanded : false}
-      onExpandedChange={(next) => {
-        if (disclosureEnabled && next !== isExpanded) onToggleExpanded?.(modelKey)
-      }}
+    <Accordion.Item
+      id={modelKey}
       className={`group relative overflow-hidden rounded-xl border transition-colors ${
         isEnabled ? 'border-border-secondary bg-surface-secondary' : 'border-border bg-transparent'
       } ${isLastModel ? 'opacity-80' : ''}`}
@@ -280,25 +277,25 @@ const AiModelRow = memo(function AiModelRow({
 
           {disclosureEnabled && (
             <WithTooltip label={t(isExpanded ? 'ai_platform_collapse' : 'ai_platform_expand')}>
-              <Disclosure.Trigger
+              <Accordion.Trigger
                 aria-label={t(isExpanded ? 'ai_platform_collapse' : 'ai_platform_expand')}
-                className="text-muted hover:bg-default hover:text-foreground focus-visible:ring-focus/70 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                className="text-muted hover:bg-default hover:text-foreground focus-visible:inset-ring-focus inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
               >
-                <Disclosure.Indicator className="ms-0 size-4 shrink-0 data-[expanded=true]:rotate-90">
-                  <ChevronRight className="size-4" />
-                </Disclosure.Indicator>
-              </Disclosure.Trigger>
+                <Accordion.Indicator className="ms-0 size-4 shrink-0">
+                  <ChevronDown className="size-4" />
+                </Accordion.Indicator>
+              </Accordion.Trigger>
             </WithTooltip>
           )}
         </div>
       </div>
 
       {disclosureEnabled && (
-        <Disclosure.Content ref={panelRef}>
+        <Accordion.Panel ref={panelRef}>
           <div className="border-border mx-3 mb-3 border-t pt-3">{details}</div>
-        </Disclosure.Content>
+        </Accordion.Panel>
       )}
-    </Disclosure>
+    </Accordion.Item>
   )
 })
 

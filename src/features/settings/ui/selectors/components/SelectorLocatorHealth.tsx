@@ -1,6 +1,7 @@
 import type { AiSelectorConfig, SelectorRepairKind } from '@shared-core/types'
 
-import { Disclosure } from '@heroui/react'
+import { Accordion } from '@heroui/react'
+import { ChevronDown } from 'lucide-react'
 
 import type { SelectorHealthState, TranslateFn } from '../types'
 
@@ -77,50 +78,60 @@ export default function SelectorLocatorHealth({ config, t }: SelectorLocatorHeal
         </span>
         <span aria-hidden className="bg-border h-px flex-1" />
       </div>
-      <Disclosure>
-        <Disclosure.Heading className="m-0">
-          <Disclosure.Trigger className="text-ql-11 text-muted hover:text-foreground focus-visible:ring-focus flex cursor-pointer items-center gap-1.5 self-start rounded-md py-0.5 select-none focus-visible:ring-2 focus-visible:outline-none">
-            <Disclosure.Indicator className="ms-0 size-3.5 shrink-0" />
-            {t('selectors_technical_details')}
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
+      <Accordion hideSeparator className="flex flex-col">
+        <Accordion.Item id="locator-technical-details">
+          <Accordion.Heading className="m-0">
+            <Accordion.Trigger className="text-ql-11 text-muted hover:text-foreground focus-visible:ring-focus flex cursor-pointer items-center gap-1.5 self-start rounded-md py-0.5 select-none focus-visible:ring-2 focus-visible:outline-none">
+              <Accordion.Indicator className="ms-0 size-3.5 shrink-0">
+                <ChevronDown />
+              </Accordion.Indicator>
+              {t('selectors_technical_details')}
+            </Accordion.Trigger>
+          </Accordion.Heading>
 
-        {/* HeroUI keeps the collapsed rows mounted but hidden, so the existing
-            DOM contract (health probes can read them without opening) is intact
-            while closed content leaves the accessibility tree and tab order. */}
-        <Disclosure.Content>
-          <ul className="mt-2 flex flex-col gap-2">
-            {rows.map((row) => {
-              const state = row.hasLocator ? resolveHealthState(row, configHealth) : 'missing'
-              return (
-                <li key={row.kind} className="flex flex-wrap items-center gap-2">
-                  <span className="text-ql-12 text-foreground w-16 shrink-0 font-medium">
-                    {t(row.labelKey)}
-                  </span>
-                  <span
-                    className={`text-ql-10 rounded-full border px-2 py-0.5 font-medium ${
-                      STATE_STYLES[state] ?? STATE_STYLES.missing
-                    }`}
-                  >
-                    {t(`selectors_health_${state}`)}
-                  </span>
-                  {row.repaired && (
-                    <span className="text-ql-11 text-muted">
-                      {t('selectors_repair_summary', {
-                        confidence: t(`selectors_confidence_${row.confidenceLevel ?? 'high'}`),
-                        date: row.repairedAt ? new Date(row.repairedAt).toLocaleDateString() : '—'
-                      })}
-                    </span>
-                  )}
-                  {row.awaitingPromotion && !row.repaired && (
-                    <span className="text-ql-11 text-muted">{t('selectors_repair_pending')}</span>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </Disclosure.Content>
-      </Disclosure>
+          {/* HeroUI keeps the collapsed rows mounted but hidden, so the existing
+              DOM contract (health probes can read them without opening) is intact
+              while closed content leaves the accessibility tree and tab order. */}
+          <Accordion.Panel>
+            <Accordion.Body className="px-0 pt-2 pb-0">
+              <ul className="flex flex-col gap-2">
+                {rows.map((row) => {
+                  const state = row.hasLocator ? resolveHealthState(row, configHealth) : 'missing'
+                  return (
+                    <li key={row.kind} className="flex flex-wrap items-center gap-2">
+                      <span className="text-ql-12 text-foreground w-16 shrink-0 font-medium">
+                        {t(row.labelKey)}
+                      </span>
+                      <span
+                        className={`text-ql-10 rounded-full border px-2 py-0.5 font-medium ${
+                          STATE_STYLES[state] ?? STATE_STYLES.missing
+                        }`}
+                      >
+                        {t(`selectors_health_${state}`)}
+                      </span>
+                      {row.repaired && (
+                        <span className="text-ql-11 text-muted">
+                          {t('selectors_repair_summary', {
+                            confidence: t(`selectors_confidence_${row.confidenceLevel ?? 'high'}`),
+                            date: row.repairedAt
+                              ? new Date(row.repairedAt).toLocaleDateString()
+                              : '—'
+                          })}
+                        </span>
+                      )}
+                      {row.awaitingPromotion && !row.repaired && (
+                        <span className="text-ql-11 text-muted">
+                          {t('selectors_repair_pending')}
+                        </span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </Accordion.Body>
+          </Accordion.Panel>
+        </Accordion.Item>
+      </Accordion>
     </div>
   )
 }
