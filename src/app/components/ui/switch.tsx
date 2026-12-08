@@ -7,10 +7,9 @@ type HeroSwitchProps = React.ComponentProps<typeof HeroSwitch>
 
 interface SwitchProps extends Omit<
   HeroSwitchProps,
-  'size' | 'isSelected' | 'defaultSelected' | 'onChange'
+  'size' | 'isSelected' | 'defaultSelected' | 'onChange' | 'isDisabled'
 > {
   checked?: boolean
-  defaultChecked?: boolean
   onCheckedChange?: (checked: boolean) => void
   size?: 'sm' | 'default'
   disabled?: boolean
@@ -19,23 +18,13 @@ interface SwitchProps extends Omit<
 /**
  * Boolean toggle. HeroUI's switch provides the accessible checkbox semantics,
  * the thumb transition and the keyboard behaviour; this wrapper maps the app's
- * Radix-era prop names (`checked` / `onCheckedChange` / `disabled`).
+ * `checked` / `onCheckedChange` / `disabled` prop names.
  *
  * `id` and the checked state are mirrored onto the real hidden input so a
- * `<label htmlFor>` still points at the switch after the migration.
+ * `<label htmlFor>` still points at the switch.
  */
 const Switch = React.forwardRef<HTMLDivElement, SwitchProps>(function Switch(
-  {
-    className,
-    checked,
-    defaultChecked,
-    onCheckedChange,
-    size = 'default',
-    disabled,
-    isDisabled,
-    id,
-    ...props
-  },
+  { className, checked, onCheckedChange, size = 'default', disabled, id, ...props },
   forwardedRef
 ) {
   const rootRef = React.useRef<HTMLDivElement | null>(null)
@@ -49,15 +38,14 @@ const Switch = React.forwardRef<HTMLDivElement, SwitchProps>(function Switch(
     [forwardedRef]
   )
 
-  const isChecked = checked ?? defaultChecked ?? false
-  const isInteractionDisabled = isDisabled ?? disabled ?? false
+  const isChecked = checked ?? false
 
   const handleChange = React.useCallback(
     (next: boolean) => {
-      if (isInteractionDisabled) return
+      if (disabled) return
       onCheckedChange?.(next)
     },
-    [isInteractionDisabled, onCheckedChange]
+    [disabled, onCheckedChange]
   )
 
   React.useEffect(() => {
@@ -73,9 +61,8 @@ const Switch = React.forwardRef<HTMLDivElement, SwitchProps>(function Switch(
       ref={setRefs}
       data-state={isChecked ? 'checked' : 'unchecked'}
       isSelected={checked}
-      defaultSelected={defaultChecked}
       onChange={handleChange}
-      isDisabled={isInteractionDisabled}
+      isDisabled={disabled}
       size={size === 'sm' ? 'sm' : 'md'}
       className={cn('shrink-0', className)}
       {...props}
