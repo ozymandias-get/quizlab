@@ -15,6 +15,12 @@ import {
 import { deriveExtensionIdFromKey } from '../../../features/native-messaging/nativeMessagingOrigin.js'
 import { describe, expect, it } from 'vitest'
 
+import {
+  createCapturingConsole,
+  createExtensionVmContext,
+  runExtensionScripts
+} from '../../extensionVmHarness.js'
+
 const EXT_DIR = path.join(process.cwd(), 'extensions/quizlab-session-extension')
 const MANIFEST_PATH = path.join(EXT_DIR, 'manifest.json')
 const PANEL_HTML_PATH = path.join(EXT_DIR, 'sidepanel.html')
@@ -324,36 +330,25 @@ function createHarness(options: PopupHarnessOptions = {}): PopupHarness {
     createElement: (tagName: string) => createElement(tagName)
   }
 
-  const context = vm.createContext({
+  const context = createExtensionVmContext({
     chrome: fakeChrome,
-    document: fakeDocument,
     fetch: async (url: string) => {
       networkCalls.push(String(url))
       throw new Error('the panel must not use the network')
     },
-    console: {
-      log: (...args: unknown[]) => logs.push({ level: 'log', message: args.map(String).join(' ') }),
-      warn: (...args: unknown[]) =>
-        logs.push({ level: 'warn', message: args.map(String).join(' ') }),
-      error: (...args: unknown[]) =>
-        logs.push({ level: 'error', message: args.map(String).join(' ') })
-    },
-    setTimeout: (callback: () => void, delay?: number) => setTimeout(callback, delay),
-    clearTimeout: (id: number) => clearTimeout(id)
+    console: createCapturingConsole(logs),
+    extraGlobals: { document: fakeDocument }
   })
 
   // sidepanel.html loads the shared helpers before the panel script; the
   // VM has no script tags, so the same files are evaluated first here, in
   // the same order.
-  for (const libFile of [
+  runExtensionScripts(context, [
     'lib/hostPatterns.js',
     'lib/profileName.js',
     'lib/selectorControls.js',
     'lib/panelControls.js'
-  ]) {
-    const libPath = path.join(EXT_DIR, libFile)
-    vm.runInContext(readFileSync(libPath, 'utf-8'), context, { filename: libPath })
-  }
+  ])
 
   vm.runInContext(panelJs, context, { filename: PANEL_JS_PATH })
 

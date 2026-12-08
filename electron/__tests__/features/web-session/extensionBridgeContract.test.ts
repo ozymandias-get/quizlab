@@ -17,6 +17,7 @@ import {
 } from '../../../../shared/constants/selectorTransfer.js'
 import { SITE_SESSION_PROTOCOL_VERSION } from '../../../../shared/constants/siteSessionProtocol.js'
 import { getSiteSessionCookieDomains } from '../../../../shared/constants/siteSessionCookieDomains.js'
+import { createCapturingConsole, createExtensionVmContext } from '../../extensionVmHarness.js'
 
 const BACKGROUND_PATH = path.join(
   process.cwd(),
@@ -685,20 +686,12 @@ function createHarness(options: HarnessOptions = {}): Harness {
     return jsonResponse({ error: 'Not found' }, 404)
   }
 
-  const context = vm.createContext({
+  const context = createExtensionVmContext({
     chrome: fakeChrome,
     fetch: fakeFetch,
     crypto: harnessCrypto,
-    TextEncoder: globalThis.TextEncoder,
-    AbortSignal: globalThis.AbortSignal,
-    URL: globalThis.URL,
-    console: {
-      log: (...args: unknown[]) => logs.push({ level: 'log', message: args.map(String).join(' ') }),
-      warn: (...args: unknown[]) =>
-        logs.push({ level: 'warn', message: args.map(String).join(' ') }),
-      error: (...args: unknown[]) =>
-        logs.push({ level: 'error', message: args.map(String).join(' ') })
-    },
+    hostIntrinsics: true,
+    console: createCapturingConsole(logs),
     setTimeout: (callback: () => void) => {
       const id = ++timerId
       timers.set(id, callback)
@@ -707,15 +700,7 @@ function createHarness(options: HarnessOptions = {}): Harness {
     clearTimeout: (id: number) => {
       timers.delete(id)
     },
-    // The service worker loads its shared helpers with `importScripts`; a VM
-    // context has no service-worker globals, so the same files are evaluated
-    // in the same order instead.
-    importScripts: (...files: string[]) => {
-      for (const file of files) {
-        const scriptPath = path.join(process.cwd(), 'extensions/quizlab-session-extension', file)
-        vm.runInContext(readFileSync(scriptPath, 'utf-8'), context, { filename: scriptPath })
-      }
-    }
+    importScripts: true
   })
 
   vm.runInContext(source, context, { filename: BACKGROUND_PATH })

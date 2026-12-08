@@ -6,10 +6,11 @@
  * binding across retries/restarts, and payload data minimization.
  */
 import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import vm from 'node:vm'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { createExtensionVmContext } from '../../extensionVmHarness.js'
 
 const SOURCE = readFileSync('extensions/quizlab-session-extension/background.js', 'utf8')
 const SECRET = 'a'.repeat(64)
@@ -173,28 +174,12 @@ function createWorkerSandbox(
     return { ok: false, status: 404, json: async () => ({}) }
   }
 
-  const context = vm.createContext({
+  const context = createExtensionVmContext({
     chrome,
     fetch: fetchMock,
-    crypto: globalThis.crypto,
-    TextEncoder: globalThis.TextEncoder,
-    AbortSignal: globalThis.AbortSignal,
-    URL: globalThis.URL,
-    Date: globalThis.Date,
-    console,
-    setTimeout,
-    clearTimeout,
-    setInterval,
-    clearInterval,
-    // The service worker loads its shared helpers with `importScripts`; a VM
-    // context has no service-worker globals, so the same files are evaluated
-    // in the same order instead.
-    importScripts: (...files: string[]) => {
-      for (const file of files) {
-        const scriptPath = path.join(process.cwd(), 'extensions/quizlab-session-extension', file)
-        vm.runInContext(readFileSync(scriptPath, 'utf-8'), context, { filename: scriptPath })
-      }
-    }
+    hostIntrinsics: true,
+    shareHostDate: true,
+    importScripts: true
   })
   vm.runInContext(SOURCE, context)
 
