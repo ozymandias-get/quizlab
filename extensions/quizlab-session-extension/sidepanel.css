@@ -10,7 +10,6 @@
   --surface: #0c0c0e;
   --surface-secondary: #141416;
   --surface-tertiary: #1c1c20;
-  --overlay: #18181c;
   --foreground: #f4f4f5;
   --muted-foreground: #a1a1aa;
   --subtle-foreground: #71717a;
@@ -62,7 +61,6 @@
     --surface: #ffffff;
     --surface-secondary: #f4f4f6;
     --surface-tertiary: #ececf0;
-    --overlay: #ffffff;
     --foreground: #23242a;
     --muted-foreground: #5b5c66;
     --subtle-foreground: #85858f;

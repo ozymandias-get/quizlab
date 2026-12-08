@@ -60,9 +60,8 @@
   --text-ql-28: 28px;
   --text-ql-28--line-height: 1.1;
 
-  /* Four semantic tracking levels. Components pick one of these. */
+  /* Three semantic tracking levels. Components pick one of these. */
   --tracking-ql-tight: 0.01em;
-  --tracking-ql-normal: 0.02em;
   --tracking-ql-label: 0.06em;
   --tracking-ql-caps: 0.12em;
 
