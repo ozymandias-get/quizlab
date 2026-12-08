@@ -25,7 +25,7 @@
  *
  * A PDF.js `PDFDocumentProxy` declares `destroyed?: boolean` and `destroy()`, which
  * would have let the registry read liveness straight off the proxy. The pinned
- * 6.4.299 has neither — `PDFDocumentProxy` exposes only `cleanup()`, and
+ * 6.5.438 has neither — `PDFDocumentProxy` exposes only `cleanup()`, and
  * teardown goes through `PDFDocumentLoadingTask.destroy()`. Reading `destroyed`
  * anyway would be a lie with a runtime cost: a field 6.x never sets reads
  * `undefined`, so a reloaded document would look alive forever.

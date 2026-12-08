@@ -37,7 +37,7 @@ const PDFJS_ASSET_SUBDIRS = ['cmaps', 'standard_fonts', 'wasm', 'iccs'] as const
  * .../pdf.worker.min.mjs"` — the symptom this route exists to remove.
  *
  * Serving the file straight off disk also makes the bytes identical in dev and
- * in the packaged app, so the worker really is the pinned 6.4.299 build rather
+ * in the packaged app, so the worker really is the pinned 6.5.438 build rather
  * than a bundler-transformed variant of it.
  */
 const PDFJS_WORKER_FILE = 'build/pdf.worker.min.mjs'

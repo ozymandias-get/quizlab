@@ -9,7 +9,7 @@
  * ## isEvalSupported
  *
  * Deliberately absent. It was removed in pdf.js 4.x — zero occurrences in
- * `build/pdf.mjs`, `build/pdf.worker.mjs` and `types/` of 6.4.299 — so the
+ * `build/pdf.mjs`, `build/pdf.worker.mjs` and `types/` of 6.5.438 — so the
  * option no longer exists to be set on the one `getDocument` call site there is.
  *
  * ## enableScripting
@@ -41,7 +41,7 @@
 import { type getDocument } from 'pdfjs-dist'
 
 /**
- * `DocumentInitParameters` as shipped by 6.4.299.
+ * `DocumentInitParameters` as shipped by 6.5.438.
  *
  * Derived from `getDocument`'s own signature rather than imported by name: the
  * package's root type entry re-exports a hand-picked subset of types and does

@@ -5,7 +5,7 @@
  *
  * The manager owns the loading task it creates, and the loading task owns the
  * document. This matters because PDF.js 6 changed the teardown shape: in 3.11.174
- * `PDFDocumentProxy` had its own `destroy()`, but in 6.4.299 the proxy exposes
+ * `PDFDocumentProxy` had its own `destroy()`, but in 6.5.438 the proxy exposes
  * only `cleanup()`, and `PDFDocumentLoadingTask.destroy()` is the call that
  * "aborts all network requests and destroys the worker". So everything in this
  * module tears down through the **loading task**, never through a document. That

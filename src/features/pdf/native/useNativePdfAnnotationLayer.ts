@@ -15,7 +15,7 @@
  *
  * ## The API that actually exists in 6.x
  *
- * Verified against `node_modules/pdfjs-dist` (`pdfjs-dist@6.4.299`) —
+ * Verified against `node_modules/pdfjs-dist` (`pdfjs-dist@6.5.438`) —
  * `types/src/display/annotation_layer.d.ts` and `build/pdf.mjs`:
  *
  * ```js

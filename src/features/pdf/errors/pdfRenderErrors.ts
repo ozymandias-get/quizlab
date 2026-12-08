@@ -20,7 +20,7 @@
  * a message that is only noise.
  *
  * The markers below are PDF.js **engine** signals, not viewer ones, and were
- * verified against the installed `pdfjs-dist@6.4.299` bundle: it declares
+ * verified against the installed `pdfjs-dist@6.5.438` bundle: it declares
  * `RenderingCancelledException` and throws both
  * `Rendering cancelled, page N` and `Cannot use the same canvas during multiple
  * render() operations`. `enableScripting`-era pdf.js messages that these

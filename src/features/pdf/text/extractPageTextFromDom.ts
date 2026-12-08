@@ -66,7 +66,7 @@ function getPageLayer(pageNumber: number): HTMLElement | null {
  * U+02C6 in Sami orthographies, U+02DC in Turkic transliteration).
  *
  * This is only a trigger for the innerText retry below, NOT a known pdf.js
- * corruption detector. `pdfjs-dist` (6.4.299, and the 3.x it replaced) contains
+ * corruption detector. `pdfjs-dist` (6.5.438, and the 3.x it replaced) contains
  * no ::before/beforeCSS text-layer mechanism -- the spans come straight from
  * getTextContent()'s item.str -- so there is no rendering-time fix-up for this to
  * recover, and nothing here attempts to rewrite the characters.

@@ -18,7 +18,7 @@
  *   - No fixture, no captured sample, no issue and no test. The mapping arrived
  *     fully formed in the root snapshot commit and the literal characters appear
  *     in zero test files.
- *   - The stated recovery mechanism does not exist. `pdfjs-dist` 6.4.299 — and
+ *   - The stated recovery mechanism does not exist. `pdfjs-dist` 6.5.438 — and
  *     the 3.x it replaced — contain no ::before/beforeCSS text-layer code, and the
  *     text layer's span content comes straight from getTextContent()'s item.str,
  *     so no rendering-time fix-up was available.
