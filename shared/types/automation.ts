@@ -10,7 +10,7 @@ export type SubmitMode = 'click' | 'enter_key' | 'mixed'
  * - `ready`        – locator came from the user (Magic Selector) and works.
  * - `migrated`     – locator was carried over from an older config version.
  * - `repaired`     – the saved selector was automatically recovered and promoted
- *                    by the self-healing pipeline (see `shared/selectorRepair.ts`).
+ *                    by the self-healing pipeline (see `shared/selectorRepair/`).
  * - `needs_repick` – the locator could not be recovered safely; the user has to
  *                    re-pick it with the Magic Selector.
  */

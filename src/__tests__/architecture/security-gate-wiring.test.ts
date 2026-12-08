@@ -24,6 +24,7 @@ import { describe, expect, it } from 'vitest'
 
 import packageJson from '../../../package.json'
 import { advisoryIdsOf, validateException } from '../../../scripts/check-audit.mjs'
+import { requireStepBlock } from './workflowSteps.test-helpers'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const WORKFLOW = readFileSync(join(ROOT, '.github', 'workflows', 'build.yml'), 'utf-8')
@@ -43,23 +44,13 @@ const EXCEPTIONS = JSON.parse(
 const scripts = packageJson.scripts as Record<string, string>
 const SEMGREP_GATE = readFileSync(join(ROOT, 'scripts', 'check-semgrep.mjs'), 'utf-8')
 
-/** Splits the workflow into `- name:` delimited step blocks. */
-const stepBlocks = (): string[] =>
-  WORKFLOW.split(/\n(?=\s*- name:)/).filter((block) => block.includes('- name:'))
-
-const blockFor = (stepName: string): string => {
-  const block = stepBlocks().find((candidate) => candidate.includes(`- name: ${stepName}`))
-  expect(block, `workflow step not found: ${stepName}`).toBeDefined()
-  return block as string
-}
-
 describe('security gate: quality job runs them', () => {
   it.each([
     ['Semgrep (production sources)', 'npm run analyze:semgrep'],
     ['Production Dependency Audit', 'npm run check:audit'],
     ['Electron Hardening (Electronegativity)', 'npm run check:electron-security']
   ])('%s is a quality step', (stepName, command) => {
-    expect(blockFor(stepName)).toContain(command)
+    expect(requireStepBlock(WORKFLOW, stepName)).toContain(command)
   })
 
   it.each([
@@ -69,11 +60,11 @@ describe('security gate: quality job runs them', () => {
   ])('%s is not allowed to fail silently', (stepName) => {
     // A continue-on-error step reports success no matter what it finds, which
     // is how these gates lose their meaning.
-    expect(blockFor(stepName)).not.toContain('continue-on-error')
+    expect(requireStepBlock(WORKFLOW, stepName)).not.toContain('continue-on-error')
   })
 
   it('installs a pinned semgrep so the rule engine cannot drift', () => {
-    const step = blockFor('Install Semgrep')
+    const step = requireStepBlock(WORKFLOW, 'Install Semgrep')
     expect(step).toMatch(/semgrep==\d+\.\d+\.\d+/)
   })
 })

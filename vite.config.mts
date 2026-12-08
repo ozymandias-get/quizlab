@@ -129,20 +129,28 @@ function contentTypeFor(filePath: string): string {
   return 'application/octet-stream'
 }
 
+/**
+ * Vendor chunks, shared by the Rollup and Rolldown build outputs.
+ *
+ * The two `build` shapes below configure the same split in different
+ * vocabularies (`manualChunks` takes a function, Rolldown takes named groups).
+ * One ordered table means a package cannot land in a different chunk
+ * depending on which bundler runs; two hand-kept lists could only drift.
+ */
+const VENDOR_CHUNKS = [
+  { test: /i18next|react-i18next/, name: 'vendor-i18n' },
+  { test: /@tanstack\/react-query/, name: 'vendor-query' },
+  { test: /@heroui|react-aria|react-stately|@internationalized/, name: 'vendor-heroui' },
+  { test: /lucide-react/, name: 'vendor-lucide' },
+  { test: /pdfjs-dist/, name: 'vendor-pdf' },
+  { test: /zustand/, name: 'vendor-state' },
+  { test: /(?:clsx|tailwind-merge)/, name: 'vendor-ui-utils' }
+] as const
+
 function createManualChunks(id: string) {
-  if (id.includes('react-i18next') || id.includes('i18next')) return 'vendor-i18n'
-  if (id.includes('@tanstack/react-query')) return 'vendor-query'
-  if (
-    id.includes('@heroui') ||
-    id.includes('react-aria') ||
-    id.includes('react-stately') ||
-    id.includes('@internationalized')
-  )
-    return 'vendor-heroui'
-  if (id.includes('lucide-react')) return 'vendor-lucide'
-  if (id.includes('pdfjs-dist')) return 'vendor-pdf'
-  if (id.includes('zustand')) return 'vendor-state'
-  if (id.includes('clsx') || id.includes('tailwind-merge')) return 'vendor-ui-utils'
+  for (const chunk of VENDOR_CHUNKS) {
+    if (chunk.test.test(id)) return chunk.name
+  }
   // Keep React core in main chunk for faster initial paint — splitting it
   // would add an extra request without caching benefit (changes with app code).
   return undefined
@@ -171,25 +179,12 @@ export default defineConfig({
         assetFileNames: 'assets/[name]-[hash].[ext]'
       }
     },
-    // Rolldown (Vite 7+ experimental) — keep in sync with rollupOptions above.
+    // Rolldown (Vite 7+ experimental) — the same split as rollupOptions above,
+    // generated from the one VENDOR_CHUNKS table.
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [
-            { test: /i18next|react-i18next/, name: 'vendor-i18n' },
-            { test: /@tanstack\/react-query/, name: 'vendor-query' },
-            {
-              test: /@heroui|react-aria|react-stately|@internationalized/,
-              name: 'vendor-heroui'
-            },
-            { test: /lucide-react/, name: 'vendor-lucide' },
-            { test: /pdfjs-dist/, name: 'vendor-pdf' },
-            { test: /zustand/, name: 'vendor-state' },
-            {
-              test: /(?:clsx|tailwind-merge)/,
-              name: 'vendor-ui-utils'
-            }
-          ]
+          groups: VENDOR_CHUNKS.map(({ test, name }) => ({ test, name }))
         }
       }
     }

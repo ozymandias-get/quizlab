@@ -85,6 +85,35 @@ const sharedToAppPattern = {
 /** Same scope as the static rule above, for `import()` expressions. */
 const sharedToAppImportSelector = 'ImportExpression[source.value=/^@app\\//u]'
 
+/**
+ * The unicorn rule set, shared by the general source block and the
+ * config-file block.
+ *
+ * Flat config replaces a rule list instead of merging it, so the two blocks
+ * have to declare the same rules; two hand-kept copies drift the moment one is
+ * tuned. Spreading one table keeps them identical by construction.
+ */
+const unicornRules = {
+  'unicorn/consistent-destructuring': 'error',
+  'unicorn/no-for-each': 'error',
+  'unicorn/no-instanceof-builtins': 'error',
+  'unicorn/no-typeof-undefined': 'error',
+  'unicorn/no-unnecessary-polyfills': 'error',
+  'unicorn/no-useless-spread': 'error',
+  'unicorn/prefer-array-flat': 'error',
+  'unicorn/prefer-array-some': 'error',
+  'unicorn/prefer-includes': 'error',
+  'unicorn/prefer-logical-operator-over-ternary': 'error',
+  'unicorn/prefer-negative-index': 'error',
+  'unicorn/prefer-native-coercion-functions': 'error',
+  'unicorn/prefer-optional-catch-binding': 'error',
+  'unicorn/prefer-set-size': 'error',
+  'unicorn/prefer-spread': 'error',
+  'unicorn/prefer-string-replace-all': 'warn',
+  'unicorn/prefer-string-trim-start-end': 'error',
+  'unicorn/throw-new-error': 'error'
+}
+
 export default [
   {
     ignores: [
@@ -180,24 +209,7 @@ export default [
           tolerance: 4.5
         }
       ],
-      'unicorn/consistent-destructuring': 'error',
-      'unicorn/no-for-each': 'error',
-      'unicorn/no-instanceof-builtins': 'error',
-      'unicorn/no-typeof-undefined': 'error',
-      'unicorn/no-unnecessary-polyfills': 'error',
-      'unicorn/no-useless-spread': 'error',
-      'unicorn/prefer-array-flat': 'error',
-      'unicorn/prefer-array-some': 'error',
-      'unicorn/prefer-includes': 'error',
-      'unicorn/prefer-logical-operator-over-ternary': 'error',
-      'unicorn/prefer-negative-index': 'error',
-      'unicorn/prefer-native-coercion-functions': 'error',
-      'unicorn/prefer-optional-catch-binding': 'error',
-      'unicorn/prefer-set-size': 'error',
-      'unicorn/prefer-spread': 'error',
-      'unicorn/prefer-string-replace-all': 'warn',
-      'unicorn/prefer-string-trim-start-end': 'error',
-      'unicorn/throw-new-error': 'error',
+      ...unicornRules,
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn'
     }
@@ -227,24 +239,7 @@ export default [
       'no-secrets/no-secrets': ['error', { tolerance: 4.5 }],
       'simple-import-sort/imports': 'error',
       'simple-import-sort/exports': 'error',
-      'unicorn/consistent-destructuring': 'error',
-      'unicorn/no-for-each': 'error',
-      'unicorn/no-instanceof-builtins': 'error',
-      'unicorn/no-typeof-undefined': 'error',
-      'unicorn/no-unnecessary-polyfills': 'error',
-      'unicorn/no-useless-spread': 'error',
-      'unicorn/prefer-array-flat': 'error',
-      'unicorn/prefer-array-some': 'error',
-      'unicorn/prefer-includes': 'error',
-      'unicorn/prefer-logical-operator-over-ternary': 'error',
-      'unicorn/prefer-negative-index': 'error',
-      'unicorn/prefer-native-coercion-functions': 'error',
-      'unicorn/prefer-optional-catch-binding': 'error',
-      'unicorn/prefer-set-size': 'error',
-      'unicorn/prefer-spread': 'error',
-      'unicorn/prefer-string-replace-all': 'warn',
-      'unicorn/prefer-string-trim-start-end': 'error',
-      'unicorn/throw-new-error': 'error'
+      ...unicornRules
     }
   },
   {

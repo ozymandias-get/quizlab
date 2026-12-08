@@ -6,7 +6,6 @@
  *
  * Silinen dosyalar:
  *   LICENSES.chromium.html - Chromium lisans metni, arayuzde hic gosterilmiyor
- *   ffmpeg.dll / libffmpeg.so - video codec motoru, uygulama video oynatmıyor
  *
  * Diger Electron dosyalarina (GPU yedekleri, sandbox, chromium runtime) dokunulmaz;
  * bunlar zayif/ekran kartı olmayan makinelerde acil calismayi saglar.

@@ -48,6 +48,7 @@ import {
   minimumVersion,
   rangeFloor
 } from '../../../scripts/check-declaration-consistency.mjs'
+import { requireStepBlock } from './workflowSteps.test-helpers'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const read = (...parts: string[]): string => readFileSync(join(ROOT, ...parts), 'utf-8')
@@ -73,16 +74,6 @@ const ENGINES_NODE = packageJson.engines.node
 
 /** The `major.minor` substring the documents are expected to carry. */
 const FLOOR_LABEL = '24.15'
-
-/** Splits the workflow into `- name:` delimited step blocks. */
-const stepBlocks = (): string[] =>
-  WORKFLOW.split(/\n(?=\s*- name:)/).filter((block) => block.includes('- name:'))
-
-const blockFor = (stepName: string): string => {
-  const block = stepBlocks().find((candidate) => candidate.includes(`- name: ${stepName}`))
-  expect(block, `workflow step not found: ${stepName}`).toBeDefined()
-  return block as string
-}
 
 /**
  * The blocking contract, as a function so it can be asserted in both
@@ -485,11 +476,11 @@ describe('declaration gate: it is wired, and it is blocking', () => {
   })
 
   it('is a quality step running that command', () => {
-    expect(blockFor(CI_STEP)).toContain(`npm run ${NPM_SCRIPT}`)
+    expect(requireStepBlock(WORKFLOW, CI_STEP)).toContain(`npm run ${NPM_SCRIPT}`)
   })
 
   it('is blocking: the step carries no continue-on-error', () => {
-    expectBlocking(blockFor(CI_STEP))
+    expectBlocking(requireStepBlock(WORKFLOW, CI_STEP))
   })
 
   it('rejects a step that has been softened', () => {

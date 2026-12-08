@@ -1,5 +1,5 @@
 /**
- * Canonical self-healing policy (`shared/selectorRepair.ts`).
+ * Canonical self-healing policy (`shared/selectorRepair/`).
  *
  * This module is the single source of truth shared by the injected runtime, the
  * renderer and the electron sanitizer, so the tests here are the contract: the

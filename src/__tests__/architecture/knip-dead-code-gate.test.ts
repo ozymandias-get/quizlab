@@ -43,6 +43,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import packageJson from '../../../package.json'
+import { requireStepBlock, stepNames } from './workflowSteps.test-helpers'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const read = (...parts: string[]): string => readFileSync(join(ROOT, ...parts), 'utf-8')
@@ -119,16 +120,6 @@ const expandBraces = (pattern: string): string[] => {
 }
 
 const entryPaths = new Set((knip.entry ?? []).flatMap(expandBraces))
-
-/**
- * Splits the workflow into `- name:` delimited step blocks.
- */
-const stepBlocks = (): string[] =>
-  workflow.split(/\n(?=\s*- name:)/).filter((block) => block.includes('- name:'))
-
-const stepNameOf = (block: string): string => /- name: (.+)/.exec(block)?.[1]?.trim() ?? ''
-
-const stepNames = (): string[] => stepBlocks().map(stepNameOf).filter(Boolean)
 
 /**
  * Asserts the gate script still reaches electronegativity the only way it
@@ -288,11 +279,7 @@ describe('npm scripts: no argument is single-quoted', () => {
 describe('CI: the dead-code gate is blocking and tolerance-free', () => {
   const KNIP_STEP = 'Dead Code (knip)'
 
-  const knipStep = (): string => {
-    const step = stepBlocks().find((block) => block.includes(`- name: ${KNIP_STEP}`))
-    expect(step).toBeDefined()
-    return step as string
-  }
+  const knipStep = (): string => requireStepBlock(workflow, KNIP_STEP)
 
   /**
    * The provisioning steps of the `quality` job, and why they are in scope.
@@ -307,7 +294,7 @@ describe('CI: the dead-code gate is blocking and tolerance-free', () => {
    * and the Node floor the rest of the job is built on.
    */
   it('runs the analyser', () => {
-    expect(stepNames()).toContain(KNIP_STEP)
+    expect(stepNames(workflow)).toContain(KNIP_STEP)
     expect(knipStep()).toContain('npm run analyze:knip')
   })
 
@@ -345,9 +332,7 @@ describe('CI: the dead-code gate is blocking and tolerance-free', () => {
       'Version consistency',
       'Declaration consistency'
     ]) {
-      const step = stepBlocks().find((block) => block.includes(`- name: ${name}`))
-      expect(step, `workflow step not found: ${name}`).toBeDefined()
-      expect(step).not.toContain('continue-on-error')
+      expect(requireStepBlock(workflow, name)).not.toContain('continue-on-error')
     }
   })
 })

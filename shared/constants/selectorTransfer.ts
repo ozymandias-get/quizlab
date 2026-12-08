@@ -80,13 +80,6 @@ export interface SelectorLocatorBundle {
 }
 
 /**
- * Evidence carried by an automatically discovered pair.
- *
- * Deliberately small and content-free: scores, a stage name and whether the
- * differential probe cleaned up. The app uses it to require a higher bar than a
- * manual pick, not to trust the extension's verdict.
- */
-/**
  * Behavioral evidence carried with an automatic pair.
  *
  * Only functional booleans, never text. The app re-evaluates them with the same
@@ -103,6 +96,13 @@ interface SelectorDiscoveryBehavioralMetadata {
   independentSignals: number
 }
 
+/**
+ * Evidence carried by an automatically discovered pair.
+ *
+ * Deliberately small and content-free: scores, a stage name and whether the
+ * differential probe cleaned up. The app uses it to require a higher bar than a
+ * manual pick, not to trust the extension's verdict.
+ */
 export interface SelectorDiscoveryMetadata {
   stage: 'semantic' | 'pair' | 'differential' | 'behavioral'
   /** 0..100 semantic score of the composer input. */

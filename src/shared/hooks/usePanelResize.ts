@@ -20,8 +20,8 @@ import { useLocalStorage } from './useLocalStorage'
  * `hooks/panelResize/panelResizeUtils.ts` (the bounds arithmetic) — three files
  * and two directories for one hook, where the constants module had exactly one
  * consumer, the utils module, which itself had exactly one consumer, this file.
- * The hook and its arithmetic are now one unit: 293 lines, well inside the
- * 650-line hook limit.
+ * The hook and its arithmetic are now one unit, well inside the 650-line hook
+ * limit.
  */
 /** Set on `document.body` synchronously while divider drag runs (before React state updates). */
 const PANEL_RESIZING_BODY_CLASS = 'panel-resizing'

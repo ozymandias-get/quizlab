@@ -125,15 +125,24 @@ function pushToBuffer(level: LogLevel, args: unknown[]) {
   appendToBuffer(level, normalizeArgs(args))
 }
 
-function getRecentLogs(limit: number = 120): LogEntry[] {
-  if (limit <= 0 || bufferSize === 0) return []
-  const count = Math.min(limit, bufferSize)
-  const start = bufferSize - count
+/**
+ * Chronological entries from ring position `start` up to the newest one.
+ *
+ * The ring stores the oldest live entry at `bufferStart`, so a logical index
+ * has to be translated through the modulo. Shared by the two readers below so
+ * the translation cannot differ between them.
+ */
+function readBufferedEntries(start: number): LogEntry[] {
   const entries: LogEntry[] = []
   for (let i = start; i < bufferSize; i += 1) {
     entries.push(logBuffer[(bufferStart + i) % LOG_BUFFER_LIMIT] as LogEntry)
   }
   return entries
+}
+
+function getRecentLogs(limit: number = 120): LogEntry[] {
+  if (limit <= 0 || bufferSize === 0) return []
+  return readBufferedEntries(bufferSize - Math.min(limit, bufferSize))
 }
 
 /**
@@ -198,12 +207,7 @@ export function getPendingLogEntries(fromIndex: number): LogEntry[] {
   if (fromIndex >= totalEntriesLogged) return []
   // Absolute index of the oldest entry still buffered.
   const firstBuffered = totalEntriesLogged - bufferSize
-  const start = Math.max(fromIndex - firstBuffered, 0)
-  const entries: LogEntry[] = []
-  for (let i = start; i < bufferSize; i += 1) {
-    entries.push(logBuffer[(bufferStart + i) % LOG_BUFFER_LIMIT] as LogEntry)
-  }
-  return entries
+  return readBufferedEntries(Math.max(fromIndex - firstBuffered, 0))
 }
 
 /**
