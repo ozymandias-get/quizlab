@@ -14,6 +14,13 @@ interface UseDismissLayerOptions {
    */
   eventType?: 'mousedown' | 'pointerdown'
   /**
+   * Listen in the capture phase instead of the bubble phase. Capture runs
+   * before any handler on the pressed element itself, so dismissal cannot be
+   * pre-empted by a target handler that stops propagation — the selection
+   * menu relies on that ordering.
+   */
+  capture?: boolean
+  /**
    * When set, Escape is captured on `window` (before any document-level
    * handlers), `preventDefault`ed, and handed to this callback — e.g. so the
    * overflow menu can restore focus to its trigger. Layers whose Escape is
@@ -44,6 +51,7 @@ export function useDismissLayer({
   getContainer,
   onDismiss,
   eventType = 'mousedown',
+  capture = false,
   onEscape,
   dismissOnScroll = false,
   dismissOnResize = false,
@@ -67,7 +75,7 @@ export function useDismissLayer({
       if (!container && !dismissWhenContainerMissing) return
       onDismissRef.current()
     }
-    document.addEventListener(eventType, handleOutsidePress)
+    document.addEventListener(eventType, handleOutsidePress, capture)
 
     const handleScroll = () => onDismissRef.current()
     if (dismissOnScroll) window.addEventListener('scroll', handleScroll, true)
@@ -83,7 +91,7 @@ export function useDismissLayer({
     if (escapeEnabled) window.addEventListener('keydown', handleKeyDown, true)
 
     return () => {
-      document.removeEventListener(eventType, handleOutsidePress)
+      document.removeEventListener(eventType, handleOutsidePress, capture)
       if (dismissOnScroll) window.removeEventListener('scroll', handleScroll, true)
       if (dismissOnResize) window.removeEventListener('resize', handleResize)
       if (escapeEnabled) window.removeEventListener('keydown', handleKeyDown, true)
@@ -91,6 +99,7 @@ export function useDismissLayer({
   }, [
     isOpen,
     eventType,
+    capture,
     escapeEnabled,
     dismissOnScroll,
     dismissOnResize,

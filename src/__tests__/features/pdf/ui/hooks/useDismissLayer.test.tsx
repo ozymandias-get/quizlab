@@ -70,6 +70,46 @@ describe('useDismissLayer', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 
+  it('dismisses in the capture phase before a target handler can stop propagation', () => {
+    const onDismiss = vi.fn()
+    renderHook(() =>
+      useDismissLayer({
+        isOpen: true,
+        getContainer: () => container,
+        onDismiss,
+        eventType: 'pointerdown',
+        capture: true,
+        dismissWhenContainerMissing: true
+      })
+    )
+
+    // A bubble-phase document listener would never see this press: the target
+    // handler stops propagation. Capture on document runs first.
+    outside.addEventListener('pointerdown', (event) => event.stopPropagation())
+    act(() => {
+      outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    })
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not dismiss in the bubble phase when propagation is stopped at the target', () => {
+    const onDismiss = vi.fn()
+    renderHook(() =>
+      useDismissLayer({
+        isOpen: true,
+        getContainer: () => container,
+        onDismiss,
+        eventType: 'pointerdown'
+      })
+    )
+
+    outside.addEventListener('pointerdown', (event) => event.stopPropagation())
+    act(() => {
+      outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    })
+    expect(onDismiss).not.toHaveBeenCalled()
+  })
+
   it('captures Escape on window with preventDefault when onEscape is set', () => {
     const onDismiss = vi.fn()
     const onEscape = vi.fn()

@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 
 import type { PdfViewerDocumentProps } from '../../hooks/pdfViewerStateTypes'
 import { usePdfViewerState } from '../../hooks/usePdfViewerState'
+import { useDismissLayer } from '../hooks/useDismissLayer'
 import ContextMenu from './ContextMenu'
 import NativePdfViewer from './NativePdfViewer'
 import PdfDraftSlot from './PdfDraftSlot'
@@ -55,38 +56,39 @@ function PdfViewerDocument(props: PdfViewerDocumentProps) {
 
   const { menu: activeSelectionMenu, closeMenu: closeSelectionMenu } = selectionMenu
 
-  // Menü dışına tıklanınca menü kapansın (taslak silinmez). Sağ tık menüsüyle
-  // görsel/işlevsel engelleme olmasın: sağ tık menüsü açıksa seçim menüsü kapanır.
+  /**
+   * Dışarı tıklama / odak kaybı = iptal. Balon kapanırken sarı seçim vurgusu
+   * da gider; aksi hâlde kullanıcı iptal ettiğini sandığı seçimin sayfayı
+   * hâlâ "sahiplendiğini" görür.
+   */
+  const dismissSelection = useCallback(() => {
+    closeSelectionMenu()
+    try {
+      window.getSelection()?.removeAllRanges()
+    } catch {
+      // best-effort
+    }
+  }, [closeSelectionMenu])
+
+  // Menü dışına tıklanınca menü kapansın (taslak silinmez). "İçeride mi"
+  // kontrolü **kendi portal sarmalayıcımız** üzerinden yapılır; `data-testid`
+  // sorgusu, yakalama menüsüyle aynı anda açıkken ilk eşleşmeyi (yakalama
+  // menüsünü) getirir ve metin seçim menüsünün tıklamaları yanlış yüzeye
+  // yönlendirilirdi. Menünün kendi `mousedown`'u `preventDefault` yaptığı için
+  // burada yalnızca dış basışlar kapatır; dinleyici capture fazındadır, böylece
+  // basılan öğenin kendi işleyicileri yayılımı durdurmadan önce dış basış
+  // yakalanır.
+  useDismissLayer({
+    isOpen: activeSelectionMenu !== null,
+    getContainer: () => selectionMenuRef.current,
+    onDismiss: dismissSelection,
+    eventType: 'pointerdown',
+    capture: true,
+    dismissWhenContainerMissing: true
+  })
+
   useEffect(() => {
     if (!activeSelectionMenu) return
-
-    /**
-     * Dışarı tıklama = iptal. Balon kapanırken sarı seçim vurgusu da gider;
-     * aksi hâlde kullanıcı iptal ettiğini sandığı seçimin sayfayı hâlâ
-     * "sahiplendiğini" görür.
-     */
-    const dismiss = () => {
-      closeSelectionMenu()
-      try {
-        window.getSelection()?.removeAllRanges()
-      } catch {
-        // best-effort
-      }
-    }
-
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null
-      // Menünün kendi mousedown'u preventDefault yapar; burada yalnızca dış
-      // tıklamalar kapatır.
-      //
-      // "İçeride mi" kontrolü **kendi portal sarmalayıcımız** üzerinden yapılır.
-      // `data-testid` sorgusu, yakalama menüsüyle aynı anda açıkken ilk
-      // eşleşmeyi (yakalama menüsünü) getirir ve metin seçim menüsünün
-      // tıklamaları yanlış yüzeye yönlendirilirdi.
-      const surface = selectionMenuRef.current
-      if (surface && target && surface.contains(target)) return
-      dismiss()
-    }
 
     /**
      * AI sitesi ve Google Drive panelleri ana süreçteki `WebContentsView`'lardır:
@@ -94,11 +96,14 @@ function PdfViewerDocument(props: PdfViewerDocumentProps) {
      * Bu yüzden "başka yere tıklama" sinyali olarak belgenin odağı kaybetmesi
      * kullanılır; aksi hâlde menü ancak ikinci tıkla kapanıyordu.
      */
-    const handleFocusLoss = () => dismiss()
+    const handleFocusLoss = () => dismissSelection()
 
     const handleKeyDown = (event: KeyboardEvent) => {
       // Escape yalnızca geçici seçim menüsünü kapatır; seçim panoya kopyalanmak
-      // üzere kullanıcıda kalabilir.
+      // üzere kullanıcıda kalabilir. Bu yüzden `dismissSelection` değil,
+      // yalnızca menü kapatılır ve dinleyici document'ta (bubble) kalır:
+      // capture + `preventDefault` hook'unun Escape semantiği bu katman için
+      // bilinçli olarak farklıdır.
       if (event.key === 'Escape') {
         closeSelectionMenu()
       }
@@ -115,18 +120,16 @@ function PdfViewerDocument(props: PdfViewerDocumentProps) {
         hadFocus = true
         return
       }
-      if (hadFocus) dismiss()
+      if (hadFocus) dismissSelection()
     }, 150)
-    document.addEventListener('pointerdown', handlePointerDown, true)
     window.addEventListener('blur', handleFocusLoss)
     document.addEventListener('keydown', handleKeyDown)
     return () => {
       window.clearInterval(focusPoll)
-      document.removeEventListener('pointerdown', handlePointerDown, true)
       window.removeEventListener('blur', handleFocusLoss)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [activeSelectionMenu, closeSelectionMenu])
+  }, [activeSelectionMenu, closeSelectionMenu, dismissSelection])
 
   // Sağ tık açıldığında seçim menüsünü kapat (birbirini engellemesin).
   useEffect(() => {
