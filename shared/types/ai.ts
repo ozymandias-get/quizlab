@@ -17,7 +17,7 @@ type AiPlatformMeta = {
   appendPromptAfterPaste?: boolean
 }
 
-export type AiPlatform = {
+export type AiPlatform = AiPlatformMeta & {
   id: string
   name: string
   url: string
@@ -25,11 +25,6 @@ export type AiPlatform = {
   partition?: string
   icon?: string
   color?: string
-  displayName?: string
-  submitMode?: SubmitMode
-  domainRegex?: string
-  imageWaitTime?: number
-  appendPromptAfterPaste?: boolean
   input?: string | null
   button?: string | null
   waitFor?: string | null

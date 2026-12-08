@@ -24,6 +24,7 @@ import type { AiSelectorConfig, AutomationConfig } from './automation.js'
 import type {
   CacheCleanupResult,
   CacheInfoResponse,
+  SelectorDiscoveryOutcome,
   WaitForSubmitReadyOptions
 } from './electronApi.js'
 import type {
@@ -257,12 +258,7 @@ export interface IpcInvokeRequestMap {
 
   [IPC_CHANNELS.AI_SELECTOR_DISCOVER]: {
     args: [hostname: string, options?: SelectorDiscoveryRequestOptions | null]
-    result: IpcResult<{
-      status: string
-      hostname?: string
-      savedFields?: Array<'input' | 'button'>
-      reason?: string
-    }>
+    result: IpcResult<SelectorDiscoveryOutcome>
   }
 
   // Site session management (per-site Chrome session import)

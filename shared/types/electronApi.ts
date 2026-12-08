@@ -75,6 +75,18 @@ export type WaitForSubmitReadyOptions = {
   minimumWaitMs?: number
 }
 
+/**
+ * Outcome summary of one automatic Magic Selector discovery run, as reported
+ * over IPC. Shared by the renderer-facing `ElectronApi` surface and the
+ * channel map in `ipcContract.ts`, which must describe the same payload.
+ */
+export type SelectorDiscoveryOutcome = {
+  status: string
+  hostname?: string
+  savedFields?: Array<'input' | 'button'>
+  reason?: string
+}
+
 export interface ElectronApi {
   getAiRegistry: (forceRefresh?: boolean) => Promise<AiRegistryResponse | null>
   automation: {
@@ -221,12 +233,7 @@ export interface ElectronApi {
     discoverSelectors: (
       hostname: string,
       options?: SelectorDiscoveryRequestOptions
-    ) => Promise<{
-      status: string
-      hostname?: string
-      savedFields?: Array<'input' | 'button'>
-      reason?: string
-    }>
+    ) => Promise<SelectorDiscoveryOutcome>
     /**
      * Fire-and-forget geometry + visibility sync. Only the active host for a
      * view sends it; the main process dedupes identical rectangles and rejects

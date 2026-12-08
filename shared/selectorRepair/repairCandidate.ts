@@ -63,15 +63,18 @@ export function isSameRepairCandidate(
   )
 }
 
-/** The first observation of a recovery identity: streak starts at one success. */
-function createRepairCandidate(params: {
+/** One recovery observation fed into candidate creation and advancement. */
+interface RepairCandidateParams {
   selector: string | null
   strategy: AutomationLookupStrategy
   confidenceScore: number
   confidenceLevel: ConfidenceLevel
   now: number
   sourceFingerprint?: AutomationElementFingerprint | null
-}): SelectorRepairCandidate {
+}
+
+/** The first observation of a recovery identity: streak starts at one success. */
+function createRepairCandidate(params: RepairCandidateParams): SelectorRepairCandidate {
   const { selector, strategy, confidenceScore, confidenceLevel, now, sourceFingerprint } = params
   return {
     selector,
@@ -94,16 +97,12 @@ function createRepairCandidate(params: {
  * from 1, so a previously earned streak can never be carried over and a
  * flapping recovery can never accumulate enough successes to be promoted.
  */
-export function advanceRepairCandidate(params: {
-  previous: SelectorRepairCandidate | null | undefined
-  candidateId: string
-  selector: string | null
-  strategy: AutomationLookupStrategy
-  confidenceScore: number
-  confidenceLevel: ConfidenceLevel
-  now: number
-  sourceFingerprint?: AutomationElementFingerprint | null
-}): { candidate: SelectorRepairCandidate; identityChanged: boolean } {
+export function advanceRepairCandidate(
+  params: {
+    previous: SelectorRepairCandidate | null | undefined
+    candidateId: string
+  } & RepairCandidateParams
+): { candidate: SelectorRepairCandidate; identityChanged: boolean } {
   const { previous, candidateId, selector, strategy, confidenceScore, confidenceLevel, now } =
     params
   const sourceFingerprint = params.sourceFingerprint ?? null

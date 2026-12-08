@@ -22,13 +22,8 @@ export interface ConfirmDialogProps {
   variant?: 'default' | 'destructive'
 }
 
-interface ConfirmOptions {
-  title: string
-  description?: string
-  confirmLabel?: string
-  cancelLabel?: string
-  variant?: 'default' | 'destructive'
-}
+/** Caller-supplied subset of the props: everything except the hook-owned state. */
+type ConfirmOptions = Omit<ConfirmDialogProps, 'isOpen' | 'onConfirm' | 'onCancel'>
 
 export function useConfirmDialog() {
   const [isOpen, setIsOpen] = useState(false)
