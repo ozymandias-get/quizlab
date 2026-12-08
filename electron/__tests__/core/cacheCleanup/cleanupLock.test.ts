@@ -28,8 +28,7 @@ vi.mock('../../../core/cacheCleanup/operations.js', () => ({
 }))
 
 vi.mock('../../../core/cacheCleanup/cacheCleanupHelpers.js', () => ({
-  cleanupOrphanedTempFiles: step,
-  formatBytes: String
+  cleanupOrphanedTempFiles: step
 }))
 
 const { runIdleCleanup, runManualCleanup } = await import('../../../core/cacheCleanup/index.js')

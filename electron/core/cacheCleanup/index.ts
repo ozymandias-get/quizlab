@@ -1,10 +1,11 @@
 import { app } from 'electron'
 
+import { formatBytes } from '../../../src/shared/lib/formatUtils.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { measureCacheBreakdown } from '../cacheMonitor.js'
 import { Logger } from '../logger.js'
 import { SerialTaskQueue } from '../serialTaskQueue.js'
-import { cleanupOrphanedTempFiles, formatBytes } from './cacheCleanupHelpers.js'
+import { cleanupOrphanedTempFiles } from './cacheCleanupHelpers.js'
 import { isIdleState } from './idle.js'
 import { cleanupExpiredCacheFiles, enforceSizeLimits } from './operations.js'
 import type { CacheInfo, CleanupResult } from './types.js'

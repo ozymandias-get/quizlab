@@ -227,8 +227,7 @@ Directory responsibilities:
 - `electron/core/` — `ConfigManager.ts` (serialized JSON store with
   prototype-pollution protection), `logger.ts`, CSP builder,
   cache accounting/cleanup, `updater.ts`, and the IPC plumbing:
-  `typedIpcMain.ts`, `ipcSecurity.ts`, `ipcPayloadGuards.ts`,
-  `systemHandlers/`.
+  `typedIpcMain.ts`, `ipcSecurity.ts`, `systemHandlers/`.
 - `electron/features/` — one handler module per domain: `ai`, `ai-view`,
   `automation`, `native-messaging`, `pdf`, `screenshot`, `settings`, `shell-open`,
   `web-session`. Each exports `register<Domain>Handlers()`; all of
@@ -237,14 +236,17 @@ Directory responsibilities:
 
 `electron/app/ipcHandlers.ts` is the only place that wires handlers. Direct
 `ipcMain.handle(...)` calls exist in exactly one file —
-`electron/core/typedIpcMain.ts:29`. The five `ipcMain.on(...)` sites
-(`core/systemHandlers/systemHandlers.ts:71`,
-`features/ai-view/aiViewHandlers.ts:211`, `features/pdf/pdfHandlers.ts:14`,
-and the two per-picker-instance listeners in `app/displayMediaPicker.ts:188-189`)
-each verify the sender first. Three call `requireTrustedIpcSender(event)`; the two
-picker listeners compare `event.sender` against the picker window's own
-`webContents` directly (`app/displayMediaPicker.ts:164`, `:180`), which is the
-equivalent check for a window that is not the main window.
+`electron/core/typedIpcMain.ts:29`. The eleven `ipcMain.on(...)` sites
+(`core/systemHandlers/systemHandlers.ts:56`, `app/index.ts:160`,
+`features/ai-view/aiViewHandlers.ts:215`,
+`features/toast-overlay/toastOverlayHandlers.ts:52-77` (six), and the two
+per-picker-instance listeners in `app/displayMediaPicker.ts:190-191`)
+each verify the sender first. Three call `requireTrustedIpcSender(event)`;
+the remaining eight compare the sender against the expected window's own
+`webContents` directly — the main window (`app/index.ts:160`), the toast
+overlay (`requireTrustedToastOverlaySender`), or the picker window
+(`app/displayMediaPicker.ts:166`, `:182`) — which is the equivalent check
+for a window that is not the main window.
 
 ### C.2 Preload — `electron/preload/`
 
@@ -369,16 +371,17 @@ matches `ElectronApi`, and no extra channel is reachable.
    args to the contract's tuple, and converts any thrown value into
    `failure('internal_error', …)` after logging the full error in main.
 3. **Payload guards.** Renderer input is `unknown` at the boundary:
-   `electron/core/ipcPayloadGuards.ts` (`toStrictBoolean`), per-feature
-   `sanitize*` functions (`electron/features/ai/aiConfigSanitize.ts:30`), and —
+   per-feature `sanitize*` functions and strict `unknown` checks
+   (`electron/features/ai/aiConfigSanitize.ts:30`), and —
    for the whole remote-view surface — `electron/features/ai-view/aiViewContract.ts`,
    which range-checks ids, host tokens, rectangles (`MAX_VIEW_RECT_EDGE`,
    `MAX_VIEW_BORDER_RADIUS`), scripts and input events before anything reaches
    `WebContents`.
-4. **Event channels.** All five `ipcMain.on` sites verify the sender themselves
-   (see C.1) - three through `requireTrustedIpcSender`, the two picker listeners
-   by comparing against the picker window's `webContents`. A fire-and-forget
-   message gets no automatic protection from `registerIpcHandler`.
+4. **Event channels.** All eleven `ipcMain.on` sites verify the sender themselves
+   (see C.1) - three through `requireTrustedIpcSender`, the rest by comparing
+   against the expected window's `webContents` (main window, toast overlay, or
+   picker window). A fire-and-forget message gets no automatic protection from
+   `registerIpcHandler`.
 
 ### D.4 What the renderer can never ask for
 

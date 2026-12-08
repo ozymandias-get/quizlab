@@ -6,12 +6,11 @@ import { AI_REGISTRY } from '../ai/aiManager.js'
  * Keeps one provider keyboard binding out of the embedded guest page.
  *
  * ChatGPT's web app binds `Ctrl+Shift+S` to its own sidebar toggle. QuizLab has
- * no app-level shortcut on that combination: its crop screenshot is an
- * accelerator on the PDF *context menu* (`electron/features/pdf/pdfHandlers.ts`)
- * and the PDF viewer lives in the main renderer, never in a managed
- * `WebContentsView`. So while a provider view has focus, Chromium delivers the
- * keystroke straight to the guest page, ChatGPT acts on it, and the app never
- * sees anything.
+ * no app-level shortcut on that combination inside a managed view: the crop
+ * screenshot belongs to the PDF surface, and the PDF viewer lives in the main
+ * renderer, never in a managed `WebContentsView`. So while a provider view has
+ * focus, Chromium delivers the keystroke straight to the guest page, ChatGPT
+ * acts on it, and the app never sees anything.
  *
  * The guard therefore suppresses exactly that one combination on the one
  * provider that binds it. Everything else — the composer, copy/paste, devtools

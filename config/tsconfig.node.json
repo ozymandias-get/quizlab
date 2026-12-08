@@ -28,6 +28,11 @@
     "rootDir": "..",
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["../electron/**/*", "../shared/**/*", "../src/shared/lib/logger.ts"],
+  "include": [
+    "../electron/**/*",
+    "../shared/**/*",
+    "../src/shared/lib/logger.ts",
+    "../src/shared/lib/formatUtils.ts"
+  ],
   "exclude": ["../electron/**/__tests__/**/*", "../electron/__tests__/**/*"]
 }

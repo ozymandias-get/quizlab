@@ -94,7 +94,7 @@ Her grup içinde import'lar alfabetik sıralanır. Test dosyalarında (`__tests_
 | Genel isimlerden kaçın     | `data`, `value`, `item`, `temp`, `tmp`, `result`, `handler`, `utils`, `helpers` tek başına isim olmaz                                                                                                                                                                                                                                                                               | `aiRegistry`, `selectionColor`, `sessionConfig` ✅                                           |
 
 - `utils/` veya `helpers/` adlı klasör **önerilmez**; bunun yerine `<domain>Utils.ts` veya doğrudan `<feature>/lib/<concern>.ts` adlandırması yapılır (örn. `electron/features/automation/utils/dom/` yerine `electron/features/automation/dom/` veya `@shared/lib/dom.ts` hedeflenir).
-- `handler` adı tek başına yasak değildir; ama bir IPC handler'ı adlandırırken **kaynak/tür** belirtilir: `aiConfigHandlers.ts`, `pdfHandlers.ts` ✅; `handlers.ts` (tek başına) ❌.
+- `handler` adı tek başına yasak değildir; ama bir IPC handler'ı adlandırırken **kaynak/tür** belirtilir: `aiConfigHandlers.ts`, `screenshotHandlers.ts` ✅; `handlers.ts` (tek başına) ❌.
 - **Dosya adı iki katmanlı kuralın gerekçesi:** kütüphane kökenli UI primitive'leri kütüphane kökenli `kebab-case.tsx` geleneğini korur; feature ve composite component'ler React ekosisteminin yaygın teamülü olan `PascalCase.tsx` kullanır. Utilities, hooks, types ve constants dosyalarında `camelCase.ts` esastır (`ipc-channels.ts`, `browser-api-utils.ts` gibi kebab-case util/constants dosyaları ❌ — `ipcChannels.ts`, `browserApiUtils.ts` ✅).
 - **Primitive'lerin katmanı:** `src/shared` katmanının kendisi üzerine kurduğu primitive'ler (`button`, `icon-button`, `tooltip`) `src/shared/ui/components/primitives/` altındadır; yalnızca app katmanının kullandığı primitive'ler `src/app/components/ui/` altında kalır. Bir primitive'i `src/shared` kullanıyorsa orada bulunmalıdır — üst katmana bağımlılık `shared-no-app` (dependency-cruiser) ve `no-restricted-imports` (eslint) kurallarıyla engellenir.
 - Klasör + aynı adda dosya ikilemi (örn. `aiConfigHandlers.ts` dosyası **ve** `aiConfigHandlers/` klasörü) kurulmaz; bir domain ya tek modül dosyası (`<domain>Handlers.ts`) ya da klasör + doğrudan modül/barrel import'u ile temsil edilir. Kök seviyeye 70 baytlık re-export köprü stub'ları yazmak yasaktır.
@@ -168,11 +168,11 @@ Bu kural `STORAGE_KEYS`, `IPC_CHANNELS`, `SCREENSHOT_TYPES`, `APP_CONFIG` gibi t
 
 ## 9. Service / IPC Layer (Electron)
 
-- Her domain için tek handler dosyası: `electron/features/<x>/<x>Handlers.ts` (örn. `aiConfigHandlers.ts`, `pdfHandlers.ts`).
+- Her domain için tek handler dosyası: `electron/features/<x>/<x>Handlers.ts` (örn. `aiConfigHandlers.ts`, `screenshotHandlers.ts`).
 - `electron/app/ipcHandlers.ts` aggregator'ı tüm handler'ları tek noktada `ipcMain.handle(...)` ile bağlar. **Ek `ipcMain.handle/on` çağrıları doğrudan handler dosyalarında yapılmaz.**
 - Her handler'da:
-  1. `requireTrustedIpcSender(event)` ilk satır olarak (`electron/core/ipcSecurity.ts`). **Bu kural `ipcMain.handle` VE `ipcMain.on` handler'ları için geçerlidir.** `ipcMain.on` handler'larında `event` tipi `IpcMainInvokeEvent` değil `IpcMainEvent`'tir; ikisi de `.sender` alanını paylaştığı için `pdfHandlers.ts` içindeki gibi aynı çağrı kullanılabilir.
-  2. Payload doğrulaması: `ipcPayloadGuards.ts` (`toStrictBoolean`, vb.) veya feature içi `sanitize*` (`aiConfigSanitize.ts` örnek kalıbı).
+  1. `requireTrustedIpcSender(event)` ilk satır olarak (`electron/core/ipcSecurity.ts`). **Bu kural `ipcMain.handle` VE `ipcMain.on` handler'ları için geçerlidir.** `ipcMain.on` handler'larında `event` tipi `IpcMainInvokeEvent` değil `IpcMainEvent`'tir; ikisi de `.sender` alanını paylaştığı için `aiViewHandlers.ts` içindeki `AI_VIEW_SYNC_HOST` dinleyicisindeki gibi aynı çağrı kullanılabilir.
+  2. Payload doğrulaması: feature içi `sanitize*` fonksiyonları ve `unknown` üzerinden katı tip kontrolleri (`aiConfigSanitize.ts` örnek kalıbı; katı boolean için `value === true` kontrolünün aynısı).
   3. Hata: `Logger.error` + IPC tarafında `throw new Error('user_message_key')` veya `result` discriminated union.
   4. `Logger.error` kullanımı (henüz `console.error` kalan yerler için de hedef).
 

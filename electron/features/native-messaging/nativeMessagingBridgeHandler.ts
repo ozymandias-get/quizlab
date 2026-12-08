@@ -356,6 +356,30 @@ async function readProfileField(
 }
 
 /**
+ * The shared prelude of the two small profile endpoints: the target check,
+ * then the bounded body read.
+ *
+ * The order is the security contract and must not move: the method and the
+ * profile id are validated before any body byte is read, and the body is read
+ * before the caller checks the signature, because the signature covers the
+ * raw body. Each refusal answer is written by the callees; the caller only
+ * stops. A null result therefore means the response is already sent.
+ */
+async function readProfileEndpointField(
+  req: IncomingMessage,
+  res: ServerResponse,
+  profile: RequestProfile,
+  field: string,
+  options?: { allowEmpty?: boolean }
+): Promise<{ profileId: string; body: string; value: string } | null> {
+  const profileId = readProfileEndpointTarget(req, res, profile)
+  if (!profileId) return null
+  const read = await readProfileField(req, res, field, options)
+  if (!read) return null
+  return { profileId, body: read.body, value: read.value }
+}
+
+/**
  * Gives the requesting profile a custom name, or clears it.
  *
  * The app is the only authority for names. The body and the profile id are
@@ -369,11 +393,9 @@ async function handleProfileName(
   manager: unknown,
   profile: RequestProfile
 ): Promise<void> {
-  const profileId = readProfileEndpointTarget(req, res, profile)
-  if (!profileId) return
-  const read = await readProfileField(req, res, 'name', { allowEmpty: true })
+  const read = await readProfileEndpointField(req, res, profile, 'name', { allowEmpty: true })
   if (!read) return
-  const { body, value: name } = read
+  const { profileId, body, value: name } = read
 
   const mgr = manager as unknown as {
     renameProfile(
@@ -427,11 +449,9 @@ async function handleProfileRepair(
   manager: unknown,
   profile: RequestProfile
 ): Promise<void> {
-  const profileId = readProfileEndpointTarget(req, res, profile)
-  if (!profileId) return
-  const read = await readProfileField(req, res, 'challenge')
+  const read = await readProfileEndpointField(req, res, profile, 'challenge')
   if (!read) return
-  const { body, value: challenge } = read
+  const { profileId, body, value: challenge } = read
 
   const mgr = manager as unknown as {
     getSelectedProfileId?: () => string | null

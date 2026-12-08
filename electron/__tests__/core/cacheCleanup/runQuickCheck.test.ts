@@ -110,8 +110,7 @@ describe('runQuickCheck', () => {
       cleanupExpiredCacheFiles: vi.fn()
     }))
     vi.doMock('../../../core/cacheCleanup/cacheCleanupHelpers.js', () => ({
-      cleanupOrphanedTempFiles: vi.fn().mockResolvedValue({ deleted: 0, freed: 0, errors: 0 }),
-      formatBytes: String
+      cleanupOrphanedTempFiles: vi.fn().mockResolvedValue({ deleted: 0, freed: 0, errors: 0 })
     }))
 
     const { runQuickCheck } = await import('../../../core/cacheCleanup/index.js')

@@ -123,13 +123,13 @@ module.exports = {
       name: 'electron-no-renderer',
       severity: 'error',
       comment:
-        'Electron main process renderer katmanına bağımlı olamaz. `to` çözümlenmiş src/ yollarına bakar: alias yazımı (@features/…) depcruise tarafından src/features/… olarak çözümlendiği için ^@… deseni hiçbir şeyi yakalayamazdı. Tek istisna runtime-agnostik logger shimi (src/shared/lib/logger.ts); electron/core/logger.ts + diskLogger.ts onu relative path ile re-export eder, bkz. src/shared/lib/logger.ts:6.',
+        'Electron main process renderer katmanına bağımlı olamaz. `to` çözümlenmiş src/ yollarına bakar: alias yazımı (@features/…) depcruise tarafından src/features/… olarak çözümlendiği için ^@… deseni hiçbir şeyi yakalayamazdı. İstisnalar runtime-agnostik `src/shared/lib/` dosyalarıdır: logger shimi (electron/core/logger.ts + diskLogger.ts onu relative path ile re-export eder, bkz. src/shared/lib/logger.ts:6) ve formatBytes (electron/core/cacheCleanup/index.ts onu relative path ile import eder).',
       from: {
         path: '^electron/'
       },
       to: {
         path: '^src/(app|features|shared|platform)/',
-        pathNot: '^src/shared/lib/logger\\.ts$'
+        pathNot: '^src/shared/lib/(logger|formatUtils)\\.ts$'
       }
     },
     {
