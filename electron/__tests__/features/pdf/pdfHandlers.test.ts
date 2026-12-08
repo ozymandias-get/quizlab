@@ -25,6 +25,14 @@ class MockMenuItem {
   }
 }
 
+/** The plain sender every case shares. The destroyed-frame case below builds its own. */
+function makeWebContents() {
+  return {
+    getURL: vi.fn(() => 'http://localhost:5173'),
+    send: (channel: string, payload: unknown) => sentMessages.push([channel, payload])
+  }
+}
+
 vi.mock('electron', () => ({
   app: {
     isPackaged: false,
@@ -52,10 +60,7 @@ describe('pdfHandlers', () => {
   })
 
   it('registers menu handler and forwards screenshot action to renderer', async () => {
-    const webContents = {
-      getURL: vi.fn(() => 'http://localhost:5173'),
-      send: (channel: string, payload: unknown) => sentMessages.push([channel, payload])
-    }
+    const webContents = makeWebContents()
     const win = { isDestroyed: () => false, webContents }
     fromWebContents.mockReturnValue(win)
     getMainWindow.mockReturnValue({ webContents })
@@ -85,10 +90,7 @@ describe('pdfHandlers', () => {
   })
 
   it('forwards area screenshot, zoom in/out/reset, and reload via context menu', async () => {
-    const webContents = {
-      getURL: vi.fn(() => 'http://localhost:5173'),
-      send: (channel: string, payload: unknown) => sentMessages.push([channel, payload])
-    }
+    const webContents = makeWebContents()
     const win = { isDestroyed: () => false, webContents }
     fromWebContents.mockReturnValue(win)
     getMainWindow.mockReturnValue({ webContents })
@@ -130,10 +132,7 @@ describe('pdfHandlers', () => {
   })
 
   it('uses localized labels when provided', async () => {
-    const webContents = {
-      getURL: vi.fn(() => 'http://localhost:5173'),
-      send: (channel: string, payload: unknown) => sentMessages.push([channel, payload])
-    }
+    const webContents = makeWebContents()
     const win = { isDestroyed: () => false, webContents }
     fromWebContents.mockReturnValue(win)
     getMainWindow.mockReturnValue({ webContents })
@@ -168,14 +167,8 @@ describe('pdfHandlers', () => {
   })
 
   it('rejects menu opening from a foreign webContents (sender spoofing)', async () => {
-    const trustedWebContents = {
-      getURL: vi.fn(() => 'http://localhost:5173'),
-      send: (channel: string, payload: unknown) => sentMessages.push([channel, payload])
-    }
-    const foreignWebContents = {
-      getURL: vi.fn(() => 'http://localhost:5173'),
-      send: (channel: string, payload: unknown) => sentMessages.push([channel, payload])
-    }
+    const trustedWebContents = makeWebContents()
+    const foreignWebContents = makeWebContents()
     const win = { isDestroyed: () => false, webContents: trustedWebContents }
     fromWebContents.mockReturnValue(win)
     getMainWindow.mockReturnValue({ webContents: trustedWebContents })
@@ -193,10 +186,7 @@ describe('pdfHandlers', () => {
   })
 
   it('skips menu when BrowserWindow is missing or destroyed', async () => {
-    const webContents = {
-      getURL: vi.fn(() => 'http://localhost:5173'),
-      send: (channel: string, payload: unknown) => sentMessages.push([channel, payload])
-    }
+    const webContents = makeWebContents()
     getMainWindow.mockReturnValue({ webContents })
 
     const { registerPdfHandlers } = await import('../../../features/pdf/pdfHandlers.js')
