@@ -1,7 +1,7 @@
 {
   "threshold": 5,
   "minLines": 5,
-  "minTokens": 50,
+  "minTokens": 30,
   "reporters": ["html", "console"],
   "output": "reports/duplicates/jscpd",
   "format": ["typescript", "javascript", "tsx", "jsx"],
