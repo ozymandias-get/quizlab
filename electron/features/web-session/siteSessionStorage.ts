@@ -332,6 +332,10 @@ export async function importSiteSessionStorage(
       // window still loading would keep `window-all-closed` from firing and
       // delay the app quit until the load timeout.
       parent: parentWindow(),
+      // SECURITY: this literal stays inline (not the shared
+      // RESTRICTED_WEB_PREFERENCES spread) so the static Electronegativity
+      // gate can verify context isolation on the one window that loads an
+      // untrusted origin. Keep the values in sync with webPreferences.ts.
       webPreferences: {
         partition,
         nodeIntegration: false,

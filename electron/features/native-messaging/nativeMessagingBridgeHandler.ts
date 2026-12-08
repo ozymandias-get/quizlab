@@ -15,9 +15,8 @@ import { handleCookiePost } from './nativeMessagingBridgeCookieHandler.js'
 import {
   ENVIRONMENT_HEADER,
   getOriginPolicy,
-  markExtensionPaired,
   markExtensionReachable,
-  markExtensionSeen,
+  markSignedProfileSeen,
   PROFILE_ID_HEADER,
   PROFILE_NAME_HEADER,
   PROFILE_NAME_PATH,
@@ -275,9 +274,7 @@ async function handleSiteListRequest(
   // pairing code; the answer is still final.
   if (rejectRevokedProfile(manager, profile, res)) return
   // Only now, with the pairing code proven, may the profile list change.
-  markExtensionSeen(manager, profile)
-  recordProtocolVersion(manager, req, profileId)
-  await markExtensionPaired(manager, profile)
+  await markSignedProfileSeen(manager, req, profile)
   const identity = readProfileIdentity(manager, profile)
 
   void openRound()
@@ -419,9 +416,7 @@ async function handleProfileName(
   // A signed request may be the first contact of a paired profile, so the
   // profile is registered before its name is written. The signature already
   // proved that the caller holds the pairing code.
-  markExtensionSeen(manager, profile)
-  recordProtocolVersion(manager, req, profileId)
-  await markExtensionPaired(manager, profile)
+  await markSignedProfileSeen(manager, req, profile)
 
   const outcome = await mgr.renameProfile(profileId, name)
   if (outcome !== 'ok') {
@@ -521,9 +516,7 @@ async function handleLegacySiteListRequest(
   ) {
     return
   }
-  markExtensionSeen(manager, { id: undefined, name: '' })
-  recordProtocolVersion(manager, req, undefined)
-  await markExtensionPaired(manager, { id: undefined, name: '' })
+  await markSignedProfileSeen(manager, req, { id: undefined, name: '' })
 
   void openSiteSessionRound()
     .then((round) => listEnabledSiteSessionTargets(round))

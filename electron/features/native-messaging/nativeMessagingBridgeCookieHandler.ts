@@ -9,10 +9,8 @@ import {
   type SiteSessionRound
 } from '../web-session/siteSessionBridge.js'
 import {
-  markExtensionPaired,
-  markExtensionSeen,
+  markSignedProfileSeen,
   matchesSignature,
-  recordProtocolVersion,
   rejectRevokedProfile,
   type RequestProfile,
   sendJson
@@ -150,9 +148,7 @@ export function handleCookiePost(
       if (rejectRevokedProfile(manager, profile, res)) return
       // The signature covers the whole body, so the profile may be registered
       // only after this point.
-      markExtensionSeen(manager, profile)
-      recordProtocolVersion(manager, req, profileId)
-      await markExtensionPaired(manager, profile)
+      await markSignedProfileSeen(manager, req, profile)
 
       // Another profile may still have packets in flight when the user
       // switches the source. They carry a valid signature, but they are no

@@ -5,6 +5,7 @@ import { IPC_CHANNELS } from '../../../shared/constants/ipcChannels.js'
 import type { ToastOverlayState } from '../../../shared/types/toastOverlay.js'
 import { DEV_SERVER_URL, isDev } from '../../app/window/environment.js'
 import { isAllowedMainFrameUrl } from '../../app/window/security.js'
+import { RESTRICTED_WEB_PREFERENCES } from '../../app/window/webPreferences.js'
 import { getMainWindow } from '../../app/windowManager.js'
 import { Logger } from '../../core/logger.js'
 import { isAlive, views } from '../ai-view/aiViewState.js'
@@ -272,16 +273,7 @@ function createEntry(): ToastOverlayEntry | null {
   const view = new WebContentsView({
     webPreferences: {
       preload: path.join(__dirname, PRELOAD_RELATIVE_PATH),
-      nodeIntegration: false,
-      nodeIntegrationInSubFrames: false,
-      contextIsolation: true,
-      sandbox: true,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      experimentalFeatures: false,
-      spellcheck: false,
-      navigateOnDragDrop: false,
-      plugins: false
+      ...RESTRICTED_WEB_PREFERENCES
     }
   })
   const webContents = view.webContents

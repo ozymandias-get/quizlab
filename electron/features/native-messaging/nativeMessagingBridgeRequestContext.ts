@@ -161,7 +161,7 @@ export function recordProtocolVersion(
  * that is running perfectly, and the row of an outdated extension would say
  * "not connected" instead of "reload the extension".
  */
-export function markExtensionSeen(manager: unknown, profile: RequestProfile): void {
+function markExtensionSeen(manager: unknown, profile: RequestProfile): void {
   const mgr = manager as unknown as {
     markExtensionSeen(profileId?: string, profileName?: string): void
   }
@@ -182,14 +182,29 @@ export function markExtensionReachable(manager: unknown, profile: RequestProfile
 }
 
 /** Remembers that the extension knows the pairing code. */
-export async function markExtensionPaired(
-  manager: unknown,
-  profile: RequestProfile
-): Promise<void> {
+async function markExtensionPaired(manager: unknown, profile: RequestProfile): Promise<void> {
   const mgr = manager as unknown as {
     markExtensionPaired(profileId?: string): void | Promise<void>
   }
   await mgr.markExtensionPaired(profile.id)
+}
+
+/**
+ * The signed-profile registration every bridge route runs once its signature
+ * and revoked checks have passed, in this fixed order: liveness, protocol
+ * version, then paired. The order is the contract — paired is the proof the
+ * caller holds the pairing code, so it is recorded last, after the profile
+ * may register itself. Routes with their own manager interface (the selector
+ * bridge) keep their direct calls.
+ */
+export async function markSignedProfileSeen(
+  manager: unknown,
+  req: IncomingMessage,
+  profile: RequestProfile
+): Promise<void> {
+  markExtensionSeen(manager, profile)
+  recordProtocolVersion(manager, req, profile.id)
+  await markExtensionPaired(manager, profile)
 }
 
 /** How often one revoked profile may write a warning to the log. */

@@ -245,14 +245,6 @@ async function readPairingCode() {
   }
 }
 
-const DEFAULT_PROFILE_NAME = 'Chrome'
-const MAX_PROFILE_NAME_LENGTH = 60
-
-function normalizeProfileName(value) {
-  if (typeof value !== 'string') return ''
-  return value.trim().replaceAll(/\s+/g, ' ').slice(0, MAX_PROFILE_NAME_LENGTH)
-}
-
 function applyProfileLabel(name) {
   const label = document.getElementById('profile-label')
   if (label) label.textContent = `Bu Chrome profili: ${name}`

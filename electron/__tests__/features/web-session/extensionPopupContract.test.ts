@@ -341,12 +341,13 @@ function createHarness(options: PopupHarnessOptions = {}): PopupHarness {
     clearTimeout: (id: number) => clearTimeout(id)
   })
 
-  // sidepanel.html loads the shared host helpers before the panel script; the
-  // VM has no script tags, so the same file is evaluated first here.
-  const hostPatternsPath = path.join(EXT_DIR, 'lib/hostPatterns.js')
-  vm.runInContext(readFileSync(hostPatternsPath, 'utf-8'), context, {
-    filename: hostPatternsPath
-  })
+  // sidepanel.html loads the shared helpers before the panel script; the
+  // VM has no script tags, so the same files are evaluated first here, in
+  // the same order.
+  for (const libFile of ['lib/hostPatterns.js', 'lib/profileName.js']) {
+    const libPath = path.join(EXT_DIR, libFile)
+    vm.runInContext(readFileSync(libPath, 'utf-8'), context, { filename: libPath })
+  }
 
   vm.runInContext(panelJs, context, { filename: PANEL_JS_PATH })
 
