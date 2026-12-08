@@ -42,7 +42,7 @@ export interface TextLayerSource {
  * page and selection paths. A layer that is not PDF.js's (or a fixture) simply
  * has no value; callers must not substitute a default size.
  */
-export function readTextRunFontSize(span: HTMLElement): number | undefined {
+function readTextRunFontSize(span: HTMLElement): number | undefined {
   const raw = span.style.getPropertyValue('--font-height')
   if (!raw) return undefined
   const parsed = Number.parseFloat(raw)
