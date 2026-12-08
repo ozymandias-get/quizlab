@@ -268,15 +268,6 @@ export function queueForContent<T>(
 export const toAutomationConfig = normalizeAutomationConfig
 
 /**
- * Invalidates all in-memory sender config caches across hooks (e.g. after a
- * manual Magic Selector pick or selector settings update/deletion).
- *
- * Re-exported rather than reimplemented: the platform hooks that write the
- * config have to be able to fire this, and they sit below `@features/ai` in the
- * layer order. See `@shared/lib/configCacheEpoch`.
- */
-
-/**
  * Drops the memoized per-content AI config.
  *
  * The cache key embeds the URL, the current AI and the *base* registry config

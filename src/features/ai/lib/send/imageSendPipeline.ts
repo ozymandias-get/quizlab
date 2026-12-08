@@ -172,6 +172,20 @@ export async function executeImageSendPipeline(
   /** Sonucu, o anki gerçek aşamayla birlikte döndürür. */
   const finish = (result: SendImageResult): SendImageResult => ({ ...result, stage })
 
+  /** İptal dönüşü: üç kontrol noktasında da aynı sonuç ve o anki aşama. */
+  const cancelledResult = (): SendImageResult =>
+    finish(attachDiagnostics({ success: false, error: 'cancelled' }, diagnostics, requestStartedAt))
+
+  /** Yok edilmiş webview dönüşü: iki kontrol noktasında da aynı sonuç ve o anki aşama. */
+  const webviewDestroyedResult = (): SendImageResult =>
+    finish(
+      attachDiagnostics(
+        { success: false, error: 'webview_destroyed' },
+        diagnostics,
+        requestStartedAt
+      )
+    )
+
   const reportRepair = () => {
     void reportSelectorRepair({
       aiConfig: resolved.aiConfig,
@@ -211,22 +225,10 @@ export async function executeImageSendPipeline(
     const pasteStartedAt = nowMs()
     for (let i = 0; i < imageDataUrls.length; i++) {
       const imageDataUrl = imageDataUrls[i]
-      if (!canUseContent(content, scheduledContent)) {
-        return finish(
-          attachDiagnostics(
-            { success: false, error: 'webview_destroyed' },
-            diagnostics,
-            requestStartedAt
-          )
-        )
-      }
+      if (!canUseContent(content, scheduledContent)) return webviewDestroyedResult()
       const releaseClipboardLease = await acquireClipboardLease()
       try {
-        if (isContentCancelled(content)) {
-          return finish(
-            attachDiagnostics({ success: false, error: 'cancelled' }, diagnostics, requestStartedAt)
-          )
-        }
+        if (isContentCancelled(content)) return cancelledResult()
         const copied = await copyImageToClipboardWithRetry({
           copyImageToClipboard,
           imageDataUrl,
@@ -252,15 +254,7 @@ export async function executeImageSendPipeline(
           // edilmiş isteğin görselini yeni taslağa sokar. `canUseContent`
           // yalnızca kimlik ve yok edilme durumunu kontrol eder; iptal ayrı bir
           // durumdur.
-          if (isContentCancelled(content)) {
-            return finish(
-              attachDiagnostics(
-                { success: false, error: 'cancelled' },
-                diagnostics,
-                requestStartedAt
-              )
-            )
-          }
+          if (isContentCancelled(content)) return cancelledResult()
           try {
             pasteSuccess = await content.paste()
           } catch (err) {
@@ -278,26 +272,10 @@ export async function executeImageSendPipeline(
           }
         }
         if (!pasteSuccess) {
-          if (!canUseContent(content, scheduledContent)) {
-            return finish(
-              attachDiagnostics(
-                { success: false, error: 'webview_destroyed' },
-                diagnostics,
-                requestStartedAt
-              )
-            )
-          }
+          if (!canUseContent(content, scheduledContent)) return webviewDestroyedResult()
           // Native yapıştırma yanıtı beklenirken de iptal edilebilir; fallback de
           // hedefe içerik yazar.
-          if (isContentCancelled(content)) {
-            return finish(
-              attachDiagnostics(
-                { success: false, error: 'cancelled' },
-                diagnostics,
-                requestStartedAt
-              )
-            )
-          }
+          if (isContentCancelled(content)) return cancelledResult()
           const fallback = await safeContentPaste(content, { skipNative: true })
           if (fallback === null) {
             clipboard.markPasteCompleted()
@@ -446,115 +424,99 @@ export async function executeImageSendPipeline(
       )
     }
 
-    if (effectiveAutoSend) {
-      const submitReadyStep = await executePipelineStep<SendImageResult>({
-        name: 'Submit_ready',
-        content,
-        scheduledContent,
-        diagnostics,
-        requestStartedAt,
-        canUseContent,
-        generateScript: () =>
-          generateWaitForSubmitReadyScript({
-            config: toAutomationConfig(resolved.aiConfig),
-            options: {
-              timeoutMs: submitReadyTimeoutMs,
-              settleMs: IMAGE_SUBMIT_READY_SETTLE_DELAY,
-              minimumWaitMs: minimumReadyWaitMs
-            }
-          }),
-        onTiming: (ms) => (diagnostics.timings.submitReadyScriptGenerationMs = ms),
-        onExecuteTiming: (ms) => (diagnostics.timings.submitReadyExecuteJavaScriptMs = ms),
-        onResult: (res) => {
-          diagnostics.submitReadyScript = cloneScriptDiagnostics(res?.diagnostics)
-          diagnostics.timings.imageUploadWaitMs = roundMs(
-            res?.diagnostics?.totalMs ??
-              diagnostics.timings.submitReadyExecuteJavaScriptMs ??
-              minimumReadyWaitMs
-          )
-          // Submit-ready beklemesi ayrı ölçülür: süre + ilk hazır-olma anı.
-          if (res?.diagnostics) {
-            diagnostics.timings.submitReadyMs = roundMs(res.diagnostics.submitMs)
-            diagnostics.timings.submitReadyElementLookupMs = roundMs(
-              res.diagnostics.elementLookupMs ?? 0
-            )
+    // Auto-send kapalıyken iki dal da yukarıda döndüğü için buraya yalnızca
+    // `effectiveAutoSend === true` yoluyla ulaşılır; submit adımı koşulsuzdur.
+    const submitReadyStep = await executePipelineStep<SendImageResult>({
+      name: 'Submit_ready',
+      content,
+      scheduledContent,
+      diagnostics,
+      requestStartedAt,
+      canUseContent,
+      generateScript: () =>
+        generateWaitForSubmitReadyScript({
+          config: toAutomationConfig(resolved.aiConfig),
+          options: {
+            timeoutMs: submitReadyTimeoutMs,
+            settleMs: IMAGE_SUBMIT_READY_SETTLE_DELAY,
+            minimumWaitMs: minimumReadyWaitMs
           }
-          diagnostics.timings.submitReadyFirstReadyMs = res?.firstReadyAtMs ?? null
-        }
-      })
-      if (!submitReadyStep.success) {
-        const pasteIgnoredPage = isPasteIgnoredByPage(submitReadyStep.scriptResult)
-        reportSubmitReadyFailure({
-          step: submitReadyStep,
-          platformId: currentAI,
-          currentUrl: resolved.currentUrl,
-          minimumReadyWaitMs,
-          submitReadyTimeoutMs,
-          clipboardRestored: !clipboard.pending,
-          pasteIgnoredPage,
-          diagnostics
-        })
-        if (pasteIgnoredPage) {
-          return finish(
-            attachDiagnostics(
-              { success: false, error: 'paste_not_applied' },
-              diagnostics,
-              requestStartedAt
-            ) as SendImageResult
+        }),
+      onTiming: (ms) => (diagnostics.timings.submitReadyScriptGenerationMs = ms),
+      onExecuteTiming: (ms) => (diagnostics.timings.submitReadyExecuteJavaScriptMs = ms),
+      onResult: (res) => {
+        diagnostics.submitReadyScript = cloneScriptDiagnostics(res?.diagnostics)
+        diagnostics.timings.imageUploadWaitMs = roundMs(
+          res?.diagnostics?.totalMs ??
+            diagnostics.timings.submitReadyExecuteJavaScriptMs ??
+            minimumReadyWaitMs
+        )
+        // Submit-ready beklemesi ayrı ölçülür: süre + ilk hazır-olma anı.
+        if (res?.diagnostics) {
+          diagnostics.timings.submitReadyMs = roundMs(res.diagnostics.submitMs)
+          diagnostics.timings.submitReadyElementLookupMs = roundMs(
+            res.diagnostics.elementLookupMs ?? 0
           )
         }
-        return finish(submitReadyStep.error)
+        diagnostics.timings.submitReadyFirstReadyMs = res?.firstReadyAtMs ?? null
       }
-
-      const clickStep = await executePipelineStep<SendImageResult>({
-        name: 'Click',
-        content,
-        scheduledContent,
-        diagnostics,
-        requestStartedAt,
-        canUseContent,
-        generateScript: () => generateClickSendScript(toAutomationConfig(resolved.aiConfig)),
-        onTiming: (ms) => (diagnostics.timings.clickScriptGenerationMs = ms),
-        onExecuteTiming: (ms) => (diagnostics.timings.clickExecuteJavaScriptMs = ms),
-        onResult: (res) => {
-          diagnostics.clickScript = cloneScriptDiagnostics(res?.diagnostics)
-          recordScriptStageTimings(diagnostics, diagnostics.clickScript)
-        }
+    })
+    if (!submitReadyStep.success) {
+      const pasteIgnoredPage = isPasteIgnoredByPage(submitReadyStep.scriptResult)
+      reportSubmitReadyFailure({
+        step: submitReadyStep,
+        platformId: currentAI,
+        currentUrl: resolved.currentUrl,
+        minimumReadyWaitMs,
+        submitReadyTimeoutMs,
+        clipboardRestored: !clipboard.pending,
+        pasteIgnoredPage,
+        diagnostics
       })
-      if (!clickStep.success) {
-        if (
-          clickStep.executed &&
-          (!clickStep.scriptResult ||
-            clickStep.scriptResult.submitOutcome === 'delivery_unconfirmed')
-        ) {
-          stage = 'uncertain'
-          return finish(
-            attachDiagnostics(
-              { success: false, error: 'submit_unverified' },
-              diagnostics,
-              requestStartedAt
-            )
-          )
-        }
+      if (pasteIgnoredPage) {
         return finish(
           attachDiagnostics(
-            { success: false, error: 'autosend_failed_draft_saved' },
+            { success: false, error: 'paste_not_applied' },
+            diagnostics,
+            requestStartedAt
+          ) as SendImageResult
+        )
+      }
+      return finish(submitReadyStep.error)
+    }
+
+    const clickStep = await executePipelineStep<SendImageResult>({
+      name: 'Click',
+      content,
+      scheduledContent,
+      diagnostics,
+      requestStartedAt,
+      canUseContent,
+      generateScript: () => generateClickSendScript(toAutomationConfig(resolved.aiConfig)),
+      onTiming: (ms) => (diagnostics.timings.clickScriptGenerationMs = ms),
+      onExecuteTiming: (ms) => (diagnostics.timings.clickExecuteJavaScriptMs = ms),
+      onResult: (res) => {
+        diagnostics.clickScript = cloneScriptDiagnostics(res?.diagnostics)
+        recordScriptStageTimings(diagnostics, diagnostics.clickScript)
+      }
+    })
+    if (!clickStep.success) {
+      if (
+        clickStep.executed &&
+        (!clickStep.scriptResult || clickStep.scriptResult.submitOutcome === 'delivery_unconfirmed')
+      ) {
+        stage = 'uncertain'
+        return finish(
+          attachDiagnostics(
+            { success: false, error: 'submit_unverified' },
             diagnostics,
             requestStartedAt
           )
         )
       }
-
-      reportRepair()
-      const submitOutcome = resolveSubmitOutcome(clickStep.scriptResult)
-      stage = submitOutcome === 'delivery_unconfirmed' ? 'uncertain' : 'applied'
       return finish(
         attachDiagnostics(
-          {
-            success: true,
-            mode: promptApplied ? 'auto_click_with_prompt' : 'auto_click',
-            submitOutcome
-          },
+          { success: false, error: 'autosend_failed_draft_saved' },
           diagnostics,
           requestStartedAt
         )
@@ -562,10 +524,15 @@ export async function executeImageSendPipeline(
     }
 
     reportRepair()
-    stage = 'applied'
+    const submitOutcome = resolveSubmitOutcome(clickStep.scriptResult)
+    stage = submitOutcome === 'delivery_unconfirmed' ? 'uncertain' : 'applied'
     return finish(
       attachDiagnostics(
-        { success: true, mode: 'paste_only', submitOutcome: 'input_only' },
+        {
+          success: true,
+          mode: promptApplied ? 'auto_click_with_prompt' : 'auto_click',
+          submitOutcome
+        },
         diagnostics,
         requestStartedAt
       )
