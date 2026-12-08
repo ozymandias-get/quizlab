@@ -87,7 +87,15 @@ function fileStreamToWebStream(fileStream: fs.ReadStream): ReadableStream<Uint8A
   })
 }
 
-function closeDescriptor(fd: number | undefined): Promise<void> {
+/**
+ * Close a raw descriptor, best-effort.
+ *
+ * Shared with the protocol handler, which opens the descriptor before it knows
+ * whether the request will be streamed, served as 304 or refused: every path
+ * that does not hand the descriptor to `createPdfStreamResponse` has to close it
+ * itself, and a failed close has nothing left to report.
+ */
+export function closeFileDescriptor(fd: number | undefined): Promise<void> {
   if (fd === undefined) return Promise.resolve()
   return new Promise((resolve) => {
     fs.close(fd, () => resolve())
@@ -114,7 +122,7 @@ export async function createPdfStreamResponse(
   if (rangeHeader) {
     const range = parseByteRange(rangeHeader, stats.size)
     if (!range) {
-      await closeDescriptor(fd)
+      await closeFileDescriptor(fd)
       headers['Content-Range'] = `bytes */${stats.size}`
       return new Response(null, {
         status: 416,
@@ -133,7 +141,7 @@ export async function createPdfStreamResponse(
         ...(fd === undefined ? {} : { fd })
       })
     } catch (error) {
-      await closeDescriptor(fd)
+      await closeFileDescriptor(fd)
       throw error
     }
 
@@ -153,7 +161,7 @@ export async function createPdfStreamResponse(
       ...(fd === undefined ? {} : { fd })
     })
   } catch (error) {
-    await closeDescriptor(fd)
+    await closeFileDescriptor(fd)
     throw error
   }
   headers['Content-Length'] = String(stats.size)

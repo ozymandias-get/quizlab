@@ -2,6 +2,8 @@ import { GOOGLE_DRIVE_WEB_APP } from '@shared-core/constants/googleAiWebApps'
 
 import { revokeObjectUrl } from '@platform/electron/browserApiUtils'
 
+import { moveItemWithinList } from '@shared/lib/reorderList'
+
 import { create } from 'zustand'
 
 import type { PdfTab } from '../hooks/types'
@@ -11,7 +13,6 @@ import {
   createViewerSessionKey,
   isSamePdfDocument,
   isSamePdfFull,
-  moveTabWithinList,
   toPdfFile
 } from './pdfTabStoreUtils'
 
@@ -209,7 +210,9 @@ export const usePdfTabStore = create<PdfTabStore>((set, get) => ({
 
   movePdfTab: (tabId, targetId, placeAfter) => {
     const currentTabs = get().pdfTabs
-    const nextTabs = moveTabWithinList(currentTabs, tabId, targetId, placeAfter)
+    // The shared helper keeps drag order in the tab strip and in the AI tab
+    // strip on the same rule.
+    const nextTabs = moveItemWithinList(currentTabs, tabId, targetId, placeAfter)
     // No-op moves keep the array reference, so subscribers (FocusPdfBody ->
     // App -> MainWorkspace -> LeftPanel -> PdfTabStrip -> OverflowMenu) are not
     // re-rendered for a drop that changed nothing.

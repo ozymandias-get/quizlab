@@ -19,9 +19,9 @@
  */
 import { normalizePdfText } from './normalizePdfText'
 import {
+  createPdfTextItem,
   findPageElementForPage,
   findTextLayerSourceForPage,
-  readTextRunFontSize,
   type TextLayerSource
 } from './pdfTextLayerSource'
 import { extractStructuredPdfText } from './pdfTextPipeline'
@@ -96,17 +96,7 @@ function collectTextItems(
     if (!text.trim()) continue
     const rect = span.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) continue
-    const item: PdfTextItem = {
-      text,
-      left: rect.left,
-      top: rect.top,
-      width: rect.width,
-      height: rect.height,
-      page: pageNumber
-    }
-    const fontSize = readTextRunFontSize(span)
-    if (fontSize !== undefined) item.fontSize = fontSize
-    items.push(item)
+    items.push(createPdfTextItem(span, text, rect, pageNumber))
   }
   return items
 }

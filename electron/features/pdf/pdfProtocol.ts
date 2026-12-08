@@ -11,7 +11,11 @@ import { getDefaultDialogDirectory, rememberDialogDirectory } from '../../core/d
 import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
-import { createPdfResponseHeaders, createPdfStreamResponse } from './pdfStreamUtils.js'
+import {
+  closeFileDescriptor,
+  createPdfResponseHeaders,
+  createPdfStreamResponse
+} from './pdfStreamUtils.js'
 
 interface PDFData {
   path: string
@@ -77,12 +81,6 @@ function openFileDescriptor(filePath: string): Promise<number> {
 function statFileDescriptor(fd: number): Promise<fs.Stats> {
   return new Promise((resolve, reject) => {
     fs.fstat(fd, (error, stats) => (error ? reject(error) : resolve(stats)))
-  })
-}
-
-function closeFileDescriptor(fd: number): Promise<void> {
-  return new Promise((resolve) => {
-    fs.close(fd, () => resolve())
   })
 }
 

@@ -148,9 +148,7 @@ export function usePdfCaptureActions({
       page: pageAtCaptureTime,
       captureKind: 'full-page',
       source: buildPdfSourceMeta({
-        file: file
-          ? { path: file.path, streamUrl: file.streamUrl, name: file.name, size: file.size }
-          : null,
+        file,
         page: pageAtCaptureTime,
         totalPages: total,
         captureKind: 'full-page-image'
@@ -233,31 +231,21 @@ export function usePdfCaptureActions({
               Logger.info(
                 `[PdfCapture] High-DPI page render ready: ${rendered.width}x${rendered.height}, size: ${(rendered.blob.size / 1024).toFixed(1)} KB`
               )
-              try {
-                const dataUrl: string = await new Promise((resolve, reject) => {
-                  const reader = new FileReader()
-                  reader.onloadend = () => resolve(reader.result as string)
-                  reader.onerror = () => reject(new Error('read failed'))
-                  reader.readAsDataURL(rendered.blob)
-                })
-                if (!isCurrentCapture()) {
-                  URL.revokeObjectURL(rendered.blobUrl)
-                  notifyCancelled()
-                  return
-                }
-                if (dataUrl.startsWith('data:image/')) {
-                  onFullPageCapture(dataUrl, buildFullPageMeta(pageAtCaptureTime), actionPoint)
-                  URL.revokeObjectURL(rendered.blobUrl)
-                  return
-                }
-              } catch (readErr) {
-                Logger.warn('[PdfCapture] FileReader failed:', readErr)
-              }
+              // The shared reader, not a local FileReader: it resolves `null` on a
+              // blocked or failed read instead of rejecting, so the ladder below
+              // still runs and the pending capture keeps its object URL.
+              const dataUrl = await readBlobAsDataUrl(rendered.blob)
               if (!isCurrentCapture()) {
                 URL.revokeObjectURL(rendered.blobUrl)
                 notifyCancelled()
                 return
               }
+              if (dataUrl?.startsWith('data:image/')) {
+                onFullPageCapture(dataUrl, buildFullPageMeta(pageAtCaptureTime), actionPoint)
+                URL.revokeObjectURL(rendered.blobUrl)
+                return
+              }
+              if (!dataUrl) Logger.warn('[PdfCapture] The rendered blob could not be read')
               // Ownership of the blob URL passes to `onFullPageCapture`; the
               // draft queue revokes it when the item is removed or replaced.
               // If the hand-off itself throws, the URL stays ours to revoke.
@@ -410,9 +398,7 @@ export function usePdfCaptureActions({
       page,
       captureKind: 'selection',
       source: buildPdfSourceMeta({
-        file: file
-          ? { path: file.path, streamUrl: file.streamUrl, name: file.name, size: file.size }
-          : null,
+        file,
         page,
         totalPages: total,
         captureKind: 'area-image'

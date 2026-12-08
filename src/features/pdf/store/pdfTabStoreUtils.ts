@@ -1,7 +1,5 @@
 import type { PdfFile } from '@shared-core/types'
 
-import { moveItemWithinList } from '@shared/lib/reorderList'
-
 import type { PdfTab } from '../hooks/types'
 import { isSamePdfPath } from '../lib/pdfPathIdentity'
 
@@ -9,19 +7,6 @@ export const createViewerSessionKey = (): string =>
   typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
     : `vs_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
-
-/**
- * Moves a PDF tab next to another one; the shared helper keeps drag order in
- * the tab strip and in the AI tab strip on the same rule.
- */
-export function moveTabWithinList<T extends { id: string }>(
-  tabs: T[],
-  tabId: string,
-  targetId: string,
-  placeAfter: boolean
-): T[] {
-  return moveItemWithinList(tabs, tabId, targetId, placeAfter)
-}
 
 export const toPdfFile = (file: PdfFile): PdfFile => ({
   name: file.name,

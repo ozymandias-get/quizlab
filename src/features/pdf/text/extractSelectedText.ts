@@ -10,7 +10,7 @@
  */
 import { findNativeTextLayers } from '../native/nativePdfDom'
 import { normalizePdfText } from './normalizePdfText'
-import { findTextLayerSources, readTextLayerPage, readTextRunFontSize } from './pdfTextLayerSource'
+import { createPdfTextItem, findTextLayerSources, readTextLayerPage } from './pdfTextLayerSource'
 import { extractStructuredPdfText } from './pdfTextPipeline'
 import { SELECTION_MENU_GAP } from './selectionPage'
 import type { PdfTextItem, SelectionPosition } from './types'
@@ -173,17 +173,7 @@ function collectSelectedTextItems(
     const rect =
       coveredRect && coveredRect.width > 0 && coveredRect.height > 0 ? coveredRect : spanRect
 
-    const item: PdfTextItem = {
-      text,
-      left: rect.left,
-      top: rect.top,
-      width: rect.width,
-      height: rect.height
-    }
-    if (page !== undefined) item.page = page
-    const fontSize = readTextRunFontSize(span)
-    if (fontSize !== undefined) item.fontSize = fontSize
-    items.push(item)
+    items.push(createPdfTextItem(span, text, rect, page))
   }
   return items
 }

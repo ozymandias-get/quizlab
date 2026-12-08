@@ -14,7 +14,6 @@
  * being renumbered.
  */
 import { normalizePdfText } from './normalizePdfText'
-import { median } from './pdfTextGeometry'
 import type { PdfFlowBlock, PdfTableBlock, PdfTextLine } from './types'
 
 interface SerializePdfFlowOptions {
@@ -83,17 +82,17 @@ function estimateBodyFontSize(lines: Array<{ text: string; fontSize: number }>):
  */
 function estimateLinePitch(lines: PdfTextLine[], bodySize: number): number {
   const counts = new Map<number, number>()
-  const deltas: number[] = []
 
   for (let index = 1; index < lines.length; index += 1) {
     const delta = lines[index].top - lines[index - 1].top
     if (delta <= 0 || delta > bodySize * 4) continue
     const bucket = Math.round(delta * 2) / 2
     counts.set(bucket, (counts.get(bucket) ?? 0) + 1)
-    deltas.push(delta)
   }
 
-  if (counts.size === 0) return deltas.length > 0 ? median(deltas) : Math.max(1, bodySize * 1.4)
+  // Every kept delta lands in a bucket, so an empty map also means no deltas:
+  // there is nothing to take a median of.
+  if (counts.size === 0) return Math.max(1, bodySize * 1.4)
 
   let bestValue = Number.POSITIVE_INFINITY
   let bestCount = -1

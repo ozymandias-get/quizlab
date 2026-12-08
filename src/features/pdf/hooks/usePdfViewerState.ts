@@ -174,14 +174,7 @@ export function usePdfViewerState(props: PdfViewerDocumentProps): UsePdfViewerSt
         text,
         {
           source: buildPdfSourceMeta({
-            file: pdfFile
-              ? {
-                  path: pdfFile.path,
-                  streamUrl: pdfFile.streamUrl,
-                  name: pdfFile.name,
-                  size: pdfFile.size
-                }
-              : null,
+            file: pdfFile,
             page,
             totalPages: total,
             captureKind: 'full-page-text'

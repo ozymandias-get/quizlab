@@ -68,27 +68,25 @@ export function registerPdfHandlers() {
       })
     )
     menu.append(new MenuItem({ type: 'separator' }))
-    menu.append(
-      new MenuItem({
-        label: label('zoom_in', 'Zoom In'),
-        accelerator: 'CmdOrCtrl+Plus',
-        click: () => safeSend(IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM, 'in')
-      })
-    )
-    menu.append(
-      new MenuItem({
-        label: label('zoom_out', 'Zoom Out'),
-        accelerator: 'CmdOrCtrl+-',
-        click: () => safeSend(IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM, 'out')
-      })
-    )
-    menu.append(
-      new MenuItem({
-        label: label('reset_zoom', 'Reset Zoom'),
-        accelerator: 'CmdOrCtrl+0',
-        click: () => safeSend(IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM, 'reset')
-      })
-    )
+    // The three zoom entries differ only in their label, accelerator and action,
+    // so one helper keeps them from drifting apart.
+    const appendZoomItem = (
+      labelKey: string,
+      fallbackLabel: string,
+      accelerator: string,
+      action: 'in' | 'out' | 'reset'
+    ) => {
+      menu.append(
+        new MenuItem({
+          label: label(labelKey, fallbackLabel),
+          accelerator,
+          click: () => safeSend(IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM, action)
+        })
+      )
+    }
+    appendZoomItem('zoom_in', 'Zoom In', 'CmdOrCtrl+Plus', 'in')
+    appendZoomItem('zoom_out', 'Zoom Out', 'CmdOrCtrl+-', 'out')
+    appendZoomItem('reset_zoom', 'Reset Zoom', 'CmdOrCtrl+0', 'reset')
     menu.append(new MenuItem({ type: 'separator' }))
     menu.append(new MenuItem({ label: label('reload', 'Reload'), role: 'reload' }))
     menu.popup({ window: win })

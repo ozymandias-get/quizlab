@@ -23,6 +23,7 @@ import {
   findNativeTextLayers,
   NATIVE_TEXT_SPAN_SELECTOR
 } from '../native/nativePdfDom'
+import type { PdfTextItem } from './types'
 
 /** A resolved text-layer element plus how to read its individual text runs. */
 export interface TextLayerSource {
@@ -46,6 +47,39 @@ export function readTextRunFontSize(span: HTMLElement): number | undefined {
   if (!raw) return undefined
   const parsed = Number.parseFloat(raw)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
+}
+
+/**
+ * One measured run as a layout item.
+ *
+ * The two extractors differ only in which box they measure (the span's own for
+ * a whole page, the selection's intersection for a drag) and in whether the
+ * page is known. The item shape and the "a missing font size stays unknown"
+ * rule are shared: PDF.js writes `--font-height` on every run it renders, but a
+ * fixture or a foreign layer may not, and substituting a default size would
+ * turn an ordinary line into a heading.
+ *
+ * Whether a box is usable is the caller's decision, not this function's: each
+ * extractor validates the box it measured, and some push a zero-area item on
+ * purpose so the layout pipeline still sees the run.
+ */
+export function createPdfTextItem(
+  span: HTMLElement,
+  text: string,
+  rect: { left: number; top: number; width: number; height: number },
+  page?: number
+): PdfTextItem {
+  const item: PdfTextItem = {
+    text,
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height
+  }
+  if (page !== undefined) item.page = page
+  const fontSize = readTextRunFontSize(span)
+  if (fontSize !== undefined) item.fontSize = fontSize
+  return item
 }
 
 /**

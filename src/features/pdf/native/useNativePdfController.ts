@@ -105,7 +105,9 @@ import {
 
 import { type RefObject, useCallback, useEffect, useMemo, useRef } from 'react'
 
+import { renderNativePdfPageThumbnail } from './nativePdfThumbnail'
 import { useNativeZoomControls } from './nativeZoomControls'
+import { useNativePdfFlowWheel } from './useNativePdfFlowWheel'
 
 /**
  * Fallback scale for `usePdfResizeRefit` when no fit scale is known yet.
@@ -303,53 +305,19 @@ export function useNativePdfController({
     isReady && !isPanMode && isWheelPageTurnEnabled
   )
 
-  // Continuous-flow mode: the wheel scrolls inside the current page; at the
-  // top/bottom edge the next/previous page continues the flow. Without this it
-  // looked like the toggle did nothing on a page that fits the viewport.
-  useEffect(() => {
-    if (!enabled || !isReady || isPanMode || isWheelPageTurnEnabled) return
-    const root = containerRef.current
-    if (!root) return
-    let lastTurn = 0
-    const onWheel = (event: WheelEvent) => {
-      // A pure horizontal gesture — a tilt wheel or a sideways trackpad swipe —
-      // carries no page direction. Reading `deltaY === 0` as "up" turned the
-      // page back at the top edge, so the direction is decided only when there
-      // is a vertical delta. The page-mode hook excludes it the same way.
-      if (event.deltaY === 0) return
-      const scroller = root.querySelector<HTMLElement>('[data-native-pdf-scroll]') ?? root
-      const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2
-      const atTop = scroller.scrollTop <= 0
-      const goingDown = event.deltaY > 0
-      if (goingDown ? !atBottom : !atTop) return
-      if (goingDown ? currentPage >= totalPages : currentPage <= 1) return
-      event.preventDefault()
-      const now = performance.now()
-      if (now - lastTurn < 350) return
-      lastTurn = now
-      if (goingDown) goToNextPage()
-      else goToPreviousPage()
-      // The new page starts at the edge the reader is entering from.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (goingDown) scroller.scrollTop = 0
-          else scroller.scrollTop = scroller.scrollHeight
-        })
-      })
-    }
-    root.addEventListener('wheel', onWheel, { passive: false })
-    return () => root.removeEventListener('wheel', onWheel)
-  }, [
+  // Continuous-flow mode: the wheel scrolls inside the current page and the
+  // edge continues on the neighbouring page. See the hook for the gesture rules.
+  useNativePdfFlowWheel({
+    enabled,
+    isReady,
+    isPanMode,
+    isWheelPageTurnEnabled,
     containerRef,
     currentPage,
-    enabled,
+    totalPages,
     goToNextPage,
-    goToPreviousPage,
-    isPanMode,
-    isReady,
-    isWheelPageTurnEnabled,
-    totalPages
-  ])
+    goToPreviousPage
+  })
 
   // The Electron PDF context menu's Zoom In / Zoom Out / Reset Zoom items. The
   // hook is numeric and imports no viewer package, so the same three actions
@@ -459,51 +427,12 @@ export function useNativePdfController({
   const zoomControls = useNativeZoomControls({ scale, zoomIn, zoomOut, zoomTo, fit, fitWidth })
 
   const renderPageThumbnail = useCallback(
-    async (
+    (
       pageNumber: number,
       canvas: HTMLCanvasElement,
       maxWidth: number,
       signal?: AbortSignal
-    ) => {
-      const instance = engine()
-      if (!instance) throw new Error('thumbnail render requested with no engine')
-      // Thumbnails bypass the viewer's small page cache: walking a long rail
-      // through it would evict the page the reader is actually looking at.
-      const document = instance.manager.getDocument()
-      const page = document
-        ? await document.getPage(pageNumber)
-        : await instance.manager.getPage(pageNumber)
-      // The rail aborts every thumbnail it owns when it unmounts or the
-      // document is replaced. A page that arrives after that must not size the
-      // canvas or start a render: the canvas is detached, and cancelling a task
-      // whose promise nobody awaits leaves PDF.js' RenderingCancelledException
-      // unhandled. Nothing between this check and `render()` awaits, so no
-      // abort can slip into the gap.
-      if (signal?.aborted) return
-      const baseViewport = page.getViewport({ scale: 1 })
-      const scale = Math.min(1, Math.max(0.02, maxWidth / Math.max(1, baseViewport.width)))
-      const viewport = page.getViewport({ scale })
-      canvas.width = Math.max(1, Math.floor(viewport.width))
-      canvas.height = Math.max(1, Math.floor(viewport.height))
-      let canvasContext: CanvasRenderingContext2D | null = null
-      try {
-        canvasContext = canvas.getContext('2d', { alpha: false })
-      } catch {
-        // Non-standard canvas environments render without a context hint.
-      }
-      const task = page.render({
-        canvas,
-        ...(canvasContext ? { canvasContext } : {}),
-        viewport
-      })
-      const cancel = () => task.cancel()
-      signal?.addEventListener('abort', cancel, { once: true })
-      try {
-        await task.promise
-      } finally {
-        signal?.removeEventListener('abort', cancel)
-      }
-    },
+    ): Promise<void> => renderNativePdfPageThumbnail(engine, pageNumber, canvas, maxWidth, signal),
     [engine]
   )
 

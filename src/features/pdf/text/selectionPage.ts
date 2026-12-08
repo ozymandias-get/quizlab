@@ -5,6 +5,12 @@
  * Bir seçim birden fazla sayfayı kapsıyorsa tek sayfa ile yanlış etiketlenmez;
  * gerçek aralık (page–pageEnd) döndürülür.
  */
+import {
+  findNativePageElement,
+  findNativeTextLayer,
+  findNativeTextLayerForPage,
+  NATIVE_PAGE_SELECTOR
+} from '../native/nativePdfDom'
 
 interface SelectionPageRange {
   page: number
@@ -15,7 +21,7 @@ function readPageFromNode(node: Node | null): number | null {
   if (!node) return null
   const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement
   if (!el || typeof el.closest !== 'function') return null
-  const pageEl = el.closest('[data-native-pdf-page]')
+  const pageEl = el.closest(NATIVE_PAGE_SELECTOR)
   if (!pageEl) return null
   const raw = pageEl.getAttribute('data-native-pdf-page')
   const num = raw ? Number.parseInt(raw, 10) : NaN
@@ -59,13 +65,9 @@ export function resolveSelectionPageRange(
 /** Son anlamlı metin satırının rect'i (tam sayfa menü konumu için). */
 export function findLastTextLineRect(pageNumber: number): DOMRect | null {
   try {
-    const pageEl = document.querySelector(`[data-native-pdf-page="${pageNumber}"]`)
+    const pageEl = findNativePageElement(document, pageNumber)
     if (!pageEl) return null
-    const layer =
-      pageEl.querySelector('[data-native-pdf-text-layer]') ??
-      document.querySelector(
-        `[data-native-pdf-text-layer][data-native-pdf-text-page="${pageNumber}"]`
-      )
+    const layer = findNativeTextLayer(pageEl) ?? findNativeTextLayerForPage(document, pageNumber)
     const scope = (layer ?? pageEl) as Element
     const spans = scope.querySelectorAll('span[role="presentation"], span')
     let best: DOMRect | null = null
