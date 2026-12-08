@@ -1844,7 +1844,10 @@ describe('extension magic selector', () => {
     const response = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
     expect(response.success).toBe(true)
     expect(harness.injectionCalls).toEqual([
-      { tabId: 7, files: ['content/selector-engine.js', 'content/picker.js'] }
+      {
+        tabId: 7,
+        files: ['content/pickerDom.js', 'content/selector-engine.js', 'content/picker.js']
+      }
     ])
     expect(harness.tabMessages[0]).toMatchObject({
       tabId: 7,
@@ -1864,7 +1867,7 @@ describe('extension magic selector', () => {
     expect(response.success).toBe(true)
     expect(harness.injectionCalls.at(-1)).toEqual({
       tabId: 7,
-      files: ['content/selector-engine.js', 'content/learning.js']
+      files: ['content/pickerDom.js', 'content/selector-engine.js', 'content/learning.js']
     })
     expect(harness.tabMessages.at(-1)).toMatchObject({
       tabId: 7,

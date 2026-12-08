@@ -35,17 +35,7 @@
 
   let active = null
 
-  function isUserEvent(event) {
-    if (!event) return false
-    if (event.isTrusted === true) return true
-    const testTrusted = globalThis.__quizlabPickerTestTrustedEvents
-    return Boolean(testTrusted) && typeof testTrusted.has === 'function' && testTrusted.has(event)
-  }
-
-  function elementOf(node) {
-    if (!node) return null
-    return node.nodeType === 1 ? node : node.parentElement || null
-  }
+  const { elementOf, isUserEvent } = globalThis.QuizlabPickerDom
 
   function mountBadge(onStop) {
     const existing = document.querySelector(`[${UI_ATTRIBUTE}]`)

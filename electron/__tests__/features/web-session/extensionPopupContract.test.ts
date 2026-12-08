@@ -487,6 +487,7 @@ describe('extension side panel', () => {
     expect(panelJs).toContain("'selector_learn'")
 
     expect(existsSync(path.join(EXT_DIR, 'content/picker.js'))).toBe(true)
+    expect(existsSync(path.join(EXT_DIR, 'content/pickerDom.js'))).toBe(true)
     expect(existsSync(path.join(EXT_DIR, 'content/selector-engine.js'))).toBe(true)
   })
 
@@ -497,6 +498,7 @@ describe('extension side panel', () => {
     for (const file of [
       'background.js',
       'sidepanel.js',
+      'content/pickerDom.js',
       'content/picker.js',
       'content/learning.js',
       'content/selector-engine.js'

@@ -98,18 +98,7 @@
     }
   }
 
-  function isUserEvent(event) {
-    if (!event) return false
-    if (event.isTrusted === true) return true
-    const testTrusted = globalThis.__quizlabPickerTestTrustedEvents
-    return Boolean(testTrusted) && typeof testTrusted.has === 'function' && testTrusted.has(event)
-  }
-
-  function elementOf(node) {
-    if (!node) return null
-    if (node.nodeType === 1) return node
-    return node.parentElement || null
-  }
+  const { elementOf, isUserEvent } = globalThis.QuizlabPickerDom
 
   function isOwnUi(node) {
     const current = active
