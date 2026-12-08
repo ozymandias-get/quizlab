@@ -78,16 +78,6 @@
   animation: fade-in var(--duration-normal) var(--ease-standard) both;
 }
 
-@keyframes toast-progress-shrink {
-  from {
-    transform: scaleX(1);
-  }
-
-  to {
-    transform: scaleX(0);
-  }
-}
-
 /* Global courtesy pass: CSS animations, shimmer and decorative transitions
    collapse for users who explicitly asked the OS for less motion. Delays are
    zeroed too: a stagger that only moves the start time still reads as motion,
