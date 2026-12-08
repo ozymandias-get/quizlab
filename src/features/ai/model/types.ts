@@ -166,17 +166,8 @@ export interface SendTextResult {
   diagnostics?: AiSendDiagnostics
 }
 
-export interface SendImageResult {
-  success: boolean
-  error?: string
-  mode?: string
-  /** Hedefe bırakılan mutasyonun aşaması (bkz. {@link SendStage}). */
-  stage?: SendStage
-  /** Gönderim girişiminin gözlenen sonucu (bkz. {@link SendSubmitOutcome}). */
-  submitOutcome?: SendSubmitOutcome
-  actualUrl?: string
-  diagnostics?: AiSendDiagnostics
-}
+/** Görsel gönderimi de aynı sonuç sözleşmesini taşır; iki ayrı tanım kopya tutar. */
+export type SendImageResult = SendTextResult
 
 export interface AiSendOptions {
   /**

@@ -172,19 +172,15 @@ export async function executeImageSendPipeline(
   /** Sonucu, o anki gerçek aşamayla birlikte döndürür. */
   const finish = (result: SendImageResult): SendImageResult => ({ ...result, stage })
 
+  /** Hata dönüşü: o anki gerçek aşamayla, tek diagnostics zarfında. */
+  const fail = (error: string): SendImageResult =>
+    finish(attachDiagnostics({ success: false, error }, diagnostics, requestStartedAt))
+
   /** İptal dönüşü: üç kontrol noktasında da aynı sonuç ve o anki aşama. */
-  const cancelledResult = (): SendImageResult =>
-    finish(attachDiagnostics({ success: false, error: 'cancelled' }, diagnostics, requestStartedAt))
+  const cancelledResult = (): SendImageResult => fail('cancelled')
 
   /** Yok edilmiş webview dönüşü: iki kontrol noktasında da aynı sonuç ve o anki aşama. */
-  const webviewDestroyedResult = (): SendImageResult =>
-    finish(
-      attachDiagnostics(
-        { success: false, error: 'webview_destroyed' },
-        diagnostics,
-        requestStartedAt
-      )
-    )
+  const webviewDestroyedResult = (): SendImageResult => fail('webview_destroyed')
 
   const reportRepair = () => {
     void reportSelectorRepair({
@@ -238,13 +234,7 @@ export async function executeImageSendPipeline(
           diagnostics
         })
         if (!copied) {
-          return finish(
-            attachDiagnostics(
-              { success: false, error: 'clipboard_failed' },
-              diagnostics,
-              requestStartedAt
-            )
-          )
+          return fail('clipboard_failed')
         }
 
         let pasteSuccess = false
@@ -262,13 +252,7 @@ export async function executeImageSendPipeline(
             // A rejected response does not prove that the paste did not occur.
             clipboard.markPasteCompleted()
             stage = 'uncertain'
-            return finish(
-              attachDiagnostics(
-                { success: false, error: 'paste_not_applied' },
-                diagnostics,
-                requestStartedAt
-              )
-            )
+            return fail('paste_not_applied')
           }
         }
         if (!pasteSuccess) {
@@ -280,24 +264,12 @@ export async function executeImageSendPipeline(
           if (fallback === null) {
             clipboard.markPasteCompleted()
             stage = 'uncertain'
-            return finish(
-              attachDiagnostics(
-                { success: false, error: 'paste_not_applied' },
-                diagnostics,
-                requestStartedAt
-              )
-            )
+            return fail('paste_not_applied')
           }
           pasteSuccess = fallback
         }
         if (!pasteSuccess) {
-          return finish(
-            attachDiagnostics(
-              { success: false, error: 'paste_failed' },
-              diagnostics,
-              requestStartedAt
-            )
-          )
+          return fail('paste_failed')
         }
         // Bu görsel hedefe girdi. Bundan sonraki **her** hata "kısmi uygulama"
         // anlamına gelir: aynı görselleri tekrar göndermek kutuda ikinci kopya
@@ -474,13 +446,7 @@ export async function executeImageSendPipeline(
         diagnostics
       })
       if (pasteIgnoredPage) {
-        return finish(
-          attachDiagnostics(
-            { success: false, error: 'paste_not_applied' },
-            diagnostics,
-            requestStartedAt
-          ) as SendImageResult
-        )
+        return fail('paste_not_applied')
       }
       return finish(submitReadyStep.error)
     }
@@ -506,21 +472,9 @@ export async function executeImageSendPipeline(
         (!clickStep.scriptResult || clickStep.scriptResult.submitOutcome === 'delivery_unconfirmed')
       ) {
         stage = 'uncertain'
-        return finish(
-          attachDiagnostics(
-            { success: false, error: 'submit_unverified' },
-            diagnostics,
-            requestStartedAt
-          )
-        )
+        return fail('submit_unverified')
       }
-      return finish(
-        attachDiagnostics(
-          { success: false, error: 'autosend_failed_draft_saved' },
-          diagnostics,
-          requestStartedAt
-        )
-      )
+      return fail('autosend_failed_draft_saved')
     }
 
     reportRepair()

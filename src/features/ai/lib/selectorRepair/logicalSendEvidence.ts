@@ -116,9 +116,11 @@ export function aggregateLogicalSendEvidence(
 
   if (!input && !button) return null
 
+  // A locator no script produced keeps the first script's record (if any) via
+  // the spread; only a picked winner replaces it.
   return {
     ...first,
-    input: input ?? first.input,
+    ...(input ? { input } : {}),
     ...(button ? { button } : {})
   }
 }

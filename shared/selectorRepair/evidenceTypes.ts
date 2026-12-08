@@ -13,8 +13,14 @@ import type {
   SelectorRepairKind
 } from '../types/automation.js'
 
-export interface RepairEvidenceInput {
-  kind: SelectorRepairKind
+/**
+ * A single locator's recovery evidence, reduced to what the policy needs.
+ *
+ * The renderer builds these from `AutomationSelectorDiagnostics` so evidence
+ * selection and promotion share one vocabulary instead of growing a second
+ * scoring path.
+ */
+export interface SelectorRepairEvidence {
   strategy: AutomationLookupStrategy
   confidenceScore: number
   confidenceLevel: ConfidenceLevel
@@ -29,20 +35,7 @@ export interface RepairEvidenceInput {
   operationSucceeded: boolean
 }
 
-/**
- * A single locator's recovery evidence, reduced to what the policy needs.
- *
- * The renderer builds these from `AutomationSelectorDiagnostics` so evidence
- * selection and promotion share one vocabulary instead of growing a second
- * scoring path.
- */
-export interface SelectorRepairEvidence {
-  strategy: AutomationLookupStrategy
-  confidenceScore: number
-  confidenceLevel: ConfidenceLevel
-  stableSelector: string | null
-  ambiguous: boolean
-  unstableSelector: boolean
-  blockedSendControl: boolean
-  operationSucceeded: boolean
+/** The full record the eligibility policy reads: evidence plus its locator kind. */
+export interface RepairEvidenceInput extends SelectorRepairEvidence {
+  kind: SelectorRepairKind
 }

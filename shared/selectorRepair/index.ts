@@ -69,6 +69,5 @@ export {
   isRecoveryStrategy,
   normalizeConfidenceLevel,
   normalizeLookupStrategy,
-  RECOVERY_LOOKUP_STRATEGIES,
-  REPAIR_STRATEGY_TRUST_ORDER
+  RECOVERY_LOOKUP_STRATEGIES
 } from './strategyVocabulary.js'

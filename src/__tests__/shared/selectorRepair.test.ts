@@ -35,7 +35,6 @@ import {
   normalizeLookupStrategy,
   RECOVERY_LOOKUP_STRATEGIES,
   REPAIR_FLAP_WINDOW_MS,
-  REPAIR_STRATEGY_TRUST_ORDER,
   SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD
 } from '../../../shared/selectorRepair'
 
@@ -69,9 +68,8 @@ function buildCandidate(overrides: Partial<SelectorRepairCandidate> = {}): Selec
 }
 
 describe('lookup strategy union', () => {
-  it('keeps the recovery vocabulary and trust order in sync', () => {
-    expect([...REPAIR_STRATEGY_TRUST_ORDER].sort()).toEqual([...RECOVERY_LOOKUP_STRATEGIES].sort())
-    for (const strategy of REPAIR_STRATEGY_TRUST_ORDER) {
+  it('keeps the recovery vocabulary within the lookup union', () => {
+    for (const strategy of RECOVERY_LOOKUP_STRATEGIES) {
       expect(AUTOMATION_LOOKUP_STRATEGIES).toContain(strategy)
     }
   })
@@ -596,7 +594,7 @@ describe('evidence ranking', () => {
   })
 
   it('orders the canonical strategy trust chain', () => {
-    const chain = [...REPAIR_STRATEGY_TRUST_ORDER]
+    const chain = [...RECOVERY_LOOKUP_STRATEGIES]
     for (let i = 0; i < chain.length - 1; i++) {
       const better: SelectorRepairEvidence = { ...EVIDENCE, strategy: chain[i] as never }
       const worse: SelectorRepairEvidence = { ...EVIDENCE, strategy: chain[i + 1] as never }

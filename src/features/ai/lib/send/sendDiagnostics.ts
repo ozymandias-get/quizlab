@@ -90,18 +90,14 @@ export function finalizeTotalMs(diagnostics: AiSendDiagnostics, requestStartedAt
   diagnostics.timings.totalMs = roundMs(nowMs() - requestStartedAt)
 }
 
-function finalizeDiagnostics(diagnostics: AiSendDiagnostics, requestStartedAt: number) {
-  finalizeTotalMs(diagnostics, requestStartedAt)
-  return diagnostics
-}
-
 export function attachDiagnostics<T extends SendTextResult | SendImageResult>(
   sendResult: T,
   diagnostics: AiSendDiagnostics,
   requestStartedAt: number
 ): T & { diagnostics: AiSendDiagnostics } {
+  finalizeTotalMs(diagnostics, requestStartedAt)
   return {
     ...sendResult,
-    diagnostics: finalizeDiagnostics(diagnostics, requestStartedAt)
+    diagnostics
   }
 }

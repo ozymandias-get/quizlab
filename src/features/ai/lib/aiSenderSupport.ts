@@ -325,12 +325,28 @@ export function isContentUsable(
 const DISCOVERY_RETRY_MS = 30_000
 const discoveryRetryAt = new Map<string, number>()
 
-function configNeedsDiscovery(config: AiConfig): boolean {
+/**
+ * Which locators of the *effective* config are still missing. A staged repair
+ * candidate covers its field, and an enter-key site needs no button at all.
+ * This one computation feeds both the cache retry gate and the inline
+ * discovery decision below, so the two can never disagree about what counts
+ * as missing.
+ */
+function getMissingLocators(config: AiConfig): {
+  submitMode: 'click' | 'enter_key' | 'mixed'
+  needsInput: boolean
+  needsButton: boolean
+} {
   const submitMode = normalizeSubmitMode(config.submitMode) || 'mixed'
   const repair = config.repair ?? null
   const needsInput = !config.input && !repair?.input?.selector
   const needsButton = submitMode !== 'enter_key' && !config.button && !repair?.button?.selector
-  return needsInput || needsButton
+  return { submitMode, needsInput, needsButton }
+}
+
+function configNeedsDiscovery(config: AiConfig): boolean {
+  const missing = getMissingLocators(config)
+  return missing.needsInput || missing.needsButton
 }
 
 /** Test seam: the retry backoff is per renderer process. */
@@ -406,13 +422,11 @@ export async function getCachedAiConfig(options: {
     // `mergeAiConfigs` already resolved the mode against the base (or returned
     // the base itself for a null override), so re-normalizing the base here
     // could only ever repeat the first link or the `'mixed'` fallback.
-    const effectiveSubmitMode = normalizeSubmitMode(effectiveConfig.submitMode) || 'mixed'
-    const effectiveRepair = effectiveConfig.repair ?? null
-    const hasStagedInput = Boolean(effectiveRepair?.input?.selector)
-    const hasStagedButton = Boolean(effectiveRepair?.button?.selector)
-    const needsInput = !effectiveConfig.input && !hasStagedInput
-    const needsButton =
-      effectiveSubmitMode !== 'enter_key' && !effectiveConfig.button && !hasStagedButton
+    const {
+      submitMode: effectiveSubmitMode,
+      needsInput,
+      needsButton
+    } = getMissingLocators(effectiveConfig)
     const needsDiscovery = needsInput || needsButton
     const discoveryAllowed =
       needsDiscovery &&

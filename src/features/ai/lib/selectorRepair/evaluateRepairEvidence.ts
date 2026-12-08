@@ -61,6 +61,24 @@ const EMPTY_REASONS: Record<SelectorRepairKind, SelectorRepairReason> = {
 }
 
 /**
+ * True when this send recovered the locator through the staged candidate
+ * itself (its declared selector or one of its bounded alternatives).
+ */
+function isStagedMatched(
+  staged: SelectorRepairCandidate | null,
+  recovered: boolean | undefined,
+  matchedSelector: string | null | undefined
+): boolean {
+  return Boolean(
+    recovered === true &&
+    staged &&
+    matchedSelector &&
+    (staged.selector === matchedSelector ||
+      (Array.isArray(staged.candidates) && staged.candidates.includes(matchedSelector)))
+  )
+}
+
+/**
  * Locator-fingerprint source for a candidate.
  *
  * The primary identity lives in `inputFingerprint` / `buttonFingerprint`; a
@@ -73,16 +91,12 @@ function getSourceFingerprint(
   diagnostics: AutomationSelectorDiagnostics | undefined,
   previous?: SelectorRepairCandidate | null
 ): AiSelectorConfig['inputFingerprint'] {
-  const primary =
-    kind === 'input' ? (config.inputFingerprint ?? null) : (config.buttonFingerprint ?? null)
+  const primary = getLocatorFingerprint(config, kind)
   const staged = config.repair?.[kind] ?? null
-  const matchedSelector = diagnostics?.matchedSelector
-  const stagedMatched = Boolean(
-    diagnostics?.recovered === true &&
-    staged &&
-    matchedSelector &&
-    (staged.selector === matchedSelector ||
-      (Array.isArray(staged.candidates) && staged.candidates.includes(matchedSelector)))
+  const stagedMatched = isStagedMatched(
+    staged,
+    diagnostics?.recovered,
+    diagnostics?.matchedSelector
   )
   // A staged selector carries its own identity. When the runtime resolved that
   // staged selector, the primary fingerprint must not replace it: the two may
@@ -151,6 +165,8 @@ function evaluateLocator(params: {
     normalizeLookupStrategy(locatorDiagnostics.strategy) ?? 'none'
   const confidenceLevel: ConfidenceLevel =
     normalizeConfidenceLevel(locatorDiagnostics.confidenceLevel) ?? 'low'
+  const confidenceScore =
+    typeof locatorDiagnostics.confidenceScore === 'number' ? locatorDiagnostics.confidenceScore : 0
   const reportedStableSelector = isPersistableSelector(locatorDiagnostics.stableSelector)
     ? (locatorDiagnostics.stableSelector as string)
     : null
@@ -158,13 +174,7 @@ function evaluateLocator(params: {
     ? (locatorDiagnostics.matchedSelector as string)
     : null
   const staged = config.repair?.[kind] ?? null
-  const stagedMatched = Boolean(
-    locatorDiagnostics.recovered === true &&
-    staged &&
-    matchedSelector &&
-    (staged.selector === matchedSelector ||
-      (Array.isArray(staged.candidates) && staged.candidates.includes(matchedSelector)))
-  )
+  const stagedMatched = isStagedMatched(staged, locatorDiagnostics.recovered, matchedSelector)
   // The runtime may resolve any bounded alternative of the same staged bundle.
   // The candidate's declared selector is the stable identity for the streak;
   // using the particular alternative that won this send would reset the
@@ -178,10 +188,7 @@ function evaluateLocator(params: {
   const verdict = classifyRepairEligibility({
     kind,
     strategy,
-    confidenceScore:
-      typeof locatorDiagnostics.confidenceScore === 'number'
-        ? locatorDiagnostics.confidenceScore
-        : 0,
+    confidenceScore,
     confidenceLevel,
     stableSelector,
     ambiguous: locatorDiagnostics.ambiguous === true,
@@ -231,10 +238,7 @@ function evaluateLocator(params: {
     candidateId,
     selector: stableSelector,
     strategy,
-    confidenceScore:
-      typeof locatorDiagnostics.confidenceScore === 'number'
-        ? locatorDiagnostics.confidenceScore
-        : 0,
+    confidenceScore,
     confidenceLevel,
     now,
     sourceFingerprint

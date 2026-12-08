@@ -34,30 +34,14 @@ export const CONFIDENCE_LEVELS = [
  * works, and `none` means nothing was resolved. `candidate` counts as a
  * recovery because the runtime only reports it for a *non-primary* entry of the
  * saved candidate list, i.e. the primary went stale and a fallback carried us.
- * The rest are explicit recovery strategies.
+ * The rest are explicit recovery strategies. The list order is also the
+ * trust order (see `getStrategyTrustRank`): a recovery that came from the
+ * user's own saved candidate list is the most trustworthy, then a
+ * fingerprint match, then semantics inferred from the page, then the
+ * provider guesses — the same ordering the persistence policy enforces
+ * (`isProviderDerivedStrategy` refuses button promotion outright).
  */
 export const RECOVERY_LOOKUP_STRATEGIES = [
-  'candidate',
-  'fingerprint',
-  'semantic',
-  'provider',
-  'siteStrategy',
-  'heuristic'
-] as const satisfies readonly AutomationLookupStrategy[]
-
-/**
- * Strategy trust order, lowest risk first.
- *
- * A recovery that came from the user's own saved candidate list is the most
- * trustworthy ("the primary drifted, a fallback carried us"), then a fingerprint
- * match, then semantics inferred from the page, then the provider guesses.
- *
- * This is the same ordering the persistence policy already enforces
- * (`isProviderDerivedStrategy` refuses button promotion outright); it is exposed
- * as an explicit list so ranking several evidence records inside one logical
- * send uses the canonical source instead of a parallel score.
- */
-export const REPAIR_STRATEGY_TRUST_ORDER = [
   'candidate',
   'fingerprint',
   'semantic',
@@ -103,7 +87,7 @@ export function isProviderDerivedStrategy(strategy: unknown): boolean {
 }
 
 export function getStrategyTrustRank(strategy: AutomationLookupStrategy): number {
-  const index = (REPAIR_STRATEGY_TRUST_ORDER as readonly string[]).indexOf(strategy)
+  const index = (RECOVERY_LOOKUP_STRATEGIES as readonly string[]).indexOf(strategy)
   // Unknown strategies sort last so a regression can never outrank a known one.
-  return index >= 0 ? index : REPAIR_STRATEGY_TRUST_ORDER.length
+  return index >= 0 ? index : RECOVERY_LOOKUP_STRATEGIES.length
 }

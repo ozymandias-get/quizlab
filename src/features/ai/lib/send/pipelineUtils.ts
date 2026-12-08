@@ -3,7 +3,7 @@ import type { AiContentController } from '@shared-core/types/aiContent'
 
 import { ensureErrorMessage } from '@shared/lib/errorUtils'
 
-import type { AiErrorClassification, AiSendDiagnostics, SendSubmitOutcome } from '../../model/types'
+import type { AiSendDiagnostics, SendSubmitOutcome } from '../../model/types'
 import { classifyAiSendError, isContentCancelled, normalizeSendErrorCode } from '../aiSenderSupport'
 import { executeContentScript, normalizeExecutionResult } from './scriptExecution'
 import { attachDiagnostics, nowMs, roundMs } from './sendDiagnostics'
@@ -51,53 +51,44 @@ export async function executePipelineStep<TFail>(
     onResult
   } = params
 
+  // Every early exit below classifies the same way and attaches the same
+  // diagnostics envelope; only the error code (and, after execution, the
+  // `executed`/`scriptResult` markers) differ, so they are built in one place.
+  const fail = async (
+    errorCode: string,
+    extra?: { executed?: boolean; scriptResult?: AutomationExecutionResult | null }
+  ): Promise<PipelineStepResult<TFail>> => {
+    diagnostics.classification = await classifyAiSendError(errorCode)
+    return {
+      success: false,
+      ...extra,
+      error: attachDiagnostics(
+        { success: false, error: errorCode },
+        diagnostics,
+        requestStartedAt
+      ) as TFail
+    }
+  }
+
   const scriptStartedAt = nowMs()
   let script: string | null
   try {
     script = await generateScript()
   } catch (error) {
     onTiming(roundMs(nowMs() - scriptStartedAt))
-    const errorCode = normalizeSendErrorCode(
-      ensureErrorMessage(error),
-      `${name.toLowerCase()}_script_failed`
+    return fail(
+      normalizeSendErrorCode(ensureErrorMessage(error), `${name.toLowerCase()}_script_failed`)
     )
-    diagnostics.classification = await classifyAiSendError(errorCode)
-    return {
-      success: false,
-      error: attachDiagnostics(
-        { success: false, error: errorCode },
-        diagnostics,
-        requestStartedAt
-      ) as TFail
-    }
   }
   const scriptGenMs = roundMs(nowMs() - scriptStartedAt)
   onTiming(scriptGenMs)
 
   if (!script) {
-    const errorCode = `${name.toLowerCase()}_script_failed`
-    diagnostics.classification = await classifyAiSendError(errorCode)
-    return {
-      success: false,
-      error: attachDiagnostics(
-        { success: false, error: errorCode },
-        diagnostics,
-        requestStartedAt
-      ) as TFail
-    }
+    return fail(`${name.toLowerCase()}_script_failed`)
   }
 
   if (!canUseContent(content, scheduledContent)) {
-    const errorCode = 'webview_destroyed'
-    diagnostics.classification = await classifyAiSendError(errorCode)
-    return {
-      success: false,
-      error: attachDiagnostics(
-        { success: false, error: errorCode },
-        diagnostics,
-        requestStartedAt
-      ) as TFail
-    }
+    return fail('webview_destroyed')
   }
 
   const executeStartedAt = nowMs()
@@ -105,16 +96,7 @@ export async function executePipelineStep<TFail>(
   // çağrısı yapmadan erken döner. Bu, hâlâ kuyrukta olan eski isteklerin
   // pahalı executeJavaScript çağrıları yapmasını engeller.
   if (isContentCancelled(content)) {
-    const errorCode = 'cancelled'
-    diagnostics.classification = await classifyAiSendError(errorCode)
-    return {
-      success: false,
-      error: attachDiagnostics(
-        { success: false, error: errorCode },
-        diagnostics,
-        requestStartedAt
-      ) as TFail
-    }
+    return fail('cancelled')
   }
 
   // Sekme kapatma / sağlayıcı değiştirme sırasında guest content yok edilirse
@@ -126,19 +108,15 @@ export async function executePipelineStep<TFail>(
   onExecuteTiming(execMs)
 
   if (!execResult.ok) {
-    const errorCode = execResult.destroyed
-      ? 'webview_destroyed'
-      : normalizeSendErrorCode(ensureErrorMessage(execResult.error), `${name.toLowerCase()}_failed`)
-    diagnostics.classification = await classifyAiSendError(errorCode)
-    return {
-      success: false,
-      executed: true,
-      error: attachDiagnostics(
-        { success: false, error: errorCode },
-        diagnostics,
-        requestStartedAt
-      ) as TFail
-    }
+    return fail(
+      execResult.destroyed
+        ? 'webview_destroyed'
+        : normalizeSendErrorCode(
+            ensureErrorMessage(execResult.error),
+            `${name.toLowerCase()}_failed`
+          ),
+      { executed: true }
+    )
   }
 
   const rawResult = execResult.value
@@ -147,20 +125,9 @@ export async function executePipelineStep<TFail>(
 
   if (!scriptResult || scriptResult.success === false) {
     const errorCode = normalizeSendErrorCode(scriptResult?.error, `${name.toLowerCase()}_failed`)
-    const classification: AiErrorClassification = await classifyAiSendError(errorCode)
     // Sınıflandırma bilgisini diagnostics'e yaz; UI katmanı
     // toastKey / retry / triggerFallback alanlarına buradan ulaşır.
-    diagnostics.classification = classification
-    return {
-      success: false,
-      executed: true,
-      scriptResult,
-      error: attachDiagnostics(
-        { success: false, error: errorCode },
-        diagnostics,
-        requestStartedAt
-      ) as TFail
-    }
+    return fail(errorCode, { executed: true, scriptResult })
   }
 
   return { success: true, scriptResult }
