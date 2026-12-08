@@ -2,9 +2,9 @@ import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
 import type { Tab } from '@app/providers/ai-context'
 import { useContextMenuPosition } from '@shared/hooks'
+import { TabContextMenuShell } from '@shared/ui/components/primitives'
 
 import { memo, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
 
 import type { ContextMenuState } from './types'
 
@@ -41,15 +41,11 @@ function AiTabContextMenu({
     return null
   }
 
-  return createPortal(
-    <div
-      ref={setContextMenuRef}
-
-      className="z-dropdown fixed"
-      style={{
-        left: position?.left ?? contextMenu.x,
-        top: position?.top ?? contextMenu.y
-      }}
+  return (
+    <TabContextMenuShell
+      contextMenu={contextMenu}
+      position={position}
+      setMenuRef={setContextMenuRef}
     >
       <MenuSurface className="min-w-[160px]">
         <MenuItem
@@ -62,8 +58,7 @@ function AiTabContextMenu({
           {tr('tab_close', 'Close')}
         </MenuItem>
       </MenuSurface>
-    </div>,
-    document.body
+    </TabContextMenuShell>
   )
 }
 
