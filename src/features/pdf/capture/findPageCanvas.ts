@@ -1,6 +1,7 @@
 import {
   findNativePageCanvas,
   NATIVE_CANVAS_PAGE_ATTRIBUTE,
+  NATIVE_PAGE_ATTRIBUTE,
   NATIVE_PAGE_SELECTOR
 } from '@features/pdf/native/nativePdfDom'
 
@@ -39,7 +40,7 @@ export function findPageCanvas(currentPage: number): HTMLCanvasElement | null {
     (!canvasCache.canvas.isConnected ||
       canvasCache.canvas.width <= 0 ||
       canvasCache.canvas.height <= 0 ||
-      canvasCache.canvas.closest(NATIVE_PAGE_SELECTOR)?.getAttribute('data-native-pdf-page') !==
+      canvasCache.canvas.closest(NATIVE_PAGE_SELECTOR)?.getAttribute(NATIVE_PAGE_ATTRIBUTE) !==
         String(canvasCache.page) ||
       canvasCache.canvas.getAttribute(NATIVE_CANVAS_PAGE_ATTRIBUTE) !== String(canvasCache.page))
   ) {

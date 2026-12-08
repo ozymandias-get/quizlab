@@ -17,15 +17,23 @@ function sanitizeReadingInfo(info: unknown): LastReadingInfo | null {
       ? entry.lastOpenedAt
       : undefined
 
+  // Page and total must be usable numbers: a NaN, a fraction or a negative
+  // value would be passed to the viewer as a page that does not exist.
+  const page =
+    typeof entry.page === 'number' && Number.isInteger(entry.page) && entry.page > 0
+      ? entry.page
+      : 1
+  const totalPages =
+    typeof entry.totalPages === 'number' &&
+    Number.isInteger(entry.totalPages) &&
+    entry.totalPages >= 0
+      ? entry.totalPages
+      : 0
+
   return {
     name: entry.name,
-    // Page and total must be usable numbers: a NaN, a fraction or a negative
-    // value would be passed to the viewer as a page that does not exist.
-    page: Number.isInteger(entry.page) && (entry.page as number) > 0 ? (entry.page as number) : 1,
-    totalPages:
-      Number.isInteger(entry.totalPages) && (entry.totalPages as number) >= 0
-        ? (entry.totalPages as number)
-        : 0,
+    page,
+    totalPages,
     path: entry.path,
     ...(parsedLastOpenedAt !== undefined ? { lastOpenedAt: parsedLastOpenedAt } : {})
   }

@@ -1,4 +1,8 @@
-import { PDF_ZOOM_MAX_SCALE, PDF_ZOOM_MIN_SCALE } from '@features/pdf/constants/pdfZoom'
+import {
+  isPdfZoomAtMaxScale,
+  isPdfZoomAtMinScale,
+  PDF_ZOOM_PRESET_PERCENTS
+} from '@features/pdf/constants/pdfZoom'
 
 import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
@@ -203,9 +207,7 @@ function PdfToolbarCompactMenu({
           {isNarrowToolbar && (
             <ZoomOut>
               {(zoomProps) => {
-                const atMin =
-                  typeof zoomProps.scale === 'number' &&
-                  zoomProps.scale <= PDF_ZOOM_MIN_SCALE + 1e-6
+                const atMin = isPdfZoomAtMinScale(zoomProps.scale)
                 return (
                   <MenuItem
                     icon={<ZoomOutIcon />}
@@ -225,9 +227,7 @@ function PdfToolbarCompactMenu({
           {isNarrowToolbar && (
             <ZoomIn>
               {(zoomProps) => {
-                const atMax =
-                  typeof zoomProps.scale === 'number' &&
-                  zoomProps.scale >= PDF_ZOOM_MAX_SCALE - 1e-6
+                const atMax = isPdfZoomAtMaxScale(zoomProps.scale)
                 return (
                   <MenuItem
                     icon={<ZoomInIcon />}
@@ -249,7 +249,7 @@ function PdfToolbarCompactMenu({
               {(scaleProps) => (
                 <>
                   <div role="separator" className="bg-default mx-1.5 my-1 h-px" />
-                  {[50, 100, 150].map((preset) => (
+                  {PDF_ZOOM_PRESET_PERCENTS.map((preset) => (
                     <MenuItem
                       key={preset}
                       onClick={() => {

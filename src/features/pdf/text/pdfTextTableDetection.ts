@@ -35,7 +35,7 @@
  * whitespace rhythm plus a header/repeated-header/type-size cue; equal-width
  * tables are accepted when their cells end well before the next column start.
  */
-import { groupByRow, median } from './pdfTextGeometry'
+import { boundsOf, EPSILON, median, sortedRowEntries } from './pdfTextGeometry'
 import {
   buildLogicalRows,
   clusterColumnStarts,
@@ -50,7 +50,6 @@ import {
 } from './pdfTextTableSkeleton'
 import type { PdfTableBlock, PdfTextFragment } from './types'
 
-const EPSILON = 0.5
 /** Header labels are short compared with body cells; this is evidence, not a cap. */
 const HEADER_LABEL_MAX_LENGTH = 40
 /** Median width spread that separates a label/value table from page columns. */
@@ -104,10 +103,11 @@ function isCandidateTableRow(row: PdfTextFragment[]): boolean {
 }
 
 function measureLine(fragments: PdfTextFragment[]): MeasuredLine {
+  const lineBounds = boundsOf(fragments)
   return {
     fragments,
-    top: Math.min(...fragments.map((fragment) => fragment.top)),
-    bottom: Math.max(...fragments.map((fragment) => fragment.bottom)),
+    top: lineBounds.top,
+    bottom: lineBounds.bottom,
     fontSize: median(fragments.map((fragment) => fragment.fontSize))
   }
 }
@@ -477,7 +477,7 @@ export function detectTables(
   fragments: PdfTextFragment[],
   options: DetectTablesOptions = {}
 ): DetectedTable[] {
-  const rows = [...groupByRow(fragments).entries()].sort((a, b) => a[0] - b[0])
+  const rows = sortedRowEntries(fragments)
   const tables: DetectedTable[] = []
 
   for (const run of collectTableRuns(rows)) {

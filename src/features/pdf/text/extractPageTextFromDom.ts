@@ -17,6 +17,7 @@
  * change, document switch, reload) is re-resolved instead of returned stale.
  * Callers additionally drive `invalidatePageCache` on reload.
  */
+import { NATIVE_PAGE_ATTRIBUTE } from '../native/nativePdfDom'
 import { normalizePdfText } from './normalizePdfText'
 import {
   createPdfTextItem,
@@ -49,7 +50,7 @@ function getPageLayer(pageNumber: number): HTMLElement | null {
   if (
     cached &&
     cached.isConnected &&
-    cached.getAttribute('data-native-pdf-page') === String(pageNumber)
+    cached.getAttribute(NATIVE_PAGE_ATTRIBUTE) === String(pageNumber)
   ) {
     return cached
   }

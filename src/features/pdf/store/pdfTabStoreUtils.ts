@@ -1,5 +1,7 @@
 import type { PdfFile } from '@shared-core/types'
 
+import { revokeObjectUrl } from '@platform/electron/browserApiUtils'
+
 import type { PdfTab } from '../hooks/types'
 import { isSamePdfPath } from '../lib/pdfPathIdentity'
 
@@ -24,6 +26,25 @@ export const toPdfFile = (file: PdfFile): PdfFile => ({
 export const isSamePdfDocument = (prev: PdfFile | null | undefined, next: PdfFile): boolean => {
   if (!prev) return false
   return isSamePdfPath(prev.path, next.path) && (prev.size ?? null) === (next.size ?? null)
+}
+
+/**
+ * Revoke a tab's blob stream URL once no remaining tab streams it.
+ *
+ * Replacement and closing share the rule: a `blob:` URL still referenced by
+ * another tab (optionally excluding the tab being replaced) stays alive for
+ * that tab; anything else is released immediately.
+ */
+export function revokePdfBlobUrlIfUnreferenced(
+  streamUrl: string | null | undefined,
+  tabs: readonly PdfTab[],
+  exceptTabId?: string
+): void {
+  if (!streamUrl?.startsWith('blob:')) return
+  const stillReferenced = tabs.some(
+    (tab) => tab.id !== exceptTabId && tab.file?.streamUrl === streamUrl
+  )
+  if (!stillReferenced) revokeObjectUrl(streamUrl)
 }
 
 export const isSamePdfFull = (a: PdfFile | null | undefined, b: PdfFile): boolean => {

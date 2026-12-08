@@ -1,7 +1,5 @@
 import { GOOGLE_DRIVE_WEB_APP } from '@shared-core/constants/googleAiWebApps'
 
-import { revokeObjectUrl } from '@platform/electron/browserApiUtils'
-
 import { moveItemWithinList } from '@shared/lib/reorderList'
 
 import { create } from 'zustand'
@@ -13,6 +11,7 @@ import {
   createViewerSessionKey,
   isSamePdfDocument,
   isSamePdfFull,
+  revokePdfBlobUrlIfUnreferenced,
   toPdfFile
 } from './pdfTabStoreUtils'
 
@@ -58,16 +57,9 @@ export const usePdfTabStore = create<PdfTabStore>((set, get) => ({
 
       // The replaced document is dropped: revoke its blob URL unless another
       // tab still references the same stream.
-      if (
-        existingTab.file?.streamUrl?.startsWith('blob:') &&
-        existingTab.file.streamUrl !== normalizedFile.streamUrl
-      ) {
-        const stillReferenced = currentTabs.some(
-          (tab) => tab.id !== existingTab.id && tab.file?.streamUrl === existingTab.file?.streamUrl
-        )
-        if (!stillReferenced) {
-          revokeObjectUrl(existingTab.file.streamUrl)
-        }
+      const replacedUrl = existingTab.file?.streamUrl
+      if (replacedUrl && replacedUrl !== normalizedFile.streamUrl) {
+        revokePdfBlobUrlIfUnreferenced(replacedUrl, currentTabs, existingTab.id)
       }
 
       const isIdentityUnchanged = isSamePdfDocument(existingTab.file, normalizedFile)
@@ -142,10 +134,7 @@ export const usePdfTabStore = create<PdfTabStore>((set, get) => ({
     // Closing a tab is immediate and final: the document is released right away
     // unless another tab still streams the same blob. There is no undo window
     // and no notification to keep the source alive for.
-    const closedUrl = closedTab.file?.streamUrl
-    const holdsBlob = !!closedUrl?.startsWith('blob:')
-    const stillReferenced = holdsBlob && nextTabs.some((tab) => tab.file?.streamUrl === closedUrl)
-    if (holdsBlob && closedUrl && !stillReferenced) revokeObjectUrl(closedUrl)
+    revokePdfBlobUrlIfUnreferenced(closedTab.file?.streamUrl, nextTabs)
   },
 
   addEmptyPdfTab: () => {

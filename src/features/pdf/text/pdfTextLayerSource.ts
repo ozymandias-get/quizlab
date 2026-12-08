@@ -21,6 +21,7 @@ import {
   findNativePageElement,
   findNativeTextLayerForPage,
   findNativeTextLayers,
+  NATIVE_TEXT_PAGE_ATTRIBUTE,
   NATIVE_TEXT_SPAN_SELECTOR
 } from '../native/nativePdfDom'
 import type { PdfTextItem } from './types'
@@ -89,7 +90,7 @@ export function createPdfTextItem(
  * rather than being assigned a guessed page number.
  */
 export function readTextLayerPage(layer: HTMLElement): number | undefined {
-  const raw = layer.getAttribute('data-native-pdf-text-page')
+  const raw = layer.getAttribute(NATIVE_TEXT_PAGE_ATTRIBUTE)
   if (!raw) return undefined
   const page = Number.parseInt(raw, 10)
   return Number.isFinite(page) && page >= 1 ? page : undefined

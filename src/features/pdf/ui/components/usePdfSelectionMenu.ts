@@ -6,6 +6,7 @@ import { useAppToolActions } from '@app/providers/AppToolContext'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { getRangeClientRects } from '../../native/nativePdfDom'
 import {
   computeSelectionMenuAnchor,
   type MenuAnchor,
@@ -122,7 +123,7 @@ export function usePdfSelectionMenu({
       if (!range.commonAncestorContainer?.isConnected) return null
       const container = containerRef.current
       if (container && !container.contains(range.commonAncestorContainer)) return null
-      const rects = typeof range.getClientRects === 'function' ? [...range.getClientRects()] : []
+      const rects = getRangeClientRects(range)
       const end = rects.length > 0 ? rects[rects.length - 1] : range.getBoundingClientRect()
       if (end.width <= 0 && end.height <= 0) return null
       // Once the selected text scrolls out of the viewport the menu should not

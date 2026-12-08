@@ -9,6 +9,7 @@ import {
   findNativePageElement,
   findNativeTextLayer,
   findNativeTextLayerForPage,
+  NATIVE_PAGE_ATTRIBUTE,
   NATIVE_PAGE_SELECTOR
 } from '../native/nativePdfDom'
 
@@ -23,7 +24,7 @@ function readPageFromNode(node: Node | null): number | null {
   if (!el || typeof el.closest !== 'function') return null
   const pageEl = el.closest(NATIVE_PAGE_SELECTOR)
   if (!pageEl) return null
-  const raw = pageEl.getAttribute('data-native-pdf-page')
+  const raw = pageEl.getAttribute(NATIVE_PAGE_ATTRIBUTE)
   const num = raw ? Number.parseInt(raw, 10) : NaN
   return Number.isFinite(num) && num >= 1 ? num : null
 }
@@ -138,13 +139,19 @@ interface MenuBounds {
   right: number
 }
 
+function viewportSize(): { width: number; height: number } {
+  return {
+    width: typeof window !== 'undefined' ? window.innerWidth : 1024,
+    height: typeof window !== 'undefined' ? window.innerHeight : 768
+  }
+}
+
 export function computeSelectionMenuAnchor(
   endRect: MenuBounds,
   containerRect?: MenuBounds | null,
   menuSize: { width: number; height: number } = DEFAULT_SELECTION_MENU_SIZE
 ): MenuAnchor {
-  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1024
-  const viewportH = typeof window !== 'undefined' ? window.innerHeight : 768
+  const { width: viewportW, height: viewportH } = viewportSize()
 
   const bounds: MenuBounds = containerRect ?? {
     top: 0,
@@ -199,8 +206,7 @@ export function computeSelectionMenuAnchor(
 export function viewportFallbackAnchor(
   menuSize: { width: number; height: number } = DEFAULT_SELECTION_MENU_SIZE
 ): MenuAnchor {
-  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1024
-  const viewportH = typeof window !== 'undefined' ? window.innerHeight : 768
+  const { width: viewportW, height: viewportH } = viewportSize()
   const left = Math.max(MARGIN, Math.round((viewportW - menuSize.width) / 2))
   const top = Math.max(MARGIN, Math.round(viewportH - menuSize.height - MARGIN))
   return { top, left }

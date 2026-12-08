@@ -260,6 +260,11 @@ function joinParagraphLines(previous: string, next: string): string {
   return `${left} ${right}`
 }
 
+/** Whether two lines share the body font size (within the same tolerance both merge rules use). */
+function isSameBodyFontSize(current: PdfTextLine, next: PdfTextLine, bodySize: number): boolean {
+  return Math.abs(next.fontSize - current.fontSize) <= Math.max(1, bodySize * 0.15)
+}
+
 function shouldMergeParagraph(
   current: PdfTextLine,
   next: PdfTextLine,
@@ -267,7 +272,7 @@ function shouldMergeParagraph(
 ): boolean {
   const { bodySize, pitch, baseLeft, groupRight } = context
   if (matchListMarker(next.text)) return false
-  if (Math.abs(next.fontSize - current.fontSize) > Math.max(1, bodySize * 0.15)) return false
+  if (!isSameBodyFontSize(current, next, bodySize)) return false
 
   const advance = next.top - current.top
   if (advance <= 0) return false
@@ -307,9 +312,7 @@ function shouldContinueListItem(
   context: ParagraphContext
 ): boolean {
   if (matchListMarker(next.text)) return false
-  if (Math.abs(next.fontSize - current.fontSize) > Math.max(1, context.bodySize * 0.15)) {
-    return false
-  }
+  if (!isSameBodyFontSize(current, next, context.bodySize)) return false
 
   const topDelta = next.top - current.top
   if (topDelta <= 0) return false

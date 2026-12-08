@@ -38,12 +38,21 @@ interface PdfSearchUiState {
  * closes instead of showing a query whose highlights only exist in the first
  * viewer.
  */
-export const usePdfSearchStore = create<PdfSearchUiState>((set) => ({
+type PdfSearchUiData = Pick<
+  PdfSearchUiState,
+  'isOpen' | 'keyword' | 'caseSensitive' | 'wholeWord' | 'ownerId'
+>
+
+const initialPdfSearchUiState: PdfSearchUiData = {
   isOpen: false,
   keyword: '',
   caseSensitive: false,
   wholeWord: false,
-  ownerId: null,
+  ownerId: null
+}
+
+export const usePdfSearchStore = create<PdfSearchUiState>((set) => ({
+  ...initialPdfSearchUiState,
   open: (ownerId) =>
     set((state) => {
       if (ownerId === undefined) return { isOpen: true }
@@ -60,22 +69,15 @@ export const usePdfSearchStore = create<PdfSearchUiState>((set) => ({
     }),
   toggleCaseSensitive: () => set((state) => ({ caseSensitive: !state.caseSensitive })),
   toggleWholeWord: () => set((state) => ({ wholeWord: !state.wholeWord })),
-  reset: () =>
-    set({ isOpen: false, keyword: '', caseSensitive: false, wholeWord: false, ownerId: null }),
+  reset: () => set({ ...initialPdfSearchUiState }),
   resetOwner: (ownerId) =>
     set((state) => {
       if (state.ownerId !== null && state.ownerId !== ownerId) return state
-      return { isOpen: false, keyword: '', caseSensitive: false, wholeWord: false, ownerId: null }
+      return { ...initialPdfSearchUiState }
     })
 }))
 
 /** Resets the PDF search UI store to its initial state. Test-only helper. */
 export function resetPdfSearchStore(): void {
-  usePdfSearchStore.setState({
-    isOpen: false,
-    keyword: '',
-    caseSensitive: false,
-    wholeWord: false,
-    ownerId: null
-  })
+  usePdfSearchStore.setState({ ...initialPdfSearchUiState })
 }

@@ -1,5 +1,7 @@
 import type { PdfFile } from '@shared-core/types'
 
+import { pdfZoomPercent } from '@features/pdf/constants/pdfZoom'
+
 import { cn } from '@shared/lib/uiUtils'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
@@ -14,6 +16,7 @@ import PdfPageNav from './PdfPageNav'
 import PdfSearchBar from './PdfSearchBar'
 import PdfToolbarCompactMenu, { PDF_TOOLBAR_IDLE_CLASS } from './PdfToolbarCompactMenu'
 import PdfZoomControls, { type CurrentScaleComponent, type ZoomComponent } from './PdfZoomControls'
+import { getResizeObserverInlineSize } from './usePdfViewerLayout'
 
 /**
  * The search store is shared by every mounted toolbar (workspace + focus
@@ -110,8 +113,7 @@ function PdfToolbar({
     const el = toolbarRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver((entries) => {
-      const width =
-        entries[0]?.contentBoxSize?.[0]?.inlineSize ?? entries[0]?.contentRect?.width ?? 0
+      const width = getResizeObserverInlineSize(entries)
       if (width > 0) setIsNarrowToolbar(width < 420)
     })
     observer.observe(el)
@@ -367,7 +369,7 @@ function PdfToolbar({
           // check the scale.
           <CurrentScale>
             {(props: { scale: number }) => {
-              const pct = Math.round(props.scale * 100)
+              const pct = pdfZoomPercent(props.scale)
               const label = t('zoom_level', { value: pct })
               return (
                 <span

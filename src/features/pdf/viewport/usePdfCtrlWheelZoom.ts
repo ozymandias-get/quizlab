@@ -7,11 +7,7 @@
  * consuming the number. Every programmatic zoom source lands on one coalesced
  * channel, so a single clamp policy governs all of them.
  */
-import {
-  PDF_ZOOM_MAX_SCALE,
-  PDF_ZOOM_MIN_SCALE,
-  PDF_ZOOM_STEP
-} from '@features/pdf/constants/pdfZoom'
+import { stepPdfZoomScale } from '@features/pdf/constants/pdfZoom'
 
 import { type RefObject, useEffect, useRef } from 'react'
 
@@ -43,10 +39,7 @@ export function usePdfCtrlWheelZoom(
 
     const applyWheelDelta = (deltaY: number) => {
       if (deltaY === 0) return
-      const next =
-        deltaY < 0
-          ? Math.min(PDF_ZOOM_MAX_SCALE, scaleRef.current + PDF_ZOOM_STEP)
-          : Math.max(PDF_ZOOM_MIN_SCALE, scaleRef.current - PDF_ZOOM_STEP)
+      const next = stepPdfZoomScale(scaleRef.current, deltaY < 0 ? 1 : -1)
       zoomToRef.current(next)
     }
 

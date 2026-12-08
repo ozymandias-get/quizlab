@@ -25,11 +25,7 @@
  */
 import type { PdfViewerZoomAction } from '@shared-core/types'
 
-import {
-  PDF_ZOOM_MAX_SCALE,
-  PDF_ZOOM_MIN_SCALE,
-  PDF_ZOOM_STEP
-} from '@features/pdf/constants/pdfZoom'
+import { stepPdfZoomScale } from '@features/pdf/constants/pdfZoom'
 
 import { getElectronApi, hasElectronApi } from '@shared/lib/electronApi'
 
@@ -78,11 +74,11 @@ export function usePdfViewerZoomIpc(
       // out-of-range scale must not be something a future channel has to remember to
       // absorb. One direction clamping and the other not was an asymmetry, not a policy.
       if (action === 'in') {
-        zoomToRef.current(Math.min(PDF_ZOOM_MAX_SCALE, scaleRef.current + PDF_ZOOM_STEP))
+        zoomToRef.current(stepPdfZoomScale(scaleRef.current, 1))
         return
       }
       if (action === 'out') {
-        zoomToRef.current(Math.max(PDF_ZOOM_MIN_SCALE, scaleRef.current - PDF_ZOOM_STEP))
+        zoomToRef.current(stepPdfZoomScale(scaleRef.current, -1))
       }
     })
 

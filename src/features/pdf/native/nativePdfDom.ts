@@ -80,8 +80,14 @@
  * semantic attributes and its own CSS.
  */
 
+/** The page identity attribute on the element wrapping one rendered page. */
+export const NATIVE_PAGE_ATTRIBUTE = 'data-native-pdf-page'
+
+/** The page identity attribute on the text layer (see the module note above). */
+export const NATIVE_TEXT_PAGE_ATTRIBUTE = 'data-native-pdf-text-page'
+
 /** The element wrapping one rendered page: canvas plus text layer. */
-export const NATIVE_PAGE_SELECTOR = '[data-native-pdf-page]'
+export const NATIVE_PAGE_SELECTOR = `[${NATIVE_PAGE_ATTRIBUTE}]`
 
 /**
  * The scrollable viewport the page box lives in.
@@ -137,12 +143,12 @@ export const NATIVE_TEXT_SPAN_SELECTOR = `${NATIVE_TEXT_LAYER_SELECTOR} span[rol
 
 /** The page selector narrowed to one page (1-based). */
 function nativePageSelector(pageNumber: number): string {
-  return `[data-native-pdf-page="${pageNumber}"]`
+  return `[${NATIVE_PAGE_ATTRIBUTE}="${pageNumber}"]`
 }
 
 /** The text-layer selector narrowed to one page (1-based). */
 function nativeTextLayerSelectorForPage(pageNumber: number): string {
-  return `${NATIVE_TEXT_LAYER_SELECTOR}[data-native-pdf-text-page="${pageNumber}"]`
+  return `${NATIVE_TEXT_LAYER_SELECTOR}[${NATIVE_TEXT_PAGE_ATTRIBUTE}="${pageNumber}"]`
 }
 
 /** The page element for `pageNumber` (1-based), or `null`. */
@@ -215,4 +221,16 @@ export function findNativeTextLayers(root: ParentNode): HTMLElement[] {
  */
 export function findNativeTextLayer(root: ParentNode): HTMLElement | null {
   return root.querySelector<HTMLElement>(NATIVE_TEXT_LAYER_SELECTOR)
+}
+
+/**
+ * The boxes a `Range` occupies, or `[]` where the host has no geometry.
+ *
+ * jsdom implements neither `Range` geometry method, so the `typeof` guard is
+ * the one place that answers "no layout" for search, selection extraction and
+ * the selection menu alike instead of each caller re-deriving it.
+ */
+export function getRangeClientRects(range: Range): DOMRect[] {
+  if (typeof range.getClientRects !== 'function') return []
+  return [...range.getClientRects()]
 }

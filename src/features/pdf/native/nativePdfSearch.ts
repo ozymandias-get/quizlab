@@ -88,6 +88,7 @@
  */
 import {
   findNativeTextLayer,
+  getRangeClientRects,
   NATIVE_PAGE_SELECTOR,
   NATIVE_TEXT_SPAN_SELECTOR
 } from './nativePdfDom'
@@ -300,8 +301,7 @@ function groupMatchByRun(
  */
 function clientRectsForRange(range: Range): readonly DOMRect[] {
   // jsdom implements neither Range geometry method; tests install their own stub.
-  if (typeof range.getClientRects !== 'function') return []
-  return [...range.getClientRects()]
+  return getRangeClientRects(range)
 }
 
 /**

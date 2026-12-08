@@ -30,6 +30,7 @@ import {
 } from './pdfTabStripUtils'
 import TabContextMenu from './TabContextMenu'
 import { usePdfTabStripDerived } from './usePdfTabStripDerived'
+import { getResizeObserverInlineSize } from './usePdfViewerLayout'
 
 interface PdfTabStripProps {
   tabs: PdfTab[]
@@ -117,8 +118,7 @@ function PdfTabStrip({
     const el = rowRef.current
     if (!el) return
     const observer = new ResizeObserver((entries) => {
-      const width =
-        entries[0]?.contentBoxSize?.[0]?.inlineSize ?? entries[0]?.contentRect?.width ?? 0
+      const width = getResizeObserverInlineSize(entries)
       if (width > 0) {
         setMaxVisibleTabs(getInitialCapacity(width))
       }

@@ -1,4 +1,4 @@
-import type { LastReadingInfo, ResumePdfResult } from '@features/pdf/hooks/types'
+import type { LastReadingInfo, PdfReadingProgressProps } from '@features/pdf/hooks/types'
 
 import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
@@ -11,12 +11,11 @@ import PdfRecentControls from './pdfPlaceholder/PdfRecentControls'
 import PdfRecentList from './pdfPlaceholder/PdfRecentList'
 import { usePdfPlaceholderState } from './pdfPlaceholder/usePdfPlaceholderState'
 
-interface PdfPlaceholderProps {
+interface PdfPlaceholderProps extends Pick<
+  PdfReadingProgressProps,
+  'onResumePdf' | 'onClearResumePdf' | 'onRestoreResumePdf' | 'onRelinkPdf'
+> {
   onSelectPdf: () => void
-  onResumePdf?: (path?: string) => Promise<ResumePdfResult> | ResumePdfResult
-  onClearResumePdf?: (path?: string) => void
-  onRestoreResumePdf?: (info: LastReadingInfo, index?: number) => void
-  onRelinkPdf?: (oldPath: string) => Promise<boolean>
   lastReadingInfo?: LastReadingInfo[] | null
 }
 

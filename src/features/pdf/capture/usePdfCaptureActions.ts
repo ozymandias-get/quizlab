@@ -49,7 +49,7 @@ import { readBlobAsDataUrl } from '@shared/lib/readBlobAsDataUrl'
 
 import { useCallback, useEffect, useRef } from 'react'
 
-import { captureCanvasAsBlob } from './captureCanvasAsBlob'
+import { captureCanvasAsBlob, DEFAULT_MAX_CANVAS_AREA } from './captureCanvasAsBlob'
 import { findPageCanvas } from './findPageCanvas'
 
 type CaptureMeta = Pick<AiDraftImageItem, 'page' | 'captureKind'> & {
@@ -349,12 +349,12 @@ export function usePdfCaptureActions({
         // Prefer a synchronous data URL for the queue: it keeps both dataUrl
         // and a lightweight blobUrl for preview, and avoids the later
         // blobUrl -> dataUrl fetch round-trip (which can fail if the blob
-        // URL is revoked or fetch is blocked). Use the same area threshold
-        // as captureCanvasAsBlob to pick JPEG for large canvases.
+        // URL is revoked or fetch is blocked). Use captureCanvasAsBlob's own
+        // area threshold to pick JPEG for large canvases.
         let queued = false
         try {
           const area = targetCanvas.width * targetCanvas.height
-          const isLarge = area > 12_000_000
+          const isLarge = area > DEFAULT_MAX_CANVAS_AREA
           const mime = isLarge ? 'image/jpeg' : 'image/png'
           const quality = isLarge ? 0.95 : undefined
           // `toBlob` keeps the encoder off the main thread; `toDataURL` here

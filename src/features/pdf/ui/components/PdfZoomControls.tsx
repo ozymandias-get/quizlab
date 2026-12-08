@@ -1,4 +1,9 @@
-import { PDF_ZOOM_MAX_SCALE, PDF_ZOOM_MIN_SCALE } from '@features/pdf/constants/pdfZoom'
+import {
+  isPdfZoomAtMaxScale,
+  isPdfZoomAtMinScale,
+  PDF_ZOOM_PRESET_PERCENTS,
+  pdfZoomPercent
+} from '@features/pdf/constants/pdfZoom'
 
 import { cn } from '@shared/lib/uiUtils'
 import {
@@ -11,7 +16,7 @@ import {
 } from '@shared/ui/components/primitives'
 
 import { Popover, Toolbar } from '@heroui/react'
-import { ZoomIn as ZoomInIcon, ZoomOut as ZoomOutIcon } from 'lucide-react'
+import { type LucideIcon, ZoomIn as ZoomInIcon, ZoomOut as ZoomOutIcon } from 'lucide-react'
 import { type ComponentType, memo, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -40,6 +45,43 @@ interface PdfZoomControlsProps {
   CurrentScale: CurrentScaleComponent
 }
 
+/** One zoom button, disabled at its limit with the limit as its tooltip. */
+function ZoomLimitButton({
+  atLimit,
+  onClick,
+  Icon,
+  label,
+  limitLabel
+}: {
+  atLimit: boolean
+  onClick: () => void
+  Icon: LucideIcon
+  label: string
+  limitLabel: string
+}) {
+  const text = atLimit ? limitLabel : label
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <IconButton
+          variant="ghost"
+          size="compact"
+          onClick={atLimit ? undefined : onClick}
+          aria-disabled={atLimit || undefined}
+          className={cn(
+            'text-muted',
+            atLimit && 'cursor-not-allowed opacity-30 hover:bg-transparent'
+          )}
+          aria-label={text}
+        >
+          <Icon className="size-3.5" />
+        </IconButton>
+      </TooltipTrigger>
+      <TooltipContent>{text}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps) {
   const { t } = useTranslation()
 
@@ -49,29 +91,15 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
       className="border-border bg-surface-secondary flex items-center gap-0.5 rounded-lg border p-0.5"
     >
       <ZoomOut>
-        {(props: RenderChildProps) => {
-          const atMin = typeof props.scale === 'number' && props.scale <= PDF_ZOOM_MIN_SCALE + 1e-6
-          return (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <IconButton
-                  variant="ghost"
-                  size="compact"
-                  onClick={atMin ? undefined : props.onClick}
-                  aria-disabled={atMin || undefined}
-                  className={cn(
-                    'text-muted',
-                    atMin && 'cursor-not-allowed opacity-30 hover:bg-transparent'
-                  )}
-                  aria-label={atMin ? t('zoom_min_reached') : t('zoom_out')}
-                >
-                  <ZoomOutIcon className="size-3.5" />
-                </IconButton>
-              </TooltipTrigger>
-              <TooltipContent>{atMin ? t('zoom_min_reached') : t('zoom_out')}</TooltipContent>
-            </Tooltip>
-          )
-        }}
+        {(props: RenderChildProps) => (
+          <ZoomLimitButton
+            atLimit={isPdfZoomAtMinScale(props.scale)}
+            onClick={props.onClick}
+            Icon={ZoomOutIcon}
+            label={t('zoom_out')}
+            limitLabel={t('zoom_min_reached')}
+          />
+        )}
       </ZoomOut>
 
       <ToolbarSeparator className="@max-[430px]:hidden" />
@@ -79,9 +107,8 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
       <div>
         <CurrentScale>
           {(props) => {
-            const pct = Math.round(props.scale * 100)
+            const pct = pdfZoomPercent(props.scale)
             const label = t('zoom_level', { value: pct })
-            const presets = [50, 100, 150]
             return (
               <Popover>
                 <Popover.Trigger
@@ -93,7 +120,7 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
                 </Popover.Trigger>
                 <Popover.Content placement="bottom end" offset={8} className="w-44">
                   <Popover.Dialog className="p-1">
-                    {presets.map((preset) => (
+                    {PDF_ZOOM_PRESET_PERCENTS.map((preset) => (
                       <Button
                         key={preset}
                         type="button"
@@ -141,29 +168,15 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
       <ToolbarSeparator className="@max-[430px]:hidden" />
 
       <ZoomIn>
-        {(props: RenderChildProps) => {
-          const atMax = typeof props.scale === 'number' && props.scale >= PDF_ZOOM_MAX_SCALE - 1e-6
-          return (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <IconButton
-                  variant="ghost"
-                  size="compact"
-                  onClick={atMax ? undefined : props.onClick}
-                  aria-disabled={atMax || undefined}
-                  className={cn(
-                    'text-muted',
-                    atMax && 'cursor-not-allowed opacity-30 hover:bg-transparent'
-                  )}
-                  aria-label={atMax ? t('zoom_max_reached') : t('zoom_in')}
-                >
-                  <ZoomInIcon className="size-3.5" />
-                </IconButton>
-              </TooltipTrigger>
-              <TooltipContent>{atMax ? t('zoom_max_reached') : t('zoom_in')}</TooltipContent>
-            </Tooltip>
-          )
-        }}
+        {(props: RenderChildProps) => (
+          <ZoomLimitButton
+            atLimit={isPdfZoomAtMaxScale(props.scale)}
+            onClick={props.onClick}
+            Icon={ZoomInIcon}
+            label={t('zoom_in')}
+            limitLabel={t('zoom_max_reached')}
+          />
+        )}
       </ZoomIn>
     </Toolbar>
   )

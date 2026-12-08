@@ -4,6 +4,15 @@ const NAVIGATION_CONTAINER_SIZE_LOCK_MS = 500
 const PANEL_RESIZE_THROTTLE_MS = 50
 
 /**
+ * The content-box inline size from a `ResizeObserver` delivery: the precise
+ * `contentBoxSize` when the host reports it, else the `contentRect` fallback.
+ * Toolbar and tab strip measure the same way, so the fallback lives once here.
+ */
+export function getResizeObserverInlineSize(entries: readonly ResizeObserverEntry[]): number {
+  return entries[0]?.contentBoxSize?.[0]?.inlineSize ?? entries[0]?.contentRect?.width ?? 0
+}
+
+/**
  * Tracks the container size via ResizeObserver, returning reactive state.
  *
  * Accepts optional guards to skip noisy resize events:

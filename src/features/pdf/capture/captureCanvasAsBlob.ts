@@ -4,7 +4,8 @@
  */
 import type { CaptureOptions, CaptureResult } from './types'
 
-const DEFAULT_MAX_CANVAS_AREA = 12_000_000
+/** Above this raster area a capture encodes as JPEG instead of PNG. */
+export const DEFAULT_MAX_CANVAS_AREA = 12_000_000
 
 export function captureCanvasAsBlob(
   canvas: HTMLCanvasElement,

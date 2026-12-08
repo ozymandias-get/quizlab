@@ -1,4 +1,4 @@
-import type { LastReadingInfo, ResumePdfResult } from '@features/pdf/hooks/types'
+import type { LastReadingInfo, PdfReadingProgressProps } from '@features/pdf/hooks/types'
 
 import { useToastActions } from '@app/providers'
 
@@ -8,11 +8,10 @@ import { useTranslation } from 'react-i18next'
 import { groupRecentItems, processRecentItems } from './pdfPlaceholderUtils'
 import type { RecentItemView, SortMode } from './types'
 
-interface UsePdfPlaceholderStateParams {
-  onResumePdf?: (path?: string) => Promise<ResumePdfResult> | ResumePdfResult
-  onClearResumePdf?: (path?: string) => void
-  onRestoreResumePdf?: (info: LastReadingInfo, index?: number) => void
-  onRelinkPdf?: (oldPath: string) => Promise<boolean>
+interface UsePdfPlaceholderStateParams extends Pick<
+  PdfReadingProgressProps,
+  'onResumePdf' | 'onClearResumePdf' | 'onRestoreResumePdf' | 'onRelinkPdf'
+> {
   lastReadingInfo?: LastReadingInfo[] | null
 }
 

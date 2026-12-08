@@ -13,14 +13,17 @@ import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isSamePdfPath } from '../lib/pdfPathIdentity'
-import type { LastReadingInfo, PdfTab, ResumePdfResult } from './types'
+import type { PdfTabStore } from '../store/pdfTabStoreUtils'
+import type { LastReadingInfo, ResumePdfResult, UseReadingProgressPersistenceReturn } from './types'
 
-interface UsePdfOpenActionsProps {
-  openPdfInTab: (file: PdfFile) => PdfTab
-  upsertLastReadingInfo: (info: LastReadingInfo) => void
-  recordPdfOpened: (info: { name: string; path: string; lastOpenedAt?: number }) => void
-  flushPendingReadingProgress: () => void
-  recentReadingInfoRef: { current: LastReadingInfo[] }
+interface UsePdfOpenActionsProps extends Pick<
+  UseReadingProgressPersistenceReturn,
+  | 'upsertLastReadingInfo'
+  | 'recordPdfOpened'
+  | 'flushPendingReadingProgress'
+  | 'recentReadingInfoRef'
+> {
+  openPdfInTab: PdfTabStore['openPdfInTab']
 }
 
 export function usePdfOpenActions({

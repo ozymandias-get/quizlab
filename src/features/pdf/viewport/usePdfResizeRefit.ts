@@ -53,6 +53,13 @@ export function usePdfResizeRefit(
   /** The scale a settled refit lands on: the fit scale when known, else the fallback. */
   const resolveRefitScale = useCallback(() => fitScaleRef.current ?? fallbackScaleRef.current, [])
 
+  /** Milliseconds left in the page-navigation lock, or `0` when it is not running. */
+  const navigationLockRemainingMs = useCallback(() => {
+    if (!lastNavigationTimeRef || lastNavigationTimeRef.current <= 0) return 0
+    const elapsed = Date.now() - lastNavigationTimeRef.current
+    return elapsed < NAVIGATION_REFIT_LOCK_MS ? NAVIGATION_REFIT_LOCK_MS - elapsed : 0
+  }, [lastNavigationTimeRef])
+
   const clearPendingRefit = useCallback(() => {
     if (debounceTimerRef.current !== null) {
       clearTimeout(debounceTimerRef.current)
@@ -74,15 +81,13 @@ export function usePdfResizeRefit(
     // the remaining lock time instead of dropped. Dropping it here used to
     // leave the page at the old fit scale when a drag ended within 500 ms of a
     // page turn, because the observer cooldown swallowed the final resize.
-    if (lastNavigationTimeRef && lastNavigationTimeRef.current > 0) {
-      const elapsed = Date.now() - lastNavigationTimeRef.current
-      if (elapsed < NAVIGATION_REFIT_LOCK_MS) {
-        debounceTimerRef.current = setTimeout(() => {
-          debounceTimerRef.current = null
-          scheduleRefitRef.current()
-        }, NAVIGATION_REFIT_LOCK_MS - elapsed)
-        return
-      }
+    const lockRemainingMs = navigationLockRemainingMs()
+    if (lockRemainingMs > 0) {
+      debounceTimerRef.current = setTimeout(() => {
+        debounceTimerRef.current = null
+        scheduleRefitRef.current()
+      }, lockRemainingMs)
+      return
     }
 
     debounceTimerRef.current = setTimeout(() => {
@@ -107,7 +112,7 @@ export function usePdfResizeRefit(
         zoomToRef.current(resolveRefitScale())
       }
     }, PDF_RESIZE_REFIT_DEBOUNCE_MS)
-  }, [clearPendingRefit, containerRef, lastNavigationTimeRef, resolveRefitScale])
+  }, [clearPendingRefit, containerRef, navigationLockRemainingMs, resolveRefitScale])
   scheduleRefitRef.current = scheduleRefit
 
   useEffect(() => {
@@ -170,10 +175,7 @@ export function usePdfResizeRefit(
 
       // Skip during page navigation — layout is in flux from pages being
       // mounted/unmounted. The container size hasn't actually changed.
-      if (lastNavigationTimeRef && lastNavigationTimeRef.current > 0) {
-        const elapsed = Date.now() - lastNavigationTimeRef.current
-        if (elapsed < NAVIGATION_REFIT_LOCK_MS) return
-      }
+      if (navigationLockRemainingMs() > 0) return
 
       scheduleRefit()
     })
@@ -184,5 +186,5 @@ export function usePdfResizeRefit(
       resizeObserver.disconnect()
       clearPendingRefit()
     }
-  }, [clearPendingRefit, containerRef, enabled, scheduleRefit, lastNavigationTimeRef])
+  }, [clearPendingRefit, containerRef, enabled, scheduleRefit, navigationLockRemainingMs])
 }

@@ -17,14 +17,14 @@
  * order is kept. A wrong column split reorders whole paragraphs, which is far
  * worse than leaving a two-column page in its original order.
  */
+import { groupByColumns, isNarrowFragment, segmentFragmentsByVerticalGaps } from './pdfTextColumns'
 import {
   boundsOf,
   EPSILON,
-  groupByColumns,
-  segmentFragmentsByVerticalGaps,
-  SPANNER_WIDTH_RATIO
-} from './pdfTextColumns'
-import { groupByRow, median } from './pdfTextGeometry'
+  median,
+  sortedRowEntries,
+  verticalOverlapLength
+} from './pdfTextGeometry'
 import { type DetectedTable, detectTables } from './pdfTextTableDetection'
 import type { PdfFlowBlock, PdfTextFragment, PdfTextItem, PdfTextLine } from './types'
 
@@ -167,7 +167,12 @@ function buildTextFragments(items: PdfTextItem[]): PdfTextFragment[] {
     const rowBottom = Math.max(...row.map((entry) => entry.top + entry.height))
     const rowHeight = rowBottom - rowTop
     const minimumHeight = Math.min(rowHeight, item.height)
-    const verticalOverlap = Math.min(rowBottom, item.top + item.height) - Math.max(rowTop, item.top)
+    const verticalOverlap = verticalOverlapLength(
+      rowTop,
+      rowBottom,
+      item.top,
+      item.top + item.height
+    )
     const overlapTolerance = Math.max(2, minimumHeight * ROW_OVERLAP_FACTOR)
     const tolerance = Math.max(2, Math.min(anchor.height, item.height) * ROW_TOLERANCE_FACTOR)
 
@@ -222,10 +227,9 @@ function buildTextFragments(items: PdfTextItem[]): PdfTextFragment[] {
 /** Rebuilds lines for one column: fragments on the same measured row are joined. */
 function linesFromFragments(fragments: PdfTextFragment[]): PdfTextLine[] {
   if (fragments.length === 0) return []
-  const rows = groupByRow(fragments)
   const lines: PdfTextLine[] = []
 
-  for (const [, rowFragments] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
+  for (const [, rowFragments] of sortedRowEntries(fragments)) {
     const ordered = [...rowFragments].sort((a, b) => a.left - b.left)
     const text = ordered
       .map((fragment) => fragment.text)
@@ -237,12 +241,13 @@ function linesFromFragments(fragments: PdfTextFragment[]): PdfTextLine[] {
       .trim()
 
     if (!text) continue
+    const lineBounds = boundsOf(ordered)
     lines.push({
       text,
-      left: Math.min(...ordered.map((fragment) => fragment.left)),
-      right: Math.max(...ordered.map((fragment) => fragment.right)),
-      top: Math.min(...ordered.map((fragment) => fragment.top)),
-      bottom: Math.max(...ordered.map((fragment) => fragment.bottom)),
+      left: lineBounds.left,
+      right: lineBounds.right,
+      top: lineBounds.top,
+      bottom: lineBounds.bottom,
       fontSize: median(ordered.map((fragment) => fragment.fontSize))
     })
   }
@@ -374,12 +379,8 @@ function buildPdfFlowForFragments(fragments: PdfTextFragment[]): PdfFlowBlock[] 
 
   const allBounds = boundsOf(fragments)
   const overallWidth = Math.max(allBounds.right - allBounds.left, 1)
-  const narrow = fragments.filter(
-    (fragment) => fragment.right - fragment.left < overallWidth * SPANNER_WIDTH_RATIO
-  )
-  const wide = fragments.filter(
-    (fragment) => fragment.right - fragment.left >= overallWidth * SPANNER_WIDTH_RATIO
-  )
+  const narrow = fragments.filter((fragment) => isNarrowFragment(fragment, overallWidth))
+  const wide = fragments.filter((fragment) => !isNarrowFragment(fragment, overallWidth))
 
   const tentativeColumns = groupByColumns(narrow)
   if (tentativeColumns.length > 1) {

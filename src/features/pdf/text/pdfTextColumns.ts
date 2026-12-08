@@ -12,32 +12,27 @@
  * Tables are detected and removed by the caller before segmentation runs, so
  * a table cannot bridge two different column layouts.
  */
-import { groupByRow, median } from './pdfTextGeometry'
+import {
+  boundsOf,
+  EPSILON,
+  median,
+  type PdfTextBounds,
+  sortedRowEntries,
+  verticalOverlapLength
+} from './pdfTextGeometry'
 import type { PdfTextFragment } from './types'
 
-export const EPSILON = 0.5
 /** A fragment wider than this share of the content is a full-width spanner. */
-export const SPANNER_WIDTH_RATIO = 0.7
+const SPANNER_WIDTH_RATIO = 0.7
 
-interface Bounds {
-  left: number
-  right: number
-  top: number
-  bottom: number
+/** Whether a fragment stays inside one column instead of spanning the page. */
+export function isNarrowFragment(fragment: PdfTextFragment, overallWidth: number): boolean {
+  return fragment.right - fragment.left < overallWidth * SPANNER_WIDTH_RATIO
 }
 
 interface FragmentGroup {
   fragments: PdfTextFragment[]
-  bounds: Bounds
-}
-
-export function boundsOf(fragments: PdfTextFragment[]): Bounds {
-  return {
-    left: Math.min(...fragments.map((fragment) => fragment.left)),
-    right: Math.max(...fragments.map((fragment) => fragment.right)),
-    top: Math.min(...fragments.map((fragment) => fragment.top)),
-    bottom: Math.max(...fragments.map((fragment) => fragment.bottom))
-  }
+  bounds: PdfTextBounds
 }
 
 /**
@@ -55,9 +50,7 @@ function findColumnGutter(fragments: PdfTextFragment[]): number | null {
   const width = bounds.right - bounds.left
   if (width <= 0) return null
 
-  const narrow = fragments.filter(
-    (fragment) => fragment.right - fragment.left < width * SPANNER_WIDTH_RATIO
-  )
+  const narrow = fragments.filter((fragment) => isNarrowFragment(fragment, width))
   if (narrow.length < 2) return null
 
   const fontSize = median(narrow.map((fragment) => fragment.fontSize))
@@ -105,8 +98,12 @@ function findColumnGutter(fragments: PdfTextFragment[]): number | null {
 
   const leftBounds = boundsOf(left)
   const rightBounds = boundsOf(right)
-  const verticalOverlap =
-    Math.min(leftBounds.bottom, rightBounds.bottom) - Math.max(leftBounds.top, rightBounds.top)
+  const verticalOverlap = verticalOverlapLength(
+    leftBounds.top,
+    leftBounds.bottom,
+    rightBounds.top,
+    rightBounds.bottom
+  )
   const minHeight = Math.min(
     leftBounds.bottom - leftBounds.top,
     rightBounds.bottom - rightBounds.top
@@ -153,9 +150,7 @@ function rowLayoutSignature(
   overallWidth: number,
   tolerance: number
 ): string {
-  const narrow = rowFragments.filter(
-    (fragment) => fragment.right - fragment.left < overallWidth * SPANNER_WIDTH_RATIO
-  )
+  const narrow = rowFragments.filter((fragment) => isNarrowFragment(fragment, overallWidth))
   if (narrow.length === 0) return 'span'
 
   const lefts = [...narrow.map((fragment) => fragment.left)].sort((a, b) => a - b)
@@ -193,7 +188,7 @@ interface MeasuredRow {
  * length, prose rows looked table-like too and a real layout change was missed.
  */
 export function segmentFragmentsByVerticalGaps(fragments: PdfTextFragment[]): PdfTextFragment[][] {
-  const rows = [...groupByRow(fragments).entries()].sort((a, b) => a[0] - b[0])
+  const rows = sortedRowEntries(fragments)
   if (rows.length <= 1) return [fragments]
 
   const fontSize = median(fragments.map((fragment) => fragment.fontSize))
@@ -202,12 +197,15 @@ export function segmentFragmentsByVerticalGaps(fragments: PdfTextFragment[]): Pd
   const overallWidth = Math.max(bounds.right - bounds.left, 1)
   const tolerance = Math.max(4, fontSize * 1.2)
 
-  const measured: MeasuredRow[] = rows.map(([, rowFragments]) => ({
-    fragments: rowFragments,
-    top: Math.min(...rowFragments.map((fragment) => fragment.top)),
-    bottom: Math.max(...rowFragments.map((fragment) => fragment.bottom)),
-    signature: rowLayoutSignature(rowFragments, overallWidth, tolerance)
-  }))
+  const measured: MeasuredRow[] = rows.map(([, rowFragments]) => {
+    const rowBounds = boundsOf(rowFragments)
+    return {
+      fragments: rowFragments,
+      top: rowBounds.top,
+      bottom: rowBounds.bottom,
+      signature: rowLayoutSignature(rowFragments, overallWidth, tolerance)
+    }
+  })
 
   const segments: PdfTextFragment[][] = []
   let current: PdfTextFragment[] = []

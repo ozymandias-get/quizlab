@@ -8,7 +8,7 @@
  * as PDF text when it actually lands on the live text layer — see
  * `selectionBelongsToTextLayer`.
  */
-import { findNativeTextLayers } from '../native/nativePdfDom'
+import { findNativeTextLayers, getRangeClientRects } from '../native/nativePdfDom'
 import { normalizePdfText } from './normalizePdfText'
 import { createPdfTextItem, findTextLayerSources, readTextLayerPage } from './pdfTextLayerSource'
 import { extractStructuredPdfText } from './pdfTextPipeline'
@@ -216,13 +216,7 @@ export function extractSelectedText(
 ): SelectionExtractResult | null {
   const rawText = selection?.toString().trim()
 
-  if (
-    !selection ||
-    selection.isCollapsed ||
-    !rawText ||
-    rawText.length === 0 ||
-    selection.rangeCount === 0
-  ) {
+  if (!selection || selection.isCollapsed || !rawText || selection.rangeCount === 0) {
     return { text: '', position: null }
   }
 
@@ -255,10 +249,7 @@ export function extractSelectedText(
   const orderedText = extractOrderedSelectionText(range, container)
   const text = orderedText ? normalizePdfText(orderedText) : normalizePdfText(rawText)
 
-  const selWidth = rect.width
-  const selHeight = rect.height
-
-  const clientRects = typeof range.getClientRects === 'function' ? [...range.getClientRects()] : []
+  const clientRects = getRangeClientRects(range)
   const endRect = clientRects.length > 0 ? clientRects[clientRects.length - 1] : rect
 
   return {
@@ -277,8 +268,8 @@ export function extractSelectedText(
       // kelepçeleme tek yerde olmalıdır.
       top: endRect.bottom + SELECTION_MENU_GAP,
       left: (endRect.left + endRect.right) / 2,
-      width: selWidth,
-      height: selHeight,
+      width: rect.width,
+      height: rect.height,
       // Gerçek bitiş geometrisi: menü konumlandırması bundan tek karar üretir.
       endRect: {
         top: endRect.top,
