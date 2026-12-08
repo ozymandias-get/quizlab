@@ -8,7 +8,6 @@ import { registerAutomationHandlers } from '../features/automation/automationHan
 import { getBundledExtensionInstaller } from '../features/native-messaging/extensionInstaller.js'
 import { registerNativeMessagingHandlers } from '../features/native-messaging/nativeMessagingHandlers.js'
 import { nativeMessagingManager } from '../features/native-messaging/nativeMessagingManager.js'
-import { registerPdfHandlers } from '../features/pdf/pdfHandlers.js'
 import { registerScreenshotHandlers } from '../features/screenshot/screenshotHandlers.js'
 import { registerAppSettingsHandlers } from '../features/settings/appSettingsHandlers.js'
 import { registerShellOpenHandlers } from '../features/shell-open/shellOpenHandlers.js'
@@ -27,7 +26,6 @@ export function registerGeneralHandlers() {
 
   registerScreenshotHandlers()
   registerSystemHandlers()
-  registerPdfHandlers()
   registerShellOpenHandlers()
   registerAiConfigHandlers()
   registerAiRegistryHandlers()

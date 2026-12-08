@@ -136,14 +136,9 @@ export interface ElectronApi {
   restoreClipboard: (scope?: string) => Promise<boolean>
   copyTextToClipboard: (text: string) => Promise<boolean>
   openExternal: (url: string) => Promise<boolean>
-  showPdfContextMenu: (labels: Partial<Record<string, string>>) => void
   onTriggerScreenshot: (callback: (type: ScreenshotType) => void) => () => void
   onPdfViewerZoom: (callback: (action: PdfViewerZoomAction) => void) => () => void
   platform: string
-  quitApp: () => Promise<boolean>
-  /** Main asks the renderer to finish pending storage writes before quitting. */
-  onAppFlushPending: (callback: (requestId?: number) => void) => () => void
-  notifyAppFlushComplete: (saved: boolean, requestId?: number) => Promise<boolean>
   checkForUpdates: () => Promise<UpdateCheckResult>
   getAppVersion: () => Promise<string>
   clearCache: () => Promise<CacheCleanupResult>

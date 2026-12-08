@@ -55,8 +55,7 @@ describe('IPC_CHANNELS - required channels present', () => {
     'GET_AUTOMATION_SCRIPTS',
     'ADD_CUSTOM_AI',
     'DELETE_CUSTOM_AI',
-    'CLEAR_CACHE',
-    'APP_QUIT'
+    'CLEAR_CACHE'
   ]
 
   it('defines every channel the renderer and the main process share', () => {

@@ -1,10 +1,9 @@
 /**
  * The keyboard shortcuts that reload the renderer.
  *
- * Reloading destroys the renderer before `beforeunload` can await an
- * IndexedDB write, so the main process owns these shortcuts and runs the same
- * flush handshake as the close path. Kept as a pure predicate so the binding
- * can be tested without an Electron window.
+ * The main process owns these shortcuts so a reload cannot race a window
+ * close that is already saving its state. Kept as a pure predicate so the
+ * binding can be tested without an Electron window.
  */
 export interface ReloadShortcutInput {
   type: string

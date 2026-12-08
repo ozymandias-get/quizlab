@@ -1,7 +1,6 @@
 import { type BrowserWindow } from 'electron'
 
 import { APP_CONFIG } from './constants.js'
-import { confirmPendingWrites } from './quitConfirmation.js'
 import { isReloadShortcut } from './reloadShortcut.js'
 import {
   DEV_SERVER_URL,
@@ -60,9 +59,8 @@ export async function createWindow() {
   try {
     await loadRenderer(window)
   } catch (error) {
-    // A failed load leaves no renderer to answer a flush. Destroy the window
-    // so its `closed` handler clears `mainWindow` and the startup error path
-    // can quit without waiting on a phantom flush answer or showing a dialog.
+    // Destroy the window so its `closed` handler clears `mainWindow`; the
+    // startup error path can then quit without a window left behind.
     if (!window.isDestroyed()) window.destroy()
     throw error
   }
@@ -77,55 +75,28 @@ export async function createWindow() {
     window.maximize()
   }
 
-  // A close must give the renderer one bounded chance to finish its pending
-  // IndexedDB writes; beforeunload alone cannot await them.
-  let closeFlushDone = false
+  // The final state write must finish before the window is destroyed: an
+  // unawaited write can be cut short by a fast app quit, losing the last
+  // bounds. The renderer's own pending writes are synchronous localStorage
+  // writes flushed on `beforeunload`, which fires on the closing call below.
+  let closeInProgress = false
   window.on('close', (event) => {
-    if (closeFlushDone) return
+    if (closeInProgress) return
+    closeInProgress = true
     event.preventDefault()
     void (async () => {
-      // Wait for both the flush decision and the final state write before
-      // destroying the window. An unawaited write can be cut short by a fast
-      // app quit, losing the last bounds; the flush still starts immediately
-      // because the two run in parallel.
-      const [mayClose] = await Promise.all([
-        confirmPendingWrites(window, 'close'),
-        saveWindowState(window)
-      ])
-      // A second close click joins the same decision; only the first callback
-      // may actually close the window.
-      if (!mayClose || closeFlushDone) return
-      closeFlushDone = true
+      await saveWindowState(window)
       if (!window.isDestroyed()) window.close()
     })()
   })
-  // A keyboard reload must use the same flush handshake as a close. The
-  // renderer's beforeunload cannot await an IndexedDB transaction, and a
-  // reload aborts one that is still in flight (verified against Electron).
-  const reloadWindow = window
-  let reloadFlushInProgress = false
-  reloadWindow.webContents.on('before-input-event', (event, input) => {
+  window.webContents.on('before-input-event', (event, input) => {
     if (!isReloadShortcut(input)) return
-    // Own the shortcut even when a flush is already running: the default
-    // action would tear the renderer down before the write finishes.
     event.preventDefault()
-    if (reloadFlushInProgress) return
-    reloadFlushInProgress = true
-    const ignoreCache = input.shift === true
-
-    void (async () => {
-      // Join the same bounded decision as a close or quit. A reload must not
-      // keep a private handshake that can overlap the close path and let the
-      // window be destroyed while its flush answer is still in flight.
-      const mayReload = await confirmPendingWrites(reloadWindow, 'reload')
-      reloadFlushInProgress = false
-      if (!mayReload || reloadWindow.isDestroyed()) return
-
-      if (ignoreCache) reloadWindow.webContents.reloadIgnoringCache()
-      else reloadWindow.webContents.reload()
-    })().catch(() => {
-      reloadFlushInProgress = false
-    })
+    // A close that is already saving its state wins: reloading a window that
+    // is about to close would only restart the renderer pointlessly.
+    if (closeInProgress || window.isDestroyed()) return
+    if (input.shift === true) window.webContents.reloadIgnoringCache()
+    else window.webContents.reload()
   })
 
   setupSessions(getMainWindow)

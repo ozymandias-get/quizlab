@@ -34,9 +34,6 @@ function isTrustedMainWindowSender(sender: WebContents): boolean {
  * Accepts both `IpcMainInvokeEvent` (from `ipcMain.handle`) and
  * `IpcMainEvent` (from `ipcMain.on`) because both share the
  * `sender: WebContents` property that this function actually needs.
- *
- * Previously the call-site in `pdfHandlers.ts` used `event as never`
- * to work around the narrower type — that bypass is no longer needed.
  */
 export function requireTrustedIpcSender(event: {
   sender: WebContents

@@ -126,16 +126,6 @@ export interface IpcInvokeRequestMap {
     result: IpcResult<boolean>
   }
 
-  [IPC_CHANNELS.APP_QUIT]: {
-    args: []
-    result: IpcResult<boolean>
-  }
-
-  [IPC_CHANNELS.APP_FLUSH_COMPLETE]: {
-    args: [saved: boolean, requestId?: number]
-    result: IpcResult<boolean>
-  }
-
   [IPC_CHANNELS.CLEAR_CACHE]: {
     args: []
     result: IpcResult<CacheCleanupResult>
@@ -387,12 +377,6 @@ export interface IpcEventMap {
   }
   [IPC_CHANNELS.SHELL_PDF_READY]: {
     args: []
-  }
-  [IPC_CHANNELS.APP_FLUSH_PENDING_STATE]: {
-    args: [requestId: number]
-  }
-  [IPC_CHANNELS.SHOW_PDF_CONTEXT_MENU]: {
-    args: [labels: Partial<Record<string, string>>]
   }
   [IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM]: {
     args: [action: PdfViewerZoomAction]

@@ -22,7 +22,6 @@ import { disposeToastOverlay } from '../features/toast-overlay/toastOverlayView.
 import { APP_CONFIG } from './constants.js'
 import { registerGeneralHandlers } from './ipcHandlers.js'
 import { initializeNativeMessaging, shutdownNativeMessaging } from './ipcHandlers.js'
-import { confirmQuitWithPendingWrites } from './quitConfirmation.js'
 import { getProfileName, resolveUserDataProfile } from './userDataProfile.js'
 import { createWindow, getMainWindow } from './windowManager.js'
 
@@ -227,9 +226,8 @@ async function initializeApp() {
 
   registerGeneralHandlers()
 
-  // SECURITY: Register the shared cleanup function so that both the
-  // before-quit event and the APP_QUIT IPC handler run the same
-  // orderly shutdown sequence before the process terminates.
+  // Register the shared cleanup function so the `before-quit` path runs
+  // the orderly shutdown sequence before the process terminates.
   registerCleanup(async () => {
     stopPdfCleanupInterval()
     stopCacheScheduler()
@@ -297,13 +295,6 @@ app.on('before-quit', (event) => {
   if (quitAfterCleanup) return
   event.preventDefault()
   void (async () => {
-    // Same decision as the window close path: flush, retry on failure, or let
-    // the user cancel the quit. A cancelled quit leaves the app running.
-    const mayQuit = await confirmQuitWithPendingWrites(getMainWindow())
-    if (!mayQuit) {
-      Logger.info('[App] Quit cancelled because chat changes could not be saved.')
-      return
-    }
     try {
       // `runCleanup` already logs its own failure: it must not leave the app
       // half-quit with no way out, so the quit still runs in `finally`.

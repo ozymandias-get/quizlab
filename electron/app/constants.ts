@@ -4,7 +4,6 @@
  */
 import { MAX_TOTAL_CACHE_BYTES } from '../../shared/constants/cacheLimits.js'
 import { IPC_CHANNELS } from '../../shared/constants/ipcChannels.js'
-import { SCREENSHOT_TYPES } from '../../shared/types/system.js'
 
 export const APP_CONFIG = {
   PARTITIONS: {
@@ -43,6 +42,5 @@ export const APP_CONFIG = {
       'cachestorage'
     ] as const
   },
-  IPC_CHANNELS,
-  SCREENSHOT_TYPES
+  IPC_CHANNELS
 } as const

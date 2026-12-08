@@ -13,7 +13,6 @@
  * remembered: nothing was committed, and the same pick may be sent again.
  */
 import crypto from 'crypto'
-import { BrowserWindow } from 'electron'
 import type { IncomingMessage, ServerResponse } from 'http'
 
 import type { SelectorSitesResponse } from '../../../shared/constants/selectorTransfer.js'
@@ -36,6 +35,7 @@ import { Logger } from '../../core/logger.js'
 import type { SelectorIngestOptions, SelectorIngestResult } from '../ai/selectorIngest.js'
 import { requireManagerSignature, sendJson } from './nativeMessagingBridgeIo.js'
 import { rejectRevokedProfile, type RequestProfile } from './nativeMessagingBridgeRequestContext.js'
+import { broadcastNativeMessaging } from './nativeMessagingBroadcast.js'
 
 /** The success answer of a stored pick. */
 const STATUS_PICK_TOO_LARGE = 413
@@ -233,10 +233,7 @@ function readBoundedBody(
 
 /** Announces the write, so the renderer drops its cached selectors at once. */
 function broadcastConfigChanged(hostname: string): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-    window.webContents.send(APP_CONFIG.IPC_CHANNELS.AI_CONFIG_CHANGED, hostname)
-  }
+  broadcastNativeMessaging(APP_CONFIG.IPC_CHANNELS.AI_CONFIG_CHANGED, hostname)
 }
 
 /**

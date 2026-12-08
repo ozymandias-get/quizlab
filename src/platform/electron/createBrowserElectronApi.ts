@@ -134,14 +134,10 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
       return true
     },
 
-    showPdfContextMenu: () => {},
     onTriggerScreenshot: () => () => {},
     onPdfViewerZoom: () => () => {},
 
     platform: getPlatform(),
-    quitApp: async () => true,
-    onAppFlushPending: () => () => undefined,
-    notifyAppFlushComplete: async (_saved: boolean, _requestId?: number) => true,
 
     checkForUpdates: stubReturn({ available: false, cached: true } as UpdateCheckResult),
     getAppVersion: stubReturn('dev-web'),

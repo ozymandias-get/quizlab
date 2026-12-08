@@ -16,7 +16,6 @@ export const IPC_CHANNELS = {
   RESTORE_CLIPBOARD: 'restore-clipboard',
   COPY_TEXT: 'copy-text-to-clipboard',
   OPEN_EXTERNAL: 'open-external',
-  SHOW_PDF_CONTEXT_MENU: 'show-pdf-context-menu',
   /** PDF viewer internal zoom (not BrowserWindow webContents zoom). */
   TRIGGER_PDF_VIEWER_ZOOM: 'trigger-pdf-viewer-zoom',
   TRIGGER_SCREENSHOT: 'trigger-screenshot',
@@ -85,11 +84,6 @@ export const IPC_CHANNELS = {
   SITE_SESSION_SELECT_EXTENSION_PROFILE: 'site-session-select-extension-profile',
   /** Main → renderer: hedef listesi ve durumları değişti. */
   SITE_SESSION_CHANGED: 'site-session-changed',
-  APP_QUIT: 'app-quit',
-  /** Main → renderer: finish pending storage writes before the window closes. */
-  APP_FLUSH_PENDING_STATE: 'app-flush-pending-state',
-  /** Renderer → main: the pending writes finished (or timed out). */
-  APP_FLUSH_COMPLETE: 'app-flush-complete',
 
   // App settings sync (renderer localStorage <-> main ConfigManager)
   GET_APP_SETTINGS: 'get-app-settings',
@@ -103,7 +97,6 @@ export const IPC_CHANNELS = {
   NATIVE_MESSAGING_RENAME_PROFILE: 'native-messaging-rename-profile',
   NATIVE_MESSAGING_EXTENSION_CONNECTED: 'native-messaging-extension-connected',
   NATIVE_MESSAGING_EXTENSION_DISCONNECTED: 'native-messaging-extension-disconnected',
-
   // Logger (renderer → main process forwarding)
   LOGGER_LOG: 'logger:log'
 } as const

@@ -197,8 +197,8 @@ const rendererKeysMatch: RendererKeysMatchContract extends true[] ? true : false
 // slots in the report and could never fail at runtime.
 //
 // If any line in this block stops compiling, preload and contract are out of
-// sync. Event-only channels like SHOW_PDF_CONTEXT_MENU / TRIGGER_* are
-// intentionally absent from the invoke table below.
+// sync. Event-only channels like TRIGGER_* are intentionally absent from
+// the invoke table below.
 assertInvokeChannel(IPC_CHANNELS.GET_AI_REGISTRY)
 assertInvokeChannel(IPC_CHANNELS.SELECT_PDF)
 assertInvokeChannel(IPC_CHANNELS.GET_PDF_STREAM_URL)

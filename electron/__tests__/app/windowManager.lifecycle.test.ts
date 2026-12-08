@@ -1,17 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const waitForQuitFlush = vi.hoisted(() => vi.fn())
-const showMessageBox = vi.hoisted(() => vi.fn())
 const loadRenderer = vi.hoisted(() => vi.fn<() => Promise<void>>())
 const saveWindowState = vi.hoisted(() => vi.fn<() => Promise<boolean>>())
 const createMainBrowserWindow = vi.hoisted(() => vi.fn())
 const setupSessions = vi.hoisted(() => vi.fn())
 
-vi.mock('electron', () => ({ dialog: { showMessageBox } }))
 vi.mock('../../core/logger.js', () => ({
   Logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
-vi.mock('../../app/quitFlushGate.js', () => ({ waitForQuitFlush }))
 vi.mock('../../app/constants.js', () => ({
   APP_CONFIG: { WINDOW: { MIN_WIDTH: 800, MIN_HEIGHT: 600 } }
 }))
@@ -117,41 +113,40 @@ describe('windowManager shutdown lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     fakeWindow = makeWindow()
-    waitForQuitFlush.mockReset().mockResolvedValue(true)
     loadRenderer.mockReset().mockResolvedValue(undefined)
     saveWindowState.mockReset().mockResolvedValue(true)
     createMainBrowserWindow.mockReset().mockImplementation(() => fakeWindow)
     setupSessions.mockReset()
   })
 
-  it('runs only the latest of an overlapping reload and close', async () => {
+  it('reloads immediately on the reload shortcut', async () => {
     await createWindow()
+
     fireReload()
-    fireClose()
 
-    // Both requests share one flush → one IPC request.
-    expect(waitForQuitFlush).toHaveBeenCalledTimes(1)
-    await vi.waitFor(() => expect(fakeWindow.close).toHaveBeenCalledTimes(1))
-
-    expect(fakeWindow.webContents.reload).not.toHaveBeenCalled()
+    expect(fakeWindow.webContents.reload).toHaveBeenCalledTimes(1)
     expect(fakeWindow.webContents.reloadIgnoringCache).not.toHaveBeenCalled()
   })
 
-  it('performs neither action when the shared decision is cancelled', async () => {
-    waitForQuitFlush.mockResolvedValue(false)
-    showMessageBox.mockResolvedValue({ response: 2 })
+  it('ignores a reload shortcut while a close is saving its state', async () => {
+    let releaseSave!: () => void
+    saveWindowState.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          releaseSave = () => resolve(true)
+        })
+    )
+
     await createWindow()
-    fireReload()
     fireClose()
+    await vi.waitFor(() => expect(saveWindowState).toHaveBeenCalledTimes(1))
 
-    await vi.waitFor(() => expect(showMessageBox).toHaveBeenCalledTimes(1))
-    await Promise.resolve()
-    await Promise.resolve()
-
-    expect(waitForQuitFlush).toHaveBeenCalledTimes(1)
-    expect(fakeWindow.close).not.toHaveBeenCalled()
+    fireReload()
     expect(fakeWindow.webContents.reload).not.toHaveBeenCalled()
-    expect(fakeWindow.webContents.reloadIgnoringCache).not.toHaveBeenCalled()
+
+    releaseSave()
+    await vi.waitFor(() => expect(fakeWindow.close).toHaveBeenCalledTimes(1))
+    expect(fakeWindow.webContents.reload).not.toHaveBeenCalled()
   })
 
   it('clears the stale window when the renderer load rejects', async () => {
@@ -161,19 +156,19 @@ describe('windowManager shutdown lifecycle', () => {
     expect(getMainWindow()).toBeNull()
   })
 
-  it('closes the original window even if mainWindow is replaced during the flush', async () => {
-    let releaseFlush!: (saved: boolean) => void
-    waitForQuitFlush.mockImplementation(
+  it('closes the original window even if mainWindow is replaced during the state save', async () => {
+    let releaseSave!: () => void
+    saveWindowState.mockImplementationOnce(
       () =>
         new Promise<boolean>((resolve) => {
-          releaseFlush = resolve
+          releaseSave = () => resolve(true)
         })
     )
 
     await createWindow()
     const firstWindow = fakeWindow
     fireClose()
-    await vi.waitFor(() => expect(waitForQuitFlush).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(saveWindowState).toHaveBeenCalledTimes(1))
 
     // A second createWindow() makes a different window the module-level mainWindow.
     const secondWindow = makeWindow()
@@ -181,36 +176,23 @@ describe('windowManager shutdown lifecycle', () => {
     createMainBrowserWindow.mockImplementationOnce(() => secondWindow)
     await createWindow()
 
-    releaseFlush(true)
-    await new Promise<void>((resolve) => setImmediate(resolve))
-    expect(firstWindow.close).toHaveBeenCalledTimes(1)
+    releaseSave()
+    await vi.waitFor(() => expect(firstWindow.close).toHaveBeenCalledTimes(1))
     expect(secondWindow.close).not.toHaveBeenCalled()
   })
 
   it('does not destroy the window until its state save has finished', async () => {
     let releaseSave!: () => void
-    let releaseFlush!: (saved: boolean) => void
     saveWindowState.mockImplementationOnce(
       () =>
         new Promise<boolean>((resolve) => {
           releaseSave = () => resolve(true)
         })
     )
-    waitForQuitFlush.mockImplementationOnce(
-      () =>
-        new Promise<boolean>((resolve) => {
-          releaseFlush = resolve
-        })
-    )
 
     await createWindow()
     fireClose()
     await vi.waitFor(() => expect(saveWindowState).toHaveBeenCalledTimes(1))
-    await vi.waitFor(() => expect(waitForQuitFlush).toHaveBeenCalledTimes(1))
-
-    // The renderer already answered "saved", but the state write is still in
-    // flight; the window must not be destroyed before that write completes.
-    releaseFlush(true)
     await new Promise<void>((resolve) => setImmediate(resolve))
     expect(fakeWindow.close).not.toHaveBeenCalled()
 

@@ -71,7 +71,6 @@ const electronApi: ElectronApi = {
   restoreClipboard: (scope) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.RESTORE_CLIPBOARD, scope)),
   copyTextToClipboard: (text) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.COPY_TEXT, text)),
   openExternal: (url) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.OPEN_EXTERNAL, url)),
-  showPdfContextMenu: (labels) => ipcRenderer.send(IPC_CHANNELS.SHOW_PDF_CONTEXT_MENU, labels),
 
   onTriggerScreenshot: (callback) => onEvent(IPC_CHANNELS.TRIGGER_SCREENSHOT, callback),
   onPdfViewerZoom: (callback) => onEvent(IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM, callback),
@@ -79,12 +78,6 @@ const electronApi: ElectronApi = {
   get platform() {
     return process.platform
   },
-  quitApp: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.APP_QUIT)),
-  onAppFlushPending: (callback) =>
-    onEvent(IPC_CHANNELS.APP_FLUSH_PENDING_STATE, (requestId) => callback(requestId)),
-  notifyAppFlushComplete: (saved: boolean, requestId?: number) =>
-    unwrapIpcResult(typedInvoke(IPC_CHANNELS.APP_FLUSH_COMPLETE, saved, requestId)),
-
   checkForUpdates: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.CHECK_FOR_UPDATES)),
   getAppVersion: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.GET_APP_VERSION)),
   clearCache: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.CLEAR_CACHE)),

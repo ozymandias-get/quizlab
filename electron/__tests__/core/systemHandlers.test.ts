@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_CONFIG } from '../../app/constants.js'
 
 const ipcHandle = vi.fn()
-const appQuit = vi.fn()
 const shellOpenExternal = vi.fn()
 const defaultSessionClearCache = vi.fn()
 const partitionClearCache = vi.fn()
@@ -55,7 +54,6 @@ vi.mock('electron', () => ({
     on: vi.fn()
   },
   app: {
-    quit: appQuit,
     getPath: vi.fn(() => '/mock-user-data')
   },
   shell: {
@@ -111,7 +109,6 @@ describe('systemHandlers', () => {
   beforeEach(() => {
     vi.resetModules()
     ipcHandle.mockReset()
-    appQuit.mockReset()
     shellOpenExternal.mockReset()
     clipboardWrite.mockReset()
     clipboardWrite.mockResolvedValue(undefined)
@@ -143,105 +140,12 @@ describe('systemHandlers', () => {
     // migration-era channel name could not fail if a different webview-id
     // addressed paste channel were added; asserting the whole list can.
     expect(ipcHandle.mock.calls.map(([channel]) => channel).sort()).toEqual([
-      APP_CONFIG.IPC_CHANNELS.APP_FLUSH_COMPLETE,
-      APP_CONFIG.IPC_CHANNELS.APP_QUIT,
       APP_CONFIG.IPC_CHANNELS.CACHE_INFO,
       APP_CONFIG.IPC_CHANNELS.CLEAR_AI_MODEL_DATA,
       APP_CONFIG.IPC_CHANNELS.CLEAR_CACHE,
       APP_CONFIG.IPC_CHANNELS.COPY_TEXT,
       APP_CONFIG.IPC_CHANNELS.OPEN_EXTERNAL
     ])
-  })
-
-  it('blocks quit requests from non-main-window senders', async () => {
-    const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
-    getMainWindow.mockReturnValue({
-      isDestroyed: vi.fn(() => false),
-      webContents: trustedSender
-    })
-
-    registerSystemHandlers()
-    const quitHandler = ipcHandle.mock.calls.find(
-      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.APP_QUIT
-    )?.[1]
-
-    await quitHandler?.({ sender: { id: 'attacker' } })
-
-    expect(appQuit).not.toHaveBeenCalled()
-  })
-
-  it('does not let a non-main-window sender complete a pending flush', async () => {
-    const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
-    const { waitForQuitFlush } = await import('../../app/quitFlushGate.js')
-    getMainWindow.mockReturnValue({
-      isDestroyed: vi.fn(() => false),
-      webContents: trustedSender
-    })
-    registerSystemHandlers()
-    const flushHandler = ipcHandle.mock.calls.find(
-      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.APP_FLUSH_COMPLETE
-    )?.[1]
-
-    const gateWindow = { isDestroyed: () => false, webContents: { send: vi.fn() } }
-    let settled = false
-    const pending = waitForQuitFlush(gateWindow as never).then((saved) => {
-      settled = true
-      return saved
-    })
-    const requestId = gateWindow.webContents.send.mock.calls[0][1] as number
-
-    await flushHandler?.({ sender: { id: 'attacker' } }, true, requestId)
-    await Promise.resolve()
-    expect(settled).toBe(false)
-
-    await flushHandler?.({ sender: trustedSender }, true, requestId)
-    await expect(pending).resolves.toBe(true)
-  })
-
-  it('rejects a flush answer that carries no request id', async () => {
-    const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
-    const { waitForQuitFlush } = await import('../../app/quitFlushGate.js')
-    getMainWindow.mockReturnValue({
-      isDestroyed: vi.fn(() => false),
-      webContents: trustedSender
-    })
-    registerSystemHandlers()
-    const flushHandler = ipcHandle.mock.calls.find(
-      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.APP_FLUSH_COMPLETE
-    )?.[1]
-
-    const gateWindow = { isDestroyed: () => false, webContents: { send: vi.fn() } }
-    let settled = false
-    const pending = waitForQuitFlush(gateWindow as never).then((saved) => {
-      settled = true
-      return saved
-    })
-
-    await flushHandler?.({ sender: trustedSender }, true)
-    await Promise.resolve()
-    expect(settled).toBe(false)
-
-    const requestId = gateWindow.webContents.send.mock.calls[0][1] as number
-    await flushHandler?.({ sender: trustedSender }, true, requestId)
-    await expect(pending).resolves.toBe(true)
-  })
-
-  it('leaves cleanup to before-quit so a cancelled quit cannot tear the app down', async () => {
-    const { registerSystemHandlers } = await import('../../core/systemHandlers/systemHandlers.js')
-    getMainWindow.mockReturnValue({
-      isDestroyed: vi.fn(() => false),
-      webContents: trustedSender
-    })
-
-    registerSystemHandlers()
-    const quitHandler = ipcHandle.mock.calls.find(
-      ([channel]) => channel === APP_CONFIG.IPC_CHANNELS.APP_QUIT
-    )?.[1]
-
-    await quitHandler?.({ sender: trustedSender })
-    await vi.waitFor(() => expect(appQuit).toHaveBeenCalledTimes(1))
-
-    expect(runCleanup).not.toHaveBeenCalled()
   })
 
   it('opens external URLs only for trusted senders and valid protocols', async () => {
