@@ -7,7 +7,7 @@ import * as React from 'react'
  * QuizLab button.
  *
  * HeroUI owns the interaction model (React Aria press/focus/disabled) and the
- * colour system. This wrapper only maps the app's historical variant/size names
+ * colour system. This wrapper only maps the app's variant/size names
  * onto HeroUI's and pins the compact control heights the desktop layout needs.
  * Focus ring, disabled semantics, pending state and icon sizing stay HeroUI's.
  *
@@ -19,17 +19,9 @@ import * as React from 'react'
  * which are forwarded untouched.
  */
 
-type ButtonVariant =
-  | 'default'
-  | 'outline'
-  | 'secondary'
-  | 'ghost'
-  | 'destructive'
-  | 'destructive-outline'
-  | 'link'
-  | 'toolbar'
+type ButtonVariant = 'default' | 'outline' | 'secondary' | 'ghost' | 'destructive-outline' | 'link'
 
-type ButtonSize = 'default' | 'xs' | 'sm' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg'
+type ButtonSize = 'default' | 'xs' | 'sm' | 'lg' | 'icon' | 'icon-sm'
 
 type HeroVariant =
   'primary' | 'secondary' | 'tertiary' | 'outline' | 'ghost' | 'danger' | 'danger-soft'
@@ -40,10 +32,8 @@ const VARIANT_MAP: Record<ButtonVariant, HeroVariant> = {
   outline: 'outline',
   secondary: 'secondary',
   ghost: 'ghost',
-  destructive: 'danger',
   'destructive-outline': 'danger-soft',
-  link: 'ghost',
-  toolbar: 'ghost'
+  link: 'ghost'
 }
 
 /** Control heights: xs 24, sm 28, default 34, lg 36, icon 32. */
@@ -53,9 +43,7 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
   sm: 'h-7 gap-1 rounded-md px-2.5 text-ql-12',
   lg: 'h-9 gap-1.5 px-4 text-ql-14',
   icon: 'size-8 rounded-lg',
-  'icon-xs': 'size-6 rounded-md',
-  'icon-sm': 'size-7 rounded-md',
-  'icon-lg': 'size-9 rounded-lg'
+  'icon-sm': 'size-7 rounded-md'
 }
 
 const HERO_SIZE: Record<ButtonSize, HeroSize> = {
@@ -64,9 +52,7 @@ const HERO_SIZE: Record<ButtonSize, HeroSize> = {
   sm: 'sm',
   lg: 'md',
   icon: 'sm',
-  'icon-xs': 'sm',
-  'icon-sm': 'sm',
-  'icon-lg': 'md'
+  'icon-sm': 'sm'
 }
 
 type HeroButtonProps = React.ComponentProps<typeof HeroButton>
@@ -164,7 +150,6 @@ function Button({
     SIZE_CLASS[size],
     variant === 'link' &&
       'px-0 text-accent underline-offset-4 hover:bg-transparent hover:underline',
-    variant === 'toolbar' && 'text-muted hover:bg-default hover:text-foreground',
     className
   )
 
