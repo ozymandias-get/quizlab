@@ -4,11 +4,11 @@ import {
   getDesiredAiTabWidth,
   getInitialVisibleAiTabs,
   getMaxVisibleAiTabs,
-  getVisibleTabIds,
   resolveVisibleAiTabCount
 } from '@features/ai/ui/aiTabStrip/aiTabStripUtils'
 
 import type { Tab } from '@app/providers/ai-context'
+import { partitionTabsByVisibility, selectVisibleTabIds } from '@shared/lib/tabStripUtils'
 
 import { describe, expect, it } from 'vitest'
 
@@ -20,12 +20,11 @@ const makeTabs = (count: number): Tab[] =>
     isPinned: false
   }))
 
-describe('getVisibleTabIds', () => {
+describe('selectVisibleTabIds', () => {
   // The strip windows to three tabs so a long session does not push the active
   // one off screen. Where the window sits is the whole contract.
   it.each([
     ['no tabs', [], 'tab-0', []],
-    ['an undefined list', undefined, 'tab-0', []],
     ['a single tab', makeTabs(1), 'tab-0', ['tab-0']],
     ['two tabs', makeTabs(2), 'tab-0', ['tab-0', 'tab-1']],
     ['exactly three', makeTabs(3), 'tab-1', ['tab-0', 'tab-1', 'tab-2']],
@@ -39,11 +38,11 @@ describe('getVisibleTabIds', () => {
     // what keeps a stale active id from hiding the head of the list.
     ['an unknown active id', makeTabs(10), 'unknown', ['tab-0', 'tab-1', 'tab-2']]
   ])('%s shows exactly the windowed ids', (_case, tabs, activeTabId, expected) => {
-    expect([...getVisibleTabIds(tabs as Tab[] | undefined, activeTabId)].sort()).toEqual(expected)
+    expect([...selectVisibleTabIds(tabs, activeTabId, 3)].sort()).toEqual(expected)
   })
 
   it('uses the measured capacity instead of the old fixed three', () => {
-    expect([...getVisibleTabIds(makeTabs(10), 'tab-5', 5)].sort()).toEqual([
+    expect([...selectVisibleTabIds(makeTabs(10), 'tab-5', 5)].sort()).toEqual([
       'tab-3',
       'tab-4',
       'tab-5',
@@ -53,7 +52,26 @@ describe('getVisibleTabIds', () => {
   })
 
   it('shows nothing when no pill fits; overflow owns every tab', () => {
-    expect([...getVisibleTabIds(makeTabs(4), 'tab-2', 0)]).toEqual([])
+    expect([...selectVisibleTabIds(makeTabs(4), 'tab-2', 0)]).toEqual([])
+  })
+})
+
+describe('partitionTabsByVisibility', () => {
+  it('splits the tabs in order and keeps every tab exactly once', () => {
+    const tabs = makeTabs(4)
+    const visible = new Set(['tab-1', 'tab-3'])
+    expect(partitionTabsByVisibility(tabs, visible)).toEqual({
+      visibleTabs: [tabs[1], tabs[3]],
+      overflowTabs: [tabs[0], tabs[2]]
+    })
+  })
+
+  it('returns everything as overflow when nothing is visible', () => {
+    const tabs = makeTabs(2)
+    expect(partitionTabsByVisibility(tabs, new Set())).toEqual({
+      visibleTabs: [],
+      overflowTabs: tabs
+    })
   })
 })
 

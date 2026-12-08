@@ -1,6 +1,7 @@
 import type { AiPlatform } from '@shared-core/types'
 
 import type { Tab } from '@app/providers/ai-context'
+import { partitionTabsByVisibility, selectVisibleTabIds } from '@shared/lib/tabStripUtils'
 
 import {
   type MouseEvent as ReactMouseEvent,
@@ -17,7 +18,6 @@ import {
   getAiTabStripChromeWidth,
   getDesiredAiTabWidth,
   getInitialVisibleAiTabs,
-  getVisibleTabIds,
   resolveVisibleAiTabCount
 } from './aiTabStripUtils'
 import type { ContextMenuState } from './types'
@@ -174,27 +174,13 @@ export function useAiTabStripState({
   }, [hasPin, hasSettings, hasFocus, maxVisibleTabs, tabs, activeTabId])
 
   const visibleTabIds = useMemo(
-    () => getVisibleTabIds(tabs, activeTabId, maxVisibleTabs),
+    () => selectVisibleTabIds(tabs, activeTabId, maxVisibleTabs),
     [tabs, activeTabId, maxVisibleTabs]
   )
-  const { visibleTabs, overflowTabs } = useMemo(() => {
-    const nextVisibleTabs: Tab[] = []
-    const nextOverflowTabs: Tab[] = []
-
-    for (const tab of tabs) {
-      if (visibleTabIds.has(tab.id)) {
-        nextVisibleTabs.push(tab)
-        continue
-      }
-
-      nextOverflowTabs.push(tab)
-    }
-
-    return {
-      visibleTabs: nextVisibleTabs,
-      overflowTabs: nextOverflowTabs
-    }
-  }, [tabs, visibleTabIds])
+  const { visibleTabs, overflowTabs } = useMemo(
+    () => partitionTabsByVisibility(tabs, visibleTabIds),
+    [tabs, visibleTabIds]
+  )
 
   // Closing a tab unmounts the pill, or the close control inside it. If the
   // browser then drops focus to the body, move it to the newly active pill, or

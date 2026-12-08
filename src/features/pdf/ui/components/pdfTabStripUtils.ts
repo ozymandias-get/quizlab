@@ -2,6 +2,7 @@ import type { PdfTab } from '@features/pdf/hooks/types'
 
 import {
   desiredTabWidth,
+  partitionTabsByVisibility,
   resolveVisibleTabCount,
   selectVisibleTabIds
 } from '@shared/lib/tabStripUtils'
@@ -92,18 +93,5 @@ export function computeTabVisibility(
   activeTabId: string,
   maxVisibleTabs: number
 ): TabVisibilityResult {
-  const visibleTabIds = selectVisibleTabIds(tabs, activeTabId, maxVisibleTabs)
-
-  const nextVisibleTabs: PdfTab[] = []
-  const nextOverflowTabs: PdfTab[] = []
-
-  for (const tab of tabs) {
-    if (visibleTabIds.has(tab.id)) {
-      nextVisibleTabs.push(tab)
-      continue
-    }
-    nextOverflowTabs.push(tab)
-  }
-
-  return { visibleTabs: nextVisibleTabs, overflowTabs: nextOverflowTabs }
+  return partitionTabsByVisibility(tabs, selectVisibleTabIds(tabs, activeTabId, maxVisibleTabs))
 }

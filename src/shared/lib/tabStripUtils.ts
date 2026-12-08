@@ -25,6 +25,23 @@ export function selectVisibleTabIds<T extends { id: string }>(
   return new Set(tabs.slice(start, start + max).map((tab) => tab.id))
 }
 
+/**
+ * Splits tabs into the pills the strip renders and the ones the overflow menu
+ * owns. Both strips keep the original order inside each half.
+ */
+export function partitionTabsByVisibility<T extends { id: string }>(
+  tabs: readonly T[],
+  visibleTabIds: ReadonlySet<string>
+): { visibleTabs: T[]; overflowTabs: T[] } {
+  const visibleTabs: T[] = []
+  const overflowTabs: T[] = []
+  for (const tab of tabs) {
+    if (visibleTabIds.has(tab.id)) visibleTabs.push(tab)
+    else overflowTabs.push(tab)
+  }
+  return { visibleTabs, overflowTabs }
+}
+
 export function desiredTabWidth(
   renderedWidth: number,
   clippedText: number,

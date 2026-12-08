@@ -1,9 +1,4 @@
-import type { Tab } from '@app/providers/ai-context'
-import {
-  desiredTabWidth,
-  resolveVisibleTabCount,
-  selectVisibleTabIds
-} from '@shared/lib/tabStripUtils'
+import { desiredTabWidth, resolveVisibleTabCount } from '@shared/lib/tabStripUtils'
 
 /** Smallest comfortable AI tab pill; used to derive how many fit. */
 export const AI_TAB_MIN_WIDTH = 132
@@ -142,17 +137,4 @@ export function resolveVisibleAiTabCount({
     minReserveWidth: AI_TAB_MIN_WIDTH,
     maxReserveWidth: AI_TAB_MAX_WIDTH
   })
-}
-
-/**
- * Returns the set of tab ids that should be rendered in the tab strip.
- * The active tab is kept visible together with its neighbours; when the active
- * tab sits at either end the window is shifted so it still fills the capacity.
- */
-export function getVisibleTabIds(
-  tabs: Tab[] = [],
-  activeTabId: string,
-  maxVisibleTabs = 3
-): Set<string> {
-  return selectVisibleTabIds(tabs, activeTabId, maxVisibleTabs)
 }
