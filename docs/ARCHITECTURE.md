@@ -449,7 +449,7 @@ cleanup — StrictMode-safe), and `useNativePdfDocument.ts:82` turns
 so nothing publishes after unmount.
 
 The controller that orders all of it is
-`useNativePdfController.ts:198`; its module comment documents the hook-call
+`useNativePdfController.ts:218`; its module comment documents the hook-call
 order (engine → document → capture → render → text/annotation/search) and which
 three orderings are load-bearing.
 
@@ -514,7 +514,7 @@ over a second correctness surface.
   It is not `PDFFindController`: that class lives in `pdfjs-dist/web/pdf_viewer.mjs`
   and needs the whole web viewer (event bus, page views, history), so it is
   never imported (`pdfjs-single-runtime.test.ts:175`).
-- `native/useNativePdfSearch.ts:132` implements exactly the surface the
+- `native/useNativePdfSearch.ts:134` implements exactly the surface the
   toolbar uses: `highlight(keyword)` / `clearHighlights()`. No match count, no
   next/previous, no auto page jump — synchronous and generation-free by
   design; the effect's dependency list _is_ the invalidation.
@@ -614,6 +614,10 @@ geometry and visibility are decided there, not by React:
 - `aiViewEventBridge.ts` translates `WebContents` lifecycle/console events into
   typed `AiViewEvent`s carrying the view's **generation**, so a destroyed view
   can never write state into its replacement.
+- `aiViewPendingClose.ts` owns the pending guest-close ledger: a platform
+  deletion waits for the real `destroyed` event (bounded by
+  `PLATFORM_VIEW_CLOSE_TIMEOUT_MS`) before the partition is wiped, so a
+  still-live page cannot write its session back.
 - `aiViewHandlers.ts:51` (`registerAiViewHandlers`) binds the typed channels
   (`AI_VIEW_ATTACH` … `AI_VIEW_FOCUS`), plus the fire-and-forget
   `ipcMain.on(AI_VIEW_SYNC_HOST)` (`:211`) for host geometry.
