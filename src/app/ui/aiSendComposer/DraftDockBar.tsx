@@ -96,7 +96,7 @@ function DraftDockBar({
   return (
     <div
       data-testid="ai-draft-dock-bar"
-      className="motion-normal border-border bg-surface mx-auto flex h-10 max-w-full items-center gap-1 rounded-full border p-1 shadow-[var(--overlay-shadow)] transition-colors"
+      className="motion-normal border-border bg-surface shadow-overlay mx-auto flex h-10 max-w-full items-center gap-1 rounded-full border p-1 transition-colors"
     >
       <Button
         type="button"

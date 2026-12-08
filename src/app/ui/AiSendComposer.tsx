@@ -425,7 +425,7 @@ function AiSendComposer({
             // geniş bir PDF alanında içeriği gösterir hem de kısa pencerede
             // küçülür.
             className={cn(
-              'border-border bg-surface animate-surface-in flex max-h-[min(26rem,calc(100dvh-8rem))] min-h-0 flex-col rounded-2xl border shadow-[var(--overlay-shadow)] motion-reduce:animate-none'
+              'border-border bg-surface animate-surface-in shadow-overlay flex max-h-[min(26rem,calc(100dvh-8rem))] min-h-0 flex-col rounded-2xl border motion-reduce:animate-none'
             )}
           >
             {/* A — Başlık (bkz. DraftPanelHeader). */}

@@ -25,7 +25,7 @@ export function ToastCard({ toast, type, children }: ToastCardProps) {
       toast={toast}
       variant={toastVariant(type)}
       data-testid="toast-item"
-      className="border-border bg-surface text-foreground border shadow-[var(--overlay-shadow)]"
+      className="border-border bg-surface text-foreground shadow-overlay border"
     >
       {children}
     </Toast>

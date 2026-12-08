@@ -24,7 +24,7 @@ const MenuSurface = React.forwardRef<HTMLDivElement, MenuSurfaceProps>(function 
       data-slot="menu-surface"
       data-escape-owned=""
       className={cn(
-        'z-dropdown animate-surface-in border-border bg-overlay text-overlay-foreground rounded-xl border p-1 shadow-[var(--overlay-shadow)]',
+        'z-dropdown animate-surface-in border-border bg-overlay text-overlay-foreground shadow-overlay rounded-xl border p-1',
         className
       )}
       {...props}

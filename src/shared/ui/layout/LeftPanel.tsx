@@ -44,7 +44,7 @@ const DropOverlay = ({ isVisible, t }: { isVisible: boolean; t: (key: string) =>
   if (!isVisible) return null
   return (
     <div className="z-overlay animate-surface-in motion-normal bg-background/80 absolute inset-0 flex items-center justify-center p-6">
-      <div className="border-border bg-surface relative flex w-full max-w-xs flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed p-6 text-center shadow-[var(--overlay-shadow)]">
+      <div className="border-border bg-surface shadow-overlay relative flex w-full max-w-xs flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed p-6 text-center">
         <div className="border-border bg-default text-foreground flex h-12 w-12 items-center justify-center rounded-xl border">
           <ImportIcon className="h-6 w-6" />
         </div>

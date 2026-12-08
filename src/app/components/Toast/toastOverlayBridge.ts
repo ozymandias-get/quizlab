@@ -9,6 +9,25 @@ export const TOAST_STACK_WIDTH = 420
 export const TOAST_EXIT_DURATION_MS = 200
 
 /**
+ * `Toast.Provider` props both renderers share, so the in-DOM stack and its
+ * native mirror cannot drift in placement or visible count. The old renderer
+ * had no global toast hotkey; do not add a new one.
+ */
+export const TOAST_PROVIDER_PROPS: {
+  placement: 'top'
+  width: number
+  gap: number
+  maxVisibleToasts: number
+  hotkey: string[]
+} = {
+  placement: 'top',
+  width: TOAST_STACK_WIDTH,
+  gap: 8,
+  maxVisibleToasts: 3,
+  hotkey: []
+}
+
+/**
  * The native toast overlay is a second renderer, so the API is read directly
  * instead of through `getElectronApi()`. The helper logs a warning when it is
  * missing, and the in-DOM stack renders in every jsdom test; the overlay simply

@@ -3,19 +3,19 @@ import { TOAST_DURATION } from '@shared/constants/appConstants'
 import { watchSystemTheme } from '@shared/lib/theme'
 import { resolveThemeMode, useAppearance } from '@shared/stores/appearanceStore'
 
-import { Toast, ToastQueue } from '@heroui/react'
+import { Toast } from '@heroui/react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { ToastCard } from './ToastCard'
-import ToastItem, { getToastExternalUrls } from './ToastItem'
+import { getToastExternalUrls } from './ToastItem'
 import {
   buildToastOverlayState,
   getToastOverlayApi,
   runToastOverlayDecision,
-  TOAST_EXIT_DURATION_MS,
-  TOAST_STACK_WIDTH
+  TOAST_PROVIDER_PROPS
 } from './toastOverlayBridge'
+import { ToastQueueRow } from './ToastQueueRow'
+import { useToastQueue } from './useToastQueue'
 
 interface HeroToastPayload {
   toast: ToastData
@@ -46,14 +46,7 @@ const ToastContainer = memo(function ToastContainer() {
   const { t, i18n } = useTranslation()
   const { toasts, removeToast } = useToastList()
   const resolvedTheme = useResolvedThemeMode()
-  const queueRef = useRef<ToastQueue<HeroToastPayload> | null>(null)
-  if (!queueRef.current) {
-    queueRef.current = new ToastQueue<HeroToastPayload>({
-      maxVisibleToasts: 3,
-      exitDuration: TOAST_EXIT_DURATION_MS
-    })
-  }
-  const queue = queueRef.current
+  const queue = useToastQueue<HeroToastPayload>()
   const queueKeysRef = useRef(new Map<string, string>())
   /** Prevents a duplicated overlay intent from running action/dismiss twice. */
   const decidedToastIdsRef = useRef(new Set<string>())
@@ -242,19 +235,10 @@ const ToastContainer = memo(function ToastContainer() {
     }
   }, [handleOverlayFailure, handleOverlayIntent, queue])
 
-  // Release pending queue timers when the app shell unmounts. The store is
-  // untouched: this is UI teardown, not a user "clear notifications" action.
-  useEffect(() => () => queue.destroy(), [queue])
-
   return (
     <Toast.Provider
+      {...TOAST_PROVIDER_PROPS}
       aria-label={t('notifications')}
-      placement="top"
-      width={TOAST_STACK_WIDTH}
-      gap={8}
-      maxVisibleToasts={3}
-      // The old renderer had no global toast hotkey; do not add a new one.
-      hotkey={[]}
       queue={queue}
       // While the native mirror is active this stack remains the queue/timer
       // owner, but it must not paint a second copy over the page. Hiding it also
@@ -265,14 +249,11 @@ const ToastContainer = memo(function ToastContainer() {
       {({ toast: queuedToast }) => {
         const payload = queuedToast.content
         return (
-          <ToastCard toast={queuedToast} type={payload.toast.type}>
-            <ToastItem
-              toast={payload.toast}
-              onRemove={() => {
-                queue.close(queuedToast.key)
-              }}
-            />
-          </ToastCard>
+          <ToastQueueRow
+            heroToast={queuedToast}
+            toast={payload.toast}
+            onRemove={() => queue.close(queuedToast.key)}
+          />
         )
       }}
     </Toast.Provider>

@@ -36,7 +36,7 @@ const AiSiteLoader = memo(function AiSiteLoader({ modelId, iconKey }: AiSiteLoad
     >
       <span
         aria-hidden
-        className="border-border bg-surface ring-border flex size-16 items-center justify-center rounded-2xl border shadow-[var(--overlay-shadow)] ring-1 motion-safe:animate-pulse [&_svg]:size-9"
+        className="border-border bg-surface ring-border shadow-overlay flex size-16 items-center justify-center rounded-2xl border ring-1 motion-safe:animate-pulse [&_svg]:size-9"
       >
         {icon ?? <span className="text-ql-18 text-foreground font-bold uppercase">{initial}</span>}
       </span>

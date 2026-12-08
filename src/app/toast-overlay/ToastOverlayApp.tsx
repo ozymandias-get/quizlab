@@ -1,16 +1,16 @@
 ﻿import type { ToastOverlayItem, ToastOverlayState } from '@shared-core/types/toastOverlay'
 
-import { ToastCard } from '@app/components/Toast/ToastCard'
-import ToastItem from '@app/components/Toast/ToastItem'
 import {
   getToastOverlayApi,
-  TOAST_EXIT_DURATION_MS,
+  TOAST_PROVIDER_PROPS,
   TOAST_STACK_WIDTH
 } from '@app/components/Toast/toastOverlayBridge'
+import { ToastQueueRow } from '@app/components/Toast/ToastQueueRow'
+import { useToastQueue } from '@app/components/Toast/useToastQueue'
 import { applyThemeMode } from '@shared/lib/theme'
 import type { Toast as ToastData } from '@shared/stores/toastStore'
 
-import { Toast, ToastQueue } from '@heroui/react'
+import { Toast } from '@heroui/react'
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -61,14 +61,7 @@ function ToastOverlayApp() {
   const readySentRef = useRef(false)
   const lastSentHeightRef = useRef(0)
 
-  const queueRef = useRef<ToastQueue<{ toast: ToastData }> | null>(null)
-  if (!queueRef.current) {
-    queueRef.current = new ToastQueue<{ toast: ToastData }>({
-      maxVisibleToasts: 3,
-      exitDuration: TOAST_EXIT_DURATION_MS
-    })
-  }
-  const queue = queueRef.current
+  const queue = useToastQueue<{ toast: ToastData }>()
   const keysRef = useRef(new Map<string, string>())
   // Re-render/measure after the mirror queue commits a new row. The snapshot
   // effect above only sees the incoming state; HeroUI mounts the card a render
@@ -145,8 +138,6 @@ function ToastOverlayApp() {
       keysRef.current.set(item.id, key)
     }
   }, [queue, state.toasts])
-
-  useEffect(() => () => queue.destroy(), [queue])
 
   const handleDecision = useCallback(
     (id: string, decision: 'close' | 'action') => {
@@ -247,12 +238,8 @@ function ToastOverlayApp() {
   return (
     <Toast.Provider
       ref={setRegionElement}
+      {...TOAST_PROVIDER_PROPS}
       aria-label={t('notifications')}
-      placement="top"
-      width={TOAST_STACK_WIDTH}
-      gap={8}
-      maxVisibleToasts={3}
-      hotkey={[]}
       queue={queue}
       style={{
         top: OVERLAY_TOP,
@@ -268,16 +255,15 @@ function ToastOverlayApp() {
       {({ toast: queuedToast }) => {
         const payload = queuedToast.content
         return (
-          <ToastCard toast={queuedToast} type={payload.toast.type}>
-            <ToastItem
-              toast={payload.toast}
-              onRemove={() => {}}
-              onDecision={(decision) => handleDecision(payload.toast.id, decision)}
-              onOpenExternal={(url) =>
-                apiRef.current?.intent({ id: payload.toast.id, decision: 'link', url })
-              }
-            />
-          </ToastCard>
+          <ToastQueueRow
+            heroToast={queuedToast}
+            toast={payload.toast}
+            onRemove={() => {}}
+            onDecision={(decision) => handleDecision(payload.toast.id, decision)}
+            onOpenExternal={(url) =>
+              apiRef.current?.intent({ id: payload.toast.id, decision: 'link', url })
+            }
+          />
         )
       }}
     </Toast.Provider>

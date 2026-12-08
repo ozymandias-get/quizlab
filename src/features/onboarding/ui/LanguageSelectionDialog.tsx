@@ -47,7 +47,7 @@ export function LanguageSelectionDialog() {
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className="animate-surface-in border-border bg-overlay text-foreground mx-4 w-full max-w-md rounded-2xl border p-6 text-center shadow-[var(--overlay-shadow)] outline-none"
+            className="animate-surface-in border-border bg-overlay text-foreground shadow-overlay mx-4 w-full max-w-md rounded-2xl border p-6 text-center outline-none"
           >
             <h2 id={titleId} className="text-ql-20 text-foreground font-semibold">
               {t('onboarding_language_title', { lng: 'en' })}

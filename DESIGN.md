@@ -192,7 +192,7 @@ Inter Variable. The app scale is intentionally compact:
 | `text-ql-20` | 20px | Dialog title                 |
 | `text-ql-28` | 28px | Rare hero only               |
 
-Tracking has four levels: `tracking-ql-tight`, `-normal`, `-label`, `-caps`.
+Tracking has three levels: `tracking-ql-tight`, `-label`, `-caps`.
 Uppercase micro labels use `-label`. Do not invent new values.
 
 Weights: 400 body, 500 controls, 600 headings/labels, 700 rare emphasis.
