@@ -1,4 +1,4 @@
-import { electronApiMockFactory } from '../electronApiMock'
+import { createQueryClientWrapper, electronApiMockFactory } from '../electronApiMock'
 
 import type { PdfSelection } from '@shared-core/types'
 import type { ElectronApi } from '@shared-core/types/ipcContract'
@@ -7,7 +7,6 @@ import { useRegisterPdfPath, useSelectPdf } from '@platform/electron/api/usePdfA
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook } from '@testing-library/react'
 import React, { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,7 +20,6 @@ vi.mock('@shared/stores/toastStore', () => ({
 }))
 
 describe('usePdfApi', () => {
-  let queryClient: QueryClient
   let wrapper: React.FC<{ children: React.ReactNode }>
   let mockElectronApi: Partial<ElectronApi>
 
@@ -40,15 +38,7 @@ describe('usePdfApi', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
-    queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false }
-      }
-    })
-    wrapper = ({ children }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    )
+    wrapper = createQueryClientWrapper().wrapper
 
     mockElectronApi = {
       selectPdf: vi.fn().mockResolvedValue(selectPdfResult),

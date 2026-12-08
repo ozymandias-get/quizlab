@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import PdfToolbar from '@features/pdf/ui/components/PdfToolbar'
 import { resetPdfSearchStore, usePdfSearchStore } from '@features/pdf/ui/hooks/usePdfSearchStore'
 
@@ -11,9 +13,7 @@ beforeEach(() => {
   usePdfSearchStore.setState({ isOpen: true })
 })
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 const ZoomIn = ({ children }: any) => children({ onClick: vi.fn() })
 const ZoomOut = ({ children }: any) => children({ onClick: vi.fn() })

@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import AiHomePage from '@features/ai/ui/AiHomePage'
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -73,9 +75,7 @@ vi.mock('@app/providers/ai-context', async () => {
   }
 })
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 describe('AI Home favorite focus restoration', () => {
   beforeEach(() => {

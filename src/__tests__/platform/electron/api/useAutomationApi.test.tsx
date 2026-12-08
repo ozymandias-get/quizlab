@@ -3,7 +3,7 @@
  *
  * Covers script generation mutations for automation.
  */
-import { electronApiMockFactory } from '../electronApiMock'
+import { createQueryClientWrapper, electronApiMockFactory } from '../electronApiMock'
 
 import {
   useGenerateAutoSendScript,
@@ -15,7 +15,6 @@ import {
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,19 +22,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
 describe('useAutomationApi', () => {
-  let queryClient: QueryClient
   let wrapper: React.FC<{ children: React.ReactNode }>
   let mockAutomation: any
 
   beforeEach(() => {
     vi.restoreAllMocks()
 
-    queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
-    })
-    wrapper = ({ children }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    )
+    wrapper = createQueryClientWrapper().wrapper
 
     mockAutomation = {
       generateFocusScript: vi.fn().mockResolvedValue('console.log("focus")'),

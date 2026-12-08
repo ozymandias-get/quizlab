@@ -13,6 +13,8 @@
  * PDF.js itself. That distinction matters more now: with one renderer, a toolbar
  * bound to a dead state would still look correct in a snapshot.
  */
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import PdfViewerDocument from '@features/pdf/ui/components/PdfViewerDocument'
 
 import { act, render, screen } from '@testing-library/react'
@@ -25,9 +27,7 @@ const mocks = vi.hoisted(() => ({
   nativeViewerProps: { current: null as Record<string, unknown> | null }
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 vi.mock('@app/providers/AppToolContext', () => ({
   useAppToolActions: () => ({

@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 vi.mock('@platform/electron/api/useSiteSessionApi', () => ({
   useSiteSessionListQuery: () => ({ data: { views: [] } })
 }))
@@ -30,9 +32,7 @@ vi.mock('@shared/hooks/aiContent/aiViewClient', () => ({
   getAiViewClient: () => ({})
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 vi.mock('@shared/hooks/aiContent/useAiContentLifecycle', () => ({
   useAiContentLifecycle: ({ currentAI }: { currentAI: string }) => {

@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import ToastContainer from '@app/components/Toast/ToastContainer'
 import { type Toast, useToastStore } from '@shared/stores/toastStore'
 
@@ -5,9 +7,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 const ERROR_TOAST: Toast = {
   id: 'e1',

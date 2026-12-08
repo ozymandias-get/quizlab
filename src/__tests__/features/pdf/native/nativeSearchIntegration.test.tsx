@@ -9,6 +9,8 @@
  * Only PDF.js and layout are faked; `PdfToolbar`, `PdfSearchBar`, `usePdfSearchStore`,
  * `useNativePdfController` and `useNativePdfSearch` are all the real thing.
  */
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import {
   type FakeDocument,
   NativeViewerHarness,
@@ -49,9 +51,7 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
   return createPdfWorkerMock(mocks)
 })
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 /* ------------------------------------------------------------ rAF plumbing */
 

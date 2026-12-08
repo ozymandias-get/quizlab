@@ -1,11 +1,11 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import ColorPicker from '@features/settings/ui/ColorPicker'
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 describe('ColorPicker', () => {
   // The persisted contract is still a lowercase `#rrggbb` string. HeroUI owns

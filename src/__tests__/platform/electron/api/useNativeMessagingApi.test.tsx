@@ -4,6 +4,8 @@
  * Covers the pairing code query, the live status query and the extension
  * install mutation.
  */
+import { createQueryClientWrapper } from '../electronApiMock'
+
 import {
   useInstallExtensionMutation,
   useNativeMessagingPairingCodeQuery,
@@ -14,7 +16,6 @@ import {
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,19 +26,13 @@ vi.mock('@shared/lib/electronApi', () => ({
 }))
 
 describe('useNativeMessagingApi', () => {
-  let queryClient: QueryClient
   let wrapper: React.FC<{ children: React.ReactNode }>
   let mockNativeMessaging: any
 
   beforeEach(() => {
     vi.restoreAllMocks()
 
-    queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
-    })
-    wrapper = ({ children }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    )
+    wrapper = createQueryClientWrapper().wrapper
 
     mockNativeMessaging = {
       getPairingCode: vi.fn().mockResolvedValue({ code: 'a'.repeat(64) }),

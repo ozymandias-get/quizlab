@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import { useSelectorsTabController } from '@features/settings/ui/selectors/hooks/useSelectorsTabController'
 
 import { act, renderHook } from '@testing-library/react'
@@ -57,9 +59,7 @@ vi.mock('@shared/lib/logger', () => ({
   Logger: { error: mocked.loggerError }
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 describe('useSelectorsTabController', () => {
   beforeEach(() => {
     vi.clearAllMocks()

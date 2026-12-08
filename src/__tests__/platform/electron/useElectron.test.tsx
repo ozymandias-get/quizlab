@@ -1,10 +1,9 @@
-import { electronApiMockFactory } from './electronApiMock'
+import { createQueryClientWrapper, electronApiMockFactory } from './electronApiMock'
 
 import { useElectronMutation, useElectronQuery } from '@platform/electron/useElectron'
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +19,6 @@ vi.mock('@shared/stores/toastStore', () => ({
 }))
 
 describe('useElectron', () => {
-  let queryClient: QueryClient
   let wrapper: React.FC<{ children: React.ReactNode }>
   let mockElectronApi: any
 
@@ -28,15 +26,7 @@ describe('useElectron', () => {
     vi.restoreAllMocks()
     showErrorMock.mockReset()
 
-    queryClient = new QueryClient({
-      defaultOptions: {
-        queries: { retry: false },
-        mutations: { retry: false }
-      }
-    })
-    wrapper = ({ children }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    )
+    wrapper = createQueryClientWrapper().wrapper
 
     mockElectronApi = {
       testQuery: vi.fn().mockResolvedValue('query-data'),

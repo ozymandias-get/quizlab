@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import type { NativeMessagingExtensionProfile } from '@shared-core/types'
 
 import ExtensionProfileSelector from '@features/settings/ui/siteSessions/components/ExtensionProfileSelector'
@@ -100,9 +102,7 @@ vi.mock('@app/components/ui/confirm-dialog', () => ({
   ConfirmDialog: () => null
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 describe('ExtensionProfileSelector', () => {
   beforeEach(() => {

@@ -1,3 +1,5 @@
+import { reactI18nextParamsMockFactory } from '../../reactI18nextMock'
+
 import type { AiPlatform } from '@shared-core/types'
 import { GOOGLE_AI_WEB_SESSION_PARTITION } from '@shared-core/constants/googleAiWebApps'
 
@@ -185,12 +187,7 @@ vi.mock('@features/settings/ui/shared/SettingsCollectionTabShell', () => ({
   default: ({ list }: { list: ReactNode }) => <div>{list}</div>
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, string>) =>
-      params ? `${key} ${Object.values(params).join(' ')}` : key
-  })
-}))
+vi.mock('react-i18next', () => reactI18nextParamsMockFactory())
 
 describe('AI platforms tab', () => {
   beforeEach(() => {

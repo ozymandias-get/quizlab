@@ -16,6 +16,8 @@
  * canvas. Only the leaves are: `pdfjs-dist`, the canvas 2D backend jsdom does
  * not ship, object URLs, and the AI queue itself — which is what is asserted.
  */
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import PdfViewerDocument from '@features/pdf/ui/components/PdfViewerDocument'
 
 import type { PdfViewerDocumentProps } from '@features/pdf/hooks/usePdfViewerState'
@@ -54,9 +56,7 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
   return createPdfWorkerMock(mocks)
 })
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 vi.mock('@app/providers/AppToolContext', () => ({
   useAppToolActions: () => ({

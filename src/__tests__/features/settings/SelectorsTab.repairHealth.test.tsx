@@ -7,6 +7,8 @@
  * works must keep saying "Ready". Internal strategy names and counters must not
  * leak in.
  */
+import { reactI18nextParamsMockFactory } from '../../reactI18nextMock'
+
 import type { AiPlatform, AiSelectorConfig } from '@shared-core/types'
 
 import PlatformSelectorsSection from '@features/settings/ui/models/PlatformSelectorsSection'
@@ -15,12 +17,7 @@ import { resolveSelectorView } from '@features/settings/ui/selectors/selectorVie
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, string>) =>
-      params ? `${key} ${Object.values(params).join(' ')}` : key
-  })
-}))
+vi.mock('react-i18next', () => reactI18nextParamsMockFactory())
 
 const ai = {
   id: 'chatgpt',

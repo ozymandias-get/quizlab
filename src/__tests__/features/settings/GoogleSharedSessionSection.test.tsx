@@ -1,3 +1,5 @@
+import { reactI18nextParamsMockFactory } from '../../reactI18nextMock'
+
 import type { SiteSessionView } from '@shared-core/types/siteSession'
 
 import GoogleSharedSessionSection from '@features/settings/ui/models/GoogleSharedSessionSection'
@@ -7,12 +9,7 @@ import { render as rtlRender, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, string>) =>
-      params ? `${key} ${Object.values(params).join(' ')}` : key
-  })
-}))
+vi.mock('react-i18next', () => reactI18nextParamsMockFactory())
 
 const t = (key: string, params?: Record<string, string>) =>
   params ? `${key} ${Object.values(params).join(' ')}` : key

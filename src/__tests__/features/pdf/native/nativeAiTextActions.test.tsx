@@ -8,6 +8,8 @@
  * - Full-page text stays discoverable via the right-click menu (toolbar AI
  *   controls were removed with the new selection flow).
  */
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import PdfViewerDocument from '@features/pdf/ui/components/PdfViewerDocument'
 
 import type { PdfViewerDocumentProps } from '@features/pdf/hooks/usePdfViewerState'
@@ -38,9 +40,7 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
   return createPdfWorkerMock(mocks)
 })
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 vi.mock('@app/providers/AppToolContext', () => ({
   useAppToolActions: () => ({

@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import type { SiteSessionView } from '@shared-core/types/siteSession'
 
 import AiHomeChromeStatus from '@features/ai/ui/home/AiHomeChromeStatus'
@@ -30,9 +32,7 @@ vi.mock('@platform/electron/api/useSiteSessionApi', async (importOriginal) => {
   }
 })
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 describe('AiHomeChromeStatus', () => {
   beforeEach(() => {

@@ -3,6 +3,10 @@
  * (not DOM stand-ins) so a regression in the row structure, the copy flow or
  * the Windows switch is visible here rather than only in a child's own test.
  */
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
+import { showErrorMock, showSuccessMock, toastStoreMockFactory } from '../../toastStoreMock'
+
 import AboutTab from '@features/settings/ui/AboutTab'
 
 import { APP_CONSTANTS } from '@shared/constants/appConstants'
@@ -12,8 +16,6 @@ import type { ComponentProps } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const copyMock = vi.fn(async () => true)
-const showSuccessMock = vi.fn()
-const showErrorMock = vi.fn()
 const installMock = vi.fn(
   async (_locale?: string): Promise<{ success: boolean; error?: string }> => ({ success: true })
 )
@@ -26,9 +28,7 @@ const createReportMock = vi.fn(() => 'REPORT')
 let platform = 'win32'
 let shellState: Record<string, unknown>
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 vi.mock('@shared/lib/electronApi', () => ({
   getElectronApi: () => ({ platform }),
@@ -39,9 +39,7 @@ vi.mock('@shared/hooks/useClipboard', () => ({
   useClipboard: () => ({ copy: copyMock, isCopied: false })
 }))
 
-vi.mock('@shared/stores/toastStore', () => ({
-  useToastActions: () => ({ showSuccess: showSuccessMock, showError: showErrorMock })
-}))
+vi.mock('@shared/stores/toastStore', () => toastStoreMockFactory())
 
 vi.mock('@shared/lib/logger', () => ({
   createIssueLogReport: () => createReportMock()

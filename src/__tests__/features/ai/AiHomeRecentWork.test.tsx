@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import { createRecentAiWorkEntry, recordRecentAiWork } from '@features/ai/lib/recentWork'
 import AiHomePage from '@features/ai/ui/AiHomePage'
 import { formatLastUsed } from '@features/ai/ui/home/AiHomeRecentWork'
@@ -15,7 +17,7 @@ vi.mock('@app/providers/ai-context', () => ({
   useAiModelActions: () => ({ setEnabledModels: vi.fn(), setFavoriteModels: vi.fn() }),
   useAiTabsSliceState: () => ({ tabs: [], activeTabId: '' })
 }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
 
 function recentSection() {
   const toggle = screen.getByRole('button', { name: /ai_home.recent_title/ })

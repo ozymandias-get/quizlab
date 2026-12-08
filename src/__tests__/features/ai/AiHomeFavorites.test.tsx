@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import AiHomePage from '@features/ai/ui/AiHomePage'
 import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
 
@@ -25,7 +27,7 @@ vi.mock('@app/providers/ai-context', () => ({
   }),
   useAiTabsSliceState: () => ({ tabs: mockTabs, activeTabId: mockActiveTabId })
 }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
 
 function sectionByTitle(title: string) {
   return within(screen.getByText(title).closest('section')!)

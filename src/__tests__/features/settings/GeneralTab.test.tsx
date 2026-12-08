@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import GeneralTab from '@features/settings/ui/GeneralTab'
 
 import { fireEvent, render, screen } from '@testing-library/react'
@@ -49,9 +51,7 @@ vi.mock('@features/settings/ui/ColorPicker', () => ({
   )
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 describe('GeneralTab', () => {
   beforeEach(() => {

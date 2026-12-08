@@ -1,10 +1,12 @@
+import { reactI18nextMockFactory } from '../../../../reactI18nextMock'
+
 import type { AiPlatform } from '@shared-core/types'
 
 import PinAiProjectDialog from '@features/ai/ui/aiTabStrip/PinAiProjectDialog'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
 
 const aiSites: Record<string, AiPlatform> = {
   chatgpt: {

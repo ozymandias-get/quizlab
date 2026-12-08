@@ -1,12 +1,12 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import SettingsModalContent from '@features/settings/ui/modal/SettingsModalContent'
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 vi.mock('@features/settings/ui/modal/settingsTabComponents', () => ({
   SETTINGS_TAB_COMPONENTS: {

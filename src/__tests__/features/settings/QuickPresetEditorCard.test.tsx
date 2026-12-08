@@ -1,12 +1,12 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import { QuickPresetEditorCard } from '@features/settings/ui/prompts/QuickPresetEditorCard'
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { Sparkles } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
 
 const preset = {
   key: 'explain' as const,

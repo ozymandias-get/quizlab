@@ -1,3 +1,5 @@
+import { reactI18nextParamsMockFactory } from '../../reactI18nextMock'
+
 import type { AiPlatform, AiSelectorConfig } from '@shared-core/types'
 import type { SiteSessionView } from '@shared-core/types/siteSession'
 
@@ -8,12 +10,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, string>) =>
-      params ? `${key} ${Object.values(params).join(' ')}` : key
-  })
-}))
+vi.mock('react-i18next', () => reactI18nextParamsMockFactory())
 
 const t = (key: string, params?: Record<string, string>) =>
   params ? `${key} ${Object.values(params).join(' ')}` : key

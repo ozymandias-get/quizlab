@@ -1,11 +1,11 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import PdfSelectionMenu from '@features/pdf/ui/components/PdfSelectionMenu'
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
 
 /**
  * A `translate(x, y)` value as numbers.

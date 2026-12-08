@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import { vi } from 'vitest'
 
 import { mockState } from './mockState'
@@ -42,9 +44,7 @@ vi.mock('@app/providers/app-tool/aiContentPickerReadiness', () => ({
   waitForContentReady: vi.fn().mockResolvedValue(undefined)
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 import AppToolProvider, {
   useAppToolActions,

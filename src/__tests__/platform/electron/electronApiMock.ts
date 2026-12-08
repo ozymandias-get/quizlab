@@ -1,3 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+import { createElement, type ReactNode } from 'react'
 import { vi } from 'vitest'
 
 /**
@@ -31,4 +34,32 @@ export function electronApiMockFactory() {
     getElectronApi: vi.fn(),
     hasElectronApi: vi.fn().mockReturnValue(true)
   }
+}
+
+/**
+ * The no-retry `QueryClient` + provider wrapper every platform API suite
+ * builds in its `beforeEach`. Suites keep their own `let queryClient` /
+ * `let wrapper` declarations and assign from here, next to their usual
+ * mock resets:
+ *
+ * ```ts
+ * beforeEach(() => {
+ *   vi.restoreAllMocks()
+ *   ;({ queryClient, wrapper } = createQueryClientWrapper())
+ * })
+ * ```
+ */
+export function createQueryClientWrapper(): {
+  queryClient: QueryClient
+  wrapper: React.FC<{ children: ReactNode }>
+} {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false }
+    }
+  })
+  const wrapper: React.FC<{ children: ReactNode }> = ({ children }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children)
+  return { queryClient, wrapper }
 }

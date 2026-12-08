@@ -13,6 +13,8 @@
  * are covered by `nativeInitialPageResume.test.tsx` and `nativeZoomParity.test.tsx`
  * against the real controller.
  */
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import PdfViewer from '@features/pdf/ui/components/PdfViewer'
 
 import { render, screen } from '@testing-library/react'
@@ -56,9 +58,7 @@ vi.mock('@shared/stores/toastStore', () => ({
   })
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 vi.mock('@features/pdf/ui/components/PdfPlaceholder', () => ({
   default: () => <div>PDF Placeholder</div>

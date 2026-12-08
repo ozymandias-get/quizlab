@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import AiSiteLoader from '@ui/components/AiSiteLoader'
 
 import { render, screen } from '@testing-library/react'
@@ -7,9 +9,7 @@ vi.mock('@ui/components/Icons', () => ({
   getAiIcon: (key: string) => (key === 'chatgpt' ? <svg data-testid="brand-icon" /> : null)
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
 
 describe('AiSiteLoader', () => {
   it('shows the brand mark of the site that is about to open', () => {

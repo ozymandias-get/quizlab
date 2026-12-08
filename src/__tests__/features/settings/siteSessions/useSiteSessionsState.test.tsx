@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import type { SiteSessionView } from '@shared-core/types/siteSession'
 
 import { useSiteSessionsState } from '@features/settings/ui/siteSessions/useSiteSessionsState'
@@ -78,9 +80,7 @@ vi.mock('@shared/hooks', () => ({
   })
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>

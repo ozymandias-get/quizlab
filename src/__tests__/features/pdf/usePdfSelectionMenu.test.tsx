@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import type { SelectionPosition } from '@shared-core/types'
 import { usePdfSelectionMenu } from '@features/pdf/ui/components/usePdfSelectionMenu'
 import { computeSelectionMenuAnchor } from '@features/pdf/text/selectionPage'
@@ -21,9 +23,7 @@ vi.mock('@app/providers/AppToolContext', () => ({
   useAppToolQueueState: () => ({ pendingAiItems: mocks.pendingAiItems })
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
 
 function makeContainer(): HTMLDivElement {
   const container = document.createElement('div')

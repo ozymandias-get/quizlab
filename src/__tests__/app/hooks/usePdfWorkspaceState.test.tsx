@@ -4,12 +4,12 @@
  * Composes usePdfSelection into workspace props.
  * We mock all dependencies and verify the returned shape + callbacks.
  */
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
 
 const mockHandlePdfDrop = vi.fn()
 const mockHandleSelectPdf = vi.fn()

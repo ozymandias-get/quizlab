@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import ScreenshotTool from '@features/screenshot/ui/ScreenshotTool'
 
 import { fireEvent, render, waitFor } from '@testing-library/react'
@@ -17,9 +19,7 @@ vi.mock('@platform/electron/api/useSystemApi', () => ({
   })
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 describe('ScreenshotTool', () => {
   const onCapture = vi.fn()
   const onClose = vi.fn()

@@ -4,7 +4,7 @@
  * Covers the list query, the change event that refreshes it and the two
  * actions the settings page offers.
  */
-import { electronApiMockFactory } from '../electronApiMock'
+import { createQueryClientWrapper, electronApiMockFactory } from '../electronApiMock'
 
 import type { SiteSessionView } from '@shared-core/types/siteSession'
 
@@ -19,7 +19,7 @@ import {
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -48,12 +48,7 @@ describe('useSiteSessionApi', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
 
-    queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
-    })
-    wrapper = ({ children }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    )
+    ;({ queryClient, wrapper } = createQueryClientWrapper())
 
     onChanged = null
     mockSiteSession = {

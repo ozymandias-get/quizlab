@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import LeftPanel from '@ui/layout/LeftPanel'
 
 import { render, screen } from '@testing-library/react'
@@ -17,9 +19,7 @@ vi.mock('@ui/components/ErrorBoundary', () => ({
   default: ({ children }: any) => <div data-testid="error-boundary">{children}</div>
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 describe('LeftPanel', () => {
   const defaultProps = {
     onPdfDrop: vi.fn(),

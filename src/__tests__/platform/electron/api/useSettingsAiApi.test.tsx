@@ -3,7 +3,9 @@
  *
  * Covers AI config queries and custom AI mutations.
  */
-import { electronApiMockFactory } from '../electronApiMock'
+import { showErrorMock, showSuccessMock, toastStoreMockFactory } from '../../../toastStoreMock'
+
+import { createQueryClientWrapper, electronApiMockFactory } from '../electronApiMock'
 
 import {
   useAddCustomAi,
@@ -15,23 +17,16 @@ import {
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const showSuccessMock = vi.fn()
-const showErrorMock = vi.fn()
 const tMock = vi.fn((key) => `translated_${key}`)
 
 vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
-vi.mock('@shared/stores/toastStore', () => ({
-  useToastActions: () => ({
-    showSuccess: showSuccessMock,
-    showError: showErrorMock
-  })
-}))
+vi.mock('@shared/stores/toastStore', () => toastStoreMockFactory())
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -53,12 +48,7 @@ describe('useSettingsAiApi', () => {
     showErrorMock.mockReset()
     tMock.mockClear()
 
-    queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
-    })
-    wrapper = ({ children }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    )
+    ;({ queryClient, wrapper } = createQueryClientWrapper())
 
     mockElectronApi = {
       getAiConfig: vi.fn().mockResolvedValue(mockConfig),

@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import { createPinnedAiProject, savePinnedAiProject } from '@features/ai/lib/pinnedProjects'
 import AiHomePage from '@features/ai/ui/AiHomePage'
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
@@ -14,9 +16,7 @@ vi.mock('@app/providers/ai-context', () => ({
   useAiModelActions: () => ({ setEnabledModels: vi.fn(), setFavoriteModels: vi.fn() }),
   useAiTabsSliceState: () => ({ tabs: [], activeTabId: '' })
 }))
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 function pinnedSection() {
   const toggle = screen.getByRole('button', { name: /ai_home.pinned_title/ })

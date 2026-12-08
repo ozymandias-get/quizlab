@@ -1,11 +1,11 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import DraftOverflowMenu from '@app/ui/aiSendComposer/DraftOverflowMenu'
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 const mockConfirm = vi.fn()
 

@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import AiTabStrip from '@features/ai/ui/AiTabStrip'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
@@ -30,9 +32,7 @@ vi.mock('@app/providers/ai-context', () => ({
   useAiContentHostActions: () => ({ reloadActiveContent: vi.fn() })
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 function renderStrip() {
   const onOpenSettings = vi.fn()

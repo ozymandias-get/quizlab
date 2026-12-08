@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import type { PdfTab } from '@features/pdf/hooks/types'
 import PdfTabStrip from '@features/pdf/ui/components/PdfTabStrip'
 import { TooltipProvider } from '@shared/ui/components/primitives'
@@ -15,9 +17,7 @@ vi.mock('@app/providers', () => ({
     })
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 function makeTab(overrides: Partial<PdfTab>): PdfTab {
   return { id: 'pdf-1', title: 'Document', ...overrides } as PdfTab

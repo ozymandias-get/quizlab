@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import type { AiPlatform, AiSelectorConfig } from '@shared-core/types'
 
 import PlatformSelectorsSection from '@features/settings/ui/models/PlatformSelectorsSection'
@@ -38,7 +40,7 @@ const selectorsData = {
   }
 } satisfies Record<string, AiSelectorConfig>
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
 
 describe('platform selector section', () => {
   it('renders the selector controls and reports every action for its own platform', () => {

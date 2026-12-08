@@ -1,12 +1,12 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 import PdfSearchBar from '@features/pdf/ui/components/PdfSearchBar'
 
 import { TooltipProvider } from '@shared/ui/components/primitives'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 const renderWithTooltip = (ui: React.ReactNode) => render(<TooltipProvider>{ui}</TooltipProvider>)
 

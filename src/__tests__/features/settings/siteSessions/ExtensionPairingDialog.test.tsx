@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../../reactI18nextMock'
+
 import ExtensionPairingDialog from '@features/settings/ui/siteSessions/components/ExtensionPairingDialog'
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -30,9 +32,7 @@ vi.mock('@shared/lib/electronApi', () => ({
   getElectronApi: () => ({ openExternal: vi.fn() })
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
 
 describe('ExtensionPairingDialog', () => {
   beforeEach(() => {

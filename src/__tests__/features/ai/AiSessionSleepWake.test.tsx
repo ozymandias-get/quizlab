@@ -1,3 +1,5 @@
+import { reactI18nextMockFactory } from '../../reactI18nextMock'
+
 vi.mock('@platform/electron/api/useSiteSessionApi', () => ({
   useSiteSessionListQuery: () => ({ data: { views: [] } })
 }))
@@ -161,9 +163,7 @@ vi.mock('@app/providers', () => ({
   useToastActions: () => ({ showWarning: vi.fn(), showError: vi.fn() })
 }))
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
-}))
+vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 vi.mock('@ui/components/AiSiteLoader', () => ({
   default: () => <div data-testid="loader" />
