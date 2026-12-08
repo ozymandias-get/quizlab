@@ -13,14 +13,18 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 import { memo, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-interface PdfPageNavProps {
+/** Page position + navigation the toolbar and the page-nav control share identically. */
+export interface PdfPageNavigationProps {
   currentPage: number
   totalPages: number
-  /** Stable identity of the open document, used to cancel a pending page edit. */
-  documentId?: string | null
   onPreviousPage: () => void
   onNextPage: () => void
   onJumpToPage: (page: number) => void
+}
+
+interface PdfPageNavProps extends PdfPageNavigationProps {
+  /** Stable identity of the open document, used to cancel a pending page edit. */
+  documentId?: string | null
 }
 
 /** Only digits, so `12abc` is rejected instead of being read as page 12. */

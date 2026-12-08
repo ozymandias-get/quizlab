@@ -1,4 +1,4 @@
-import type { SelectionPosition } from '@shared-core/types'
+import type { PdfFile, SelectionPosition } from '@shared-core/types'
 
 import { buildPdfSourceMeta, type PdfSourceMeta } from '@app/providers/ai/pdfSource'
 import { decorateTextWithSource } from '@app/providers/ai/pdfSource'
@@ -23,12 +23,7 @@ interface TextSelectionSnapshot {
 
 interface UsePdfSelectionMenuOptions {
   containerRef: React.RefObject<HTMLElement | null>
-  pdfFile: {
-    path?: string | null
-    name?: string | null
-    streamUrl?: string | null
-    size?: number | null
-  } | null
+  pdfFile: PdfFile | null
   currentPage: number
   totalPages: number
   /**

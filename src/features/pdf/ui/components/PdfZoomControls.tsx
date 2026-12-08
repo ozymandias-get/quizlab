@@ -137,26 +137,24 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
                       </Button>
                     ))}
                     <div aria-hidden className="bg-border mx-1.5 my-1 h-px" />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => props.fitWidth?.()}
-                      disabled={!props.fitWidth}
-                      className="text-ql-12 text-muted hover:text-foreground h-auto w-full justify-start rounded-md px-2.5 py-1.5 text-left"
-                    >
-                      {t('fit_width')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => props.fitPage?.()}
-                      disabled={!props.fitPage}
-                      className="text-ql-12 text-muted hover:text-foreground h-auto w-full justify-start rounded-md px-2.5 py-1.5 text-left"
-                    >
-                      {t('fit_page')}
-                    </Button>
+                    {(
+                      [
+                        ['fitWidth', t('fit_width')],
+                        ['fitPage', t('fit_page')]
+                      ] as const
+                    ).map(([action, label]) => (
+                      <Button
+                        key={action}
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => props[action]?.()}
+                        disabled={!props[action]}
+                        className="text-ql-12 text-muted hover:text-foreground h-auto w-full justify-start rounded-md px-2.5 py-1.5 text-left"
+                      >
+                        {label}
+                      </Button>
+                    ))}
                   </Popover.Dialog>
                 </Popover.Content>
               </Popover>

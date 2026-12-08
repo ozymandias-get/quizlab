@@ -12,7 +12,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { usePdfSearchStore } from '../hooks/usePdfSearchStore'
-import PdfPageNav from './PdfPageNav'
+import PdfPageNav, { type PdfPageNavigationProps } from './PdfPageNav'
 import PdfSearchBar from './PdfSearchBar'
 import PdfToolbarCompactMenu, { PDF_TOOLBAR_IDLE_CLASS } from './PdfToolbarCompactMenu'
 import PdfZoomControls, { type CurrentScaleComponent, type ZoomComponent } from './PdfZoomControls'
@@ -29,15 +29,10 @@ let mountedToolbarCount = 0
 const PDF_TOOLBAR_TOGGLE_CLASS =
   'text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0'
 
-interface PdfToolbarProps {
+interface PdfToolbarProps extends PdfPageNavigationProps {
   pdfFile: PdfFile | null
   panMode: boolean
   onTogglePanMode: () => void
-  currentPage: number
-  totalPages: number
-  onPreviousPage: () => void
-  onNextPage: () => void
-  onJumpToPage: (page: number) => void
   highlight: (keyword: string, options?: { caseSensitive?: boolean; wholeWord?: boolean }) => void
   clearHighlights: () => void
   /** Matches painted by the renderer for the current query; `0` when unknown. */
@@ -106,6 +101,11 @@ function PdfToolbar({
   searchKeywordRef.current = searchKeyword
   const searchOptionsRef = useRef({ caseSensitive, wholeWord })
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const cancelPendingSearchHighlight = useCallback(() => {
+    if (!searchDebounceRef.current) return
+    clearTimeout(searchDebounceRef.current)
+    searchDebounceRef.current = null
+  }, [])
   const [isNarrowToolbar, setIsNarrowToolbar] = useState(false)
   const toolbarRef = useRef<HTMLDivElement>(null)
 
@@ -127,33 +127,26 @@ function PdfToolbar({
     if (documentId === documentIdRef.current) return
     const previousDocumentId = documentIdRef.current
     documentIdRef.current = documentId
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current)
-      searchDebounceRef.current = null
-    }
+    cancelPendingSearchHighlight()
     resetSearchForOwner(previousDocumentId)
     clearHighlights()
-  }, [documentId, resetSearchForOwner, clearHighlights])
+  }, [documentId, resetSearchForOwner, clearHighlights, cancelPendingSearchHighlight])
 
   useEffect(() => {
     mountedToolbarCount += 1
     return () => {
-      if (searchDebounceRef.current) {
-        clearTimeout(searchDebounceRef.current)
-      }
+      cancelPendingSearchHighlight()
       mountedToolbarCount -= 1
       // Search is document-scoped state in a module store; without this close
       // a reopened viewer inherited the previous document's open search bar.
       // Wait for the last viewer: LeftPanel and FocusOverlay can overlap.
       if (mountedToolbarCount === 0) resetSearch()
     }
-  }, [resetSearch])
+  }, [resetSearch, cancelPendingSearchHighlight])
 
   const scheduleHighlight = useCallback(
     (keyword: string) => {
-      if (searchDebounceRef.current) {
-        clearTimeout(searchDebounceRef.current)
-      }
+      cancelPendingSearchHighlight()
       searchDebounceRef.current = setTimeout(() => {
         if (keyword.trim()) {
           highlight(keyword, { caseSensitive, wholeWord })
@@ -162,19 +155,16 @@ function PdfToolbar({
         }
       }, 300)
     },
-    [caseSensitive, clearHighlights, highlight, wholeWord]
+    [caseSensitive, clearHighlights, highlight, wholeWord, cancelPendingSearchHighlight]
   )
 
   const handleSearch = useCallback(() => {
     const keyword = searchKeywordRef.current
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current)
-      searchDebounceRef.current = null
-    }
+    cancelPendingSearchHighlight()
     if (keyword.trim()) {
       highlight(keyword, { caseSensitive, wholeWord })
     }
-  }, [caseSensitive, highlight, wholeWord])
+  }, [caseSensitive, highlight, wholeWord, cancelPendingSearchHighlight])
 
   // Toggling Aa / whole-word has to re-measure immediately; waiting for the
   // next keystroke made the button look broken.
@@ -184,21 +174,15 @@ function PdfToolbar({
     searchOptionsRef.current = { caseSensitive, wholeWord }
     const currentKeyword = searchKeywordRef.current
     if (!currentKeyword.trim()) return
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current)
-      searchDebounceRef.current = null
-    }
+    cancelPendingSearchHighlight()
     highlight(currentKeyword, { caseSensitive, wholeWord })
-  }, [caseSensitive, wholeWord, highlight])
+  }, [caseSensitive, wholeWord, highlight, cancelPendingSearchHighlight])
 
   const handleClearSearch = useCallback(() => {
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current)
-      searchDebounceRef.current = null
-    }
+    cancelPendingSearchHighlight()
     resetSearchForOwner(documentId)
     clearHighlights()
-  }, [resetSearchForOwner, documentId, clearHighlights])
+  }, [resetSearchForOwner, documentId, clearHighlights, cancelPendingSearchHighlight])
 
   const handleOpenSearch = useCallback(() => openSearch(documentId), [openSearch, documentId])
 
@@ -208,16 +192,13 @@ function PdfToolbar({
       // Emptying the field is an explicit clear, not an edit to debounce: the
       // highlights must disappear with the text (same as the panel's X).
       if (!keyword) {
-        if (searchDebounceRef.current) {
-          clearTimeout(searchDebounceRef.current)
-          searchDebounceRef.current = null
-        }
+        cancelPendingSearchHighlight()
         clearHighlights()
         return
       }
       scheduleHighlight(keyword)
     },
-    [clearHighlights, documentId, scheduleHighlight, setSearchKeyword]
+    [clearHighlights, documentId, scheduleHighlight, setSearchKeyword, cancelPendingSearchHighlight]
   )
 
   return (

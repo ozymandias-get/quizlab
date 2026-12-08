@@ -181,11 +181,18 @@ export function usePdfTextActions({
       })
     }
 
+    /**
+     * While scrolling or with selection disabled, a pointer press must never
+     * latch: drop any stale latch and report "blocked" so the caller returns.
+     */
+    const shouldSkipPointerPress = (): boolean => {
+      if (!isScrolling && isSelectionEnabled()) return false
+      pointerStartedInsideContainer = false
+      return true
+    }
+
     const handlePointerDown = (event: PointerEvent) => {
-      if (isScrolling || !isSelectionEnabled()) {
-        pointerStartedInsideContainer = false
-        return
-      }
+      if (shouldSkipPointerPress()) return
       pointerStartedInsideContainer =
         event.target instanceof Node && container.contains(event.target)
     }
@@ -211,10 +218,7 @@ export function usePdfTextActions({
     }
 
     const handlePointerUp = (event: PointerEvent) => {
-      if (isScrolling || !isSelectionEnabled()) {
-        pointerStartedInsideContainer = false
-        return
-      }
+      if (shouldSkipPointerPress()) return
 
       const shouldCheckSelection = pointerStartedInsideContainer
       pointerStartedInsideContainer = false

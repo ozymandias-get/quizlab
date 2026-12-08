@@ -39,7 +39,7 @@
  * Ekle). It is never written straight into the draft queue: the user decides,
  * exactly like a text selection or an area crop.
  */
-import type { PdfActionPoint } from '@shared-core/types'
+import type { PdfActionPoint, PdfFile } from '@shared-core/types'
 
 import { useToastActions } from '@app/providers'
 import { buildPdfSourceMeta } from '@app/providers/ai/pdfSource'
@@ -98,12 +98,7 @@ async function encodeCanvasToDataUrl(
 interface UsePdfCaptureActionsOptions {
   currentPage: number
   totalPages?: number
-  pdfFile?: {
-    path?: string | null
-    name?: string | null
-    streamUrl?: string | null
-    size?: number | null
-  } | null
+  pdfFile?: PdfFile | null
   /**
    * Tamamlanan tam sayfa yakalaması buraya iletilir; karar (gönder / taslak)
    * kullanıcıya bırakılır. Yakalama sonucu doğrudan kuyruğa yazılmaz.

@@ -76,34 +76,33 @@ export function usePdfPlaceholderState({
 
   const groupedItems = useMemo(() => groupRecentItems(processedItems), [processedItems])
 
+  const setRecentPathInvalid = useCallback((path: string, invalid: boolean) => {
+    setInvalidPaths((prev) => {
+      const next = new Set(prev)
+      if (invalid) next.add(path)
+      else next.delete(path)
+      return next
+    })
+  }, [])
+
   const handleResume = useCallback(
     async (item: RecentItemView) => {
       if (!onResumePdf) return
       const result = await onResumePdf(item.path)
 
-      setInvalidPaths((prev) => {
-        const next = new Set(prev)
-        if (result === 'not_found') next.add(item.path)
-        if (result === 'success') next.delete(item.path)
-        return next
-      })
+      if (result === 'not_found') setRecentPathInvalid(item.path, true)
+      else if (result === 'success') setRecentPathInvalid(item.path, false)
     },
-    [onResumePdf]
+    [onResumePdf, setRecentPathInvalid]
   )
 
   const handleRelink = useCallback(
     async (item: RecentItemView) => {
       if (!onRelinkPdf) return
       const success = await onRelinkPdf(item.path)
-      if (success) {
-        setInvalidPaths((prev) => {
-          const next = new Set(prev)
-          next.delete(item.path)
-          return next
-        })
-      }
+      if (success) setRecentPathInvalid(item.path, false)
     },
-    [onRelinkPdf]
+    [onRelinkPdf, setRecentPathInvalid]
   )
 
   const handleRemove = useCallback(
@@ -111,11 +110,7 @@ export function usePdfPlaceholderState({
       if (!onClearResumePdf) return
 
       onClearResumePdf(item.path)
-      setInvalidPaths((prev) => {
-        const next = new Set(prev)
-        next.delete(item.path)
-        return next
-      })
+      setRecentPathInvalid(item.path, false)
 
       addToast({
         type: 'info',
@@ -130,7 +125,7 @@ export function usePdfPlaceholderState({
           : {})
       })
     },
-    [addToast, onClearResumePdf, onRestoreResumePdf]
+    [addToast, onClearResumePdf, onRestoreResumePdf, setRecentPathInvalid]
   )
 
   const handleClearAll = useCallback(() => {

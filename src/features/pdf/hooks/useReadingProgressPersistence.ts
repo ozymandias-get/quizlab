@@ -50,17 +50,7 @@ const cancelPendingForPath = (path: string): void => {
   pendingReadingProgress.delete(key)
 }
 
-const flushPendingDebounce = (path?: string): void => {
-  if (path !== undefined) {
-    const key = normalizePdfPathKey(path)
-    const pending = pendingReadingProgress.get(key)
-    if (!pending) return
-    pendingReadingProgress.delete(key)
-    clearTimeout(pending.timer)
-    pending.apply()
-    return
-  }
-
+const flushPendingDebounce = (): void => {
   const pending = [...pendingReadingProgress.values()]
   pendingReadingProgress.clear()
   for (const entry of pending) {
