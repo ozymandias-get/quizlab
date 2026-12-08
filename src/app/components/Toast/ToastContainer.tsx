@@ -9,25 +9,16 @@ import { useTranslation } from 'react-i18next'
 
 import { ToastCard } from './ToastCard'
 import ToastItem, { getToastExternalUrls } from './ToastItem'
-import { buildToastOverlayState, runToastOverlayDecision } from './toastOverlayBridge'
+import {
+  buildToastOverlayState,
+  getToastOverlayApi,
+  runToastOverlayDecision,
+  TOAST_EXIT_DURATION_MS,
+  TOAST_STACK_WIDTH
+} from './toastOverlayBridge'
 
 interface HeroToastPayload {
   toast: ToastData
-}
-
-/**
- * The native toast overlay is a second renderer, so the API is read directly
- * instead of through `getElectronApi()`. The helper logs a warning when it is
- * missing, and this component renders in every jsdom test; the overlay simply
- * falls back to the in-DOM stack there.
- */
-function getToastOverlayApi() {
-  if (typeof window === 'undefined') return null
-  const api = window.electronAPI?.toastOverlay
-  // The browser dev fallback exposes the same shape with inert methods; using
-  // it would hide the DOM stack with nothing to replace it.
-  if (!api || api.available === false) return null
-  return api
 }
 
 /** Bounded wait for the native document to finish its readiness handshake. */
@@ -59,7 +50,7 @@ const ToastContainer = memo(function ToastContainer() {
   if (!queueRef.current) {
     queueRef.current = new ToastQueue<HeroToastPayload>({
       maxVisibleToasts: 3,
-      exitDuration: 200
+      exitDuration: TOAST_EXIT_DURATION_MS
     })
   }
   const queue = queueRef.current
@@ -259,7 +250,7 @@ const ToastContainer = memo(function ToastContainer() {
     <Toast.Provider
       aria-label={t('notifications')}
       placement="top"
-      width={420}
+      width={TOAST_STACK_WIDTH}
       gap={8}
       maxVisibleToasts={3}
       // The old renderer had no global toast hotkey; do not add a new one.

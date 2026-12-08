@@ -2,6 +2,11 @@
 
 import { ToastCard } from '@app/components/Toast/ToastCard'
 import ToastItem from '@app/components/Toast/ToastItem'
+import {
+  getToastOverlayApi,
+  TOAST_EXIT_DURATION_MS,
+  TOAST_STACK_WIDTH
+} from '@app/components/Toast/toastOverlayBridge'
 import { applyThemeMode } from '@shared/lib/theme'
 import type { Toast as ToastData } from '@shared/stores/toastStore'
 
@@ -29,14 +34,6 @@ import { useToastOverlayPause } from './useToastOverlayPause'
  */
 const OVERLAY_TOP = 4
 const OVERLAY_LEFT = 4
-const OVERLAY_CONTENT_WIDTH = 420
-const MIRROR_EXIT_DURATION = 200
-
-function getOverlayApi() {
-  if (typeof window === 'undefined') return null
-  const api = window.electronAPI?.toastOverlay
-  return api && api.available !== false ? api : null
-}
 
 /** Store-shaped data for `ToastItem`; callbacks stay in the main renderer. */
 function toMirrorToast(item: ToastOverlayItem): ToastData {
@@ -53,7 +50,7 @@ function toMirrorToast(item: ToastOverlayItem): ToastData {
 
 function ToastOverlayApp() {
   const { t, i18n } = useTranslation()
-  const apiRef = useRef(getOverlayApi())
+  const apiRef = useRef(getToastOverlayApi())
   const [state, setState] = useState<ToastOverlayState>(() => ({
     toasts: [],
     language: i18n.language || 'en',
@@ -68,7 +65,7 @@ function ToastOverlayApp() {
   if (!queueRef.current) {
     queueRef.current = new ToastQueue<{ toast: ToastData }>({
       maxVisibleToasts: 3,
-      exitDuration: MIRROR_EXIT_DURATION
+      exitDuration: TOAST_EXIT_DURATION_MS
     })
   }
   const queue = queueRef.current
@@ -252,7 +249,7 @@ function ToastOverlayApp() {
       ref={setRegionElement}
       aria-label={t('notifications')}
       placement="top"
-      width={OVERLAY_CONTENT_WIDTH}
+      width={TOAST_STACK_WIDTH}
       gap={8}
       maxVisibleToasts={3}
       hotkey={[]}
@@ -265,7 +262,7 @@ function ToastOverlayApp() {
         // cleared so the region starts at the overlay view's left padding.
         transform: 'none',
         translate: 'none',
-        width: OVERLAY_CONTENT_WIDTH
+        width: TOAST_STACK_WIDTH
       }}
     >
       {({ toast: queuedToast }) => {

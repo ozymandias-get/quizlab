@@ -2,6 +2,27 @@ import type { ToastOverlayDecision, ToastOverlayState } from '@shared-core/types
 
 import type { Toast } from '@shared/stores/toastStore'
 
+/** Stack width shared by the in-DOM stack and its native mirror, so both paint the same card. */
+export const TOAST_STACK_WIDTH = 420
+
+/** Exit animation length shared by both queues; the mirror replays the in-DOM stack's exit. */
+export const TOAST_EXIT_DURATION_MS = 200
+
+/**
+ * The native toast overlay is a second renderer, so the API is read directly
+ * instead of through `getElectronApi()`. The helper logs a warning when it is
+ * missing, and the in-DOM stack renders in every jsdom test; the overlay simply
+ * falls back to the in-DOM stack there. The browser dev fallback exposes the
+ * same shape with inert methods; using it would hide the DOM stack with nothing
+ * to replace it.
+ */
+export function getToastOverlayApi() {
+  if (typeof window === 'undefined') return null
+  const api = window.electronAPI?.toastOverlay
+  if (!api || api.available === false) return null
+  return api
+}
+
 /**
  * Maps the renderer toast store onto the overlay's presentation contract.
  *
