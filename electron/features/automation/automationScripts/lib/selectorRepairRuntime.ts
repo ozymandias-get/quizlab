@@ -6,7 +6,7 @@
  * repair verdict. No `Element` ever leaves the page: only numbers, strategy
  * names and candidate CSS strings travel back over IPC.
  *
- * The decision policy itself lives in `shared/selectorRepair.ts` (cross-process,
+ * The decision policy itself lives in `shared/selectorRepair/` (cross-process,
  * unit-tested). Its scoring constants (`REPAIR_SCORE_BONUS_*`,
  * `MIN_AUTO_REPAIR_SCORE_GAP`) are imported from that module and interpolated
  * into the script below, so they have one source of truth instead of a local
@@ -24,12 +24,11 @@ import {
   MIN_AUTO_REPAIR_SCORE_GAP,
   REPAIR_SCORE_BONUS_INTERACTIVE,
   REPAIR_SCORE_BONUS_MAX,
-  REPAIR_SCORE_BONUS_STABLE_SELECTOR
+  REPAIR_SCORE_BONUS_STABLE_SELECTOR,
+  SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD
 } from '../../../../../shared/selectorRepair/index.js'
 import { buildInjectedStableSelectorHelper } from '../../lib/injectedPickerDom.js'
-
-/** Mirrors `SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD` in shared/selectorRepair.ts. */
-const PROMOTION_SUCCESS_THRESHOLD = 3
+import { VOICE_CONTROL_LABEL_PATTERN } from './siteStrategyRegistry.js'
 
 /**
  * Button auto-repair is strictly more conservative than input auto-repair:
@@ -61,10 +60,8 @@ const INTERNAL_SELECTOR_MARKER =
 export const GENERATED_CLASS_TOKEN =
   /^(?:css|sc|jsx|jss|emotion|styled|tw|atomic)-[a-z0-9]{4,}$|^[a-z]{1,4}-(?=[a-z0-9]*\d)[a-z0-9]{5,}$|^[a-z]+[_-][a-f0-9]{6,}$/i
 
-import { VOICE_CONTROL_LABEL_PATTERN } from './siteStrategyRegistry.js'
-
 export const selectorRepairRuntime =
-  `    const REPAIR_PROMOTION_SUCCESS_THRESHOLD = ${PROMOTION_SUCCESS_THRESHOLD};
+  `    const REPAIR_PROMOTION_SUCCESS_THRESHOLD = ${SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD};
     const REPAIR_MIN_AUTO_REPAIR_SCORE_GAP = ${MIN_AUTO_REPAIR_SCORE_GAP};
     const REPAIR_BUTTON_MIN_SELECTOR_PRIORITY = ${BUTTON_MIN_SELECTOR_PRIORITY};
     const REPAIR_INPUT_MIN_SELECTOR_PRIORITY = ${INPUT_MIN_SELECTOR_PRIORITY};
@@ -260,7 +257,7 @@ export const selectorRepairRuntime =
         const interactive = isReadyForInteraction(result.element);
 
         // Bounded adjustment on top of the canonical score; see
-        // REPAIR_SCORE_BONUS_* in shared/selectorRepair.ts for the rationale.
+        // REPAIR_SCORE_BONUS_* in shared/selectorRepair/ for the rationale.
         let bonus = 0;
         if (stableSelector) bonus += REPAIR_SCORE_BONUS_STABLE_SELECTOR;
         if (interactive) bonus += REPAIR_SCORE_BONUS_INTERACTIVE;

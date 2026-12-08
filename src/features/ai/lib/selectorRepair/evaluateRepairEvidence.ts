@@ -7,7 +7,7 @@
  * send and returns either `null` ("nothing meaningful happened") or a patch to
  * persist. Persistence itself lives in `applySelectorRepair.ts`.
  *
- * All policy decisions come from `shared/selectorRepair.ts`, which is the
+ * All policy decisions come from `shared/selectorRepair/`, which is the
  * cross-process source of truth shared with the injected runtime and the
  * electron sanitizer. Nothing here re-implements a threshold.
  */

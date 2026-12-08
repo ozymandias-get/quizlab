@@ -1,5 +1,6 @@
 // Injected search helpers for the automation runtime. This script is the
 // runtime source of truth for selector escaping and matching.
+import { MIN_AUTO_REPAIR_SCORE_GAP } from '../../../../../shared/selectorRepair/index.js'
 import { fingerprintSearchHelpers } from './fingerprintSearchHelpers.js'
 
 export const domSearchHelpers =
@@ -111,7 +112,7 @@ export const domSearchHelpers =
      * policy, not two scoring systems. Two elements this close cannot be told
      * apart, so the resolver must fail safe instead of trusting array order.
      */
-    const __FINGERPRINT_MIN_GAP = 15;
+    const __FINGERPRINT_MIN_GAP = ${MIN_AUTO_REPAIR_SCORE_GAP};
 
     /**
      * Checks how well an element matches a fingerprint's key attributes.

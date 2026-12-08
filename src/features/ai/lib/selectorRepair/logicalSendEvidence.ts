@@ -12,7 +12,7 @@
  *   - the previous `return`-on-first-persist loop could consume the input
  *     evidence and drop the button evidence entirely.
  *
- * Selection uses the canonical ordering in `shared/selectorRepair.ts`, so the
+ * Selection uses the canonical ordering in `shared/selectorRepair/`, so the
  * winner never depends on which internal script happened to finish first, and an
  * ambiguous or blocklisted record can never displace a trustworthy one.
  */
