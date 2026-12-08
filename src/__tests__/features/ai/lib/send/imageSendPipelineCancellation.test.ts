@@ -14,13 +14,13 @@ import { executeImageSendPipeline } from '@features/ai/lib/send/imageSendPipelin
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  resolveSendContext: vi.fn(),
+  resolveSendContextForPipeline: vi.fn(),
   safeContentPaste: vi.fn()
 }))
 
 vi.mock('@features/ai/lib/send/resolveSendContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@features/ai/lib/send/resolveSendContext')>()
-  return { ...actual, resolveSendContext: mocks.resolveSendContext }
+  return { ...actual, resolveSendContextForPipeline: mocks.resolveSendContextForPipeline }
 })
 
 vi.mock('@shared/lib/aiContentUtils', () => ({
@@ -86,9 +86,12 @@ function baseParams(content: AiContentController) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.resolveSendContext.mockResolvedValue({
-    aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
-    currentUrl: 'https://chatgpt.com/'
+  mocks.resolveSendContextForPipeline.mockResolvedValue({
+    ok: true,
+    resolved: {
+      aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
+      currentUrl: 'https://chatgpt.com/'
+    }
   })
   mocks.safeContentPaste.mockResolvedValue(true)
 })

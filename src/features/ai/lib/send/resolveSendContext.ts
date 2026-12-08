@@ -4,13 +4,14 @@ import type { AiContentController } from '@shared-core/types/aiContent'
 import type { QueryClient } from '@tanstack/react-query'
 import type { RefObject } from 'react'
 
-import type { SendTextResult } from '../../model/types'
+import type { AiSendDiagnostics, SendTextResult } from '../../model/types'
 import {
   type AiConfig,
   type ConfigCache,
   getCachedAiConfig,
   isContentUsable
 } from '../aiSenderSupport'
+import { nowMs, roundMs } from './sendDiagnostics'
 
 interface ResolvedSendContext {
   aiConfig: AiConfig
@@ -77,4 +78,26 @@ export async function resolveSendContext({
   }
 
   return { aiConfig, currentUrl }
+}
+
+export type SendContextResolution =
+  { ok: true; resolved: ResolvedSendContext } | { ok: false; result: SendTextResult }
+
+/**
+ * Resolves the send context and records the resolve stage on the diagnostics.
+ *
+ * Both pipelines ran the same three steps around `resolveSendContext`: measure
+ * the call, copy the URL of a failed resolution into the diagnostics, and hand
+ * the error result back untouched. Keeping that here means a new diagnostic
+ * field is recorded once instead of in each pipeline.
+ */
+export async function resolveSendContextForPipeline(
+  params: ResolveSendContextParams,
+  diagnostics: AiSendDiagnostics
+): Promise<SendContextResolution> {
+  const startedAt = nowMs()
+  const resolved = await resolveSendContext(params)
+  diagnostics.timings.configResolveMs = roundMs(nowMs() - startedAt)
+  if (isSendError(resolved)) return { ok: false, result: resolved }
+  return { ok: true, resolved }
 }

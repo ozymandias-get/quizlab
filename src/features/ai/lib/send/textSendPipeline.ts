@@ -10,9 +10,9 @@ import { toAutomationConfig } from '../aiSenderSupport'
 import { buildPromptText, mergePromptText } from '../aiSenderSupport'
 import { reportSelectorRepair } from '../selectorRepair/reportSelectorRepair'
 import { executePipelineStep, resolveSubmitOutcome } from './pipelineUtils'
-import { isSendError, resolveSendContext } from './resolveSendContext'
+import { resolveSendContextForPipeline } from './resolveSendContext'
 import { cloneScriptDiagnostics } from './scriptExecution'
-import { attachDiagnostics, nowMs, recordScriptStageTimings, roundMs } from './sendDiagnostics'
+import { attachDiagnostics, recordScriptStageTimings } from './sendDiagnostics'
 
 /**
  * Betik çalıştıktan sonra başarısız olduğunda hedefe ne kadar dokunulduğunu
@@ -97,25 +97,27 @@ export async function executeTextSendPipeline(
     generateAutoSendScript
   } = params
 
-  const resolveStartedAt = nowMs()
-  const resolved = await resolveSendContext({
-    contentRef,
-    content,
-    scheduledContent,
-    aiRegistry,
-    currentAI,
-    queryClient,
-    configCache
-  })
-  diagnostics.timings.configResolveMs = roundMs(nowMs() - resolveStartedAt)
+  const resolution = await resolveSendContextForPipeline(
+    {
+      contentRef,
+      content,
+      scheduledContent,
+      aiRegistry,
+      currentAI,
+      queryClient,
+      configCache
+    },
+    diagnostics
+  )
 
-  if (isSendError(resolved)) {
-    if (resolved.actualUrl) {
-      diagnostics.currentUrl = resolved.actualUrl
+  if (!resolution.ok) {
+    if (resolution.result.actualUrl) {
+      diagnostics.currentUrl = resolution.result.actualUrl
     }
-    return attachDiagnostics(resolved, diagnostics, requestStartedAt)
+    return attachDiagnostics(resolution.result, diagnostics, requestStartedAt)
   }
 
+  const resolved = resolution.resolved
   diagnostics.currentUrl = resolved.currentUrl
 
   const finalText = buildPromptText(text, mergePromptText(activePromptText, promptText))

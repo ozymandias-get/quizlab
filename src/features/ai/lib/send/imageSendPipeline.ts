@@ -26,7 +26,7 @@ import {
 } from './imageClipboard'
 import { isPasteIgnoredByPage, reportSubmitReadyFailure } from './imageSendSubmitDiagnosis'
 import { executePipelineStep, resolveSubmitOutcome } from './pipelineUtils'
-import { isSendError, resolveSendContext } from './resolveSendContext'
+import { resolveSendContextForPipeline } from './resolveSendContext'
 import { cloneScriptDiagnostics } from './scriptExecution'
 import {
   attachDiagnostics,
@@ -123,23 +123,25 @@ export async function executeImageSendPipeline(
     }
   }
 
-  const resolveStartedAt = nowMs()
-  const resolved = await resolveSendContext({
-    contentRef,
-    content,
-    scheduledContent,
-    aiRegistry,
-    currentAI,
-    queryClient,
-    configCache
-  })
-  diagnostics.timings.configResolveMs = roundMs(nowMs() - resolveStartedAt)
+  const resolution = await resolveSendContextForPipeline(
+    {
+      contentRef,
+      content,
+      scheduledContent,
+      aiRegistry,
+      currentAI,
+      queryClient,
+      configCache
+    },
+    diagnostics
+  )
 
-  if (isSendError(resolved)) {
-    if (resolved.actualUrl) diagnostics.currentUrl = resolved.actualUrl
-    return attachDiagnostics(resolved, diagnostics, requestStartedAt)
+  if (!resolution.ok) {
+    if (resolution.result.actualUrl) diagnostics.currentUrl = resolution.result.actualUrl
+    return attachDiagnostics(resolution.result, diagnostics, requestStartedAt)
   }
 
+  const resolved = resolution.resolved
   diagnostics.currentUrl = resolved.currentUrl
   const effectivePromptText = mergePromptText(activePromptText, promptText)
   // N görsel için bekleme bütçesi doğrusal ölçeklenir (tavanlı).

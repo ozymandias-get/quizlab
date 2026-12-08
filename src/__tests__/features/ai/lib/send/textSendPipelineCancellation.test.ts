@@ -19,11 +19,11 @@ import { executeTextSendPipeline } from '@features/ai/lib/send/textSendPipeline'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ resolveSendContext: vi.fn() }))
+const mocks = vi.hoisted(() => ({ resolveSendContextForPipeline: vi.fn() }))
 
 vi.mock('@features/ai/lib/send/resolveSendContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@features/ai/lib/send/resolveSendContext')>()
-  return { ...actual, resolveSendContext: mocks.resolveSendContext }
+  return { ...actual, resolveSendContextForPipeline: mocks.resolveSendContextForPipeline }
 })
 
 vi.mock('@features/ai/lib/selectorRepair/reportSelectorRepair', () => ({
@@ -91,9 +91,12 @@ async function sendThenCancel(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.resolveSendContext.mockResolvedValue({
-    aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
-    currentUrl: 'https://chatgpt.com/'
+  mocks.resolveSendContextForPipeline.mockResolvedValue({
+    ok: true,
+    resolved: {
+      aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
+      currentUrl: 'https://chatgpt.com/'
+    }
   })
 })
 
