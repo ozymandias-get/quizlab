@@ -4,6 +4,7 @@ import path from 'path'
 
 import type { QuizlabEnvironment } from '../../../shared/constants/extensionRelease.js'
 import type { NativeMessagingExtensionInstallResult } from '../../../shared/types/native-messaging.js'
+import { Logger } from '../../core/logger.js'
 import { type InspectedBundle, inspectExtensionBundle } from './extensionBundleInspector.js'
 import { errorMessage, ExtensionInstallError } from './extensionInstallError.js'
 import {
@@ -309,7 +310,7 @@ export class BundledExtensionInstaller {
       // The files are in place; a missing marker only means the next install
       // inspects and copies again. Losing the working extension for this would
       // be worse.
-      console.warn('[ExtensionInstaller] The install marker could not be written:', error)
+      Logger.warn('[ExtensionInstaller] The install marker could not be written:', error)
     }
   }
 

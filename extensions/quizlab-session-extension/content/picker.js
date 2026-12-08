@@ -1973,18 +1973,16 @@
     listen(window, 'input', (event) => handleTypingSignal(current, event))
     listen(window, 'compositionend', (event) => handleTypingSignal(current, event))
     listen(window, 'paste', (event) => handleTypingSignal(current, event))
-    listenPassive(window, 'scroll', () => {
+    // Scrolling and resizing move the same overlays: one repaint keeps the
+    // persistent input box and the hover highlight anchored to the page.
+    const repaintOverlays = () => {
       paintPersistentInputBox(current)
       if (current.frozen && current.element) paintSelection(current, current.element, 'selected')
       else if (current.hovered && current.stage !== 'typing')
         schedulePaint(current, current.hovered)
-    })
-    listenPassive(window, 'resize', () => {
-      paintPersistentInputBox(current)
-      if (current.frozen && current.element) paintSelection(current, current.element, 'selected')
-      else if (current.hovered && current.stage !== 'typing')
-        schedulePaint(current, current.hovered)
-    })
+    }
+    listenPassive(window, 'scroll', repaintOverlays)
+    listenPassive(window, 'resize', repaintOverlays)
     const onUnload = () => {
       sendToWorker({ type: 'selector_pick_cancelled', sessionId: current.sessionId })
       teardown()

@@ -691,6 +691,15 @@ function createHarness(options: HarnessOptions = {}): Harness {
     },
     clearTimeout: (id: number) => {
       timers.delete(id)
+    },
+    // The service worker loads its shared helpers with `importScripts`; a VM
+    // context has no service-worker globals, so the same files are evaluated
+    // in the same order instead.
+    importScripts: (...files: string[]) => {
+      for (const file of files) {
+        const scriptPath = path.join(process.cwd(), 'extensions/quizlab-session-extension', file)
+        vm.runInContext(readFileSync(scriptPath, 'utf-8'), context, { filename: scriptPath })
+      }
     }
   })
 
@@ -1844,6 +1853,22 @@ describe('extension magic selector', () => {
         field: 'input',
         sessionId: response.sessionId
       }
+    })
+  })
+
+  it('injects the learner and addresses the document it landed in', async () => {
+    const harness = createHarness()
+    await harness.settle()
+
+    const response = await harness.message({ type: 'selector_learn', tabId: 7 })
+    expect(response.success).toBe(true)
+    expect(harness.injectionCalls.at(-1)).toEqual({
+      tabId: 7,
+      files: ['content/selector-engine.js', 'content/learning.js']
+    })
+    expect(harness.tabMessages.at(-1)).toMatchObject({
+      tabId: 7,
+      message: { type: 'quizlab_selector_learn', sessionId: response.sessionId }
     })
   })
 

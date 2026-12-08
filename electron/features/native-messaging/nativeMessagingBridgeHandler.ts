@@ -300,6 +300,29 @@ async function handleSiteListRequest(
 }
 
 /**
+ * The shared prelude of the two small profile endpoints.
+ *
+ * Only a POST that names its Chrome profile can reach a body. The refusal is
+ * written here, so both endpoints answer a malformed request the same way.
+ */
+function readProfileEndpointTarget(
+  req: IncomingMessage,
+  res: ServerResponse,
+  profile: RequestProfile
+): string | null {
+  if (req.method !== 'POST') {
+    sendJson(res, 405, { error: 'Method not allowed' })
+    return null
+  }
+  const profileId = profile.id
+  if (!profileId) {
+    sendJson(res, 400, { error: 'Missing profile id' })
+    return null
+  }
+  return profileId
+}
+
+/**
  * Reads the bounded JSON body of a small profile endpoint and returns one
  * string field.
  *
@@ -347,15 +370,8 @@ async function handleProfileName(
   manager: unknown,
   profile: RequestProfile
 ): Promise<void> {
-  if (req.method !== 'POST') {
-    sendJson(res, 405, { error: 'Method not allowed' })
-    return
-  }
-  const profileId = profile.id
-  if (!profileId) {
-    sendJson(res, 400, { error: 'Missing profile id' })
-    return
-  }
+  const profileId = readProfileEndpointTarget(req, res, profile)
+  if (!profileId) return
   const read = await readProfileField(req, res, 'name', { allowEmpty: true })
   if (!read) return
   const { body, value: name } = read
@@ -413,15 +429,8 @@ async function handleProfileRepair(
   manager: unknown,
   profile: RequestProfile
 ): Promise<void> {
-  if (req.method !== 'POST') {
-    sendJson(res, 405, { error: 'Method not allowed' })
-    return
-  }
-  const profileId = profile.id
-  if (!profileId) {
-    sendJson(res, 400, { error: 'Missing profile id' })
-    return
-  }
+  const profileId = readProfileEndpointTarget(req, res, profile)
+  if (!profileId) return
   const read = await readProfileField(req, res, 'challenge')
   if (!read) return
   const { body, value: challenge } = read

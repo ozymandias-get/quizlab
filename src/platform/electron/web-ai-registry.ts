@@ -1,4 +1,7 @@
-import { ADDITIONAL_AI_CHAT_PLATFORMS } from '@shared-core/constants/aiChatCatalog'
+import {
+  ADDITIONAL_AI_CHAT_PLATFORMS,
+  getAiServiceColor
+} from '@shared-core/constants/aiChatCatalog'
 import type { AiPlatform } from '@shared-core/types'
 
 export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
@@ -7,7 +10,7 @@ export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
     name: 'ChatGPT',
     displayName: 'ChatGPT',
     url: 'https://chatgpt.com',
-    color: '#10a37f',
+    color: getAiServiceColor('chatgpt'),
     submitMode: 'mixed'
   },
   gemini: {
@@ -15,7 +18,7 @@ export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
     name: 'Gemini',
     displayName: 'Gemini',
     url: 'https://gemini.google.com/app',
-    color: '#4285f4',
+    color: getAiServiceColor('gemini'),
     submitMode: 'mixed'
   },
   claude: {
@@ -23,7 +26,7 @@ export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
     name: 'Claude',
     displayName: 'Claude',
     url: 'https://claude.ai',
-    color: '#d97706',
+    color: getAiServiceColor('claude'),
     submitMode: 'click'
   },
   deepseek: {
@@ -31,7 +34,7 @@ export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
     name: 'DeepSeek',
     displayName: 'DeepSeek',
     url: 'https://chat.deepseek.com',
-    color: '#4f46e5',
+    color: getAiServiceColor('deepseek'),
     submitMode: 'mixed'
   },
   qwen: {
@@ -39,7 +42,7 @@ export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
     name: 'Qwen',
     displayName: 'Qwen',
     url: 'https://chat.qwen.ai',
-    color: '#6366f1',
+    color: getAiServiceColor('qwen'),
     submitMode: 'click'
   },
   kimi: {
@@ -47,7 +50,7 @@ export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
     name: 'Kimi',
     displayName: 'Kimi',
     url: 'https://kimi.com',
-    color: '#f97316',
+    color: getAiServiceColor('kimi'),
     submitMode: 'enter_key'
   },
   aistudio: {
@@ -56,7 +59,7 @@ export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
     displayName: 'AI Studio',
     url: 'https://aistudio.google.com/welcome',
     icon: 'aistudio',
-    color: '#4285f4',
+    color: getAiServiceColor('aistudio'),
     submitMode: 'mixed'
   },
   m365: {
@@ -65,7 +68,7 @@ export const WEB_AI_REGISTRY: Record<string, AiPlatform> = {
     displayName: 'M365 Copilot',
     url: 'https://m365.cloud.microsoft/chat',
     icon: 'copilot',
-    color: '#00a4ef',
+    color: getAiServiceColor('m365'),
     submitMode: 'mixed'
   },
   ...ADDITIONAL_AI_CHAT_PLATFORMS

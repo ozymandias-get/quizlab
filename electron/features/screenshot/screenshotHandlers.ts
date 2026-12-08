@@ -81,17 +81,6 @@ interface SnapshotReservation {
 }
 
 /**
- * Reserves the clipboard state for a COPY_IMAGE call.
- *
- * - Scoped calls reserve only once per scope: a multi-image send stays at one
- *   snapshot, so a single restore can hand the user's real clipboard back.
- * - While any entry exists the clipboard may hold an app-written temporary
- *   image; reading it would snapshot garbage. New entries reference the
- *   oldest entry's content instead — the one true pre-overwrite state.
- * - When the stack is full the caller must refuse the copy: overwriting the
- *   clipboard without a way back loses the user's content.
- */
-/**
  * Pano hâlâ uygulamanın en son yazdığı görseli mi taşıyor?
  *
  * Ek metin/HTML varlığı "bizim görselimiz + kullanıcının yeni içeriği" demektir;
@@ -114,6 +103,17 @@ async function clipboardStillMatches(snapshot: ClipboardSnapshot): Promise<boole
   return sameClipboardContent(snapshot, current.data)
 }
 
+/**
+ * Reserves the clipboard state for a COPY_IMAGE call.
+ *
+ * - Scoped calls reserve only once per scope: a multi-image send stays at one
+ *   snapshot, so a single restore can hand the user's real clipboard back.
+ * - While any entry exists the clipboard may hold an app-written temporary
+ *   image; reading it would snapshot garbage. New entries reference the
+ *   oldest entry's content instead — the one true pre-overwrite state.
+ * - When the stack is full the caller must refuse the copy: overwriting the
+ *   clipboard without a way back loses the user's content.
+ */
 async function reserveClipboardSnapshot(scope?: string): Promise<SnapshotReservation> {
   try {
     if (scope) {
@@ -200,19 +200,6 @@ function discardClipboardSnapshot(entry: ClipboardSnapshot): void {
   if (index !== -1) clipboardSnapshots.splice(index, 1)
 }
 
-/**
- * Releases a snapshot reservation.
- *
- * - Scoped: removes the scope's own entry. The user's content is written back
- *   only when no other reservation remains — that is the true end of the
- *   clipboard borrow, and it keeps concurrent sends from clobbering each
- *   other's clipboard image mid-flight.
- * - Unscoped: legacy nested-send behaviour (pop top, write only when the
- *   stack becomes empty).
- *
- * Returns false when there was nothing to release, so callers can report the
- * failure instead of pretending the clipboard was restored.
- */
 /**
  * Releases every outstanding snapshot.
  *
@@ -330,6 +317,19 @@ function restoreSnapshot(snapshot: ClipboardSnapshot): Promise<boolean> {
   })
 }
 
+/**
+ * Releases a snapshot reservation.
+ *
+ * - Scoped: removes the scope's own entry. The user's content is written back
+ *   only when no other reservation remains — that is the true end of the
+ *   clipboard borrow, and it keeps concurrent sends from clobbering each
+ *   other's clipboard image mid-flight.
+ * - Unscoped: legacy nested-send behaviour (pop top, write only when the
+ *   stack becomes empty).
+ *
+ * Returns false when there was nothing to release, so callers can report the
+ * failure instead of pretending the clipboard was restored.
+ */
 async function restoreClipboard(scope?: string): Promise<boolean> {
   try {
     if (scope) {

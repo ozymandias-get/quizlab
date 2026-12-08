@@ -382,14 +382,6 @@ export class SiteSessionService {
   }
 
   /**
-   * Forgets every enabled site's session after the cookie source changed.
-   *
-   * The wipe is not atomic: it touches one site at a time, and a site that
-   * fails cannot undo the sites that were already cleared. The two lists are
-   * returned separately so the caller can tell the user which sessions were
-   * really forgotten and which still belong to the old profile.
-   */
-  /**
    * Shared failure result for a source change whose old sessions could not be
    * fully wiped. The source stays selected, so it is asked to push them again.
    */
@@ -430,6 +422,14 @@ export class SiteSessionService {
     return { ...result, reimportRequested: true }
   }
 
+  /**
+   * Forgets every enabled site's session after the cookie source changed.
+   *
+   * The wipe is not atomic: it touches one site at a time, and a site that
+   * fails cannot undo the sites that were already cleared. The two lists are
+   * returned separately so the caller can tell the user which sessions were
+   * really forgotten and which still belong to the old profile.
+   */
   private async clearImportedSessionsAfterSourceChange(): Promise<{
     clearedSiteIds: string[]
     failedSiteIds: string[]
