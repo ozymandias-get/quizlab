@@ -374,6 +374,23 @@ function formatTable(block: PdfTableBlock): string {
 }
 
 /**
+ * Whether a line continues the current block.
+ *
+ * The list and the paragraph loop stop on the same boundaries: the next list
+ * marker starts a new block, and an inferred heading ends whatever came before
+ * it. Keeping the rule in one place keeps the two loops from drifting apart.
+ */
+function continuesBlock(
+  next: PdfTextLine,
+  options: SerializePdfFlowOptions,
+  bodySize: number,
+  groupWidth: number
+): boolean {
+  if (matchListMarker(next.text)) return false
+  return !(options.inferHeadings === true && headingRatio(next, bodySize, groupWidth) !== null)
+}
+
+/**
  * Reconstructs logical blocks from one column's visual lines.
  *
  * Ordering inside the group is already correct; the only decisions left are
@@ -422,10 +439,7 @@ function serializeLineGroup(
 
       while (index < sorted.length) {
         const next = sorted[index]
-        if (matchListMarker(next.text)) break
-        if (options.inferHeadings === true && headingRatio(next, bodySize, groupWidth) !== null) {
-          break
-        }
+        if (!continuesBlock(next, options, bodySize, groupWidth)) break
         if (!shouldContinueListItem(line, last, next, context)) break
         content = joinParagraphLines(content, next.text)
         last = next
@@ -445,10 +459,7 @@ function serializeLineGroup(
 
     while (index < sorted.length) {
       const next = sorted[index]
-      if (matchListMarker(next.text)) break
-      if (options.inferHeadings === true && headingRatio(next, bodySize, groupWidth) !== null) {
-        break
-      }
+      if (!continuesBlock(next, options, bodySize, groupWidth)) break
       if (!shouldMergeParagraph(last, next, context)) break
       text = joinParagraphLines(text, next.text)
       last = next
