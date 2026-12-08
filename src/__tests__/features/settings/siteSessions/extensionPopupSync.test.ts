@@ -5,6 +5,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 const source = readFileSync('extensions/quizlab-session-extension/sidepanel.js', 'utf8')
 const html = readFileSync('extensions/quizlab-session-extension/sidepanel.html', 'utf8')
+const hostPatternsSource = readFileSync(
+  'extensions/quizlab-session-extension/lib/hostPatterns.js',
+  'utf8'
+)
 
 interface PopupOptions {
   /** The answer of the worker to a message. */
@@ -49,7 +53,7 @@ async function popup(options: PopupOptions = {}) {
       else respond()
     }
   )
-  vm.runInNewContext(source, {
+  const context = vm.createContext({
     document,
     console,
     chrome: {
@@ -57,6 +61,16 @@ async function popup(options: PopupOptions = {}) {
       runtime: { sendMessage, lastError: options.lastError },
       permissions: { contains: async () => true }
     }
+  })
+
+  // sidepanel.html loads the shared host helpers before the panel script; the
+  // VM has no script tags, so the same file is evaluated first here.
+  vm.runInContext(hostPatternsSource, context, {
+    filename: 'extensions/quizlab-session-extension/lib/hostPatterns.js'
+  })
+
+  vm.runInContext(source, context, {
+    filename: 'extensions/quizlab-session-extension/sidepanel.js'
   })
   await vi.waitFor(() =>
     expect(document.getElementById('status')?.textContent).toContain('izin verilmiş')

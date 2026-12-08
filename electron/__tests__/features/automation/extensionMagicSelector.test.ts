@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const EXTENSION_DIR = path.join(process.cwd(), 'extensions/quizlab-session-extension/content')
 const ENGINE_SOURCE = readFileSync(path.join(EXTENSION_DIR, 'selector-engine.js'), 'utf-8')
+const PICKER_DOM_SOURCE = readFileSync(path.join(EXTENSION_DIR, 'pickerDom.js'), 'utf-8')
 const PICKER_SOURCE = readFileSync(path.join(EXTENSION_DIR, 'picker.js'), 'utf-8')
 
 interface SentMessage {
@@ -110,6 +111,9 @@ function createHarness(): Harness {
   }
 
   vi.stubGlobal('chrome', chrome)
+  // `background.js` injects `pickerDom.js` before the picker; its IIFE
+  // destructures the shared helpers from that global, so run it first here too.
+  new Function(PICKER_DOM_SOURCE)()
   ;(globalThis as { QuizlabSelectorEngine?: unknown }).QuizlabSelectorEngine = new Function(
     `${ENGINE_SOURCE}\n;return QuizlabSelectorEngine;`
   )()
