@@ -38,6 +38,23 @@ import { usePrompts } from './usePrompts'
 /** A registry entry that satisfies the selector shape required by the send pipeline. */
 type SenderRegistry = Record<string, AiPlatform>
 
+/**
+ * Pre-queue rejection envelope shared by both senders: no content to schedule
+ * against (or nothing to send), so the result is final immediately but still
+ * carries the diagnostics the queued path would have attached. The error
+ * code stays caller-chosen — text distinguishes a missing view from empty
+ * text, images report a single `invalid_input`.
+ */
+function failFast<T extends SendTextResult | SendImageResult>(
+  error: string,
+  diagnostics: AiSendDiagnostics,
+  requestStartedAt: number
+): Promise<T> {
+  return Promise.resolve(
+    attachDiagnostics({ success: false, error }, diagnostics, requestStartedAt) as T
+  )
+}
+
 export function useAiSender(
   contentRef: RefObject<AiContentController | null>,
   currentAI: string,
@@ -133,15 +150,10 @@ export function useAiSender(
       })
 
       if (!scheduledContent || !text.trim()) {
-        return Promise.resolve(
-          attachDiagnostics(
-            {
-              success: false,
-              error: !scheduledContent ? 'webview_not_ready' : 'empty_text'
-            },
-            diagnostics,
-            requestStartedAt
-          )
+        return failFast(
+          !scheduledContent ? 'webview_not_ready' : 'empty_text',
+          diagnostics,
+          requestStartedAt
         )
       }
 
@@ -208,13 +220,7 @@ export function useAiSender(
       })
 
       if (!scheduledContent || invalidInput) {
-        return Promise.resolve(
-          attachDiagnostics(
-            { success: false, error: 'invalid_input' },
-            diagnostics,
-            requestStartedAt
-          )
-        )
+        return failFast('invalid_input', diagnostics, requestStartedAt)
       }
 
       return executeQueued(

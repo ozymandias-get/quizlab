@@ -4,6 +4,7 @@
  * sayısını taşır. Gönderim anındaki aktif sayfa değil, seçim/yakalama
  * anındaki gerçek sayfa kaydedilir.
  */
+import { pdfDocumentId } from '@shared/lib/pdfDocumentIdentity'
 
 type PdfCaptureKind = 'text-selection' | 'full-page-text' | 'full-page-image' | 'area-image'
 
@@ -29,15 +30,6 @@ interface PdfFileIdentity {
   size?: number | null
 }
 
-function buildPdfDocId(file: PdfFileIdentity | null | undefined): string {
-  if (!file) return 'unknown-doc'
-  const parts = [file.path ?? '', file.streamUrl ?? '', file.name ?? '', String(file.size ?? '')]
-  const joined = parts.join('::')
-  // Boş kimlikte stabil bir fallback üret; rastgele üretme (karşılaştırılabilir kalsın).
-  if (!joined.replaceAll(':', '').trim()) return 'unknown-doc'
-  return joined
-}
-
 export function buildPdfSourceMeta(input: {
   file?: PdfFileIdentity | null
   page: number
@@ -61,7 +53,7 @@ export function buildPdfSourceMeta(input: {
     totalPages = Math.floor(input.totalPages)
   }
   return {
-    docId: buildPdfDocId(input.file),
+    docId: pdfDocumentId(input.file, 'unknown-doc'),
     docName: input.file?.name ?? undefined,
     page,
     pageEnd,
