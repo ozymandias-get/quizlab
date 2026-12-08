@@ -2,11 +2,12 @@ import { useCallback, useMemo } from 'react'
 
 import { isSamePdfPath } from '../lib/pdfPathIdentity'
 import { usePdfTabStore } from '../store/usePdfTabStore'
+import type { UsePdfSelectionReturn } from './types'
 import { usePdfOpenActions } from './usePdfOpenActions'
 import { usePdfTabState } from './usePdfTabState'
 import { useReadingProgressPersistence } from './useReadingProgressPersistence'
 
-export function usePdfSelection() {
+export function usePdfSelection(): UsePdfSelectionReturn {
   const {
     pdfTabs,
     activePdfTabId,

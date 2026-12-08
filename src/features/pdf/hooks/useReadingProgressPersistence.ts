@@ -10,7 +10,11 @@ import {
   upsertRecentHistory,
   writeReadingHistory
 } from './readingHistoryRepository'
-import type { LastReadingInfo, ReadingProgressUpdate } from './types'
+import type {
+  LastReadingInfo,
+  ReadingProgressUpdate,
+  UseReadingProgressPersistenceReturn
+} from './types'
 
 const READING_PROGRESS_DEBOUNCE_MS = 400
 
@@ -311,7 +315,7 @@ const useReadingProgressStore = create<ReadingProgressStore>(() => {
  * `useReadingProgressPersistence` API. Subscribers get the shared state
  * and stable action references so existing callers don't need to change.
  */
-export const useReadingProgressPersistence = () => {
+export const useReadingProgressPersistence = (): UseReadingProgressPersistenceReturn => {
   const recentReadingInfo = useReadingProgressStore((s) => s.recentReadingInfo)
 
   return {
