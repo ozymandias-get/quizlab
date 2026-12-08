@@ -22,6 +22,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useDismissLayer } from '../hooks/useDismissLayer'
 import type { CurrentScaleComponent, ZoomComponent } from './PdfZoomControls'
 
 export const PDF_TOOLBAR_IDLE_CLASS =
@@ -89,8 +90,7 @@ function PdfToolbarCompactMenu({
     wrap: true
   })
 
-  // Keep the menu inside the visible toolbar band and dismiss it on an outside
-  // pointer.
+  // Keep the menu inside the visible toolbar band: positioning on open.
   useEffect(() => {
     if (!isOpen) return
     const menu = menuRef.current
@@ -118,17 +118,18 @@ function PdfToolbarCompactMenu({
       setVertical(nextVertical)
       setHorizontal(overflowsRight && canFlipLeft ? 'right' : 'left')
     }
+  }, [isOpen])
 
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) close()
-    }
-    // Escape is handled only by the menu's React handler. A second document
-    // listener would let the same key also close the surrounding layer.
-    document.addEventListener('pointerdown', handlePointerDown)
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown)
-    }
-  }, [close, isOpen])
+  // Outside `pointerdown` dismisses. Escape is deliberately NOT bound here:
+  // it is handled only by the menu's React handler above, because a document
+  // listener would let the same key also close the surrounding layer.
+  useDismissLayer({
+    isOpen,
+    getContainer: () => containerRef.current,
+    onDismiss: close,
+    eventType: 'pointerdown',
+    dismissWhenContainerMissing: true
+  })
 
   return (
     <div ref={containerRef} className="relative @min-[560px]:hidden">

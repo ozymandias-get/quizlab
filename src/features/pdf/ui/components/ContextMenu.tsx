@@ -6,6 +6,8 @@ import type { LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { useDismissLayer } from '../hooks/useDismissLayer'
+
 export interface MenuItem {
   label: string
   icon?: LucideIcon
@@ -30,28 +32,25 @@ function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
 
   const setMenuRef = useMenuKeyboardNavigation(menuRef, { onClose })
 
+  // Mounted only while the menu is shown (the parent renders it
+  // conditionally), so the layer is open for this component's whole lifetime.
+  // Scroll/resize also dismiss: the anchor point stops meaning anything once
+  // the page under it moves. Escape stays with the menu's own keyboard
+  // handler above, not a document listener.
+  useDismissLayer({
+    isOpen: true,
+    getContainer: () => menuRef.current,
+    onDismiss: onClose,
+    dismissOnScroll: true,
+    dismissOnResize: true
+  })
+
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        onClose()
-      }
-    }
-
-    const handleScroll = () => onClose()
-    const handleResize = () => onClose()
-
-    document.addEventListener('mousedown', handleClickOutside)
-    window.addEventListener('scroll', handleScroll, true)
-    window.addEventListener('resize', handleResize)
-
     const preventDefault = (e: Event) => e.preventDefault()
     const menuNode = menuRef.current
     menuNode?.addEventListener('contextmenu', preventDefault)
 
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-      window.removeEventListener('scroll', handleScroll, true)
-      window.removeEventListener('resize', handleResize)
       menuNode?.removeEventListener('contextmenu', preventDefault)
     }
   }, [onClose])

@@ -18,6 +18,7 @@ import {
   useState
 } from 'react'
 
+import { useDismissLayer } from '../hooks/useDismissLayer'
 import OverflowMenu from './OverflowMenu'
 import PdfTabItem from './PdfTabItem'
 import type { ContextMenuState } from './pdfTabStripUtils'
@@ -201,16 +202,13 @@ function PdfTabStrip({
     })
   }, [])
 
-  useEffect(() => {
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!contextMenu) return
-      const menuEl = document.getElementById('tab-context-menu')
-      if (menuEl && !menuEl.contains(event.target as Node)) setContextMenu(null)
-    }
-
-    document.addEventListener('mousedown', handlePointerDown)
-    return () => document.removeEventListener('mousedown', handlePointerDown)
-  }, [contextMenu])
+  // The menu is a portal rendered by `TabContextMenu`, addressed by id rather
+  // than a ref this strip owns, so the container is resolved per press.
+  useDismissLayer({
+    isOpen: contextMenu !== null,
+    getContainer: () => document.getElementById('tab-context-menu'),
+    onDismiss: () => setContextMenu(null)
+  })
 
   if (!tabs || tabs.length === 0) return null
 

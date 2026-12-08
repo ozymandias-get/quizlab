@@ -1,0 +1,99 @@
+import { useEffect, useRef } from 'react'
+
+interface UseDismissLayerOptions {
+  /** Layer visibility; listeners bind only while this is `true`. */
+  isOpen: boolean
+  /** Resolves the layer element at event time (`null` before mount / after teardown). */
+  getContainer: () => HTMLElement | null
+  /** Called on an outside press (and on scroll/resize when those are enabled). */
+  onDismiss: () => void
+  /**
+   * Document event that counts as an outside press. Defaults to `mousedown`;
+   * the compact toolbar menu deliberately listens to `pointerdown` instead so
+   * touch presses dismiss it too.
+   */
+  eventType?: 'mousedown' | 'pointerdown'
+  /**
+   * When set, Escape is captured on `window` (before any document-level
+   * handlers), `preventDefault`ed, and handed to this callback — e.g. so the
+   * overflow menu can restore focus to its trigger. Layers whose Escape is
+   * owned by the menu's own keyboard handler omit this entirely.
+   */
+  onEscape?: () => void
+  /** Also dismiss on window scroll (capture phase), as the context menu does. */
+  dismissOnScroll?: boolean
+  /** Also dismiss on window resize, as the context menu does. */
+  dismissOnResize?: boolean
+  /**
+   * Dismiss even when `getContainer()` cannot resolve an element. Defaults to
+   * `false` (an unresolvable container never dismisses); the compact toolbar
+   * menu closes on `!container?.contains(target)`, i.e. also when missing.
+   */
+  dismissWhenContainerMissing?: boolean
+}
+
+/**
+ * Outside-press / Escape dismissal shared by the PDF tab-strip and toolbar
+ * menus. The listeners live only while `isOpen`; callbacks and the container
+ * getter are read through refs, so their identities never rebind the effect —
+ * wiring stays exactly as each menu had it, with the deliberate per-menu
+ * differences carried as options above.
+ */
+export function useDismissLayer({
+  isOpen,
+  getContainer,
+  onDismiss,
+  eventType = 'mousedown',
+  onEscape,
+  dismissOnScroll = false,
+  dismissOnResize = false,
+  dismissWhenContainerMissing = false
+}: UseDismissLayerOptions): void {
+  const getContainerRef = useRef(getContainer)
+  getContainerRef.current = getContainer
+  const onDismissRef = useRef(onDismiss)
+  onDismissRef.current = onDismiss
+  const onEscapeRef = useRef(onEscape)
+  onEscapeRef.current = onEscape
+
+  const escapeEnabled = onEscape !== undefined
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handleOutsidePress = (event: MouseEvent) => {
+      const container = getContainerRef.current()
+      if (container && container.contains(event.target as Node)) return
+      if (!container && !dismissWhenContainerMissing) return
+      onDismissRef.current()
+    }
+    document.addEventListener(eventType, handleOutsidePress)
+
+    const handleScroll = () => onDismissRef.current()
+    if (dismissOnScroll) window.addEventListener('scroll', handleScroll, true)
+
+    const handleResize = () => onDismissRef.current()
+    if (dismissOnResize) window.addEventListener('resize', handleResize)
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      onEscapeRef.current?.()
+    }
+    if (escapeEnabled) window.addEventListener('keydown', handleKeyDown, true)
+
+    return () => {
+      document.removeEventListener(eventType, handleOutsidePress)
+      if (dismissOnScroll) window.removeEventListener('scroll', handleScroll, true)
+      if (dismissOnResize) window.removeEventListener('resize', handleResize)
+      if (escapeEnabled) window.removeEventListener('keydown', handleKeyDown, true)
+    }
+  }, [
+    isOpen,
+    eventType,
+    escapeEnabled,
+    dismissOnScroll,
+    dismissOnResize,
+    dismissWhenContainerMissing
+  ])
+}

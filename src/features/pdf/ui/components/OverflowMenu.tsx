@@ -11,8 +11,9 @@ import {
 } from '@shared/ui/components/primitives'
 
 import { X } from 'lucide-react'
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useRef, useState } from 'react'
 
+import { useDismissLayer } from '../hooks/useDismissLayer'
 import type { PdfTabActions } from './pdfTabStripUtils'
 
 interface OverflowMenuProps extends PdfTabActions {
@@ -42,32 +43,16 @@ function OverflowMenu({
     triggerRef.current?.focus()
   }, [triggerRef])
 
-  useEffect(() => {
-    if (!isOpen) return
-
-    const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target as Node
-      if (overflowRef.current && !overflowRef.current.contains(target)) {
-        setIsOpen(false)
-      }
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeAndRestoreFocus()
-      }
-    }
-
-    document.addEventListener('mousedown', handlePointerDown)
-    // Escape is captured on `window` so it runs before React Aria's global
-    // tooltip handler, which stops keydown propagation at `document` while a
-    // tooltip is open (the focused tab button is itself a tooltip trigger).
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      window.removeEventListener('keydown', handleKeyDown, true)
-    }
-  }, [isOpen, closeAndRestoreFocus])
+  // Outside `mousedown` closes; Escape is captured on `window` (inside the
+  // hook) so it runs before React Aria's global tooltip handler, which stops
+  // keydown propagation at `document` while a tooltip is open (the focused
+  // tab button is itself a tooltip trigger).
+  useDismissLayer({
+    isOpen,
+    getContainer: () => overflowRef.current,
+    onDismiss: () => setIsOpen(false),
+    onEscape: closeAndRestoreFocus
+  })
 
   const moreLabel = tr('tab_more', 'More tabs')
 
