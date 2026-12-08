@@ -1,15 +1,7 @@
+import { BrandImageIcon } from '../BrandImageIcon'
 import type { IconProps } from '../iconProps'
 import iconUrl from './assets/genspark.png'
 
-export default function AiBrandIcon({ className = 'w-5 h-5', style }: IconProps) {
-  return (
-    <img
-      src={iconUrl}
-      alt=""
-      aria-hidden="true"
-      draggable={false}
-      className={className}
-      style={style}
-    />
-  )
+export default function AiBrandIcon(props: IconProps) {
+  return <BrandImageIcon src={iconUrl} {...props} />
 }
