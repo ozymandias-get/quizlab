@@ -8,12 +8,11 @@ import { CloseIcon, SettingsIcon } from '@ui/components/Icons'
 import { memo, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import ResizableHandle from './modal/ResizableHandle'
 import { useHasDirtySettings } from './modal/settingsDirtyGuard'
 import SettingsModalContent from './modal/SettingsModalContent'
 import SettingsModalSidebar from './modal/SettingsModalSidebar'
-import { useResizableColumns } from './modal/useResizableColumns'
 import { useSettingsModalState } from './modal/useSettingsModalState'
+import { useSettingsSidebarLayout } from './modal/useSettingsSidebarLayout'
 
 interface SettingsModalProps {
   isOpen: boolean
@@ -65,7 +64,7 @@ const SettingsModal = memo(function SettingsModal({
     initialFocusRef: closeButtonRef
   })
 
-  const { sidebarWidth, handleSidebarResize, containerRef, isCompact } = useResizableColumns()
+  const { containerRef, isCompact } = useSettingsSidebarLayout()
 
   if (!isOpen) {
     return null
@@ -123,19 +122,8 @@ const SettingsModal = memo(function SettingsModal({
               setActiveTab={setActiveTab}
               sidebarScrollRef={sidebarScrollRef}
               sidebarSections={sidebarSections}
-              sidebarWidth={sidebarWidth}
               isCompact={isCompact}
             />
-
-            {!isCompact && (
-              <div className="max-[768px]:hidden">
-                <ResizableHandle
-                  onResize={handleSidebarResize}
-                  value={sidebarWidth}
-                  label="Resize settings sidebar"
-                />
-              </div>
-            )}
 
             <SettingsModalContent
               activeTab={activeTab}

@@ -10,7 +10,6 @@ interface SettingsModalSidebarProps {
   setActiveTab: (id: string) => void
   sidebarScrollRef: RefObject<HTMLDivElement | null>
   sidebarSections: SettingsSidebarSection[]
-  sidebarWidth: number
   isCompact: boolean
 }
 
@@ -19,15 +18,15 @@ const SettingsModalSidebar = memo(function SettingsModalSidebar({
   setActiveTab,
   sidebarScrollRef,
   sidebarSections,
-  sidebarWidth,
   isCompact
 }: SettingsModalSidebarProps) {
   const { t } = useTranslation()
 
   return (
     <aside
-      className="border-border relative flex min-w-0 shrink-0 flex-col border-r bg-[var(--background-secondary)]"
-      style={{ width: sidebarWidth }}
+      className={`border-border relative flex shrink-0 flex-col border-r bg-[var(--background-secondary)] ${
+        isCompact ? 'w-14' : 'w-60'
+      }`}
     >
       <div
         className={`relative flex h-full min-h-0 flex-col ${isCompact ? 'p-1.5' : 'p-3 sm:p-4'}`}
