@@ -17,9 +17,9 @@ import * as React from 'react'
  *     so the pointer can cross into it and never come back. Every open tooltip
  *     therefore registers a closer and one shared set of document listeners
  *     closes them on the next real interaction.
- *  2. The historical compound API (`Tooltip` + `TooltipTrigger` +
- *     `TooltipContent`) used across ~90 call sites, so the component swap stayed
- *     mechanical instead of rewriting every toolbar.
+ *  2. The shared compound API (`Tooltip` + `TooltipTrigger` +
+ *     `TooltipContent`) used across ~90 call sites, keeping toolbar rendering
+ *     independent of HeroUI's lower-level trigger wiring.
  *
  * The trigger deliberately renders HeroUI's own `Tooltip.Trigger`: React Aria
  * registers the anchor and hands out the hover/focus handlers through that
@@ -100,8 +100,7 @@ function detachGlobalDismiss(): void {
 
 /**
  * HeroUI v3 has no tooltip provider, but the app still mounts one globally.
- * It carries the default delay so a single `delayDuration` on the provider
- * keeps working exactly like the Radix-era API.
+ * It carries the default delay for every tooltip that does not set one.
  */
 const TooltipDelayContext = React.createContext<number | undefined>(undefined)
 

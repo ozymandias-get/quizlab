@@ -124,7 +124,7 @@ describe('dock ↔ PDF integration', () => {
       registerDomSlot(AI_DRAFT_SLOT_ID, slot)
     })
     // Provider ağacın **içinde** kalır; `rerender` sarmalayıcıyı düşürürse
-    // Radix "Tooltip must be used within TooltipProvider" ile patlar.
+    // tooltip içeriği gerekli context'i kaybeder.
     const tree = () => (
       <TooltipProvider delayDuration={0}>
         <AiDraftLayer hasContent>

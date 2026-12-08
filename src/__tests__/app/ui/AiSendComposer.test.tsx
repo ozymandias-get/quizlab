@@ -402,7 +402,7 @@ describe('AiSendComposer (compact draft)', () => {
 
     it('stays open for a click on a portalled surface it owns', () => {
       openPanel()
-      // Radix bu yüzeyleri <body> altına portal eder; dock onları "dışarı" saymaz.
+      // HeroUI bu yüzeyleri <body> altına portal eder; dock onları "dışarı" saymaz.
       // Kapsam bilinçli olarak dar: yalnızca bu dock'un portalladığı yüzeyler
       // `data-draft-portal` taşır.
       const selectList = document.createElement('div')
