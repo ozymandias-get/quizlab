@@ -240,8 +240,10 @@ function hasLocatorGroup(
  * effective canonical config (`resolveConfigForHostname`) as the merge base so
  * picking one field on a subdomain does not shadow the inherited other field,
  * `waitFor`, or `submitMode`.
+ *
+ * The selector state that a compare-and-swap write is allowed to replace is
+ * the `expectedTimestamp` / `expectedSignature` pair in `options`.
  */
-/** The selector state that a compare-and-swap write is allowed to replace. */
 export async function saveAiConfigPatch(
   hostname: string,
   config: AiSelectorConfig,

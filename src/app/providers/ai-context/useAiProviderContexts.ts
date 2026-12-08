@@ -1,8 +1,3 @@
-import type { AiPlatform } from '@shared-core/types'
-import type { AiContentController } from '@shared-core/types/aiContent'
-
-import type { AiSendOptions } from '@features/ai'
-
 import { useMemo } from 'react'
 
 import type {
@@ -13,49 +8,42 @@ import type {
   AiModelActions,
   AiModelsCatalogSliceState,
   AiRegistryMetaSliceState,
-  AiSendResult,
   AiSessionActions,
   AiSessionUiPrefsSliceState,
   AiTabActions,
   AiTabFocusSliceState,
   AiTabsListSliceState,
-  AiViewRequestNonceState,
-  OpenAiWorkspaceOptions,
-  Tab
+  AiViewRequestNonceState
 } from '../ai/types'
 
-interface UseAiProviderContextsParams {
-  tabs: Tab[]
-  activeTabId: string
-  currentAI: string
-  aiViewRequestNonce: number
-  isRegistryLoaded: boolean
-  chromeUserAgent: string
-  aiRegistry: Record<string, AiPlatform>
-  enabledModels: string[]
-  favoriteModels: string[]
-  defaultAiModel: string
-  autoSend: boolean
-  getContentController: (tabId?: string) => AiContentController | null
-  hasActiveContent: boolean
-  addTab: (modelId: string) => string
-  handleCloseTab: (tabId: string) => void
-  setActiveTab: (tabId: string) => void
-  openAiWorkspace: (modelId: string, options?: OpenAiWorkspaceOptions) => string
-  moveTab: (tabId: string, targetId: string, placeAfter: boolean) => void
-  setEnabledModels: (models: string[]) => void
-  setFavoriteModels: (models: string[]) => void
-  toggleFavoriteModel: (model: string) => void
-  setDefaultAiModel: (model: string) => void
-  setAutoSend: (value: boolean) => void
-  toggleAutoSend: () => void
-  registerContent: (id: string, instance: AiContentController | null) => void
-  reloadActiveContent: () => void
-  sendTextToAI: (text: string, options?: AiSendOptions) => Promise<AiSendResult>
-  sendImageToAI: (imageData: string, options?: AiSendOptions) => Promise<AiSendResult>
-  sendBulkToAI?: (imageDataUrls: string[], options?: AiSendOptions) => Promise<AiSendResult>
-  cancelOngoing: () => void
-}
+/**
+ * The hook's inputs are exactly the context slices it publishes, read from the
+ * provider above it plus the two values that have no slice of their own: the
+ * registry (published as `aiSites`) and the close handler that wraps the raw
+ * `closeTab` with the managed-view teardown.
+ *
+ * Composed from the exported slice/action types instead of restating their
+ * fields, so a slice that gains a member cannot drift from what the provider
+ * passes in.
+ */
+type UseAiProviderContextsParams = AiTabsListSliceState &
+  AiTabFocusSliceState &
+  AiViewRequestNonceState &
+  AiRegistryMetaSliceState &
+  AiModelsCatalogSliceState &
+  AiSessionUiPrefsSliceState &
+  AiContentState &
+  AiContentPresenceState &
+  Pick<AiTabActions, 'addTab' | 'setActiveTab' | 'openAiWorkspace' | 'moveTab'> &
+  Pick<
+    AiModelActions,
+    'setEnabledModels' | 'setFavoriteModels' | 'toggleFavoriteModel' | 'setDefaultAiModel'
+  > &
+  Pick<AiSessionActions, 'setAutoSend' | 'toggleAutoSend'> &
+  Pick<AiContentHostActions, 'registerContent' | 'reloadActiveContent'> &
+  Pick<AiMessagingActions, 'sendTextToAI' | 'sendImageToAI' | 'sendBulkToAI' | 'cancelOngoing'> & {
+    handleCloseTab: AiTabActions['closeTab']
+  }
 
 export function useAiProviderContexts(params: UseAiProviderContextsParams) {
   const {
@@ -65,7 +53,7 @@ export function useAiProviderContexts(params: UseAiProviderContextsParams) {
     aiViewRequestNonce,
     isRegistryLoaded,
     chromeUserAgent,
-    aiRegistry,
+    aiSites,
     enabledModels,
     favoriteModels,
     defaultAiModel,
@@ -109,8 +97,8 @@ export function useAiProviderContexts(params: UseAiProviderContextsParams) {
   )
 
   const modelsCatalogValue = useMemo<AiModelsCatalogSliceState>(
-    () => ({ enabledModels, favoriteModels, defaultAiModel, aiSites: aiRegistry }),
-    [enabledModels, favoriteModels, defaultAiModel, aiRegistry]
+    () => ({ enabledModels, favoriteModels, defaultAiModel, aiSites }),
+    [enabledModels, favoriteModels, defaultAiModel, aiSites]
   )
 
   const sessionUiPrefsSliceValue = useMemo<AiSessionUiPrefsSliceState>(

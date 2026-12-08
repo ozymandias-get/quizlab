@@ -165,7 +165,7 @@ function AiProvider({ children }: { children: ReactNode }) {
     aiViewRequestNonce,
     isRegistryLoaded,
     chromeUserAgent,
-    aiRegistry,
+    aiSites: aiRegistry,
     enabledModels,
     defaultAiModel,
     autoSend,

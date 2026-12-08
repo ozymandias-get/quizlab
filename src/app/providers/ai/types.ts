@@ -5,6 +5,8 @@ import type { AiSendOptions, AiSendResult } from '@features/ai'
 
 import type { Dispatch, SetStateAction } from 'react'
 
+import type { PdfSourceMeta } from './pdfSource'
+
 export type { AiSendResult }
 
 /**
@@ -29,8 +31,6 @@ export const NO_SEND_RESULT: AiSendResult = {
   error: 'cancelled',
   stage: 'uncertain'
 }
-
-import type { PdfSourceMeta } from './pdfSource'
 
 /**
  * One persisted tab row.
