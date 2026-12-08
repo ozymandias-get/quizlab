@@ -1,5 +1,7 @@
 import type { UpdateCheckResult } from '@shared-core/types'
 
+import { readBlobAsDataUrl } from '@shared/lib/readBlobAsDataUrl'
+
 import { useTranslation } from 'react-i18next'
 
 import { useElectronMutation, useElectronQuery } from '../useElectron'
@@ -57,18 +59,9 @@ function pngBytesToDataUrl(bytes: Uint8Array): Promise<string | null> {
   // An empty capture is not an image; FileReader would otherwise turn it into
   // the truthy string "data:image/png;base64," and report a false success.
   if (!bytes || bytes.byteLength === 0) return Promise.resolve(null)
-  return new Promise((resolve) => {
-    try {
-      const reader = new FileReader()
-      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null)
-      reader.onerror = () => resolve(null)
-      // Copy into a fresh ArrayBuffer-backed view: `BlobPart` does not accept a
-      // view that might be backed by a SharedArrayBuffer.
-      reader.readAsDataURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' }))
-    } catch {
-      resolve(null)
-    }
-  })
+  // Copy into a fresh ArrayBuffer-backed view: `BlobPart` does not accept a
+  // view that might be backed by a SharedArrayBuffer.
+  return readBlobAsDataUrl(new Blob([new Uint8Array(bytes)], { type: 'image/png' }))
 }
 
 export function useCaptureScreen() {

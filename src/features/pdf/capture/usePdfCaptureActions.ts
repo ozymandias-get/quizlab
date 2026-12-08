@@ -45,6 +45,7 @@ import { useToastActions } from '@app/providers'
 import { buildPdfSourceMeta } from '@app/providers/ai/pdfSource'
 import type { AiDraftImageItem } from '@app/providers/ai/types'
 import { Logger } from '@shared/lib/logger'
+import { readBlobAsDataUrl } from '@shared/lib/readBlobAsDataUrl'
 
 import { useCallback, useEffect, useRef } from 'react'
 
@@ -53,20 +54,6 @@ import { findPageCanvas } from './findPageCanvas'
 
 type CaptureMeta = Pick<AiDraftImageItem, 'page' | 'captureKind'> & {
   source?: AiDraftImageItem['source']
-}
-
-/** Read a Blob back as a data URL without blocking the renderer thread. */
-function readBlobAsDataUrl(blob: Blob): Promise<string | null> {
-  return new Promise((resolve) => {
-    try {
-      const reader = new FileReader()
-      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null)
-      reader.onerror = () => resolve(null)
-      reader.readAsDataURL(blob)
-    } catch {
-      resolve(null)
-    }
-  })
 }
 
 /**
