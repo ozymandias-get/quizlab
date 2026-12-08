@@ -581,10 +581,8 @@ on this runtime, and "fit" is a computed number, not a name.
 - State: `native/useNativePdfScaleState.ts` (numeric, clamped, fit applied once
   per document identity to avoid a fit→render→resize→fit loop).
 - Inputs, all landing on one coalesced `zoomTo` channel:
-  `viewport/usePdfCtrlWheelZoom.ts` (capture phase, 40 ms throttle),
-  `viewport/usePdfResizeRefit.ts` (debounced refit),
-  `viewport/usePdfViewerZoomIpc.ts` (context-menu zoom items arriving over
-  `TRIGGER_PDF_VIEWER_ZOOM` — renderer PDF zoom, never `webContents` zoom).
+  `viewport/usePdfCtrlWheelZoom.ts` (capture phase, 40 ms throttle) and
+  `viewport/usePdfResizeRefit.ts` (debounced refit).
 - Toolbar binding: `native/nativeZoomControls.tsx` adapts native scale state to
   the render-prop contract `PdfToolbar` already has, so the shared toolbar needs
   no native-specific branch.

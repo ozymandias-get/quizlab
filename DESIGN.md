@@ -383,9 +383,6 @@ These are deliberate, not missed migrations:
 - **`PdfPageNav`.** Click-to-edit, commit-on-blur, revert notice and
   ArrowUp/ArrowDown stepping are a stricter contract than `NumberField`;
   no other numeric input needs NumberField today.
-- **`ModelSelector`.** A dense inline searchable model picker inside the send
-  composer. Its active-descendant keyboard model and trigger geometry are
-  preserved; data sections still use HeroUI `Select`.
 - **PDF thumbnail rail cell and recent-file row.** The thumbnail cell is a
   virtualised grid cell that hosts a PDF.js canvas; the recent row is a composite
   activation surface with sibling resume/relink/delete buttons, a Delete

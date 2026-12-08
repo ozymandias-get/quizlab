@@ -351,7 +351,7 @@ Alan özelinde mock'lar testin kendi yanında tutulur; örnekler için
 - **Pagination**: Liste endpoint'leri (varsa) sayfalı; ileride tüm liste gerekiyorsa limit + cursor sözleşmesi.
 - **Senkron engelleyen iş**: 50 ms+ süren her şey `async` veya web worker.
 - **Re-render**: parent memo'su olmadan tüketilen prop paketleri ya düz primitive olur ya context üzerinden paylaşılır.
-- **Lazy load**: route-level componentler `lazy(() => import('@features/...'))` ile yüklenir; pre-warm AI görünüm yüzeyi gibi yerlerde `scheduleIdlePrefetch` ile yapılır.
+- **Lazy load**: route-level componentler `lazy(() => import('@features/...'))` ile yüklenir; pre-warm AI görünüm yüzeyi gibi yerlerde `useAiSurfaceMount` (`src/shared/hooks/useAiViewMount.ts`: `requestIdleCallback`, 300ms timeout, yoksa 120ms fallback) ile yapılır.
 
 ## 18. Sürüm ve Süreç
 
