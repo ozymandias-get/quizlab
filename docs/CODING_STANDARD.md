@@ -224,7 +224,7 @@ Bu kural `STORAGE_KEYS`, `IPC_CHANNELS`, `SCREENSHOT_TYPES`, `APP_CONFIG` gibi t
 - `cn(...)` her zaman `@shared/lib/uiUtils`'tan alınır; `clsx`/`classnames` doğrudan kullanılmaz.
 - Tailwind utility class'ları `prettier-plugin-tailwindcss` ile otomatik sıralanır (`npm run format`). `w-4 h-4` yerine `h-4 w-4` şeklinde düzenlenir.
 - CSS dosyaları `npm run analyze:css` (Stylelint) ile denetlenir. `package.json#stylelint` yapılandırması projenin mevcut CSS kod stiline uyumludur.
-- `framer-motion` (`motion`) kullanımı: `prefers-reduced-motion` kontrolü `src/shared/hooks` veya ilgili component'te sağlanır.
+- Animasyonlar CSS utility'leriyle (`animate-surface-in`, `animate-fade-in`, `motion-*`) yazılır; `prefers-reduced-motion` tercihi `_animations.css` içindeki global kural tarafından karşılanır.
 - Erişilebilirlik: interaktif elementlerde `aria-*`, `role`, klavye etkileşimi, odak halkası zorunludur; `react/no-danger` ESLint kuralı warn seviyesindedir, üretim kodu `dangerouslySetInnerHTML` ile yazmaz.
 
 ### CSS Token Sistemi
@@ -233,50 +233,35 @@ Proje, Tailwind v4 `@theme` ile tanımlanmış merkezi bir token sistemine sahip
 
 **Z-index tokenları** (`src/shared/styles/index.css`):
 
-| Token                               | Değer            | Kullanım                      |
-| ----------------------------------- | ---------------- | ----------------------------- |
-| `--z-negative-10`                   | -10              | Ambient arkaplan katmanı      |
-| `--z-negative-2` / `--z-negative-1` | -2 / -1          | Glow / panel gölge katmanları |
-| `--z-panel-resizer`                 | 40               | Panel divider                 |
-| `--z-dropdown` → `--z-max`          | 100 → 2147483647 | Standart z-index skalası      |
+| Token                                     | Değer           | Kullanım                      |
+| ----------------------------------------- | --------------- | ----------------------------- |
+| `--z-negative-2` / `--z-negative-1`       | -2 / -1         | Glow / panel gölge katmanları |
+| `--z-panel-resizer`                       | 40              | Panel divider                 |
+| `--z-dropdown` / `--z-overlay`            | 100 / 200       | Menü / overlay katmanı        |
+| `--z-modal` / `--z-toast` / `--z-tooltip` | 300 / 400 / 500 | Modal / toast / tooltip       |
 
-`@utility` sınıfları: `z-negative-10`, `z-negative-2`, `z-negative-1`, `z-dropdown`, `z-overlay`, `z-modal`, `z-toast`, `z-tooltip`, `z-top`, `z-max`
+`@utility` sınıfları: `z-dropdown`, `z-overlay`, `z-modal`, `z-toast`, `z-tooltip`
 
 **Transition süre tokenları:**
 
 | Token                   | Süre  | Kullanım              |
 | ----------------------- | ----- | --------------------- |
-| `--duration-instant`    | 0ms   | Anlık                 |
-| `--duration-fast`       | 100ms | Çok hızlı geçişler    |
+| `--duration-fast`       | 90ms  | Çok hızlı geçişler    |
 | `--duration-normal`     | 150ms | Standart hover/geçiş  |
 | `--duration-slow`       | 200ms | Panel açılışları      |
-| `--duration-slower`     | 300ms | Opacity geçişleri     |
-| `--duration-deliberate` | 500ms | Belirgin animasyonlar |
-| `--duration-slowest`    | 900ms | Uzun animasyonlar     |
+| `--duration-slower`     | 260ms | Opacity geçişleri     |
+| `--duration-deliberate` | 360ms | Belirgin animasyonlar |
 
-`@utility` sınıfları: `motion-instant`, `motion-fast`, `motion-normal`, `motion-slow`, `motion-slower`, `motion-deliberate`, `motion-slowest`
+`@utility` sınıfları: `motion-fast`, `motion-normal`, `motion-slow`, `motion-slower`, `motion-deliberate`, `ease-standard`
 
-**Gölge sistemi:**
+**Gölge sistemi:** Renk ve gölge kararları `src/shared/styles/modules/_theme.css` içindedir; bileşenler HeroUI'nin semantik değişkenlerini (`--surface-shadow`, `--overlay-shadow`, `--field-shadow`) okur.
 
-| Token                 | CSS değeri                                                                   |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `--shadow-glass-sm`   | `rgba(0, 0, 0, 0.4)`                                                         |
-| `--shadow-glass-md`   | `rgba(0, 0, 0, 0.75)`                                                        |
-| `--shadow-ambient-sm` | `0 1px 2px var(--shadow-glass-sm)`                                           |
-| `--shadow-ambient-md` | `0 1px 2px var(--shadow-glass-sm), 0 24px 48px -12px var(--shadow-glass-md)` |
+**Kaydırma çubuğu renk tokenları** (`_theme.css`):
 
-`@utility` sınıfları: `shadow-ambient-sm`, `shadow-ambient-md`, `shadow-ambient-lg`, `shadow-ambient-xl`
+- `--app-scrollbar-thumb`: Scrollbar thumb rengi (light/dark uyumlu)
+- `--app-scrollbar-thumb-hover`: Hover durumu
 
-**Kaydırma çubuğu renk tokenları:**
-
-- `--color-scrollbar-thumb`: Scrollbar thumb rengi (light/dark uyumlu)
-- `--color-scrollbar-thumb-hover`: Hover durumu
-
-**Motion variantları (Tailwind v4):**
-
-- `motion-ok:` — `prefers-reduced-motion: no-preference` için conditional variant
-- `motion-not:` — `prefers-reduced-motion: reduce` için conditional variant
-  Kullanım: `<div class="motion-ok:opacity-100 motion-not:opacity-0">`
+**Motion:** `prefers-reduced-motion: reduce` tercihi `_animations.css` içindeki global kural tarafından karşılanır: animasyon ve geçiş süreleri sıfıra yaklaştırılır, gecikmeler kaldırılır. Ayrı `motion-ok:` / `motion-not:` variant'ları yoktur.
 
 ### Yazım Kuralları
 

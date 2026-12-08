@@ -140,7 +140,6 @@ function createManualChunks(id: string) {
   )
     return 'vendor-heroui'
   if (id.includes('lucide-react')) return 'vendor-lucide'
-  if (id.includes('react-colorful')) return 'vendor-colorful'
   if (id.includes('pdfjs-dist')) return 'vendor-pdf'
   if (id.includes('zustand')) return 'vendor-state'
   if (id.includes('clsx') || id.includes('tailwind-merge')) return 'vendor-ui-utils'
@@ -184,7 +183,6 @@ export default defineConfig({
               name: 'vendor-heroui'
             },
             { test: /lucide-react/, name: 'vendor-lucide' },
-            { test: /react-colorful/, name: 'vendor-colorful' },
             { test: /pdfjs-dist/, name: 'vendor-pdf' },
             { test: /zustand/, name: 'vendor-state' },
             {
