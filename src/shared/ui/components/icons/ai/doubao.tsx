@@ -1,17 +1,10 @@
+import { BrandSvgIcon } from '../BrandSvgIcon'
 import type { IconProps } from '../iconProps'
 
 /** Source: Lobe Icons 1.100.0 (MIT); see assets/README.md */
-export default function AiBrandIcon({ className = 'w-5 h-5', style }: IconProps) {
+export default function AiBrandIcon(props: IconProps) {
   return (
-    <svg
-      fill="currentColor"
-      fillRule="evenodd"
-      viewBox="0 0 24 24"
-      className={className}
-      style={style}
-      aria-hidden="true"
-    >
-      <title>Doubao</title>
+    <BrandSvgIcon title="Doubao" {...props}>
       <path
         d="M5.31 15.756c.172-3.75 1.883-5.999 2.549-6.739-3.26 2.058-5.425 5.658-6.358 8.308v1.12C1.501 21.513 4.226 24 7.59 24a6.59 6.59 0 002.2-.375c.353-.12.7-.248 1.039-.378.913-.899 1.65-1.91 2.243-2.992-4.877 2.431-7.974.072-7.763-4.5l.002.001z"
         fillOpacity=".5"
@@ -21,6 +14,6 @@ export default function AiBrandIcon({ className = 'w-5 h-5', style }: IconProps)
         d="M17.305 4.961a199.47 199.47 0 01-1.08-1.094c-.202-.213-.398-.419-.586-.622l-1.333-1.378c.151.615.648 2.786.869 5.617 3.288.395 6.185 1.898 7.396 2.8-1.306-1.275-3.475-3.487-5.266-5.323z"
         fillOpacity=".5"
       />
-    </svg>
+    </BrandSvgIcon>
   )
 }
