@@ -3,6 +3,8 @@ import type { AiContentController } from '@shared-core/types/aiContent'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { flushMicrotasks } from './aiContent.test-helpers'
+
 const { useManagedContentView } = await import('@shared/hooks/aiContent/useManagedContentView')
 
 /** Attach response for a view main has just created: entry load still in flight. */
@@ -98,9 +100,7 @@ async function mount(options = {}, attachHost = true) {
       utils.result.current.setHostElement(createHostElement())
     })
   }
-  await act(async () => {
-    await Promise.resolve()
-  })
+  await flushMicrotasks()
 
   return utils
 }
@@ -141,9 +141,7 @@ describe('useManagedContentView - view lifecycle', () => {
       (props: { isEnabled: boolean }) => useManagedContentView({ ...baseOptions, ...props }),
       { initialProps: { isEnabled: true } }
     )
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await flushMicrotasks()
 
     rerender({ isEnabled: false })
 
@@ -239,9 +237,7 @@ describe('useManagedContentView - view lifecycle', () => {
     act(() => {
       result.current.reload()
     })
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await flushMicrotasks()
 
     expect(aiViewClient.reload).toHaveBeenCalledWith({ viewId: 'tab-1' })
   })
@@ -344,15 +340,11 @@ describe('useManagedContentView - controller exposure', () => {
         useManagedContentView({ ...baseOptions, registerContent, ...props }),
       { initialProps: { isEnabled: false } }
     )
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await flushMicrotasks()
     expect(registerContent).not.toHaveBeenCalled()
 
     rerender({ isEnabled: true })
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await flushMicrotasks()
     expect(registerContent).toHaveBeenCalledTimes(1)
   })
 })
@@ -403,9 +395,7 @@ describe('useManagedContentView - a replacement WebContents', () => {
     act(() => {
       utils.result.current.setHostElement(createHostElement())
     })
-    await act(async () => {
-      for (let turn = 0; turn < 8; turn += 1) await Promise.resolve()
-    })
+    await flushMicrotasks(8)
     return { ...utils, sink } as Mounted & { sink: typeof sink }
   }
 
@@ -447,9 +437,7 @@ describe('useManagedContentView - a replacement WebContents', () => {
       })
       vi.advanceTimersByTime(1000)
     })
-    await act(async () => {
-      for (let turn = 0; turn < 8; turn += 1) await Promise.resolve()
-    })
+    await flushMicrotasks(8)
 
     // A replacement is a new WebContents with a new generation, and the URL the
     // guest currently reports is replayed into it.
@@ -497,9 +485,7 @@ describe('useManagedContentView - a replacement WebContents', () => {
       })
       vi.advanceTimersByTime(1000)
     })
-    await act(async () => {
-      for (let turn = 0; turn < 8; turn += 1) await Promise.resolve()
-    })
+    await flushMicrotasks(8)
 
     expect(aiViewClient.attach).toHaveBeenLastCalledWith(
       expect.objectContaining({ viewId: 'tab-1', restoredUrl: 'https://x.test/c/current' })
@@ -515,15 +501,11 @@ describe('useManagedContentView - a replacement WebContents', () => {
 
     // `isEnabled: false` is a destroy, and re-enabling it builds a new view.
     host.rerender({ ...baseOptions, revealAfterFirstLoad: true, isEnabled: false })
-    await act(async () => {
-      for (let turn = 0; turn < 8; turn += 1) await Promise.resolve()
-    })
+    await flushMicrotasks(8)
     expect(aiViewClient.destroy).toHaveBeenCalledWith({ viewId: 'tab-1' })
 
     host.rerender({ ...baseOptions, revealAfterFirstLoad: true, isEnabled: true })
-    await act(async () => {
-      for (let turn = 0; turn < 8; turn += 1) await Promise.resolve()
-    })
+    await flushMicrotasks(8)
     await waitFor(() => {
       expect(aiViewClient.attach).toHaveBeenCalledTimes(2)
     })

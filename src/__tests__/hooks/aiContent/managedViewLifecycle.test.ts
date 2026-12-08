@@ -1,5 +1,7 @@
-import { act, renderHook } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { flushMicrotasks } from './aiContent.test-helpers'
 
 const { useManagedViewRetirement } = await import('@shared/hooks/aiContent/managedViewLifecycle')
 
@@ -42,9 +44,7 @@ describe('useManagedViewRetirement', () => {
     const { rerender } = mount(['a', 'b', 'c'])
     rerender({ liveViewIds: ['c', 'b'] })
 
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await flushMicrotasks()
     expect(destroyedIds()).toEqual(['a'])
   })
 
@@ -53,9 +53,7 @@ describe('useManagedViewRetirement', () => {
     const { rerender } = mount(['a', 'b', 'c', 'd', 'e'])
     rerender({ liveViewIds: ['e'] })
 
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await flushMicrotasks()
     expect(destroyedIds().sort()).toEqual(['a', 'b', 'c', 'd'])
   })
 
@@ -63,9 +61,7 @@ describe('useManagedViewRetirement', () => {
     const { rerender } = mount(['a', 'b'])
     rerender({ liveViewIds: ['b'] })
 
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await flushMicrotasks()
     expect(destroyedIds()).toEqual(['a'])
 
     // A later render with the same membership must not re-destroy it: the id is
@@ -74,9 +70,7 @@ describe('useManagedViewRetirement', () => {
     rerender({ liveViewIds: ['b', 'c'] })
     rerender({ liveViewIds: ['b', 'c'] })
 
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await flushMicrotasks()
     expect(destroyedIds()).toEqual(['a'])
   })
 
@@ -84,9 +78,7 @@ describe('useManagedViewRetirement', () => {
     const { rerender } = mount(['a'])
     for (let i = 0; i < 10; i += 1) rerender({ liveViewIds: ['a'] })
 
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await flushMicrotasks()
     expect(aiViewClient.destroy).not.toHaveBeenCalled()
   })
 
@@ -102,9 +94,7 @@ describe('useManagedViewRetirement', () => {
     const { rerender } = mount([])
     rerender({ liveViewIds: [] })
 
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await flushMicrotasks()
     expect(aiViewClient.destroy).not.toHaveBeenCalled()
   })
 })

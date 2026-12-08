@@ -14,6 +14,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AiViewAttachResponse, AiViewEvent } from '@shared-core/types/aiView'
 
+import { makeController, trackNavigationUrls } from './aiContent.test-helpers'
+
 const aiViewClient = vi.hoisted(() => ({
   attach: vi.fn(),
   detach: vi.fn(),
@@ -39,9 +41,6 @@ vi.mock('@shared/lib/logger', () => ({
   reportSuppressedError: vi.fn()
 }))
 
-const { createAiContentController } =
-  await import('@shared/hooks/aiContent/createAiContentController')
-
 type Emitter = (event: AiViewEvent) => void
 
 let emit: Emitter = () => {}
@@ -63,9 +62,6 @@ function deferredAttach() {
   aiViewClient.attach.mockReturnValueOnce(promise)
   return deferred
 }
-
-const makeController = (viewId = 'tab-1') =>
-  createAiContentController({ viewId, source: { kind: 'ai-platform', modelId: 'chatgpt' } })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -140,8 +136,7 @@ describe('createAiContentController - state invariants', () => {
     expect(controller.isLoading?.()).toBe(false)
 
     // The generation is gone, so events from the destroyed view are filtered out.
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
     emit({
       viewId: 'tab-1',
       generation: 7,
@@ -247,8 +242,7 @@ describe('createAiContentController - attach/destroy race', () => {
     await attached
 
     // A late event for the dead generation must stay filtered out.
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
     emit({
       viewId: 'tab-1',
       generation: 99,
@@ -299,8 +293,7 @@ describe('createAiContentController - attach/destroy race', () => {
     expect(controller.isReady?.()).toBe(true)
     expect(controller.isDestroyed?.()).toBe(false)
     // The replacement generation is live again.
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
     emit({
       viewId: 'tab-1',
       generation: 8,
@@ -324,8 +317,7 @@ describe('createAiContentController - attach/destroy race', () => {
     await expect(fresh).resolves.toBe(true)
 
     // Generation 8 is the one main actually created; 7 never existed.
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
     emit({
       viewId: 'tab-1',
       generation: 7,

@@ -2,6 +2,8 @@ import type { AiViewEvent } from '@shared-core/types/aiView'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { makeController, trackNavigationUrls } from './aiContent.test-helpers'
+
 const aiViewClient = vi.hoisted(() => ({
   attach: vi.fn(),
   detach: vi.fn(),
@@ -24,9 +26,6 @@ const electronApi = vi.hoisted(() => ({ aiView: aiViewClient }))
 vi.mock('@shared/lib/electronApi', () => ({
   getElectronApi: () => electronApi
 }))
-
-const { createAiContentController } =
-  await import('@shared/hooks/aiContent/createAiContentController')
 
 type Emitter = (event: AiViewEvent) => void
 
@@ -62,9 +61,6 @@ beforeEach(() => {
   aiViewClient.detach.mockResolvedValue(true)
   aiViewClient.destroy.mockResolvedValue(true)
 })
-
-const makeController = (viewId = 'tab-1') =>
-  createAiContentController({ viewId, source: { kind: 'ai-platform', modelId: 'chatgpt' } })
 
 describe('createAiContentController - attach', () => {
   it('addresses the managed view by view id and registry key', async () => {
@@ -116,8 +112,7 @@ describe('createAiContentController - event bridge', () => {
     const controller = makeController('tab-1')
     await controller.attach()
 
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
 
     emit({
       viewId: 'tab-1',
@@ -141,8 +136,7 @@ describe('createAiContentController - event bridge', () => {
     const controller = makeController()
     await controller.attach()
 
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
 
     emit({
       viewId: 'tab-1',
@@ -172,8 +166,7 @@ describe('createAiContentController - event bridge', () => {
     )
 
     const controller = makeController()
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
 
     const attached = controller.attach()
     // The guest can finish its first navigation before the invoke resolves.
@@ -222,8 +215,7 @@ describe('createAiContentController - event bridge', () => {
     const controller = makeController()
     await controller.attach()
 
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
     controller.dispose()
 
     emit({
@@ -240,8 +232,7 @@ describe('createAiContentController - event bridge', () => {
     const controller = makeController('a')
     await controller.attach()
 
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
     controller.dispose()
 
     emit({
@@ -352,8 +343,7 @@ describe('createAiContentController - host and crash lifecycle', () => {
     aiViewClient.attach.mockResolvedValueOnce(freshAttachResponse(8, 'https://x.test/'))
     await controller.recreate()
 
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
     emit({
       viewId: 'tab-1',
       generation: 7,
@@ -455,8 +445,7 @@ describe('createAiContentController - destroy lifecycle', () => {
     const controller = makeController('tab-1')
     await controller.attach()
 
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
 
     await controller.destroy()
 
@@ -488,8 +477,7 @@ describe('createAiContentController - destroy lifecycle', () => {
       isMainFrame: true
     })
 
-    const seen: string[] = []
-    controller.subscribeEvent?.('did-navigate', (event) => seen.push(event.url))
+    const seen = trackNavigationUrls(controller)
     aiViewClient.attach.mockResolvedValueOnce(freshAttachResponse(8, 'https://chatgpt.com/c/keep'))
     await controller.attach('https://chatgpt.com/c/keep')
 
