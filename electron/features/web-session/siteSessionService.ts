@@ -35,6 +35,7 @@ import type {
   SiteSessionListResult
 } from '../../../shared/types/siteSession.js'
 import { Logger } from '../../core/logger.js'
+import { SerialTaskQueue } from '../../core/serialTaskQueue.js'
 import { nativeMessagingManager } from '../native-messaging/nativeMessagingManager.js'
 import {
   clearSiteSessionQuarantine,
@@ -86,7 +87,7 @@ export class SiteSessionService {
    * the selection the first one committed, instead of a snapshot taken before
    * the wipe started.
    */
-  private sourceOperation: Promise<unknown> = Promise.resolve()
+  private readonly sourceQueue = new SerialTaskQueue()
 
   constructor(deps: SiteSessionServiceDeps) {
     this.deps = deps
@@ -94,12 +95,7 @@ export class SiteSessionService {
 
   /** Runs a source change after the previous one finished. */
   private runSourceOperation<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.sourceOperation.catch(() => undefined).then(task)
-    this.sourceOperation = run.then(
-      () => undefined,
-      () => undefined
-    )
-    return run
+    return this.sourceQueue.run(task)
   }
 
   /**

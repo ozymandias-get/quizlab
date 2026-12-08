@@ -1,3 +1,4 @@
+import { SerialTaskQueue } from '../../core/serialTaskQueue.js'
 import type {
   PersistedExtensionProfile,
   PersistedExtensionProfiles,
@@ -21,7 +22,7 @@ export type ProfileLiveState = Omit<PersistedExtensionProfiles, 'version'>
  * queued write actually runs.
  */
 export class NativeMessagingSelectionWriter {
-  private selectionWrite: Promise<unknown> = Promise.resolve()
+  private readonly queue = new SerialTaskQueue()
 
   constructor(
     private readonly persistence: NativeMessagingProfileSnapshotWriter,
@@ -30,12 +31,7 @@ export class NativeMessagingSelectionWriter {
 
   /** Runs one selection write after the previous one finished. */
   runSelectionWrite<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.selectionWrite.catch(() => undefined).then(task)
-    this.selectionWrite = run.then(
-      () => undefined,
-      () => undefined
-    )
-    return run
+    return this.queue.run(task)
   }
 
   /**

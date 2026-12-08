@@ -3,6 +3,7 @@ import { app } from 'electron'
 import { APP_CONFIG } from '../../app/constants.js'
 import { measureCacheBreakdown } from '../cacheMonitor.js'
 import { Logger } from '../logger.js'
+import { SerialTaskQueue } from '../serialTaskQueue.js'
 import { cleanupOrphanedTempFiles, formatBytes } from './cacheCleanupHelpers.js'
 import { isIdleState } from './idle.js'
 import { cleanupExpiredCacheFiles, enforceSizeLimits } from './operations.js'
@@ -25,15 +26,10 @@ let startupCleanupCooldownUntil = 0
  * by the other sweep as a real error, and report inflated freed bytes. The
  * queue is process-local and promise-based, so it adds no polling or worker.
  */
-let cleanupTail: Promise<unknown> = Promise.resolve()
+const cleanupQueue = new SerialTaskQueue()
 
 function runWithCleanupLock<T>(task: () => Promise<T>): Promise<T> {
-  const run = cleanupTail.then(task, task)
-  cleanupTail = run.then(
-    () => undefined,
-    () => undefined
-  )
-  return run
+  return cleanupQueue.run(task)
 }
 
 function buildResult(
