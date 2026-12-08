@@ -403,10 +403,10 @@ export async function getCachedAiConfig(options: {
     // does. An enter-key site does not need a button at all, and a staged
     // candidate already covers its field while it earns promotion.
     const effectiveConfig = mergeAiConfigs(baseConfig, customConfig as AiConfig | null)
-    const effectiveSubmitMode =
-      normalizeSubmitMode(effectiveConfig.submitMode) ||
-      normalizeSubmitMode(baseConfig.submitMode) ||
-      'mixed'
+    // `mergeAiConfigs` already resolved the mode against the base (or returned
+    // the base itself for a null override), so re-normalizing the base here
+    // could only ever repeat the first link or the `'mixed'` fallback.
+    const effectiveSubmitMode = normalizeSubmitMode(effectiveConfig.submitMode) || 'mixed'
     const effectiveRepair = effectiveConfig.repair ?? null
     const hasStagedInput = Boolean(effectiveRepair?.input?.selector)
     const hasStagedButton = Boolean(effectiveRepair?.button?.selector)
