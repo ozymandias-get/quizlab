@@ -324,14 +324,23 @@ export function createShellIntegrationManager(adapter: ShellIntegrationAdapter) 
     await adapter.run(['delete', key, '/f'])
   }
 
-  async function install(label?: string): Promise<ShellIntegrationOperationResult> {
+  /**
+   * The environment when the Explorer menu can be managed, or the refusal that
+   * both install and remove return.
+   */
+  function resolveSupportedEnvironment():
+    | { env: ShellIntegrationEnvironment }
+    | { error: 'unsupported_platform' | 'unsupported_environment' } {
     const env = adapter.environment()
-    if (env.platform !== 'win32') {
-      return { success: false, error: 'unsupported_platform' }
-    }
-    if (!env.packaged) {
-      return { success: false, error: 'unsupported_environment' }
-    }
+    if (env.platform !== 'win32') return { error: 'unsupported_platform' }
+    if (!env.packaged) return { error: 'unsupported_environment' }
+    return { env }
+  }
+
+  async function install(label?: string): Promise<ShellIntegrationOperationResult> {
+    const supported = resolveSupportedEnvironment()
+    if ('error' in supported) return { success: false, error: supported.error }
+    const { env } = supported
 
     const menuLabel = label?.trim() || getShellMenuLabel()
     const command = `"${env.exePath}" "%1"`
@@ -362,13 +371,8 @@ export function createShellIntegrationManager(adapter: ShellIntegrationAdapter) 
   }
 
   async function remove(): Promise<ShellIntegrationOperationResult> {
-    const env = adapter.environment()
-    if (env.platform !== 'win32') {
-      return { success: false, error: 'unsupported_platform' }
-    }
-    if (!env.packaged) {
-      return { success: false, error: 'unsupported_environment' }
-    }
+    const supported = resolveSupportedEnvironment()
+    if ('error' in supported) return { success: false, error: supported.error }
 
     try {
       await assertRegistryReadable()
