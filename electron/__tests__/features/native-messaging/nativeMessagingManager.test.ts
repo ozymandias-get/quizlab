@@ -160,8 +160,10 @@ describe('NativeMessagingManager', () => {
       _extensionProtocolVersion: number | null
       _legacyConnectedAt: number
       _paired: boolean
-      _profilesLoadFailed: boolean
-      _profilesPersistenceError: string | null
+      _profilePersistence: {
+        loadFailed: boolean
+        persistenceError: string | null
+      }
     }
     state._profiles.clear()
     state._revokedProfiles.clear()
@@ -173,8 +175,8 @@ describe('NativeMessagingManager', () => {
     state._extensionProtocolVersion = null
     state._legacyConnectedAt = 0
     state._paired = false
-    state._profilesLoadFailed = false
-    state._profilesPersistenceError = null
+    state._profilePersistence.loadFailed = false
+    state._profilePersistence.persistenceError = null
   })
 
   afterEach(() => {
