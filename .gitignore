@@ -14,11 +14,7 @@ electron-builder.json
 
 # Tests & coverage
 coverage/
-.nyc_output/
 *.lcov
-
-# Mutation testing (stryker sandbox; default tempDirName, left behind on failure)
-.stryker-tmp
 
 # OS files
 .DS_Store
@@ -69,25 +65,15 @@ docs/superpowers/
 .gemini/
 AGENTS.md
 
-# Electron user data (local Chromium profiles, sessions)
-electron-user-data/
-chromium-profile/
-*.chromium/
-
 # Local databases & caches
 *.sqlite
 *.sqlite3
 *.db
 .venv/
 
-# PDF cache & generated content
-*.pdf.cache
-pdf-cache/
-
 # Screenshots, recordings, diagnostics
 screenshots/
 recordings/
-/diagnostics/
 *.heapsnapshot
 *.trace.json
 *.cpuprofile
@@ -128,16 +114,11 @@ __snapshots__/
 
 # Local uploads
 uploads/
-.local-uploads/
 
 # Performance profiling
 *.prof
 *.profile
 *.speedscope
-
-# Crash dumps
-*.dmp
-crashes/
 
 # Artifacts
 artifacts/

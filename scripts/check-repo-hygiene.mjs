@@ -11,7 +11,6 @@ const generatedPatterns = [
   /^dist-electron[/\\]/,
   /^release[/\\]/,
   /^coverage[/\\]/,
-  /^\.nyc_output[/\\]/,
   /^\.cache[/\\]/,
   /\.tsbuildinfo$/
 ]
