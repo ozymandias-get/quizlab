@@ -143,12 +143,7 @@ function createManualChunks(id: string) {
   if (id.includes('react-colorful')) return 'vendor-colorful'
   if (id.includes('pdfjs-dist')) return 'vendor-pdf'
   if (id.includes('zustand')) return 'vendor-state'
-  if (
-    id.includes('clsx') ||
-    id.includes('tailwind-merge') ||
-    id.includes('class-variance-authority')
-  )
-    return 'vendor-ui-utils'
+  if (id.includes('clsx') || id.includes('tailwind-merge')) return 'vendor-ui-utils'
   // Keep React core in main chunk for faster initial paint — splitting it
   // would add an extra request without caching benefit (changes with app code).
   return undefined
@@ -193,7 +188,7 @@ export default defineConfig({
             { test: /pdfjs-dist/, name: 'vendor-pdf' },
             { test: /zustand/, name: 'vendor-state' },
             {
-              test: /(?:clsx|tailwind-merge|class-variance-authority)/,
+              test: /(?:clsx|tailwind-merge)/,
               name: 'vendor-ui-utils'
             }
           ]
