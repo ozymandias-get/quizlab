@@ -15,7 +15,7 @@ import {
   TAB_STRIP_ROW_CLASS
 } from '@shared/ui/tabStripChrome'
 
-import { Settings, Sparkles } from 'lucide-react'
+import { Pin, RefreshCw, Settings, Sparkles } from 'lucide-react'
 import { memo, useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -23,8 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { createPinnedAiProject, savePinnedAiProject } from '../lib/pinnedProjects'
 import AiOverflowMenu from './aiTabStrip/AiOverflowMenu'
 import AiTabContextMenu from './aiTabStrip/AiTabContextMenu'
-import AiTabStripPinButton from './aiTabStrip/AiTabStripPinButton'
-import AiTabStripRefreshButton from './aiTabStrip/AiTabStripRefreshButton'
+import AiTabStripIconButton from './aiTabStrip/AiTabStripIconButton'
 import AiVisibleTabButton from './aiTabStrip/AiVisibleTabButton'
 import PinAiProjectDialog from './aiTabStrip/PinAiProjectDialog'
 import { useAiTabStripState } from './aiTabStrip/useAiTabStripState'
@@ -158,16 +157,18 @@ function AiTabStrip({
           onClick={onShowHome}
         />
 
-        <AiTabStripRefreshButton
+        <AiTabStripIconButton
+          icon={RefreshCw}
           disabled={Boolean(showHome) || tabs.length === 0 || !hasActiveContent}
           title={t('ai_home.refresh_page')}
-          onRefresh={reloadActiveContent}
+          onClick={reloadActiveContent}
         />
 
-        <AiTabStripPinButton
+        <AiTabStripIconButton
+          icon={Pin}
           disabled={tabs.length === 0}
           title={t('ai_home.pin_project')}
-          onPin={handleOpenPin}
+          onClick={handleOpenPin}
         />
 
         <div className={TAB_STRIP_DIVIDER_CLASS} aria-hidden />

@@ -41,23 +41,19 @@ export function useAiSessionStaleCheck(initialUrl: string | undefined, isActive:
   const isActiveRef = useRef(isActive)
   isActiveRef.current = isActive
 
-  useEffect(() => {
-    return () => {
-      staleCheckHandle.current?.cancel()
-      if (staleCheckTimerRef.current !== null) {
-        clearTimeout(staleCheckTimerRef.current)
-        staleCheckTimerRef.current = null
-      }
+  const cancelPendingCheck = useCallback(() => {
+    staleCheckHandle.current?.cancel()
+    if (staleCheckTimerRef.current !== null) {
+      clearTimeout(staleCheckTimerRef.current)
+      staleCheckTimerRef.current = null
     }
   }, [])
 
+  useEffect(() => cancelPendingCheck, [cancelPendingCheck])
+
   const handlePageSettled = useCallback(
     (content: AiContentController) => {
-      staleCheckHandle.current?.cancel()
-      if (staleCheckTimerRef.current !== null) {
-        clearTimeout(staleCheckTimerRef.current)
-        staleCheckTimerRef.current = null
-      }
+      cancelPendingCheck()
       if (!initialUrl) return
       if (!isActive) return
 
@@ -93,7 +89,7 @@ export function useAiSessionStaleCheck(initialUrl: string | undefined, isActive:
 
       staleCheckTimerRef.current = setTimeout(runCheck, 500)
     },
-    [initialUrl, isActive]
+    [initialUrl, isActive, cancelPendingCheck]
   )
 
   return { handlePageSettled }

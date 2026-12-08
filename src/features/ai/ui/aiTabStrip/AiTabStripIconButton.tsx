@@ -1,32 +1,33 @@
 import { ToolbarButton } from '@shared/ui/components/primitives'
 
-import { RefreshCw } from 'lucide-react'
-import { memo } from 'react'
+import { type ElementType, memo } from 'react'
 
-interface AiTabStripRefreshButtonProps {
+interface AiTabStripIconButtonProps {
   disabled?: boolean
+  icon: ElementType
   title: string
-  onRefresh: () => void
+  onClick: () => void
 }
 
-const AiTabStripRefreshButton = memo(function AiTabStripRefreshButton({
+const AiTabStripIconButton = memo(function AiTabStripIconButton({
   disabled,
+  icon,
   title,
-  onRefresh
-}: AiTabStripRefreshButtonProps) {
+  onClick
+}: AiTabStripIconButtonProps) {
   return (
     <div className="flex shrink-0">
       <ToolbarButton
-        icon={RefreshCw}
+        icon={icon}
         disabled={disabled}
         size="compact"
         tooltip={title}
         tooltipSide="top"
         tooltipAvoidCollisions={false}
-        onClick={onRefresh}
+        onClick={onClick}
       />
     </div>
   )
 })
 
-export default AiTabStripRefreshButton
+export default AiTabStripIconButton
