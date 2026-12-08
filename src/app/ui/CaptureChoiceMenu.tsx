@@ -1,8 +1,6 @@
 import type { SelectionMenuFeedback } from '@features/pdf'
 import { PdfSelectionMenu } from '@features/pdf'
 
-import { buildImageSourceHeader, buildTextSourceHeader } from '@app/providers/ai/pdfSource'
-import { blobUrlToDataUrl } from '@app/providers/app-tool/appToolUtils'
 import { useAppToolActions, useAppToolScreenshotState } from '@app/providers/AppToolContext'
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -10,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { computeCaptureMenuAnchor } from './captureChoiceMenu/computeCaptureMenuAnchor'
+import { useCaptureChoiceActions } from './captureChoiceMenu/useCaptureChoiceActions'
 
 /**
  * Yakalama sonrası ikili menü — alan görseli, tam sayfa görseli **ve tam sayfa
@@ -241,144 +240,26 @@ function CaptureChoiceMenu() {
     showFeedbackFor
   ])
 
-  /**
-   * Gönderim girdisinin beklediği formata getirir.
-   *
-   * Tam sayfa yakalamasının fallback yolları `blob:` URL'i üretebilir; API
-   * Chat ve görsel pipeline'ları ise yalnızca `data:image/` kabul eder.
-   * Dönüşüm **tek yerde**, gönderimden hemen önce yapılır — görsel sessizce
-   * kaybolmaz, dönüşüm hatası kullanıcıya gerçek bir hata olarak döner.
-   */
-  const toSendableDataUrl = useCallback(async (source: string) => {
-    if (!source.startsWith('blob:')) return source
-    return blobUrlToDataUrl(source)
-  }, [])
-
-  const handleSendDirect = useCallback(async () => {
-    const area = pendingAreaRef.current
-    const fullPage = pendingFullPageRef.current
-    const textCapture = pendingTextRef.current
-    const capture = area ?? fullPage ?? textCapture
-    // Koşunun kimliği **kaynak değil, yakalama kimliğidir**. Aynı `data:` URL'ini
-    // taşıyan iki yakalama bu sayede ayrı koşu olarak izlenir.
-    const captureId = capture?.id ?? null
-    // Metin için "kaynak" bir dataUrl değil, doğrudan metnin kendisidir.
-    const source = area?.dataUrl ?? fullPage?.dataUrl ?? textCapture?.text ?? null
-    const sourceMeta = area?.meta?.source ?? fullPage?.meta?.source ?? null
-    const textSourceMeta = textCapture?.meta?.source ?? null
-    if (!source || captureId === null || feedback === 'working') return
-    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current)
-    setFeedback('working')
-    // Kaynak bu andan itibaren gönderimin sorumluluğunda: yeni bir yakalama
-    // gelip bu yakalamayı düşürse bile kaynak iptal edilmez.
-    retainCaptureSource(captureId)
-    sendingRef.current = captureId
-    setSendingCaptureId(captureId)
-    /** Bu koşunun artık geçerli olup olmadığı — tek ve deterministik yanıt. */
-    const isCurrentRun = () => sendingRef.current === captureId
-    /**
-     * Koşu bittiğinde **hangi** yakalamanın hâlâ beklediği.
-     *
-     * Ref yalnızca render'da güncellendiği için değer, gönderim bitene kadarki
-     * son durumu verir. Araya giren B, A'dan farklı bir kimlik taşıdığı için
-     * karşılaştırma A'yı geçersiz kılar — A'nın sonucu B'ye uygulanmaz.
-     */
-    const stillPending = () => {
-      const current =
-        pendingAreaRef.current?.id ??
-        pendingFullPageRef.current?.id ??
-        pendingTextRef.current?.id ??
-        null
-      return current === captureId
-    }
-    try {
-      // Kaynak dönüşüm bitmeden iptal edilmez: `blobUrlToDataUrl` aynı URL'i
-      // okuyor, erken bir revoke burada hatayı tetiklerdi.
-      //
-      // Metin dalı görsel pipeline'ına girmez: ne blob dönüşümü ne de dataUrl
-      // vardır. Kaynak başlığı yine eklenir (`buildTextSourceHeader`) — iki yol
-      // arasında "AI sayfasında ne göründü?" farkı bırakmamak için.
-      const isTextRun = Boolean(textCapture) && !area && !fullPage
-      const dataUrl = isTextRun ? source : await toSendableDataUrl(source)
-      const header = isTextRun
-        ? buildTextSourceHeader(textSourceMeta)
-        : buildImageSourceHeader(sourceMeta)
-      const documentName = (isTextRun ? textSourceMeta : sourceMeta)?.docName
-      const sendOptions = {
-        ...(header ? { promptText: header } : {}),
-        ...(documentName ? { sourceDocument: { name: documentName } } : {})
-      }
-      const result = isTextRun
-        ? await sendTextDirectToAi(dataUrl, sendOptions)
-        : await sendImageDirectToAi(dataUrl, sendOptions)
-      if (!isCurrentRun()) return
-      // Kaynağın gönderim üzerindeki müsahadeti biter: ertelenmiş bir iptal
-      // varsa burada ve şimdi yapılır (yoksa kaynak sızar).
-      releaseCaptureSource(captureId)
-      const ours = stillPending()
-      if (result?.success) {
-        if (ours) {
-          // Kaynak artık gerekmiyor: yalnızca **hâlâ bizimki olan** yakalama
-          // normal kabul yolundan serbest bırakılır.
-          if (area) dismissPendingArea()
-          else if (fullPage) dismissPendingFullPage()
-          else if (textCapture) dismissPendingFullPageText()
-          setHiddenCaptureId((hidden) => (hidden === captureId ? null : hidden))
-          setFeedback('idle')
-        }
-        // Başka bir yakalama bekliyorsa menüsüne, konumuna ya da geri
-        // bildirimine **hiç dokunulmaz**.
-      } else if (ours) {
-        // Hata: menü geri gelir, kullanıcı tekrar deneyebilir veya vazgeçebilir.
-        // Otomatik tekrar **yok**: belirsiz bir teslimde aynı içeriği ikinci kez
-        // göndermek hedefte ikinci bir kopya bırakır.
-        setHiddenCaptureId((hidden) => (hidden === captureId ? null : hidden))
-        showFeedbackFor('error', 2400)
-      }
-    } catch {
-      if (!isCurrentRun()) return
-      releaseCaptureSource(captureId)
-      if (!stillPending()) return
-      setHiddenCaptureId((hidden) => (hidden === captureId ? null : hidden))
-      showFeedbackFor('error', 2400)
-    } finally {
-      if (isCurrentRun()) {
-        sendingRef.current = null
-        // Ref değişikliği tek başına render üretmez; efektin "gönderim bitti
-        // mi?" sorusunu sorabilmesi için aynı bilgi state'e de yazılır.
-        setSendingCaptureId(null)
-      }
-    }
-  }, [
+  const { handleSendDirect, dismiss } = useCaptureChoiceActions({
+    pendingAreaRef,
+    pendingFullPageRef,
+    pendingTextRef,
+    pendingKey,
+    feedback,
+    showFeedbackFor,
+    setFeedback,
+    feedbackTimerRef,
+    setHiddenCaptureId,
+    sendingRef,
+    setSendingCaptureId,
+    retainCaptureSource,
+    releaseCaptureSource,
     dismissPendingArea,
     dismissPendingFullPage,
     dismissPendingFullPageText,
-    feedback,
-    releaseCaptureSource,
-    retainCaptureSource,
-    sendImageDirectToAi,
     sendTextDirectToAi,
-    showFeedbackFor,
-    toSendableDataUrl
-  ])
-
-  /**
-   * Kullanıcının kapatma eylemi.
-   *
-   * Gönderim sürerken bu yalnızca **görünümü** kapatır: kaynak, işlem bitmeden
-   * serbest bırakılamaz (gönderim onu okuyor). `dismissPending*` yalnızca
-   * gönderim bittiğinde (kabul edildi) veya gönderim yokken çağrılır.
-   */
-  const dismiss = useCallback(() => {
-    if (sendingRef.current) {
-      // Gizleme kimliğe bağlıdır: yeni bir yakalama bu gizlemeyi devralmaz.
-      setHiddenCaptureId(pendingKey)
-      return
-    }
-    if (pendingAreaRef.current) dismissPendingArea()
-    else if (pendingFullPageRef.current) dismissPendingFullPage()
-    else if (pendingTextRef.current) dismissPendingFullPageText()
-  }, [dismissPendingArea, dismissPendingFullPage, dismissPendingFullPageText, pendingKey])
+    sendImageDirectToAi
+  })
 
   const hasPending =
     (!!pendingAreaCapture || !!pendingFullPageCapture || !!pendingFullPageTextCapture) &&
