@@ -1,5 +1,7 @@
 import { spawn } from 'child_process'
 
+import { ensureElectronRuntime } from './ensure-electron-runtime.mjs'
+
 const DEV_SERVER_URL = 'http://localhost:5173/'
 const DEV_SERVER_TIMEOUT_MS = 30000
 const DEV_SERVER_MARKERS = ['Quizlab Reader', '/app/main.tsx']
@@ -211,7 +213,10 @@ function shutdown(code = 0) {
 
 async function main() {
   try {
-    await Promise.all([ensureDevServerReady(), runBuildBackend()])
+    // ensureElectronRuntime() is independent of the other two steps, so a
+    // half-installed Electron runtime is repaired while Vite and the backend
+    // build are already running.
+    await Promise.all([ensureDevServerReady(), runBuildBackend(), ensureElectronRuntime()])
 
     launchElectron()
   } catch (error) {

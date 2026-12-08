@@ -341,7 +341,9 @@ npm run dev          # Vite geliştirme sunucusu + Electron
 `npm run dev` ana süreci derler, Vite'ı 5173 portunda başlatır (bu uygulama
 orada zaten sunuluyorsa onu yeniden kullanır) ve ardından Electron'u çalıştırır.
 Electron'un stderr çıktısındaki bilinen Chromium gürültüsünü süzer, geri kalanı
-olduğu gibi yazar.
+olduğu gibi yazar. `node_modules/electron` yarım kurulmuşsa (örneğin `Error
+loading V8 startup snapshot file`), Electron'u başlatmadan önce çalışma zamanını
+yeniden çıkarır.
 
 Diğer giriş noktaları:
 

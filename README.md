@@ -333,7 +333,9 @@ npm run dev          # Vite dev server + Electron
 
 `npm run dev` builds the main process, starts Vite on port 5173 (reusing it if
 this app is already being served there), then launches Electron. It filters known
-Chromium noise from Electron's stderr but prints everything else.
+Chromium noise from Electron's stderr but prints everything else. If
+`node_modules/electron` is half-installed (for example `Error loading V8 startup
+snapshot file`), it re-extracts the runtime before launching Electron.
 
 Other entry points:
 

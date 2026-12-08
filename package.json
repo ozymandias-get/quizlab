@@ -14,7 +14,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:web": "vite",
-    "dev:electron": "npm run build:backend && wait-on http://localhost:5173 && electron .",
+    "dev:electron": "node scripts/ensure-electron-runtime.mjs && npm run build:backend && wait-on http://localhost:5173 && electron .",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -350,7 +350,7 @@
       "src/index.html",
       "src/shared/styles/index.css",
       "electron/preload/displayMediaPickerPreload.ts",
-      "scripts/{dev,build-electron,check-repo-hygiene,check-version-consistency}.mjs",
+      "scripts/{dev,build-electron,check-repo-hygiene,check-version-consistency,ensure-electron-runtime}.mjs",
       "scripts/{check-audit,check-declaration-consistency,check-electron-security}.d.mts"
     ],
     "project": [
