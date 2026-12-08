@@ -2,9 +2,7 @@ import { usePrompts, useQuickAiPresets } from '@features/ai'
 
 import { useLocalStorage } from '@shared/hooks'
 import { cn } from '@shared/lib/uiUtils'
-import { IconButton } from '@shared/ui/components/primitives'
 
-import { ChevronDown, Loader2, Sparkles } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -12,7 +10,8 @@ import { composeDraftInstruction } from './aiSendComposer/composeDraftInstructio
 import DraftDockBar from './aiSendComposer/DraftDockBar'
 import DraftItemChips from './aiSendComposer/DraftItemChips'
 import DraftNoteField from './aiSendComposer/DraftNoteField'
-import DraftOverflowMenu from './aiSendComposer/DraftOverflowMenu'
+import DraftOutcomeAlert from './aiSendComposer/DraftOutcomeAlert'
+import DraftPanelHeader from './aiSendComposer/DraftPanelHeader'
 import DraftPromptSection from './aiSendComposer/DraftPromptSection'
 import DraftSendControls, { DraftSendButton } from './aiSendComposer/DraftSendControls'
 import type { AiSendComposerProps, ComposerPayload } from './aiSendComposer/types'
@@ -56,7 +55,8 @@ interface ExtendedComposerProps extends AiSendComposerProps {
  * PDF ile arasında hava bırakır; kapalıyken bir hap şeklinde küçülür.
  *
  * Sorumluluklar `aiSendComposer/` altındaki modüllere ayrılmıştır:
- * DraftDockBar (kapalı hap), DraftItemChips (içerikler),
+ * DraftDockBar (kapalı hap), DraftPanelHeader (başlık), DraftItemChips (içerikler),
+ * DraftOutcomeAlert (sonuç açıklaması),
  * DraftPromptSection (hızlı işlem + kayıtlı prompt), DraftNoteField (ek talimat),
  * DraftSendControls (gönderim), DraftOverflowMenu (ikincil işlemler).
  * Bu dosya yalnızca durum ve besteleri kurar.
@@ -429,76 +429,15 @@ function AiSendComposer({
               'border-border bg-surface animate-surface-in flex max-h-[min(26rem,calc(100dvh-8rem))] min-h-0 flex-col rounded-2xl border shadow-[var(--overlay-shadow)] motion-reduce:animate-none'
             )}
           >
-            {/* A — Başlık: ikon rozeti + ad + sayı rozeti tek hizada okunur.
-                `relative z-[2]` açılan taşma menüsünü, alttaki kaydırılabilir
-                gövdenin üstünde tutar. */}
-            <header className="border-border relative z-[2] flex h-10 shrink-0 items-center gap-2 rounded-t-2xl border-b px-3.5">
-              <span
-                style={
-                  sendFeedback !== 'error' && sendFeedback !== 'incomplete'
-                    ? {
-                        color: 'var(--selection-color-source, var(--accent))',
-                        backgroundColor:
-                          'color-mix(in oklch, var(--selection-color-source, var(--accent)) 15%, transparent)'
-                      }
-                    : undefined
-                }
-                className={cn(
-                  'flex size-6 shrink-0 items-center justify-center rounded-full transition-colors',
-                  sendFeedback === 'error'
-                    ? 'border-danger/30 bg-danger/12 text-danger border'
-                    : sendFeedback === 'incomplete'
-                      ? 'border-warning/30 bg-warning/12 text-warning border'
-                      : 'bg-default text-accent'
-                )}
-                aria-hidden
-              >
-                {isSending ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="size-3.5" />
-                )}
-              </span>
-              <p className="text-ql-12 text-foreground tracking-ql-tight shrink-0 font-semibold">
-                {t('ai_draft_badge')}
-              </p>
-              <span
-                style={
-                  totalItems > 0
-                    ? {
-                        color: 'var(--selection-color-source, var(--accent))',
-                        backgroundColor:
-                          'color-mix(in oklch, var(--selection-color-source, var(--accent)) 14%, transparent)'
-                      }
-                    : undefined
-                }
-                className={cn(
-                  'text-ql-10 shrink-0 rounded-full px-2 py-0.5 font-semibold tabular-nums transition-colors',
-                  totalItems > 0 ? 'bg-default text-accent' : 'text-muted bg-surface'
-                )}
-              >
-                {t('ai_draft_content_count', { count: totalItems })}
-              </span>
-              <span className="flex-1" />
-              <DraftOverflowMenu
-                onClearAll={handleClearAll}
-                totalItems={totalItems}
-                itemIds={draftItemIds}
-                disabled={isSending}
-              />
-              <IconButton
-                type="button"
-                variant="ghost"
-                size="compact"
-                onClick={() => handleClose(true)}
-                aria-label={t('ai_draft_close')}
-                aria-expanded
-                aria-controls="ai-draft-dock-body"
-                className="text-muted hover:text-foreground"
-              >
-                <ChevronDown className="size-3.5" aria-hidden />
-              </IconButton>
-            </header>
+            {/* A — Başlık (bkz. DraftPanelHeader). */}
+            <DraftPanelHeader
+              feedback={sendFeedback}
+              isSending={isSending}
+              totalItems={totalItems}
+              itemIds={draftItemIds}
+              onClearAll={handleClearAll}
+              onClose={() => handleClose(true)}
+            />
 
             {/* B — İçerikler + talimat alanı. Tek kaydırma yüzeyi. */}
             <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
@@ -507,25 +446,11 @@ function AiSendComposer({
               {isOutcomeVisible &&
                 (sendFeedback === 'error' || sendFeedback === 'incomplete') &&
                 lastError && (
-                  <div
-                    ref={alertRef}
-                    role="alert"
-                    className={cn(
-                      'mx-3 mb-2 rounded-xl border px-3 py-2',
-                      sendFeedback === 'incomplete'
-                        ? 'border-warning/25 bg-warning/10'
-                        : 'border-danger/25 bg-danger/10'
-                    )}
-                  >
-                    <p
-                      className={cn(
-                        'text-ql-11 leading-snug font-medium',
-                        sendFeedback === 'incomplete' ? 'text-warning' : 'text-danger'
-                      )}
-                    >
-                      {lastError}
-                    </p>
-                  </div>
+                  <DraftOutcomeAlert
+                    feedback={sendFeedback}
+                    message={lastError}
+                    alertRef={alertRef}
+                  />
                 )}
 
               {/* Talimat alanı — hızlı işlem, kayıtlı prompt ve kullanıcı notu
