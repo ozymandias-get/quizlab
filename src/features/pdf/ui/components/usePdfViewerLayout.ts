@@ -1,6 +1,7 @@
+import { PDF_NAVIGATION_LOCK_MS } from '@features/pdf/constants/pdfZoom'
+
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
-const NAVIGATION_CONTAINER_SIZE_LOCK_MS = 500
 const PANEL_RESIZE_THROTTLE_MS = 50
 
 /**
@@ -16,7 +17,7 @@ export function getResizeObserverInlineSize(entries: readonly ResizeObserverEntr
  * Tracks the container size via ResizeObserver, returning reactive state.
  *
  * Accepts optional guards to skip noisy resize events:
- * - `lastNavigationTimeRef` – ignores resizes within `NAVIGATION_CONTAINER_SIZE_LOCK_MS`
+ * - `lastNavigationTimeRef` – ignores resizes within `PDF_NAVIGATION_LOCK_MS`
  *   of a page navigation, preventing a viewer re-render during transitions.
  * - `isPanelResizing` – when `true`, resize events are throttled to `PANEL_RESIZE_THROTTLE_MS`
  *   instead of being skipped entirely, so the PDF continuously refits during drag.
@@ -52,7 +53,7 @@ export function useContainerSize(
           // triggering a viewer re-render via fitScale change.
           if (lastNavigationTimeRef && lastNavigationTimeRef.current > 0) {
             const elapsed = Date.now() - lastNavigationTimeRef.current
-            if (elapsed < NAVIGATION_CONTAINER_SIZE_LOCK_MS) {
+            if (elapsed < PDF_NAVIGATION_LOCK_MS) {
               return
             }
           }

@@ -99,7 +99,6 @@ import { useFitScale, useLastNavigationTime } from '@features/pdf/ui/components/
 import {
   usePdfCtrlWheelZoom,
   usePdfResizeRefit,
-  usePdfViewerZoomIpc,
   usePdfWheelNavigation
 } from '@features/pdf/ui/hooks'
 
@@ -318,21 +317,6 @@ export function useNativePdfController({
     goToNextPage,
     goToPreviousPage
   })
-
-  // The Electron PDF context menu's Zoom In / Zoom Out / Reset Zoom items. The
-  // hook is numeric and imports no viewer package, so the same three actions
-  // reach this controller's own rAF-coalesced channel, and `reset` lands on the
-  // same numeric fit scale `useNativePdfScaleState#fit` applies. Declared here
-  // rather than in the shared state hook so the subscription lives and dies with
-  // the native viewer: while `enabled` is false it is inert. Only one viewer is
-  // mounted at a time in the app's own composition — `App.tsx` swaps
-  // `MainWorkspace` for `FocusOverlay` — though `AnimatePresence` keeps the exiting
-  // overlay alive for its exit animation, so a second subscriber exists for that
-  // brief overlap and the `enabled` gate is what keeps it quiet.
-  usePdfViewerZoomIpc(zoomTo, scale, fitScale, isReady)
-
-  // Ctrl/Cmd + `-` / `=` / `0` are owned here, not by a viewer plugin. All three
-  // actions go through the same coalesced channel as every other zoom source.
 
   // `usePdfResizeRefit` is shared with the rest of the feature and is typed
   // numeric, so its debounce / cooldown / navigation-lock rules are what this

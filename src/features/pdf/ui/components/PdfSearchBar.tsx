@@ -124,7 +124,7 @@ function PdfSearchBar({
         // document pill intact and avoids squeezing page navigation and zoom.
         <div
           key="search"
-          className="z-dropdown border-border bg-overlay text-foreground absolute top-[calc(100%+0.5rem)] left-1/2 flex w-[min(26rem,calc(100cqw-1rem))] -translate-x-1/2 items-center gap-1.5 rounded-xl border p-2 shadow-[var(--overlay-shadow)]"
+          className="z-dropdown border-border bg-overlay text-foreground shadow-overlay absolute top-[calc(100%+0.5rem)] left-1/2 flex w-[min(26rem,calc(100cqw-1rem))] -translate-x-1/2 items-center gap-1.5 rounded-xl border p-2"
         >
           <BlurFade className="flex w-full items-center gap-1.5">
             <SearchField

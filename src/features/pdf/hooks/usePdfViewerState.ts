@@ -18,7 +18,6 @@ import {
   usePdfTextActions
 } from '../ui/hooks'
 import type { PdfViewerDocumentProps, UsePdfViewerStateReturn } from './pdfViewerStateTypes'
-import { usePdfViewerElectronScreenshot } from './usePdfViewerEffects'
 import { usePdfViewerMenuItems } from './usePdfViewerMenuItems'
 
 /** 20 px of container inset on each side, subtracted before the fit calculation. */
@@ -31,10 +30,9 @@ const CONTAINER_INSET_PX = 24
  *
  * The page and scale state belongs to `useNativePdfController`, which owns it
  * outright. The composition is therefore inverted: the controller is created
- * *here*, and the shared consumers — capture, pan, text actions, the context
- * menu, the Electron screenshot bridge — read its live page directly instead of a
- * value that lagged it by a render. `PdfViewerDocument` is pure JSX over what this
- * returns.
+ * *here*, and the shared consumers — capture, pan, text actions and the context
+ * menu — read its live page directly instead of a value that lagged it by a
+ * render. `PdfViewerDocument` is pure JSX over what this returns.
  *
  * ## What deliberately did not move
  *
@@ -125,10 +123,10 @@ export function usePdfViewerState(props: PdfViewerDocumentProps): UsePdfViewerSt
     searchLayerRef
   })
 
-  // The live page, mirrored into a ref for the two consumers that must read it at
-  // *call* time rather than at render: the crop screenshot's page metadata and the
-  // capture ladder. Written during render so a capture triggered in the same tick
-  // as a page change names the new page.
+  // The live page, mirrored into a ref for the consumer that must read it at
+  // *call* time rather than at render (`onTextExtracted` below). Written during
+  // render so an extraction triggered in the same tick as a page change names
+  // the new page.
   const currentPage = nativeViewer.currentPage
   const currentPageRef = useRef(currentPage)
   currentPageRef.current = currentPage
@@ -193,12 +191,6 @@ export function usePdfViewerState(props: PdfViewerDocumentProps): UsePdfViewerSt
   })
 
   const { contextMenu, setContextMenu, contextMenuPointRef } = usePdfContextMenu(containerRef)
-
-  usePdfViewerElectronScreenshot({
-    startScreenshot,
-    currentPageRef,
-    handleFullPageScreenshotRef
-  })
 
   handleFullPageScreenshotRef.current = handleFullPageScreenshot
   extractCurrentPageTextRef.current = extractCurrentPageText

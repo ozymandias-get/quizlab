@@ -4,13 +4,13 @@ import { MenuSurface } from '@app/components/ui/menu'
 import { useNativeViewOcclusion, useTabOverflowMenu } from '@shared/hooks'
 import {
   IconButton,
-  ToolbarButton,
+  TabOverflowMenuShell,
   Tooltip,
   TooltipContent,
   TooltipTrigger
 } from '@shared/ui/components/primitives'
 
-import { MoreHorizontal, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
 import type { PdfTabActions } from './pdfTabStripUtils'
@@ -69,97 +69,90 @@ function OverflowMenu({
     }
   }, [isOpen, closeAndRestoreFocus])
 
-  return (
-    <div ref={overflowRef} className="relative ml-auto shrink-0">
-      <ToolbarButton
-        ref={triggerRef}
-        icon={MoreHorizontal}
-        tooltip={tr('tab_more', 'More tabs')}
-        isActive={isOpen}
-        onClick={() => setIsOpen((prev) => !prev)}
-      />
+  const moreLabel = tr('tab_more', 'More tabs')
 
-      {isOpen && (
-        <div
-          className={`z-dropdown absolute right-0 ${
-            menuPlacement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'
-          }`}
-        >
-          <MenuSurface
-            ref={surfaceRef}
-            role="dialog"
-            aria-label={tr('tab_more', 'More tabs')}
-            className="w-[min(300px,calc(100vw-16px))] min-w-[240px] overflow-y-auto"
-            style={{ maxHeight: menuMaxHeight }}
-            onKeyDown={(event) => {
-              // The dialog sits inside the tablist row, whose roving handler
-              // owns ArrowLeft/ArrowRight/Home/End — keep those keys local.
-              if (
-                event.key === 'ArrowLeft' ||
-                event.key === 'ArrowRight' ||
-                event.key === 'Home' ||
-                event.key === 'End'
-              ) {
-                event.stopPropagation()
-              }
-            }}
-          >
-            {overflowTabs.map((tab) => {
-              const label = getTabLabel(tab)
-              return (
-                <div
-                  key={tab.id}
-                  role="group"
-                  aria-label={label}
-                  className="group hover:bg-default flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 transition-colors"
-                  onContextMenu={(event) => onOpenContextMenu(event, tab.id)}
-                >
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        className="focus-visible:ring-focus text-foreground flex min-w-0 flex-1 items-center gap-2 rounded-md text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                        onClick={() => {
-                          onSetActiveTab(tab.id)
-                          setIsOpen(false)
-                        }}
-                        aria-label={label}
-                      >
-                        <span className="text-muted group-hover:text-foreground flex shrink-0 items-center transition-colors [&>svg]:h-3.5 [&>svg]:w-3.5">
-                          {getTabIcon(tab)}
-                        </span>
-                        <span className="text-ql-12 text-foreground min-w-0 flex-1 truncate font-medium">
-                          {label}
-                        </span>
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent>{label}</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <IconButton
-                        type="button"
-                        size="compact"
-                        variant="ghost"
-                        aria-label={tr('tab_close', 'Close tab')}
-                        className="text-muted hover:bg-danger/10 hover:text-danger size-7 shrink-0 rounded-md opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
-                        onClick={() => {
-                          onCloseTab(tab.id)
-                          setIsOpen(false)
-                        }}
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </IconButton>
-                    </TooltipTrigger>
-                    <TooltipContent>{tr('tab_close', 'Close tab')}</TooltipContent>
-                  </Tooltip>
-                </div>
-              )
-            })}
-          </MenuSurface>
-        </div>
-      )}
-    </div>
+  return (
+    <TabOverflowMenuShell
+      wrapperRef={overflowRef}
+      triggerRef={triggerRef}
+      isOpen={isOpen}
+      onToggleOpen={() => setIsOpen((prev) => !prev)}
+      label={moreLabel}
+      placement={menuPlacement}
+    >
+      <MenuSurface
+        ref={surfaceRef}
+        role="dialog"
+        aria-label={moreLabel}
+        className="w-[min(300px,calc(100vw-16px))] min-w-[240px] overflow-y-auto"
+        style={{ maxHeight: menuMaxHeight }}
+        onKeyDown={(event) => {
+          // The dialog sits inside the tablist row, whose roving handler
+          // owns ArrowLeft/ArrowRight/Home/End — keep those keys local.
+          if (
+            event.key === 'ArrowLeft' ||
+            event.key === 'ArrowRight' ||
+            event.key === 'Home' ||
+            event.key === 'End'
+          ) {
+            event.stopPropagation()
+          }
+        }}
+      >
+        {overflowTabs.map((tab) => {
+          const label = getTabLabel(tab)
+          return (
+            <div
+              key={tab.id}
+              role="group"
+              aria-label={label}
+              className="group hover:bg-default flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 transition-colors"
+              onContextMenu={(event) => onOpenContextMenu(event, tab.id)}
+            >
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="focus-visible:ring-focus text-foreground flex min-w-0 flex-1 items-center gap-2 rounded-md text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    onClick={() => {
+                      onSetActiveTab(tab.id)
+                      setIsOpen(false)
+                    }}
+                    aria-label={label}
+                  >
+                    <span className="text-muted group-hover:text-foreground flex shrink-0 items-center transition-colors [&>svg]:h-3.5 [&>svg]:w-3.5">
+                      {getTabIcon(tab)}
+                    </span>
+                    <span className="text-ql-12 text-foreground min-w-0 flex-1 truncate font-medium">
+                      {label}
+                    </span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>{label}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <IconButton
+                    type="button"
+                    size="compact"
+                    variant="ghost"
+                    aria-label={tr('tab_close', 'Close tab')}
+                    className="text-muted hover:bg-danger/10 hover:text-danger size-7 shrink-0 rounded-md opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100"
+                    onClick={() => {
+                      onCloseTab(tab.id)
+                      setIsOpen(false)
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </IconButton>
+                </TooltipTrigger>
+                <TooltipContent>{tr('tab_close', 'Close tab')}</TooltipContent>
+              </Tooltip>
+            </div>
+          )
+        })}
+      </MenuSurface>
+    </TabOverflowMenuShell>
   )
 }
 

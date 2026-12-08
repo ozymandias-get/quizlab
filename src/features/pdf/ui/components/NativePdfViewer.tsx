@@ -219,14 +219,10 @@ function NativePdfViewer({
       */}
       <div
         data-native-pdf-page={currentPage}
-        className="ring-border m-auto shadow-[var(--overlay-shadow)] ring-1"
+        className="ring-border shadow-overlay m-auto ring-1"
         style={totalScaleFactorStyle(scale, pageUserUnit)}
       >
-        <canvas
-          ref={canvasRef}
-          data-native-pdf-canvas
-          className="block shadow-[var(--overlay-shadow)]"
-        />
+        <canvas ref={canvasRef} data-native-pdf-canvas className="shadow-overlay block" />
         <div
           ref={textLayerRef}
           data-native-pdf-text-layer

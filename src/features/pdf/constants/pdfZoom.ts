@@ -20,8 +20,7 @@ export function isPdfZoomAtMaxScale(scale: number | undefined): boolean {
 
 /**
  * One zoom step from `scale`, clamped on the side the step moves toward.
- * `1` zooms in, `-1` zooms out — the exact step rule the wheel and IPC zoom
- * sources share.
+ * `1` zooms in, `-1` zooms out — the wheel zoom source's step rule.
  */
 export function stepPdfZoomScale(scale: number, direction: 1 | -1): number {
   return direction > 0
@@ -36,5 +35,15 @@ export function pdfZoomPercent(scale: number): number {
 
 /** Debounce before refitting to the fit scale after resize settles (ms). */
 export const PDF_RESIZE_REFIT_DEBOUNCE_MS = 150
+
+/**
+ * How long resize work stays locked after a page navigation (ms).
+ *
+ * One window, two consumers: `useContainerSize` suppresses size updates
+ * inside it and `usePdfResizeRefit` defers/skips refits inside it. Both
+ * measure from the same `lastNavigationTimeRef` stamp the controller writes
+ * on every page turn, so the window is defined once here.
+ */
+export const PDF_NAVIGATION_LOCK_MS = 500
 
 /* Zoom level persistence: not implemented - resize refit always returns to the fit scale per product rules. */

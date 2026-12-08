@@ -1,20 +1,13 @@
 /**
- * Parity for the two zoom entry points the legacy viewer owned and the native one
- * had to inherit.
+ * The legacy viewer owned keyboard zoom through
+ * `zoomPlugin({ enableShortcuts: true })`, which injected a `ShortcutHandler`
+ * binding Ctrl/Cmd + `-` / `=` / `0`. The native viewer deliberately does not:
+ * wheel zoom (`usePdfCtrlWheelZoom`) and the toolbar are its only zoom entry
+ * points.
  *
- * Both of these used to live inside `@react-pdf-viewer`:
- *
- *  1. `usePdfViewerZoomIpc` — the Electron PDF context menu's Zoom In / Zoom Out /
- *     Reset Zoom items. It reached the renderer over IPC and terminated at RPV's
- *     `zoomTo`, with reset expressed as `SpecialZoomLevel.PageWidth`.
- *  2. `zoomPlugin({ enableShortcuts: true })` — which injected a `ShortcutHandler`
- *     binding Ctrl/Cmd + `-` / `=` / `0`.
- *
- * Deleting RPV deletes both. These tests drive the **real** native controller
- * against a faked `pdfjs-dist` (so only the PDF.js boundary is fake) and assert the
- * observable consequence: the controller's own `scale` moves. A wiring-only
- * assertion would pass just as happily if the zoom went to a dead channel, so
- * every case ends on a number the viewer actually renders at.
+ * This test drives the **real** native controller against a faked `pdfjs-dist`
+ * (so only the PDF.js boundary is fake) and asserts the observable consequence:
+ * the controller's own `scale` does not move on those keys.
  */
 import {
   type FakeDocument,
@@ -25,8 +18,6 @@ import {
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
 
-import { PDF_ZOOM_STEP } from '@features/pdf/constants/pdfZoom'
-
 import { act, render } from '@testing-library/react'
 import type { NativePdfController } from '@features/pdf/native/useNativePdfController'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -34,9 +25,7 @@ import { settle, waitForFramesWith } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
-  initializeNativePdfWorker: vi.fn(),
-  onPdfViewerZoom: vi.fn(),
-  removeListener: vi.fn()
+  initializeNativePdfWorker: vi.fn()
 }))
 
 vi.mock('pdfjs-dist', async () => {
@@ -53,7 +42,7 @@ vi.mock('@shared/lib/electronApi', () => ({
   // `platform` drives `isMacPlatform()`, which decides whether the shortcut reads
   // Ctrl or Cmd. Pin it to a non-Darwin value so these tests exercise Ctrl.
   hasElectronApi: () => true,
-  getElectronApi: () => ({ platform: 'win32', onPdfViewerZoom: mocks.onPdfViewerZoom })
+  getElectronApi: () => ({ platform: 'win32' })
 }))
 
 /** Fit scale for a 400×600 page in an 800×1000 container: min(2, 1.666…) → 1.67. */
@@ -65,7 +54,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   FakeTextLayer.reset()
   FakeAnnotationLayer.reset()
-  mocks.onPdfViewerZoom.mockReturnValue(mocks.removeListener)
   frameCallbacks = []
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     frameCallbacks.push(cb)
@@ -120,11 +108,6 @@ async function mountReady(options: { enabled?: boolean } = {}) {
   return { view, current: () => controller as unknown as NativePdfController }
 }
 
-function ipcAction() {
-  const calls = mocks.onPdfViewerZoom.mock.calls
-  return calls[calls.length - 1][0] as (action: 'in' | 'out' | 'reset') => void
-}
-
 function keydown(keyValue: string, init: KeyboardEventInit = {}) {
   const event = new KeyboardEvent('keydown', {
     bubbles: true,
@@ -147,62 +130,6 @@ async function actAndCommit(action: () => void) {
     expect(frameCallbacks.length).toBe(0)
   })
 }
-
-/* ------------------------------------------------- electron context-menu zoom */
-
-describe('native viewer — electron context-menu zoom parity', () => {
-  it('subscribes exactly once per mounted viewer', async () => {
-    await mountReady()
-    expect(mocks.onPdfViewerZoom).toHaveBeenCalledTimes(1)
-  })
-
-  it('zooms in on an IPC "in" action', async () => {
-    const { current } = await mountReady()
-    const before = current().scale
-
-    await actAndCommit(() => ipcAction()('in'))
-
-    expect(current().scale).toBeCloseTo(before + PDF_ZOOM_STEP, 5)
-  })
-
-  it('zooms out on an IPC "out" action', async () => {
-    const { current } = await mountReady()
-
-    await actAndCommit(() => ipcAction()('out'))
-
-    expect(current().scale).toBeCloseTo(FIT_SCALE - PDF_ZOOM_STEP, 2)
-  })
-
-  // Legacy reset was `SpecialZoomLevel.PageWidth`; the native equivalent is the
-  // numeric fit scale this controller already owns.
-  it('resets to the numeric fit scale on an IPC "reset" action', async () => {
-    const { current } = await mountReady()
-
-    await actAndCommit(() => ipcAction()('in'))
-    expect(current().scale).toBeCloseTo(FIT_SCALE + PDF_ZOOM_STEP, 5)
-
-    await actAndCommit(() => ipcAction()('reset'))
-
-    expect(current().scale).toBeCloseTo(FIT_SCALE, 2)
-  })
-
-  it('ignores IPC actions while the viewer is disabled', async () => {
-    const { current } = await mountReady({ enabled: false })
-    const before = current().scale
-
-    await actAndCommit(() => ipcAction()('in'))
-
-    expect(current().scale).toBe(before)
-  })
-
-  it('removes the IPC listener on unmount', async () => {
-    const { view } = await mountReady()
-
-    view.unmount()
-
-    expect(mocks.removeListener).toHaveBeenCalledTimes(1)
-  })
-})
 
 /* ---------------------------------------------------------- keyboard shortcuts */
 

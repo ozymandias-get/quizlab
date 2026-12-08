@@ -57,7 +57,6 @@ vi.mock('@features/pdf/ui/hooks', () => ({
   usePdfResizeRefit: () => {},
   usePdfCtrlWheelZoom: () => {},
   usePdfWheelNavigation: () => {},
-  usePdfViewerZoomIpc: () => {},
   usePdfTextActions: () => ({ extractCurrentPageText: vi.fn() }),
   usePdfCaptureActions: () => ({
     handleFullPageScreenshot: vi.fn(),

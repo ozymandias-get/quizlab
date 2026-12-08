@@ -3,14 +3,16 @@
  * fits to the fit scale when resize settles. Prevents refit spam during
  * panel resizing and uses a cooldown to avoid flood.
  */
-import { PDF_RESIZE_REFIT_DEBOUNCE_MS } from '@features/pdf/constants/pdfZoom'
+import {
+  PDF_NAVIGATION_LOCK_MS,
+  PDF_RESIZE_REFIT_DEBOUNCE_MS
+} from '@features/pdf/constants/pdfZoom'
 
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
 type ZoomTo = (scale: number) => void
 
 const RESIZE_OBSERVER_COOLDOWN_MS = 300
-const NAVIGATION_REFIT_LOCK_MS = 500
 
 /**
  * Scale to refit to when the container has settled but no fit scale is known.
@@ -57,7 +59,7 @@ export function usePdfResizeRefit(
   const navigationLockRemainingMs = useCallback(() => {
     if (!lastNavigationTimeRef || lastNavigationTimeRef.current <= 0) return 0
     const elapsed = Date.now() - lastNavigationTimeRef.current
-    return elapsed < NAVIGATION_REFIT_LOCK_MS ? NAVIGATION_REFIT_LOCK_MS - elapsed : 0
+    return elapsed < PDF_NAVIGATION_LOCK_MS ? PDF_NAVIGATION_LOCK_MS - elapsed : 0
   }, [lastNavigationTimeRef])
 
   const clearPendingRefit = useCallback(() => {

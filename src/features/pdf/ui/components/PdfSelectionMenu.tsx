@@ -40,7 +40,7 @@ const EDGE_MARGIN = 8
  * PDF seçiminde doğrudan beliren ikili eylem menüsü.
  *
  * Görsel dil `MenuSurface` ile aynı kütleden: popover yüzeyi,
- * `shadow-[var(--overlay-shadow)]`, `rounded-xl`, 1px kenarlık, hafif backdrop blur.
+ * `shadow-overlay`, `rounded-xl`, 1px kenarlık, hafif backdrop blur.
  *
  * - İki eylem yan yana, dengeli genişlikte, ayrı ikonlu, kesintisiz metin.
  * - Açık/koyu temada uyumlu; hover ve `focus-visible` halkası belirgin.
@@ -202,7 +202,7 @@ function PdfSelectionMenu({
         width: DEFAULT_SELECTION_MENU_SIZE.width,
         transform: nudge ? `translate(${nudge.x}px, ${nudge.y}px)` : undefined
       }}
-      className={`z-tooltip motion-normal border-border bg-overlay text-foreground fixed rounded-xl border p-1.5 shadow-[var(--overlay-shadow)] transition-opacity ${
+      className={`z-tooltip motion-normal border-border bg-overlay text-foreground shadow-overlay fixed rounded-xl border p-1.5 transition-opacity ${
         isScrolling ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
       onKeyDown={handleMenuKeyDown}
