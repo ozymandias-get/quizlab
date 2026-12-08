@@ -361,8 +361,7 @@ describe('systemHandlers/clipboardApi', () => {
 
       // The second write must still be queued behind the first, which is only
       // observable because `clipboard.write` is still pending.
-      await Promise.resolve()
-      expect(write).toHaveBeenCalledTimes(1)
+      await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
 
       releaseFirst()
       await Promise.all([first, second])

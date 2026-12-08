@@ -21,6 +21,7 @@
 import { clipboard, ClipboardItem } from 'electron'
 
 import { Logger } from '../logger.js'
+import { SerialTaskQueue } from '../serialTaskQueue.js'
 
 const TEXT_PLAIN = 'text/plain'
 const TEXT_HTML = 'text/html'
@@ -51,15 +52,10 @@ interface ClipboardItemLike {
   getType: (type: string) => Promise<Blob>
 }
 
-let writeQueue: Promise<unknown> = Promise.resolve()
+const clipboardWriteQueue = new SerialTaskQueue()
 
 function enqueueWrite<T>(task: () => Promise<T>): Promise<T> {
-  const run = writeQueue.then(task, task)
-  writeQueue = run.then(
-    () => undefined,
-    () => undefined
-  )
-  return run
+  return clipboardWriteQueue.run(task)
 }
 
 /** Pano yazma sırasına katılır (restore kararı + yazma atomik görünsün). */
