@@ -41,6 +41,10 @@ import {
 import { activeProfileRecords, revokedProfileRecords } from './nativeMessagingProfileSnapshots.js'
 import { NativeMessagingProfileSnapshotWriter } from './nativeMessagingProfileSnapshotWriter.js'
 import { NativeMessagingRepairChallenges } from './nativeMessagingRepairChallenges.js'
+import {
+  NativeMessagingSelectionWriter,
+  type ProfileLiveState
+} from './nativeMessagingSelectionWriter.js'
 import { NativeMessagingBridgeServer } from './nativeMessagingServerLifecycle.js'
 import {
   BRIDGE_PORT,
@@ -81,14 +85,15 @@ class NativeMessagingManager {
   private _selectionVersion: number = 0
   private _selectionChangeDepth: number = 0
   /**
-   * The selection writers that are running, one at a time.
+   * Serializes selection/profile writes and dispatches their snapshots.
    *
-   * A pairing, a user click and a restart recovery all change the same two
-   * values. Serializing them is what keeps the memory and the disk from
-   * disagreeing: every writer persists first and commits after its own write,
-   * so the last committed write is the only state either side holds.
+   * The live state the snapshots are built from stays in this class; the
+   * writer only sequences the tasks and reads that state at write time.
    */
-  private _selectionWrite: Promise<unknown> = Promise.resolve()
+  private readonly _selectionWriter = new NativeMessagingSelectionWriter(
+    this._profilePersistence,
+    () => this.liveProfileState()
+  )
 
   /**
    * The HTTP listener, its port fallback and its liveness timer.
@@ -476,12 +481,7 @@ class NativeMessagingManager {
   }
   /** Runs one selection write after the previous one finished. */
   private runSelectionWrite<T>(task: () => Promise<T>): Promise<T> {
-    const run = this._selectionWrite.catch(() => undefined).then(task)
-    this._selectionWrite = run.then(
-      () => undefined,
-      () => undefined
-    )
-    return run
+    return this._selectionWriter.runSelectionWrite(task)
   }
 
   /** The user-facing pairing code; it is the signing secret and never sent over HTTP. */
@@ -623,35 +623,25 @@ class NativeMessagingManager {
     }
   }
 
-  /**
-   * Writes the names and the selection, one write at a time.
-   *
-   * The snapshot is built when the write runs, not when it is queued: a name
-   * change that was queued before a selection was committed must not write the
-   * old selection back to disk after the new one landed. Only the caller that
-   * commits a selection passes it explicitly; every other write carries the
-   * state that is committed at that moment.
-   */
+  /** Writes the names and the selection, one write at a time. */
   private persistProfiles(selection?: {
     selectedProfileId: string | null
     selectionVersion: number
     autoSelectProfile?: boolean
   }): Promise<void> {
-    return this._profilePersistence.enqueue(() => {
-      const state = selection ?? {
-        selectedProfileId: this._selectedProfileId,
-        selectionVersion: this._selectionVersion,
-        autoSelectProfile: this._autoSelectProfile
-      }
-      return {
-        selectedProfileId: state.selectedProfileId,
-        selectionVersion: state.selectionVersion,
-        autoSelectProfile: state.autoSelectProfile ?? this._autoSelectProfile,
-        nextProfileNumber: this._nextProfileNumber,
-        profiles: activeProfileRecords(this._profiles.values()),
-        revokedProfiles: revokedProfileRecords(this._revokedProfiles, this._revokedProfileNumbers)
-      }
-    })
+    return this._selectionWriter.persistProfiles(selection)
+  }
+
+  /** The persisted profile state, as committed right now. */
+  private liveProfileState(): ProfileLiveState {
+    return {
+      selectedProfileId: this._selectedProfileId,
+      selectionVersion: this._selectionVersion,
+      autoSelectProfile: this._autoSelectProfile,
+      nextProfileNumber: this._nextProfileNumber,
+      profiles: activeProfileRecords(this._profiles.values()),
+      revokedProfiles: revokedProfileRecords(this._revokedProfiles, this._revokedProfileNumbers)
+    }
   }
 
   /** Writes one explicit snapshot, after the previous write finished. */
@@ -663,10 +653,7 @@ class NativeMessagingManager {
     profiles: PersistedExtensionProfile[]
     revokedProfiles: PersistedRevokedProfile[]
   }): Promise<void> {
-    return this._profilePersistence.enqueue(() => ({
-      ...state,
-      nextProfileNumber: state.nextProfileNumber ?? this._nextProfileNumber
-    }))
+    return this._selectionWriter.writeProfileSnapshot(state)
   }
 
   stopServer(): void {
