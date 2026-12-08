@@ -1,21 +1,8 @@
+import { getRelativeTimeFormat } from '@shared/lib/relativeTimeFormat'
+
 import type { RecentItemGroup, RecentItemView, SortMode } from './types'
 
 const WEEK_IN_MS = 7 * 24 * 60 * 60 * 1000
-
-/**
- * `Intl.RelativeTimeFormat` construction is the expensive part of formatting a
- * relative timestamp, and every history row asks for one. Two locales can only
- * ever exist here, so the formatter is built once per locale.
- */
-const relativeTimeFormatters = new Map<string, Intl.RelativeTimeFormat>()
-
-function getRelativeTimeFormat(locale: string): Intl.RelativeTimeFormat {
-  const cached = relativeTimeFormatters.get(locale)
-  if (cached) return cached
-  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-  relativeTimeFormatters.set(locale, formatter)
-  return formatter
-}
 
 export function formatRelativeTime(timestamp: number, language: string): string {
   const locale = language === 'en' ? 'en-US' : 'tr-TR'
