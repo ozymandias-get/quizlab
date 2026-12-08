@@ -183,24 +183,11 @@ export async function executeTextSendPipeline(
   // "gönderildi" hem de "gönderildi ama teslimat doğrulanamadı" durumunu
   // doğru gösterebilir. Sessiz başarı üretilmez.
   const submitOutcome = resolveSubmitOutcome(sendStep.scriptResult)
-  if (submitOutcome === 'delivery_unconfirmed') {
-    return attachDiagnostics(
-      {
-        success: true,
-        mode: sendStep.scriptResult?.mode || resolved.aiConfig.submitMode,
-        stage: 'uncertain',
-        submitOutcome
-      },
-      diagnostics,
-      requestStartedAt
-    )
-  }
-
   return attachDiagnostics(
     {
       success: true,
       mode: sendStep.scriptResult?.mode || resolved.aiConfig.submitMode,
-      stage: 'applied',
+      stage: submitOutcome === 'delivery_unconfirmed' ? 'uncertain' : 'applied',
       submitOutcome
     },
     diagnostics,
