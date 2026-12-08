@@ -14,8 +14,7 @@ interface BlurFadeProps {
 /**
  * Mount reveal for cards and list rows.
  *
- * The component kept its historical name, but there is no blur and no Motion
- * left in it: the reveal is one CSS animation of `opacity` plus a 4px offset
+ * The reveal is one CSS animation of `opacity` plus a 4px offset
  * (`animate-surface-in`), staggered with a delay. Filter animation used to
  * re-rasterise every frame on large surfaces, and this component mounted many
  * of them at once on the AI home grid.
