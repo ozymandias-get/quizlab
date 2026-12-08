@@ -14,6 +14,7 @@ import {
   hasNonSendControlSignal,
   hasSendLikeSignal
 } from '../../../shared/selectorRepair/identityPatterns.js'
+import { buildFingerprintIdentityFields } from '../automation/lib/dom/pickerDomRuntime.js'
 import { sanitizeFingerprint } from './aiConfigFingerprint.js'
 import { isRecord } from './selectorIngestTransfer.js'
 
@@ -358,20 +359,22 @@ export function buildFingerprintFromDescriptor(
     return null
   }
 
-  const sanitized = sanitizeFingerprint({
-    tag,
-    ...(role ? { role } : {}),
-    ...(type ? { type } : {}),
-    ...(contentEditable ? { contentEditable } : {}),
-    ...(field === 'button' && presentString(descriptor.text)
-      ? { text: presentString(descriptor.text) }
-      : {}),
-    ...(name ? { name } : {}),
-    ...(placeholder ? { placeholder } : {}),
-    ...(ariaLabel ? { ariaLabel } : {}),
-    ...(dataTestId ? { dataTestId } : {}),
-    ...(safeId ? { safeId } : {}),
-    ...(classTokens.length > 0 ? { classTokens } : {})
-  })
+  const text = presentString(descriptor.text)
+  const sanitized = sanitizeFingerprint(
+    buildFingerprintIdentityFields({
+      tag,
+      role,
+      type,
+      contentEditable,
+      includeText: field === 'button' && text !== null,
+      text,
+      name,
+      placeholder,
+      ariaLabel,
+      dataTestId,
+      safeId,
+      classTokens
+    })
+  )
   return sanitized ?? null
 }

@@ -356,6 +356,35 @@ var QuizlabSelectorEngine = (function () {
   }
   return { category, labelEN, labelKey, confidence, tag, hintKey, hintEN };
 };
+        const buildFingerprintIdentityFields = function buildFingerprintIdentityFields(fields) {
+  const {
+    tag,
+    role,
+    type,
+    contentEditable,
+    includeText,
+    text,
+    name,
+    placeholder,
+    ariaLabel,
+    dataTestId,
+    safeId,
+    classTokens
+  } = fields;
+  return {
+    tag,
+    ...role ? { role } : {},
+    ...type ? { type } : {},
+    ...contentEditable ? { contentEditable: true } : {},
+    ...includeText ? { text: text ?? null } : {},
+    ...name ? { name } : {},
+    ...placeholder ? { placeholder } : {},
+    ...ariaLabel ? { ariaLabel } : {},
+    ...dataTestId ? { dataTestId } : {},
+    ...safeId ? { safeId } : {},
+    ...classTokens && classTokens.length > 0 ? { classTokens } : {}
+  };
+};
         const generateLocatorBundle = function generateLocatorBundle(el, kind) {
   if (!el) return null;
   const tag = el.tagName.toLowerCase();
@@ -370,17 +399,20 @@ var QuizlabSelectorEngine = (function () {
   const dataTestId = el.getAttribute("data-testid");
   const classTokens = getSafeClassTokens(el);
   const fingerprint = {
-    tag,
-    ...role ? { role } : {},
-    ...type ? { type } : {},
-    ...contentEditable ? { contentEditable: true } : {},
-    ...kind === "button" ? { text: getVisibleText(el) } : {},
-    ...primaryAttribute?.attribute === "name" ? { name: primaryAttribute.value } : {},
-    ...placeholder ? { placeholder } : {},
-    ...ariaLabel ? { ariaLabel } : {},
-    ...dataTestId ? { dataTestId } : {},
-    ...safeId ? { safeId } : {},
-    ...classTokens.length > 0 ? { classTokens } : {},
+    ...buildFingerprintIdentityFields({
+      tag,
+      role,
+      type,
+      contentEditable,
+      includeText: kind === "button",
+      text: kind === "button" ? getVisibleText(el) : null,
+      name: primaryAttribute?.attribute === "name" ? primaryAttribute.value : void 0,
+      placeholder,
+      ariaLabel,
+      dataTestId,
+      safeId,
+      classTokens
+    }),
     localPath: buildLocalPath(el),
     hostChain: buildHostChain(el)
   };

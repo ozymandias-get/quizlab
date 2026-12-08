@@ -344,7 +344,7 @@ function createHarness(options: PopupHarnessOptions = {}): PopupHarness {
   // sidepanel.html loads the shared helpers before the panel script; the
   // VM has no script tags, so the same files are evaluated first here, in
   // the same order.
-  for (const libFile of ['lib/hostPatterns.js', 'lib/profileName.js']) {
+  for (const libFile of ['lib/hostPatterns.js', 'lib/profileName.js', 'lib/selectorControls.js']) {
     const libPath = path.join(EXT_DIR, libFile)
     vm.runInContext(readFileSync(libPath, 'utf-8'), context, { filename: libPath })
   }
@@ -482,10 +482,11 @@ describe('extension side panel', () => {
     expect(panelHtml).toContain('id="selector-input-status"')
     expect(panelHtml).toContain('id="selector-button-status"')
     expect(panelHtml).toContain('id="selector-preview"')
-    expect(panelJs).toContain("'selector_state'")
-    expect(panelJs).toContain("'selector_start'")
-    expect(panelJs).toContain("'selector_autodiscover'")
-    expect(panelJs).toContain("'selector_learn'")
+    const selectorControlsJs = readFileSync(path.join(EXT_DIR, 'lib/selectorControls.js'), 'utf-8')
+    expect(selectorControlsJs).toContain("'selector_state'")
+    expect(selectorControlsJs).toContain("'selector_start'")
+    expect(selectorControlsJs).toContain("'selector_autodiscover'")
+    expect(selectorControlsJs).toContain("'selector_learn'")
 
     expect(existsSync(path.join(EXT_DIR, 'content/picker.js'))).toBe(true)
     expect(existsSync(path.join(EXT_DIR, 'content/pickerDom.js'))).toBe(true)
@@ -499,6 +500,11 @@ describe('extension side panel', () => {
     for (const file of [
       'background.js',
       'sidepanel.js',
+      'lib/bridgeRequests.js',
+      'lib/magicSelector.js',
+      'lib/profileName.js',
+      'lib/selectorControls.js',
+      'lib/targetReading.js',
       'content/pickerDom.js',
       'content/picker.js',
       'content/learning.js',

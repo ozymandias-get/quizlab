@@ -525,6 +525,64 @@ export function pickVerifiedPrimary(el: Element, candidates: string[]): string |
   return verified[0] || null
 }
 
+/**
+ * The identity fields every element fingerprint is built from, in one place.
+ *
+ * The picker (`generateLocatorBundle`) and the app-side descriptor gate
+ * (`buildFingerprintFromDescriptor`) must include exactly the same fields
+ * under exactly the same conditions, or a pick Chrome made and the app
+ * re-derived would disagree about the element. Every field is therefore
+ * conditional here and only here: a field travels only when its value is
+ * present, except `text`, whose caller decides inclusion with `includeText`
+ * (the picker includes it for buttons even when no visible text was read).
+ *
+ * Self-contained on purpose: the injected picker and the generated extension
+ * engine emit this function by `fn.toString()`, so it may reference nothing
+ * beyond its parameters.
+ */
+export function buildFingerprintIdentityFields(fields: {
+  tag: string
+  role?: string | null
+  type?: string | null
+  contentEditable?: boolean
+  includeText?: boolean
+  text?: string | null
+  name?: string | null
+  placeholder?: string | null
+  ariaLabel?: string | null
+  dataTestId?: string | null
+  safeId?: string | null
+  classTokens?: string[]
+}): AutomationElementFingerprint {
+  const {
+    tag,
+    role,
+    type,
+    contentEditable,
+    includeText,
+    text,
+    name,
+    placeholder,
+    ariaLabel,
+    dataTestId,
+    safeId,
+    classTokens
+  } = fields
+  return {
+    tag,
+    ...(role ? { role } : {}),
+    ...(type ? { type } : {}),
+    ...(contentEditable ? { contentEditable: true } : {}),
+    ...(includeText ? { text: text ?? null } : {}),
+    ...(name ? { name } : {}),
+    ...(placeholder ? { placeholder } : {}),
+    ...(ariaLabel ? { ariaLabel } : {}),
+    ...(dataTestId ? { dataTestId } : {}),
+    ...(safeId ? { safeId } : {}),
+    ...(classTokens && classTokens.length > 0 ? { classTokens } : {})
+  }
+}
+
 export function generateLocatorBundle(
   el: Element | null,
   kind: 'input' | 'button'
@@ -543,17 +601,20 @@ export function generateLocatorBundle(
   const dataTestId = el.getAttribute('data-testid')
   const classTokens = getSafeClassTokens(el)
   const fingerprint: AutomationElementFingerprint = {
-    tag,
-    ...(role ? { role } : {}),
-    ...(type ? { type } : {}),
-    ...(contentEditable ? { contentEditable: true } : {}),
-    ...(kind === 'button' ? { text: getVisibleText(el) } : {}),
-    ...(primaryAttribute?.attribute === 'name' ? { name: primaryAttribute.value } : {}),
-    ...(placeholder ? { placeholder } : {}),
-    ...(ariaLabel ? { ariaLabel } : {}),
-    ...(dataTestId ? { dataTestId } : {}),
-    ...(safeId ? { safeId } : {}),
-    ...(classTokens.length > 0 ? { classTokens } : {}),
+    ...buildFingerprintIdentityFields({
+      tag,
+      role,
+      type,
+      contentEditable,
+      includeText: kind === 'button',
+      text: kind === 'button' ? getVisibleText(el) : null,
+      name: primaryAttribute?.attribute === 'name' ? primaryAttribute.value : undefined,
+      placeholder,
+      ariaLabel,
+      dataTestId,
+      safeId,
+      classTokens
+    }),
     localPath: buildLocalPath(el),
     hostChain: buildHostChain(el)
   }

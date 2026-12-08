@@ -52,6 +52,7 @@ import {
 } from './dom/pickerDiscoveryRuntime.js'
 import {
   buildCssCandidates,
+  buildFingerprintIdentityFields,
   buildHostChain,
   buildLocalPath,
   buildSelectorSegment,
@@ -158,6 +159,7 @@ export function buildInjectedPickerDomHelpers(): string {
     ['pickVerifiedPrimary', pickVerifiedPrimary],
     ['inferSendLikeControl', inferSendLikeControl],
     ['getElementInfo', getElementInfo],
+    ['buildFingerprintIdentityFields', buildFingerprintIdentityFields],
     ['generateLocatorBundle', generateLocatorBundle]
   ] as const
 
