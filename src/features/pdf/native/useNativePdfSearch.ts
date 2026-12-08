@@ -159,11 +159,14 @@ export function useNativePdfSearch({
     const layer = searchLayerRef.current
     if (!layer) return
 
-    // Every early exit below empties the overlay and clears the error; the exits
-    // differ only in the count. A disabled viewer or an empty query has no search
-    // to report, so the count resets. A page/zoom rebuild is re-measuring the
-    // current query, so its last count stays instead of flashing "0/0" and a red
-    // input. This is also the path every geometry invalidation takes.
+    // The exits through `clearSearchOverlay` empty the overlay and clear the
+    // error; they differ only in the count. A disabled viewer or an empty query
+    // has no search to report, so the count resets. A page/zoom rebuild is
+    // re-measuring the current query, so its last count stays instead of flashing
+    // "0/0" and a red input. The missing-page-box exit further below is the one
+    // exception: it empties the overlay but deliberately leaves both the error
+    // and the count untouched, because nothing was measured there. This is also
+    // the path every geometry invalidation takes.
     const clearSearchOverlay = (resetMatchCount: boolean) => {
       layer.replaceChildren()
       setSearchError(null)
@@ -181,6 +184,8 @@ export function useNativePdfSearch({
     const pageBox = findNativeSearchPageBox(layer)
     const textLayer = findNativeSearchTextLayer(layer)
     if (!pageBox || !textLayer) {
+      // Unlike the exits above, this one empties the overlay only: the published
+      // error and match count are intentionally left as they are.
       layer.replaceChildren()
       return
     }
