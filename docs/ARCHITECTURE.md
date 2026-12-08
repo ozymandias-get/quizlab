@@ -663,12 +663,12 @@ defaults are three warm views and a ten-minute sleep timeout.
 
 ### F.4 Persistence
 
-| What                                                                                        | Where it is written                                    | Owner                                                                                                                   |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Preferences (theme, prompts, pinned AI tabs, model list, layout, language, reading history) | `localStorage` **and** mirrored to `app_settings.json` | `src/app/lib/settingsSync.ts:17` (`SETTINGS_SYNC_KEYS`) ↔ `electron/features/settings/appSettingsHandlers.ts:33`        |
-| Per-host AI selectors + automation config                                                   | JSON under the user-data folder                        | `electron/features/ai/aiConfigHandlers.ts:21` + `aiConfigSanitize.ts:30` / `aiConfigDomain.ts`, through `ConfigManager` |
-| Site session import switches                                                                | `site-sessions.json`                                   | `electron/features/web-session/siteSessionConfig.ts`                                                                    |
-| PDF allowlist / reading resume                                                              | `pdf-allowlist.json`, `STORAGE_KEYS.LAST_PDF_READING`  | `electron/features/pdf/pdfProtocol.ts`, `src/features/pdf/hooks/readingHistoryRepository.ts`                            |
+| What                                                                                 | Where it is written                                    | Owner                                                                                                                    |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Preferences (theme, prompts, AI tabs, model list, layout, language, reading history) | `localStorage` **and** mirrored to `app_settings.json` | `src/app/lib/settingsSync.ts:21` (`SETTINGS_SYNC_KEYS`) ↔ `electron/features/settings/appSettingsHandlers.ts:39`         |
+| Per-host AI selectors + automation config                                            | JSON under the user-data folder                        | `electron/features/ai/aiConfigHandlers.ts:393` + `aiConfigSanitize.ts:30` / `aiConfigDomain.ts`, through `ConfigManager` |
+| Site session import switches                                                         | `site-sessions.json`                                   | `electron/features/web-session/siteSessionConfig.ts`                                                                     |
+| PDF allowlist / reading resume                                                       | `pdf-allowlist.json`, `STORAGE_KEYS.LAST_PDF_READING`  | `electron/features/pdf/pdfProtocol.ts`, `src/features/pdf/hooks/readingHistoryRepository.ts`                             |
 
 The renderer is the source of truth while running (fast, reactive); the
 main-process copy guarantees preferences survive a cache/profile wipe.
@@ -764,8 +764,8 @@ Two consequences of that shared row matter:
 ### F.6 Automation and selector self-healing
 
 The flow: `pendingAiItems` (the composer queue,
-`src/app/providers/app-tool/useAiDraftQueue.ts:25`) → `planBulkAiSend()`
-(`src/app/providers/ai/planBulkAiSend.ts:37`, which preserves text/image order
+`src/app/providers/app-tool/useAiDraftQueue.ts`) → `planSingleMessageSend()`
+(`src/app/providers/ai/bulkSendPlan.ts:27`, which preserves text/image order
 and merges consecutive text excerpts) → `useDraftSendOrchestration` → the
 feature's send pipeline → DOM automation inside the managed view.
 

@@ -587,7 +587,7 @@ is themed. Do not add transforms, filters or `contain` to the viewer container.
 1. Check the HeroUI MCP (`list_components`, `get_component_docs`). Use the real
    v3 API, not v2.
 2. If HeroUI covers it, compose HeroUI directly at the call site.
-3. If a wrapper is required, put it in `shared/ui/components/primitives/` and
+3. If a wrapper is required, put it in `src/shared/ui/components/primitives/` and
    justify it in a comment.
 4. Use semantic tokens only. Run `npm run typecheck`, `npm run lint`,
    `npm run analyze:css` and the related Vitest file.
