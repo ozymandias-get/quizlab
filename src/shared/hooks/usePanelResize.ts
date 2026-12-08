@@ -59,6 +59,10 @@ function calculatePanelBounds(
   return { effectiveResizerWidth, safeMinLeft, safeMaxLeft }
 }
 
+function clampPanelWidthPx(widthPx: number, safeMinLeft: number, safeMaxLeft: number): number {
+  return Math.max(safeMinLeft, Math.min(widthPx, safeMaxLeft))
+}
+
 function clampPanelPercentage(
   currentPercentage: number,
   containerWidth: number,
@@ -66,7 +70,7 @@ function clampPanelPercentage(
   safeMaxLeft: number
 ): number {
   const desiredWidthPx = (currentPercentage / 100) * containerWidth
-  const clampedWidthPx = Math.max(safeMinLeft, Math.min(desiredWidthPx, safeMaxLeft))
+  const clampedWidthPx = clampPanelWidthPx(desiredWidthPx, safeMinLeft, safeMaxLeft)
   return containerWidth > 0 ? (clampedWidthPx / containerWidth) * 100 : currentPercentage
 }
 
@@ -286,9 +290,10 @@ export function usePanelResize({
         ? container.right - e.clientX - effectiveResizerWidth / 2
         : e.clientX - container.left - effectiveResizerWidth / 2
 
-      const clampedWidthPxVal = Math.max(
+      const clampedWidthPxVal = clampPanelWidthPx(
+        newWidthPx,
         bounds.safeMinLeft,
-        Math.min(newWidthPx, bounds.safeMaxLeft)
+        bounds.safeMaxLeft
       )
       const percentage = container.width > 0 ? (clampedWidthPxVal / container.width) * 100 : 50
       pendingWidthRef.current = percentage
@@ -331,7 +336,7 @@ export function usePanelResize({
         minRight
       )
       const currentPx = (leftPanelWidthRef.current / 100) * currentContainerWidth
-      const nextPx = Math.max(bounds.safeMinLeft, Math.min(currentPx + deltaPx, bounds.safeMaxLeft))
+      const nextPx = clampPanelWidthPx(currentPx + deltaPx, bounds.safeMinLeft, bounds.safeMaxLeft)
       const nextPercentage = currentContainerWidth > 0 ? (nextPx / currentContainerWidth) * 100 : 50
       const diff = Math.abs(nextPercentage - leftPanelWidthRef.current)
       if (diff + Number.EPSILON < WIDTH_CHANGE_THRESHOLD) return

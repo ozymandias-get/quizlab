@@ -25,6 +25,14 @@ interface StorageWriteResult {
   error: unknown
 }
 
+function notifyStorageChange(key: string, value: string | null): void {
+  window.dispatchEvent(
+    new CustomEvent<LocalStorageChangeDetail>(LOCAL_STORAGE_SYNC_EVENT, {
+      detail: { key, value }
+    })
+  )
+}
+
 /**
  * Writes `str` and dispatches the same-tab sync event, surfacing the raw
  * failure cause so callers can distinguish e.g. quota errors from others.
@@ -33,11 +41,7 @@ export const writeStorageItem = (key: string, str: string): StorageWriteResult =
   if (!isClient) return { ok: false, error: null }
   try {
     localStorage.setItem(key, str)
-    window.dispatchEvent(
-      new CustomEvent<LocalStorageChangeDetail>(LOCAL_STORAGE_SYNC_EVENT, {
-        detail: { key, value: str }
-      })
-    )
+    notifyStorageChange(key, str)
     return { ok: true, error: null }
   } catch (error) {
     Logger.warn(`localStorage yazma hatası (set "${key}"):`, error)
@@ -51,11 +55,7 @@ export const removeStorageItem = (key: string): boolean => {
   if (!isClient) return false
   try {
     localStorage.removeItem(key)
-    window.dispatchEvent(
-      new CustomEvent<LocalStorageChangeDetail>(LOCAL_STORAGE_SYNC_EVENT, {
-        detail: { key, value: null }
-      })
-    )
+    notifyStorageChange(key, null)
     return true
   } catch (error) {
     Logger.warn(`localStorage silme hatası (remove "${key}"):`, error)
@@ -73,11 +73,10 @@ export interface LocalStorageChangeDetail {
 export const isLocalStorageChangeEvent = (
   event: Event
 ): event is CustomEvent<LocalStorageChangeDetail> => {
+  if (!('detail' in event)) return false
+  const detail = (event as CustomEvent<LocalStorageChangeDetail>).detail
   return (
-    'detail' in event &&
-    typeof (event as CustomEvent<LocalStorageChangeDetail>).detail?.key === 'string' &&
-    (typeof (event as CustomEvent<LocalStorageChangeDetail>).detail?.value === 'string' ||
-      (event as CustomEvent<LocalStorageChangeDetail>).detail?.value === null)
+    typeof detail?.key === 'string' && (typeof detail?.value === 'string' || detail?.value === null)
   )
 }
 

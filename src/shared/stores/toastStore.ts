@@ -3,6 +3,7 @@ import { MAX_TOASTS } from '@shared-core/constants/toastLimits'
 import { TOAST_DURATION } from '@shared/constants/appConstants'
 
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 
 export type NotificationType = 'success' | 'error' | 'warning' | 'info'
 
@@ -166,15 +167,19 @@ export const useToastStore = create<ToastStoreState>((set, get) => {
 
 /** Subscribe only to stable action fns — not `toasts` — so new/dismissed toasts do not re-render callers. */
 export function useToastActions() {
-  const addToast = useToastStore((state) => state.addToast)
-  const removeToast = useToastStore((state) => state.removeToast)
-  const clearAll = useToastStore((state) => state.clearAll)
-  const showSuccess = useToastStore((state) => state.showSuccess)
-  const showError = useToastStore((state) => state.showError)
-  const showWarning = useToastStore((state) => state.showWarning)
-  const showInfo = useToastStore((state) => state.showInfo)
-
-  return { addToast, removeToast, clearAll, showSuccess, showError, showWarning, showInfo }
+  // The action fns are stable references, so a shallow compare keeps this
+  // subscription from re-rendering callers when the toast list changes.
+  return useToastStore(
+    useShallow((state) => ({
+      addToast: state.addToast,
+      removeToast: state.removeToast,
+      clearAll: state.clearAll,
+      showSuccess: state.showSuccess,
+      showError: state.showError,
+      showWarning: state.showWarning,
+      showInfo: state.showInfo
+    }))
+  )
 }
 
 /** For the toast stack UI only (`toasts` updates frequently). */

@@ -95,7 +95,9 @@ export function useLanguageInit() {
       i18next.changeLanguage(savedLang)
     }
     const handleChange = (lng: string) => {
-      useLanguage.getState().language !== lng && useLanguage.setState({ language: lng })
+      if (useLanguage.getState().language !== lng) {
+        useLanguage.setState({ language: lng })
+      }
     }
     i18next.on('languageChanged', handleChange)
     return () => {

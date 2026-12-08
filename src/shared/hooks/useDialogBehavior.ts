@@ -23,6 +23,20 @@ const FOCUSABLE_SELECTOR =
 const ESCAPE_OWNED_SELECTOR = '[data-escape-owned]'
 
 /**
+ * Whether an element is actually rendered: not `display:none`/`visibility:
+ * hidden`, and — when the document lays out at all — owning a client rect.
+ * jsdom has no layout, so the zero-rect check only applies when the document
+ * actually lays out. Shared by the escape-layer lookup and the
+ * focusable-element filter below, which must agree on "visible".
+ */
+function hasVisibleLayoutBox(element: HTMLElement): boolean {
+  const style = window.getComputedStyle(element)
+  if (style.display === 'none' || style.visibility === 'hidden') return false
+  const documentHasLayout = document.documentElement.getClientRects().length > 0
+  return !documentHasLayout || element.getClientRects().length > 0
+}
+
+/**
  * Returns the focused, visible popup layer that owns Escape itself, if any.
  *
  * Popup layers are portaled to `document.body`, so a keydown still reaches the
@@ -41,17 +55,7 @@ function getFocusedEscapeLayer(): HTMLElement | null {
   if (layer.closest('[inert], [hidden], [aria-hidden="true"]')) return null
   if (layer.hidden) return null
 
-  const style = window.getComputedStyle(layer)
-  if (style.display === 'none' || style.visibility === 'hidden') return null
-
-  // jsdom has no layout, so the zero-rect check only applies when the document
-  // actually lays out (same rule as the focusable-element filter below).
-  const documentHasLayout = document.documentElement.getClientRects().length > 0
-  return !documentHasLayout || layer.getClientRects().length > 0 ? layer : null
-}
-
-function focusedEscapeLayerOwnsKey(): boolean {
-  return getFocusedEscapeLayer() !== null
+  return hasVisibleLayoutBox(layer) ? layer : null
 }
 
 /**
@@ -72,12 +76,8 @@ function getFocusableElements(root: HTMLElement): HTMLElement[] {
     if (element.closest('[inert]')) return false
     if (element.hidden) return false
     if (element.getAttribute('aria-hidden') === 'true') return false
-    const style = window.getComputedStyle(element)
-    if (style.display === 'none' || style.visibility === 'hidden') return false
-    // Zero client rects means clipped/`display:contents`-like; jsdom has no
-    // layout at all, so only enforce this when the document actually lays out.
-    const documentHasLayout = document.documentElement.getClientRects().length > 0
-    return !documentHasLayout || element.getClientRects().length > 0
+    // Zero client rects means clipped/`display:contents`-like.
+    return hasVisibleLayoutBox(element)
   })
 }
 
@@ -222,7 +222,7 @@ export function useDialogBehavior({
         // Let the focused popup dismiss itself first; the next Escape reaches
         // this dialog. Plain/static/inactive layers are not marked, so they
         // cannot hold the dialog's Escape hostage.
-        if (focusedEscapeLayerOwnsKey()) return
+        if (getFocusedEscapeLayer()) return
         e.preventDefault()
         e.stopPropagation()
         onCloseRef.current()

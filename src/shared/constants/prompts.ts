@@ -120,4 +120,4 @@ export const DEFAULT_PROMPTS: Prompt[] = [
     id: 'study_future_implications_en',
     text: 'Based on the trends and information in the text, predict 3 scenarios tailored to how this topic might evolve in the next 5-10 years.'
   }
-] as const
+]

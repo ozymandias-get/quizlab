@@ -296,26 +296,22 @@ function record(level: LogLevel, args: unknown[]): string {
   return message
 }
 
-export const Logger = {
-  trace: (...args: unknown[]) => {
-    record('trace', args)
-    devConsole('trace', args)
-  },
-  debug: (...args: unknown[]) => {
-    record('debug', args)
-    devConsole('debug', args)
-  },
-  info: (...args: unknown[]) => {
-    record('info', args)
-    devConsole('info', args)
-  },
-  warn: (...args: unknown[]) => {
-    record('warn', args)
-    devConsole('warn', args)
-  },
-  error: (...args: unknown[]) => {
-    record('error', args)
-    // error always logs to console in both dev and prod (but respects level gate)
-    if (shouldLog('error')) console.error(...args)
+function createLogMethod(level: LogLevel): (...args: unknown[]) => void {
+  return (...args: unknown[]) => {
+    record(level, args)
+    if (level === 'error') {
+      // error always logs to console in both dev and prod (but respects level gate)
+      if (shouldLog('error')) console.error(...args)
+    } else {
+      devConsole(level, args)
+    }
   }
+}
+
+export const Logger = {
+  trace: createLogMethod('trace'),
+  debug: createLogMethod('debug'),
+  info: createLogMethod('info'),
+  warn: createLogMethod('warn'),
+  error: createLogMethod('error')
 }

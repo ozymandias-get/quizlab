@@ -12,17 +12,11 @@ interface QueryInvalidator {
   invalidateQueries(filters: unknown): unknown
 }
 
-function queryKeysForStorageKey(key: string): unknown[][] {
-  // Storage-backed queries use [storageKey] as their key.
-  return [[key]]
-}
-
 export function invalidateQueriesForStorageKey(client: QueryInvalidator | null, key: string): void {
   if (!client) return
   try {
-    for (const queryKey of queryKeysForStorageKey(key)) {
-      client.invalidateQueries({ queryKey })
-    }
+    // Storage-backed queries use [storageKey] as their key.
+    client.invalidateQueries({ queryKey: [key] })
     // Fallback for legacy/test query keys where the storage key is not the
     // first segment. The predicate skips the keys already handled above.
     client.invalidateQueries({
@@ -30,7 +24,7 @@ export function invalidateQueriesForStorageKey(client: QueryInvalidator | null, 
         Array.isArray(query.queryKey) &&
         query.queryKey.length > 1 &&
         query.queryKey[0] !== key &&
-        (query.queryKey as unknown[]).includes(key)
+        query.queryKey.includes(key)
     })
   } catch {
     // Storage sync must never fail because query invalidation did.

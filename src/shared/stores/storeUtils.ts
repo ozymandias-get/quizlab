@@ -6,12 +6,6 @@
 import { createJSONStorage } from 'zustand/middleware'
 
 /**
- * There was a `createLocalStorageAdapter = <T>() => …` factory here. It held no
- * configuration, took no argument and had exactly one call site with one type
- * argument, so it was a one-shot generic — the adapter is inlined below.
- */
-
-/**
  * Debounced localStorage adapter for high-frequency stores (e.g. sliders).
  * Coalesces rapid `setItem` calls (e.g. slider drag 60 Hz → 1 write per 250 ms)
  * via `setTimeout`, flushing the last pending write on `beforeunload` /

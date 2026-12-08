@@ -67,59 +67,42 @@ export const useAppearance = create<AppearanceState>()(
         isLayoutSwapped: state.isLayoutSwapped
       }),
       /**
-       * Re-hydrates only the fields this store still owns.
+       * Re-hydrates only the fields this store still owns (the same three
+       * `partialize` writes), never a spread of the whole persisted entry.
        *
-       * A spread of the whole persisted entry would re-hydrate removed
-       * features as untyped properties nothing reads. The ambient glow
-       * (`bgMode`, `bgSolidColor`) and the old dock preferences
-       * (`bottomBarOpacity`, `bottomBarScale`, `bottomBarMaxIcons`) stay on
-       * disk for older profiles, so the merge destructures them out instead
-       * of spreading them into state. `visibleTools` and `visibleModels`
-       * belonged to the floating dock and are ignored the same way.
+       * Older profiles carry removed keys on disk — the ambient glow
+       * (`bgMode`, `bgSolidColor`), the old dock preferences
+       * (`bottomBarOpacity`, `bottomBarScale`, `bottomBarMaxIcons`,
+       * `visibleTools`, `visibleModels`), the pre-HeroUI `theme` key, and the
+       * transient `focusMode`. An allowlist drops all of them by construction,
+       * where a denylist would re-hydrate any future removed key as an untyped
+       * property nothing reads. The removed keys stay on disk until the next
+       * normal persist write: rewriting the entry during hydration would need
+       * `version` + `migrate`, and `migrate` marking the state dirty makes the
+       * persist middleware write back — including after `settingsSync` restores
+       * state from the main process, which is a restore that must not re-persist.
        *
-       * `theme` is the pre-HeroUI key (a single dark/light string): it is
-       * discarded so it cannot shadow `themeMode`, which is the field the
-       * renderer reads now.
-       *
-       * `themeMode` is validated because the payload comes from disk: an
-       * unknown value falls back to dark instead of leaving <html> with no
-       * valid theme class.
-       *
-       * The removed keys stay on disk until the next normal persist write.
-       * Rewriting the entry during hydration would need `version`
-       * + `migrate`, and `migrate` marking the state dirty makes the persist
-       * middleware write back — including after `settingsSync` restores state
-       * from the main process, which is a restore that must not re-persist.
-       * Ignoring them achieves the same result without a write.
+       * Values come from disk, so they are validated: an unknown `themeMode`
+       * falls back to dark instead of leaving <html> with no valid theme
+       * class, and a wrong-typed `selectionColor` / `isLayoutSwapped` keeps
+       * the current value.
        */
       merge: (persistedState, currentState) => {
-        const persisted = persistedState as Record<string, unknown> | undefined
-        const {
-          bgMode: _bgMode,
-          bgSolidColor: _bgSolidColor,
-          theme: _theme,
-          focusMode: _focusMode,
-          bottomBarOpacity: _bottomBarOpacity,
-          bottomBarScale: _bottomBarScale,
-          bottomBarMaxIcons: _bottomBarMaxIcons,
-          visibleTools: _visibleTools,
-          visibleModels: _visibleModels,
-          ...stillOwned
-        } = (persisted ?? {}) as Record<string, unknown> & {
-          bgMode?: unknown
-          bgSolidColor?: unknown
-          theme?: unknown
-          focusMode?: unknown
-          bottomBarOpacity?: unknown
-          bottomBarScale?: unknown
-          bottomBarMaxIcons?: unknown
-          visibleTools?: unknown
-          visibleModels?: unknown
-        }
+        const persisted = persistedState as
+          | { selectionColor?: unknown; isLayoutSwapped?: unknown; themeMode?: unknown }
+          | undefined
+          | null
         return {
           ...currentState,
-          ...stillOwned,
-          themeMode: isThemeMode(stillOwned.themeMode) ? stillOwned.themeMode : 'dark'
+          selectionColor:
+            typeof persisted?.selectionColor === 'string'
+              ? persisted.selectionColor
+              : currentState.selectionColor,
+          isLayoutSwapped:
+            typeof persisted?.isLayoutSwapped === 'boolean'
+              ? persisted.isLayoutSwapped
+              : currentState.isLayoutSwapped,
+          themeMode: isThemeMode(persisted?.themeMode) ? persisted.themeMode : 'dark'
         }
       }
     }

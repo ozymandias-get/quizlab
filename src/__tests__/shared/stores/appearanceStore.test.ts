@@ -19,6 +19,20 @@ beforeEach(() => {
   })
 })
 
+/**
+ * Starts from a settled adapter and a known fixture. Any earlier `setState`
+ * leaves a debounced pending write that `getItem` prefers over disk, so
+ * rehydrate once, then `clearStorage` (which also drops the pending entry)
+ * before writing the payload the case wants to load.
+ */
+const rehydrateWith = async (state: Record<string, unknown>) => {
+  await useAppearance.persist.rehydrate()
+  window.localStorage.clear()
+  useAppearance.persist.clearStorage()
+  window.localStorage.setItem('appearance-storage', JSON.stringify({ state, version: 0 }))
+  await useAppearance.persist.rehydrate()
+}
+
 describe('appearanceStore', () => {
   describe('removed background settings', () => {
     // The ambient glow was removed with its settings. `merge` used to spread the
@@ -108,20 +122,6 @@ describe('appearanceStore', () => {
   })
 
   describe('theme mode', () => {
-    /**
-     * Starts each case from a settled adapter and a known fixture. Any earlier
-     * `setState` leaves a debounced pending write that `getItem` prefers over
-     * disk, so rehydrate once, then `clearStorage` (which also drops the pending
-     * entry) before writing the payload the case wants to load.
-     */
-    const rehydrateWith = async (state: Record<string, unknown>) => {
-      await useAppearance.persist.rehydrate()
-      window.localStorage.clear()
-      useAppearance.persist.clearStorage()
-      window.localStorage.setItem('appearance-storage', JSON.stringify({ state, version: 0 }))
-      await useAppearance.persist.rehydrate()
-    }
-
     it('defaults to dark on a clean install', async () => {
       await rehydrateWith({})
       expect(useAppearance.getState().themeMode).toBe('dark')
@@ -200,14 +200,7 @@ describe('appearanceStore', () => {
 
   describe('focus mode', () => {
     it('stays transient across hydration', async () => {
-      await useAppearance.persist.rehydrate()
-      window.localStorage.clear()
-      useAppearance.persist.clearStorage()
-      window.localStorage.setItem(
-        'appearance-storage',
-        JSON.stringify({ state: { focusMode: 'pdf' }, version: 0 })
-      )
-      await useAppearance.persist.rehydrate()
+      await rehydrateWith({ focusMode: 'pdf' })
 
       expect(useAppearance.getState().focusMode).toBeNull()
     })

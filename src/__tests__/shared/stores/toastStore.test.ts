@@ -24,12 +24,19 @@ function uniqueMessage(base = 'msg'): string {
   return `${base}-${testSeq}`
 }
 
+/** Every test drives the store through its hooks, in both directions. */
+function renderToastHooks() {
+  return {
+    actions: renderHook(() => useToastActions()).result,
+    list: renderHook(() => useToastList()).result
+  }
+}
+
 describe('toastStore', () => {
   describe('addToast', () => {
     it('adds a toast and returns an id that the list holds', () => {
       const msg = uniqueMessage()
-      const { result: list } = renderHook(() => useToastList())
-      const { result: actions } = renderHook(() => useToastActions())
+      const { actions, list } = renderToastHooks()
 
       let id = ''
       act(() => {
@@ -43,8 +50,7 @@ describe('toastStore', () => {
 
     it('assigns the type it was given', () => {
       const msg = uniqueMessage()
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       let id = ''
       act(() => {
@@ -58,8 +64,7 @@ describe('toastStore', () => {
 
     it('fills the unspecified fields with the documented defaults', () => {
       const msg = uniqueMessage()
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       act(() => {
         actions.current.addToast({ message: msg })
@@ -89,8 +94,7 @@ describe('toastStore', () => {
 
     it('allows same message with different type', () => {
       const msg = uniqueMessage('same')
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       act(() => {
         actions.current.addToast({ message: msg, type: 'info' })
@@ -108,8 +112,7 @@ describe('toastStore', () => {
       vi.useFakeTimers()
       try {
         const msg = uniqueMessage('after-window')
-        const { result: actions } = renderHook(() => useToastActions())
-        const { result: list } = renderHook(() => useToastList())
+        const { actions, list } = renderToastHooks()
 
         act(() => {
           actions.current.addToast({ message: msg, type: 'warning' })
@@ -134,8 +137,7 @@ describe('toastStore', () => {
       ['params', { params: { name: 'ChatGPT' } }, 'params', { name: 'ChatGPT' }]
     ])('carries %s through to the stored toast', (_case, payload, key, expected) => {
       const msg = uniqueMessage('payload')
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       act(() => {
         actions.current.addToast({ message: msg, type: 'info', ...payload })
@@ -148,8 +150,7 @@ describe('toastStore', () => {
     it('keeps the action label and callback that make an undo toast work', () => {
       const msg = uniqueMessage('action')
       const onAction = vi.fn()
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       act(() => {
         actions.current.addToast({
@@ -169,8 +170,7 @@ describe('toastStore', () => {
       // Two drafts removed within a second must each keep their own undo
       // handle; collapsing them would leave the second removal unrecoverable.
       const msg = uniqueMessage('action-dedupe')
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       act(() => {
         actions.current.addToast({
@@ -194,8 +194,7 @@ describe('toastStore', () => {
   describe('max toasts limit', () => {
     it('limits toasts to maximum 3', () => {
       const msgs = ['one', 'two', 'three', 'four'].map((m) => uniqueMessage(m))
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       act(() => {
         msgs.forEach((m) => actions.current.addToast({ message: m, type: 'info' }))
@@ -205,8 +204,7 @@ describe('toastStore', () => {
     })
 
     it('stays bounded through a long burst', () => {
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       act(() => {
         for (let index = 0; index < 20; index += 1) {
@@ -218,8 +216,7 @@ describe('toastStore', () => {
     })
 
     it('drops an informational card before an undo handle', () => {
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
       const undoMessage = uniqueMessage('undo')
 
       act(() => {
@@ -242,8 +239,7 @@ describe('toastStore', () => {
   describe('removeToast', () => {
     it('removes a toast by id', () => {
       const msg = uniqueMessage()
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       let id = ''
       act(() => {
@@ -259,8 +255,7 @@ describe('toastStore', () => {
 
     it('ignores a remove for an unknown id', () => {
       const msg = uniqueMessage()
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       act(() => {
         actions.current.addToast({ message: msg, type: 'info' })
@@ -276,8 +271,7 @@ describe('toastStore', () => {
 
   describe('clearAll', () => {
     it('removes all toasts', () => {
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       act(() => {
         actions.current.addToast({ message: uniqueMessage(), type: 'info' })
@@ -301,8 +295,7 @@ describe('toastStore', () => {
       ['showInfo', 'info']
     ])('%s adds a %s toast', (method, type) => {
       const message = uniqueMessage(type)
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       let id = ''
       act(() => {
@@ -332,8 +325,7 @@ describe('toastStore', () => {
         })
       )
 
-      const { result: actions } = renderHook(() => useToastActions())
-      const { result: list } = renderHook(() => useToastList())
+      const { actions, list } = renderToastHooks()
 
       act(() => {
         actions.current.showError(uniqueMessage('legacy-error'))
