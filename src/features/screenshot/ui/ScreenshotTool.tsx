@@ -178,24 +178,21 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
       void performCapture(rect)
     }
 
-    const handlePointerUp = (event: PointerEvent) => {
-      finishSelection({ x: event.clientX, y: event.clientY })
-    }
-    const handleMouseUp = (event: MouseEvent) => {
+    const handleRelease = (event: { clientX: number; clientY: number }) => {
       finishSelection({ x: event.clientX, y: event.clientY })
     }
     // Pointer capture lost (window blur, OS gesture): discard the rect instead
     // of leaving a frozen selection on the screen.
     const handleCancel = () => resetSelection()
 
-    window.addEventListener('pointerup', handlePointerUp)
-    window.addEventListener('mouseup', handleMouseUp)
+    window.addEventListener('pointerup', handleRelease)
+    window.addEventListener('mouseup', handleRelease)
     window.addEventListener('pointercancel', handleCancel)
     window.addEventListener('blur', handleCancel)
 
     return () => {
-      window.removeEventListener('pointerup', handlePointerUp)
-      window.removeEventListener('mouseup', handleMouseUp)
+      window.removeEventListener('pointerup', handleRelease)
+      window.removeEventListener('mouseup', handleRelease)
       window.removeEventListener('pointercancel', handleCancel)
       window.removeEventListener('blur', handleCancel)
     }
