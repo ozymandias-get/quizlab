@@ -1,13 +1,5 @@
 import type { SelectionMenuFeedback } from '@features/pdf'
-import {
-  computeSelectionMenuAnchor,
-  DEFAULT_SELECTION_MENU_SIZE,
-  findLastTextLineRect,
-  hasUsableRect,
-  PdfSelectionMenu,
-  toMenuBounds,
-  viewportFallbackAnchor
-} from '@features/pdf'
+import { PdfSelectionMenu } from '@features/pdf'
 
 import { buildImageSourceHeader, buildTextSourceHeader } from '@app/providers/ai/pdfSource'
 import { blobUrlToDataUrl } from '@app/providers/app-tool/appToolUtils'
@@ -16,6 +8,8 @@ import { useAppToolActions, useAppToolScreenshotState } from '@app/providers/App
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+
+import { computeCaptureMenuAnchor } from './captureChoiceMenu/computeCaptureMenuAnchor'
 
 /**
  * Yakalama sonrası ikili menü — alan görseli, tam sayfa görseli **ve tam sayfa
@@ -188,59 +182,15 @@ function CaptureChoiceMenu() {
     if (sendingCaptureId === null) setHiddenCaptureId(null)
   }, [hiddenCaptureId, sendingCaptureId])
 
-  const anchor = useMemo(() => {
-    if (!pendingAreaCapture && !pendingFullPageCapture && !pendingFullPageTextCapture) {
-      return null
-    }
-    // Alan yakalaması: kırpma rect'i (gerçek ekran koordinatı).
-    const cropRect = pendingAreaCapture?.rect
-    if (hasUsableRect(cropRect) && cropRect) {
-      return computeSelectionMenuAnchor(
-        toMenuBounds({
-          top: cropRect.top,
-          bottom: cropRect.top + cropRect.height,
-          left: cropRect.left,
-          right: cropRect.left + cropRect.width
-        }),
-        null,
-        DEFAULT_SELECTION_MENU_SIZE
-      )
-    }
-    // Tam sayfa yakalaması VE tam sayfa metni: konum, kullanıcının **eylemini
-    // doğurduğu nokta** (sağ tık). Nokta varsa DOM'a hiç bakılmaz — menü
-    // tıklandığı yerde açılır, tıkladığın yere.
-    //
-    // Noktasız yollar (Electron kısayolu) sayfanın en alt metnini kullanır:
-    // ikisi de sayfa çevresinde belirdiği için aynı yer doğrudur.
-    const fullPageMeta = pendingFullPageCapture?.meta ?? null
-    const textMeta = pendingFullPageTextCapture?.meta ?? null
-    if (pendingFullPageCapture || pendingFullPageTextCapture) {
-      const point = pendingFullPageCapture?.point ?? pendingFullPageTextCapture?.point ?? null
-      if (point) {
-        return computeSelectionMenuAnchor(
-          toMenuBounds({ top: point.y, bottom: point.y, left: point.x, right: point.x }),
-          null,
-          DEFAULT_SELECTION_MENU_SIZE
-        )
-      }
-      // `QueuedImageMeta` sayfayı düz taşır, `QueuedTextMeta` yalnız `source`
-      // içinde tutar. İkisi de aynı sayfaya işaret eder.
-      const page = fullPageMeta?.source?.page ?? fullPageMeta?.page ?? textMeta?.source?.page
-      const lineRect = page ? findLastTextLineRect(page) : null
-      if (hasUsableRect(lineRect) && lineRect) {
-        return computeSelectionMenuAnchor(toMenuBounds(lineRect), null, DEFAULT_SELECTION_MENU_SIZE)
-      }
-      const pageEl =
-        page != null ? document.querySelector(`[data-native-pdf-page="${page}"]`) : null
-      const pageRect = pageEl?.getBoundingClientRect() ?? null
-      if (hasUsableRect(pageRect) && pageRect) {
-        return computeSelectionMenuAnchor(toMenuBounds(pageRect), null, DEFAULT_SELECTION_MENU_SIZE)
-      }
-    }
-    // Gerçek bir hedef yok: menüyü ekranın sol üst köşesine yapıştıran sabit
-    // bir nokta yerine, ölçülen viewport'tan türetilen makul bir konuma düş.
-    return viewportFallbackAnchor(DEFAULT_SELECTION_MENU_SIZE)
-  }, [pendingAreaCapture, pendingFullPageCapture, pendingFullPageTextCapture])
+  const anchor = useMemo(
+    () =>
+      computeCaptureMenuAnchor({
+        pendingAreaCapture,
+        pendingFullPageCapture,
+        pendingFullPageTextCapture
+      }),
+    [pendingAreaCapture, pendingFullPageCapture, pendingFullPageTextCapture]
+  )
 
   const showFeedbackFor = useCallback((next: SelectionMenuFeedback, afterMs: number) => {
     if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current)
