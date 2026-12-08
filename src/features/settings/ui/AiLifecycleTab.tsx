@@ -13,9 +13,8 @@ import {
   SettingsTabIcon,
   SettingsTabIntro
 } from '@shared/ui/components/primitives'
-import Slider from '@ui/components/Slider'
 
-import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
+import { Slider, ToggleButton, ToggleButtonGroup } from '@heroui/react'
 import { Layers, Moon, Timer } from 'lucide-react'
 import { memo, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -105,13 +104,21 @@ const AiLifecycleTab = memo(() => {
             </span>
           </div>
           <Slider
-            min={MAX_ALIVE_TABS_MIN}
-            max={MAX_ALIVE_TABS_MAX}
+            className="w-full"
+            minValue={MAX_ALIVE_TABS_MIN}
+            maxValue={MAX_ALIVE_TABS_MAX}
             step={1}
-            value={[maxAliveTabs]}
-            onValueChange={(value) => setMaxAliveTabs(value[0] ?? MAX_ALIVE_TABS_MIN)}
+            value={maxAliveTabs}
+            onChange={(value) =>
+              setMaxAliveTabs(typeof value === 'number' ? value : (value[0] ?? MAX_ALIVE_TABS_MIN))
+            }
             aria-label={t('max_alive_tabs')}
-          />
+          >
+            <Slider.Track>
+              <Slider.Fill />
+              <Slider.Thumb />
+            </Slider.Track>
+          </Slider>
           <div className="text-ql-10 mt-2.5 flex items-center justify-between gap-2 font-medium">
             <span className="text-success">{t('max_alive_low_ram')}</span>
             <span className="text-warning">{t('max_alive_balanced')}</span>
