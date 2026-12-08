@@ -145,7 +145,7 @@ Görünüm — tema (açık, koyu, sistem) ve seçim rengi:
 | Animasyon / efekt       | CSS geçişleri ve keyframe'ler, HeroUI yerleşik animasyonları, Inter Variable (Fontsource) |
 | i18n                    | i18next + react-i18next                                                                   |
 | Test                    | Vitest 5 + Testing Library                                                                |
-| Lint / biçimlendirme    | ESLint 10, Prettier, Stylelint, cspell, dependency-cruiser                                |
+| Lint / biçimlendirme    | ESLint 10, Prettier, Stylelint, dependency-cruiser                                        |
 | Güvenlik araçları       | Electronegativity, Semgrep, `npm audit`                                                   |
 | Paketleme               | electron-builder 26 — NSIS (Windows), dmg/zip (macOS), AppImage/deb (Linux)               |
 
@@ -375,14 +375,13 @@ npm run check:electron-security # Electron yüzeyinde Electronegativity
 Analiz araçları:
 
 ```bash
-npm run analyze:architecture  # dependency-cruiser import kuralları
-npm run analyze:circular      # madge
+npm run analyze:architecture  # dependency-cruiser import kuralları + döngüsel bağımlılıklar
 npm run analyze:duplicates    # jscpd
-npm run analyze:deadcode      # knip
+npm run analyze:knip          # knip
 npm run analyze:types         # type-coverage
 npm run analyze:css           # stylelint
 npm run analyze:security      # Semgrep + npm audit + Electronegativity
-npm run analyze:all           # yukarıdakilerden analyze:css hariç tümü; analyze:css ve analyze:bundle ayrı çalışır
+npm run analyze:all           # yukarıdakilerden analyze:css hariç tümü; analyze:css ayrı çalışır
 ```
 
 Commit mesajları [Conventional Commits](https://www.conventionalcommits.org/)
@@ -404,7 +403,6 @@ sayılar her commit ile değiştiği için burada kasıtlı olarak tekrarlanmıy
 Coverage eşikleri `vitest.config.mts` içinde kapsam başına uygulanır — genel
 olarak satır için %50, ayrıca `electron/features/web-session`,
 `electron/features/automation`, `electron/core` ve PDF özelliği için ayrı tabanlar.
-`npm run analyze:mutation` ile Stryker çalıştırılır.
 
 ## Derleme
 

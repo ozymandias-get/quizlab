@@ -875,10 +875,9 @@ Four jobs:
    dispatch, Node 24, blocking except where noted: `ci:check-hygiene`,
    `ci:check-version`, `lint`, `format:check`, `typecheck`,
    `analyze:architecture`, `analyze:css`, `analyze:knip`, `test:coverage`,
-   `analyze:types:ci`, `analyze:duplicates`, `analyze:circular`, `build`,
-   `analyze:semgrep`, `check:audit`, `check:electron-security`. **Advisory**
-   (`continue-on-error: true`): `analyze:file-sizes` (step `File Size Check`)
-   and `analyze:spell:ci`.
+   `analyze:types:ci`, `analyze:duplicates`, `build`, `analyze:semgrep`,
+   `check:audit`, `check:electron-security`. **Advisory**
+   (`continue-on-error: true`): `analyze:file-sizes` (step `File Size Check`).
 
    Two of these are blocking by design rather than by accident, and the
    workflow tests pin both:
@@ -946,21 +945,12 @@ dependency-cruiser runs with `tsPreCompilationDeps: true`
 
 ### H.2 Circular-dependency control
 
-Two independent gates:
-
-- **madge** — `npm run analyze:circular`
-  (`package.json:30`) over `src/ electron/ shared/`. It only resolves the
-  aliases because `package.json#madge` supplies `tsConfig: tsconfig.json`; without it
-  every aliased import lands in madge's `skipped` list and the gate passes on a
-  fraction of the tree. Coverage of that fact (skipped must not contain
-  first-party aliases) is asserted in
-  `src/__tests__/architecture/circular-import-gate.test.ts`.
-- **dependency-cruiser** — the `no-circular` rule
-  (`config/dependency-cruiser.cjs:52`), scoped away from `node_modules` on purpose so
-  a cycle inside a third-party package cannot fail the build.
-
-Currently both report clean (`1143 modules / 4158 dependencies` cruised,
-`1092 files` scanned by madge).
+One gate: **dependency-cruiser**'s `no-circular` rule
+(`config/dependency-cruiser.cjs`), scoped away from `node_modules` on purpose so
+a cycle inside a third-party package cannot fail the build. It runs over
+`src/ electron/ shared/` with the TypeScript aliases resolved from
+`tsconfig.json` and `tsPreCompilationDeps: true`, so a type-only cycle is
+rejected exactly like a runtime one. The rule currently reports clean.
 
 ### H.3 Shared-layer rules
 
@@ -987,13 +977,12 @@ Structural regressions are caught by tests, not by review alone —
 | -------------------------------- | ------------------------------------------------------------------------------------- |
 | `layer-boundaries.test.ts`       | `shared-no-app` exists **and** is wired in both ESLint blocks                         |
 | `feature-privacy-gate.test.ts`   | feature-internal patterns survive in both flat-config blocks; depcruise rules present |
-| `circular-import-gate.test.ts`   | madge resolves every first-party alias; type-only vs runtime cycles split             |
 | `pdfjs-single-runtime.test.ts`   | one PDF.js, one worker, one viewer, engine purity, security posture, assets           |
 | `electron-security-gate.test.ts` | the Electronegativity report parser reaches the same verdict either shape             |
 | `security-gate-wiring.test.ts`   | audit / Semgrep / Electronegativity gates are blocking in CI, not decorative          |
 | `knip-dead-code-gate.test.ts`    | knip entries/ignores reflect real entry points and real reasons                       |
 
-Scripts, by what they gate (`package.json:11-52`):
+Scripts, by what they gate (`package.json`):
 
 | Command                        | Gates                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1003,15 +992,12 @@ Scripts, by what they gate (`package.json:11-52`):
 | `npm test`                     | Vitest: two `test.projects` in `vitest.config.mts`. `renderer` runs `src/__tests__/` and DOM-dependent `electron/__tests__/` suites (ai-view, automation, settings and root-level tests) in jsdom; `main` runs 9 subtrees in Node (`app/`, `core/`, `features/pdf`, `features/screenshot`, `features/ai`, `features/web-session`, `features/native-messaging`, `features/shell-open`, `preload/`). An electron test added outside those subtrees runs under jsdom and must not assume Node globals or a missing `document` |
 | `npm run test:coverage`        | same suite plus per-scope coverage thresholds (`vitest.config.mts:50`)                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `npm run analyze:architecture` | dependency-cruiser, `--validate`, `--output-type err` (fails, does not merely report)                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `npm run analyze:circular`     | madge over `src/ electron/ shared/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `npm run analyze:duplicates`   | jscpd over `src electron shared`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `npm run analyze:deadcode`     | knip; alias of `analyze:knip`, so both fail on the same finding                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `npm run analyze:knip`         | knip; no `--max-issues` tolerance, so any unused file/export/type/dependency fails                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `npm run analyze:types:ci`     | type-coverage ≥ 98% per project                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `npm run analyze:css`          | Stylelint                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `npm run analyze:spell:ci`     | cspell (advisory in CI)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `npm run analyze:security`     | Semgrep + `check:audit` + `check:electron-security`                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `npm run analyze:mutation`     | Stryker (`config/stryker.config.mjs`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `npm run analyze:all`          | the blocking analyses above, chained; `analyze:bundle` is deliberately **not** in it (it opens a browser)                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `npm run analyze:all`          | the blocking analyses above, chained                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Before a structural change lands, the minimum is:
 
@@ -1021,7 +1007,6 @@ npm run lint
 npm run format:check
 npm test
 npm run analyze:architecture
-npm run analyze:circular
 ```
 
 Coding, naming and test-writing rules are **not** repeated here — see

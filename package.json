@@ -29,21 +29,16 @@
     "format:check": "prettier --check .",
     "check:audit": "node scripts/check-audit.mjs",
     "check:electron-security": "node scripts/check-electron-security.mjs",
-    "analyze:bundle": "vite-bundle-visualizer",
     "analyze:knip": "knip",
-    "analyze:deadcode": "npm run analyze:knip",
     "analyze:duplicates": "jscpd --config config/jscpd.json src electron shared --reporters console",
-    "analyze:circular": "madge --circular --extensions ts,tsx,js,jsx src/ electron/ shared/",
     "analyze:architecture": "depcruise --config config/dependency-cruiser.cjs --validate --output-type err --do-not-follow node_modules src electron shared",
     "analyze:security": "npm run analyze:semgrep && npm run check:audit && npm run check:electron-security",
     "analyze:semgrep": "node scripts/check-semgrep.mjs",
     "analyze:types": "type-coverage --strict --project config/tsconfig.app.json --detail --ignore-files \"**/*.test.*\" --ignore-files \"**/*.spec.*\" --ignore-files \"**/__tests__/**\"",
     "analyze:types:ci": "node scripts/check-type-coverage.mjs",
-    "analyze:mutation": "stryker run config/stryker.config.mjs",
     "analyze:css": "stylelint \"src/**/*.css\"",
-    "analyze:spell:ci": "cspell --no-progress --show-context --no-exit-code \"src/**/*.{ts,tsx}\" \"electron/**/*.{ts,tsx}\" \"shared/**/*.ts\"",
     "analyze:file-sizes": "node scripts/check-file-sizes.mjs",
-    "analyze:all": "npm run analyze:deadcode && npm run analyze:duplicates && npm run analyze:circular && npm run analyze:architecture && npm run analyze:security && npm run analyze:types",
+    "analyze:all": "npm run analyze:knip && npm run analyze:duplicates && npm run analyze:architecture && npm run analyze:security && npm run analyze:types",
     "build:backend": "tsc -b config/tsconfig.node.json --force && esbuild electron/preload/index.ts --bundle --platform=node --format=cjs --outfile=dist/electron/electron/preload/index.js --external:electron",
     "build:renderer:web": "vite build",
     "build:renderer:electron": "node scripts/build-electron.mjs",
@@ -173,11 +168,7 @@
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@doyensec/electronegativity": "^1.10.3",
-    "@stryker-mutator/api": "^10.1.1",
-    "@stryker-mutator/core": "^10.1.1",
-    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/react-query-devtools": "^5.108.4",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -188,8 +179,6 @@
     "@typescript-eslint/parser": "^8.74.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "@welldone-software/why-did-you-render": "^10.0.1",
-    "cspell": "^10.5.2",
     "dependency-cruiser": "^18.9.0",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
@@ -212,7 +201,6 @@
     "jsdom": "^31.0.1",
     "knip": "^6.48.0",
     "lint-staged": "^17.6.2",
-    "madge": "^8.0.0",
     "patch-package": "^8.0.1",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
@@ -222,7 +210,6 @@
     "type-coverage": "^2.31.2",
     "typescript": "^6.0.3",
     "vite": "^8.4.0",
-    "vite-bundle-visualizer": "^1.2.1",
     "vitest": "^5.1.2",
     "wait-on": "^9.5.1"
   },
@@ -358,62 +345,6 @@
       ".cache/**"
     ]
   },
-  "cspell": {
-    "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
-    "version": "0.2",
-    "language": "en",
-    "words": [
-      "devtools",
-      "elec",
-      "electronjs",
-      "eslint",
-      "loglevel",
-      "oklch",
-      "openai",
-      "pdfjs",
-      "pdfs",
-      "playwright",
-      "prefs",
-      "quizlab",
-      "revalidate",
-      "scrollbar",
-      "subdir",
-      "tanstack",
-      "tsup",
-      "unsub",
-      "vaapi",
-      "vite",
-      "vitest",
-      "webp"
-    ],
-    "flagWords": [],
-    "ignorePaths": [
-      "node_modules/**",
-      "dist/**",
-      "build/**",
-      "release/**",
-      ".git/**",
-      "*.json",
-      "*.lock",
-      "*.svg",
-      "*.png",
-      "*.jpg",
-      "*.woff",
-      "*.woff2",
-      "pnpm-lock.yaml",
-      "src/shared/i18n/locales/**",
-      "**/__tests__/**"
-    ],
-    "allowCompoundWords": true,
-    "dictionaries": [
-      "en_US",
-      "softwareTerms",
-      "node",
-      "typescript",
-      "css",
-      "html"
-    ]
-  },
   "knip": {
     "$schema": "https://knip.dev/schema.json",
     "entry": [
@@ -431,15 +362,6 @@
     ],
     "ignoreDependencies": [
       "@doyensec/electronegativity"
-    ]
-  },
-  "madge": {
-    "tsConfig": "tsconfig.json",
-    "fileExtensions": [
-      "ts",
-      "tsx",
-      "js",
-      "jsx"
     ]
   },
   "commitlint": {

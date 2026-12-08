@@ -204,9 +204,6 @@ export default defineConfig({
   resolve: {
     alias: viteAliases
   },
-  optimizeDeps: {
-    include: ['@welldone-software/why-did-you-render']
-  },
   server: {
     port: 5173,
     strictPort: true

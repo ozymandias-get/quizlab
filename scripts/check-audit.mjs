@@ -11,7 +11,7 @@
  * "Reaches the shipped application" is resolved from `npm ls --omit=dev`
  * rather than `npm audit --omit=dev`. The two disagree: audit reported
  * brace-expansion as a production high while ls showed it reachable only
- * through eslint, stryker and electron-builder. Trusting audit's own filter
+ * through eslint and electron-builder. Trusting audit's own filter
  * would have meant an exception for a package that never ships.
  *
  * The checker also fails in the other direction, so the list cannot rot:

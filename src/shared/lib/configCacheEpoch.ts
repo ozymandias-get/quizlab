@@ -14,8 +14,8 @@
  * it in either one alone makes `platform` import `features`, which inverts the
  * layer order and closes the loop
  * `features/ai/index -> hooks/useAiSender -> lib/aiSenderSupport ->
- * platform/electron/api/useAiApi -> features/ai/index` — rejected by both
- * `npm run analyze:circular` and `src/__tests__/architecture/circular-import-gate.test.ts`.
+ * platform/electron/api/useAiApi -> features/ai/index` — rejected by the
+ * `no-circular` rule of `npm run analyze:architecture`.
  */
 let epoch = 0
 

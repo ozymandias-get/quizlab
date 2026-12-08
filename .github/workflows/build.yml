@@ -89,15 +89,8 @@ jobs:
       - name: Type Coverage (guard)
         run: npm run analyze:types:ci
 
-      - name: Spell Check (non-blocking)
-        continue-on-error: true
-        run: npm run analyze:spell:ci
-
       - name: Duplicate Code Detection
         run: npm run analyze:duplicates
-
-      - name: Circular Dependency Check
-        run: npm run analyze:circular
 
       # This job already runs on every release tag, so compile the same target
       # the packaging job uses before it starts. A failure here stops the release

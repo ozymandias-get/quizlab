@@ -143,7 +143,7 @@ Appearance — theme (light, dark, system) and the selection colour:
 | Motion / effects | CSS transitions and keyframes, HeroUI built-ins, Inter Variable (Fontsource)       |
 | i18n             | i18next + react-i18next                                                            |
 | Tests            | Vitest 5 + Testing Library                                                         |
-| Lint / format    | ESLint 10, Prettier, Stylelint, cspell, dependency-cruiser                         |
+| Lint / format    | ESLint 10, Prettier, Stylelint, dependency-cruiser                                 |
 | Security tooling | Electronegativity, Semgrep, `npm audit`                                            |
 | Packaging        | electron-builder 26 — NSIS (Windows), dmg/zip (macOS), AppImage/deb (Linux)        |
 
@@ -367,14 +367,13 @@ npm run check:electron-security # Electronegativity on the Electron surface
 Analysis tooling:
 
 ```bash
-npm run analyze:architecture  # dependency-cruiser import rules
-npm run analyze:circular      # madge
+npm run analyze:architecture  # dependency-cruiser import rules + circular dependencies
 npm run analyze:duplicates    # jscpd
-npm run analyze:deadcode      # knip
+npm run analyze:knip          # knip
 npm run analyze:types         # type-coverage
 npm run analyze:css           # stylelint
 npm run analyze:security      # Semgrep + npm audit + Electronegativity
-npm run analyze:all           # all above except analyze:css; run analyze:css and analyze:bundle separately
+npm run analyze:all           # all above except analyze:css; run analyze:css separately
 ```
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
@@ -394,7 +393,6 @@ move with every commit, so they are deliberately not restated here.
 Coverage thresholds are enforced per scope in `vitest.config.mts` — globally
 50% lines, with separate floors for `electron/features/web-session`,
 `electron/features/automation`, `electron/core` and the PDF feature.
-`npm run analyze:mutation` runs Stryker.
 
 ## Build
 

@@ -2,10 +2,6 @@ import '@fontsource-variable/inter'
 import '@shared/styles/index.css'
 import '@shared/i18n/i18next'
 
-if (import.meta.env.DEV) {
-  void import('./wdyr')
-}
-
 import { createBrowserElectronApi } from '@platform/electron/createBrowserElectronApi'
 
 import { resetReadingProgressStore } from '@features/pdf'

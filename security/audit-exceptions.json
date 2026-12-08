@@ -12,7 +12,7 @@
     "Scope is the shipped application. The reachable set comes from",
     "`npm ls --omit=dev`, not from `npm audit --omit=dev`: the two disagree, and",
     "audit reported brace-expansion as a production high while it was reachable",
-    "only through eslint, stryker and electron-builder. Gating on dev tooling",
+    "only through eslint and electron-builder. Gating on dev tooling",
     "would have required 12 accepted entries that buried the one finding that",
     "actually mattered.",
     "",

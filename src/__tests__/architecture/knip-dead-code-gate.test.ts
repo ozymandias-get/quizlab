@@ -335,10 +335,6 @@ describe('CI: the dead-code gate is blocking and tolerance-free', () => {
     expect(ratcheted).toEqual([])
   })
 
-  it('deadcode stays an alias of the same command', () => {
-    expect(scripts['analyze:deadcode']).toBe('npm run analyze:knip')
-  })
-
   it('the pre-flight gates this job is built on stay blocking', () => {
     // ubuntu-latest ships a preinstalled Node, so softening `Setup Node.js`
     // leaves CI running on whatever the image has, silently below the
