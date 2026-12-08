@@ -26,6 +26,17 @@ const PINNED_SECTION_ICON = <Pin className="h-4 w-4" />
 /** Projects and history stay collapsed; platform access is always visible. */
 const DEFAULT_EXPANDED_SECTIONS: string[] = []
 
+/** Card and header recipe shared by every home section. */
+const HOME_SECTION_CLASS = 'border-border/80 bg-surface rounded-2xl border p-4'
+const HOME_SECTION_HEADER_CLASS = 'mb-3 flex items-center gap-2'
+const HOME_SECTION_TITLE_CLASS = 'text-ql-13 text-foreground font-semibold'
+const HOME_SECTION_ICON_CLASS =
+  'border-border bg-default text-muted flex size-7 items-center justify-center rounded-lg border'
+const HOME_SECTION_COUNT_CLASS =
+  'text-ql-11 border-border/80 bg-default text-muted rounded-full border px-2 py-0.25 font-medium tabular-nums'
+/** Search results reuse the card but keep the quieter list heading. */
+const SEARCH_SECTION_TITLE_CLASS = 'text-ql-12 text-muted mb-3 font-semibold'
+
 interface AiHomePageProps {
   onOpenModel: (modelId: string) => void
   onOpenRecent?: (modelId: string, url: string) => void
@@ -188,10 +199,8 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
               ) : (
                 <>
                   {filteredResults.models.length > 0 && (
-                    <section className="border-border/80 bg-surface rounded-2xl border p-4">
-                      <h2 className="text-ql-12 text-muted mb-3 font-semibold">
-                        {t('ai_home.models_title')}
-                      </h2>
+                    <section className={HOME_SECTION_CLASS}>
+                      <h2 className={SEARCH_SECTION_TITLE_CLASS}>{t('ai_home.models_title')}</h2>
                       <AiHomeCardGrid
                         activeModelIds={activeModelIds}
                         aiSites={aiSites}
@@ -206,10 +215,8 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                   )}
 
                   {filteredResults.recent.length > 0 && (
-                    <section className="border-border/80 bg-surface rounded-2xl border p-4">
-                      <h2 className="text-ql-12 text-muted mb-3 font-semibold">
-                        {t('ai_home.recent_title')}
-                      </h2>
+                    <section className={HOME_SECTION_CLASS}>
+                      <h2 className={SEARCH_SECTION_TITLE_CLASS}>{t('ai_home.recent_title')}</h2>
                       <AiHomeRecentWork
                         aiSites={aiSites}
                         entries={filteredResults.recent}
@@ -220,10 +227,8 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                   )}
 
                   {filteredResults.pinned.length > 0 && (
-                    <section className="border-border/80 bg-surface rounded-2xl border p-4">
-                      <h2 className="text-ql-12 text-muted mb-3 font-semibold">
-                        {t('ai_home.pinned_title')}
-                      </h2>
+                    <section className={HOME_SECTION_CLASS}>
+                      <h2 className={SEARCH_SECTION_TITLE_CLASS}>{t('ai_home.pinned_title')}</h2>
                       <AiHomePinnedProjects
                         aiSites={aiSites}
                         projects={filteredResults.pinned}
@@ -237,18 +242,14 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
             </div>
           ) : (
             <div className="flex flex-col gap-5">
-              <section className="border-border/80 bg-surface rounded-2xl border p-4">
-                <div className="mb-3 flex items-center gap-2">
+              <section className={HOME_SECTION_CLASS}>
+                <div className={HOME_SECTION_HEADER_CLASS}>
                   <span className="flex size-7 items-center justify-center rounded-lg border border-amber-500/25 bg-amber-500/10 text-amber-500">
                     {FAVORITES_SECTION_ICON}
                   </span>
-                  <h2 className="text-ql-13 text-foreground font-semibold">
-                    {t('ai_home.favorites_title')}
-                  </h2>
+                  <h2 className={HOME_SECTION_TITLE_CLASS}>{t('ai_home.favorites_title')}</h2>
                   {favoriteOrder.length > 0 && (
-                    <span className="text-ql-11 border-border/80 bg-default text-muted rounded-full border px-2 py-0.25 font-medium tabular-nums">
-                      {favoriteOrder.length}
-                    </span>
+                    <span className={HOME_SECTION_COUNT_CLASS}>{favoriteOrder.length}</span>
                   )}
                 </div>
                 {favoriteOrder.length > 0 ? (
@@ -313,17 +314,13 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
               </Accordion>
 
               {otherEnabledIds.length > 0 && (
-                <section className="border-border/80 bg-surface rounded-2xl border p-4">
-                  <div className="mb-3 flex items-center gap-2">
-                    <span className="border-border bg-default text-muted flex size-7 items-center justify-center rounded-lg border">
-                      {OTHER_SECTION_ICON}
-                    </span>
-                    <h2 className="text-ql-13 text-foreground font-semibold">
+                <section className={HOME_SECTION_CLASS}>
+                  <div className={HOME_SECTION_HEADER_CLASS}>
+                    <span className={HOME_SECTION_ICON_CLASS}>{OTHER_SECTION_ICON}</span>
+                    <h2 className={HOME_SECTION_TITLE_CLASS}>
                       {t('ai_home.other_platforms_title')}
                     </h2>
-                    <span className="text-ql-11 border-border/80 bg-default text-muted rounded-full border px-2 py-0.25 font-medium tabular-nums">
-                      {otherEnabledIds.length}
-                    </span>
+                    <span className={HOME_SECTION_COUNT_CLASS}>{otherEnabledIds.length}</span>
                   </div>
                   <AiHomeCardGrid
                     activeModelIds={activeModelIds}
@@ -353,17 +350,11 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
               </div>
 
               {showAllPlatforms && disabledOtherIds.length > 0 && (
-                <section className="border-border/80 bg-surface rounded-2xl border p-4">
-                  <div className="mb-3 flex items-center gap-2">
-                    <span className="border-border bg-default text-muted flex size-7 items-center justify-center rounded-lg border">
-                      {OTHER_SECTION_ICON}
-                    </span>
-                    <h2 className="text-ql-13 text-foreground font-semibold">
-                      {t('ai_home.all_platforms_title')}
-                    </h2>
-                    <span className="text-ql-11 border-border/80 bg-default text-muted rounded-full border px-2 py-0.25 font-medium tabular-nums">
-                      {disabledOtherIds.length}
-                    </span>
+                <section className={HOME_SECTION_CLASS}>
+                  <div className={HOME_SECTION_HEADER_CLASS}>
+                    <span className={HOME_SECTION_ICON_CLASS}>{OTHER_SECTION_ICON}</span>
+                    <h2 className={HOME_SECTION_TITLE_CLASS}>{t('ai_home.all_platforms_title')}</h2>
+                    <span className={HOME_SECTION_COUNT_CLASS}>{disabledOtherIds.length}</span>
                   </div>
                   <AiHomeCardGrid
                     activeModelIds={activeModelIds}

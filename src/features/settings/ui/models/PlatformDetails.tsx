@@ -13,6 +13,9 @@ import PlatformSessionSection from './PlatformSessionSection'
 
 type PlatformSection = 'general' | 'selectors' | 'session'
 
+const SECTION_TOGGLE_CLASS =
+  'text-ql-11 text-muted data-[selected]:border-border-secondary data-[selected]:bg-surface-tertiary data-[selected]:text-foreground hover:bg-surface-tertiary hover:text-foreground h-auto rounded-md border border-transparent px-3 py-1.5 font-medium data-[selected]:font-semibold'
+
 interface PlatformDetailsProps {
   aiKey: string
   site: AiPlatform
@@ -94,22 +97,13 @@ const PlatformDetails = memo(function PlatformDetails({
         className="border-border bg-surface flex w-fit max-w-full flex-wrap gap-1 rounded-lg border p-1"
         aria-label={t('ai_platform_sections_label')}
       >
-        <ToggleButton
-          id="general"
-          className="text-ql-11 text-muted data-[selected]:border-border-secondary data-[selected]:bg-surface-tertiary data-[selected]:text-foreground hover:bg-surface-tertiary hover:text-foreground h-auto rounded-md border border-transparent px-3 py-1.5 font-medium data-[selected]:font-semibold"
-        >
+        <ToggleButton id="general" className={SECTION_TOGGLE_CLASS}>
           {t('ai_platform_tab_general')}
         </ToggleButton>
-        <ToggleButton
-          id="selectors"
-          className="text-ql-11 text-muted data-[selected]:border-border-secondary data-[selected]:bg-surface-tertiary data-[selected]:text-foreground hover:bg-surface-tertiary hover:text-foreground h-auto rounded-md border border-transparent px-3 py-1.5 font-medium data-[selected]:font-semibold"
-        >
+        <ToggleButton id="selectors" className={SECTION_TOGGLE_CLASS}>
           {t('ai_platform_tab_selectors')}
         </ToggleButton>
-        <ToggleButton
-          id="session"
-          className="text-ql-11 text-muted data-[selected]:border-border-secondary data-[selected]:bg-surface-tertiary data-[selected]:text-foreground hover:bg-surface-tertiary hover:text-foreground h-auto rounded-md border border-transparent px-3 py-1.5 font-medium data-[selected]:font-semibold"
-        >
+        <ToggleButton id="session" className={SECTION_TOGGLE_CLASS}>
           {t('ai_platform_tab_session')}
         </ToggleButton>
       </ToggleButtonGroup>

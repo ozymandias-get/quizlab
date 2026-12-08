@@ -22,6 +22,10 @@ import PdfZoomControls, { type CurrentScaleComponent, type ZoomComponent } from 
  */
 let mountedToolbarCount = 0
 
+/** Icon-only toggle shared by the thumbnail, page-mode and pan buttons. */
+const PDF_TOOLBAR_TOGGLE_CLASS =
+  'text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0'
+
 interface PdfToolbarProps {
   pdfFile: PdfFile | null
   panMode: boolean
@@ -250,7 +254,7 @@ function PdfToolbar({
                 isSelected={thumbnailRailOpen}
                 onChange={() => onToggleThumbnailRail()}
                 aria-label={t('pdf_thumbnails')}
-                className="text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0"
+                className={PDF_TOOLBAR_TOGGLE_CLASS}
                 data-testid="pdf-thumbnails-toggle"
               >
                 <PanelLeft className="size-3.5" aria-hidden="true" />
@@ -266,7 +270,7 @@ function PdfToolbar({
                 isSelected={wheelPageTurnEnabled}
                 onChange={() => onToggleWheelPageTurn()}
                 aria-label={wheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}
-                className="text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0"
+                className={PDF_TOOLBAR_TOGGLE_CLASS}
                 data-testid="pdf-wheel-mode-toggle"
               >
                 {wheelPageTurnEnabled ? (
@@ -285,7 +289,7 @@ function PdfToolbar({
               isSelected={panMode}
               onChange={() => onTogglePanMode()}
               aria-label={t('pdf_pan_mode')}
-              className="text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0"
+              className={PDF_TOOLBAR_TOGGLE_CLASS}
               data-testid="pan-mode-button"
             >
               <Hand className="size-3.5" aria-hidden="true" />

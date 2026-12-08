@@ -9,6 +9,7 @@ import { useAiSites } from '@app/providers/ai-context'
 import { cn } from '@shared/lib/uiUtils'
 import { AiIcon } from '@shared/ui/components/icons/AiIcon'
 import {
+  SettingsRowIcon,
   SettingsSection,
   SettingsTabIcon,
   SettingsTabIntro
@@ -45,12 +46,9 @@ const NeverSleepSiteItem = memo(function NeverSleepSiteItem({
           : 'border-border hover:bg-surface-secondary bg-transparent'
       )}
     >
-      <span
-        aria-hidden
-        className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
-      >
+      <SettingsRowIcon>
         <AiIcon modelKey={site.id} className="h-4 w-4" />
-      </span>
+      </SettingsRowIcon>
       <span className="text-ql-12 text-foreground grow truncate font-medium">
         {site.displayName || site.id}
       </span>

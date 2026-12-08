@@ -188,19 +188,25 @@ function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelec
     [beginAction, endAction, renameMutation, renameValue, showError, showSuccess, t]
   )
 
+  const confirmRemoval = useCallback(
+    (isSourceProfile: boolean) =>
+      confirm({
+        title: t('ws_profile_remove_confirm_title'),
+        description: isSourceProfile
+          ? t('ws_profile_remove_confirm_selected')
+          : t('ws_profile_remove_confirm_other'),
+        confirmLabel: t('ws_profile_remove_btn'),
+        variant: 'destructive'
+      }),
+    [confirm, t]
+  )
+
   const onRemove = useCallback(
     async (profile: NativeMessagingExtensionProfile) => {
       if (!beginAction()) return
       try {
         let isSource = profile.id === latestSelection.current
-        let confirmed = await confirm({
-          title: t('ws_profile_remove_confirm_title'),
-          description: isSource
-            ? t('ws_profile_remove_confirm_selected')
-            : t('ws_profile_remove_confirm_other'),
-          confirmLabel: t('ws_profile_remove_btn'),
-          variant: 'destructive'
-        })
+        let confirmed = await confirmRemoval(isSource)
         if (!confirmed) return
 
         // The source can change while the dialog is open (another window, the
@@ -214,14 +220,7 @@ function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelec
         const sourceNow = latest.id === latestSelection.current
         if (sourceNow !== isSource) {
           isSource = sourceNow
-          confirmed = await confirm({
-            title: t('ws_profile_remove_confirm_title'),
-            description: isSource
-              ? t('ws_profile_remove_confirm_selected')
-              : t('ws_profile_remove_confirm_other'),
-            confirmLabel: t('ws_profile_remove_btn'),
-            variant: 'destructive'
-          })
+          confirmed = await confirmRemoval(isSource)
           if (!confirmed) return
         }
 
@@ -260,7 +259,7 @@ function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelec
         endAction()
       }
     },
-    [beginAction, confirm, endAction, removeMutation, showError, showSuccess, showWarning, t]
+    [beginAction, confirmRemoval, endAction, removeMutation, showError, showSuccess, showWarning, t]
   )
 
   if (profiles.length === 0) return null

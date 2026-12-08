@@ -2,7 +2,7 @@ import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
 import { DialogBackdrop } from '@app/components/ui/dialog'
 import { Separator } from '@app/components/ui/separator'
 import { useConfirmDialog, useDialogBehavior } from '@shared/hooks'
-import { Button } from '@shared/ui/components/primitives'
+import { Button, SettingsRowIcon } from '@shared/ui/components/primitives'
 import { CloseIcon, SettingsIcon } from '@ui/components/Icons'
 
 import { memo, useCallback, useRef } from 'react'
@@ -88,9 +88,9 @@ const SettingsModal = memo(function SettingsModal({
         <div className="flex h-full min-h-0 flex-col">
           <header className="flex shrink-0 items-center justify-between px-4 py-3">
             <div className="flex items-center gap-3">
-              <div className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border">
+              <SettingsRowIcon>
                 <SettingsIcon className="h-4 w-4" />
-              </div>
+              </SettingsRowIcon>
               <div className="space-y-0.5">
                 <h1
                   id="settings-dialog-title"

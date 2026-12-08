@@ -1,5 +1,5 @@
 import { useLanguage } from '@app/providers'
-import { SettingsSection } from '@shared/ui/components/primitives'
+import { SettingsRowIcon, SettingsSection } from '@shared/ui/components/primitives'
 import { LanguageIcon } from '@ui/components/Icons'
 
 import { Radio, RadioGroup } from '@heroui/react'
@@ -37,12 +37,9 @@ const LanguageSettings = memo(() => {
                 <Radio.Indicator />
               </Radio.Control>
 
-              <div
-                aria-hidden
-                className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
-              >
+              <SettingsRowIcon>
                 <span className="text-ql-14 leading-none">{lang.flag}</span>
-              </div>
+              </SettingsRowIcon>
 
               <div className="min-w-0 flex-1">
                 <span className="text-foreground text-ql-13 block truncate font-semibold">

@@ -3,6 +3,8 @@ import { cn } from '@shared/lib/uiUtils'
 import { Card } from '@heroui/react'
 import { memo, type ReactNode } from 'react'
 
+import { SettingsRowIcon } from './SettingsRow'
+
 interface SettingsSectionProps {
   children: ReactNode
   detail?: string
@@ -36,14 +38,7 @@ function SettingsSection({
       )}
     >
       <div className="flex items-center gap-2.5">
-        {icon && (
-          <span
-            aria-hidden
-            className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border"
-          >
-            {icon}
-          </span>
-        )}
+        {icon && <SettingsRowIcon>{icon}</SettingsRowIcon>}
 
         <div className="min-w-0 flex-1">
           <h3 className="text-ql-13 text-foreground truncate font-semibold" title={title}>
