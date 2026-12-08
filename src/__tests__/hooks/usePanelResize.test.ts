@@ -25,6 +25,10 @@ describe('usePanelResize', () => {
       ...overrides
     }) as unknown as ReactPointerEvent
 
+  /** Every case resizes the same stored panel unless it overrides a bound. */
+  const renderPanelResize = (options?: Partial<Parameters<typeof usePanelResize>[0]>) =>
+    renderHook(() => usePanelResize({ storageKey: 'test-panel', ...options }))
+
   beforeEach(() => {
     window.localStorage.clear()
     vi.clearAllMocks()
@@ -50,12 +54,12 @@ describe('usePanelResize', () => {
   })
 
   it('should initialize with default width', () => {
-    const { result } = renderHook(() => usePanelResize({ storageKey: 'test-panel' }))
+    const { result } = renderPanelResize()
     expect(result.current.leftPanelWidth).toBe(50)
   })
 
   it('should start resizing on pointer down', () => {
-    const { result } = renderHook(() => usePanelResize({ storageKey: 'test-panel' }))
+    const { result } = renderPanelResize()
 
     const mockEvent = makePointerEvent()
 
@@ -69,7 +73,7 @@ describe('usePanelResize', () => {
   })
 
   it('should capture the pointer on the handler element (currentTarget)', () => {
-    const { result } = renderHook(() => usePanelResize({ storageKey: 'test-panel' }))
+    const { result } = renderPanelResize()
 
     const mockEvent = makePointerEvent()
 
@@ -88,7 +92,7 @@ describe('usePanelResize', () => {
   })
 
   it('should update width on pointer move and commit on pointer up', () => {
-    const { result } = renderHook(() => usePanelResize({ storageKey: 'test-panel' }))
+    const { result } = renderPanelResize()
 
     const mockEvent = makePointerEvent()
 
@@ -116,7 +120,7 @@ describe('usePanelResize', () => {
   })
 
   it('should end resizing on lost pointer capture', () => {
-    const { result } = renderHook(() => usePanelResize({ storageKey: 'test-panel' }))
+    const { result } = renderPanelResize()
 
     act(() => {
       result.current.handlePointerDown(makePointerEvent())
@@ -138,7 +142,7 @@ describe('usePanelResize', () => {
     ['pointercancel', new Event('pointercancel')],
     ['blur', new Event('blur')]
   ])('should end resizing on a window-level %s', (_label, event) => {
-    const { result } = renderHook(() => usePanelResize({ storageKey: 'test-panel' }))
+    const { result } = renderPanelResize()
 
     act(() => {
       result.current.handlePointerDown(makePointerEvent())
@@ -156,7 +160,7 @@ describe('usePanelResize', () => {
   })
 
   it('should not touch resize state for a window event with no drag in flight', () => {
-    const { result } = renderHook(() => usePanelResize({ storageKey: 'test-panel' }))
+    const { result } = renderPanelResize()
 
     act(() => {
       window.dispatchEvent(new Event('pointerup'))
@@ -170,7 +174,7 @@ describe('usePanelResize', () => {
 
   it('should stop listening for window events on unmount', () => {
     const removeEventListener = vi.spyOn(window, 'removeEventListener')
-    const { result, unmount } = renderHook(() => usePanelResize({ storageKey: 'test-panel' }))
+    const { result, unmount } = renderPanelResize()
 
     act(() => {
       result.current.handlePointerDown(makePointerEvent())
@@ -183,13 +187,7 @@ describe('usePanelResize', () => {
   })
 
   it('should respect min limits', () => {
-    const { result } = renderHook(() =>
-      usePanelResize({
-        storageKey: 'test-panel',
-        minLeft: 200,
-        minRight: 200
-      })
-    )
+    const { result } = renderPanelResize({ minLeft: 200, minRight: 200 })
 
     Object.defineProperty(window, 'innerWidth', { value: 1000, writable: true })
 

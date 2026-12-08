@@ -1,9 +1,17 @@
 /**
- * Shared Types - Single Source of Truth
- * These types are used by both electron (backend) and src (frontend)
+ * Shared Types — the curated public barrel.
  *
- * Each domain has its own file for maintainability.
- * Import from '@shared-core/types' as before — this barrel re-exports everything.
+ * These types are used by both electron (backend) and src (frontend).
+ *
+ * This barrel is intentionally partial: it re-exports the cross-cutting
+ * contract types consumed through `@shared-core/types`. The remaining
+ * domains (`aiView`, `aiContent`, `electronApi`, `ipcContract` maps,
+ * `siteSession`, `toastOverlay`, and the `system` screenshot constants) are
+ * imported directly from their files, and a few types used only inside this
+ * directory's contracts (`PdfStreamResult`, `PdfViewerZoomAction`,
+ * `ScreenshotType`) stay internal to it. Completing the list here would only
+ * re-export names nobody imports
+ * through the barrel (knip reports them as unused), so the split stands.
  */
 
 export type {
@@ -49,7 +57,6 @@ export type {
   PdfFile,
   PdfSelection,
   PdfSelectOptions,
-  PdfViewerZoomAction,
   SelectionPosition
 } from './pdf.js'
 export type { ShellIntegrationStatus } from './shellIntegration.js'

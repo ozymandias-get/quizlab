@@ -17,16 +17,16 @@ function fireLocalStorageSyncEvent(key: string, value: string): void {
   window.dispatchEvent(new CustomEvent('local-storage', { detail: { key, value } }))
 }
 
+beforeEach(() => {
+  window.localStorage.clear()
+  vi.clearAllMocks()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 describe('useLocalStorage - Extended Tests', () => {
-  beforeEach(() => {
-    window.localStorage.clear()
-    vi.clearAllMocks()
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   describe('initialization', () => {
     it('returns initial value when localStorage is empty', () => {
       const { result } = renderHook(() => useLocalStorage('new-key', { default: true }))
@@ -187,10 +187,6 @@ describe('useLocalStorage - Extended Tests', () => {
 })
 
 describe('useLocalStorageString - Extended Tests', () => {
-  beforeEach(() => {
-    window.localStorage.clear()
-  })
-
   it('returns initial value when storage is empty', () => {
     const { result } = renderHook(() => useLocalStorageString('str-empty', 'default'))
     expect(result.current[0]).toBe('default')
@@ -241,10 +237,6 @@ describe('useLocalStorageString - Extended Tests', () => {
 })
 
 describe('useLocalStorageBoolean - Extended Tests', () => {
-  beforeEach(() => {
-    window.localStorage.clear()
-  })
-
   it.each([
     ['empty storage', null, false, false],
     ['the string "true"', 'true', false, true],

@@ -8,6 +8,13 @@ import { useDebouncedValue } from '@shared/hooks'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+/** The recurring a→b rerender setup, at a given trailing-edge delay. */
+function renderDebounced(delayMs = 200) {
+  return renderHook(({ value }) => useDebouncedValue(value, delayMs), {
+    initialProps: { value: 'a' }
+  })
+}
+
 describe('useDebouncedValue', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -23,9 +30,7 @@ describe('useDebouncedValue', () => {
   })
 
   it('does not update before the delay elapses', () => {
-    const { result, rerender } = renderHook(({ value }) => useDebouncedValue(value, 200), {
-      initialProps: { value: 'a' }
-    })
+    const { result, rerender } = renderDebounced()
     rerender({ value: 'b' })
     // 199ms < 200ms — no emit yet
     act(() => {
@@ -35,9 +40,7 @@ describe('useDebouncedValue', () => {
   })
 
   it('emits the latest value after the delay elapses', () => {
-    const { result, rerender } = renderHook(({ value }) => useDebouncedValue(value, 200), {
-      initialProps: { value: 'a' }
-    })
+    const { result, rerender } = renderDebounced()
     rerender({ value: 'b' })
     act(() => {
       vi.advanceTimersByTime(200)
@@ -46,9 +49,7 @@ describe('useDebouncedValue', () => {
   })
 
   it('collapses rapid updates into a single trailing emit', () => {
-    const { result, rerender } = renderHook(({ value }) => useDebouncedValue(value, 200), {
-      initialProps: { value: 'a' }
-    })
+    const { result, rerender } = renderDebounced()
     rerender({ value: 'b' })
     act(() => {
       vi.advanceTimersByTime(50)
@@ -66,9 +67,7 @@ describe('useDebouncedValue', () => {
   })
 
   it('cancels a pending update when the component unmounts', () => {
-    const { result, rerender, unmount } = renderHook(({ value }) => useDebouncedValue(value, 200), {
-      initialProps: { value: 'a' }
-    })
+    const { result, rerender, unmount } = renderDebounced()
     rerender({ value: 'b' })
     unmount()
     // Should not throw; the cleanup callback clears the pending timer.
@@ -80,18 +79,14 @@ describe('useDebouncedValue', () => {
   })
 
   it('emits immediately when delayMs is 0', () => {
-    const { result, rerender } = renderHook(({ value }) => useDebouncedValue(value, 0), {
-      initialProps: { value: 'a' }
-    })
+    const { result, rerender } = renderDebounced(0)
     rerender({ value: 'b' })
     // Synchronous branch: no timer needed
     expect(result.current).toBe('b')
   })
 
   it('preserves the latest value across debounce cycles', () => {
-    const { result, rerender } = renderHook(({ value }) => useDebouncedValue(value, 200), {
-      initialProps: { value: 'a' }
-    })
+    const { result, rerender } = renderDebounced()
     rerender({ value: 'b' })
     act(() => {
       vi.advanceTimersByTime(200)

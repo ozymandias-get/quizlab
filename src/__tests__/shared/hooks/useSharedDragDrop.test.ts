@@ -43,10 +43,16 @@ function makeFile(name: string, path?: string): File {
   return file
 }
 
+/** Renders the hook with a fresh drop callback unless the test supplies one to assert on. */
+function renderDragDrop(onFileReceived: (file: File) => void = vi.fn()) {
+  const { result } = renderHook(() => useSharedDragDrop(onFileReceived))
+  return { result, onFileReceived }
+}
+
 describe('useSharedDragDrop', () => {
   describe('onDragEnter', () => {
     it('sets isDragOver=true when files are being dragged', () => {
-      const { result } = renderHook(() => useSharedDragDrop(vi.fn()))
+      const { result } = renderDragDrop()
       act(() => {
         result.current.dragHandlers.onDragEnter(fileDrag())
       })
@@ -54,7 +60,7 @@ describe('useSharedDragDrop', () => {
     })
 
     it('does not set isDragOver=true for non-file drags', () => {
-      const { result } = renderHook(() => useSharedDragDrop(vi.fn()))
+      const { result } = renderDragDrop()
       act(() => {
         result.current.dragHandlers.onDragEnter(textDrag())
       })
@@ -62,7 +68,7 @@ describe('useSharedDragDrop', () => {
     })
 
     it('calls preventDefault and stopPropagation', () => {
-      const { result } = renderHook(() => useSharedDragDrop(vi.fn()))
+      const { result } = renderDragDrop()
       const event = fileDrag()
       act(() => {
         result.current.dragHandlers.onDragEnter(event)
@@ -74,7 +80,7 @@ describe('useSharedDragDrop', () => {
 
   describe('onDragOver', () => {
     it('sets dropEffect to "copy" when files are being dragged', () => {
-      const { result } = renderHook(() => useSharedDragDrop(vi.fn()))
+      const { result } = renderDragDrop()
       const event = fileDrag()
       act(() => {
         result.current.dragHandlers.onDragOver(event)
@@ -83,7 +89,7 @@ describe('useSharedDragDrop', () => {
     })
 
     it('does not change dropEffect for non-file drags', () => {
-      const { result } = renderHook(() => useSharedDragDrop(vi.fn()))
+      const { result } = renderDragDrop()
       const event = textDrag()
       act(() => {
         result.current.dragHandlers.onDragOver(event)
@@ -94,7 +100,7 @@ describe('useSharedDragDrop', () => {
 
   describe('onDragLeave', () => {
     it('clears isDragOver when counter reaches 0', () => {
-      const { result } = renderHook(() => useSharedDragDrop(vi.fn()))
+      const { result } = renderDragDrop()
       act(() => {
         result.current.dragHandlers.onDragEnter(fileDrag())
       })
@@ -107,7 +113,7 @@ describe('useSharedDragDrop', () => {
     })
 
     it('keeps isDragOver=true when there are unpaired enters', () => {
-      const { result } = renderHook(() => useSharedDragDrop(vi.fn()))
+      const { result } = renderDragDrop()
       act(() => {
         result.current.dragHandlers.onDragEnter(fileDrag())
         result.current.dragHandlers.onDragEnter(fileDrag())
@@ -120,8 +126,7 @@ describe('useSharedDragDrop', () => {
   })
   describe('onDrop', () => {
     it('calls onFileReceived with the dropped PDF file', () => {
-      const onFileReceived = vi.fn()
-      const { result } = renderHook(() => useSharedDragDrop(onFileReceived))
+      const { result, onFileReceived } = renderDragDrop()
       const file = makeFile('test.pdf', '/path/to/test.pdf')
       act(() => {
         result.current.dragHandlers.onDrop(fileDrag([file]))
@@ -132,8 +137,7 @@ describe('useSharedDragDrop', () => {
     it('forwards a PDF without the removed non-standard File.path', () => {
       // Electron 32 removed `File.path`; the path is resolved by the platform
       // boundary, so this hook must not drop the file just because it is absent.
-      const onFileReceived = vi.fn()
-      const { result } = renderHook(() => useSharedDragDrop(onFileReceived))
+      const { result, onFileReceived } = renderDragDrop()
       const file = makeFile('no-path.pdf')
 
       act(() => {
@@ -144,7 +148,7 @@ describe('useSharedDragDrop', () => {
     })
 
     it('clears isDragOver on drop', () => {
-      const { result } = renderHook(() => useSharedDragDrop(vi.fn()))
+      const { result } = renderDragDrop()
       const file = makeFile('test.pdf', '/path/to/test.pdf')
       act(() => {
         result.current.dragHandlers.onDragEnter(fileDrag())
@@ -161,8 +165,7 @@ describe('useSharedDragDrop', () => {
       ['a non-PDF file', 'test.txt', '/path/to/test.txt'],
       ['an empty file list', null, null]
     ])('does not call onFileReceived for %s', (_label, name, path) => {
-      const onFileReceived = vi.fn()
-      const { result } = renderHook(() => useSharedDragDrop(onFileReceived))
+      const { result, onFileReceived } = renderDragDrop()
       const files = name === null ? [] : [makeFile(name, path as string)]
       act(() => {
         result.current.dragHandlers.onDrop(fileDrag(files))
@@ -171,8 +174,7 @@ describe('useSharedDragDrop', () => {
     })
 
     it('is case-insensitive about file extension', () => {
-      const onFileReceived = vi.fn()
-      const { result } = renderHook(() => useSharedDragDrop(onFileReceived))
+      const { result, onFileReceived } = renderDragDrop()
       const file = makeFile('TEST.PDF', '/path/to/TEST.PDF')
       act(() => {
         result.current.dragHandlers.onDrop(fileDrag([file]))
@@ -181,8 +183,7 @@ describe('useSharedDragDrop', () => {
     })
 
     it('picks the first PDF when multiple files are dropped', () => {
-      const onFileReceived = vi.fn()
-      const { result } = renderHook(() => useSharedDragDrop(onFileReceived))
+      const { result, onFileReceived } = renderDragDrop()
       const file1 = makeFile('first.pdf', '/path/first.pdf')
       const file2 = makeFile('second.pdf', '/path/second.pdf')
       act(() => {
