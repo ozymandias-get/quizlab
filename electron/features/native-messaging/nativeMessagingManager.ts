@@ -4,7 +4,6 @@ import type {
 } from '@shared-core/types'
 
 import crypto from 'crypto'
-import { BrowserWindow } from 'electron'
 
 import {
   extensionOriginForEnvironment,
@@ -13,6 +12,7 @@ import {
 import { APP_CONFIG } from '../../app/constants.js'
 import { Logger } from '../../core/logger.js'
 import { createBridgeRequestHandler } from './nativeMessagingBridgeHandler.js'
+import { broadcastNativeMessaging } from './nativeMessagingBroadcast.js'
 import { NativeMessagingCredentials } from './nativeMessagingCredentials.js'
 import { claimBridgeEnvironment, resolveBridgeEnvironment } from './nativeMessagingEnvironment.js'
 import {
@@ -38,6 +38,9 @@ import {
   type PersistedExtensionProfiles,
   type PersistedRevokedProfile
 } from './nativeMessagingProfiles.js'
+import { activeProfileRecords, revokedProfileRecords } from './nativeMessagingProfileSnapshots.js'
+import { NativeMessagingProfileSnapshotWriter } from './nativeMessagingProfileSnapshotWriter.js'
+import { NativeMessagingRepairChallenges } from './nativeMessagingRepairChallenges.js'
 import { NativeMessagingBridgeServer } from './nativeMessagingServerLifecycle.js'
 import {
   BRIDGE_PORT,
@@ -61,6 +64,9 @@ class NativeMessagingManager {
   private _extensionProtocolVersion: number | null = null
   private _expectedExtensionOrigin: string | null = null
   private readonly _profileStore = new NativeMessagingProfileStore()
+  private readonly _profilePersistence = new NativeMessagingProfileSnapshotWriter(
+    this._profileStore
+  )
   private readonly _profiles = new Map<string, ExtensionProfileState>()
   /** Removed profiles, by id, with the time the user removed them. */
   private readonly _revokedProfiles = new Map<string, number>()
@@ -70,19 +76,10 @@ class NativeMessagingManager {
   /** Whether the first paired profile may still become the source by itself. */
   private _autoSelectProfile: boolean = true
   /** Short-lived nonces for an explicit re-pair of a revoked profile. */
-  private readonly _repairChallenges = new Map<string, { nonce: string; expiresAt: number }>()
+  private readonly _repairChallenges = new NativeMessagingRepairChallenges()
   private _selectedProfileId: string | null = null
   private _selectionVersion: number = 0
   private _selectionChangeDepth: number = 0
-  private _profilesPersistenceError: string | null = null
-  /**
-   * The last load failed with an I/O error.
-   *
-   * The in-memory profile list is then incomplete, and writing it back would
-   * replace the healthy file on disk with that incomplete snapshot.
-   */
-  private _profilesLoadFailed = false
-  private _profilesWrite: Promise<void> = Promise.resolve()
   /**
    * The selection writers that are running, one at a time.
    *
@@ -178,21 +175,12 @@ class NativeMessagingManager {
       paired: this._paired,
       environment: this._environment,
       waitingSince: this._waitingSince,
-      profilesPersistenceError: this._profilesPersistenceError
+      profilesPersistenceError: this._profilePersistence.persistenceError
     }
   }
 
-  /**
-   * The profile whose cookies the app imports.
-   *
-   * An explicit selection survives restarts. Before the user picked one, the
-   * first profile the app heard from is used, which keeps a single-profile
-   * setup working without an extra step.
-   */
+  /** The persisted cookie source; it is not inferred from connected profiles. */
   getSelectedProfileId(): string | null {
-    // The selection is materialized when a profile first pairs, not derived
-    // from whichever profile happens to be connected. A live fallback would
-    // silently switch the cookie source when a Chrome window closes.
     return this._selectedProfileId
   }
 
@@ -257,28 +245,7 @@ class NativeMessagingManager {
   issueRepairChallenge(profileId: string): string | null {
     if (!isProfileId(profileId)) return null
     const id = profileId.trim()
-    if (!this._revokedProfiles.has(id)) return null
-
-    const now = Date.now()
-    for (const [key, entry] of this._repairChallenges) {
-      if (entry.expiresAt <= now) this._repairChallenges.delete(key)
-    }
-    // A health poll of a running extension may run while the user is pairing.
-    // Rotating the nonce on every poll would invalidate the challenge the
-    // pairing request already holds, so an unexpired challenge is reused.
-    const existing = this._repairChallenges.get(id)
-    if (existing && existing.expiresAt > now) return existing.nonce
-    // A local process can ask for challenges without holding the secret. Keep
-    // the map bounded so that request cannot grow it without limit.
-    if (this._repairChallenges.size >= 32) {
-      const oldest = [...this._repairChallenges.entries()].sort(
-        (left, right) => left[1].expiresAt - right[1].expiresAt
-      )[0]
-      if (oldest) this._repairChallenges.delete(oldest[0])
-    }
-    const nonce = crypto.randomBytes(24).toString('hex')
-    this._repairChallenges.set(id, { nonce, expiresAt: now + 5 * 60 * 1000 })
-    return nonce
+    return this._repairChallenges.issue(id, this._revokedProfiles.has(id))
   }
 
   /**
@@ -308,8 +275,8 @@ class NativeMessagingManager {
           selectionVersion: this._selectionVersion,
           autoSelectProfile: this._autoSelectProfile,
           nextProfileNumber: this._nextProfileNumber,
-          profiles: this.activeProfileRecords(new Map([[id, nextName]])),
-          revokedProfiles: this.revokedProfileRecords()
+          profiles: activeProfileRecords(this._profiles.values(), new Map([[id, nextName]])),
+          revokedProfiles: revokedProfileRecords(this._revokedProfiles, this._revokedProfileNumbers)
         })
       } catch (error) {
         Logger.warn('[NativeMessaging] The Chrome profile name could not be saved:', error)
@@ -341,8 +308,7 @@ class NativeMessagingManager {
     return this.runSelectionWrite(async () => {
       if (!isProfileId(profileId)) return { success: false, error: 'unknown_profile' }
       const id = profileId.trim()
-      const pending = this._repairChallenges.get(id)
-      if (!pending || pending.nonce !== challenge || pending.expiresAt < Date.now()) {
+      if (!this._repairChallenges.isValid(id, challenge)) {
         return { success: false, error: 'invalid_challenge' }
       }
       if (!this._revokedProfiles.has(id)) {
@@ -363,14 +329,17 @@ class NativeMessagingManager {
         lastSeenAt: Date.now()
       }
       const profiles = [
-        ...this.activeProfileRecords(),
+        ...activeProfileRecords(this._profiles.values()),
         {
           id,
           profileNumber: nextNumber,
           customName: null
         }
       ]
-      const revokedProfiles = this.revokedProfileRecords().filter((profile) => profile.id !== id)
+      const revokedProfiles = revokedProfileRecords(
+        this._revokedProfiles,
+        this._revokedProfileNumbers
+      ).filter((profile) => profile.id !== id)
 
       try {
         await this.writeProfileSnapshot({
@@ -462,17 +431,12 @@ class NativeMessagingManager {
       const nextSelection = wasSelected ? null : this._selectedProfileId
       const nextVersion = wasSelected ? this._selectionVersion + 1 : this._selectionVersion
       const nextAutoSelect = wasSelected ? false : this._autoSelectProfile
-      const nextRevoked: PersistedRevokedProfile[] = [
-        ...[...this._revokedProfiles.entries()].map(([revokedId, revokedAt]) => ({
-          id: revokedId,
-          revokedAt,
-          ...(this._revokedProfileNumbers.has(revokedId)
-            ? { profileNumber: this._revokedProfileNumbers.get(revokedId) }
-            : {})
-        })),
+      const revokedAt = Date.now()
+      const nextRevoked = [
+        ...revokedProfileRecords(this._revokedProfiles, this._revokedProfileNumbers),
         {
           id,
-          revokedAt: Date.now(),
+          revokedAt,
           ...(removedNumber !== undefined ? { profileNumber: removedNumber } : {})
         }
       ]
@@ -482,13 +446,9 @@ class NativeMessagingManager {
           selectedProfileId: nextSelection,
           selectionVersion: nextVersion,
           autoSelectProfile: nextAutoSelect,
-          profiles: [...this._profiles.values()]
-            .filter((profile) => profile.id !== id)
-            .map((profile) => ({
-              id: profile.id,
-              profileNumber: profile.profileNumber,
-              customName: profile.customName
-            })),
+          profiles: activeProfileRecords(
+            [...this._profiles.values()].filter((profile) => profile.id !== id)
+          ),
           revokedProfiles: nextRevoked
         })
       } catch (error) {
@@ -503,7 +463,7 @@ class NativeMessagingManager {
       // The removed profile no longer holds a number. The tombstone keeps its
       // id out of the registration path; `nextProfileNumber` already points
       // past its retired number.
-      this._revokedProfiles.set(id, nextRevoked[nextRevoked.length - 1].revokedAt)
+      this._revokedProfiles.set(id, revokedAt)
       if (removedNumber !== undefined) this._revokedProfileNumbers.set(id, removedNumber)
       if (wasSelected) {
         this._selectedProfileId = null
@@ -524,12 +484,7 @@ class NativeMessagingManager {
     return run
   }
 
-  /**
-   * The code the user copies into the extension popup.
-   *
-   * It is the signing secret itself. The settings UI shows it behind an
-   * explicit action; it never travels on the HTTP bridge.
-   */
+  /** The user-facing pairing code; it is the signing secret and never sent over HTTP. */
   getPairingCode(): string {
     return this._sharedSecret
   }
@@ -636,14 +591,12 @@ class NativeMessagingManager {
     try {
       stored = await this._profileStore.load()
     } catch (error) {
-      this._profilesLoadFailed = true
-      this._profilesPersistenceError =
-        'The Chrome profile list could not be read; it will not be overwritten.'
+      this._profilePersistence.markLoadFailed()
       Logger.error('[NativeMessaging] The Chrome profile list could not be read:', error)
       return
     }
 
-    this._profilesLoadFailed = false
+    this._profilePersistence.markLoadSucceeded()
     this._selectedProfileId = stored.selectedProfileId
     this._selectionVersion = stored.selectionVersion
     this._nextProfileNumber = stored.nextProfileNumber
@@ -684,7 +637,7 @@ class NativeMessagingManager {
     selectionVersion: number
     autoSelectProfile?: boolean
   }): Promise<void> {
-    return this.enqueueProfileWrite(() => {
+    return this._profilePersistence.enqueue(() => {
       const state = selection ?? {
         selectedProfileId: this._selectedProfileId,
         selectionVersion: this._selectionVersion,
@@ -695,34 +648,10 @@ class NativeMessagingManager {
         selectionVersion: state.selectionVersion,
         autoSelectProfile: state.autoSelectProfile ?? this._autoSelectProfile,
         nextProfileNumber: this._nextProfileNumber,
-        profiles: this.activeProfileRecords(),
-        revokedProfiles: this.revokedProfileRecords()
+        profiles: activeProfileRecords(this._profiles.values()),
+        revokedProfiles: revokedProfileRecords(this._revokedProfiles, this._revokedProfileNumbers)
       }
     })
-  }
-
-  /** The active profiles as they are written, with optional name overrides. */
-  private activeProfileRecords(
-    overrides?: ReadonlyMap<string, string | null>
-  ): PersistedExtensionProfile[] {
-    return [...this._profiles.values()].map((profile) => ({
-      id: profile.id,
-      profileNumber: profile.profileNumber,
-      customName: overrides?.has(profile.id)
-        ? (overrides.get(profile.id) ?? null)
-        : profile.customName
-    }))
-  }
-
-  /** The tombstones as they are written, including the retired number. */
-  private revokedProfileRecords(): PersistedRevokedProfile[] {
-    return [...this._revokedProfiles.entries()].map(([id, revokedAt]) => ({
-      id,
-      revokedAt,
-      ...(this._revokedProfileNumbers.has(id)
-        ? { profileNumber: this._revokedProfileNumbers.get(id) }
-        : {})
-    }))
   }
 
   /** Writes one explicit snapshot, after the previous write finished. */
@@ -734,65 +663,10 @@ class NativeMessagingManager {
     profiles: PersistedExtensionProfile[]
     revokedProfiles: PersistedRevokedProfile[]
   }): Promise<void> {
-    return this.enqueueProfileWrite(() => ({
+    return this._profilePersistence.enqueue(() => ({
       ...state,
       nextProfileNumber: state.nextProfileNumber ?? this._nextProfileNumber
     }))
-  }
-
-  /**
-   * Serializes profile writes and builds the snapshot at execution time.
-   *
-   * The builder runs inside the queue so a write queued before a selection
-   * commit cannot persist the old selection after the new one lands.
-   */
-  private enqueueProfileWrite(
-    build: () => Omit<PersistedExtensionProfiles, 'version'>
-  ): Promise<void> {
-    this._profilesWrite = this._profilesWrite
-      .catch(() => undefined)
-      .then(() => this.saveProfileSnapshot({ version: 2 as const, ...build() }))
-    return this._profilesWrite
-  }
-
-  /**
-   * Saves the profile list with one retry.
-   *
-   * A failed write used to be logged and forgotten; the renderer then showed a
-   * name that the next start would not have. The retry covers a transient
-   * lock, and a permanent failure is exposed through `getExtensionInfo()`
-   * instead of being invisible.
-   */
-  private async saveProfileSnapshot(snapshot: {
-    version: 2
-    selectedProfileId: string | null
-    selectionVersion: number
-    nextProfileNumber: number
-    autoSelectProfile: boolean
-    profiles: PersistedExtensionProfile[]
-    revokedProfiles: PersistedRevokedProfile[]
-  }): Promise<void> {
-    if (this._profilesLoadFailed) {
-      this._profilesPersistenceError =
-        'The Chrome profile list could not be read; it will not be overwritten.'
-      throw new Error(
-        'The Chrome profile list could not be read; refusing to overwrite it with an incomplete snapshot.'
-      )
-    }
-
-    let lastError: unknown
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        await this._profileStore.save(snapshot)
-        this._profilesPersistenceError = null
-        return
-      } catch (error) {
-        lastError = error
-      }
-    }
-    this._profilesPersistenceError =
-      lastError instanceof Error ? lastError.message : String(lastError)
-    throw lastError
   }
 
   stopServer(): void {
@@ -806,21 +680,11 @@ class NativeMessagingManager {
   }
 
   private broadcastExtensionConnected(): void {
-    const allWindows = BrowserWindow.getAllWindows()
-    for (const win of allWindows) {
-      if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
-        win.webContents.send(APP_CONFIG.IPC_CHANNELS.NATIVE_MESSAGING_EXTENSION_CONNECTED)
-      }
-    }
+    broadcastNativeMessaging(APP_CONFIG.IPC_CHANNELS.NATIVE_MESSAGING_EXTENSION_CONNECTED)
   }
 
   broadcastExtensionDisconnected(): void {
-    const allWindows = BrowserWindow.getAllWindows()
-    for (const win of allWindows) {
-      if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
-        win.webContents.send(APP_CONFIG.IPC_CHANNELS.NATIVE_MESSAGING_EXTENSION_DISCONNECTED)
-      }
-    }
+    broadcastNativeMessaging(APP_CONFIG.IPC_CHANNELS.NATIVE_MESSAGING_EXTENSION_DISCONNECTED)
   }
 
   dispose(): void {
