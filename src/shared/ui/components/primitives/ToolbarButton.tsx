@@ -79,7 +79,7 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
     return (
       <Tooltip disabled={disabled}>
         <TooltipTrigger asChild>{content}</TooltipTrigger>
-        <TooltipContent side={tooltipSide} avoidCollisions={tooltipAvoidCollisions}>
+        <TooltipContent side={tooltipSide} shouldFlip={tooltipAvoidCollisions}>
           {tooltip}
         </TooltipContent>
       </Tooltip>

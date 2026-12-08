@@ -198,7 +198,7 @@ describe('Tooltip', () => {
     render(
       <Tooltip defaultOpen>
         <TooltipTrigger>Trigger</TooltipTrigger>
-        <TooltipContent side="left" avoidCollisions={false}>
+        <TooltipContent side="left" shouldFlip={false}>
           Hint
         </TooltipContent>
       </Tooltip>

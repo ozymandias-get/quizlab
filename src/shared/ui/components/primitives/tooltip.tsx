@@ -185,8 +185,7 @@ interface TooltipContentProps extends React.HTMLAttributes<HTMLDivElement> {
   side?: 'top' | 'right' | 'bottom' | 'left'
   align?: 'start' | 'center' | 'end'
   sideOffset?: number
-  /** Radix-era name for React Aria's `shouldFlip`. */
-  avoidCollisions?: boolean
+  shouldFlip?: boolean
   children?: React.ReactNode
 }
 
@@ -279,7 +278,7 @@ function Tooltip({
     side,
     align = 'center',
     sideOffset,
-    avoidCollisions = true,
+    shouldFlip = true,
     className,
     children: contentChildren,
     ...contentProps
@@ -301,7 +300,7 @@ function Tooltip({
         // WebContentsView on the AI side.
         placement={resolvePlacement(side, align)}
         offset={sideOffset}
-        shouldFlip={avoidCollisions}
+        shouldFlip={shouldFlip}
         showArrow={false}
         className={cn('text-ql-11 max-w-64', className)}
       >
