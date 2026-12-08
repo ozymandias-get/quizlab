@@ -6,6 +6,7 @@
  * binding across retries/restarts, and payload data minimization.
  */
 import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import vm from 'node:vm'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -184,7 +185,16 @@ function createWorkerSandbox(
     setTimeout,
     clearTimeout,
     setInterval,
-    clearInterval
+    clearInterval,
+    // The service worker loads its shared helpers with `importScripts`; a VM
+    // context has no service-worker globals, so the same files are evaluated
+    // in the same order instead.
+    importScripts: (...files: string[]) => {
+      for (const file of files) {
+        const scriptPath = path.join(process.cwd(), 'extensions/quizlab-session-extension', file)
+        vm.runInContext(readFileSync(scriptPath, 'utf-8'), context, { filename: scriptPath })
+      }
+    }
   })
   vm.runInContext(SOURCE, context)
 

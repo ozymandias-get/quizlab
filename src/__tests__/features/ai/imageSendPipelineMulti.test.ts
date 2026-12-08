@@ -10,7 +10,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { RESTORE_SETTLE_FLOOR_MS } from './lib/send/sharedTestHelpers'
 
 const mocks = vi.hoisted(() => ({
-  resolveSendContext: vi.fn(),
+  resolveSendContextForPipeline: vi.fn(),
   safeContentPaste: vi.fn()
 }))
 
@@ -18,7 +18,7 @@ vi.mock('@features/ai/lib/send/resolveSendContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@features/ai/lib/send/resolveSendContext')>()
   return {
     ...actual,
-    resolveSendContext: mocks.resolveSendContext
+    resolveSendContextForPipeline: mocks.resolveSendContextForPipeline
   }
 })
 
@@ -103,9 +103,12 @@ function baseParams(content: AiContentController, scripts: string[]) {
 describe('executeImageSendPipeline — single-message contract', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.resolveSendContext.mockResolvedValue({
-      aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
-      currentUrl: 'https://chatgpt.com/'
+    mocks.resolveSendContextForPipeline.mockResolvedValue({
+      ok: true,
+      resolved: {
+        aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
+        currentUrl: 'https://chatgpt.com/'
+      }
     })
     // Varsayılan: yapıştırma fallback'i çalışır. "Yapıştırılamadı" diyen testler
     // bunu **açıkça** kapatır; `clearAllMocks` uygulamayı sıfırlamadığı için
@@ -193,9 +196,12 @@ describe('executeImageSendPipeline — single-message contract', () => {
 describe('executeImageSendPipeline — partial application is never auto-resendable', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.resolveSendContext.mockResolvedValue({
-      aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
-      currentUrl: 'https://chatgpt.com/'
+    mocks.resolveSendContextForPipeline.mockResolvedValue({
+      ok: true,
+      resolved: {
+        aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
+        currentUrl: 'https://chatgpt.com/'
+      }
     })
     // Varsayılan: yapıştırma fallback'i çalışır. "Yapıştırılamadı" diyen testler
     // bunu **açıkça** kapatır; `clearAllMocks` uygulamayı sıfırlamadığı için
@@ -436,9 +442,12 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
 describe('executeImageSendPipeline — clipboard restore lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.resolveSendContext.mockResolvedValue({
-      aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
-      currentUrl: 'https://chatgpt.com/'
+    mocks.resolveSendContextForPipeline.mockResolvedValue({
+      ok: true,
+      resolved: {
+        aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
+        currentUrl: 'https://chatgpt.com/'
+      }
     })
     mocks.safeContentPaste.mockResolvedValue(true)
   })
@@ -596,9 +605,12 @@ describe('executeImageSendPipeline — clipboard restore lifecycle', () => {
  */
 describe('executeImageSendPipeline — cancellation', () => {
   beforeEach(() => {
-    mocks.resolveSendContext.mockResolvedValue({
-      aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
-      currentUrl: 'https://chatgpt.com/'
+    mocks.resolveSendContextForPipeline.mockResolvedValue({
+      ok: true,
+      resolved: {
+        aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
+        currentUrl: 'https://chatgpt.com/'
+      }
     })
     mocks.safeContentPaste.mockResolvedValue(true)
   })
