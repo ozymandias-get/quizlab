@@ -34,7 +34,7 @@ import {
   rejectDisallowedOrigin,
   rejectRevokedProfile,
   type RequestProfile,
-  requireValidSignature,
+  requireManagerSignature,
   sendJson,
   signingPayload
 } from './nativeMessagingBridgeRequestContext.js'
@@ -251,7 +251,6 @@ async function handleSiteListRequest(
   openRound: () => Promise<SiteSessionRound>
 ): Promise<void> {
   const mgr = manager as unknown as {
-    _sharedSecret: string
     getSelectedProfileId?: () => string | null
     getSelectionVersion?: () => number
   }
@@ -261,10 +260,10 @@ async function handleSiteListRequest(
     return
   }
   if (
-    !requireValidSignature(
+    !requireManagerSignature(
       req,
       res,
-      mgr._sharedSecret,
+      manager,
       signingPayload(profileId, SITE_LIST_SIGNING_PAYLOAD),
       '[NativeMessaging] Rejected site list request: invalid signature'
     )
@@ -377,17 +376,16 @@ async function handleProfileName(
   const { body, value: name } = read
 
   const mgr = manager as unknown as {
-    _sharedSecret: string
     renameProfile(
       profileId: string,
       name: string | null
     ): Promise<'ok' | 'unknown_profile' | 'write_failed'>
   }
   if (
-    !requireValidSignature(
+    !requireManagerSignature(
       req,
       res,
-      mgr._sharedSecret,
+      manager,
       profileNameSigningPayload(profileId, body),
       '[NativeMessaging] Rejected profile name request: invalid signature'
     )
@@ -436,7 +434,6 @@ async function handleProfileRepair(
   const { body, value: challenge } = read
 
   const mgr = manager as unknown as {
-    _sharedSecret: string
     getSelectedProfileId?: () => string | null
     getSelectionVersion?: () => number
     repairProfile(
@@ -445,10 +442,10 @@ async function handleProfileRepair(
     ): Promise<{ success: true; profileNumber: number } | { success: false; error: string }>
   }
   if (
-    !requireValidSignature(
+    !requireManagerSignature(
       req,
       res,
-      mgr._sharedSecret,
+      manager,
       profileRepairSigningPayload(profileId, challenge, body),
       '[NativeMessaging] Rejected profile repair request: invalid signature'
     )
@@ -493,12 +490,11 @@ async function handleLegacySiteListRequest(
   res: ServerResponse,
   manager: unknown
 ): Promise<void> {
-  const mgr = manager as unknown as { _sharedSecret: string }
   if (
-    !requireValidSignature(
+    !requireManagerSignature(
       req,
       res,
-      mgr._sharedSecret,
+      manager,
       SITE_LIST_SIGNING_PAYLOAD,
       '[NativeMessaging] Rejected legacy site list request: invalid signature'
     )

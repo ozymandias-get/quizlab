@@ -38,7 +38,7 @@ function isValidSignature(payload: string, signature: string | undefined, secret
  * status; keeping that in one place means a route cannot forget the header or
  * answer with a different body. `logMessage` names the route in the warning.
  */
-export function requireValidSignature(
+function requireValidSignature(
   req: IncomingMessage,
   res: ServerResponse,
   secret: string,
@@ -50,4 +50,22 @@ export function requireValidSignature(
   Logger.warn(logMessage)
   sendJson(res, 401, { error: 'Invalid signature' })
   return false
+}
+
+/**
+ * Verifies the request signature against the bridge manager's pairing secret.
+ *
+ * The secret is read from the manager here, so no route re-declares the
+ * manager's `_sharedSecret` field just to sign a payload. The refusal is the
+ * one {@link requireValidSignature} writes.
+ */
+export function requireManagerSignature(
+  req: IncomingMessage,
+  res: ServerResponse,
+  manager: unknown,
+  payload: string,
+  logMessage: string
+): boolean {
+  const secret = (manager as unknown as { _sharedSecret: string })._sharedSecret
+  return requireValidSignature(req, res, secret, payload, logMessage)
 }

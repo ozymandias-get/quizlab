@@ -10,7 +10,6 @@ import {
   hasEnabledSiteSession,
   hasSiteSessionNeedingAttention,
   SITE_SESSION_LIST_KEY,
-  siteSessionRefreshInterval,
   useClearSiteSessionMutation,
   useSetSiteSessionEnabledMutation,
   useSiteSessionListQuery
@@ -104,8 +103,11 @@ describe('useSiteSessionApi', () => {
     mockSiteSession.list.mockResolvedValue({ ...LIST_RESULT, views: [google] })
     const { result } = renderHook(() => useSiteSessionListQuery(), { wrapper })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(siteSessionRefreshInterval(result.current.data)).toBe(false)
-    expect(siteSessionRefreshInterval(LIST_RESULT)).toBe(false)
+    // The list refreshes from main-process events, never from a timer: the
+    // query itself carries no polling interval.
+    const query = queryClient.getQueryCache().find({ queryKey: SITE_SESSION_LIST_KEY })
+    const queryOptions = query?.options as { refetchInterval?: unknown } | undefined
+    expect(queryOptions?.refetchInterval).toBe(false)
   })
 
   it('turns a site on and refreshes the list', async () => {

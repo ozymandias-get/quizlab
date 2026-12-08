@@ -1298,6 +1298,63 @@
     updateToolbarForStage(current, message, true)
   }
 
+  /**
+   * Marks the current pick as sending and locks the confirm button.
+   *
+   * Returns the send token the result check compares against. The reselect
+   * control differs between the pair and single flows, so it stays with the
+   * caller; only the steps both flows share live here.
+   */
+  function beginPickSend(current) {
+    current.sending = true
+    const token = (current.sendToken += 1)
+    current.confirmButton.disabled = true
+    current.confirmButton.setAttribute('aria-busy', 'true')
+    current.confirmButton.style.opacity = '0.6'
+    return token
+  }
+
+  /** Whether a send result no longer belongs to the visible pick. */
+  function isSupersededSend(current, token) {
+    return active !== current || current.sendToken !== token
+  }
+
+  /**
+   * Unlocks the confirm button after a send settles.
+   *
+   * The reselect control is restored by the caller, next to the line that
+   * locked it.
+   */
+  function endPickSend(current) {
+    current.sending = false
+    current.confirmButton.disabled = false
+    current.confirmButton.removeAttribute('aria-busy')
+    current.confirmButton.style.opacity = '1'
+  }
+
+  /**
+   * Sets the confirm button's retry label for a refused transfer.
+   *
+   * Returns the reason the app reported, for the error panel's detail text.
+   */
+  function applyTransferRetryLabel(current, response) {
+    const state = typeof response.state === 'string' ? response.state : 'retry'
+    const reason = typeof response.reason === 'string' && response.reason ? response.reason : ''
+    if (state === 'timeout' || state === 'save_failed' || state === 'internal_error') {
+      current.confirmButton.textContent = TEXTS.retrySend
+    } else if (state === 'retry' || state === 'unreachable') {
+      current.confirmButton.textContent = TEXTS.retryConnect
+    }
+    return reason
+  }
+
+  /** Tears the picker down once the saved panel's exit moment has passed. */
+  function schedulePickTeardown(current) {
+    window.setTimeout(() => {
+      if (active === current) teardown()
+    }, 2200)
+  }
+
   async function confirmSelection(current) {
     if (current.sending) return
 
@@ -1359,11 +1416,7 @@
         return
       }
 
-      current.sending = true
-      const token = (current.sendToken += 1)
-      current.confirmButton.disabled = true
-      current.confirmButton.setAttribute('aria-busy', 'true')
-      current.confirmButton.style.opacity = '0.6'
+      const token = beginPickSend(current)
       current.reselectButton.disabled = true
       current.reselectButtonBtn.disabled = true
       showPanel(current, {
@@ -1388,12 +1441,9 @@
         }
       })
 
-      if (active !== current || current.sendToken !== token) return
+      if (isSupersededSend(current, token)) return
 
-      current.sending = false
-      current.confirmButton.disabled = false
-      current.confirmButton.removeAttribute('aria-busy')
-      current.confirmButton.style.opacity = '1'
+      endPickSend(current)
       current.reselectButton.disabled = false
       current.reselectButtonBtn.disabled = false
 
@@ -1410,19 +1460,11 @@
           mode: 'done',
           iconTone: 'ok'
         })
-        window.setTimeout(() => {
-          if (active === current) teardown()
-        }, 2200)
+        schedulePickTeardown(current)
         return
       }
 
-      const state = typeof response.state === 'string' ? response.state : 'retry'
-      const reason = typeof response.reason === 'string' && response.reason ? response.reason : ''
-      if (state === 'timeout' || state === 'save_failed' || state === 'internal_error') {
-        current.confirmButton.textContent = TEXTS.retrySend
-      } else if (state === 'retry' || state === 'unreachable') {
-        current.confirmButton.textContent = TEXTS.retryConnect
-      }
+      const reason = applyTransferRetryLabel(current, response)
 
       showPanel(current, {
         title: TEXTS.confirmTitlePair,
@@ -1455,11 +1497,7 @@
       return
     }
 
-    current.sending = true
-    const token = (current.sendToken += 1)
-    current.confirmButton.disabled = true
-    current.confirmButton.setAttribute('aria-busy', 'true')
-    current.confirmButton.style.opacity = '0.6'
+    const token = beginPickSend(current)
     current.reselectButton.disabled = true
     current.reselectButton.style.opacity = '0.5'
     showPanel(current, {
@@ -1479,12 +1517,9 @@
       payload: built.payload
     })
 
-    if (active !== current || current.sendToken !== token) return
+    if (isSupersededSend(current, token)) return
 
-    current.sending = false
-    current.confirmButton.disabled = false
-    current.confirmButton.removeAttribute('aria-busy')
-    current.confirmButton.style.opacity = '1'
+    endPickSend(current)
     current.reselectButton.disabled = false
     current.reselectButton.style.opacity = '1'
 
@@ -1499,20 +1534,11 @@
         mode: 'done',
         iconTone: 'ok'
       })
-      window.setTimeout(() => {
-        if (active === current) teardown()
-      }, 2200)
+      schedulePickTeardown(current)
       return
     }
 
-    const state = typeof response.state === 'string' ? response.state : 'retry'
-    const reason = typeof response.reason === 'string' && response.reason ? response.reason : ''
-
-    if (state === 'timeout' || state === 'save_failed' || state === 'internal_error') {
-      current.confirmButton.textContent = TEXTS.retrySend
-    } else if (state === 'retry' || state === 'unreachable') {
-      current.confirmButton.textContent = TEXTS.retryConnect
-    }
+    const reason = applyTransferRetryLabel(current, response)
 
     showPanel(current, {
       title: titleText,

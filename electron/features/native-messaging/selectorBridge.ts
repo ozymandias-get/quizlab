@@ -34,7 +34,7 @@ import { PROFILE_REVOKED_ERROR } from '../../../shared/constants/siteSessionProt
 import { APP_CONFIG } from '../../app/constants.js'
 import { Logger } from '../../core/logger.js'
 import type { SelectorIngestOptions, SelectorIngestResult } from '../ai/selectorIngest.js'
-import { requireValidSignature, sendJson } from './nativeMessagingBridgeIo.js'
+import { requireManagerSignature, sendJson } from './nativeMessagingBridgeIo.js'
 import { rejectRevokedProfile, type RequestProfile } from './nativeMessagingBridgeRequestContext.js'
 
 /** The success answer of a stored pick. */
@@ -54,7 +54,6 @@ let ingestFactory: SelectorIngest | null = null
 
 /** What the routes need from the bridge manager. */
 interface SelectorBridgeManager {
-  _sharedSecret: string
   markExtensionSeen?: (profileId?: string, profileName?: string) => void
   markExtensionPaired?: (profileId?: string) => void | Promise<void>
   isProfileRevoked?: (profileId?: string) => boolean
@@ -291,10 +290,10 @@ async function handleSelectorSites(
     return
   }
   if (
-    !requireValidSignature(
+    !requireManagerSignature(
       req,
       res,
-      manager._sharedSecret,
+      manager,
       selectorSitesSigningPayload(profileId),
       '[NativeMessaging] Rejected selector site list request: invalid signature'
     )
@@ -382,10 +381,10 @@ async function handleSelectorTransfer(
   const body = read.body
 
   if (
-    !requireValidSignature(
+    !requireManagerSignature(
       req,
       res,
-      manager._sharedSecret,
+      manager,
       selectorTransferSigningPayload(profileId, requestId, body),
       '[NativeMessaging] Rejected selector transfer: invalid signature'
     )

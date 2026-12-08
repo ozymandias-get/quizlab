@@ -43,12 +43,6 @@ export function hasSiteSessionNeedingAttention(views: SiteSessionView[]): boolea
   return views.some((view) => view.enabled && ATTENTION_STATUSES.has(view.status))
 }
 
-export function siteSessionRefreshInterval(
-  _data: SiteSessionListResult | undefined
-): number | false {
-  return false
-}
-
 /**
  * The sites and their states.
  *
@@ -86,7 +80,8 @@ export function useSiteSessionListQuery() {
     options: {
       staleTime: 0,
       retry: false,
-      refetchInterval: (query) => siteSessionRefreshInterval(query.state.data)
+      // No polling: the main-process change events above are the only refresh.
+      refetchInterval: false
     }
   })
 }
