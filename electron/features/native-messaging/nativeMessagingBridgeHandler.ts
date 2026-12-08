@@ -155,37 +155,11 @@ export function createBridgeRequestHandler(manager: unknown) {
         isProfileRevoked?: (profileId?: string) => boolean
         issueRepairChallenge?: (profileId: string) => string | null
       }
-      // A revoked profile may still find the bridge, but it must not become
-      // connected or consume a number. The answer tells the extension why and
-      // carries the one-time nonce an explicit re-pair has to sign.
-      if (profile.id && mgr.isProfileRevoked?.(profile.id) === true) {
-        const challenge = mgr.issueRepairChallenge?.(profile.id) ?? null
-        res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(
-          JSON.stringify({
-            status: 'ok',
-            timestamp: new Date().toISOString(),
-            instanceId: mgr.instanceId,
-            protocolVersion: SITE_SESSION_PROTOCOL_VERSION,
-            capabilities: { selectors: SELECTOR_TRANSFER_VERSION },
-            environment,
-            [PROFILE_REVOKED_ERROR]: true,
-            repairChallenge: challenge
-          })
-        )
-        return
-      }
-      // The version is display-only (it tells an outdated extension from one
-      // that is not installed), so the unsigned health probe may report it.
-      // It cannot register a profile or change the selected source.
-      recordProtocolVersion(manager, req, profile.id)
-      mgr._extensionLastSeenAt = Date.now()
-      Logger.info(`[NativeMessaging] Served bridge health check to origin: ${requestOrigin}`)
       // The health answer carries no secret: the user pairs the extension by
-      // pasting the code from the settings page into its popup.
-      res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(
-        JSON.stringify({
+      // pasting the code from the settings page into its popup. Both answers
+      // share these fields; the revoked one adds its tombstone and nonce.
+      const answerHealth = (extra?: Record<string, unknown>) =>
+        sendJson(res, 200, {
           status: 'ok',
           timestamp: new Date().toISOString(),
           // Identifies this running bridge, so the extension can tell a restart
@@ -199,9 +173,24 @@ export function createBridgeRequestHandler(manager: unknown) {
           // The extension refuses a bridge of the other environment. The field
           // is additive: an extension that predates it ignores it, and the port
           // range and the pinned origin keep the two apps apart anyway.
-          environment
+          environment,
+          ...extra
         })
-      )
+      // A revoked profile may still find the bridge, but it must not become
+      // connected or consume a number. The answer tells the extension why and
+      // carries the one-time nonce an explicit re-pair has to sign.
+      if (profile.id && mgr.isProfileRevoked?.(profile.id) === true) {
+        const challenge = mgr.issueRepairChallenge?.(profile.id) ?? null
+        answerHealth({ [PROFILE_REVOKED_ERROR]: true, repairChallenge: challenge })
+        return
+      }
+      // The version is display-only (it tells an outdated extension from one
+      // that is not installed), so the unsigned health probe may report it.
+      // It cannot register a profile or change the selected source.
+      recordProtocolVersion(manager, req, profile.id)
+      mgr._extensionLastSeenAt = Date.now()
+      Logger.info(`[NativeMessaging] Served bridge health check to origin: ${requestOrigin}`)
+      answerHealth()
       return
     }
 
