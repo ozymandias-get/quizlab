@@ -35,6 +35,7 @@ import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { settle, waitForFramesWith } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -78,34 +79,8 @@ function flushFrames(): void {
   })
 }
 
-async function settle(): Promise<void> {
-  await act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
-  })
-}
-
-async function waitForFrames(check: () => void, timeoutMs = 2000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  let lastError: unknown
-  for (;;) {
-    await settle()
-    if (frameCallbacks.length > 0) {
-      flushFrames()
-      continue
-    }
-    try {
-      check()
-      return
-    } catch (error) {
-      lastError = error
-    }
-    if (Date.now() > deadline) throw lastError
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    })
-  }
-}
+const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
+  waitForFramesWith(check, () => frameCallbacks.length > 0, flushFrames, timeoutMs)
 
 interface Served {
   tasks: FakeLoadingTask[]

@@ -32,6 +32,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeDocument, createLoadingTask } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
+import { settle } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -153,13 +154,6 @@ function stubCanvasBackend(): void {
 /* ----------------------------------------------------------------- helpers */
 
 let frameCallbacks: FrameRequestCallback[]
-
-async function settle(): Promise<void> {
-  await act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
-  })
-}
 
 function flushFrames(): void {
   const callbacks = frameCallbacks.splice(0)

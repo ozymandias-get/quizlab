@@ -28,6 +28,7 @@ import { FakeTextLayer } from './nativeTextLayerDouble'
 import { act, render, screen } from '@testing-library/react'
 import type { NativePdfController } from '@features/pdf/native/useNativePdfController'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { settle, waitForFramesWith } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -78,14 +79,10 @@ function flushFrames(): void {
   })
 }
 
-/** Let every already-queued microtask (and React update) settle. */
-async function settle(): Promise<void> {
-  await act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
-  })
-}
+const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
+  waitForFramesWith(check, () => frameCallbacks.length > 0, flushFrames, timeoutMs)
 
+/** Let every already-queued microtask (and React update) settle. */
 /**
  * Wait for a condition, draining queued animation frames along the way.
  *
@@ -94,28 +91,6 @@ async function settle(): Promise<void> {
  * would therefore wait forever for a value that only a frame can produce, so this
  * polls `check` and fires any pending frames between attempts.
  */
-async function waitForFrames(check: () => void, timeoutMs = 2000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  let lastError: unknown
-  for (;;) {
-    await settle()
-    if (frameCallbacks.length > 0) {
-      flushFrames()
-      continue
-    }
-    try {
-      check()
-      return
-    } catch (error) {
-      lastError = error
-    }
-    if (Date.now() > deadline) throw lastError
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    })
-  }
-}
-
 interface Served {
   task: FakeLoadingTask
 }

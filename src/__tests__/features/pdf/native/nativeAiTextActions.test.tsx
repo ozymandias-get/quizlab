@@ -15,6 +15,7 @@ import type { PdfViewerDocumentProps } from '@features/pdf/hooks/usePdfViewerSta
 import { TooltipProvider } from '@shared/ui/components/primitives'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { settle } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -169,13 +170,6 @@ function renderDocument() {
 }
 
 let frameCallbacks: FrameRequestCallback[]
-
-async function settle(): Promise<void> {
-  await act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
-  })
-}
 
 function flushFrames(): void {
   const callbacks = frameCallbacks.splice(0)

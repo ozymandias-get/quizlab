@@ -19,6 +19,7 @@ import { NativeViewerHarness, createFakeDocument, createLoadingTask } from './na
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { settle } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -41,13 +42,6 @@ function flushFrames(): void {
   const callbacks = frameCallbacks.splice(0)
   act(() => {
     for (const cb of callbacks) cb(0)
-  })
-}
-
-async function settle(): Promise<void> {
-  await act(async () => {
-    await Promise.resolve()
-    await Promise.resolve()
   })
 }
 
