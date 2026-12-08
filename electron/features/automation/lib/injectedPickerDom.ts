@@ -20,6 +20,7 @@ import {
   discoveryLooksLikeSearchField,
   discoveryNormalizeText,
   discoveryReadSignals,
+  discoveryRejectHiddenOrBlocked,
   discoveryResolveTextEntry,
   discoveryScoreButtonCandidate,
   discoveryScoreInputCandidate
@@ -242,6 +243,7 @@ export function buildInjectedDiscoveryHelpers(): string {
     ['discoveryCollectRoots', discoveryCollectRoots],
     ['discoveryCollectInputCandidates', discoveryCollectInputCandidates],
     ['discoveryFindComposerContainer', discoveryFindComposerContainer],
+    ['discoveryRejectHiddenOrBlocked', discoveryRejectHiddenOrBlocked],
     ['discoveryScoreInputCandidate', discoveryScoreInputCandidate],
     ['discoveryScoreButtonCandidate', discoveryScoreButtonCandidate],
     ['discoveryBestCandidate', discoveryBestCandidate],

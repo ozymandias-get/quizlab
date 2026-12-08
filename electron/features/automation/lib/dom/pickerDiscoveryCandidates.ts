@@ -318,6 +318,22 @@ export function discoveryFindComposerContainer(input: Element | null): Element |
   return null
 }
 
+/**
+ * Rejection shared by every candidate scorer: an invisible element cannot be
+ * targeted, and a disabled or inert control cannot receive a draft or a click.
+ * Returns null when the element may still be scored.
+ */
+export function discoveryRejectHiddenOrBlocked(
+  el: Element,
+  signals: string[]
+): { score: number; signals: string[]; rejected: string } | null {
+  if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: 'hidden' }
+  if (discoveryIsDisabled(el)) {
+    return { score: 0, signals: ['blocked_control'], rejected: 'blocked_control' }
+  }
+  return null
+}
+
 /** Scores a composer input candidate. Higher is better; never negative. */
 export function discoveryScoreInputCandidate(el: Element): {
   score: number
@@ -325,12 +341,10 @@ export function discoveryScoreInputCandidate(el: Element): {
   rejected: string | null
 } {
   const signals: string[] = []
-  if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: 'hidden' }
   // Readonly, disabled and inert fields cannot receive a draft, so they are not
   // a composer even when their labels look like one.
-  if (discoveryIsDisabled(el)) {
-    return { score: 0, signals: ['blocked_control'], rejected: 'blocked_control' }
-  }
+  const blocked = discoveryRejectHiddenOrBlocked(el, signals)
+  if (blocked) return blocked
   const info = discoveryReadSignals(el)
   if (discoveryLooksLikeSearchField(info)) {
     return { score: 0, signals: ['search_fields'], rejected: 'search_field' }
@@ -425,10 +439,8 @@ export function discoveryScoreButtonCandidate(
   withinComposer: boolean
 ): { score: number; signals: string[]; rejected: string | null } {
   const signals: string[] = []
-  if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: 'hidden' }
-  if (discoveryIsDisabled(el)) {
-    return { score: 0, signals: ['blocked_control'], rejected: 'blocked_control' }
-  }
+  const blocked = discoveryRejectHiddenOrBlocked(el, signals)
+  if (blocked) return blocked
   if (discoveryIsBlockedControl(el)) {
     return { score: 0, signals: ['blocked_control'], rejected: 'blocked_control' }
   }
