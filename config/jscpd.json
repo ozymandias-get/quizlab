@@ -1,5 +1,5 @@
 {
-  "threshold": 5,
+  "threshold": 2,
   "minLines": 5,
   "minTokens": 30,
   "reporters": ["html", "console"],
