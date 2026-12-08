@@ -7,7 +7,8 @@ import { Toast, ToastQueue } from '@heroui/react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import ToastItem, { getToastExternalUrls, toastVariant } from './ToastItem'
+import { ToastCard } from './ToastCard'
+import ToastItem, { getToastExternalUrls } from './ToastItem'
 import { buildToastOverlayState, runToastOverlayDecision } from './toastOverlayBridge'
 
 interface HeroToastPayload {
@@ -273,19 +274,14 @@ const ToastContainer = memo(function ToastContainer() {
       {({ toast: queuedToast }) => {
         const payload = queuedToast.content
         return (
-          <Toast
-            toast={queuedToast}
-            variant={toastVariant(payload.toast.type)}
-            data-testid="toast-item"
-            className="border-border bg-surface text-foreground border shadow-[var(--overlay-shadow)]"
-          >
+          <ToastCard toast={queuedToast} type={payload.toast.type}>
             <ToastItem
               toast={payload.toast}
               onRemove={() => {
                 queue.close(queuedToast.key)
               }}
             />
-          </Toast>
+          </ToastCard>
         )
       }}
     </Toast.Provider>

@@ -1,6 +1,7 @@
 ﻿import type { ToastOverlayItem, ToastOverlayState } from '@shared-core/types/toastOverlay'
 
-import ToastItem, { toastVariant } from '@app/components/Toast/ToastItem'
+import { ToastCard } from '@app/components/Toast/ToastCard'
+import ToastItem from '@app/components/Toast/ToastItem'
 import { applyThemeMode } from '@shared/lib/theme'
 import type { Toast as ToastData } from '@shared/stores/toastStore'
 
@@ -270,12 +271,7 @@ function ToastOverlayApp() {
       {({ toast: queuedToast }) => {
         const payload = queuedToast.content
         return (
-          <Toast
-            toast={queuedToast}
-            variant={toastVariant(payload.toast.type)}
-            data-testid="toast-item"
-            className="border-border bg-surface text-foreground border shadow-[var(--overlay-shadow)]"
-          >
+          <ToastCard toast={queuedToast} type={payload.toast.type}>
             <ToastItem
               toast={payload.toast}
               onRemove={() => {}}
@@ -284,7 +280,7 @@ function ToastOverlayApp() {
                 apiRef.current?.intent({ id: payload.toast.id, decision: 'link', url })
               }
             />
-          </Toast>
+          </ToastCard>
         )
       }}
     </Toast.Provider>
