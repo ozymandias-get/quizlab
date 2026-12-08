@@ -7,6 +7,18 @@ import {
   selectVisibleTabIds
 } from '@shared/lib/tabStripUtils'
 
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+
+/** Label/icon/handler bundle `PdfTabStrip` passes unchanged to a tab pill and its overflow row. */
+export interface PdfTabActions {
+  getTabLabel: (tab: PdfTab) => string
+  getTabIcon: (tab: PdfTab) => ReactNode
+  tr: (key: string, fallback: string) => string
+  onSetActiveTab: (tabId: string) => void
+  onCloseTab: (tabId: string) => void
+  onOpenContextMenu: (event: ReactMouseEvent, tabId: string) => void
+}
+
 export interface ContextMenuState {
   tabId: string
   x: number

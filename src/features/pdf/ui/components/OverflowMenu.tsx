@@ -11,23 +11,12 @@ import {
 } from '@shared/ui/components/primitives'
 
 import { MoreHorizontal, X } from 'lucide-react'
-import {
-  memo,
-  type MouseEvent as ReactMouseEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState
-} from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
-interface OverflowMenuProps {
+import type { PdfTabActions } from './pdfTabStripUtils'
+
+interface OverflowMenuProps extends PdfTabActions {
   overflowTabs: PdfTab[]
-  getTabLabel: (tab: PdfTab) => string
-  getTabIcon: (tab: PdfTab) => React.ReactNode
-  tr: (key: string, fallback: string) => string
-  onSetActiveTab: (tabId: string) => void
-  onCloseTab: (tabId: string) => void
-  onOpenContextMenu: (event: ReactMouseEvent, tabId: string) => void
 }
 
 function OverflowMenu({

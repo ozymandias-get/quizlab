@@ -12,23 +12,19 @@ import {
 import { TAB_ACTIVE_CLASS, TAB_IDLE_CLASS } from '@shared/ui/tabStripChrome'
 
 import { X } from 'lucide-react'
-import { memo, type MouseEvent as ReactMouseEvent, useCallback } from 'react'
+import { memo, useCallback } from 'react'
+
+import type { PdfTabActions } from './pdfTabStripUtils'
 
 type PdfTabDropSide = 'before' | 'after'
 
-interface PdfTabItemProps {
+interface PdfTabItemProps extends PdfTabActions {
   tab: PdfTab
   isActive: boolean
   /** This pill is the one being dragged by the pointer. */
   isDragging: boolean
   /** Where the dragged pill would be inserted relative to this one, or null. */
   dropSide: PdfTabDropSide | null
-  getTabLabel: (tab: PdfTab) => string
-  getTabIcon: (tab: PdfTab) => React.ReactNode
-  tr: (key: string, fallback: string) => string
-  onSetActiveTab: (tabId: string) => void
-  onCloseTab: (tabId: string) => void
-  onOpenContextMenu: (event: ReactMouseEvent, tabId: string) => void
   buttonRef?: (el: HTMLButtonElement | null, tabId: string) => void
 }
 
