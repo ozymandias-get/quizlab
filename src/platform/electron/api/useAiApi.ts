@@ -4,6 +4,7 @@ import type { AiRegistryResponse, AiSelectorConfig } from '@shared-core/types'
 import { invalidateConfigCaches } from '@shared/lib/configCacheEpoch'
 import { useToastActions } from '@shared/stores/toastStore'
 
+import type { QueryClient } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
@@ -12,6 +13,24 @@ import { useElectronMutation, useElectronQuery } from '../useElectron'
 const AI_REGISTRY_KEY = ['ai', 'registry']
 export const AI_CONFIG_KEY = (hostname?: string) =>
   hostname ? ['ai', 'config', hostname] : ['ai', 'config']
+
+/**
+ * Drops every cached view of a host's selector config after a write.
+ *
+ * The config is cached under the exact hostname the caller used and under its
+ * canonical form, plus the aggregate key the list views read. A write that
+ * refreshed only one of them left the others serving the old selector, so the
+ * three invalidations live in one place instead of being repeated per mutation.
+ */
+export function invalidateAiConfigQueries(queryClient: QueryClient, hostname: string) {
+  invalidateConfigCaches()
+  queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY(hostname) })
+  const canonical = canonicalizeHostname(hostname)
+  if (canonical && canonical !== hostname) {
+    queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY(canonical) })
+  }
+  queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY() })
+}
 
 export function useAiRegistry() {
   return useElectronQuery<AiRegistryResponse | null>({
@@ -40,13 +59,7 @@ export function useSaveAiConfig(options?: { suppressErrorToast?: boolean }) {
       errorMessage: t('toast_ai_config_save_failed'),
       showErrorToast: !options?.suppressErrorToast,
       onSuccess: (_, { hostname }) => {
-        invalidateConfigCaches()
-        queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY(hostname) })
-        const canonical = canonicalizeHostname(hostname)
-        if (canonical && canonical !== hostname) {
-          queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY(canonical) })
-        }
-        queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY() })
+        invalidateAiConfigQueries(queryClient, hostname)
         showSuccess(t('toast_ai_config_saved'), t('toast_config_saved'))
       }
     }

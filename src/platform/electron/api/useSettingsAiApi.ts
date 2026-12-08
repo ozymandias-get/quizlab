@@ -1,4 +1,3 @@
-import { canonicalizeHostname } from '@shared-core/selectorConfig'
 import type {
   AiSelectorConfig,
   ClearAiModelDataInput,
@@ -6,14 +5,13 @@ import type {
   CustomAiResult
 } from '@shared-core/types'
 
-import { invalidateConfigCaches } from '@shared/lib/configCacheEpoch'
 import { useToastActions } from '@shared/stores/toastStore'
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { useElectronMutation, useElectronQuery } from '../useElectron'
-import { AI_CONFIG_KEY } from './useAiApi'
+import { AI_CONFIG_KEY, invalidateAiConfigQueries } from './useAiApi'
 
 const AI_REGISTRY_KEY = ['ai', 'registry']
 
@@ -36,13 +34,7 @@ export function useDeleteAiConfig() {
   return useElectronMutation<boolean, string>((api, hostname) => api.deleteAiConfig(hostname), {
     errorMessage: t('toast_ai_config_delete_failed'),
     onSuccess: (_, hostname) => {
-      invalidateConfigCaches()
-      queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY(hostname) })
-      const canonical = canonicalizeHostname(hostname)
-      if (canonical && canonical !== hostname) {
-        queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY(canonical) })
-      }
-      queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY() })
+      invalidateAiConfigQueries(queryClient, hostname)
       showSuccess(t('toast_ai_config_deleted'), t('toast_config_deleted'))
     }
   })
