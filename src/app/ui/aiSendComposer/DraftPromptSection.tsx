@@ -5,7 +5,7 @@ import { cn } from '@shared/lib/uiUtils'
 
 import { ListBox, Select } from '@heroui/react'
 import { Check, FileText, Zap } from 'lucide-react'
-import { memo } from 'react'
+import { type CSSProperties, memo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface DraftPromptSectionProps {
@@ -35,6 +35,13 @@ const NONE_VALUE = '__none__'
 const TRIGGER_CLASS =
   'h-7 min-h-7 min-w-0 max-w-full shrink items-center gap-1.5 rounded-full border border-border bg-surface-secondary py-0 ps-2.5 pe-7 text-ql-11 font-medium shadow-none transition-colors hover:bg-surface-tertiary'
 
+/** Accent tint both triggers wear while a value is selected. */
+const SELECTED_TRIGGER_STYLE: CSSProperties = {
+  borderColor: 'color-mix(in oklch, var(--selection-color-source, var(--accent)) 40%, transparent)',
+  backgroundColor:
+    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 10%, transparent)'
+}
+
 /**
  * Kayıtlı prompt için kısa, güvenli bir görüntüleme etiketi.
  *
@@ -49,6 +56,43 @@ function toPromptLabel(text: string): string {
     .find((line) => line.length > 0)
   const flat = (firstLine ?? text).replaceAll(/\s+/g, ' ').trim()
   return flat.length > 42 ? `${flat.slice(0, 42)}…` : flat
+}
+
+/**
+ * İki seçicinin paylaştığı popover kabuğu. HeroUI listeyi portal'a taşır;
+ * `data-draft-portal` dock'un dış-tık korumasına bu yüzeyin composer'a ait
+ * olduğunu söyler, `data-escape-owned` da Escape sahipliğini aynı yere verir.
+ */
+function DraftSelectPopover({
+  portal,
+  className,
+  children
+}: {
+  portal: 'quick-action' | 'prompt'
+  className: string
+  children: ReactNode
+}) {
+  return (
+    <Select.Popover
+      data-escape-owned=""
+      placement="bottom start"
+      offset={4}
+      data-draft-portal={portal}
+      className={className}
+    >
+      {children}
+    </Select.Popover>
+  )
+}
+
+/** "Seçim yok" satırı; iki seçicide de aynı sentinel anahtarı taşır. */
+function NoneOption({ label }: { label: string }) {
+  return (
+    <ListBox.Item id={NONE_VALUE} textValue={label}>
+      <span className="text-ql-12 text-muted">{label}</span>
+      <ListBox.ItemIndicator />
+    </ListBox.Item>
+  )
 }
 
 /**
@@ -108,16 +152,7 @@ function DraftPromptSection({
       >
         <Select.Trigger
           id="ai-draft-quick-action"
-          style={
-            quickActionKey
-              ? {
-                  borderColor:
-                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 40%, transparent)',
-                  backgroundColor:
-                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 10%, transparent)'
-                }
-              : undefined
-          }
+          style={quickActionKey ? SELECTED_TRIGGER_STYLE : undefined}
           className={cn(
             TRIGGER_CLASS,
             'max-w-[10.5rem]',
@@ -138,20 +173,9 @@ function DraftPromptSection({
           </Select.Value>
           <Select.Indicator />
         </Select.Trigger>
-        <Select.Popover
-          data-escape-owned=""
-          placement="bottom start"
-          offset={4}
-          // HeroUI portals the list. `data-draft-portal` tells the dock's
-          // outside-click guard that this surface belongs to the composer.
-          data-draft-portal="quick-action"
-          className="max-w-[min(18rem,90vw)] min-w-[11rem]"
-        >
+        <DraftSelectPopover portal="quick-action" className="max-w-[min(18rem,90vw)] min-w-[11rem]">
           <ListBox>
-            <ListBox.Item id={NONE_VALUE} textValue={t('ai_draft_quick_action_none')}>
-              <span className="text-ql-12 text-muted">{t('ai_draft_quick_action_none')}</span>
-              <ListBox.ItemIndicator />
-            </ListBox.Item>
+            <NoneOption label={t('ai_draft_quick_action_none')} />
             {presets.map((preset) => (
               <ListBox.Item
                 key={preset.key}
@@ -170,7 +194,7 @@ function DraftPromptSection({
               </ListBox.Item>
             ))}
           </ListBox>
-        </Select.Popover>
+        </DraftSelectPopover>
       </Select>
 
       <Select
@@ -181,16 +205,7 @@ function DraftPromptSection({
       >
         <Select.Trigger
           id="ai-draft-prompt"
-          style={
-            selectedPromptId
-              ? {
-                  borderColor:
-                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 40%, transparent)',
-                  backgroundColor:
-                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 10%, transparent)'
-                }
-              : undefined
-          }
+          style={selectedPromptId ? SELECTED_TRIGGER_STYLE : undefined}
           className={cn(
             TRIGGER_CLASS,
             'max-w-[16rem]',
@@ -210,18 +225,12 @@ function DraftPromptSection({
           <span className="text-ql-11 min-w-0 truncate">{promptLabel}</span>
           <Select.Indicator />
         </Select.Trigger>
-        <Select.Popover
-          data-escape-owned=""
-          placement="bottom start"
-          offset={4}
-          data-draft-portal="prompt"
+        <DraftSelectPopover
+          portal="prompt"
           className="max-h-[min(18rem,60vh)] w-[21rem] max-w-[min(24rem,92vw)]"
         >
           <ListBox>
-            <ListBox.Item id={NONE_VALUE} textValue={t('ai_draft_no_prompt')}>
-              <span className="text-ql-12 text-muted">{t('ai_draft_no_prompt')}</span>
-              <ListBox.ItemIndicator />
-            </ListBox.Item>
+            <NoneOption label={t('ai_draft_no_prompt')} />
             {allPrompts.map((prompt) => (
               <ListBox.Item
                 key={prompt.id}
@@ -241,7 +250,7 @@ function DraftPromptSection({
               </ListBox.Item>
             ))}
           </ListBox>
-        </Select.Popover>
+        </DraftSelectPopover>
       </Select>
     </div>
   )

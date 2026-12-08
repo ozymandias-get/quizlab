@@ -31,7 +31,7 @@ function SleepPlaceholderViewImpl({ onWakeUp, t }: SleepPlaceholderViewProps) {
             />
             <Moon className="text-foreground relative size-7" />
           </div>
-          <p className="text-ql-17 text-foreground font-semibold">{t('ai_session.sleep_title')}</p>
+          <p className="text-ql-16 text-foreground font-semibold">{t('ai_session.sleep_title')}</p>
           <p className="text-ql-12 text-muted mt-1 max-w-xs leading-relaxed">
             {t('ai_session.sleep_description')}
           </p>

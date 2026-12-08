@@ -15,6 +15,16 @@ import SettingsToggleSwitch from '../shared/SettingsToggleSwitch'
 
 const SHELL_SWITCH_ID = 'about-shell-integration-switch'
 const SHELL_DESCRIPTION_ID = 'about-shell-integration-description'
+const SHELL_TITLE_ID = 'about-shell-integration-title'
+
+/** Section heading shared by the loading, error and ready states. */
+function SectionTitle({ title }: { title: string }) {
+  return (
+    <h3 id={SHELL_TITLE_ID} className="text-ql-12 text-foreground tracking-ql-tight font-semibold">
+      {title}
+    </h3>
+  )
+}
 
 const ShellIntegrationCard = memo(() => {
   const { t, i18n } = useTranslation()
@@ -23,31 +33,30 @@ const ShellIntegrationCard = memo(() => {
   const { mutateAsync: install, isPending: isInstalling } = useShellIntegrationInstall()
   const { mutateAsync: remove, isPending: isRemoving } = useShellIntegrationRemove()
 
-  const runInstall = useCallback(async () => {
-    try {
-      const result = await install(i18n.language)
-      if (result?.success) {
-        showSuccess(t('shell_integration_installed'), t('toast_system_title'))
-      } else {
+  const runMutation = useCallback(
+    async (action: () => Promise<{ success: boolean }>, successMessageKey: string) => {
+      try {
+        const result = await action()
+        if (result?.success) {
+          showSuccess(t(successMessageKey), t('toast_system_title'))
+        } else {
+          showError(t('shell_integration_failed'), t('toast_error_title'))
+        }
+      } catch {
         showError(t('shell_integration_failed'), t('toast_error_title'))
       }
-    } catch {
-      showError(t('shell_integration_failed'), t('toast_error_title'))
-    }
-  }, [install, i18n.language, showSuccess, showError, t])
+    },
+    [showError, showSuccess, t]
+  )
 
-  const runRemove = useCallback(async () => {
-    try {
-      const result = await remove()
-      if (result?.success) {
-        showSuccess(t('shell_integration_removed'), t('toast_system_title'))
-      } else {
-        showError(t('shell_integration_failed'), t('toast_error_title'))
-      }
-    } catch {
-      showError(t('shell_integration_failed'), t('toast_error_title'))
-    }
-  }, [remove, showSuccess, showError, t])
+  const runInstall = useCallback(
+    () => runMutation(() => install(i18n.language), 'shell_integration_installed'),
+    [install, i18n.language, runMutation]
+  )
+  const runRemove = useCallback(
+    () => runMutation(() => remove(), 'shell_integration_removed'),
+    [remove, runMutation]
+  )
 
   // Web modunda veya Windows dışında bölümü hiç gösterme. Status yüklenirken
   // switch'i "kapalı" gibi göstermek yerine bölüm başlığı + spinner çizilir.
@@ -57,16 +66,11 @@ const ShellIntegrationCard = memo(() => {
   if (isLoading) {
     return (
       <section
-        aria-labelledby="about-shell-integration-title"
+        aria-labelledby={SHELL_TITLE_ID}
         aria-busy="true"
         className="border-border flex items-center justify-between gap-3 border-t px-4 py-3"
       >
-        <h3
-          id="about-shell-integration-title"
-          className="text-ql-12 text-foreground tracking-ql-tight font-semibold"
-        >
-          {t('shell_integration_section')}
-        </h3>
+        <SectionTitle title={t('shell_integration_section')} />
         <InlineSpinner size="sm" aria-label={t('loading')} />
       </section>
     )
@@ -75,16 +79,11 @@ const ShellIntegrationCard = memo(() => {
   if (isError && !status) {
     return (
       <section
-        aria-labelledby="about-shell-integration-title"
+        aria-labelledby={SHELL_TITLE_ID}
         className="border-border flex items-start justify-between gap-3 border-t px-4 py-3"
       >
         <div className="min-w-0">
-          <h3
-            id="about-shell-integration-title"
-            className="text-ql-12 text-foreground tracking-ql-tight font-semibold"
-          >
-            {t('shell_integration_section')}
-          </h3>
+          <SectionTitle title={t('shell_integration_section')} />
           <p className="text-ql-11 text-danger mt-1">{t('shell_integration_unknown')}</p>
         </div>
         <Button
@@ -119,15 +118,10 @@ const ShellIntegrationCard = memo(() => {
 
   return (
     <section
-      aria-labelledby="about-shell-integration-title"
+      aria-labelledby={SHELL_TITLE_ID}
       className="border-border flex flex-col gap-1 border-t px-4 py-3"
     >
-      <h3
-        id="about-shell-integration-title"
-        className="text-ql-12 text-foreground tracking-ql-tight font-semibold"
-      >
-        {t('shell_integration_section')}
-      </h3>
+      <SectionTitle title={t('shell_integration_section')} />
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">

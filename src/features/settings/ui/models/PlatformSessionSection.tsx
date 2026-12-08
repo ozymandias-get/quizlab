@@ -6,10 +6,12 @@ import { Button } from '@shared/ui/components/primitives'
 import { memo } from 'react'
 
 import SettingsToggleSwitch from '../shared/SettingsToggleSwitch'
+import { getSiteSessionImportedAt } from '../siteSessions/sessionStatus'
 import {
-  getSiteSessionImportedAt,
-  getSiteSessionStatusDotTone
-} from '../siteSessions/sessionStatus'
+  SiteSessionLastError,
+  SiteSessionMemberChips,
+  SiteSessionStatusDot
+} from '../siteSessions/SiteSessionStatus'
 import type { SiteSessionQueryState, SiteSessionTranslate } from '../siteSessions/types'
 
 interface PlatformSessionSectionProps {
@@ -82,20 +84,10 @@ const PlatformSessionSection = memo(function PlatformSessionSection({
             {t('ws_google_shared_member_desc')}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
-            {memberNames.map((name) => (
-              <span
-                key={name}
-                className="text-muted text-ql-11 border-border bg-surface-tertiary rounded-full border px-2.5 py-1 font-medium"
-              >
-                {name}
-              </span>
-            ))}
+            <SiteSessionMemberChips names={memberNames} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              aria-hidden
-              className={`size-1.5 shrink-0 rounded-full ${getSiteSessionStatusDotTone(view.status)}`}
-            />
+            <SiteSessionStatusDot status={view.status} />
             <span className="text-ql-11 text-muted">{t(`ws_status_${view.status}`)}</span>
             {importedAt && (
               <span className="text-ql-11 text-muted">
@@ -103,9 +95,7 @@ const PlatformSessionSection = memo(function PlatformSessionSection({
               </span>
             )}
           </div>
-          {view.lastError && (
-            <p className="text-ql-11 text-danger">{t(`ws_error_${view.lastError}`)}</p>
-          )}
+          <SiteSessionLastError code={view.lastError} t={t} />
           <Button
             type="button"
             variant="outline"
@@ -125,10 +115,7 @@ const PlatformSessionSection = memo(function PlatformSessionSection({
       <div className="border-border bg-surface flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
         <div className="min-w-0">
           <p className="text-ql-11 text-muted flex min-w-0 items-center gap-1.5">
-            <span
-              aria-hidden
-              className={`size-1.5 shrink-0 rounded-full ${getSiteSessionStatusDotTone(view.status)}`}
-            />
+            <SiteSessionStatusDot status={view.status} />
             <span className="truncate">{t(`ws_status_${view.status}`)}</span>
           </p>
           {importedAt && (
@@ -146,9 +133,7 @@ const PlatformSessionSection = memo(function PlatformSessionSection({
         </div>
       </div>
 
-      {view.lastError && (
-        <p className="text-ql-11 text-danger">{t(`ws_error_${view.lastError}`)}</p>
-      )}
+      <SiteSessionLastError code={view.lastError} t={t} />
 
       <p className="text-ql-11 text-muted leading-relaxed">{t('ws_toggle_hint')}</p>
     </div>

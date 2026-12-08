@@ -2,7 +2,7 @@ import { Button } from '@shared/ui/components/primitives'
 
 import { Accordion } from '@heroui/react'
 import { History, Pin, Search, Sparkles, Star } from 'lucide-react'
-import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { type ComponentProps, memo, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAiHomeState } from '../hooks/useAiHomeState'
@@ -42,6 +42,36 @@ interface AiHomePageProps {
   onOpenRecent?: (modelId: string, url: string) => void
   onOpenPinned?: (modelId: string, url: string) => void
   onOpenSettings?: (tab?: string) => void
+}
+
+type AiHomeCardGridProps = ComponentProps<typeof AiHomeCardGrid>
+/** Grid props every section shares; only the drag owner and ids differ. */
+type SharedCardGridProps = Omit<AiHomeCardGridProps, 'dragState' | 'ids'>
+
+/** Card section with the standard icon/title/count header (other & all platforms). */
+function PlatformGridSection({
+  title,
+  count,
+  ids,
+  dragState,
+  gridProps
+}: {
+  title: string
+  count: number
+  ids: string[]
+  dragState: AiHomeCardGridProps['dragState']
+  gridProps: SharedCardGridProps
+}) {
+  return (
+    <section className={HOME_SECTION_CLASS}>
+      <div className={HOME_SECTION_HEADER_CLASS}>
+        <span className={HOME_SECTION_ICON_CLASS}>{OTHER_SECTION_ICON}</span>
+        <h2 className={HOME_SECTION_TITLE_CLASS}>{title}</h2>
+        <span className={HOME_SECTION_COUNT_CLASS}>{count}</span>
+      </div>
+      <AiHomeCardGrid {...gridProps} dragState={dragState} ids={ids} />
+    </section>
+  )
 }
 
 function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }: AiHomePageProps) {
@@ -101,7 +131,14 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
     },
     [pageRef, toggleFavoriteModel]
   )
-  const favoriteToggleHandler = handleToggleFavorite
+  const sharedGridProps: SharedCardGridProps = {
+    activeModelIds,
+    aiSites,
+    cardColumns,
+    favoriteModelIds,
+    onOpenModel: handleOpenModel,
+    onToggleFavorite: handleToggleFavorite
+  }
 
   // Favorites keep their own preference order; the remaining enabled platforms
   // follow the catalogue order. A platform that is already a favorite is never
@@ -202,14 +239,9 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                     <section className={HOME_SECTION_CLASS}>
                       <h2 className={SEARCH_SECTION_TITLE_CLASS}>{t('ai_home.models_title')}</h2>
                       <AiHomeCardGrid
-                        activeModelIds={activeModelIds}
-                        aiSites={aiSites}
-                        cardColumns={cardColumns}
+                        {...sharedGridProps}
                         dragState={modelDrag}
-                        favoriteModelIds={favoriteModelIds}
                         ids={filteredResults.models}
-                        onOpenModel={handleOpenModel}
-                        onToggleFavorite={favoriteToggleHandler}
                       />
                     </section>
                   )}
@@ -254,14 +286,9 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                 </div>
                 {favoriteOrder.length > 0 ? (
                   <AiHomeCardGrid
-                    activeModelIds={activeModelIds}
-                    aiSites={aiSites}
-                    cardColumns={cardColumns}
+                    {...sharedGridProps}
                     dragState={favoriteDrag}
-                    favoriteModelIds={favoriteModelIds}
                     ids={favoriteOrder}
-                    onOpenModel={handleOpenModel}
-                    onToggleFavorite={favoriteToggleHandler}
                   />
                 ) : (
                   <p className="text-ql-12 text-muted py-2">{t('ai_home.favorites_empty')}</p>
@@ -314,25 +341,13 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
               </Accordion>
 
               {otherEnabledIds.length > 0 && (
-                <section className={HOME_SECTION_CLASS}>
-                  <div className={HOME_SECTION_HEADER_CLASS}>
-                    <span className={HOME_SECTION_ICON_CLASS}>{OTHER_SECTION_ICON}</span>
-                    <h2 className={HOME_SECTION_TITLE_CLASS}>
-                      {t('ai_home.other_platforms_title')}
-                    </h2>
-                    <span className={HOME_SECTION_COUNT_CLASS}>{otherEnabledIds.length}</span>
-                  </div>
-                  <AiHomeCardGrid
-                    activeModelIds={activeModelIds}
-                    aiSites={aiSites}
-                    cardColumns={cardColumns}
-                    dragState={modelDrag}
-                    favoriteModelIds={favoriteModelIds}
-                    ids={otherEnabledIds}
-                    onOpenModel={handleOpenModel}
-                    onToggleFavorite={favoriteToggleHandler}
-                  />
-                </section>
+                <PlatformGridSection
+                  title={t('ai_home.other_platforms_title')}
+                  count={otherEnabledIds.length}
+                  ids={otherEnabledIds}
+                  dragState={modelDrag}
+                  gridProps={sharedGridProps}
+                />
               )}
 
               <div className="flex justify-center">
@@ -350,23 +365,13 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
               </div>
 
               {showAllPlatforms && disabledOtherIds.length > 0 && (
-                <section className={HOME_SECTION_CLASS}>
-                  <div className={HOME_SECTION_HEADER_CLASS}>
-                    <span className={HOME_SECTION_ICON_CLASS}>{OTHER_SECTION_ICON}</span>
-                    <h2 className={HOME_SECTION_TITLE_CLASS}>{t('ai_home.all_platforms_title')}</h2>
-                    <span className={HOME_SECTION_COUNT_CLASS}>{disabledOtherIds.length}</span>
-                  </div>
-                  <AiHomeCardGrid
-                    activeModelIds={activeModelIds}
-                    aiSites={aiSites}
-                    cardColumns={cardColumns}
-                    dragState={modelDrag}
-                    favoriteModelIds={favoriteModelIds}
-                    ids={disabledOtherIds}
-                    onOpenModel={handleOpenModel}
-                    onToggleFavorite={favoriteToggleHandler}
-                  />
-                </section>
+                <PlatformGridSection
+                  title={t('ai_home.all_platforms_title')}
+                  count={disabledOtherIds.length}
+                  ids={disabledOtherIds}
+                  dragState={modelDrag}
+                  gridProps={sharedGridProps}
+                />
               )}
             </div>
           )}

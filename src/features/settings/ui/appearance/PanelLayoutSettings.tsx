@@ -1,11 +1,12 @@
 import { useAppearance } from '@app/providers'
 import { SettingsSection } from '@shared/ui/components/primitives'
 
-import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
 import { Columns2, LayoutPanelLeft } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
+
+import { AppearanceModeToggleGroup } from './AppearanceModeToggleGroup'
 
 const LAYOUT_MODES = ['pdf-ai', 'ai-pdf'] as const
 type LayoutMode = (typeof LAYOUT_MODES)[number]
@@ -36,42 +37,19 @@ const PanelLayoutSettings = memo(function PanelLayoutSettings() {
 
   const selectedMode: LayoutMode = isLayoutSwapped ? 'ai-pdf' : 'pdf-ai'
 
-  const handleSelectionChange = (keys: 'all' | Set<React.Key>) => {
-    if (keys === 'all') return
-    const next = [...keys][0]
-    if (next === 'pdf-ai') setIsLayoutSwapped(false)
-    else if (next === 'ai-pdf') setIsLayoutSwapped(true)
-  }
-
   return (
     <SettingsSection
       icon={<Columns2 className="h-4 w-4" />}
       title={t('panel_layout')}
       detail={t('panel_layout_desc')}
     >
-      <ToggleButtonGroup
-        selectionMode="single"
-        disallowEmptySelection
-        selectedKeys={[selectedMode]}
-        onSelectionChange={handleSelectionChange}
-        className="w-full"
-        size="sm"
-      >
-        {LAYOUT_MODES.map((mode) => {
-          const Icon = LAYOUT_ICONS[mode]
-          return (
-            <ToggleButton
-              key={mode}
-              id={mode}
-              aria-label={t(LAYOUT_LABEL_KEYS[mode])}
-              className="flex-1 justify-center gap-1.5"
-            >
-              <Icon className="size-3.5" />
-              <span className="text-ql-12">{t(LAYOUT_LABEL_KEYS[mode])}</span>
-            </ToggleButton>
-          )
-        })}
-      </ToggleButtonGroup>
+      <AppearanceModeToggleGroup
+        modes={LAYOUT_MODES}
+        icons={LAYOUT_ICONS}
+        labelKeys={LAYOUT_LABEL_KEYS}
+        selectedMode={selectedMode}
+        onModeChange={(mode) => setIsLayoutSwapped(mode === 'ai-pdf')}
+      />
     </SettingsSection>
   )
 })

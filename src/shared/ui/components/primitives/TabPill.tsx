@@ -9,6 +9,17 @@ const TAB_PILL_ACTIVE = 'border-border bg-surface text-foreground'
 const TAB_PILL_INACTIVE =
   'text-muted border-transparent bg-transparent hover:bg-default hover:text-foreground'
 
+/** Accent rail on the active pill; shared by the button and div variants. */
+function TabPillActiveIndicator() {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full"
+      style={{ backgroundColor: 'var(--selection-color-source, var(--accent))' }}
+    />
+  )
+}
+
 interface TabPillProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onDrag'> {
   isActive?: boolean
   /** Right padding override when close/pin buttons are absolute inside. */
@@ -33,13 +44,7 @@ export const TabPill = React.forwardRef<HTMLButtonElement, TabPillProps>(functio
       )}
       {...props}
     >
-      {isActive && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full"
-          style={{ backgroundColor: 'var(--selection-color-source, var(--accent))' }}
-        />
-      )}
+      {isActive && <TabPillActiveIndicator />}
       {children}
     </button>
   )
@@ -101,13 +106,7 @@ export function TabPillContainer({
       )}
       {...props}
     >
-      {isActive && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full"
-          style={{ backgroundColor: 'var(--selection-color-source, var(--accent))' }}
-        />
-      )}
+      {isActive && <TabPillActiveIndicator />}
       {children}
     </div>
   )

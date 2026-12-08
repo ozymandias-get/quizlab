@@ -6,7 +6,12 @@ import { getAiIcon } from '@ui/components/Icons'
 import { memo } from 'react'
 
 import SettingsToggleSwitch from '../shared/SettingsToggleSwitch'
-import { getSiteSessionImportedAt, getSiteSessionStatusDotTone } from './sessionStatus'
+import { getSiteSessionImportedAt } from './sessionStatus'
+import {
+  SiteSessionLastError,
+  SiteSessionMemberChips,
+  SiteSessionStatusDot
+} from './SiteSessionStatus'
 import type { SiteSessionCardProps } from './types'
 
 /**
@@ -98,10 +103,7 @@ function SiteSessionCard({
             </WithTooltip>
             {/* Readiness lives with the name, not buried under the switch. */}
             <p className="text-ql-11 text-muted mt-1 flex min-w-0 items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className={`size-1.5 shrink-0 rounded-full ${getSiteSessionStatusDotTone(view.status)}`}
-              />
+              <SiteSessionStatusDot status={view.status} />
               <span className="truncate">{t(`ws_status_${view.status}`)}</span>
             </p>
           </div>
@@ -128,9 +130,7 @@ function SiteSessionCard({
         </div>
       </div>
 
-      {view.lastError && (
-        <p className="text-ql-11 text-danger">{t(`ws_error_${view.lastError}`)}</p>
-      )}
+      <SiteSessionLastError code={view.lastError} t={t} />
 
       {importedAt && (
         <p className="text-ql-11 text-muted">{t('ws_last_pull', { time: importedAt })}</p>
@@ -141,14 +141,7 @@ function SiteSessionCard({
           <p className="text-ql-12 text-muted">{t('ws_google_drive_note')}</p>
 
           <div className="border-border bg-surface-secondary flex flex-wrap items-center gap-1.5 rounded-lg border p-2">
-            {memberNames.map((name) => (
-              <span
-                key={name}
-                className="text-muted text-ql-11 border-border bg-surface-tertiary rounded-full border px-2.5 py-1 font-medium"
-              >
-                {name}
-              </span>
-            ))}
+            <SiteSessionMemberChips names={memberNames} />
           </div>
         </>
       )}

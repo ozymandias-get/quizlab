@@ -85,13 +85,6 @@ const PromptsTab = memo(() => {
     [newPromptText, addPrompt, showError, t]
   )
 
-  const handleDeletePrompt = useCallback(
-    (id: string) => {
-      deletePrompt(id)
-    },
-    [deletePrompt]
-  )
-
   const customPrompts = allPrompts.filter((p) => !p.isDefault)
   const defaultPrompts = allPrompts.filter((p) => p.isDefault)
   const selectedPrompt = allPrompts.find((prompt) => prompt.id === selectedPromptId)
@@ -109,6 +102,18 @@ const PromptsTab = memo(() => {
   } = useGridDragReorder(
     customPrompts.map((prompt) => prompt.id),
     reorderPrompts
+  )
+
+  /** Keyboard/assistive reorder step; drag ends in the same persisted order. */
+  const moveCustomPrompt = useCallback(
+    (index: number, direction: 1 | -1) => {
+      const ids = customPrompts.map((item) => item.id)
+      const target = index + direction
+      if (target < 0 || target >= ids.length) return
+      ;[ids[index], ids[target]] = [ids[target], ids[index]]
+      reorderPrompts(ids)
+    },
+    [customPrompts, reorderPrompts]
   )
 
   const promptGroups = [
@@ -247,20 +252,10 @@ const PromptsTab = memo(() => {
                             prompt={prompt}
                             isSelected={selectedPromptId === prompt.id}
                             onSelect={selectPrompt}
-                            onDelete={handleDeletePrompt}
+                            onDelete={deletePrompt}
                             onPin={pinPrompt}
-                            onMoveUp={() => {
-                              const ids = customPrompts.map((item) => item.id)
-                              if (index <= 0) return
-                              ;[ids[index - 1], ids[index]] = [ids[index], ids[index - 1]]
-                              reorderPrompts(ids)
-                            }}
-                            onMoveDown={() => {
-                              const ids = customPrompts.map((item) => item.id)
-                              if (index >= ids.length - 1) return
-                              ;[ids[index], ids[index + 1]] = [ids[index + 1], ids[index]]
-                              reorderPrompts(ids)
-                            }}
+                            onMoveUp={() => moveCustomPrompt(index, -1)}
+                            onMoveDown={() => moveCustomPrompt(index, 1)}
                             canMoveUp={index > 0}
                             canMoveDown={index < customPrompts.length - 1}
                             draggable
@@ -283,7 +278,7 @@ const PromptsTab = memo(() => {
                             prompt={prompt}
                             isSelected={selectedPromptId === prompt.id}
                             onSelect={selectPrompt}
-                            onDelete={handleDeletePrompt}
+                            onDelete={deletePrompt}
                             t={t}
                           />
                         ))}
