@@ -15,7 +15,6 @@ import { handleCookiePost } from './nativeMessagingBridgeCookieHandler.js'
 import {
   ENVIRONMENT_HEADER,
   getOriginPolicy,
-  isValidSignature,
   markExtensionPaired,
   markExtensionReachable,
   markExtensionSeen,
@@ -35,6 +34,7 @@ import {
   rejectDisallowedOrigin,
   rejectRevokedProfile,
   type RequestProfile,
+  requireValidSignature,
   sendJson,
   signingPayload
 } from './nativeMessagingBridgeRequestContext.js'
@@ -260,16 +260,15 @@ async function handleSiteListRequest(
     sendJson(res, 400, { error: 'Missing profile id' })
     return
   }
-  const signature = req.headers['x-hmac-signature' as never] as string | undefined
   if (
-    !isValidSignature(
+    !requireValidSignature(
+      req,
+      res,
+      mgr._sharedSecret,
       signingPayload(profileId, SITE_LIST_SIGNING_PAYLOAD),
-      signature,
-      mgr._sharedSecret
+      '[NativeMessaging] Rejected site list request: invalid signature'
     )
   ) {
-    Logger.warn('[NativeMessaging] Rejected site list request: invalid signature')
-    sendJson(res, 401, { error: 'Invalid signature' })
     return
   }
   // A removed profile is refused before it can register itself again. This
@@ -301,6 +300,40 @@ async function handleSiteListRequest(
 }
 
 /**
+ * Reads the bounded JSON body of a small profile endpoint and returns one
+ * string field.
+ *
+ * Writes the 400 answer itself and returns null when the body is not a JSON
+ * object or the field is missing/not a string. The raw body is returned with
+ * the value because the signature covers the body, not the parsed field.
+ */
+async function readProfileField(
+  req: IncomingMessage,
+  res: ServerResponse,
+  field: string,
+  options: { allowEmpty?: boolean } = {}
+): Promise<{ body: string; value: string } | null> {
+  const read = await readSmallBody(req, res)
+  if ('failed' in read) return null
+  const body = read.body
+
+  let value: unknown
+  try {
+    const parsed = JSON.parse(body) as unknown
+    if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
+    value = (parsed as Record<string, unknown>)[field]
+  } catch {
+    sendJson(res, 400, { error: 'invalid_payload' })
+    return null
+  }
+  if (typeof value !== 'string' || (value.length === 0 && options.allowEmpty !== true)) {
+    sendJson(res, 400, { error: 'invalid_payload' })
+    return null
+  }
+  return { body, value }
+}
+
+/**
  * Gives the requesting profile a custom name, or clears it.
  *
  * The app is the only authority for names. The body and the profile id are
@@ -323,23 +356,9 @@ async function handleProfileName(
     sendJson(res, 400, { error: 'Missing profile id' })
     return
   }
-  const read = await readSmallBody(req, res)
-  if ('failed' in read) return
-  const body = read.body
-
-  let name: unknown
-  try {
-    const parsed = JSON.parse(body) as unknown
-    if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
-    name = (parsed as { name?: unknown }).name
-  } catch {
-    sendJson(res, 400, { error: 'invalid_payload' })
-    return
-  }
-  if (typeof name !== 'string') {
-    sendJson(res, 400, { error: 'invalid_payload' })
-    return
-  }
+  const read = await readProfileField(req, res, 'name', { allowEmpty: true })
+  if (!read) return
+  const { body, value: name } = read
 
   const mgr = manager as unknown as {
     _sharedSecret: string
@@ -348,10 +367,15 @@ async function handleProfileName(
       name: string | null
     ): Promise<'ok' | 'unknown_profile' | 'write_failed'>
   }
-  const signature = req.headers['x-hmac-signature' as never] as string | undefined
-  if (!isValidSignature(profileNameSigningPayload(profileId, body), signature, mgr._sharedSecret)) {
-    Logger.warn('[NativeMessaging] Rejected profile name request: invalid signature')
-    sendJson(res, 401, { error: 'Invalid signature' })
+  if (
+    !requireValidSignature(
+      req,
+      res,
+      mgr._sharedSecret,
+      profileNameSigningPayload(profileId, body),
+      '[NativeMessaging] Rejected profile name request: invalid signature'
+    )
+  ) {
     return
   }
   if (rejectRevokedProfile(manager, profile, res)) return
@@ -398,23 +422,9 @@ async function handleProfileRepair(
     sendJson(res, 400, { error: 'Missing profile id' })
     return
   }
-  const read = await readSmallBody(req, res)
-  if ('failed' in read) return
-  const body = read.body
-
-  let challenge: unknown
-  try {
-    const parsed = JSON.parse(body) as unknown
-    if (!parsed || typeof parsed !== 'object') throw new Error('not an object')
-    challenge = (parsed as { challenge?: unknown }).challenge
-  } catch {
-    sendJson(res, 400, { error: 'invalid_payload' })
-    return
-  }
-  if (typeof challenge !== 'string' || challenge.length === 0) {
-    sendJson(res, 400, { error: 'invalid_payload' })
-    return
-  }
+  const read = await readProfileField(req, res, 'challenge')
+  if (!read) return
+  const { body, value: challenge } = read
 
   const mgr = manager as unknown as {
     _sharedSecret: string
@@ -425,16 +435,15 @@ async function handleProfileRepair(
       challenge: string
     ): Promise<{ success: true; profileNumber: number } | { success: false; error: string }>
   }
-  const signature = req.headers['x-hmac-signature' as never] as string | undefined
   if (
-    !isValidSignature(
+    !requireValidSignature(
+      req,
+      res,
+      mgr._sharedSecret,
       profileRepairSigningPayload(profileId, challenge, body),
-      signature,
-      mgr._sharedSecret
+      '[NativeMessaging] Rejected profile repair request: invalid signature'
     )
   ) {
-    Logger.warn('[NativeMessaging] Rejected profile repair request: invalid signature')
-    sendJson(res, 401, { error: 'Invalid signature' })
     return
   }
 
@@ -476,10 +485,15 @@ async function handleLegacySiteListRequest(
   manager: unknown
 ): Promise<void> {
   const mgr = manager as unknown as { _sharedSecret: string }
-  const signature = req.headers['x-hmac-signature' as never] as string | undefined
-  if (!isValidSignature(SITE_LIST_SIGNING_PAYLOAD, signature, mgr._sharedSecret)) {
-    Logger.warn('[NativeMessaging] Rejected legacy site list request: invalid signature')
-    sendJson(res, 401, { error: 'Invalid signature' })
+  if (
+    !requireValidSignature(
+      req,
+      res,
+      mgr._sharedSecret,
+      SITE_LIST_SIGNING_PAYLOAD,
+      '[NativeMessaging] Rejected legacy site list request: invalid signature'
+    )
+  ) {
     return
   }
   markExtensionSeen(manager, { id: undefined, name: '' })

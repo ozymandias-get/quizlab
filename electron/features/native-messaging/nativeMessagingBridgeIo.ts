@@ -1,5 +1,7 @@
 import crypto from 'crypto'
-import type { ServerResponse } from 'http'
+import type { IncomingMessage, ServerResponse } from 'http'
+
+import { Logger } from '../../core/logger.js'
 
 /**
  * Small HTTP/signature primitives shared by the native-messaging bridge and the
@@ -31,4 +33,25 @@ export function isValidSignature(
 ): boolean {
   const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex')
   return matchesSignature(expected, signature)
+}
+
+/**
+ * Verifies the request signature or answers 401.
+ *
+ * Every signed bridge route reads the same header and refuses with the same
+ * status; keeping that in one place means a route cannot forget the header or
+ * answer with a different body. `logMessage` names the route in the warning.
+ */
+export function requireValidSignature(
+  req: IncomingMessage,
+  res: ServerResponse,
+  secret: string,
+  payload: string,
+  logMessage: string
+): boolean {
+  const signature = req.headers['x-hmac-signature' as never] as string | undefined
+  if (isValidSignature(payload, signature, secret)) return true
+  Logger.warn(logMessage)
+  sendJson(res, 401, { error: 'Invalid signature' })
+  return false
 }

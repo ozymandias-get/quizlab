@@ -34,7 +34,7 @@ import { PROFILE_REVOKED_ERROR } from '../../../shared/constants/siteSessionProt
 import { APP_CONFIG } from '../../app/constants.js'
 import { Logger } from '../../core/logger.js'
 import type { SelectorIngestOptions, SelectorIngestResult } from '../ai/selectorIngest.js'
-import { isValidSignature, sendJson } from './nativeMessagingBridgeIo.js'
+import { requireValidSignature, sendJson } from './nativeMessagingBridgeIo.js'
 import { rejectRevokedProfile, type RequestProfile } from './nativeMessagingBridgeRequestContext.js'
 
 /** The success answer of a stored pick. */
@@ -290,10 +290,15 @@ async function handleSelectorSites(
     sendJson(res, 400, { error: 'Missing profile id' })
     return
   }
-  const signature = req.headers['x-hmac-signature' as never] as string | undefined
-  if (!isValidSignature(selectorSitesSigningPayload(profileId), signature, manager._sharedSecret)) {
-    Logger.warn('[NativeMessaging] Rejected selector site list request: invalid signature')
-    sendJson(res, 401, { error: 'Invalid signature' })
+  if (
+    !requireValidSignature(
+      req,
+      res,
+      manager._sharedSecret,
+      selectorSitesSigningPayload(profileId),
+      '[NativeMessaging] Rejected selector site list request: invalid signature'
+    )
+  ) {
     return
   }
   if (rejectRevokedProfile(manager, profile, res)) return
@@ -376,16 +381,15 @@ async function handleSelectorTransfer(
   if ('tooLarge' in read || 'aborted' in read) return
   const body = read.body
 
-  const signature = req.headers['x-hmac-signature' as never] as string | undefined
   if (
-    !isValidSignature(
+    !requireValidSignature(
+      req,
+      res,
+      manager._sharedSecret,
       selectorTransferSigningPayload(profileId, requestId, body),
-      signature,
-      manager._sharedSecret
+      '[NativeMessaging] Rejected selector transfer: invalid signature'
     )
   ) {
-    Logger.warn('[NativeMessaging] Rejected selector transfer: invalid signature')
-    sendJson(res, 401, { error: 'Invalid signature' })
     return
   }
   if (rejectRevokedProfile(manager, profile, res)) return
