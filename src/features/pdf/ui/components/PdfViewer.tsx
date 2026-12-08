@@ -5,11 +5,11 @@ import type { LastReadingInfo, PdfTab } from '@features/pdf/hooks/types'
 import type { PdfReadingProgressProps } from '@features/pdf/types'
 
 import { useAppToolActions } from '@app/providers/AppToolContext'
+import { pdfDocumentId } from '@shared/lib/pdfDocumentIdentity'
 
 import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { pdfDocumentId } from '../hooks/pdfDocumentIdentity'
 import GoogleDrivePanel from './GoogleDrivePanel'
 import PdfPlaceholder from './PdfPlaceholder'
 import PdfViewerDocument from './PdfViewerDocument'

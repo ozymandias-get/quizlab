@@ -20,17 +20,12 @@ import {
 
 import { isSamePdfPath } from '../../../lib/pdfPathIdentity'
 import { formatRelativeTime, getProgressRatio } from './pdfPlaceholderUtils'
-import type { RecentItemView } from './types'
+import type { RecentItemCommonProps, RecentItemView } from './types'
 
-interface PdfRecentListItemProps {
+interface PdfRecentListItemProps extends RecentItemCommonProps {
   item: RecentItemView
   activePdfPath: string | undefined
   isInvalid: boolean
-  t: (key: string, params?: Record<string, string>) => string
-  language: string
-  onResume: (item: RecentItemView) => Promise<void>
-  onRelink?: (item: RecentItemView) => Promise<void>
-  onRemove: (item: RecentItemView) => void
   canClear: boolean
 }
 

@@ -118,6 +118,10 @@ function PdfPageNav({
     return isNaN(page) || page < 1 || page > totalPages ? null : page
   }, [pageInputValue, totalPages])
 
+  // The page the steppers act on: the typed value while it parses, else the
+  // live page. Read once per render for the stepper buttons and `stepPage`.
+  const stepBasePage = readPageInput() ?? currentPage
+
   /**
    * ArrowUp/ArrowDown and the tiny stepper buttons move one page without
    * leaving the editor; the typed value stays in the box so a user can keep
@@ -125,13 +129,12 @@ function PdfPageNav({
    */
   const stepPage = useCallback(
     (delta: number) => {
-      const base = readPageInput() ?? currentPage
-      const next = Math.min(totalPages, Math.max(1, base + delta))
+      const next = Math.min(totalPages, Math.max(1, stepBasePage + delta))
       setIsPageInvalid(false)
       setPageInputValue(String(next))
       onJumpToPage(next)
     },
-    [currentPage, onJumpToPage, readPageInput, totalPages]
+    [onJumpToPage, stepBasePage, totalPages]
   )
 
   /** Enter: invalid input stays open with a visible, announced error. */
@@ -236,28 +239,24 @@ function PdfPageNav({
             }}
           />
           <span className="absolute top-1/2 right-0.5 flex -translate-y-1/2 flex-col">
-            <button
-              type="button"
-              tabIndex={-1}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => stepPage(1)}
-              disabled={(readPageInput() ?? currentPage) >= totalPages}
-              aria-label={t('page_step_up')}
-              className="text-muted hover:text-foreground hover:bg-default flex h-3.5 w-5 items-center justify-center rounded-sm disabled:pointer-events-none disabled:opacity-30"
-            >
-              <ChevronUp className="size-2.5" />
-            </button>
-            <button
-              type="button"
-              tabIndex={-1}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => stepPage(-1)}
-              disabled={(readPageInput() ?? currentPage) <= 1}
-              aria-label={t('page_step_down')}
-              className="text-muted hover:text-foreground hover:bg-default flex h-3.5 w-5 items-center justify-center rounded-sm disabled:pointer-events-none disabled:opacity-30"
-            >
-              <ChevronDown className="size-2.5" />
-            </button>
+            {([1, -1] as const).map((delta) => (
+              <button
+                key={delta}
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => stepPage(delta)}
+                disabled={delta > 0 ? stepBasePage >= totalPages : stepBasePage <= 1}
+                aria-label={t(delta > 0 ? 'page_step_up' : 'page_step_down')}
+                className="text-muted hover:text-foreground hover:bg-default flex h-3.5 w-5 items-center justify-center rounded-sm disabled:pointer-events-none disabled:opacity-30"
+              >
+                {delta > 0 ? (
+                  <ChevronUp className="size-2.5" />
+                ) : (
+                  <ChevronDown className="size-2.5" />
+                )}
+              </button>
+            ))}
           </span>
           {isPageInvalid && (
             <span

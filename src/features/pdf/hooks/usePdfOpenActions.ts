@@ -68,24 +68,41 @@ export function usePdfOpenActions({
     [openPdfInTab, upsertLastReadingInfo, recordPdfOpened]
   )
 
-  const handleSelectPdf = useCallback(async () => {
-    const currentRequestId = ++lastLoadRequestId.current
+  /**
+   * Runs one open request under the shared supersession guard: a newer
+   * request (or a null result) makes this one drop its result instead of
+   * stealing tab focus, and a still-current failure reports `error_pdf_load`.
+   * A cancelled picker returns null, not a rejection; reaching the catch
+   * means the file could not be read or the IPC call failed.
+   */
+  const openLatestPdf = useCallback(
+    async (load: () => Promise<PdfFile | null>, logLabel: string) => {
+      const currentRequestId = ++lastLoadRequestId.current
 
-    try {
-      const result = await selectPdf({ filterName: t('pdf_documents') })
+      try {
+        const result = await load()
 
-      if (currentRequestId !== lastLoadRequestId.current || !result) return
+        if (currentRequestId !== lastLoadRequestId.current || !result) return
 
-      handleOpenPdfWithInfo(result)
-    } catch (error) {
-      if (currentRequestId === lastLoadRequestId.current) {
-        Logger.error('[usePdfOpenActions] PDF Selection Error:', error)
-        // A cancelled picker returns null, not a rejection; reaching here means
-        // the file could not be read or the IPC call failed.
-        showError('error_pdf_load')
+        handleOpenPdfWithInfo(result)
+      } catch (error) {
+        if (currentRequestId === lastLoadRequestId.current) {
+          Logger.error(logLabel, error)
+          showError('error_pdf_load')
+        }
       }
-    }
-  }, [selectPdf, t, handleOpenPdfWithInfo, showError])
+    },
+    [handleOpenPdfWithInfo, showError]
+  )
+
+  const handleSelectPdf = useCallback(
+    () =>
+      openLatestPdf(
+        () => selectPdf({ filterName: t('pdf_documents') }),
+        '[usePdfOpenActions] PDF Selection Error:'
+      ),
+    [openLatestPdf, selectPdf, t]
+  )
 
   const handlePdfDrop = useCallback(
     async (file: File) => {
@@ -103,21 +120,11 @@ export function usePdfOpenActions({
         return
       }
 
-      const currentRequestId = ++lastLoadRequestId.current
-      try {
-        const result = await registerPdfPath(filePath)
-        // The user may have navigated elsewhere while the file registered —
-        // do not steal tab focus with a stale open.
-        if (currentRequestId !== lastLoadRequestId.current || !result) return
-        handleOpenPdfWithInfo(result)
-      } catch (error) {
-        if (currentRequestId === lastLoadRequestId.current) {
-          Logger.error('[usePdfOpenActions] Drop Error:', error)
-          showError('error_pdf_load')
-        }
-      }
+      // The user may have navigated elsewhere while the file registers —
+      // `openLatestPdf` drops the result rather than stealing tab focus.
+      await openLatestPdf(() => registerPdfPath(filePath), '[usePdfOpenActions] Drop Error:')
     },
-    [registerPdfPath, showError, handleOpenPdfWithInfo]
+    [registerPdfPath, showError, openLatestPdf]
   )
 
   const resumeLastPdf = useCallback(

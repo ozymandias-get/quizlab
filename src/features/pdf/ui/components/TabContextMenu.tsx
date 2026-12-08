@@ -3,9 +3,9 @@ import type { PdfTab } from '@features/pdf/hooks/types'
 import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
 import { useContextMenuPosition } from '@shared/hooks'
+import { TabContextMenuShell } from '@shared/ui/components/primitives'
 
 import { memo, type RefObject, useRef } from 'react'
-import { createPortal } from 'react-dom'
 
 interface TabContextMenuProps {
   contextMenu: { tabId: string; x: number; y: number } | null
@@ -32,16 +32,12 @@ function TabContextMenu({
 
   if (!contextMenu || !tab) return null
 
-  return createPortal(
-    <div
-      ref={setMenuRef}
+  return (
+    <TabContextMenuShell
+      contextMenu={contextMenu}
+      position={position}
+      setMenuRef={setMenuRef}
       id="tab-context-menu"
-
-      className="z-dropdown fixed"
-      style={{
-        left: position?.left ?? contextMenu.x,
-        top: position?.top ?? contextMenu.y
-      }}
     >
       <MenuSurface className="min-w-[160px]">
         <MenuItem
@@ -53,8 +49,7 @@ function TabContextMenu({
           {tr('tab_close', 'Close')}
         </MenuItem>
       </MenuSurface>
-    </div>,
-    document.body
+    </TabContextMenuShell>
   )
 }
 

@@ -6,20 +6,15 @@ import { History, SearchX } from 'lucide-react'
 import { memo } from 'react'
 
 import PdfRecentListItem from './PdfRecentListItem'
-import type { RecentItemGroup, RecentItemView } from './types'
+import type { RecentItemCommonProps, RecentItemGroup } from './types'
 
-interface PdfRecentListProps {
-  t: (key: string, params?: Record<string, string>) => string
-  language: string
+interface PdfRecentListProps extends RecentItemCommonProps {
   recentCount: number
   processedCount: number
   groupedItems: RecentItemGroup[]
   invalidPaths: Set<string>
   canResume: boolean
   canClear: boolean
-  onResume: (item: RecentItemView) => Promise<void>
-  onRelink?: (item: RecentItemView) => Promise<void>
-  onRemove: (item: RecentItemView) => void
   /** Resets the search/filter that produced an empty result list. */
   onClearSearch?: () => void
 }

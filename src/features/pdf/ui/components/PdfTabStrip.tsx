@@ -21,7 +21,7 @@ import {
 import { useDismissLayer } from '../hooks/useDismissLayer'
 import OverflowMenu from './OverflowMenu'
 import PdfTabItem from './PdfTabItem'
-import type { ContextMenuState } from './pdfTabStripUtils'
+import type { ContextMenuState, PdfTabActions } from './pdfTabStripUtils'
 import {
   computeTabVisibility,
   getDesiredPdfTabWidth,
@@ -214,6 +214,16 @@ function PdfTabStrip({
 
   const contextMenuTab = contextMenu ? tabs.find((tab) => tab.id === contextMenu.tabId) : undefined
 
+  // The action bundle both the visible pills and the overflow menu carry.
+  const tabActions: PdfTabActions = {
+    getTabLabel,
+    getTabIcon,
+    tr,
+    onSetActiveTab,
+    onCloseTab,
+    onOpenContextMenu: handleOpenContextMenu
+  }
+
   return (
     <div
       className={cn(TAB_STRIP_BAR_CLASS, isLayoutSwapped && 'window-controls-safe')}
@@ -244,27 +254,12 @@ function PdfTabStrip({
             dropSide={
               dropTarget?.tabId === tab.id ? (dropTarget.placeAfter ? 'after' : 'before') : null
             }
-            getTabLabel={getTabLabel}
-            getTabIcon={getTabIcon}
-            tr={tr}
-            onSetActiveTab={onSetActiveTab}
-            onCloseTab={onCloseTab}
-            onOpenContextMenu={handleOpenContextMenu}
+            {...tabActions}
             buttonRef={setTabButtonRef}
           />
         ))}
 
-        {overflowTabs.length > 0 && (
-          <OverflowMenu
-            overflowTabs={overflowTabs}
-            getTabLabel={getTabLabel}
-            getTabIcon={getTabIcon}
-            tr={tr}
-            onSetActiveTab={onSetActiveTab}
-            onCloseTab={onCloseTab}
-            onOpenContextMenu={handleOpenContextMenu}
-          />
-        )}
+        {overflowTabs.length > 0 && <OverflowMenu overflowTabs={overflowTabs} {...tabActions} />}
 
         <div className="flex shrink-0">
           {/* Same top-edge rule as the AI strip: keep the bubble in the DOM

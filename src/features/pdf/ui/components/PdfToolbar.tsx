@@ -2,6 +2,7 @@ import type { PdfFile } from '@shared-core/types'
 
 import { pdfZoomPercent } from '@features/pdf/constants/pdfZoom'
 
+import { pdfDocumentId } from '@shared/lib/pdfDocumentIdentity'
 import { cn } from '@shared/lib/uiUtils'
 import { IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
@@ -10,7 +11,6 @@ import { Hand, PanelLeft, RefreshCw, Rows3, Square } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { pdfDocumentId } from '../hooks/pdfDocumentIdentity'
 import { usePdfSearchStore } from '../hooks/usePdfSearchStore'
 import PdfPageNav from './PdfPageNav'
 import PdfSearchBar from './PdfSearchBar'

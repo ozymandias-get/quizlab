@@ -118,6 +118,27 @@ export async function renderPageToImageFallback(
   return null
 }
 
+/**
+ * A white-filled canvas at `width`×`height` with the capture render's
+ * smoothing settings, or `null` where no 2D context is available. Dimensions
+ * are taken as given — each caller applies its own bounds beforehand.
+ */
+function createWhiteCanvas(
+  width: number,
+  height: number
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, width, height)
+  return { canvas, ctx }
+}
+
 async function cloneCanvasAtScale(
   source: HTMLCanvasElement,
   scale: number,
@@ -136,19 +157,12 @@ async function cloneCanvasAtScale(
     targetH = Math.max(1, Math.round(targetH * ratio))
   }
 
-  const offscreen = document.createElement('canvas')
-  offscreen.width = targetW
-  offscreen.height = targetH
-  const ctx = offscreen.getContext('2d')
-  if (!ctx) return null
+  const painted = createWhiteCanvas(targetW, targetH)
+  if (!painted) return null
 
-  ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, targetW, targetH)
-  ctx.drawImage(source, 0, 0, targetW, targetH)
+  painted.ctx.drawImage(source, 0, 0, targetW, targetH)
 
-  const blob = await canvasToBlob(offscreen)
+  const blob = await canvasToBlob(painted.canvas)
   if (!blob) return null
 
   const blobUrl = URL.createObjectURL(blob)
@@ -216,15 +230,9 @@ async function renderWithPdfJs(
 
     if (options.signal?.aborted) return null
 
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, w)
-    canvas.height = Math.max(1, h)
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return null
-    ctx.imageSmoothingEnabled = true
-    ctx.imageSmoothingQuality = 'high'
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    const painted = createWhiteCanvas(Math.max(1, w), Math.max(1, h))
+    if (!painted) return null
+    const { canvas, ctx } = painted
     Logger.info(
       `[RenderPage] Rendering PDF page ${pageNumber} via PDF.js: ${w}x${h} at scale ${scale}`
     )
