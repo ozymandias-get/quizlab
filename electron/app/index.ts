@@ -16,7 +16,7 @@ import {
   startPdfCleanupInterval,
   stopPdfCleanupInterval
 } from '../features/pdf/pdfProtocol.js'
-import { resetClipboardSnapshots } from '../features/screenshot/screenshotHandlers.js'
+import { resetClipboardSnapshots } from '../features/screenshot/screenshotClipboardLedger.js'
 import { extractShellPdfPaths } from '../features/shell-open/parseShellPdfPaths.js'
 import { disposeToastOverlay } from '../features/toast-overlay/toastOverlayView.js'
 import { APP_CONFIG } from './constants.js'
