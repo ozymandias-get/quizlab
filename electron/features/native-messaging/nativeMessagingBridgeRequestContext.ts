@@ -12,12 +12,7 @@ import { sendJson } from './nativeMessagingBridgeIo.js'
 import type { BridgeOriginPolicy } from './nativeMessagingOrigin.js'
 import { isProfileId, normalizeProfileName } from './nativeMessagingProfiles.js'
 
-export {
-  isValidSignature,
-  matchesSignature,
-  requireValidSignature,
-  sendJson
-} from './nativeMessagingBridgeIo.js'
+export { matchesSignature, requireValidSignature, sendJson } from './nativeMessagingBridgeIo.js'
 
 /** The headers that identify the Chrome profile an extension instance runs in. */
 export const PROFILE_ID_HEADER = 'x-quizlab-profile-id'

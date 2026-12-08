@@ -26,11 +26,7 @@ export function matchesSignature(expected: string, signature: string | undefined
 }
 
 /** Whether a signature matches the payload it is supposed to cover. */
-export function isValidSignature(
-  payload: string,
-  signature: string | undefined,
-  secret: string
-): boolean {
+function isValidSignature(payload: string, signature: string | undefined, secret: string): boolean {
   const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex')
   return matchesSignature(expected, signature)
 }
