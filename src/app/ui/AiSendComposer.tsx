@@ -7,13 +7,12 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { useTranslation } from 'react-i18next'
 
 import { composeDraftInstruction } from './aiSendComposer/composeDraftInstruction'
+import DraftComposerArea from './aiSendComposer/DraftComposerArea'
 import DraftDockBar from './aiSendComposer/DraftDockBar'
 import DraftItemChips from './aiSendComposer/DraftItemChips'
-import DraftNoteField from './aiSendComposer/DraftNoteField'
 import DraftOutcomeAlert from './aiSendComposer/DraftOutcomeAlert'
 import DraftPanelHeader from './aiSendComposer/DraftPanelHeader'
-import DraftPromptSection from './aiSendComposer/DraftPromptSection'
-import DraftSendControls, { DraftSendButton } from './aiSendComposer/DraftSendControls'
+import DraftSendControls from './aiSendComposer/DraftSendControls'
 import type { AiSendComposerProps, ComposerPayload } from './aiSendComposer/types'
 import { useAiSendComposerState } from './aiSendComposer/useAiSendComposerState'
 import { useComposerSendAction } from './aiSendComposer/useComposerSendAction'
@@ -56,7 +55,7 @@ interface ExtendedComposerProps extends AiSendComposerProps {
  *
  * Sorumluluklar `aiSendComposer/` altındaki modüllere ayrılmıştır:
  * DraftDockBar (kapalı hap), DraftPanelHeader (başlık), DraftItemChips (içerikler),
- * DraftOutcomeAlert (sonuç açıklaması),
+ * DraftOutcomeAlert (sonuç açıklaması), DraftComposerArea (talimat alanı),
  * DraftPromptSection (hızlı işlem + kayıtlı prompt), DraftNoteField (ek talimat),
  * DraftSendControls (gönderim), DraftOverflowMenu (ikincil işlemler).
  * Bu dosya yalnızca durum ve besteleri kurar.
@@ -453,41 +452,19 @@ function AiSendComposer({
                   />
                 )}
 
-              {/* Talimat alanı — hızlı işlem, kayıtlı prompt ve kullanıcı notu
-                  ayrı veri türleridir; gönderimde `composeDraftInstruction`
-                  ile deterministik bir sırada birleşir, hiçbiri diğerinin
-                  yerine geçmez. */}
-              <div
-                data-testid="ai-draft-composer"
-                className="bg-surface-secondary border-border focus-within:border-border-secondary @container relative mx-3 my-2 overflow-hidden rounded-xl border transition-[background-color,border-color]"
-              >
-                <DraftNoteField
-                  value={noteText}
-                  onChange={setNoteText}
-                  onSubmit={handleSubmit}
-                  disabled={isSending}
-                />
-
-                {/* Araç satırı textarea'dan sert bir çizgiyle ayrılmaz; aynı
-                    yüzeyin alt şeridi olarak okunur. */}
-                <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1 pb-2">
-                  <DraftPromptSection
-                    quickActionKey={quickActionKey}
-                    onQuickActionChange={selectQuickAction}
-                    disabled={isSending}
-                  />
-                  <span className="flex-1" />
-                  <div className="ml-auto shrink-0">
-                    <DraftSendButton
-                      autoSend={autoSend}
-                      onSend={handleSubmit}
-                      feedback={sendFeedback}
-                      totalItems={totalItems}
-                      isSubmitting={isSubmitting}
-                    />
-                  </div>
-                </div>
-              </div>
+              {/* Talimat alanı — not + araç satırı (bkz. DraftComposerArea). */}
+              <DraftComposerArea
+                noteText={noteText}
+                onNoteChange={setNoteText}
+                onSubmit={handleSubmit}
+                isSending={isSending}
+                quickActionKey={quickActionKey}
+                onQuickActionChange={selectQuickAction}
+                autoSend={autoSend}
+                feedback={sendFeedback}
+                totalItems={totalItems}
+                isSubmitting={isSubmitting}
+              />
             </div>
 
             {/* C — Durum ve ikincil ayarlar. Ana eylem değil; ana eylem
