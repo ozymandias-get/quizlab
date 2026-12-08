@@ -53,13 +53,11 @@ const Switch = React.forwardRef<HTMLDivElement, SwitchProps>(function Switch(
     if (!input) return
     if (id) input.id = id
     input.setAttribute('aria-checked', String(isChecked))
-    input.setAttribute('data-state', isChecked ? 'checked' : 'unchecked')
   }, [id, isChecked])
 
   return (
     <HeroSwitch
       ref={setRefs}
-      data-state={isChecked ? 'checked' : 'unchecked'}
       isSelected={checked}
       onChange={handleChange}
       isDisabled={disabled}
