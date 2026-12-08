@@ -159,25 +159,22 @@ export function useNativePdfSearch({
     const layer = searchLayerRef.current
     if (!layer) return
 
-    // No query, no page, no runs, or the flag is off: nothing is drawn and nothing is
-    // left over. This is also the path every geometry invalidation takes.
-    if (!enabled) {
+    // Every early exit below empties the overlay and clears the error; the exits
+    // differ only in the count. A disabled viewer or an empty query has no search
+    // to report, so the count resets. A page/zoom rebuild is re-measuring the
+    // current query, so its last count stays instead of flashing "0/0" and a red
+    // input. This is also the path every geometry invalidation takes.
+    const clearSearchOverlay = (resetMatchCount: boolean) => {
       layer.replaceChildren()
       setSearchError(null)
-      setMatchCount(0)
-      return
+      if (resetMatchCount) setMatchCount(0)
     }
-    if (!keyword.trim()) {
-      layer.replaceChildren()
-      setSearchError(null)
-      setMatchCount(0)
+    if (!enabled || !keyword.trim()) {
+      clearSearchOverlay(true)
       return
     }
     if (!textLayerReady) {
-      // A page/zoom rebuild is in flight. Keep the last count instead of flashing
-      // "0/0" and a red input for a query that is merely being re-measured.
-      layer.replaceChildren()
-      setSearchError(null)
+      clearSearchOverlay(false)
       return
     }
 

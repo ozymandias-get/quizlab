@@ -136,7 +136,7 @@ describe('matching', () => {
       3
     )
 
-    expect(matches).toEqual([{ pageNumber: 3, start: 5, end: 17, keyword: 'phospholipid' }])
+    expect(matches).toEqual([{ pageNumber: 3, start: 5, end: 17 }])
   })
 
   it('finds every match, in order, without overlapping them', () => {

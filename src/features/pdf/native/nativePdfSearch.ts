@@ -117,8 +117,6 @@ interface NativePdfSearchMatch {
   start: number
   /** Index one past the last matched code unit. */
   end: number
-  /** The keyword as the caller supplied it — the highlight's `title`, trimmed. */
-  keyword: string
 }
 
 /** A page-relative highlight rectangle, in CSS pixels. */
@@ -246,7 +244,7 @@ export function findNativePdfSearchMatches(
         continue
       }
     }
-    matches.push({ pageNumber, start: index, end: index + needleLength, keyword })
+    matches.push({ pageNumber, start: index, end: index + needleLength })
     // Past the whole match, so two occurrences never overlap.
     index += needleLength
   }
