@@ -231,6 +231,20 @@ export function createAiContentController(
     return attach(resumeUrl)
   }
 
+  /**
+   * Runs one view command only while the mirror is live. The guard keeps the
+   * original short-circuit order (`client` first, then `ready`) and reads
+   * both at call time, so a command issued after a destroy still resolves the
+   * same fallback instead of touching a view that is already gone.
+   */
+  function runWhenReady<T>(
+    fallback: T,
+    run: (liveClient: NonNullable<typeof client>) => Promise<T>
+  ): Promise<T> {
+    if (!client || !ready) return Promise.resolve(fallback)
+    return run(client)
+  }
+
   const controller: AiContentControllerHandle = {
     viewId,
 
@@ -242,52 +256,31 @@ export function createAiContentController(
 
     destroy,
 
-    executeJavaScript: (script) => {
-      if (!client || !ready) return Promise.resolve(undefined)
-      return client.executeScript({ viewId, script })
-    },
+    executeJavaScript: (script) =>
+      runWhenReady(undefined, (liveClient) => liveClient.executeScript({ viewId, script })),
 
-    loadURL: (url) => {
-      if (!client || !ready) return Promise.resolve(undefined)
-      return client.loadUrl({ viewId, url }).then(() => undefined)
-    },
+    loadURL: (url) =>
+      runWhenReady(undefined, (liveClient) =>
+        liveClient.loadUrl({ viewId, url }).then(() => undefined)
+      ),
 
-    insertText: (text) => {
-      if (!client || !ready) return Promise.resolve(false)
-      return client.insertText({ viewId, text })
-    },
+    insertText: (text) =>
+      runWhenReady(false, (liveClient) => liveClient.insertText({ viewId, text })),
 
-    reload: () => {
-      if (!client || !ready) return Promise.resolve(false)
-      return client.reload({ viewId })
-    },
+    reload: () => runWhenReady(false, (liveClient) => liveClient.reload({ viewId })),
 
-    goBack: () => {
-      if (!client || !ready) return Promise.resolve(false)
-      return client.navigate({ viewId, delta: -1 })
-    },
+    goBack: () => runWhenReady(false, (liveClient) => liveClient.navigate({ viewId, delta: -1 })),
 
-    goForward: () => {
-      if (!client || !ready) return Promise.resolve(false)
-      return client.navigate({ viewId, delta: 1 })
-    },
+    goForward: () => runWhenReady(false, (liveClient) => liveClient.navigate({ viewId, delta: 1 })),
 
     getURL: () => currentUrl,
 
-    sendInputEvent: (inputEvent: AiContentInputEvent) => {
-      if (!client || !ready) return Promise.resolve(false)
-      return client.sendInputEvent({ viewId, inputEvent })
-    },
+    sendInputEvent: (inputEvent: AiContentInputEvent) =>
+      runWhenReady(false, (liveClient) => liveClient.sendInputEvent({ viewId, inputEvent })),
 
-    paste: () => {
-      if (!client || !ready) return Promise.resolve(false)
-      return client.paste({ viewId })
-    },
+    paste: () => runWhenReady(false, (liveClient) => liveClient.paste({ viewId })),
 
-    focus: () => {
-      if (!client || !ready) return Promise.resolve(false)
-      return client.focus({ viewId })
-    },
+    focus: () => runWhenReady(false, (liveClient) => liveClient.focus({ viewId })),
 
     isDestroyed: () => !ready,
     isLoading: () => loading,
