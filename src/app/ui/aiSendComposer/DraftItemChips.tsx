@@ -17,6 +17,13 @@ interface DraftItemChipsProps {
 /** Son öğe silindiğinde odak bu düzenleme yüzeyine döner. */
 const NOTE_FIELD_ID = 'ai-draft-note'
 
+/** Chip ve önizlemenin paylaştığı sayfa etiketi: kaynak sayfalar, yoksa tek sayfa. */
+function draftItemPageLabel(item: AiDraftItem): string | null {
+  if (item.source) return formatSourcePages(item.source)
+  if (item.type === 'image' && item.page) return String(item.page)
+  return null
+}
+
 /**
  * Taslak içerikleri — yatay kaydırılabilen kompakt chip şeridi + isteğe bağlı
  * tek öğe önizlemesi.
@@ -200,11 +207,7 @@ function DraftItemChip({
 }) {
   const { t } = useTranslation()
 
-  const pageLabel = item.source
-    ? formatSourcePages(item.source)
-    : item.type === 'image' && item.page
-      ? String(item.page)
-      : null
+  const pageLabel = draftItemPageLabel(item)
   const kindLabel = item.type === 'text' ? t('ai_draft_item_text') : t('ai_draft_item_image')
   const docName = item.source?.docName
 
@@ -306,11 +309,7 @@ function DraftItemPreview({ id, item }: { id: string; item: AiDraftItem }) {
   const imageState: 'loading' | 'ready' | 'failed' =
     imageStatus.src !== imageSrc ? (imageSrc ? 'loading' : 'failed') : imageStatus.status
 
-  const pageLabel = item.source
-    ? formatSourcePages(item.source)
-    : item.type === 'image' && item.page
-      ? String(item.page)
-      : null
+  const pageLabel = draftItemPageLabel(item)
   const docName = item.source?.docName
 
   return (

@@ -9,7 +9,7 @@ import { SettingsIcon } from '@ui/components/Icons'
 import { Check, Copy, FolderInput, KeyRound, Loader2 } from 'lucide-react'
 import { memo } from 'react'
 
-import { extensionInstallStatus, useExtensionInstall } from './useExtensionInstall'
+import { extensionInstallView, useExtensionInstall } from './useExtensionInstall'
 
 interface ExtensionStatusCardProps {
   t: (key: string) => string
@@ -62,10 +62,10 @@ function ExtensionStatusCard({ t, onShowPairing, embedded = false }: ExtensionSt
   // The files being ready is not the same as Chrome loading them, and loading
   // is not the same as pairing. The block only turns green when the extension
   // really paired; otherwise it says what the user still has to do.
-  const installStatus = extensionInstallStatus(installed, extensionInfo)
-  const installStatusKey = installStatus?.statusKey ?? null
-  const installedPaired = installStatus?.paired ?? false
-  const installedLoaded = installStatus?.loaded ?? false
+  const { installStatusKey, installedPaired, installedLoaded } = extensionInstallView(
+    installed,
+    extensionInfo
+  )
   const isDevBuild = extensionInfo?.environment === 'dev'
 
   const content = (

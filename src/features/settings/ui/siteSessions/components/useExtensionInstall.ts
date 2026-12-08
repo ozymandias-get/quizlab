@@ -47,7 +47,7 @@ export function useExtensionInstall() {
  * the same as pairing. The block only turns green once the extension really
  * paired.
  */
-export function extensionInstallStatus(
+function extensionInstallStatus(
   installed: InstalledExtension | null,
   info: NativeMessagingExtensionInfo | null | undefined
 ): {
@@ -66,5 +66,21 @@ export function extensionInstallStatus(
         : 'ws_extension_install_status_load',
     paired,
     loaded: connected || info?.paired === true
+  }
+}
+
+/**
+ * The three install-block fields both surfaces render, with the absent-status
+ * fallbacks applied once instead of being spelled out at every call site.
+ */
+export function extensionInstallView(
+  installed: InstalledExtension | null,
+  info: NativeMessagingExtensionInfo | null | undefined
+) {
+  const installStatus = extensionInstallStatus(installed, info)
+  return {
+    installStatusKey: installStatus?.statusKey ?? null,
+    installedPaired: installStatus?.paired ?? false,
+    installedLoaded: installStatus?.loaded ?? false
   }
 }

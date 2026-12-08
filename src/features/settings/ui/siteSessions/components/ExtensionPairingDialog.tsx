@@ -11,7 +11,7 @@ import { Check, Copy, FolderInput, Loader2 } from 'lucide-react'
 import { memo, useCallback, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { extensionInstallStatus, useExtensionInstall } from './useExtensionInstall'
+import { extensionInstallView, useExtensionInstall } from './useExtensionInstall'
 
 interface ExtensionPairingDialogProps {
   open: boolean
@@ -41,10 +41,10 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
 
   const isConnected = extensionInfo?.status === 'connected'
   const isPaired = extensionInfo?.paired === true
-  const installStatus = extensionInstallStatus(installed, extensionInfo)
-  const installStatusKey = installStatus?.statusKey ?? null
-  const installedPaired = installStatus?.paired ?? false
-  const installedLoaded = installStatus?.loaded ?? false
+  const { installStatusKey, installedPaired, installedLoaded } = extensionInstallView(
+    installed,
+    extensionInfo
+  )
 
   return (
     <Dialog isOpen={open} onClose={onClose} size="md" ariaLabelledBy={titleId}>

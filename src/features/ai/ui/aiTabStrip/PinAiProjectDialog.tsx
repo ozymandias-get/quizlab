@@ -104,6 +104,12 @@ const PinAiProjectDialog = function PinAiProjectDialog({
     onClose()
   }, [aiSites, getTabUrl, isSaving, name, onClose, onSave, selectedTab, t])
 
+  const cancelButton = (
+    <Button variant="outline" size="sm" onClick={onClose}>
+      {t('cancel')}
+    </Button>
+  )
+
   return (
     <Dialog
       isOpen={isOpen}
@@ -195,9 +201,7 @@ const PinAiProjectDialog = function PinAiProjectDialog({
       <DialogFooter>
         {step === 'tab' ? (
           <>
-            <Button variant="outline" size="sm" onClick={onClose}>
-              {t('cancel')}
-            </Button>
+            {cancelButton}
             <Button size="sm" onClick={handleContinue} disabled={!selectedTab}>
               {t('ai_home.pin_next')}
             </Button>
@@ -210,9 +214,7 @@ const PinAiProjectDialog = function PinAiProjectDialog({
                 {t('ai_home.pin_back')}
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={onClose}>
-              {t('cancel')}
-            </Button>
+            {cancelButton}
             <Button size="sm" onClick={() => void handleSave()} disabled={!name.trim() || isSaving}>
               <Pin className="h-3.5 w-3.5" />
               {t('ai_home.pin_save')}

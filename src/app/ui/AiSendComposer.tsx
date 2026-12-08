@@ -316,19 +316,23 @@ function AiSendComposer({
     return instruction !== undefined ? { noteText: instruction } : undefined
   }, [noteText, quickActionValue])
 
-  const handleSubmit = useCallback(() => {
-    // Enter/Ctrl+Enter ve düğme aynı kapı: eski (kısmen gönderilmiş) bir öğe
-    // kuyrukta döndüyse gönderim başlamaz.
-    if (totalItems === 0 || hasUnsafeItem()) return
+  // Enter/Ctrl+Enter, düğme ve tekrar gönderim aynı kapı: eski (kısmen
+  // gönderilmiş) bir öğe kuyrukta döndüyse gönderim başlamaz.
+  const beginDraftSend = useCallback(() => {
+    if (totalItems === 0 || hasUnsafeItem()) return false
     pendingSendIdsRef.current = new Set(items.map((item) => item.id))
+    return true
+  }, [hasUnsafeItem, items, totalItems])
+
+  const handleSubmit = useCallback(() => {
+    if (!beginDraftSend()) return
     void handleSend(buildDraftPayload())
-  }, [buildDraftPayload, handleSend, hasUnsafeItem, items, totalItems])
+  }, [beginDraftSend, buildDraftPayload, handleSend])
 
   const handleRetryCurrentDraft = useCallback(() => {
-    if (totalItems === 0 || hasUnsafeItem()) return
-    pendingSendIdsRef.current = new Set(items.map((item) => item.id))
+    if (!beginDraftSend()) return
     handleRetry(buildDraftPayload())
-  }, [buildDraftPayload, handleRetry, hasUnsafeItem, items, totalItems])
+  }, [beginDraftSend, buildDraftPayload, handleRetry])
 
   const isSending = sendFeedback === 'sending' || isSubmitting
   const isOutcomeVisible = !isOutcomeDismissed
