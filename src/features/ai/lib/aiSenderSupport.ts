@@ -407,9 +407,9 @@ export async function getCachedAiConfig(options: {
       normalizeSubmitMode(effectiveConfig.submitMode) ||
       normalizeSubmitMode(baseConfig.submitMode) ||
       'mixed'
-    const storedRepair = (customConfig as AiConfig | null)?.repair ?? null
-    const hasStagedInput = Boolean(storedRepair?.input?.selector)
-    const hasStagedButton = Boolean(storedRepair?.button?.selector)
+    const effectiveRepair = effectiveConfig.repair ?? null
+    const hasStagedInput = Boolean(effectiveRepair?.input?.selector)
+    const hasStagedButton = Boolean(effectiveRepair?.button?.selector)
     const needsInput = !effectiveConfig.input && !hasStagedInput
     const needsButton =
       effectiveSubmitMode !== 'enter_key' && !effectiveConfig.button && !hasStagedButton

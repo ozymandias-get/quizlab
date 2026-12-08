@@ -323,6 +323,31 @@ describe('automatic discovery trigger', () => {
     expect(discoverSelectors).not.toHaveBeenCalled()
   })
 
+  it('treats staged candidates carried by the base config as coverage', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'detected' })
+    stubApi(discoverSelectors)
+
+    // There is no stored override; the effective config is the base itself.
+    // Staged coverage is read from that effective config, so a base-carried
+    // candidate covers its field exactly like a stored one — the cache gate
+    // (`configNeedsDiscovery`) already judged it that way.
+    await getCachedAiConfig({
+      baseConfig: {
+        submitMode: 'mixed',
+        repair: {
+          input: { selector: '#base-staged-input', strategy: 'candidate' },
+          button: { selector: '#base-staged-button', strategy: 'candidate' }
+        }
+      } as AiConfig,
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient: makeQueryClient(null),
+      content: makeController()
+    })
+
+    expect(discoverSelectors).not.toHaveBeenCalled()
+  })
+
   it('keeps the default input when only the button is missing', async () => {
     const discoverSelectors = vi.fn().mockResolvedValue({ status: 'detected' })
     const getAiConfig = vi.fn().mockResolvedValue({
