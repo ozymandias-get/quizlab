@@ -11,12 +11,12 @@
 import { expect } from 'vitest'
 
 /** Splits the workflow into `- name:` delimited step blocks. */
-export function stepBlocks(workflow: string): string[] {
+function stepBlocks(workflow: string): string[] {
   return workflow.split(/\n(?=\s*- name:)/).filter((block) => block.includes('- name:'))
 }
 
 /** The step's name, as written after `- name:`. */
-export function stepNameOf(block: string): string {
+function stepNameOf(block: string): string {
   return /- name: (.+)/.exec(block)?.[1]?.trim() ?? ''
 }
 

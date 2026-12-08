@@ -58,19 +58,30 @@ export interface NativeMessagingExtensionInfo {
   profilePersistenceError?: string
 }
 
-export interface NativeMessagingProfileSelectionResult {
+/**
+ * Outcome fields shared by switching the selected profile and by forgetting
+ * one: both operations can clear the sessions imported from the previous
+ * source, and both report the same wipe failures. The per-operation fields
+ * whose meaning differs — which sites were cleared, whether part of the work
+ * happened, and whether a re-import was requested — stay on the interfaces
+ * below so each keeps its own explanation.
+ */
+interface NativeMessagingProfileResultBase {
   success: boolean
   error?: 'unknown_profile' | 'write_failed' | 'wipe_failed' | 'Unauthorized'
+  /** Enabled sites whose sessions could not be cleared. */
+  failedSiteIds?: string[]
+  /** The per-store outcome of each failed wipe. */
+  failedWipes?: Record<string, SiteSessionWipeStatus>
+}
+
+export interface NativeMessagingProfileSelectionResult extends NativeMessagingProfileResultBase {
   /**
    * Sites whose sessions were cleared before the switch could not be
    * completed. The selection may still point at the old profile; these sites
    * have to be imported again by that profile.
    */
   clearedSiteIds?: string[]
-  /** Enabled sites whose sessions could not be cleared. */
-  failedSiteIds?: string[]
-  /** The per-store outcome of each failed wipe. */
-  failedWipes?: Record<string, SiteSessionWipeStatus>
   /**
    * Whether part of the work happened: some sessions were cleared, or all
    * were cleared but the new selection could not be written. The operation is
@@ -94,15 +105,9 @@ export interface NativeMessagingProfileSelectionResult {
  * the same reason switching the source does: no session may outlive the
  * Chrome profile it was taken from.
  */
-export interface NativeMessagingProfileRemovalResult {
-  success: boolean
-  error?: 'unknown_profile' | 'write_failed' | 'wipe_failed' | 'Unauthorized'
+export interface NativeMessagingProfileRemovalResult extends NativeMessagingProfileResultBase {
   /** Sites whose sessions were cleared before the removal. */
   clearedSiteIds?: string[]
-  /** Enabled sites whose sessions could not be cleared. */
-  failedSiteIds?: string[]
-  /** The per-store outcome of each failed wipe. */
-  failedWipes?: Record<string, SiteSessionWipeStatus>
   /** Some sessions were cleared but the profile could not be removed. */
   partial?: boolean
   /** The still-selected profile was asked to push the cleared sites again. */

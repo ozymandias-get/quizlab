@@ -1,10 +1,12 @@
+import { MAX_TOASTS } from '@shared-core/constants/toastLimits'
+
 import { TOAST_DURATION } from '@shared/constants/appConstants'
 
 import { create } from 'zustand'
 
 export type NotificationType = 'success' | 'error' | 'warning' | 'info'
 
-/** Toast store: max 3 visible. Prefer `useToastActions` when you only show toasts (avoids re-renders on toast list changes). */
+/** Toast store: at most `MAX_TOASTS` visible. Prefer `useToastActions` when you only show toasts (avoids re-renders on toast list changes). */
 export interface Toast {
   id: string
   message: string
@@ -59,7 +61,6 @@ interface ToastStoreState {
   ) => string
 }
 
-const MAX_TOASTS = 3
 const DEFAULT_DURATION = TOAST_DURATION.DEFAULT
 const DEDUPE_WINDOW_MS = 1000
 

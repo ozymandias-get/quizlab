@@ -1,6 +1,5 @@
 # Dependencies
 node_modules/
-.jest-cache/
 
 # Build outputs
 dist/
@@ -8,9 +7,6 @@ dist-electron/
 release/
 *.tsbuildinfo
 .cache/
-
-# Vite
-.vite/
 
 # Electron
 electron-builder.yml
@@ -82,9 +78,6 @@ chromium-profile/
 *.sqlite
 *.sqlite3
 *.db
-.chroma/
-.qdrant/
-.faiss/
 .venv/
 
 # PDF cache & generated content
@@ -132,10 +125,6 @@ pnpm-lock.yaml
 
 # Test snapshots (noise)
 __snapshots__/
-
-# Generated vector DB
-vectors/
-embeddings/
 
 # Local uploads
 uploads/
