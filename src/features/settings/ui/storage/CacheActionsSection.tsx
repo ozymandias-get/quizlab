@@ -70,23 +70,13 @@ export const CacheActionsSection = memo(function CacheActionsSection({
         <p role="alert" className="text-ql-11 text-danger">
           {t('cache_clear_failed')}
         </p>
-      ) : status === 'partial' ? (
+      ) : status === 'partial' || status === 'success' ? (
         <div role="status" className="space-y-1">
-          <p className="text-ql-11 text-amber-500">{t('cache_clear_partial')}</p>
-          {result && result.bytesFreed > 0 && (
-            <p className="text-ql-11 text-muted">
-              {t('cache_clear_bytes_freed', { bytes: formatBytes(result.bytesFreed) })}
-            </p>
+          {status === 'partial' ? (
+            <p className="text-ql-11 text-amber-500">{t('cache_clear_partial')}</p>
+          ) : (
+            <p className="text-ql-11 text-success">{t('cache_clear_success')}</p>
           )}
-          {result && result.skippedPartitions > 0 && (
-            <p className="text-ql-11 text-muted">
-              {t('cache_clear_skipped_partitions', { count: result.skippedPartitions })}
-            </p>
-          )}
-        </div>
-      ) : status === 'success' ? (
-        <div role="status" className="space-y-1">
-          <p className="text-ql-11 text-success">{t('cache_clear_success')}</p>
           {result && result.bytesFreed > 0 && (
             <p className="text-ql-11 text-muted">
               {t('cache_clear_bytes_freed', { bytes: formatBytes(result.bytesFreed) })}
