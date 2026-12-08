@@ -66,13 +66,7 @@ export {
   toMenuBounds,
   viewportFallbackAnchor
 } from './text/selectionPage'
-export type {
-  LastReadingInfo,
-  ReadingProgressUpdate,
-  ResumePdfResult,
-  UsePdfSelectionReturn,
-  UseReadingProgressPersistenceReturn
-} from './types'
+export type { ReadingProgressUpdate, ResumePdfResult } from './types'
 export {
   AI_DRAFT_DRIVE_SLOT_ID,
   AI_DRAFT_SLOT_ID,

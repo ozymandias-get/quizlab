@@ -17,6 +17,19 @@ export interface ReadingProgressUpdate {
   lastOpenedAt?: number
 }
 
+/**
+ * The five resume/reading-progress callbacks the PDF viewer and the left panel
+ * carry identically. Defined once here so the two prop interfaces cannot drift
+ * apart; each extends this bundle with its own props.
+ */
+export interface PdfReadingProgressProps {
+  onResumePdf?: (path?: string) => Promise<ResumePdfResult> | ResumePdfResult
+  onClearResumePdf?: (path?: string) => void
+  onRestoreResumePdf?: (info: LastReadingInfo, index?: number) => void
+  onRelinkPdf?: (oldPath: string) => Promise<boolean>
+  onReadingProgressChange?: (update: ReadingProgressUpdate) => void
+}
+
 export interface PdfTab {
   id: string
   file: PdfFile | null

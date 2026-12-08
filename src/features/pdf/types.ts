@@ -5,9 +5,8 @@
  */
 export type {
   LastReadingInfo,
+  PdfReadingProgressProps,
   PdfTab,
   ReadingProgressUpdate,
-  ResumePdfResult,
-  UsePdfSelectionReturn,
-  UseReadingProgressPersistenceReturn
+  ResumePdfResult
 } from './hooks/types'
