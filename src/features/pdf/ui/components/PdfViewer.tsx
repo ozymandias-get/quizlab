@@ -1,12 +1,8 @@
 import { GOOGLE_DRIVE_WEB_APP } from '@shared-core/constants/googleAiWebApps'
 import type { PdfFile } from '@shared-core/types'
 
-import type {
-  LastReadingInfo,
-  PdfTab,
-  ReadingProgressUpdate,
-  ResumePdfResult
-} from '@features/pdf/hooks/types'
+import type { LastReadingInfo, PdfTab } from '@features/pdf/hooks/types'
+import type { PdfReadingProgressProps } from '@features/pdf/types'
 
 import { useAppToolActions } from '@app/providers/AppToolContext'
 
@@ -18,17 +14,12 @@ import GoogleDrivePanel from './GoogleDrivePanel'
 import PdfPlaceholder from './PdfPlaceholder'
 import PdfViewerDocument from './PdfViewerDocument'
 
-interface PdfViewerProps {
+interface PdfViewerProps extends PdfReadingProgressProps {
   pdfFile: PdfFile | null
   activePdfTab?: PdfTab | null
   onSelectPdf: () => void
   t?: (key: string) => string
   initialPage?: number
-  onResumePdf?: (path?: string) => Promise<ResumePdfResult> | ResumePdfResult
-  onClearResumePdf?: (path?: string) => void
-  onRestoreResumePdf?: (info: LastReadingInfo, index?: number) => void
-  onRelinkPdf?: (oldPath: string) => Promise<boolean>
-  onReadingProgressChange?: (update: ReadingProgressUpdate) => void
   lastReadingInfo?: LastReadingInfo[] | null
   isInteractionBlocked?: boolean
   isPanelResizing?: boolean

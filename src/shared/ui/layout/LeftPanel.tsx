@@ -1,12 +1,7 @@
 import type { PdfFile } from '@shared-core/types'
 
 import { useReadingProgressPersistence } from '@features/pdf'
-import type {
-  LastReadingInfo,
-  PdfTab,
-  ReadingProgressUpdate,
-  ResumePdfResult
-} from '@features/pdf/types'
+import type { PdfReadingProgressProps, PdfTab } from '@features/pdf/types'
 
 import { useSharedDragDrop } from '@shared/hooks/useSharedDragDrop'
 import { InlineSpinner } from '@shared/ui/components/primitives'
@@ -28,15 +23,10 @@ const PANEL_STYLE = {
   boxShadow: 'var(--surface-shadow)'
 }
 
-interface LeftPanelProps {
+interface LeftPanelProps extends PdfReadingProgressProps {
   onPdfDrop: (file: File) => void
   pdfFile: PdfFile | null
   onSelectPdf: () => void
-  onResumePdf?: (path?: string) => Promise<ResumePdfResult> | ResumePdfResult
-  onClearResumePdf?: (path?: string) => void
-  onRestoreResumePdf?: (info: LastReadingInfo, index?: number) => void
-  onRelinkPdf?: (oldPath: string) => Promise<boolean>
-  onReadingProgressChange?: (update: ReadingProgressUpdate) => void
   initialPage?: number
   activePdfTab?: PdfTab | null
   pdfTabs?: PdfTab[]
