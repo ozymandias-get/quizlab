@@ -26,7 +26,12 @@ import { beforeAll, describe, expect, it } from 'vitest'
 // rather than widening `*.cjs` to `any` project-wide.
 const require = createRequire(import.meta.url)
 const depcruiseConfig = require('../../../config/dependency-cruiser.cjs') as {
-  forbidden: Array<{ name: string; from?: { pathNot?: string } }>
+  forbidden: Array<{
+    name: string
+    severity?: string
+    from?: { pathNot?: string }
+    to?: { couldNotResolve?: boolean; path?: string; pathNot?: string }
+  }>
 }
 
 const FEATURE_DIRS = ['ai', 'pdf', 'settings', 'screenshot', 'automation', 'onboarding']
@@ -184,5 +189,32 @@ describe('architecture gate: dependency-cruiser rules', () => {
     // everyone to ignore this gate.
     const circular = depcruiseConfig.forbidden.find((rule) => rule.name === 'no-circular')
     expect(circular?.from?.pathNot).toMatch(/node_modules/)
+  })
+
+  it('rejects unresolved first-party aliases instead of silently dropping them', () => {
+    // Madge used to have a dedicated test for this: an alias it could not
+    // resolve landed in `skipped`, and the gate still reported success. The
+    // dependency-cruiser equivalent is a rule, so the guarantee survives the
+    // tool removal. The regex must cover every alias declared in tsconfig.json
+    // without matching third-party scopes or asset imports.
+    const rule = depcruiseConfig.forbidden.find((r) => r.name === 'no-unresolved-first-party')
+    expect(rule?.severity).toBe('error')
+    expect(rule?.to?.couldNotResolve).toBe(true)
+
+    const aliasPattern = new RegExp(rule?.to?.path ?? '$^')
+    for (const alias of [
+      '@app',
+      '@shared-core',
+      '@shared',
+      '@electron',
+      '@ui',
+      '@features',
+      '@platform'
+    ]) {
+      expect(aliasPattern.test(`${alias}/some/module`), `${alias} must be covered`).toBe(true)
+    }
+    expect(aliasPattern.test('@pdfjs-dist/legacy/build')).toBe(false)
+    expect(aliasPattern.test('@fontsource-variable/inter')).toBe(false)
+    expect(aliasPattern.test('@heroui/react')).toBe(false)
   })
 })

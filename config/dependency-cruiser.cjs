@@ -55,6 +55,19 @@ module.exports = {
         circular: true
       }
     },
+    {
+      name: 'no-unresolved-first-party',
+      severity: 'error',
+      comment:
+        'First-party alias imports must resolve. An unresolved @app/@shared/... specifier silently drops its edge from the graph, so no-circular and every boundary rule would analyse less than the tree actually imports.',
+      from: {},
+      to: {
+        couldNotResolve: true,
+        // Keep in sync with compilerOptions.paths in tsconfig.json. Third-party
+        // scopes, CSS, fonts and assets are deliberately not matched.
+        path: '^@(?:app|shared-core|shared|electron|ui|features|platform)(?:/|$)'
+      }
+    },
     ...crossFeatureRules,
     {
       name: 'app-no-feature-internals',

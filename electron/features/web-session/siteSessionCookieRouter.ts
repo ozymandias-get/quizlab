@@ -46,7 +46,7 @@ export type CookiePacketStatus = 'ok' | 'no_cookies' | 'permission_missing'
 type CookiePacketCookie = ChromeExtensionCookie
 
 /** One allowlisted localStorage entry as the extension reports it. */
-export interface SiteSessionStorageEntry {
+interface SiteSessionStorageEntry {
   key: string
   value: string
 }

@@ -8,7 +8,7 @@ import type { AiContentController } from '@shared-core/types/aiContent'
  * gözlemini yarıda kesip başarılı bir gönderimi "belirsiz" gibi gösterir.
  * Bu yüzden submit sonrası observation tamamlanmasına izin verilir.
  */
-export const ABORT_PENDING_AUTOMATION_SCRIPT =
+const ABORT_PENDING_AUTOMATION_SCRIPT =
   'try{if(!window.__quizlabSubmitAttempted){window.__quizlabAbortController&&window.__quizlabAbortController.abort()}}catch(e){}'
 
 /**

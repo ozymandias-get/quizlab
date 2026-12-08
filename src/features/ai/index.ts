@@ -19,17 +19,10 @@ export {
   type QuickPresetKey,
   useQuickAiPresets
 } from './hooks/useQuickAiPresets'
-export {
-  createRecentAiWorkEntry,
-  RECENT_AI_WORK_LIMIT,
-  type RecentAiWorkEntry,
-  recordRecentAiWork,
-  replaceRecentAiWork
-} from './lib/recentWork'
+export { createRecentAiWorkEntry, recordRecentAiWork, replaceRecentAiWork } from './lib/recentWork'
 export { normalizeExecutionResult } from './lib/send/scriptExecution'
 export {
   canConsumeDraftForSendResult,
-  isKnownSendStage,
   isUnsafeSendStage,
   isVerifiedSubmitOutcome,
   readSendResultError,

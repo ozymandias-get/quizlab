@@ -1,5 +1,3 @@
-import type { SendStage } from '../../model/types'
-
 /**
  * AI Send sonucunun **taslak sahipliği** kararı.
  *
@@ -33,13 +31,6 @@ export function readSendResultError(result: SendResultLike): string | null {
  */
 export function isUnsafeSendStage(stage: unknown): stage is 'partial' | 'uncertain' {
   return stage === 'partial' || stage === 'uncertain'
-}
-
-/** Aşama alanı tanınıyor mu? Bilinmeyen bir değer kanıt sayılmaz. */
-export function isKnownSendStage(stage: unknown): stage is SendStage {
-  return (
-    stage === 'not_started' || stage === 'partial' || stage === 'applied' || stage === 'uncertain'
-  )
 }
 
 /** Submit sonucu teslimatı doğrulayan değerlerden biri mi? */

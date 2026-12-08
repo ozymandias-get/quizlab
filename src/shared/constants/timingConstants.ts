@@ -4,8 +4,5 @@
  * themselves live in `src/shared/lib/motion.ts`.
  */
 
-/** Defer before focusing an element that just mounted / became editable. */
-export const FOCUS_DEFER_MS = 50
-
 /** Defer before moving focus into an overlay that is still animating in. */
 export const OVERLAY_FOCUS_TRANSFER_MS = 80
