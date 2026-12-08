@@ -112,6 +112,22 @@ export function useDraftSendOrchestration({
         collectDocumentName(items) ?? options?.sourceDocument?.name?.trim() ?? undefined
       const sourceDocument = documentName ? { sourceDocument: { name: documentName } } : {}
 
+      // Sonuç **olduğu gibi** taşınır: `submitOutcome` ve diagnostics üst
+      // katmanın güvenli devam kararı için gereklidir. Yeniden kurmak,
+      // "teslimat doğrulanamadı" bilgisini `success: true`ın arkasında saklardı.
+      const finishSingleSend = (sendResult: AiSendResult, failureLog: string): SendRun => {
+        if (!sendResult.success) {
+          if (sendResult.error !== 'webview_not_ready') {
+            Logger.warn(failureLog, sendResult)
+          }
+          return { result: sendResult, sentItemIds: [] }
+        }
+        return {
+          result: sendResult,
+          sentItemIds: canConsumeDraftForSendResult(sendResult) ? plan.itemIds : []
+        }
+      }
+
       // Görsel yoksa tek metin gönderimi (tek submit, tek prompt).
       if (plan.images.length === 0) {
         const sendResult =
@@ -119,20 +135,7 @@ export function useDraftSendOrchestration({
             autoSend: effectiveAutoSend,
             ...sourceDocument
           })) ?? NO_SEND_RESULT
-        if (!sendResult.success) {
-          if (sendResult.error !== 'webview_not_ready') {
-            Logger.warn('[DraftOrchestration] Single-message text send failed', sendResult)
-          }
-          return { result: sendResult, sentItemIds: [] }
-        }
-        // Sonuç **olduğu gibi** taşınır: `submitOutcome` ve diagnostics
-        // üst katmanın güvenli devam kararı için gereklidir. Yeniden kurmak,
-        // "teslimat doğrulanamadı" bilgisini `success: true`ın arkasında
-        // saklardı.
-        return {
-          result: sendResult,
-          sentItemIds: canConsumeDraftForSendResult(sendResult) ? plan.itemIds : []
-        }
+        return finishSingleSend(sendResult, '[DraftOrchestration] Single-message text send failed')
       }
 
       // Görsel(ler) var: tek mesaj + N ek + tek prompt + tek submit.
@@ -173,16 +176,7 @@ export function useDraftSendOrchestration({
           ...sourceDocument
         })) ?? NO_SEND_RESULT
 
-      if (!sendResult.success) {
-        if (sendResult.error !== 'webview_not_ready') {
-          Logger.warn('[DraftOrchestration] Single-message bulk send failed', sendResult)
-        }
-        return { result: sendResult, sentItemIds: [] }
-      }
-      return {
-        result: sendResult,
-        sentItemIds: canConsumeDraftForSendResult(sendResult) ? plan.itemIds : []
-      }
+      return finishSingleSend(sendResult, '[DraftOrchestration] Single-message bulk send failed')
     },
     [providerId, sendBulkToAI, sendTextToAI]
   )

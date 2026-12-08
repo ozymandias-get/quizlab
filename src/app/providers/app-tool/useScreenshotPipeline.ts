@@ -187,6 +187,12 @@ export function useScreenshotPipeline({
     setAreaCapture(next)
   }, [])
 
+  /** Bekleyen alan yakalamasının kaynağını bırakır (varsa); ref/state temizliği çağıranda kalır. */
+  const dropPendingAreaSource = useCallback(() => {
+    const prev = pendingAreaCaptureRef.current
+    if (prev) dropCaptureSource(prev.id, prev.dataUrl)
+  }, [dropCaptureSource])
+
   const setPendingFullPageCapture = useCallback((next: PendingFullPageCapture | null) => {
     pendingFullPageCaptureRef.current = next
     setFullPageCapture(next)
@@ -221,14 +227,13 @@ export function useScreenshotPipeline({
       // (AI'ye Gönder / Taslağa Ekle) karar verene kadar beklet.
       const meta = screenshotMetaRef.current
       screenshotMetaRef.current = null
-      const prev = pendingAreaCaptureRef.current
       // Yeni yakalama eskiyi **kimliğiyle** geçersiz kılar; kaynak, üzerinde
       // süren bir gönderim varsa ertelenir (bkz. `dropCaptureSource`).
-      if (prev) dropCaptureSource(prev.id, prev.dataUrl)
+      dropPendingAreaSource()
       dropOtherPendingCapture()
       setPendingAreaCapture({ id: nextCaptureId('area'), dataUrl, meta, rect: rect ?? null })
     },
-    [dropCaptureSource, dropOtherPendingCapture, setPendingAreaCapture]
+    [dropOtherPendingCapture, dropPendingAreaSource, setPendingAreaCapture]
   )
 
   const {
@@ -242,14 +247,13 @@ export function useScreenshotPipeline({
     (imageMeta?: QueuedImageMeta) => {
       // Yeni alan seçimi eski bekleyeni geçersiz kılar (hızlı arka arkaya seçim)
       // ve tam sayfa yakalaması da aynı anda bekleyemez.
-      const prev = pendingAreaCaptureRef.current
-      if (prev) dropCaptureSource(prev.id, prev.dataUrl)
+      dropPendingAreaSource()
       setPendingAreaCapture(null)
       dropOtherPendingCapture()
       screenshotMetaRef.current = imageMeta ?? null
       beginScreenshot()
     },
-    [beginScreenshot, dropCaptureSource, dropOtherPendingCapture, setPendingAreaCapture]
+    [beginScreenshot, dropOtherPendingCapture, dropPendingAreaSource, setPendingAreaCapture]
   )
 
   const closeScreenshot = useCallback(() => {
@@ -272,10 +276,9 @@ export function useScreenshotPipeline({
   )
 
   const dismissPendingArea = useCallback(() => {
-    const prev = pendingAreaCaptureRef.current
-    if (prev) dropCaptureSource(prev.id, prev.dataUrl)
+    dropPendingAreaSource()
     setPendingAreaCapture(null)
-  }, [dropCaptureSource, setPendingAreaCapture])
+  }, [dropPendingAreaSource, setPendingAreaCapture])
 
   /**
    * Bekleyen yakalamanın kaynağı, üzerinde süren bir gönderim olduğunu bildirir.
@@ -308,18 +311,29 @@ export function useScreenshotPipeline({
     [isUrlStillOwned]
   )
 
-  const confirmPendingAreaAsDraft = useCallback(() => {
-    const pending = pendingAreaCaptureRef.current
-    if (!pending) return false
-    // Kuyruk sonucunu YAY: kabul edilirse sahiplik kuyruğa geçer ve bekleyen
-    // yakalama temizlenir. Reddedilirse (kuyruk dolu / geçersiz kaynak)
-    // bekleyen yakalama korunur — kullanıcı öğeleri azaltıp yeniden deneyebilir
-    // ve kaynak ne iptal edilir ne de sessizce kaybolur.
-    const accepted = queueImageForAi(pending.dataUrl, pending.meta ?? undefined)
-    if (!accepted) return false
-    setPendingAreaCapture(null)
-    return true
-  }, [queueImageForAi, setPendingAreaCapture])
+  /**
+   * Bekleyen görselin taslağa onay sözleşmesi (alan ve tam sayfa aynı yolu izler):
+   * kuyruk sonucu YAYılır — kabul edilirse sahiplik kuyruğa geçer ve bekleyen
+   * temizlenir; reddedilirse (kuyruk dolu / geçersiz kaynak) bekleyen korunur,
+   * kullanıcı öğeleri azaltıp yeniden deneyebilir ve kaynak ne iptal edilir ne
+   * de sessizce kaybolur.
+   */
+  const confirmPendingImageAsDraft = useCallback(
+    (pending: PendingAreaCapture | PendingFullPageCapture | null, clearPending: () => void) => {
+      if (!pending) return false
+      const accepted = queueImageForAi(pending.dataUrl, pending.meta ?? undefined)
+      if (!accepted) return false
+      clearPending()
+      return true
+    },
+    [queueImageForAi]
+  )
+
+  const confirmPendingAreaAsDraft = useCallback(
+    () =>
+      confirmPendingImageAsDraft(pendingAreaCaptureRef.current, () => setPendingAreaCapture(null)),
+    [confirmPendingImageAsDraft, setPendingAreaCapture]
+  )
 
   /**
    * Tam sayfa yakalama tamamlandı: bekleyen yakalama olarak tut, kullanıcının
@@ -330,12 +344,8 @@ export function useScreenshotPipeline({
       const prev = pendingFullPageCaptureRef.current
       if (prev) dropCaptureSource(prev.id, prev.dataUrl)
       // Tek sahiplik: aynı anda bekleyen bir alan yakalaması varsa düşürülür.
-      const pendingArea = pendingAreaCaptureRef.current
-      if (pendingArea) {
-        dropCaptureSource(pendingArea.id, pendingArea.dataUrl)
-        pendingAreaCaptureRef.current = null
-        setAreaCapture(null)
-      }
+      dropPendingAreaSource()
+      setPendingAreaCapture(null)
       // Bekleyen tam sayfa metni de düşer: aynı anda tek bekleyen yakalama
       // olabilir. Aksi halde menü görseli gösterirken metin ekranda görünmeden
       // yaşar ve kullanıcı onu ne gönderebilir ne iptal edebilir.
@@ -347,19 +357,22 @@ export function useScreenshotPipeline({
         point: point ?? null
       })
     },
-    [dropCaptureSource, setPendingFullPageCapture, setPendingFullPageText]
+    [
+      dropCaptureSource,
+      dropPendingAreaSource,
+      setPendingAreaCapture,
+      setPendingFullPageCapture,
+      setPendingFullPageText
+    ]
   )
 
-  const confirmPendingFullPageAsDraft = useCallback(() => {
-    const pending = pendingFullPageCaptureRef.current
-    if (!pending) return false
-    // Alan yakalamasıyla aynı sözleşme: kabul edilirse sahiplik devreder,
-    // reddedilirse bekleyen yakalama korunur.
-    const accepted = queueImageForAi(pending.dataUrl, pending.meta ?? undefined)
-    if (!accepted) return false
-    setPendingFullPageCapture(null)
-    return true
-  }, [queueImageForAi, setPendingFullPageCapture])
+  const confirmPendingFullPageAsDraft = useCallback(
+    () =>
+      confirmPendingImageAsDraft(pendingFullPageCaptureRef.current, () =>
+        setPendingFullPageCapture(null)
+      ),
+    [confirmPendingImageAsDraft, setPendingFullPageCapture]
+  )
 
   const dismissPendingFullPage = useCallback(() => {
     const prev = pendingFullPageCaptureRef.current
@@ -380,8 +393,7 @@ export function useScreenshotPipeline({
       if (!text || !text.trim()) return
       // Tek sahiplik: yeni metin yakalaması geldiğinde bekleyen görseller
       // kaynaklarıyla birlikte düşürülür.
-      const prevArea = pendingAreaCaptureRef.current
-      if (prevArea) dropCaptureSource(prevArea.id, prevArea.dataUrl)
+      dropPendingAreaSource()
       setPendingAreaCapture(null)
       dropOtherPendingCapture()
       setPendingFullPageText({
@@ -391,7 +403,7 @@ export function useScreenshotPipeline({
         point: point ?? null
       })
     },
-    [dropCaptureSource, dropOtherPendingCapture, setPendingAreaCapture, setPendingFullPageText]
+    [dropOtherPendingCapture, dropPendingAreaSource, setPendingAreaCapture, setPendingFullPageText]
   )
 
   /**

@@ -7,6 +7,44 @@ function abortError(): Error {
 }
 
 /**
+ * Promise scaffolding both readiness waits share: an already-aborted signal
+ * rejects before subscribing, an abort mid-wait runs the subscription cleanup
+ * and rejects, and a readiness resolve runs the same cleanup first. Every
+ * cleanup handed in here is idempotent (the readiness subscription guards on
+ * its own disposed flag), so resolve-after-cleanup cannot double-dispose.
+ */
+function withAbortSignal<T>(
+  signal: AbortSignal,
+  register: (resolve: (value: T) => void) => () => void
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(abortError())
+      return
+    }
+
+    let cleanup: (() => void) | null = null
+
+    const handleAbort = () => {
+      cleanup?.()
+      cleanup = null
+      reject(abortError())
+    }
+
+    signal.addEventListener('abort', handleAbort, { once: true })
+
+    const resolveWithCleanup = (value: T) => {
+      cleanup?.()
+      cleanup = null
+      signal.removeEventListener('abort', handleAbort)
+      resolve(value)
+    }
+
+    cleanup = register(resolveWithCleanup)
+  })
+}
+
+/**
  * Resolves once the managed view exists in the main process.
  *
  * Replaces the old "the `<webview>` element is mounted" check: readiness is now
@@ -24,30 +62,11 @@ export function waitForContentReady(
     return Promise.reject(new Error('AiContentController.subscribeReady is required'))
   }
 
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      reject(abortError())
-      return
-    }
-
-    let unsubscribe: (() => void) | null = null
-
-    const handleAbort = () => {
-      unsubscribe?.()
-      unsubscribe = null
-      reject(abortError())
-    }
-
-    signal.addEventListener('abort', handleAbort, { once: true })
-
-    unsubscribe = subscribe((ready) => {
-      if (!ready) return
-      unsubscribe?.()
-      unsubscribe = null
-      signal.removeEventListener('abort', handleAbort)
-      resolve()
+  return withAbortSignal(signal, (resolve) =>
+    subscribe((ready) => {
+      if (ready) resolve(undefined)
     })
-  })
+  )
 }
 
 /**
@@ -58,30 +77,9 @@ export function oncePickerReady(
   controller: AiContentController,
   signal: AbortSignal
 ): Promise<PickerReadinessReason> {
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      reject(abortError())
-      return
-    }
-
-    let dispose: (() => void) | null = null
-
-    const handleAbort = () => {
-      dispose?.()
-      dispose = null
-      reject(abortError())
-    }
-
-    signal.addEventListener('abort', handleAbort, { once: true })
-
-    dispose = subscribePickerReadiness(controller, {
-      signal,
-      onReady: (reason) => {
-        signal.removeEventListener('abort', handleAbort)
-        resolve(reason)
-      }
-    })
-  })
+  return withAbortSignal(signal, (resolve) =>
+    subscribePickerReadiness(controller, { signal, onReady: resolve })
+  )
 }
 
 interface SubscribePickerReadinessOptions {

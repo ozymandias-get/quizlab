@@ -85,18 +85,23 @@ function formatSourcePageLabel(source: PdfSourceMeta | null | undefined): string
   return `Sayfa ${pages}`
 }
 
-/** "[PDF Kaynağı — Metin — Sayfa 13/59]" — AI'ye giden kaynak başlığı. */
-export function buildTextSourceHeader(source: PdfSourceMeta | null | undefined): string | null {
+function buildSourceHeader(
+  source: PdfSourceMeta | null | undefined,
+  kind: 'text' | 'image'
+): string | null {
   const label = formatSourcePageLabel(source)
   if (!label) return null
-  return `[PDF Kaynağı — Metin — ${label}]`
+  return `[PDF Kaynağı — ${kind === 'text' ? 'Metin' : 'Görsel'} — ${label}]`
+}
+
+/** "[PDF Kaynağı — Metin — Sayfa 13/59]" — AI'ye giden kaynak başlığı. */
+export function buildTextSourceHeader(source: PdfSourceMeta | null | undefined): string | null {
+  return buildSourceHeader(source, 'text')
 }
 
 /** "[PDF Kaynağı — Görsel — Sayfa 13/59]" */
 export function buildImageSourceHeader(source: PdfSourceMeta | null | undefined): string | null {
-  const label = formatSourcePageLabel(source)
-  if (!label) return null
-  return `[PDF Kaynağı — Görsel — ${label}]`
+  return buildSourceHeader(source, 'image')
 }
 
 /**
@@ -108,7 +113,7 @@ export function decorateTextWithSource(
   source: PdfSourceMeta | null | undefined,
   kind: 'text' | 'image'
 ): string {
-  const header = kind === 'text' ? buildTextSourceHeader(source) : buildImageSourceHeader(source)
+  const header = buildSourceHeader(source, kind)
   if (!header) return text
   if (!text) return header
   return `${header}\n${text}`
