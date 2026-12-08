@@ -307,6 +307,29 @@ async function shouldRestoreSnapshot(entry: ClipboardSnapshot): Promise<boolean>
   return false
 }
 
+/**
+ * Restores one snapshot through the clipboard write queue.
+ *
+ * Ownership is verified and the write happens in the same FIFO slice, so
+ * another app copy cannot consume the snapshot in between. A snapshot whose
+ * content no longer matches the clipboard is dropped: the user's current
+ * content is preserved and the caller is told the restore failed.
+ */
+function restoreSnapshot(snapshot: ClipboardSnapshot): Promise<boolean> {
+  return enqueueClipboardWrite(async () => {
+    if (!(await shouldRestoreSnapshot(snapshot))) {
+      Logger.info(
+        '[Clipboard] Restore skipped: clipboard content cannot be verified as ours; user content preserved'
+      )
+      resetBorrowCycle()
+      return false
+    }
+    const restored = await writeClipboardSnapshotUnlocked(snapshot)
+    resetBorrowCycle()
+    return restored
+  })
+}
+
 async function restoreClipboard(scope?: string): Promise<boolean> {
   try {
     if (scope) {
@@ -314,20 +337,9 @@ async function restoreClipboard(scope?: string): Promise<boolean> {
       if (index === -1) return false
       const [snapshot] = clipboardSnapshots.splice(index, 1)
       if (clipboardSnapshots.length > 0) return true
-      // Sahiplik kontrolü ve gerçek yazma aynı FIFO diliminde yapılır; araya
-      // başka bir app copy'si girip snapshot'ı tüketemez.
-      return enqueueClipboardWrite(async () => {
-        if (!(await shouldRestoreSnapshot(snapshot))) {
-          Logger.info(
-            '[Clipboard] Restore skipped: clipboard content cannot be verified as ours; user content preserved'
-          )
-          resetBorrowCycle()
-          return false
-        }
-        const restored = await writeClipboardSnapshotUnlocked(snapshot)
-        resetBorrowCycle()
-        return restored
-      })
+      // The ownership check and the real write share one FIFO slice, so another
+      // app copy cannot slip in and consume the snapshot.
+      return restoreSnapshot(snapshot)
     }
 
     const snapshot = clipboardSnapshots.pop()
@@ -337,18 +349,7 @@ async function restoreClipboard(scope?: string): Promise<boolean> {
     // outermost restore writes the user's original content back.
     if (clipboardSnapshots.length > 0) return true
 
-    return enqueueClipboardWrite(async () => {
-      if (!(await shouldRestoreSnapshot(snapshot))) {
-        Logger.info(
-          '[Clipboard] Restore skipped: clipboard content cannot be verified as ours; user content preserved'
-        )
-        resetBorrowCycle()
-        return false
-      }
-      const restored = await writeClipboardSnapshotUnlocked(snapshot)
-      resetBorrowCycle()
-      return restored
-    })
+    return restoreSnapshot(snapshot)
   } catch (error) {
     // A clipboard refusal is logged and reported as `false` by the adapter
     // itself, so this only catches an unexpected throw — but dropping it would
