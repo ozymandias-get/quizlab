@@ -1,5 +1,3 @@
-import type { SubmitMode } from '@shared-core/types'
-
 import { Button } from '@shared/ui/components/primitives'
 import { ExternalLinkIcon } from '@ui/components/Icons'
 
@@ -10,18 +8,15 @@ import SelectorCardDetails from '../selectors/components/SelectorCardDetails'
 import SelectorValidationPanel from '../selectors/components/SelectorValidationPanel'
 import { getHealthLabelKey } from '../selectors/selectorMappings'
 import type { SelectorView } from '../selectors/selectorView'
-import type { SelectorEntry, TranslateFn } from '../selectors/types'
+import type { TranslateFn } from '../selectors/types'
+import type { PlatformSelectorActions } from '../shared/platformSelectorActions'
 
-interface PlatformSelectorsSectionProps {
+interface PlatformSelectorsSectionProps extends PlatformSelectorActions {
   aiKey: string
   view: SelectorView
   isSaving: boolean
   isDeleting: boolean
   isTesting: boolean
-  onOpenSite: (aiKey: string) => void
-  onSubmitModeChange: (hostname: string, mode: SubmitMode) => void
-  onTestSelectors: (aiKey: string, selectorEntry: SelectorEntry | null, cardId: string) => void
-  onDeleteSelectors: (hostname: string) => void
   t: TranslateFn
 }
 

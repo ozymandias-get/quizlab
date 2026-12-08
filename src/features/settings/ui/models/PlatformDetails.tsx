@@ -1,11 +1,12 @@
-import type { AiPlatform, SubmitMode } from '@shared-core/types'
+import type { AiPlatform } from '@shared-core/types'
 import type { SiteSessionView } from '@shared-core/types/siteSession'
 
 import { ToggleButton, ToggleButtonGroup } from '@heroui/react'
 import { memo, useState } from 'react'
 
 import type { SelectorView } from '../selectors/selectorView'
-import type { SelectorEntry, TranslateFn } from '../selectors/types'
+import type { TranslateFn } from '../selectors/types'
+import type { PlatformSelectorActions } from '../shared/platformSelectorActions'
 import type { SiteSessionQueryState } from '../siteSessions/types'
 import PlatformGeneralSection from './PlatformGeneralSection'
 import PlatformSelectorsSection from './PlatformSelectorsSection'
@@ -16,7 +17,7 @@ type PlatformSection = 'general' | 'selectors' | 'session'
 const SECTION_TOGGLE_CLASS =
   'text-ql-11 text-muted data-[selected]:border-border-secondary data-[selected]:bg-surface-tertiary data-[selected]:text-foreground hover:bg-surface-tertiary hover:text-foreground h-auto rounded-md border border-transparent px-3 py-1.5 font-medium data-[selected]:font-semibold'
 
-interface PlatformDetailsProps {
+interface PlatformDetailsProps extends PlatformSelectorActions {
   aiKey: string
   site: AiPlatform
   t: TranslateFn
@@ -31,10 +32,6 @@ interface PlatformDetailsProps {
   isSavingSelectors: boolean
   isDeletingSelectors: boolean
   isTestingSelectors: boolean
-  onOpenSite: (aiKey: string) => void
-  onSubmitModeChange: (hostname: string, mode: SubmitMode) => void
-  onTestSelectors: (aiKey: string, selectorEntry: SelectorEntry | null, cardId: string) => void
-  onDeleteSelectors: (hostname: string) => void
   sessionView: SiteSessionView | null
   sessionQueryState: SiteSessionQueryState
   isGoogleSharedSession: boolean

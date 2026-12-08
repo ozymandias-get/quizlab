@@ -3,6 +3,10 @@ import vm from 'node:vm'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+const hostPatternsSource = readFileSync(
+  'extensions/quizlab-session-extension/lib/hostPatterns.js',
+  'utf8'
+)
 const sidepanelSource = readFileSync('extensions/quizlab-session-extension/sidepanel.js', 'utf8')
 const sidepanelHtml = readFileSync('extensions/quizlab-session-extension/sidepanel.html', 'utf8')
 const pickerDomSource = readFileSync(
@@ -79,7 +83,7 @@ async function setupSidePanel(options: PanelSetupOptions = {}) {
   const tabListeners: Array<() => void> = []
   const runtimeListeners: Array<(msg: unknown) => void> = []
 
-  vm.runInNewContext(sidepanelSource, {
+  const context = vm.createContext({
     document,
     console,
     CustomEvent,
@@ -107,6 +111,16 @@ async function setupSidePanel(options: PanelSetupOptions = {}) {
         request: permissionsRequest
       }
     }
+  })
+
+  // sidepanel.html loads the shared host helpers before the panel script; the
+  // VM has no script tags, so the same file is evaluated first here.
+  vm.runInContext(hostPatternsSource, context, {
+    filename: 'extensions/quizlab-session-extension/lib/hostPatterns.js'
+  })
+
+  vm.runInContext(sidepanelSource, context, {
+    filename: 'extensions/quizlab-session-extension/sidepanel.js'
   })
 
   await vi.waitFor(() => {
