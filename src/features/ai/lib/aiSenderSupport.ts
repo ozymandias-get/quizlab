@@ -228,11 +228,15 @@ export function queueForContent<T>(
   // or submit wait cannot keep writing while the new send is queued.
   if (contentRunningVersions.has(content)) requestAutomationAbort(content)
 
+  // Both checkpoints below ask the same question — has a newer version
+  // superseded this entry? One definition keeps the two checks from drifting.
+  const isSuperseded = () => (contentVersions.get(content) ?? 0) !== myVersion
+
   const previous = contentQueues.get(content) ?? Promise.resolve()
   const next = previous
     .catch(() => undefined)
     .then(async () => {
-      if ((contentVersions.get(content) ?? 0) !== myVersion) {
+      if (isSuperseded()) {
         // Bu görev **hiç çalışmadı**: sıraya girmeden önce sürümü ezildi.
         // Hedefe bu yüzden dokunulmadığı kesin, dolayısıyla aşama açıkça
         // bildirilir ve otomatik tekrar güvenli kalır. Aşamasız bir iptal
@@ -246,7 +250,7 @@ export function queueForContent<T>(
       await waitForPendingAutomationAbort(content)
       // Abort beklerken yeni bir istek/iptal sürümü ezmiş olabilir. Bekleme
       // sonrası sürümü yeniden doğrula; eski görev task()'a hiç girmemeli.
-      if ((contentVersions.get(content) ?? 0) !== myVersion) {
+      if (isSuperseded()) {
         return { success: false, error: 'cancelled', stage: 'not_started' } as unknown as T
       }
       contentRunningVersions.set(content, myVersion)

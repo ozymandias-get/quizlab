@@ -1,16 +1,15 @@
-import type { AiPlatform } from '@shared-core/types'
 import type { AiContentController } from '@shared-core/types/aiContent'
 
-import type { QueryClient } from '@tanstack/react-query'
-import type { RefObject } from 'react'
-
 import type { AiSendDiagnostics, SendStage, SendTextResult } from '../../model/types'
-import type { ConfigCache } from '../aiSenderSupport'
 import { toAutomationConfig } from '../aiSenderSupport'
 import { buildPromptText, mergePromptText } from '../aiSenderSupport'
 import { reportSelectorRepair } from '../selectorRepair/reportSelectorRepair'
-import { executePipelineStep, resolveSubmitOutcome } from './pipelineUtils'
-import { resolveSendContextForPipeline } from './resolveSendContext'
+import {
+  executePipelineStep,
+  type GenerateAutoSendScript,
+  resolveSubmitOutcome
+} from './pipelineUtils'
+import { resolveSendContextForPipeline, type SendContextParams } from './resolveSendContext'
 import { cloneScriptDiagnostics } from './scriptExecution'
 import { attachDiagnostics, recordScriptStageTimings } from './sendDiagnostics'
 
@@ -53,14 +52,7 @@ function resolveTextFailureStage(sendStep: {
   return 'partial'
 }
 
-interface TextSendPipelineParams {
-  contentRef: RefObject<AiContentController | null>
-  content: AiContentController
-  scheduledContent: AiContentController
-  aiRegistry: Record<string, AiPlatform> | null
-  currentAI: string
-  queryClient: QueryClient
-  configCache: ConfigCache
+interface TextSendPipelineParams extends SendContextParams {
   activePromptText: string | null
   promptText?: string
   text: string
@@ -68,12 +60,7 @@ interface TextSendPipelineParams {
   requestStartedAt: number
   diagnostics: AiSendDiagnostics
   canUseContent: (content: AiContentController, expected?: AiContentController | null) => boolean
-  generateAutoSendScript: (params: {
-    config: ReturnType<typeof toAutomationConfig>
-    text: string
-    submit: boolean
-    append?: boolean
-  }) => Promise<string | null>
+  generateAutoSendScript: GenerateAutoSendScript
 }
 
 export async function executeTextSendPipeline(

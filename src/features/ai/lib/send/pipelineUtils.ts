@@ -4,7 +4,12 @@ import type { AiContentController } from '@shared-core/types/aiContent'
 import { ensureErrorMessage } from '@shared/lib/errorUtils'
 
 import type { AiSendDiagnostics, SendSubmitOutcome } from '../../model/types'
-import { classifyAiSendError, isContentCancelled, normalizeSendErrorCode } from '../aiSenderSupport'
+import {
+  classifyAiSendError,
+  isContentCancelled,
+  normalizeSendErrorCode,
+  type toAutomationConfig
+} from '../aiSenderSupport'
 import { executeContentScript, normalizeExecutionResult } from './scriptExecution'
 import { attachDiagnostics, nowMs, roundMs } from './sendDiagnostics'
 
@@ -25,6 +30,14 @@ export interface PipelineStepParams {
   onExecuteTiming: (ms: number) => void
   onResult: (executionResult: AutomationExecutionResult | null) => void
 }
+
+/** Auto-send script generator both pipelines receive from the sender hook. */
+export type GenerateAutoSendScript = (params: {
+  config: ReturnType<typeof toAutomationConfig>
+  text: string
+  submit: boolean
+  append?: boolean
+}) => Promise<string | null>
 
 type PipelineStepResult<TFail> =
   | { success: true; scriptResult: AutomationExecutionResult | null }

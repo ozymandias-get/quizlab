@@ -1,15 +1,10 @@
-import type { AiPlatform } from '@shared-core/types'
 import type { AiContentController } from '@shared-core/types/aiContent'
 
 import { safeContentPaste } from '@shared/lib/aiContentUtils'
 import { Logger, reportSuppressedError } from '@shared/lib/logger'
 
-import type { QueryClient } from '@tanstack/react-query'
-import type { RefObject } from 'react'
-
 import type { AiSendDiagnostics, SendImageResult, SendStage } from '../../model/types'
 import {
-  type ConfigCache,
   IMAGE_SUBMIT_READY_SETTLE_DELAY,
   IMAGE_SUBMIT_READY_TIMEOUT_BUFFER,
   IMAGE_UPLOAD_WAIT_DELAY,
@@ -25,8 +20,12 @@ import {
   createClipboardRestore
 } from './imageClipboard'
 import { isPasteIgnoredByPage, reportSubmitReadyFailure } from './imageSendSubmitDiagnosis'
-import { executePipelineStep, resolveSubmitOutcome } from './pipelineUtils'
-import { resolveSendContextForPipeline } from './resolveSendContext'
+import {
+  executePipelineStep,
+  type GenerateAutoSendScript,
+  resolveSubmitOutcome
+} from './pipelineUtils'
+import { resolveSendContextForPipeline, type SendContextParams } from './resolveSendContext'
 import { cloneScriptDiagnostics } from './scriptExecution'
 import {
   attachDiagnostics,
@@ -36,14 +35,7 @@ import {
   roundMs
 } from './sendDiagnostics'
 
-interface ImageSendPipelineParams {
-  contentRef: RefObject<AiContentController | null>
-  content: AiContentController
-  scheduledContent: AiContentController
-  aiRegistry: Record<string, AiPlatform> | null
-  currentAI: string
-  queryClient: QueryClient
-  configCache: ConfigCache
+interface ImageSendPipelineParams extends SendContextParams {
   activePromptText: string | null
   /** Birleştirilmiş gövde + not (kaynak başlıkları dahil, kayıtlı prompt hariç). */
   promptText?: string
@@ -55,12 +47,7 @@ interface ImageSendPipelineParams {
   diagnostics: AiSendDiagnostics
   canUseContent: (content: AiContentController, expected?: AiContentController | null) => boolean
   copyImageToClipboard: (imageDataUrl: string, scope?: string) => Promise<boolean>
-  generateAutoSendScript: (params: {
-    config: ReturnType<typeof toAutomationConfig>
-    text: string
-    submit: boolean
-    append?: boolean
-  }) => Promise<string | null>
+  generateAutoSendScript: GenerateAutoSendScript
   generateFocusScript: (config: ReturnType<typeof toAutomationConfig>) => Promise<string | null>
   generateWaitForSubmitReadyScript: (params: {
     config: ReturnType<typeof toAutomationConfig>

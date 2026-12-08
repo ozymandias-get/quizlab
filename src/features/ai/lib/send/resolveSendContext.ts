@@ -18,7 +18,13 @@ interface ResolvedSendContext {
   currentUrl: string
 }
 
-interface ResolveSendContextParams {
+/**
+ * Inputs every send pipeline borrows to resolve its target context: the live
+ * and scheduled contents, the platform registry entry, and the config cache.
+ * Both pipelines extend this with their own send-specific fields, so the
+ * context half is defined once.
+ */
+export interface SendContextParams {
   contentRef: RefObject<AiContentController | null>
   content: AiContentController
   scheduledContent: AiContentController
@@ -27,6 +33,8 @@ interface ResolveSendContextParams {
   queryClient: QueryClient
   configCache: ConfigCache
 }
+
+type ResolveSendContextParams = SendContextParams
 
 export function isSendError(
   sendContextOrError: ResolvedSendContext | SendTextResult
