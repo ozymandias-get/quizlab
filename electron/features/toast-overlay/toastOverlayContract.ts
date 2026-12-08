@@ -1,3 +1,4 @@
+import { MAX_TOASTS } from '../../../shared/constants/toastLimits.js'
 import type {
   ToastOverlayIntent,
   ToastOverlayItem,
@@ -15,7 +16,6 @@ import type {
  * or from making the main process allocate arbitrary rectangles.
  */
 
-const MAX_TOASTS = 3
 const MAX_ID_LENGTH = 128
 const MAX_TEXT_LENGTH = 8192
 const MAX_LABEL_LENGTH = 256
