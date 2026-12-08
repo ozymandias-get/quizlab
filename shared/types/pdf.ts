@@ -13,9 +13,6 @@ export type PdfFile = {
   size?: number | null
 }
 
-/** Electron PDF window context menu (Zoom In / Zoom Out / Reset Zoom) → renderer PDF zoom. */
-export type PdfViewerZoomAction = 'in' | 'out' | 'reset'
-
 /**
  * PDF metin seçiminin ekran konumu.
  *

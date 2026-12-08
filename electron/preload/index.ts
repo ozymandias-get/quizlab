@@ -72,9 +72,6 @@ const electronApi: ElectronApi = {
   copyTextToClipboard: (text) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.COPY_TEXT, text)),
   openExternal: (url) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.OPEN_EXTERNAL, url)),
 
-  onTriggerScreenshot: (callback) => onEvent(IPC_CHANNELS.TRIGGER_SCREENSHOT, callback),
-  onPdfViewerZoom: (callback) => onEvent(IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM, callback),
-
   get platform() {
     return process.platform
   },

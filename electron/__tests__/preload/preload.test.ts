@@ -34,8 +34,6 @@ type ExposedApi = {
       append?: boolean
     ) => Promise<string | null>
   }
-  onTriggerScreenshot: (callback: (type: 'selection' | 'window' | 'screen') => void) => () => void
-  onPdfViewerZoom: (callback: (action: 'in' | 'out' | 'reset') => void) => () => void
   getPathForFile: (file: File) => string
   siteSession: {
     list: () => Promise<unknown>
@@ -99,41 +97,6 @@ describe('preload electronAPI', () => {
 
     expect(api.getPathForFile(file)).toBe('C:\\docs\\file.pdf')
     expect(getPathForFile).toHaveBeenCalledWith(file)
-  })
-
-  it('subscribes and unsubscribes trigger screenshot events', async () => {
-    await import('../../preload/index.js')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as ExposedApi
-    const callback = vi.fn()
-
-    const unsubscribe = api.onTriggerScreenshot(callback)
-
-    expect(on).toHaveBeenCalledWith(IPC_CHANNELS.TRIGGER_SCREENSHOT, expect.any(Function))
-
-    const handler = on.mock.calls[0]?.[1] as
-      ((event: unknown, type: 'selection') => void) | undefined
-    handler?.({}, 'selection')
-    expect(callback).toHaveBeenCalledWith('selection')
-
-    unsubscribe()
-    expect(removeListener).toHaveBeenCalledWith(IPC_CHANNELS.TRIGGER_SCREENSHOT, handler)
-  })
-
-  it('subscribes and unsubscribes pdf viewer zoom events', async () => {
-    await import('../../preload/index.js')
-    const api = exposeInMainWorld.mock.calls[0]?.[1] as ExposedApi
-    const callback = vi.fn()
-
-    const unsubscribe = api.onPdfViewerZoom(callback)
-
-    expect(on).toHaveBeenCalledWith(IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM, expect.any(Function))
-
-    const handler = on.mock.calls[0]?.[1] as ((event: unknown, action: 'in') => void) | undefined
-    handler?.({}, 'in')
-    expect(callback).toHaveBeenCalledWith('in')
-
-    unsubscribe()
-    expect(removeListener).toHaveBeenCalledWith(IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM, handler)
   })
 
   it('exposes the site session surface as an allow-list', async () => {

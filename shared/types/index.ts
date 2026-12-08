@@ -7,9 +7,9 @@
  * contract types consumed through `@shared-core/types`. The remaining
  * domains (`aiView`, `aiContent`, `electronApi`, `ipcContract` maps,
  * `siteSession`, `toastOverlay`, and the `system` screenshot constants) are
- * imported directly from their files, and a few types used only inside this
- * directory's contracts (`PdfStreamResult`, `PdfViewerZoomAction`,
- * `ScreenshotType`) stay internal to it. Completing the list here would only
+ * imported directly from their files, and a type used only inside this
+ * directory's contracts (`PdfStreamResult`) stays internal to it.
+ * Completing the list here would only
  * re-export names nobody imports
  * through the barrel (knip reports them as unused), so the split stands.
  */

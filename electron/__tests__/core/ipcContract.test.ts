@@ -274,12 +274,6 @@ function assertResultKey<_K extends keyof PairingData>(_key: _K) {
 // The settings dialog reads the pairing code from this payload.
 assertResultKey('code')
 
-// onTriggerScreenshot and onPdfViewerZoom used to hand-roll ipcRenderer.on,
-// which cost them Parameters<Parameters<...>> casts. Routed through onEvent()
-// they are typed by the event map, so both payloads must resolve.
-assertEventArgs(IPC_CHANNELS.TRIGGER_SCREENSHOT, 'full-page')
-assertEventArgs(IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM, 'in')
-
 // The site-session change event carries the same payload as the list invoke,
 // so the preload callback is typed by the event map instead of by hand.
 assertEventArgs(IPC_CHANNELS.SITE_SESSION_CHANGED, {

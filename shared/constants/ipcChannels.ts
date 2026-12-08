@@ -16,9 +16,6 @@ export const IPC_CHANNELS = {
   RESTORE_CLIPBOARD: 'restore-clipboard',
   COPY_TEXT: 'copy-text-to-clipboard',
   OPEN_EXTERNAL: 'open-external',
-  /** PDF viewer internal zoom (not BrowserWindow webContents zoom). */
-  TRIGGER_PDF_VIEWER_ZOOM: 'trigger-pdf-viewer-zoom',
-  TRIGGER_SCREENSHOT: 'trigger-screenshot',
   CHECK_FOR_UPDATES: 'check-for-updates',
   GET_APP_VERSION: 'get-app-version',
   /** Renderer -> main: sync the native window chrome with the resolved theme. */

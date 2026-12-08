@@ -30,10 +30,10 @@ import type {
   NativeMessagingProfileRenameResult,
   NativeMessagingProfileSelectionResult
 } from './native-messaging.js'
-import type { PdfSelection, PdfSelectOptions, PdfStreamResult, PdfViewerZoomAction } from './pdf.js'
+import type { PdfSelection, PdfSelectOptions, PdfStreamResult } from './pdf.js'
 import type { ShellIntegrationStatus } from './shellIntegration.js'
 import type { SiteSessionActionResult, SiteSessionListResult } from './siteSession.js'
-import type { ScreenshotType, UpdateCheckResult } from './system.js'
+import type { UpdateCheckResult } from './system.js'
 import type { ToastOverlayIntent, ToastOverlayState } from './toastOverlay.js'
 
 export type CacheInfoResponse = {
@@ -136,8 +136,6 @@ export interface ElectronApi {
   restoreClipboard: (scope?: string) => Promise<boolean>
   copyTextToClipboard: (text: string) => Promise<boolean>
   openExternal: (url: string) => Promise<boolean>
-  onTriggerScreenshot: (callback: (type: ScreenshotType) => void) => () => void
-  onPdfViewerZoom: (callback: (action: PdfViewerZoomAction) => void) => () => void
   platform: string
   checkForUpdates: () => Promise<UpdateCheckResult>
   getAppVersion: () => Promise<string>

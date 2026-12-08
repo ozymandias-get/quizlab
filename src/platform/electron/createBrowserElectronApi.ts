@@ -134,9 +134,6 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
       return true
     },
 
-    onTriggerScreenshot: () => () => {},
-    onPdfViewerZoom: () => () => {},
-
     platform: getPlatform(),
 
     checkForUpdates: stubReturn({ available: false, cached: true } as UpdateCheckResult),

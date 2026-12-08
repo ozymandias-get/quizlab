@@ -33,10 +33,10 @@ import type {
   NativeMessagingProfileRenameResult,
   NativeMessagingProfileSelectionResult
 } from './native-messaging.js'
-import type { PdfSelection, PdfSelectOptions, PdfStreamResult, PdfViewerZoomAction } from './pdf.js'
+import type { PdfSelection, PdfSelectOptions, PdfStreamResult } from './pdf.js'
 import type { ShellIntegrationStatus } from './shellIntegration.js'
 import type { SiteSessionActionResult, SiteSessionListResult } from './siteSession.js'
-import type { ScreenshotType, UpdateCheckResult } from './system.js'
+import type { UpdateCheckResult } from './system.js'
 import type { ToastOverlayIntent, ToastOverlayState } from './toastOverlay.js'
 
 /**
@@ -377,12 +377,6 @@ export interface IpcEventMap {
   }
   [IPC_CHANNELS.SHELL_PDF_READY]: {
     args: []
-  }
-  [IPC_CHANNELS.TRIGGER_PDF_VIEWER_ZOOM]: {
-    args: [action: PdfViewerZoomAction]
-  }
-  [IPC_CHANNELS.TRIGGER_SCREENSHOT]: {
-    args: [type: ScreenshotType]
   }
   [IPC_CHANNELS.LOGGER_LOG]: {
     args: [payload: { level: string; message: string; timestamp?: string }]
