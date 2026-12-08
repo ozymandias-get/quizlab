@@ -33,6 +33,17 @@ function makeWebContents() {
   }
 }
 
+/**
+ * The plain window setup every case shares, in the same mock-call order. The
+ * missing/destroyed-window case sets its own returns inline instead: its
+ * `fromWebContents` values differ and are set later.
+ */
+function mockWindow<T>(webContents: T): void {
+  const win = { isDestroyed: () => false, webContents }
+  fromWebContents.mockReturnValue(win)
+  getMainWindow.mockReturnValue({ webContents })
+}
+
 vi.mock('electron', () => ({
   app: {
     isPackaged: false,
@@ -61,9 +72,7 @@ describe('pdfHandlers', () => {
 
   it('registers menu handler and forwards screenshot action to renderer', async () => {
     const webContents = makeWebContents()
-    const win = { isDestroyed: () => false, webContents }
-    fromWebContents.mockReturnValue(win)
-    getMainWindow.mockReturnValue({ webContents })
+    mockWindow(webContents)
 
     const { registerPdfHandlers } = await import('../../../features/pdf/pdfHandlers.js')
     registerPdfHandlers()
@@ -91,9 +100,7 @@ describe('pdfHandlers', () => {
 
   it('forwards area screenshot, zoom in/out/reset, and reload via context menu', async () => {
     const webContents = makeWebContents()
-    const win = { isDestroyed: () => false, webContents }
-    fromWebContents.mockReturnValue(win)
-    getMainWindow.mockReturnValue({ webContents })
+    mockWindow(webContents)
 
     const { registerPdfHandlers } = await import('../../../features/pdf/pdfHandlers.js')
     registerPdfHandlers()
@@ -133,9 +140,7 @@ describe('pdfHandlers', () => {
 
   it('uses localized labels when provided', async () => {
     const webContents = makeWebContents()
-    const win = { isDestroyed: () => false, webContents }
-    fromWebContents.mockReturnValue(win)
-    getMainWindow.mockReturnValue({ webContents })
+    mockWindow(webContents)
 
     const { registerPdfHandlers } = await import('../../../features/pdf/pdfHandlers.js')
     registerPdfHandlers()
@@ -169,9 +174,7 @@ describe('pdfHandlers', () => {
   it('rejects menu opening from a foreign webContents (sender spoofing)', async () => {
     const trustedWebContents = makeWebContents()
     const foreignWebContents = makeWebContents()
-    const win = { isDestroyed: () => false, webContents: trustedWebContents }
-    fromWebContents.mockReturnValue(win)
-    getMainWindow.mockReturnValue({ webContents: trustedWebContents })
+    mockWindow(trustedWebContents)
 
     const { registerPdfHandlers } = await import('../../../features/pdf/pdfHandlers.js')
     registerPdfHandlers()
@@ -221,9 +224,7 @@ describe('pdfHandlers', () => {
         sentMessages.push([channel, payload])
       }
     }
-    const win = { isDestroyed: () => false, webContents }
-    fromWebContents.mockReturnValue(win)
-    getMainWindow.mockReturnValue({ webContents })
+    mockWindow(webContents)
 
     const { registerPdfHandlers } = await import('../../../features/pdf/pdfHandlers.js')
     registerPdfHandlers()
