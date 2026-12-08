@@ -3,6 +3,8 @@
  *
  * Covers AI registry query and save AI config mutation.
  */
+import { electronApiMockFactory } from '../electronApiMock'
+
 import { useAiRegistry, useSaveAiConfig } from '@platform/electron/api/useAiApi'
 
 import { getElectronApi } from '@shared/lib/electronApi'
@@ -16,10 +18,7 @@ const showSuccessMock = vi.fn()
 const showErrorMock = vi.fn()
 const tMock = vi.fn((key) => `translated_${key}`)
 
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: vi.fn(),
-  hasElectronApi: vi.fn().mockReturnValue(true)
-}))
+vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
 vi.mock('@shared/stores/toastStore', () => ({
   useToastActions: () => ({

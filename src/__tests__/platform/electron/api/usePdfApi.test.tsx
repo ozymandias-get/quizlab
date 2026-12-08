@@ -1,3 +1,5 @@
+import { electronApiMockFactory } from '../electronApiMock'
+
 import type { PdfSelection } from '@shared-core/types'
 import type { ElectronApi } from '@shared-core/types/ipcContract'
 
@@ -10,10 +12,7 @@ import { renderHook } from '@testing-library/react'
 import React, { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: vi.fn(),
-  hasElectronApi: vi.fn().mockReturnValue(true)
-}))
+vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
 vi.mock('@shared/stores/toastStore', () => ({
   useToastActions: () => ({

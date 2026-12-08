@@ -5,6 +5,8 @@
  * info; it must not raise a duplicate success toast because the Storage tab
  * renders the same result inline.
  */
+import { electronApiMockFactory } from '../electronApiMock'
+
 import {
   useAppVersion,
   useCacheInfo,
@@ -22,10 +24,7 @@ const showSuccessMock = vi.fn()
 const showErrorMock = vi.fn()
 const tMock = vi.fn((key) => `translated_${key}`)
 
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: vi.fn(),
-  hasElectronApi: vi.fn().mockReturnValue(true)
-}))
+vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
 vi.mock('@shared/stores/toastStore', () => ({
   useToastActions: () => ({

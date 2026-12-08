@@ -8,19 +8,16 @@
  * next send keeps injecting the pre-repair selectors and the feature looks inert
  * until the app is restarted.
  */
+import { mockGetElectronApi, repairElectronApiMockFactory } from './repairStore.test-helpers'
+
 import type { AiSelectorConfig } from '@shared-core/types'
 import { SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD } from '@shared-core/selectorRepair'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetElectronApi, mockSaveAiConfig } = vi.hoisted(() => ({
-  mockGetElectronApi: vi.fn(),
-  mockSaveAiConfig: vi.fn()
-}))
+const { mockSaveAiConfig } = vi.hoisted(() => ({ mockSaveAiConfig: vi.fn() }))
 
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: () => mockGetElectronApi()
-}))
+vi.mock('@shared/lib/electronApi', () => repairElectronApiMockFactory())
 
 vi.mock('@shared/lib/logger', () => ({
   Logger: {

@@ -1,3 +1,5 @@
+import { electronApiMockFactory } from '../electronApiMock'
+
 import {
   useCaptureScreen,
   useCheckForUpdates,
@@ -16,10 +18,7 @@ const showSuccessMock = vi.fn()
 const showErrorMock = vi.fn()
 const tMock = vi.fn((key) => `translated_${key}`)
 
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: vi.fn(),
-  hasElectronApi: vi.fn().mockReturnValue(true)
-}))
+vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
 vi.mock('@shared/stores/toastStore', () => ({
   useToastActions: () => ({

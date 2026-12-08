@@ -11,6 +11,15 @@
  * the public `reportSelectorRepair` entry point, never the queue helper's
  * internals.
  */
+import {
+  createRepairStore,
+  createSendDiagnostics,
+  mockGetElectronApi,
+  recoveredInputDiagnostics,
+  repairElectronApiMockFactory,
+  scriptDiagnostics
+} from './repairStore.test-helpers'
+
 import type { AiSelectorConfig } from '@shared-core/types'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,18 +28,7 @@ import type { ConfigCache } from '@features/ai/lib/aiSenderSupport'
 import { reportSelectorRepair } from '@features/ai/lib/selectorRepair/reportSelectorRepair'
 import { getSelectorRepairQueueSize } from '@features/ai/lib/selectorRepair/repairQueue'
 
-import {
-  createRepairStore,
-  createSendDiagnostics,
-  recoveredInputDiagnostics,
-  scriptDiagnostics
-} from './repairStore.test-helpers'
-
-const { mockGetElectronApi } = vi.hoisted(() => ({ mockGetElectronApi: vi.fn() }))
-
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: () => mockGetElectronApi()
-}))
+vi.mock('@shared/lib/electronApi', () => repairElectronApiMockFactory())
 
 vi.mock('@shared/lib/logger', () => ({
   Logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() }

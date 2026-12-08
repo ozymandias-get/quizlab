@@ -20,6 +20,32 @@ import type {
 
 import type { AiSendDiagnostics } from '@features/ai/model/types'
 
+import { vi } from 'vitest'
+
+/**
+ * The `getElectronApi` stand-in every selector-repair suite drives via
+ * `mockReturnValue(store)`.
+ *
+ * Usage — this module's import must come FIRST in the test file, before any
+ * import that (transitively) loads the mocked bridge; `vi.mock` registration
+ * is hoisted, so referencing the factory directly would hit a TDZ error.
+ * The lazy call inside the factory body runs after this module evaluated:
+ *
+ * ```ts
+ * import { mockGetElectronApi, repairElectronApiMockFactory } from './repairStore.test-helpers'
+ *
+ * vi.mock('@shared/lib/electronApi', () => repairElectronApiMockFactory())
+ * ```
+ *
+ * Vitest isolates test files, so the module-level mock is never shared
+ * across suites.
+ */
+export const mockGetElectronApi = vi.fn()
+
+export function repairElectronApiMockFactory() {
+  return { getElectronApi: () => mockGetElectronApi() }
+}
+
 export interface RepairStore {
   getAiConfig: (hostname?: string) => Promise<AiSelectorConfig | null>
   saveAiConfig: (hostname: string, config: AiSelectorConfig) => Promise<boolean>

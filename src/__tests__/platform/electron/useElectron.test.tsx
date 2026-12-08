@@ -1,3 +1,5 @@
+import { electronApiMockFactory } from './electronApiMock'
+
 import { useElectronMutation, useElectronQuery } from '@platform/electron/useElectron'
 
 import { getElectronApi } from '@shared/lib/electronApi'
@@ -9,10 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const showErrorMock = vi.fn()
 
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: vi.fn(),
-  hasElectronApi: vi.fn().mockReturnValue(true)
-}))
+vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
 vi.mock('@shared/stores/toastStore', () => ({
   useToastActions: () => ({

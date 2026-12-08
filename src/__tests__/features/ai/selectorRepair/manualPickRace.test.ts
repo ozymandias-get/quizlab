@@ -14,6 +14,17 @@
  * config, its compare-and-swap sees the moved primaries, and the stale
  * evidence is dropped without any write.
  */
+import {
+  createRepairStore,
+  createSendDiagnostics,
+  mockGetElectronApi,
+  recoveredButtonDiagnostics,
+  recoveredInputDiagnostics,
+  repairElectronApiMockFactory,
+  scriptDiagnostics,
+  type RepairStore
+} from './repairStore.test-helpers'
+
 import type { AiSelectorConfig } from '@shared-core/types'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,20 +33,7 @@ import { enqueueSelectorRepair } from '@features/ai'
 import type { ConfigCache } from '@features/ai/lib/aiSenderSupport'
 import { reportSelectorRepair } from '@features/ai/lib/selectorRepair/reportSelectorRepair'
 
-import {
-  createRepairStore,
-  createSendDiagnostics,
-  recoveredButtonDiagnostics,
-  recoveredInputDiagnostics,
-  scriptDiagnostics,
-  type RepairStore
-} from './repairStore.test-helpers'
-
-const { mockGetElectronApi } = vi.hoisted(() => ({ mockGetElectronApi: vi.fn() }))
-
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: () => mockGetElectronApi()
-}))
+vi.mock('@shared/lib/electronApi', () => repairElectronApiMockFactory())
 
 vi.mock('@shared/lib/logger', () => ({
   Logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() }

@@ -4,6 +4,8 @@
  * Covers the list query, the change event that refreshes it and the two
  * actions the settings page offers.
  */
+import { electronApiMockFactory } from '../electronApiMock'
+
 import type { SiteSessionView } from '@shared-core/types/siteSession'
 
 import {
@@ -22,10 +24,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: vi.fn(),
-  hasElectronApi: vi.fn().mockReturnValue(true)
-}))
+vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
 vi.mock('@shared/stores/toastStore', () => ({
   useToastActions: () => ({

@@ -3,6 +3,8 @@
  *
  * Covers script generation mutations for automation.
  */
+import { electronApiMockFactory } from '../electronApiMock'
+
 import {
   useGenerateAutoSendScript,
   useGenerateClickSendScript,
@@ -18,10 +20,7 @@ import { renderHook } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: vi.fn(),
-  hasElectronApi: vi.fn().mockReturnValue(true)
-}))
+vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
 describe('useAutomationApi', () => {
   let queryClient: QueryClient
