@@ -1,7 +1,7 @@
 import { useAppearance } from '@app/providers'
 import { SettingsTabIcon, SettingsTabIntro } from '@shared/ui/components/primitives'
-import { EyeIcon } from '@ui/components/Icons'
 
+import { Settings } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
@@ -9,14 +9,20 @@ import { useShallow } from 'zustand/react/shallow'
 import PanelLayoutSettings from './appearance/PanelLayoutSettings'
 import SelectionColorSettings from './appearance/SelectionColorSettings'
 import ThemeModeSettings from './appearance/ThemeModeSettings'
+import LanguageSettings from './general/LanguageSettings'
 
-const APPEARANCE_ICON = (
+const GENERAL_ICON = (
   <SettingsTabIcon>
-    <EyeIcon className="h-5 w-5" />
+    <Settings className="h-5 w-5" />
   </SettingsTabIcon>
 )
 
-const AppearanceTab = memo(() => {
+/**
+ * The single preferences screen: appearance, panel layout, selection colour
+ * and language. Each block still owns its own store subscription, so merging
+ * the former Appearance and Language tabs did not move any persistence here.
+ */
+const GeneralTab = memo(() => {
   const { selectionColor, setSelectionColor } = useAppearance(
     useShallow((s) => ({
       selectionColor: s.selectionColor,
@@ -28,7 +34,7 @@ const AppearanceTab = memo(() => {
 
   return (
     <div className="space-y-4">
-      <SettingsTabIntro icon={APPEARANCE_ICON} description={t('appearance_description')} />
+      <SettingsTabIntro icon={GENERAL_ICON} description={t('general_description')} />
 
       <div className="space-y-4">
         <ThemeModeSettings />
@@ -40,11 +46,13 @@ const AppearanceTab = memo(() => {
           setSelectionColor={setSelectionColor}
           t={t}
         />
+
+        <LanguageSettings />
       </div>
     </div>
   )
 })
 
-AppearanceTab.displayName = 'AppearanceTab'
+GeneralTab.displayName = 'GeneralTab'
 
-export default AppearanceTab
+export default GeneralTab

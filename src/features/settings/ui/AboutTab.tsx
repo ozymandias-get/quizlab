@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import AppInfoSection from './about/AppInfoSection'
 import IssueReportCard from './about/IssueReportCard'
 import ShellIntegrationCard from './about/ShellIntegrationCard'
+import StorageSettingsSection from './about/StorageSettingsSection'
 import UpdatesCard from './about/UpdatesCard'
 
 interface AboutTabProps {
@@ -18,14 +19,12 @@ interface AboutTabProps {
 }
 
 /**
- * About is app metadata only. Cache management lives exclusively in the Storage
- * tab; duplicating its size readout, clear action and deep-clean confirmation
- * here made the two screens disagree and gave a second, unlabelled path to the
- * same destructive operation.
+ * About is the app's system surface: metadata, updates, Windows integration,
+ * storage and support. Storage has exactly one UI owner here (the section's
+ * own cache query/mutation); there is no second clear action elsewhere.
  *
- * The screen is one compact card with four rows. App information, updates,
- * Windows integration and support are sections of the same surface, not four
- * large cards competing for attention.
+ * The screen is one compact card with five rows. Each section is a row of the
+ * same surface, not a large card competing for attention.
  */
 const AboutTab = memo(
   ({ appVersion, updateStatus, updateInfo, checkForUpdates, openReleasesPage }: AboutTabProps) => {
@@ -48,6 +47,8 @@ const AboutTab = memo(
           />
 
           <ShellIntegrationCard />
+
+          <StorageSettingsSection />
 
           <IssueReportCard t={t} appVersion={appVersion} language={i18n.language} />
         </Card>

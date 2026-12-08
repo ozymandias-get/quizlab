@@ -1,12 +1,12 @@
 /**
- * Render coverage for the simplified Storage settings tab.
+ * Render coverage for the storage section inside About.
  *
- * The tab exposes exactly two things: a measured cache size and one manual
+ * The section exposes exactly two things: a measured cache size and one manual
  * cleanup button. These tests pin the removed controls, the truthful loading /
  * error states, and the result wording that must not turn a partial cleanup
  * into a full success.
  */
-import StorageTab from '@features/settings/ui/StorageTab'
+import StorageSettingsSection from '@features/settings/ui/about/StorageSettingsSection'
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -49,10 +49,6 @@ vi.mock('react-i18next', () => ({
   })
 }))
 
-vi.mock('@ui/components/Icons', () => ({
-  RefreshIcon: () => <div data-testid="icon-refresh" />
-}))
-
 function setCacheInfo(overrides: Record<string, unknown> = {}) {
   cacheState.data = {
     breakdown: {
@@ -69,7 +65,7 @@ function setCacheInfo(overrides: Record<string, unknown> = {}) {
   }
 }
 
-describe('StorageTab', () => {
+describe('StorageSettingsSection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     cacheState.data = undefined
@@ -83,7 +79,7 @@ describe('StorageTab', () => {
   it('shows a loading state instead of a fake 0 B while measuring', () => {
     cacheState.isLoading = true
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     expect(screen.getByText('cache_measuring')).toBeInTheDocument()
     expect(screen.queryByText('0 B')).not.toBeInTheDocument()
@@ -92,7 +88,7 @@ describe('StorageTab', () => {
   it('shows the measured total in readable units and the last cleanup time', () => {
     setCacheInfo({ lastCleanup: Date.now() - 5 * 60 * 1000 })
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     expect(screen.getByText('1.5 KB')).toBeInTheDocument()
     expect(screen.getByText(/^cache_last_cleanup:/)).toBeInTheDocument()
@@ -101,7 +97,7 @@ describe('StorageTab', () => {
   it('does not invent a cleanup history when none is known', () => {
     setCacheInfo()
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     expect(screen.getByText('cache_never_cleaned')).toBeInTheDocument()
   })
@@ -109,7 +105,7 @@ describe('StorageTab', () => {
   it('shows a measurement error without pretending the cache is empty', () => {
     cacheState.isError = true
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     expect(screen.getByText('cache_measure_failed')).toBeInTheDocument()
     expect(screen.queryByText('0 B')).not.toBeInTheDocument()
@@ -118,7 +114,7 @@ describe('StorageTab', () => {
   it('removes the auto-clean switch and the duplicate cleanup controls', () => {
     setCacheInfo()
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     expect(screen.queryByLabelText('cache_auto_clean')).not.toBeInTheDocument()
     expect(screen.queryByText('deep_clean')).not.toBeInTheDocument()
@@ -129,10 +125,18 @@ describe('StorageTab', () => {
     expect(screen.queryByText('storage_services_count')).not.toBeInTheDocument()
   })
 
+  it('does not start a cleanup just by rendering', () => {
+    setCacheInfo()
+
+    render(<StorageSettingsSection />)
+
+    expect(clearCache).not.toHaveBeenCalled()
+  })
+
   it('fires the single manual cleanup button', () => {
     setCacheInfo()
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     fireEvent.click(screen.getByText('clear_cache'))
 
@@ -143,7 +147,7 @@ describe('StorageTab', () => {
     setCacheInfo()
     clearState.isPending = true
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     const button = screen.getByText('clearing').closest('button')
     expect(button).toBeDisabled()
@@ -161,7 +165,7 @@ describe('StorageTab', () => {
       skippedPartitions: 1
     }
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     expect(screen.getByText('cache_clear_partial')).toBeInTheDocument()
     expect(screen.queryByText('cache_clear_success')).not.toBeInTheDocument()
@@ -179,7 +183,7 @@ describe('StorageTab', () => {
       skippedPartitions: 0
     }
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     expect(screen.getByText('cache_clear_failed')).toBeInTheDocument()
     expect(screen.queryByText('cache_clear_success')).not.toBeInTheDocument()
@@ -195,7 +199,7 @@ describe('StorageTab', () => {
       skippedPartitions: 0
     }
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     expect(screen.getByText('cache_clear_success')).toBeInTheDocument()
     expect(screen.getByText(/^cache_clear_bytes_freed:/)).toBeInTheDocument()
@@ -212,7 +216,7 @@ describe('StorageTab', () => {
       defaultSessionCleared: true
     }
 
-    render(<StorageTab />)
+    render(<StorageSettingsSection />)
 
     expect(screen.getByText('cache_clear_success')).toBeInTheDocument()
     expect(screen.queryByText(/^cache_clear_bytes_freed:/)).not.toBeInTheDocument()

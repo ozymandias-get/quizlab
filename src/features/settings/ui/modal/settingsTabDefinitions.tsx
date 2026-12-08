@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { Activity, Bot, HardDrive, Info, Languages, Palette, WandSparkles } from 'lucide-react'
+import { Activity, Bot, Info, Settings, WandSparkles } from 'lucide-react'
 
 export const SETTINGS_SIDEBAR_GROUP_ORDER = [
   'workspace',
@@ -49,22 +49,13 @@ export const SETTINGS_TABS = [
     glow: '#8b5cf6'
   },
   {
-    id: 'appearance',
+    id: 'general',
     group: 'preferences',
-    labelKey: 'appearance',
-    descriptionKey: 'appearance_description',
-    icon: Palette,
+    labelKey: 'general',
+    descriptionKey: 'general_description',
+    icon: Settings,
     accent: 'from-rose-300/28 via-red-200/10 to-transparent',
     glow: '#fb7185'
-  },
-  {
-    id: 'language',
-    group: 'preferences',
-    labelKey: 'language',
-    descriptionKey: 'language_description',
-    icon: Languages,
-    accent: 'from-lime-300/24 via-emerald-200/10 to-transparent',
-    glow: '#84cc16'
   },
   {
     id: 'about',
@@ -74,15 +65,6 @@ export const SETTINGS_TABS = [
     icon: Info,
     accent: 'from-foreground/20 via-border to-transparent',
     glow: '#94a3b8'
-  },
-  {
-    id: 'storage',
-    group: 'app',
-    labelKey: 'storage',
-    descriptionKey: 'storage_description',
-    icon: HardDrive,
-    accent: 'from-cyan-300/28 via-teal-200/12 to-transparent',
-    glow: '#22d3ee'
   }
 ] as const satisfies readonly SettingsTabMeta[]
 
@@ -114,16 +96,21 @@ export const SETTINGS_MODAL_MAIN_PANEL_ID = 'settings-modal-main-panel'
 /**
  * Tab ids that used to be separate screens.
  *
- * Selectors and session import now live inside AI Platforms. A persisted id or
- * an external deep link from an older build still has to land somewhere useful
+ * Selectors and session import now live inside AI Platforms, appearance and
+ * language inside General, and storage inside About. A persisted id or an
+ * external deep link from an older build still has to land somewhere useful
  * instead of opening an empty panel.
  */
 const LEGACY_SETTINGS_TAB_IDS: Readonly<Record<string, SettingsTabId>> = {
   selectors: 'models',
   'site-sessions': 'models',
+  appearance: 'general',
+  language: 'general',
+  storage: 'about',
   // The old Hub tab was removed with the floating dock; its persisted id or a
-  // deep link from an older build lands on the settings that replaced it.
-  'bottom-bar': 'appearance'
+  // deep link from an older build lands on the general settings that replaced
+  // its appearance controls.
+  'bottom-bar': 'general'
 }
 
 export function toSettingsTabId(value?: string): SettingsTabId | null {

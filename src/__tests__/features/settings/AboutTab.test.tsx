@@ -53,6 +53,20 @@ vi.mock('@platform/electron/api/useShellIntegrationApi', () => ({
   useShellIntegrationRemove: () => ({ mutateAsync: removeMock, isPending: false })
 }))
 
+vi.mock('@platform/electron/api/useSettingsSystemApi', () => ({
+  useCacheInfo: () => ({
+    data: { breakdown: { total: 1536 }, lastCleanup: null },
+    isLoading: false,
+    isError: false
+  }),
+  useClearCache: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+    data: undefined,
+    error: null
+  })
+}))
+
 function idleShellState(overrides: Record<string, unknown> = {}) {
   return {
     data: {
@@ -126,12 +140,13 @@ describe('AboutTab', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
-  it('keeps cache management out of About', () => {
+  it('shows storage once in About without the removed duplicate controls', () => {
     renderAbout()
 
-    expect(screen.queryByText('clear_cache_title')).not.toBeInTheDocument()
-    expect(screen.queryByText('clear_cache')).not.toBeInTheDocument()
+    expect(screen.getByText('storage')).toBeInTheDocument()
+    expect(screen.getAllByText('clear_cache')).toHaveLength(1)
     expect(screen.queryByText('deep_clean')).not.toBeInTheDocument()
+    expect(screen.queryByText('smart_clean_cold')).not.toBeInTheDocument()
   })
 
   it('installs the right-click entry when the switch is turned on', async () => {

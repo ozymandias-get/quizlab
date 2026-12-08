@@ -1,6 +1,4 @@
 {
-  "appearance": "Görünüm",
-  "appearance_description": "Arayüz temasını ve metin seçimi için kullanılan rengi seçin.",
   "selection_color_desc": "Metin seçme ve AI gönder butonu rengini kişiselleştirin.",
   "selection_color_preview_hint": "Önizleme (Metin seçerek kontrol edebilirsiniz)",
   "selection_color_settings": "Seçici Rengi",

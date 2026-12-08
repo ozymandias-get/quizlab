@@ -1,13 +1,15 @@
-import AppearanceTab from '@features/settings/ui/AppearanceTab'
+import GeneralTab from '@features/settings/ui/GeneralTab'
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockSetThemeMode, mockSetSelectionColor, mockSetIsLayoutSwapped } = vi.hoisted(() => ({
-  mockSetThemeMode: vi.fn(),
-  mockSetSelectionColor: vi.fn(),
-  mockSetIsLayoutSwapped: vi.fn()
-}))
+const { mockSetThemeMode, mockSetSelectionColor, mockSetIsLayoutSwapped, mockSetLanguage } =
+  vi.hoisted(() => ({
+    mockSetThemeMode: vi.fn(),
+    mockSetSelectionColor: vi.fn(),
+    mockSetIsLayoutSwapped: vi.fn(),
+    mockSetLanguage: vi.fn()
+  }))
 
 vi.mock('@app/providers', () => ({
   useAppearance: () => ({
@@ -17,12 +19,20 @@ vi.mock('@app/providers', () => ({
     setSelectionColor: mockSetSelectionColor,
     isLayoutSwapped: false,
     setIsLayoutSwapped: mockSetIsLayoutSwapped
-  })
+  }),
+  useLanguage: (selector: (state: unknown) => unknown) =>
+    selector({
+      setLanguage: mockSetLanguage,
+      languages: {
+        en: { code: 'en', name: 'English', nativeName: 'English', flag: '\u{1F1FA}\u{1F1F8}' },
+        tr: { code: 'tr', name: 'Turkish', nativeName: 'Türkçe', flag: '\u{1F1F9}\u{1F1F7}' }
+      }
+    })
 }))
 
 vi.mock('@ui/components/Icons', () => ({
-  EyeIcon: () => <div data-testid="icon-eye" />,
-  SelectionIcon: () => <div data-testid="icon-selection" />
+  SelectionIcon: () => <div data-testid="icon-selection" />,
+  LanguageIcon: () => <div data-testid="icon-language" />
 }))
 
 vi.mock('@features/settings/ui/ColorPicker', () => ({
@@ -43,17 +53,18 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
 }))
 
-describe('AppearanceTab', () => {
+describe('GeneralTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('only offers theme, panel layout and selection colour', () => {
-    render(<AppearanceTab />)
+  it('offers theme, panel layout, selection colour and language', () => {
+    render(<GeneralTab />)
 
     expect(screen.getByText('theme_mode')).toBeInTheDocument()
     expect(screen.getByText('panel_layout')).toBeInTheDocument()
     expect(screen.getByText('selection_color_settings')).toBeInTheDocument()
+    expect(screen.getByText('language')).toBeInTheDocument()
     // The dock opacity/scale sliders and the separate live-preview card are gone.
     expect(screen.queryByText('appearance_preview')).not.toBeInTheDocument()
     expect(screen.queryByText('bar_appearance')).not.toBeInTheDocument()
@@ -63,7 +74,7 @@ describe('AppearanceTab', () => {
   })
 
   it('changes the theme mode', () => {
-    render(<AppearanceTab />)
+    render(<GeneralTab />)
 
     fireEvent.click(screen.getByRole('radio', { name: 'theme_light' }))
 
@@ -71,7 +82,7 @@ describe('AppearanceTab', () => {
   })
 
   it('swaps the panel layout', () => {
-    render(<AppearanceTab />)
+    render(<GeneralTab />)
 
     fireEvent.click(screen.getByRole('radio', { name: 'panel_layout_ai_left' }))
 
@@ -79,11 +90,21 @@ describe('AppearanceTab', () => {
   })
 
   it('updates the selection colour', async () => {
-    render(<AppearanceTab />)
+    render(<GeneralTab />)
 
     const colorInput = await screen.findByDisplayValue('#00ff00')
     fireEvent.change(colorInput, { target: { value: '#ff0000' } })
 
     expect(mockSetSelectionColor).toHaveBeenCalledWith('#ff0000')
+  })
+
+  it('shows the current language and switches on click', () => {
+    render(<GeneralTab />)
+
+    expect(screen.getByText(/current_language/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Türkçe'))
+
+    expect(mockSetLanguage).toHaveBeenCalledWith('tr')
   })
 })

@@ -40,6 +40,16 @@ describe('settings tab registry', () => {
     }
   })
 
+  it('offers exactly the five consolidated tabs in order', () => {
+    expect(SETTINGS_TABS.map((tab) => tab.id)).toEqual([
+      'prompts',
+      'models',
+      'ai-lifecycle',
+      'general',
+      'about'
+    ])
+  })
+
   it('offers no separate Sites tab', () => {
     expect(SETTINGS_TABS.map((tab) => tab.id)).not.toContain('sites')
   })
@@ -54,18 +64,22 @@ describe('settings tab registry', () => {
     expect(ids).not.toContain('site-sessions')
   })
 
-  it('no longer offers the removed Hub tab', () => {
-    expect(SETTINGS_TABS.map((tab) => tab.id)).not.toContain('bottom-bar')
+  it('no longer offers the removed Hub, Appearance, Language or Storage tabs', () => {
+    const ids = SETTINGS_TABS.map((tab) => tab.id)
+    expect(ids).not.toContain('bottom-bar')
+    expect(ids).not.toContain('appearance')
+    expect(ids).not.toContain('language')
+    expect(ids).not.toContain('storage')
   })
 
   it.each([
-    ['Selectors', 'selectors'],
-    ['Session Import', 'site-sessions']
-  ])('routes the legacy %s deep link to AI Platforms', (_label, legacyId) => {
-    expect(toSettingsTabId(legacyId)).toBe('models')
-  })
-
-  it('routes a persisted Hub tab id to Appearance instead of opening empty', () => {
-    expect(toSettingsTabId('bottom-bar')).toBe('appearance')
+    ['Selectors', 'selectors', 'models'],
+    ['Session Import', 'site-sessions', 'models'],
+    ['Appearance', 'appearance', 'general'],
+    ['Language', 'language', 'general'],
+    ['Storage', 'storage', 'about'],
+    ['the removed Hub tab', 'bottom-bar', 'general']
+  ])('routes %s to its consolidated tab', (_label, legacyId, expectedId) => {
+    expect(toSettingsTabId(legacyId)).toBe(expectedId)
   })
 })
