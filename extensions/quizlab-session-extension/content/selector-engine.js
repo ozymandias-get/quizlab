@@ -633,12 +633,17 @@ var QuizlabSelectorEngine = (function () {
   }
   return null;
 };
-    const discoveryScoreInputCandidate = function discoveryScoreInputCandidate(el) {
-  const signals = [];
+    const discoveryRejectHiddenOrBlocked = function discoveryRejectHiddenOrBlocked(el, signals) {
   if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: "hidden" };
   if (discoveryIsDisabled(el)) {
     return { score: 0, signals: ["blocked_control"], rejected: "blocked_control" };
   }
+  return null;
+};
+    const discoveryScoreInputCandidate = function discoveryScoreInputCandidate(el) {
+  const signals = [];
+  const blocked = discoveryRejectHiddenOrBlocked(el, signals);
+  if (blocked) return blocked;
   const info = discoveryReadSignals(el);
   if (discoveryLooksLikeSearchField(info)) {
     return { score: 0, signals: ["search_fields"], rejected: "search_field" };
@@ -717,10 +722,8 @@ var QuizlabSelectorEngine = (function () {
 };
     const discoveryScoreButtonCandidate = function discoveryScoreButtonCandidate(el, input, withinComposer) {
   const signals = [];
-  if (!discoveryIsVisibleElement(el)) return { score: 0, signals, rejected: "hidden" };
-  if (discoveryIsDisabled(el)) {
-    return { score: 0, signals: ["blocked_control"], rejected: "blocked_control" };
-  }
+  const blocked = discoveryRejectHiddenOrBlocked(el, signals);
+  if (blocked) return blocked;
   if (discoveryIsBlockedControl(el)) {
     return { score: 0, signals: ["blocked_control"], rejected: "blocked_control" };
   }
