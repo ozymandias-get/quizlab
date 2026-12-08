@@ -22,6 +22,19 @@
     "noFallthroughCasesInSwitch": true,
     "allowJs": false,
     "types": ["node"],
+    // Anchors alias resolution for tools that resolve `paths` from the working
+    // directory instead of this file's location (type-coverage-core): without
+    // it, a root-level run resolves `@features/*` against the cwd and reports
+    // the imported types as unresolved. The mappings below are already
+    // `../`-prefixed and absolutize against this directory, so the compiler's
+    // own resolution is unchanged.
+    "baseUrl": ".",
+    // TypeScript 6 deprecates `baseUrl` (removed in 7.0); this project is
+    // pinned to the 6.x line, so the deprecation is silenced explicitly.
+    // Remove both options together at the TS 7 migration — `paths` mappings
+    // then resolve relative to this file, which is how the compiler treats
+    // them already.
+    "ignoreDeprecations": "6.0",
     // Renderer path aliases
     "paths": {
       "@app/*": ["../src/app/*"],
