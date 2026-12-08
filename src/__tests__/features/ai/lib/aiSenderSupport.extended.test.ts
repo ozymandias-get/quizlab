@@ -467,6 +467,100 @@ describe('automatic discovery trigger', () => {
       vi.useRealTimers()
     }
   })
+
+  it('keeps the cache hit after backoff when staged repairs cover the cached config', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'needs_manual' })
+    stubApi(discoverSelectors)
+    const queryClient = makeQueryClient({ submitMode: 'mixed' })
+    const options = {
+      baseConfig: {} as AiConfig,
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient,
+      content: makeController()
+    }
+
+    // First call probes and schedules the retry; the cached config it leaves
+    // behind has neither primary locator.
+    await getCachedAiConfig(options)
+    expect(discoverSelectors).toHaveBeenCalledTimes(1)
+
+    // A staged repair lands in the cached effective config between calls.
+    cache.cache.config.repair = {
+      input: { selector: '#staged-input', strategy: 'candidate' },
+      button: { selector: '#staged-button', strategy: 'candidate' }
+    }
+
+    const now = Date.now()
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(now + 31_000)
+      await getCachedAiConfig(options)
+      // The backoff has expired, so only the gate's repair coverage can keep
+      // this a cache hit: no re-fetch and no new probe.
+      expect(queryClient.fetchQuery).toHaveBeenCalledTimes(1)
+      expect(discoverSelectors).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the cache hit after backoff for an enter-key config missing only its button', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'needs_manual' })
+    stubApi(discoverSelectors)
+    const queryClient = makeQueryClient({ submitMode: 'enter_key' })
+    const options = {
+      baseConfig: {} as AiConfig,
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient,
+      content: makeController()
+    }
+
+    await getCachedAiConfig(options)
+    expect(discoverSelectors).toHaveBeenCalledTimes(1)
+
+    // The input is covered by the time of the second call; only the button
+    // is missing, and an enter-key site never needs one.
+    cache.cache.config.input = '#covered-input'
+
+    const now = Date.now()
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(now + 31_000)
+      await getCachedAiConfig(options)
+      expect(queryClient.fetchQuery).toHaveBeenCalledTimes(1)
+      expect(discoverSelectors).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('serves an incomplete cached config as a normal hit when no retry was ever scheduled', async () => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'existing_ok' })
+    stubApi(discoverSelectors)
+    const queryClient = makeQueryClient({ submitMode: 'mixed' })
+    const options = {
+      baseConfig: { input: '#base-input', button: '#base-button', submitMode: 'mixed' } as AiConfig,
+      configCache: cache,
+      currentAI: 'chatgpt',
+      queryClient,
+      content: makeController()
+    }
+
+    const first = await getCachedAiConfig(options)
+    expect(discoverSelectors).not.toHaveBeenCalled()
+
+    // The cached config becomes incomplete without any discovery attempt
+    // having scheduled a retry for this host (`retryAt` stays 0).
+    delete cache.cache.config.input
+    delete cache.cache.config.button
+
+    const second = await getCachedAiConfig(options)
+    expect(second).toBe(first)
+    expect(queryClient.fetchQuery).toHaveBeenCalledTimes(1)
+    expect(discoverSelectors).not.toHaveBeenCalled()
+  })
 })
 
 describe('mergeAiConfigs - additional edge cases', () => {
