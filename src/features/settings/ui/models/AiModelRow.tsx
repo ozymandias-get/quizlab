@@ -192,9 +192,7 @@ const AiModelRow = memo(function AiModelRow({
   return (
     <Accordion.Item
       id={modelKey}
-      className={`group relative overflow-hidden rounded-xl border transition-colors ${
-        isEnabled ? 'border-border-secondary bg-surface-secondary' : 'border-border bg-transparent'
-      } ${isLastModel ? 'opacity-80' : ''}`}
+      className="group border-border/80 bg-surface relative overflow-hidden rounded-xl border transition-colors"
     >
       <div
         role="group"
@@ -208,7 +206,7 @@ const AiModelRow = memo(function AiModelRow({
           <Accordion.Heading className="absolute inset-0 z-0 m-0">
             <Accordion.Trigger
               aria-label={`${t(isExpanded ? 'ai_platform_collapse' : 'ai_platform_expand')} — ${platformLabel}`}
-              className="focus-visible:inset-ring-focus h-full w-full cursor-pointer rounded-xl focus-visible:inset-ring-2 focus-visible:outline-none"
+              className="focus-visible:inset-ring-focus motion-normal ease-standard hover:bg-surface-secondary/50 h-full w-full cursor-pointer rounded-xl transition-colors focus-visible:inset-ring-2 focus-visible:outline-none"
             />
           </Accordion.Heading>
         )}
@@ -222,11 +220,7 @@ const AiModelRow = memo(function AiModelRow({
 
           <div className="min-w-0 space-y-0.5">
             <div className="flex min-w-0 items-center gap-2">
-              <span
-                className={`text-ql-13 truncate font-semibold transition-colors ${
-                  isEnabled ? 'text-foreground' : 'text-muted'
-                }`}
-              >
+              <span className="text-ql-13 text-foreground truncate font-semibold">
                 {highlightMatch(platformLabel, searchQuery)}
               </span>
               {isCustom && (
