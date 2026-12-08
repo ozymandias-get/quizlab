@@ -313,6 +313,15 @@ export async function importExternalCookies(
     ...(staleCookiesKept > 0 ? { staleCookiesKept } : {}),
     ...(preserved > 0 ? { preserved } : {})
   })
+  const rolledBackResult = (
+    rollback: Awaited<ReturnType<typeof restoreSnapshot>>,
+    flushFailed: boolean
+  ): ImportExternalCookiesResult => ({
+    ...result(),
+    rolledBack: true,
+    rollbackFailed: rollback.failed,
+    ...(flushFailed ? { flushFailed: true } : {})
+  })
 
   if (failed > 0 && options.rollbackOnPartialFailure && snapshot !== null) {
     const rollback = await restoreSnapshot(
@@ -326,16 +335,7 @@ export async function importExternalCookies(
       `[SiteSessionImporter] ${failed} cookie(s) could not be written or cleaned up; ` +
         `rolled back ${rollback.failed ? 'incompletely' : 'to the previous session'}.`
     )
-    return {
-      imported,
-      failed,
-      rolledBack: true,
-      rollbackFailed: rollback.failed,
-      ...(rollback.flushFailed ? { flushFailed: true } : {}),
-      ...(duplicatesDropped > 0 ? { duplicatesDropped } : {}),
-      ...(staleCookiesKept > 0 ? { staleCookiesKept } : {}),
-      ...(preserved > 0 ? { preserved } : {})
-    }
+    return rolledBackResult(rollback, rollback.flushFailed)
   }
 
   if (failed > 0) {
@@ -365,16 +365,7 @@ export async function importExternalCookies(
       `[SiteSessionImporter] The import could not be flushed to disk; ` +
         `rolled back ${rollback.failed ? 'incompletely' : 'to the previous session'}.`
     )
-    return {
-      imported,
-      failed,
-      rolledBack: true,
-      rollbackFailed: rollback.failed,
-      flushFailed: true,
-      ...(duplicatesDropped > 0 ? { duplicatesDropped } : {}),
-      ...(staleCookiesKept > 0 ? { staleCookiesKept } : {}),
-      ...(preserved > 0 ? { preserved } : {})
-    }
+    return rolledBackResult(rollback, true)
   }
 
   return { ...result(), ...(flushFailed ? { flushFailed: true } : {}) }

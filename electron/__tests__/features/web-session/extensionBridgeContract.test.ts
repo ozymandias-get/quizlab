@@ -29,6 +29,21 @@ const PICKER_PATH = path.join(
 )
 
 const source = readFileSync(BACKGROUND_PATH, 'utf-8')
+/** Every classic script the worker loads, in load order: the former inline sections plus background.js itself. */
+const workerSource = [
+  source,
+  ...[
+    'lib/hostPatterns.js',
+    'lib/profileName.js',
+    'lib/bridgeRequests.js',
+    'lib/targetReading.js',
+    'lib/cookieSync.js',
+    'lib/bridgeLifecycle.js',
+    'lib/magicSelector.js'
+  ].map((file) =>
+    readFileSync(path.join(process.cwd(), 'extensions/quizlab-session-extension', file), 'utf-8')
+  )
+].join('\n')
 const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf-8')) as {
   host_permissions?: string[]
   optional_host_permissions?: string[]
@@ -804,7 +819,7 @@ describe('extension bridge contract', () => {
   })
 
   it('reports the protocol version it speaks', () => {
-    expect(source).toContain('protocolVersion')
+    expect(workerSource).toContain('protocolVersion')
   })
 
   it('speaks the same protocol as the app', () => {
@@ -1614,9 +1629,9 @@ describe('extension bridge behaviour', () => {
   })
 
   it('keeps the alarm loop and the navigation wake-up alive', () => {
-    expect(source).toContain('chrome.alarms.create')
-    expect(source).toContain('chrome.webNavigation.onCompleted')
-    expect(source).not.toContain('setInterval')
+    expect(workerSource).toContain('chrome.alarms.create')
+    expect(workerSource).toContain('chrome.webNavigation.onCompleted')
+    expect(workerSource).not.toContain('setInterval')
   })
 })
 

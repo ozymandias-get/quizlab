@@ -112,6 +112,7 @@ function readManifest(): ExtensionManifest {
 const manifest = readManifest()
 const panelHtml = readExtensionFile(PANEL_HTML_PATH)
 const panelJs = readExtensionFile(PANEL_JS_PATH)
+const panelControlsJs = readExtensionFile(path.join(EXT_DIR, 'lib/panelControls.js'))
 
 interface SiteTarget {
   label?: string
@@ -344,7 +345,12 @@ function createHarness(options: PopupHarnessOptions = {}): PopupHarness {
   // sidepanel.html loads the shared helpers before the panel script; the
   // VM has no script tags, so the same files are evaluated first here, in
   // the same order.
-  for (const libFile of ['lib/hostPatterns.js', 'lib/profileName.js', 'lib/selectorControls.js']) {
+  for (const libFile of [
+    'lib/hostPatterns.js',
+    'lib/profileName.js',
+    'lib/selectorControls.js',
+    'lib/panelControls.js'
+  ]) {
     const libPath = path.join(EXT_DIR, libFile)
     vm.runInContext(readFileSync(libPath, 'utf-8'), context, { filename: libPath })
   }
@@ -426,10 +432,10 @@ describe('extension side panel', () => {
     expect(panelHtml).toContain('id="pairing-code-input"')
     expect(panelHtml).toContain('id="pair-btn"')
     expect(panelHtml).toContain('id="pair-state"')
-    expect(panelJs).toContain("type: 'pair'")
+    expect(panelControlsJs).toContain("type: 'pair'")
     expect(panelJs).toContain('chrome.storage.local')
     expect(panelHtml).toContain('profile-name-input')
-    expect(panelJs).toContain("type: 'set_profile_name'")
+    expect(panelControlsJs).toContain("type: 'set_profile_name'")
   })
 
   it('keeps the pinned Origin allowlist in sync with the manifest key', () => {
@@ -500,8 +506,11 @@ describe('extension side panel', () => {
     for (const file of [
       'background.js',
       'sidepanel.js',
+      'lib/bridgeLifecycle.js',
       'lib/bridgeRequests.js',
+      'lib/cookieSync.js',
       'lib/magicSelector.js',
+      'lib/panelControls.js',
       'lib/profileName.js',
       'lib/selectorControls.js',
       'lib/targetReading.js',
