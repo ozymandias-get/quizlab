@@ -50,20 +50,7 @@ import {
   discoverSelectorsForHost
 } from '../../../features/ai/selectorAutoDiscovery.js'
 
-function stubRect(el: Element, top: number, left: number, width: number, height: number): void {
-  el.getBoundingClientRect = () =>
-    ({
-      x: left,
-      y: top,
-      left,
-      top,
-      width,
-      height,
-      right: left + width,
-      bottom: top + height,
-      toJSON: () => ({})
-    }) as DOMRect
-}
+import { stubRect } from './guestTestHelpers'
 
 /**
  * A ChatGPT-like composer whose send control is rendered only while text

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * The automatic discovery script is the only discovery code that runs inside
  * the managed Electron view, and automatic discovery only ever invokes its
  * static mode (see selectorAutoDiscoveryIntegration). These tests prove the
@@ -48,20 +48,7 @@ interface DiscoveryResult {
   error?: string
 }
 
-function stubRect(el: Element, top: number, left: number, width: number, height: number): void {
-  el.getBoundingClientRect = () =>
-    ({
-      x: left,
-      y: top,
-      left,
-      top,
-      width,
-      height,
-      right: left + width,
-      bottom: top + height,
-      toJSON: () => ({})
-    }) as DOMRect
-}
+import { stubRect } from './guestTestHelpers'
 
 function buildPage(options: { initialText?: string; buttonOnText?: boolean } = {}) {
   document.body.innerHTML = ''

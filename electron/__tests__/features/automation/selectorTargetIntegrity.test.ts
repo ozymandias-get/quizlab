@@ -19,14 +19,7 @@ import {
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-function makeInteractiveButton(doc: Document = document): HTMLButtonElement {
-  const button = doc.createElement('button')
-  button.setAttribute('aria-label', 'Send message')
-  button.textContent = 'Send'
-  Object.defineProperty(button, 'offsetWidth', { configurable: true, value: 120 })
-  Object.defineProperty(button, 'offsetHeight', { configurable: true, value: 36 })
-  return button
-}
+import { makeInteractiveButton } from './guestTestHelpers'
 
 describe('selector target integrity (resolver + cache)', () => {
   beforeEach(() => {

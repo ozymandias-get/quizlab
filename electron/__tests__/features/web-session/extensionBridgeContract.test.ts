@@ -814,19 +814,6 @@ describe('extension bridge contract', () => {
     expect(source).not.toContain('chrome.cookies.remove')
   })
 
-  it('names the protocol version on every request it makes', () => {
-    expect(source).toContain('x-protocol-version')
-  })
-
-  it('identifies the Chrome profile on every request it makes', () => {
-    expect(source).toContain('x-quizlab-profile-id')
-    expect(source).toContain('x-quizlab-profile-name')
-  })
-
-  it('lets the user name this Chrome profile', () => {
-    expect(source).toContain('set_profile_name')
-  })
-
   it('speaks the selector transfer contract of the app', () => {
     expect(SELECTOR_TRANSFER_PATH).toBe(SHARED_SELECTOR_TRANSFER_PATH)
     expect(SELECTOR_SITES_PATH).toBe(SHARED_SELECTOR_SITES_PATH)

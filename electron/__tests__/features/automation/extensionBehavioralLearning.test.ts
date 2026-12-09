@@ -28,20 +28,7 @@ function trusted<T extends Event>(event: T): T {
   return event
 }
 
-function stubRect(el: Element, top: number, left: number, width: number, height: number): void {
-  el.getBoundingClientRect = () =>
-    ({
-      x: left,
-      y: top,
-      left,
-      top,
-      width,
-      height,
-      right: left + width,
-      bottom: top + height,
-      toJSON: () => ({})
-    }) as DOMRect
-}
+import { stubRect } from './guestTestHelpers'
 
 function buildPage() {
   Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true })
