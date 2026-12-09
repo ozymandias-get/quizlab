@@ -63,7 +63,6 @@ beforeEach(() => {
 afterEach(() => {
   useToastStore.setState({ toasts: [] })
   vi.useRealTimers()
-  vi.restoreAllMocks()
 })
 
 describe('ToastContainer', () => {

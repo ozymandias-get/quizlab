@@ -28,10 +28,6 @@ describe('panHelpers', () => {
       return el
     }
 
-    afterEach(() => {
-      vi.restoreAllMocks()
-    })
-
     it('returns false for a div with default overflow:visible and no overflow content', () => {
       const el = makeEl(
         { x: 'visible', y: 'visible' },
@@ -110,7 +106,6 @@ describe('panHelpers', () => {
     })
 
     afterEach(() => {
-      vi.restoreAllMocks()
       document.body.removeChild(root)
     })
 

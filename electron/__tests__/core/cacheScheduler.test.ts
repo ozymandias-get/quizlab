@@ -83,7 +83,6 @@ beforeEach(() => {
 afterEach(() => {
   stopCacheScheduler()
   vi.useRealTimers()
-  vi.restoreAllMocks()
 })
 
 describe('cacheScheduler', () => {

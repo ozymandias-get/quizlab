@@ -21,7 +21,6 @@ describe('electron/core/logger', () => {
 
   afterEach(() => {
     process.env.NODE_ENV = originalNodeEnv
-    vi.restoreAllMocks()
     vi.resetModules()
     delete (globalThis as any).window
   })

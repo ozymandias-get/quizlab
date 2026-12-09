@@ -3,7 +3,7 @@
  * blobUrlToDataUrl is a fetch-dependent function exercised by integration
  * tests; the pure-id helper is the highest-value pin-down here.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   buildPendingId,
@@ -44,10 +44,6 @@ describe('clearBrowserTextSelection', () => {
 
   beforeEach(() => {
     removeAllRangesSpy = vi.fn()
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
   })
 
   it('is a no-op when rangeCount is 0', () => {

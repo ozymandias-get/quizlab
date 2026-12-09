@@ -3,7 +3,7 @@ import { useCheckForUpdates } from '@platform/electron/api/useSystemApi'
 import UpdateProvider, { useUpdate } from '@app/providers/UpdateContext'
 
 import { act, render, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@platform/electron/api/useSystemApi', () => ({
   useCheckForUpdates: vi.fn()
@@ -21,11 +21,6 @@ describe('UpdateContext', () => {
       isFetched: false,
       refetch: mockRefetch
     } as any)
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-    vi.restoreAllMocks()
   })
 
   it('should throw an error when useUpdate is used outside of UpdateProvider', () => {

@@ -142,7 +142,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
-  vi.restoreAllMocks()
 })
 
 /* ------------------------------------------------------------- selection */

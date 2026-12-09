@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockError = vi.fn()
 vi.mock('../../core/logger.js', () => ({
@@ -11,10 +11,6 @@ describe('appCleanup', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.resetModules()
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
   })
 
   it('stores the first cleanup function and runs it exactly once, ignoring later registrations', async () => {

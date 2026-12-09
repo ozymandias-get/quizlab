@@ -5,7 +5,7 @@
  * protected file/path detection, and symlink safety checks.
  * All electron and AI-registry dependencies are mocked.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockGetPath = vi.fn().mockReturnValue('/mock/user-data')
 
@@ -46,10 +46,6 @@ const { getCacheRules, isManagedCachePartition, isProtectedPath, isSymlinkSafe }
 
 beforeEach(() => {
   vi.clearAllMocks()
-})
-
-afterEach(() => {
-  vi.restoreAllMocks()
 })
 
 describe('cacheRegistry', () => {

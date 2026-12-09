@@ -99,7 +99,6 @@ describe('BundledExtensionInstaller', () => {
   })
 
   afterEach(async () => {
-    vi.restoreAllMocks()
     await fs.rm(root, { recursive: true, force: true })
   })
 

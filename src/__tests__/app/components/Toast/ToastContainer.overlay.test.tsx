@@ -151,7 +151,6 @@ afterEach(() => {
   useToastStore.setState({ toasts: [] })
   useAppearance.setState({ themeMode: 'dark' })
   Reflect.deleteProperty(window, 'electronAPI')
-  vi.restoreAllMocks()
 })
 
 function markOverlayReady() {

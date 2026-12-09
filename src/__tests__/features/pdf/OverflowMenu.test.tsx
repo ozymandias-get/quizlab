@@ -4,7 +4,7 @@ import { TooltipProvider } from '@shared/ui/components/primitives'
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { FileText } from 'lucide-react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const tabs: PdfTab[] = [
   { id: 't1', file: null, title: 'First Tab' },
@@ -40,8 +40,6 @@ function openMenu() {
 }
 
 describe('OverflowMenu', () => {
-  afterEach(() => vi.restoreAllMocks())
-
   it('opens below the trigger when there is room', () => {
     renderMenu()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -24,10 +24,6 @@ describe('systemHandlers/cache', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.resetModules()
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
   })
 
   it('invalidateCacheInfo clears cached info', async () => {

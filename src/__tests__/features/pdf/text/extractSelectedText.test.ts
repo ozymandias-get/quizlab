@@ -112,7 +112,6 @@ describe('extractSelectedText', () => {
 
   afterEach(() => {
     container.remove()
-    vi.restoreAllMocks()
   })
 
   it('returns empty result when selection is null', () => {
