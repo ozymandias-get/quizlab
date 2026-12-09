@@ -34,6 +34,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { highlightsIn, installNativeSearchGeometry, searchLayerOf } from './nativeSearchGeometry'
 import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
+import { stubMatchMedia } from './matchMediaTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -130,24 +131,12 @@ function runClear(controller: NativePdfController): void {
   act(() => controller.clearHighlights())
 }
 
-let matchMediaSpy: ReturnType<typeof vi.spyOn>
+let matchMediaSpy: ReturnType<typeof stubMatchMedia>
 
 beforeEach(() => {
   vi.clearAllMocks()
   frames = installFakeAnimationFrames({ queue: 'map' })
-  matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query: string) =>
-      ({
-        matches: false,
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn()
-      }) as unknown as MediaQueryList
-  )
+  matchMediaSpy = stubMatchMedia(false)
 })
 
 afterEach(() => {

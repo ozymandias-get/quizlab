@@ -38,6 +38,7 @@ import { prefersReducedMotion } from '@features/pdf/native/nativePdfReducedMotio
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { installAnimateRecorder } from './animateTestUtils'
+import { stubMatchMedia } from './matchMediaTestUtils'
 
 interface AnimateCall {
   element: Element
@@ -174,22 +175,6 @@ describe('playing a page turn', () => {
 })
 
 describe('reading the motion preference', () => {
-  function stubMatchMedia(matches: boolean): void {
-    Object.defineProperty(window, 'matchMedia', {
-      writable: true,
-      value: vi.fn((query: string) => ({
-        matches,
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn()
-      }))
-    })
-  }
-
   it('reports the reduced-motion answer', () => {
     stubMatchMedia(true)
     expect(prefersReducedMotion()).toBe(true)

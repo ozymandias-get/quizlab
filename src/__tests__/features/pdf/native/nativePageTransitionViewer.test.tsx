@@ -40,6 +40,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { useNativePdfController } from '@features/pdf/native/useNativePdfController'
 import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
 import { installAnimateRecorder } from './animateTestUtils'
+import { stubMatchMedia } from './matchMediaTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -77,19 +78,7 @@ let restoreAnimate: () => void
  * test that runs after it, in this file and in the next one.
  */
 function setPrefersReducedMotion(reduced: boolean): void {
-  Object.defineProperty(window, 'matchMedia', {
-    writable: true,
-    value: vi.fn((query: string) => ({
-      matches: reduced && query.includes('reduce'),
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn()
-    }))
-  })
+  stubMatchMedia((query) => reduced && query.includes('reduce'))
 }
 
 beforeEach(() => {
