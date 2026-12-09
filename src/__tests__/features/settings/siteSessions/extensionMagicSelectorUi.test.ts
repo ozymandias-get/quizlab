@@ -3,23 +3,8 @@ import vm from 'node:vm'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const hostPatternsSource = readFileSync(
-  'extensions/quizlab-session-extension/lib/hostPatterns.js',
-  'utf8'
-)
-const profileNameSource = readFileSync(
-  'extensions/quizlab-session-extension/lib/profileName.js',
-  'utf8'
-)
-const selectorControlsSource = readFileSync(
-  'extensions/quizlab-session-extension/lib/selectorControls.js',
-  'utf8'
-)
-const panelControlsSource = readFileSync(
-  'extensions/quizlab-session-extension/lib/panelControls.js',
-  'utf8'
-)
-const sidepanelSource = readFileSync('extensions/quizlab-session-extension/sidepanel.js', 'utf8')
+import { createSidePanelStorage, loadSidePanel } from './sidePanelVmHarness'
+
 const sidepanelHtml = readFileSync('extensions/quizlab-session-extension/sidepanel.html', 'utf8')
 const pickerDomSource = readFileSync(
   'extensions/quizlab-session-extension/content/pickerDom.js',
@@ -40,25 +25,13 @@ interface PanelSetupOptions {
 }
 
 async function setupSidePanel(options: PanelSetupOptions = {}) {
-  document.body.innerHTML = sidepanelHtml
-  const stored: Record<string, unknown> = {
+  const { area } = createSidePanelStorage({
     autoSync: true,
     profileName: 'Ana Chrome',
     bridgeSecret: 'a'.repeat(64),
     knownTargets: [{ siteId: 'chatgpt', cookieDomains: ['.chatgpt.com'] }],
     ...options.stored
-  }
-  const area = {
-    get: async (keys: string | string[]) => {
-      const list = Array.isArray(keys) ? keys : [keys]
-      const result: Record<string, unknown> = {}
-      for (const key of list) {
-        if (Object.hasOwn(stored, key)) result[key] = stored[key]
-      }
-      return result
-    },
-    set: async (values: Record<string, unknown>) => Object.assign(stored, values)
-  }
+  })
 
   const sendMessage = vi.fn(
     (message: Record<string, unknown>, callback?: (value: unknown) => void) => {
@@ -95,10 +68,9 @@ async function setupSidePanel(options: PanelSetupOptions = {}) {
   const tabListeners: Array<() => void> = []
   const runtimeListeners: Array<(msg: unknown) => void> = []
 
-  const context = vm.createContext({
-    document,
-    console,
-    CustomEvent,
+  await loadSidePanel({
+    html: sidepanelHtml,
+    extraGlobals: { CustomEvent },
     chrome: {
       storage: { local: area, session: area },
       runtime: {
@@ -122,26 +94,14 @@ async function setupSidePanel(options: PanelSetupOptions = {}) {
         contains: async () => true,
         request: permissionsRequest
       }
+    },
+    waitForReady: async () => {
+      await vi.waitFor(() => {
+        const tone = document.getElementById('connection-pill')?.dataset.tone
+        expect(tone).toBeDefined()
+        expect(tone).not.toBe('idle')
+      })
     }
-  })
-
-  // sidepanel.html loads the shared host helpers before the panel script; the
-  // VM has no script tags, so the same files are evaluated first here, in the
-  // same order as the HTML.
-  for (const [source, filename] of [
-    [hostPatternsSource, 'extensions/quizlab-session-extension/lib/hostPatterns.js'],
-    [profileNameSource, 'extensions/quizlab-session-extension/lib/profileName.js'],
-    [selectorControlsSource, 'extensions/quizlab-session-extension/lib/selectorControls.js'],
-    [panelControlsSource, 'extensions/quizlab-session-extension/lib/panelControls.js'],
-    [sidepanelSource, 'extensions/quizlab-session-extension/sidepanel.js']
-  ] as const) {
-    vm.runInContext(source, context, { filename })
-  }
-
-  await vi.waitFor(() => {
-    const tone = document.getElementById('connection-pill')?.dataset.tone
-    expect(tone).toBeDefined()
-    expect(tone).not.toBe('idle')
   })
 
   return { sendMessage, permissionsRequest, tabListeners, runtimeListeners }
