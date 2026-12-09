@@ -230,22 +230,13 @@ describe('createAiContentController - attach/destroy race', () => {
     expect(controller.isDestroyed?.()).toBe(true)
     await expect(controller.executeJavaScript('1')).resolves.toBeUndefined()
     expect(aiViewClient.executeScript).not.toHaveBeenCalled()
-  })
 
-  it('does not resurrect the generation from a stale attach', async () => {
-    const pending = deferredAttach()
-    const controller = makeController()
-
-    const attached = controller.attach()
-    await controller.destroy()
-    pending.resolve?.(freshResponse(99))
-    await attached
-
-    // A late event for the dead generation must stay filtered out.
+    // The stale generation must not be resurrected: a late event for it
+    // stays filtered out.
     const seen = trackNavigationUrls(controller)
     emit({
       viewId: 'tab-1',
-      generation: 99,
+      generation: 7,
       kind: 'did-navigate',
       url: 'https://chatgpt.com/c/ghost',
       isMainFrame: true

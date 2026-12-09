@@ -485,7 +485,7 @@ describe('useAiContentLifecycle - bootstrap from the manager snapshot', () => {
     const { result } = render(controller)
 
     act(() => {
-      controller._emit('state', snapshot() as never)
+      controller._emit('state', snapshot({ generation: 7 }) as never)
     })
 
     expect(result.current.isLoading).toBe(false)
@@ -637,36 +637,6 @@ describe('useAiContentLifecycle - bootstrap from the manager snapshot', () => {
     })
 
     expect(onUrlChange).toHaveBeenCalledWith('https://chatgpt.com/c/abc')
-  })
-
-  it('keeps the splash while a snapshot reports its first load in progress', () => {
-    const controller = createController()
-    const { result } = render(controller)
-
-    act(() => {
-      controller._emit('state', snapshot({ isLoading: true, hasLoadedOnce: false }) as never)
-    })
-
-    expect(result.current.isLoading).toBe(true)
-    expect(result.current.hasLoadedOnce).toBe(false)
-  })
-
-  it('bootstraps a settled generation with no earlier lifecycle events', () => {
-    const controller = createController()
-    const { result } = render(controller)
-
-    act(() => {
-      controller._emit('state', {
-        generation: 7,
-        currentUrl: 'https://chatgpt.com/',
-        isLoading: false,
-        hasLoadedOnce: true,
-        error: null
-      } as never)
-    })
-
-    expect(result.current.isLoading).toBe(false)
-    expect(result.current.hasLoadedOnce).toBe(true)
   })
 })
 

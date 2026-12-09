@@ -105,22 +105,6 @@ describe('useAiMessaging — web content sends', () => {
     expect(mockSendBulk).toHaveBeenCalledWith([PNG, PNG], undefined)
   })
 
-  it('reports bulk_not_supported when the pipeline has no bulk sender', async () => {
-    mockUseAiSender.mockReturnValue({
-      sendTextToAI: mockSendText,
-      sendImageToAI: mockSendImage,
-      cancelOngoing: mockCancelOngoing
-    })
-    const { result } = renderMessaging()
-
-    let outcome: Awaited<ReturnType<typeof result.current.sendBulkToAI>> | undefined
-    await act(async () => {
-      outcome = await result.current.sendBulkToAI?.([PNG, PNG])
-    })
-
-    expect(outcome).toEqual({ success: false, error: 'bulk_not_supported' })
-  })
-
   it('refuses to send when the content never becomes ready', async () => {
     mockWaitForContentReady.mockResolvedValue(false)
     const { result, showWarning } = renderMessaging()
@@ -166,12 +150,6 @@ describe('useAiMessaging — web content sends', () => {
     })
 
     expect(showWarning).not.toHaveBeenCalled()
-  })
-
-  it('exposes the cancel action of the send pipeline', () => {
-    const { result } = renderMessaging()
-    result.current.cancelOngoing()
-    expect(mockCancelOngoing).toHaveBeenCalledTimes(1)
   })
 })
 

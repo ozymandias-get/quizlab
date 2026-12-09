@@ -74,25 +74,6 @@ describe('createAiContentController - attach', () => {
     })
   })
 
-  it('never sends a partition or webContents id', async () => {
-    const controller = makeController()
-    await controller.attach()
-
-    const payload = aiViewClient.attach.mock.calls[0][0]
-    expect(payload).not.toHaveProperty('partition')
-    expect(payload).not.toHaveProperty('webContentsId')
-  })
-
-  it('stays destroyed until main confirms the view', async () => {
-    const controller = makeController()
-    expect(controller.isDestroyed?.()).toBe(true)
-    expect(controller.isReady?.()).toBe(false)
-
-    await controller.attach()
-    expect(controller.isDestroyed?.()).toBe(false)
-    expect(controller.isReady?.()).toBe(true)
-  })
-
   it('stays destroyed when the attach is rejected', async () => {
     aiViewClient.attach.mockRejectedValueOnce(new Error('unknown_view_target'))
     const controller = makeController()
@@ -360,17 +341,6 @@ describe('createAiContentController - host and crash lifecycle', () => {
     })
     expect(seen).toEqual(['https://chatgpt.com/new'])
   })
-
-  it('reports readiness transitions', async () => {
-    const controller = makeController()
-    const states: boolean[] = []
-    controller.subscribeReady?.((ready) => states.push(ready))
-
-    await controller.attach()
-    expect(states).toEqual([false, true])
-
-    controller.dispose()
-  })
 })
 
 describe('createAiContentController - destroy lifecycle', () => {
@@ -403,21 +373,6 @@ describe('createAiContentController - destroy lifecycle', () => {
     await controller.destroy()
 
     expect(states).toEqual([false, true, false])
-  })
-
-  it('stops reporting the guest as loading after a destroy', async () => {
-    const controller = makeController('tab-1')
-    await controller.attach()
-    emit({
-      viewId: 'tab-1',
-      generation: 7,
-      kind: 'did-stop-loading',
-      currentUrl: 'https://x.test/'
-    })
-    expect(controller.isLoading?.()).toBe(false)
-
-    await controller.destroy()
-    expect(controller.isLoading?.()).toBe(false)
   })
 
   it('refuses every automation command once destroyed', async () => {

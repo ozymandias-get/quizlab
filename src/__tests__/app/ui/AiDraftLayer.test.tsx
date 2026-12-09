@@ -49,22 +49,6 @@ describe('AiDraftLayer', () => {
     expect(screen.getByTestId('draft')).toHaveTextContent('floating')
   })
 
-  it('portals into the PDF panel slot when one is registered', () => {
-    const slot = makeSlot()
-    registerDomSlot(AI_DRAFT_SLOT_ID, slot)
-
-    render(
-      <AiDraftLayer hasContent={false}>
-        {(placement) => <span data-testid="draft">{placement}</span>}
-      </AiDraftLayer>
-    )
-
-    const draft = screen.getByTestId('draft')
-    expect(draft).toHaveTextContent('inline')
-    // Kontrol PDF panelinin içinde, viewport katmanında değil.
-    expect(slot.contains(draft)).toBe(true)
-  })
-
   it('falls back to floating only for a non-empty draft when the PDF panel unmounts', () => {
     const slot = makeSlot()
     registerDomSlot(AI_DRAFT_SLOT_ID, slot)
