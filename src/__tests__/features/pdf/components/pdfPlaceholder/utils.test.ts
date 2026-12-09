@@ -59,16 +59,16 @@ describe('formatRelativeTime', () => {
   })
 })
 
-describe('processRecentItems', () => {
-  const makeItem = (name: string, lastOpenedAt?: number, originalIndex = 0): RecentItemView => ({
-    name,
-    path: `/path/${name}.pdf`,
-    lastOpenedAt,
-    originalIndex,
-    page: 1,
-    totalPages: 100
-  })
+const makeItem = (name: string, lastOpenedAt?: number, originalIndex = 0): RecentItemView => ({
+  name,
+  path: `/path/${name}.pdf`,
+  lastOpenedAt,
+  originalIndex,
+  page: 1,
+  totalPages: 100
+})
 
+describe('processRecentItems', () => {
   it('should return all items when search query is empty', () => {
     const items = [makeItem('A'), makeItem('B')]
     const result = processRecentItems(items, '', 'recent', 'en')
@@ -120,15 +120,6 @@ describe('groupRecentItems', () => {
 
   afterEach(() => {
     vi.useRealTimers()
-  })
-
-  const makeItem = (name: string, lastOpenedAt: number, originalIndex = 0): RecentItemView => ({
-    name,
-    path: `/path/${name}.pdf`,
-    lastOpenedAt,
-    originalIndex,
-    page: 1,
-    totalPages: 100
   })
 
   it('should return single "all" group when no items have timestamps', () => {
