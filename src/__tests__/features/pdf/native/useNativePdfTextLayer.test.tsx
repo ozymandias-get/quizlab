@@ -21,6 +21,7 @@ import {
   type FakeDocument,
   NativeViewerHarness,
   createFakeDocument,
+  pageOf,
   serveFakeDocument
 } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
@@ -85,10 +86,6 @@ function stageDocument(options: { abortOnDestroy?: boolean } = {}) {
 
 function textLayerOf(container: HTMLElement): HTMLElement | null {
   return container.querySelector<HTMLElement>('[data-native-pdf-text-layer]')
-}
-
-function pageOf(container: HTMLElement): HTMLElement | null {
-  return container.querySelector<HTMLElement>('[data-native-pdf-page]')
 }
 
 /** The text the layer actually rendered, in DOM order. */

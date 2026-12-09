@@ -20,6 +20,7 @@ import {
   type FakeLoadingTask,
   NativeViewerHarness,
   createFakeDocument,
+  pageOf,
   serveFakeDocument
 } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
@@ -93,17 +94,6 @@ function stageDocument(options: { abortOnDestroy?: boolean } = {}): Served {
 
 function canvasOf(container: HTMLElement): HTMLCanvasElement | null {
   return container.querySelector<HTMLCanvasElement>('[data-native-pdf-canvas]')
-}
-
-/**
- * The page box.
- *
- * Page identity lives on the page box rather than the canvas, because that
- * element owns the canvas, the text layer, the annotation layer and the search
- * overlay, so "the page element" has to be unambiguous to a `querySelector`.
- */
-function pageOf(container: HTMLElement): HTMLElement | null {
-  return container.querySelector<HTMLElement>('[data-native-pdf-page]')
 }
 
 describe('NativePdfViewer — document lifecycle', () => {

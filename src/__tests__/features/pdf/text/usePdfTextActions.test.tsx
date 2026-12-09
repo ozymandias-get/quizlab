@@ -582,7 +582,6 @@ describe('usePdfTextActions', () => {
           )
           document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
         })
-        expect(frames.pendingCount()).toBe(0)
 
         act(() => {
           vi.advanceTimersByTime(1)

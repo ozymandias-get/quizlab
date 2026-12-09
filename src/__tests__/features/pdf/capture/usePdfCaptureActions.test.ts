@@ -735,14 +735,6 @@ describe('usePdfCaptureActions fallback ladder', () => {
       return signals
     }
 
-    async function flush(): Promise<void> {
-      await act(async () => {
-        for (let i = 0; i < 5; i++) {
-          await new Promise((resolve) => setTimeout(resolve, 0))
-        }
-      })
-    }
-
     it('aborts the live render when a newer capture takes over', async () => {
       const signals = holdRender()
       const { result } = mountHook()
@@ -750,11 +742,11 @@ describe('usePdfCaptureActions fallback ladder', () => {
       act(() => {
         void result.current.handleFullPageScreenshot()
       })
-      await flush()
+      await settle()
       act(() => {
         void result.current.handleFullPageScreenshot()
       })
-      await flush()
+      await settle()
 
       expect(signals).toHaveLength(2)
       expect(signals[0].aborted).toBe(true)
@@ -777,9 +769,9 @@ describe('usePdfCaptureActions fallback ladder', () => {
       act(() => {
         void result.current.handleFullPageScreenshot()
       })
-      await flush()
+      await settle()
       rerender({ pdfUrl: 'blob:new-pdf' })
-      await flush()
+      await settle()
 
       expect(signals).toHaveLength(1)
       expect(signals[0].aborted).toBe(true)
@@ -792,9 +784,9 @@ describe('usePdfCaptureActions fallback ladder', () => {
       act(() => {
         void result.current.handleFullPageScreenshot()
       })
-      await flush()
+      await settle()
       unmount()
-      await flush()
+      await settle()
 
       expect(signals).toHaveLength(1)
       expect(signals[0].aborted).toBe(true)

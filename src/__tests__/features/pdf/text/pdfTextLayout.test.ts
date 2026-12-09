@@ -11,24 +11,7 @@ import type { PdfTextItem } from '@features/pdf/text/types'
 
 import { describe, expect, it } from 'vitest'
 
-function run(
-  text: string,
-  left: number,
-  top: number,
-  width: number,
-  fontSize = 12,
-  height = fontSize
-): PdfTextItem {
-  return { text, left, top, width, height, fontSize }
-}
-
-function page(items: PdfTextItem[]): string {
-  return extractStructuredPdfText(items, { mode: 'page' })
-}
-
-function selection(items: PdfTextItem[]): string {
-  return extractStructuredPdfText(items, { mode: 'selection' })
-}
+import { page, run, selection } from './pdfTextTestUtils'
 
 describe('layout — paragraph reconstruction', () => {
   it('joins the visual lines of one paragraph', () => {

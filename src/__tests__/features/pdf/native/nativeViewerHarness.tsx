@@ -438,6 +438,14 @@ export interface HarnessProps {
 }
 
 /**
+ * The page box inside a mounted viewer container. Page identity lives on the
+ * page box (it owns the canvas and both layers), so this is unambiguous.
+ */
+export function pageOf(container: HTMLElement): HTMLElement | null {
+  return container.querySelector<HTMLElement>('[data-native-pdf-page]')
+}
+
+/**
  * Mounts the native viewer the way `PdfViewerDocument` does: a shared container
  * that owns the wheel, resize and selection listeners, plus the presentational
  * component that owns the canvas and the text layer.

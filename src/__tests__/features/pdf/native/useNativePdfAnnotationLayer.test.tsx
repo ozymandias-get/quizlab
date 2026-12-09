@@ -24,6 +24,7 @@ import {
   type FakeDocument,
   NativeViewerHarness,
   createFakeDocument,
+  pageOf,
   serveFakeDocument
 } from './nativeViewerHarness'
 import { FakeAnnotationLayer, type FakeAnnotation } from './nativeAnnotationLayerDouble'
@@ -99,10 +100,6 @@ function serveDocument(document: FakeDocument) {
 
 function annotationLayerOf(container: HTMLElement): HTMLElement | null {
   return container.querySelector<HTMLElement>('[data-native-pdf-annotation-layer]')
-}
-
-function pageOf(container: HTMLElement): HTMLElement | null {
-  return container.querySelector<HTMLElement>('[data-native-pdf-page]')
 }
 
 function linkAnchorsOf(container: HTMLElement): HTMLAnchorElement[] {
