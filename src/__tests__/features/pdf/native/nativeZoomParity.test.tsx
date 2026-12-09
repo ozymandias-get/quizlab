@@ -13,7 +13,7 @@ import {
   type FakeDocument,
   NativeViewerHarness,
   createFakeDocument,
-  createLoadingTask
+  serveFakeDocument
 } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
@@ -65,19 +65,11 @@ const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForFrames(check, timeoutMs)
 
-function serveDocument(document: FakeDocument): void {
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask()
-    task.resolve(document)
-    return task
-  })
-}
-
 /** Mount the real controller and wait until it is showing the page at fit scale. */
 async function mountReady() {
   let controller: NativePdfController | null = null
   const document = createFakeDocument({ numPages: 12 })
-  serveDocument(document)
+  serveFakeDocument(mocks.getDocument, document)
 
   const view = render(<NativeViewerHarness onController={(c) => (controller = c)} />)
 

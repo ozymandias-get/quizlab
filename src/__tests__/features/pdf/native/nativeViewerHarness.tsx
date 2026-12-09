@@ -386,6 +386,32 @@ export function createLoadingTask(options: { abortOnDestroy?: boolean } = {}): F
   }
 }
 
+/**
+ * Wires `getDocument` to resolve with `docOrFactory` through a fresh loading
+ * task per call. Returns every task created, in call order, for suites that
+ * settle or inspect them. `settle: 'microtask'` defers the resolution a tick,
+ * as the search suites' timing requires; the default resolves synchronously.
+ */
+export function serveFakeDocument(
+  getDocumentMock: ReturnType<typeof vi.fn>,
+  docOrFactory: FakeDocument | (() => FakeDocument),
+  options: { settle?: 'sync' | 'microtask'; abortOnDestroy?: boolean } = {}
+): FakeLoadingTask[] {
+  const tasks: FakeLoadingTask[] = []
+  getDocumentMock.mockImplementation(() => {
+    const task = createLoadingTask({ abortOnDestroy: options.abortOnDestroy })
+    tasks.push(task)
+    const doc = typeof docOrFactory === 'function' ? docOrFactory() : docOrFactory
+    if (options.settle === 'microtask') {
+      queueMicrotask(() => task.resolve(doc))
+    } else {
+      task.resolve(doc)
+    }
+    return task
+  })
+  return tasks
+}
+
 export interface HarnessProps {
   enabled?: boolean
   pdfUrl?: string

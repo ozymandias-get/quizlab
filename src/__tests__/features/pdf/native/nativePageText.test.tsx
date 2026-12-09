@@ -15,7 +15,7 @@
  *    nothing
  *  - a page switch reads the new page, not a cached one
  */
-import { NativeViewerHarness, createFakeDocument, createLoadingTask } from './nativeViewerHarness'
+import { NativeViewerHarness, createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -42,14 +42,6 @@ const flushFrames = () => frames.flush()
 const waitFor = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForFrames(check, timeoutMs)
 
-function serveDocument(document: ReturnType<typeof createFakeDocument>): void {
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask()
-    task.resolve(document)
-    return task
-  })
-}
-
 function makeRect(partial: Partial<DOMRect>): DOMRect {
   const rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 }
   Object.assign(rect, partial)
@@ -68,7 +60,7 @@ async function mountExtraction(options: MountOptions = {}) {
     numPages: 6,
     textItems: options.textItems ?? { 1: ['the native page text'], 2: ['second page text'] }
   })
-  serveDocument(document)
+  serveFakeDocument(mocks.getDocument, document)
 
   const control: {
     current: { currentPage: number; goToNextPage: () => void } | null

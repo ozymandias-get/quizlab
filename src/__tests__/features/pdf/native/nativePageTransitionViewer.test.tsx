@@ -29,7 +29,7 @@ import {
   type FakeDocument,
   NativeViewerHarness,
   createFakeDocument,
-  createLoadingTask
+  serveFakeDocument
 } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
@@ -127,13 +127,6 @@ const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForFrames(check, timeoutMs)
 
 /** Serve a document the moment the viewer asks for one. */
-function serveDocument(document: FakeDocument): void {
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask()
-    task.resolve(document)
-    return task
-  })
-}
 
 interface HarnessProps {
   pdfUrl: string
@@ -164,7 +157,7 @@ async function mountViewer(options: MountOptions = {}): Promise<MountedViewer> {
     numPages: options.numPages ?? 12,
     settleRenders: options.settleRenders ?? true
   })
-  serveDocument(document)
+  serveFakeDocument(mocks.getDocument, document)
 
   const props: HarnessProps = {
     pdfUrl: options.pdfUrl ?? 'local-pdf://a',
@@ -566,7 +559,7 @@ describe('native page transition — document lifecycle events are not turns', (
     // page 1. Going 5 → 1 is the strongest version of the case: four pages backwards, and
     // still a lifecycle change rather than a turn.
     const reloaded = createFakeDocument({ numPages: 40 })
-    serveDocument(reloaded)
+    serveFakeDocument(mocks.getDocument, reloaded)
     rerender({ reloadKey: 1 })
 
     await waitForFrames(() => expect(reloaded.page(1).renderCalls.length).toBeGreaterThan(0))
@@ -583,7 +576,7 @@ describe('native page transition — document lifecycle events are not turns', (
     const presentedBeforeSwitch = turns.length
 
     const other = createFakeDocument({ numPages: 12 })
-    serveDocument(other)
+    serveFakeDocument(mocks.getDocument, other)
     rerender({ pdfUrl: 'local-pdf://b' })
 
     await waitForFrames(() => expect(other.page(1).renderCalls.length).toBeGreaterThan(0))

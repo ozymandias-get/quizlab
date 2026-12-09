@@ -18,7 +18,7 @@ import {
   type FakeDocument,
   NativeViewerHarness,
   createFakeDocument,
-  createLoadingTask
+  serveFakeDocument
 } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
@@ -59,16 +59,6 @@ afterEach(() => {
 
 const flushFrames = () => frames.flush()
 
-function serve(numPages: number): FakeDocument {
-  const document = createFakeDocument({ numPages })
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask()
-    task.resolve(document)
-    return task
-  })
-  return document
-}
-
 interface Mounted {
   controller: () => NativePdfController
   renderedPage: () => number
@@ -82,7 +72,7 @@ async function mount(props: {
   initialPage?: number
   reloadKey?: number
 }): Promise<Mounted> {
-  serve(props.numPages ?? 20)
+  serveFakeDocument(mocks.getDocument, createFakeDocument({ numPages: props.numPages ?? 20 }))
 
   let controller: NativePdfController | null = null
   const view = render(

@@ -27,7 +27,7 @@ import {
   type FakeDocument,
   NativeViewerHarness,
   createFakeDocument,
-  createLoadingTask
+  serveFakeDocument
 } from './nativeViewerHarness'
 
 import { extractSelectedText } from '@features/pdf/text/extractSelectedText'
@@ -153,14 +153,6 @@ function selectInside(container: HTMLElement, selection: Selection): void {
   act(flushFrames)
 }
 
-function serveDocument(document: FakeDocument): void {
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask()
-    task.resolve(document)
-    return task
-  })
-}
-
 interface SelectionHarnessOptions {
   textItems?: Record<number, string[]>
   textSelectionEnabled?: boolean
@@ -175,7 +167,7 @@ async function mountSelection(options: SelectionHarnessOptions = {}) {
     numPages: 12,
     textItems: options.textItems ?? { 1: ['the', 'quick', 'brown', 'fox'] }
   })
-  serveDocument(document)
+  serveFakeDocument(mocks.getDocument, document)
 
   const view = render(
     <NativeViewerHarness
