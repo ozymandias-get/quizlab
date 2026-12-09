@@ -13,23 +13,13 @@ import { captureCanvasAsBlob } from '@features/pdf/capture/captureCanvasAsBlob'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { stubObjectUrls, stubToBlob } from '../canvasTestUtils'
+
 /** The default threshold production uses; kept in sync via the observed calls. */
 const THRESHOLD = 12_000_000
 
 let calls: { type: string | undefined; quality: unknown }[]
 let restoreObjectUrls: () => void
-
-function stubToBlob(result: 'blob' | 'null' = 'blob') {
-  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
-    this: HTMLCanvasElement,
-    callback: BlobCallback,
-    type?: string,
-    quality?: unknown
-  ) {
-    calls.push({ type, quality })
-    callback(result === 'blob' ? new Blob(['x'], { type: type ?? 'image/png' }) : null)
-  })
-}
 
 function makeCanvas(width: number, height: number) {
   const canvas = document.createElement('canvas')
@@ -40,19 +30,8 @@ function makeCanvas(width: number, height: number) {
 
 describe('captureCanvasAsBlob', () => {
   beforeEach(() => {
-    calls = []
-    stubToBlob('blob')
-    let counter = 0
-    const original = Object.getOwnPropertyDescriptor(URL, 'createObjectURL')
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      writable: true,
-      value: vi.fn(() => `blob:captured-${++counter}`)
-    })
-    restoreObjectUrls = () => {
-      if (original) Object.defineProperty(URL, 'createObjectURL', original)
-      else delete (URL as unknown as Record<string, unknown>).createObjectURL
-    }
+    calls = stubToBlob('blob')
+    restoreObjectUrls = stubObjectUrls()
   })
 
   afterEach(() => {

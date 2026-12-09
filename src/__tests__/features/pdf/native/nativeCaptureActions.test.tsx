@@ -28,6 +28,7 @@ import {
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { stubCanvasBackend } from '../canvasTestUtils'
 import { createFakeDocument, createLoadingTask, serveFakeDocument } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
@@ -110,24 +111,6 @@ function serveDocument(numPages = 12) {
  * production does, and object URLs are recorded rather than allocated.
  */
 let blobUrls = 0
-
-function stubCanvasBackend(): void {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    imageSmoothingEnabled: false,
-    imageSmoothingQuality: 'low',
-    fillStyle: '',
-    drawImage: vi.fn(),
-    fillRect: vi.fn(),
-    canvas: document.createElement('canvas')
-  } as unknown as CanvasRenderingContext2D)
-  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
-    this: HTMLCanvasElement,
-    callback: BlobCallback,
-    type?: string
-  ) {
-    callback(new Blob(['captured'], { type: type ?? 'image/png' }))
-  })
-}
 
 /* ----------------------------------------------------------------- helpers */
 

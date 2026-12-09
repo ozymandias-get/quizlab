@@ -28,6 +28,8 @@ import {
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { stubCanvasBackend, stubObjectUrls, stubToBlob } from '../canvasTestUtils'
+
 const mocks = vi.hoisted(() => ({
   findPageCanvas: vi.fn(),
   loadTemporaryCaptureDocument: vi.fn(),
@@ -101,55 +103,6 @@ function makeMountedCanvas(width: number, height: number) {
   Object.defineProperty(canvas, 'width', { configurable: true, value: width })
   Object.defineProperty(canvas, 'height', { configurable: true, value: height })
   return canvas
-}
-
-/**
- * jsdom ships no 2D backend: `getContext('2d')` reports null and `toBlob` never
- * invokes its callback, so without these stubs every render path bails (or hangs)
- * before doing any work. The stubs record the real drawing calls so the tests
- * assert observable behaviour rather than internals.
- */
-function stubCanvasBackend() {
-  const drawImage = vi.fn()
-  const fillRect = vi.fn()
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    imageSmoothingEnabled: false,
-    imageSmoothingQuality: 'low',
-    fillStyle: '',
-    drawImage,
-    fillRect
-  } as unknown as CanvasRenderingContext2D)
-  return { drawImage, fillRect }
-}
-
-/** Record the (type, quality) pair `toBlob` was called with, and yield a blob. */
-function stubToBlob(result: 'blob' | 'null' = 'blob') {
-  const calls: { type: string | undefined; quality: unknown }[] = []
-  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
-    this: HTMLCanvasElement,
-    callback: BlobCallback,
-    type?: string,
-    quality?: unknown
-  ) {
-    calls.push({ type, quality })
-    callback(result === 'blob' ? new Blob(['page'], { type: type ?? 'image/png' }) : null)
-  })
-  return calls
-}
-
-/** Object URLs are not implemented in jsdom; capture allocates one per result. */
-function stubObjectUrls() {
-  let counter = 0
-  const original = Object.getOwnPropertyDescriptor(URL, 'createObjectURL')
-  Object.defineProperty(URL, 'createObjectURL', {
-    configurable: true,
-    writable: true,
-    value: vi.fn(() => `blob:captured-${++counter}`)
-  })
-  return () => {
-    if (original) Object.defineProperty(URL, 'createObjectURL', original)
-    else delete (URL as unknown as Record<string, unknown>).createObjectURL
-  }
 }
 
 describe('renderPageToImageFallback', () => {
