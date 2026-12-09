@@ -1,6 +1,9 @@
 import { act } from '@testing-library/react'
 import { vi } from 'vitest'
 
+import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
+import { FakeTextLayer } from './nativeTextLayerDouble'
+
 /**
  * Frame helpers for the native PDF tests.
  *
@@ -116,6 +119,17 @@ export function installFakeAnimationFrames(
     drain,
     waitForDrained
   }
+}
+
+/**
+ * The per-test reset every native-viewer suite starts with, in the original
+ * order: clear mocks, reset both layer doubles, install the frame stub.
+ */
+export function resetNativeViewerTestDoubles(): FakeAnimationFrames {
+  vi.clearAllMocks()
+  FakeTextLayer.reset()
+  FakeAnnotationLayer.reset()
+  return installFakeAnimationFrames()
 }
 
 /** Let every already-queued microtask (and React update) settle. */

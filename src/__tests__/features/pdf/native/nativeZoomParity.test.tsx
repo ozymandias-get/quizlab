@@ -10,13 +10,11 @@
  * the controller's own `scale` does not move on those keys.
  */
 import { NativeViewerHarness, createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
-import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
-import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render } from '@testing-library/react'
 import type { NativePdfController } from '@features/pdf/native/useNativePdfController'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
+import { resetNativeViewerTestDoubles, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -46,10 +44,7 @@ const FIT_SCALE = 1.67
 let frames: FakeAnimationFrames
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  FakeTextLayer.reset()
-  FakeAnnotationLayer.reset()
-  frames = installFakeAnimationFrames()
+  frames = resetNativeViewerTestDoubles()
 })
 
 afterEach(() => {

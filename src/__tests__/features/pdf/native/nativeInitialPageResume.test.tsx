@@ -15,14 +15,12 @@
  * the page box — is what is covered.
  */
 import { NativeViewerHarness, createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
-import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
-import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render, waitFor } from '@testing-library/react'
 import type { NativePdfController } from '@features/pdf/native/useNativePdfController'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
+import { resetNativeViewerTestDoubles, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -42,10 +40,7 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
 let frames: FakeAnimationFrames
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  FakeTextLayer.reset()
-  FakeAnnotationLayer.reset()
-  frames = installFakeAnimationFrames()
+  frames = resetNativeViewerTestDoubles()
 })
 
 afterEach(() => {

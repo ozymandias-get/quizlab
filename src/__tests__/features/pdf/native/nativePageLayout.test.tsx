@@ -49,13 +49,11 @@ import {
   createFakeDocument,
   serveFakeDocument
 } from './nativeViewerHarness'
-import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
-import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
+import { resetNativeViewerTestDoubles, type FakeAnimationFrames } from './frameTestUtils'
 
 import type { useNativePdfController } from '@features/pdf/native/useNativePdfController'
 
@@ -77,10 +75,7 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
 let frames: FakeAnimationFrames
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  FakeTextLayer.reset()
-  FakeAnnotationLayer.reset()
-  frames = installFakeAnimationFrames()
+  frames = resetNativeViewerTestDoubles()
 })
 
 afterEach(() => {

@@ -32,7 +32,7 @@ import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
+import { resetNativeViewerTestDoubles, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -75,10 +75,7 @@ function externalLink(id: string, url: string, newWindow = false): FakeAnnotatio
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  FakeTextLayer.reset()
-  FakeAnnotationLayer.reset()
-  frames = installFakeAnimationFrames()
+  frames = resetNativeViewerTestDoubles()
 })
 
 afterEach(() => {
