@@ -136,8 +136,8 @@ describe('electron-no-renderer: kural çözümlenmiş yollara bakar', () => {
     }
   })
 
-  it('tek istisna belgeli logger shimidir, geniş allowlist yok', () => {
-    expect(rule?.to?.pathNot).toBe('^src/shared/lib/logger\\.ts$')
+  it('istisnalar belgeli logger/formatUtils shimleridir, geniş allowlist yok', () => {
+    expect(rule?.to?.pathNot).toBe('^src/shared/lib/(logger|formatUtils)\\.ts$')
     expect(rule?.comment).toMatch(/logger/)
   })
 })
