@@ -53,7 +53,6 @@ export interface RepairStore {
   read: (hostname: string) => AiSelectorConfig | undefined
   /** Number of successful writes, for churn assertions. */
   writeCount: () => number
-  reset: () => void
 }
 
 function cloneConfig(config: AiSelectorConfig): AiSelectorConfig {
@@ -70,7 +69,7 @@ function mergeDefined(base: AiSelectorConfig, patch: AiSelectorConfig): AiSelect
   return next
 }
 
-export interface CreateRepairStoreOptions {
+interface CreateRepairStoreOptions {
   initial: Record<string, AiSelectorConfig>
   /**
    * Simulated main-process latency in ms. A non-zero delay makes the
@@ -110,12 +109,7 @@ export function createRepairStore(options: CreateRepairStoreOptions): RepairStor
       return true
     },
     read: (hostname: string) => (store[hostname] ? cloneConfig(store[hostname]) : undefined),
-    writeCount: () => writes,
-    reset: () => {
-      for (const key of Object.keys(store)) delete store[key]
-      Object.assign(store, cloneConfig(initial))
-      writes = 0
-    }
+    writeCount: () => writes
   }
 }
 

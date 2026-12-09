@@ -36,7 +36,7 @@ export async function flushMicrotasks(turns = 1): Promise<void> {
   })
 }
 
-export const HOST_RECT = { left: 12, top: 20, width: 300, height: 400 }
+const HOST_RECT = { left: 12, top: 20, width: 300, height: 400 }
 
 /** A stub host element reporting HOST_RECT, so geometry syncs are observable. */
 export function createHostElement(): HTMLDivElement {

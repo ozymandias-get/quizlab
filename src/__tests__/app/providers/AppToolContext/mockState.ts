@@ -1,11 +1,9 @@
 import { vi } from 'vitest'
 
-export interface AppToolMockState {
+interface AppToolMockState {
   showError: any
 
   showWarning: any
-
-  startPicker: any
 
   contentController: Element | null
   autoSend: boolean
@@ -20,7 +18,6 @@ export interface AppToolMockState {
 export const mockState: AppToolMockState = {
   showError: vi.fn(),
   showWarning: vi.fn(),
-  startPicker: vi.fn(),
   contentController: null,
   autoSend: false,
   sendTextToAI: vi.fn(),
