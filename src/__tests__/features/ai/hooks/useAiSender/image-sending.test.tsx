@@ -24,6 +24,20 @@ import { setupUseAiSenderMocks } from './sharedTestSetup'
 
 const originalElectronAPI = window.electronAPI
 
+function renderSender(autoSendPreference = false) {
+  return renderHook(
+    () =>
+      useAiSender(
+        mockContentRef,
+        'gpt-4',
+        autoSendPreference,
+        mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
+        'tab-1'
+      ),
+    { wrapper: createWrapper() }
+  )
+}
+
 /** The focus-step result every image send starts with. */
 const focusStepResult = () => ({
   success: true,
@@ -78,19 +92,7 @@ describe('useAiSender - image sending', () => {
       }
     )
 
-    const { result } = renderHook(
-      () =>
-        useAiSender(
-          mockContentRef,
-          'gpt-4',
-          true,
-          mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
-          'tab-1'
-        ),
-      {
-        wrapper: createWrapper()
-      }
-    )
+    const { result } = renderSender(true)
 
     let res: any
     await act(async () => {
@@ -149,19 +151,7 @@ describe('useAiSender - image sending', () => {
       }
     )
 
-    const { result } = renderHook(
-      () =>
-        useAiSender(
-          mockContentRef,
-          'gpt-4',
-          false,
-          mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
-          'tab-1'
-        ),
-      {
-        wrapper: createWrapper()
-      }
-    )
+    const { result } = renderSender()
 
     let res: any
     await act(async () => {
@@ -183,19 +173,7 @@ describe('useAiSender - image sending', () => {
     mockGenerateAutoSendScript.mockResolvedValue('send()')
     queueExecuteResults(focusStepResult(), { success: true, diagnostics: mockScriptDiagnostics })
 
-    const { result } = renderHook(
-      () =>
-        useAiSender(
-          mockContentRef,
-          'gpt-4',
-          false,
-          mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
-          'tab-1'
-        ),
-      {
-        wrapper: createWrapper()
-      }
-    )
+    const { result } = renderSender()
 
     await act(async () => {
       await result.current.sendImageToAI(imageDataUrl, {
@@ -223,19 +201,7 @@ describe('useAiSender - image sending', () => {
       diagnostics: { ...mockScriptDiagnostics, kind: 'auto_send', submitMs: 0 }
     })
 
-    const { result } = renderHook(
-      () =>
-        useAiSender(
-          mockContentRef,
-          'gpt-4',
-          false,
-          mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
-          'tab-1'
-        ),
-      {
-        wrapper: createWrapper()
-      }
-    )
+    const { result } = renderSender()
 
     await act(async () => {
       await result.current.sendImageToAI(imageDataUrl, {

@@ -19,6 +19,20 @@ import { setupUseAiSenderMocks } from './sharedTestSetup'
 
 const originalElectronAPI = window.electronAPI
 
+function renderSender(autoSendPreference = false) {
+  return renderHook(
+    () =>
+      useAiSender(
+        mockContentRef,
+        'gpt-4',
+        autoSendPreference,
+        mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
+        'tab-1'
+      ),
+    { wrapper: createWrapper() }
+  )
+}
+
 describe('useAiSender - text sending', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -30,19 +44,7 @@ describe('useAiSender - text sending', () => {
   })
 
   it('sends text successfully with diagnostics', async () => {
-    const { result } = renderHook(
-      () =>
-        useAiSender(
-          mockContentRef,
-          'gpt-4',
-          false,
-          mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
-          'tab-1'
-        ),
-      {
-        wrapper: createWrapper()
-      }
-    )
+    const { result } = renderSender()
 
     let res: any
     await act(async () => {
@@ -65,10 +67,7 @@ describe('useAiSender - text sending', () => {
 
   it('marks a lost script response as partial so a retry cannot duplicate text', async () => {
     mockContent.executeJavaScript.mockRejectedValueOnce(new Error('connection lost'))
-    const { result } = renderHook(
-      () => useAiSender(mockContentRef, 'gpt-4', true, mockAiRegistry as never, 'tab-1'),
-      { wrapper: createWrapper() }
-    )
+    const { result } = renderSender(true)
     let sent: any
     await act(async () => {
       sent = await result.current.sendTextToAI('hello')
@@ -79,19 +78,7 @@ describe('useAiSender - text sending', () => {
 
   it('injects active prompt if present', async () => {
     mockState.mockUsePrompts.mockReturnValue({ activePromptText: 'Act as a expert' })
-    const { result } = renderHook(
-      () =>
-        useAiSender(
-          mockContentRef,
-          'gpt-4',
-          false,
-          mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
-          'tab-1'
-        ),
-      {
-        wrapper: createWrapper()
-      }
-    )
+    const { result } = renderSender()
 
     await act(async () => {
       await result.current.sendTextToAI('hello')
@@ -107,19 +94,7 @@ describe('useAiSender - text sending', () => {
 
   it('merges local prompt text with active prompt', async () => {
     mockState.mockUsePrompts.mockReturnValue({ activePromptText: 'Act as a expert' })
-    const { result } = renderHook(
-      () =>
-        useAiSender(
-          mockContentRef,
-          'gpt-4',
-          false,
-          mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
-          'tab-1'
-        ),
-      {
-        wrapper: createWrapper()
-      }
-    )
+    const { result } = renderSender()
 
     await act(async () => {
       await result.current.sendTextToAI('hello', {
@@ -139,19 +114,7 @@ describe('useAiSender - text sending', () => {
   it('handles cached config with regex validation', async () => {
     mockContent.getURL.mockReturnValue('https://other.com')
 
-    const { result } = renderHook(
-      () =>
-        useAiSender(
-          mockContentRef,
-          'gpt-4',
-          false,
-          mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
-          'tab-1'
-        ),
-      {
-        wrapper: createWrapper()
-      }
-    )
+    const { result } = renderSender()
 
     let res: any
     await act(async () => {
@@ -167,19 +130,7 @@ describe('useAiSender - text sending', () => {
     mockContent.getURL.mockReturnValue('https://openai.com')
     mockGetAiConfig.mockResolvedValue({ input: '.custom-input', button: '.custom-btn' })
 
-    const { result } = renderHook(
-      () =>
-        useAiSender(
-          mockContentRef,
-          'gpt-4',
-          false,
-          mockAiRegistry as unknown as Parameters<typeof useAiSender>[3],
-          'tab-1'
-        ),
-      {
-        wrapper: createWrapper()
-      }
-    )
+    const { result } = renderSender()
 
     await act(async () => {
       await result.current.sendTextToAI('hello')
