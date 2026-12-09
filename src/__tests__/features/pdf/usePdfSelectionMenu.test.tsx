@@ -50,35 +50,35 @@ function selectionWithEndRect(
   }
 }
 
-describe('usePdfSelectionMenu — positioning', () => {
-  let container: HTMLDivElement
+let container: HTMLDivElement
 
+function setup(props: { zoomToken?: number } = {}) {
+  const containerRef = { current: container }
+  return renderHook(() =>
+    usePdfSelectionMenu({
+      containerRef,
+      pdfFile: { path: 'a.pdf', name: 'a.pdf', streamUrl: 'local://a', size: 100 },
+      currentPage: 11,
+      totalPages: 59,
+      zoomToken: props.zoomToken
+    })
+  )
+}
+
+const position: SelectionPosition = {
+  top: END_RECT.bottom + 8,
+  left: 310,
+  width: 220,
+  height: 20,
+  endRect: END_RECT
+}
+
+describe('usePdfSelectionMenu — positioning', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     document.body.innerHTML = ''
     container = makeContainer()
   })
-
-  function setup(props: { zoomToken?: number } = {}) {
-    const containerRef = { current: container }
-    return renderHook(() =>
-      usePdfSelectionMenu({
-        containerRef,
-        pdfFile: { path: 'a.pdf', name: 'a.pdf', streamUrl: 'local://a', size: 100 },
-        currentPage: 11,
-        totalPages: 59,
-        zoomToken: props.zoomToken
-      })
-    )
-  }
-
-  const position: SelectionPosition = {
-    top: END_RECT.bottom + 8,
-    left: 310,
-    width: 220,
-    height: 20,
-    endRect: END_RECT
-  }
 
   /**
    * `position.top/left` (eski "pill" konumu) seçim bitişinden farklı olabilir —
@@ -277,33 +277,12 @@ describe('usePdfSelectionMenu — positioning', () => {
 })
 
 describe('usePdfSelectionMenu — action contract', () => {
-  let container: HTMLDivElement
-
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.queueTextForAi.mockReturnValue(true)
     document.body.innerHTML = ''
     container = makeContainer()
   })
-
-  function setup() {
-    return renderHook(() =>
-      usePdfSelectionMenu({
-        containerRef: { current: container },
-        pdfFile: { path: 'a.pdf', name: 'a.pdf', streamUrl: 'local://a', size: 100 },
-        currentPage: 11,
-        totalPages: 59
-      })
-    )
-  }
-
-  const position: SelectionPosition = {
-    top: END_RECT.bottom + 8,
-    left: 310,
-    width: 220,
-    height: 20,
-    endRect: END_RECT
-  }
 
   it('"Taslağa Ekle" queues the snapshot, closes the menu and never triggers a send', () => {
     const removeAllRanges = vi.fn()

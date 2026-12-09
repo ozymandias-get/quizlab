@@ -393,42 +393,26 @@ describe('PdfToolbar', () => {
     })
 
     it('keeps two viewers with different documents from sharing one query', async () => {
+      const propsFor = (path: string, streamUrl: string) =>
+        ({
+          pdfFile: { path, name: path, streamUrl },
+          panMode: false,
+          onTogglePanMode: vi.fn(),
+          currentPage: 1,
+          totalPages: 5,
+          onPreviousPage: vi.fn(),
+          onNextPage: vi.fn(),
+          onJumpToPage: vi.fn(),
+          highlight: vi.fn(),
+          clearHighlights: vi.fn(),
+          ZoomIn,
+          ZoomOut,
+          CurrentScale
+        }) as React.ComponentProps<typeof PdfToolbar>
       const drawTwo = (first: string, second: string) => (
         <TooltipProvider>
-          <PdfToolbar
-            {...({
-              pdfFile: { path: first, name: first, streamUrl: 'blob:a' },
-              panMode: false,
-              onTogglePanMode: vi.fn(),
-              currentPage: 1,
-              totalPages: 5,
-              onPreviousPage: vi.fn(),
-              onNextPage: vi.fn(),
-              onJumpToPage: vi.fn(),
-              highlight: vi.fn(),
-              clearHighlights: vi.fn(),
-              ZoomIn,
-              ZoomOut,
-              CurrentScale
-            } as React.ComponentProps<typeof PdfToolbar>)}
-          />
-          <PdfToolbar
-            {...({
-              pdfFile: { path: second, name: second, streamUrl: 'blob:b' },
-              panMode: false,
-              onTogglePanMode: vi.fn(),
-              currentPage: 1,
-              totalPages: 5,
-              onPreviousPage: vi.fn(),
-              onNextPage: vi.fn(),
-              onJumpToPage: vi.fn(),
-              highlight: vi.fn(),
-              clearHighlights: vi.fn(),
-              ZoomIn,
-              ZoomOut,
-              CurrentScale
-            } as React.ComponentProps<typeof PdfToolbar>)}
-          />
+          <PdfToolbar {...propsFor(first, 'blob:a')} />
+          <PdfToolbar {...propsFor(second, 'blob:b')} />
         </TooltipProvider>
       )
 
