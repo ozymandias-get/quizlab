@@ -19,20 +19,9 @@
  * this file now owns only the privacy rules it does not share with its sibling.
  */
 import { ESLint } from 'eslint'
-import { createRequire } from 'node:module'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-// The cruiser config is plain JS with no type declarations; load it as-is
-// rather than widening `*.cjs` to `any` project-wide.
-const require = createRequire(import.meta.url)
-const depcruiseConfig = require('../../../config/dependency-cruiser.cjs') as {
-  forbidden: Array<{
-    name: string
-    severity?: string
-    from?: { pathNot?: string }
-    to?: { couldNotResolve?: boolean; path?: string; pathNot?: string }
-  }>
-}
+import { depcruiseConfig } from './depcruiseConfig.test-helpers'
 
 const FEATURE_DIRS = ['ai', 'pdf', 'settings', 'screenshot', 'automation', 'onboarding']
 

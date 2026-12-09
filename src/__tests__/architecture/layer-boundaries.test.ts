@@ -26,7 +26,6 @@
  * the patterns the sibling blocks hold are still in the effective config here.
  */
 import { readFileSync, readdirSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -34,22 +33,10 @@ import { ESLint } from 'eslint'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import packageJson from '../../../package.json'
+import { depcruiseConfig } from './depcruiseConfig.test-helpers'
 
-const require = createRequire(import.meta.url)
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const sharedRoot = join(repoRoot, 'src', 'shared')
-
-interface Rule {
-  name?: string
-  from?: { path?: string; pathNot?: string }
-  to?: { path?: string; pathNot?: string }
-  severity?: string
-}
-
-const depcruiseConfig = require('../../../config/dependency-cruiser.cjs') as {
-  forbidden: Rule[]
-  options: { tsPreCompilationDeps?: boolean }
-}
 
 const TIMEOUT = 120_000
 

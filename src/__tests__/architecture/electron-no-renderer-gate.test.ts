@@ -15,26 +15,14 @@
  * kalıcı dosya eklenmez.
  */
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-const require = createRequire(import.meta.url)
+import { depcruiseConfig } from './depcruiseConfig.test-helpers'
+
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-
-interface Rule {
-  name?: string
-  severity?: string
-  comment?: string
-  from?: { path?: string; pathNot?: string }
-  to?: { path?: string; pathNot?: string }
-}
-
-const depcruiseConfig = require('../../../config/dependency-cruiser.cjs') as {
-  forbidden: Rule[]
-}
 
 const TIMEOUT = 120_000
 
