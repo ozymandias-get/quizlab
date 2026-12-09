@@ -17,15 +17,12 @@ import {
   parseSelectorTransferPayload
 } from '../../../features/ai/selectorIngest.js'
 
-const CHATGPT: SelectorSiteTarget = {
-  siteId: 'chatgpt',
-  displayName: 'ChatGPT',
-  hostname: 'chatgpt.com',
-  hosts: ['chatgpt.com', 'openai.com'],
-  fields: ['input', 'button'],
-  canonicalHostname: 'openai.com',
-  submitMode: 'mixed'
-}
+import {
+  BUTTON_FINGERPRINT,
+  CHATGPT,
+  INPUT_FINGERPRINT,
+  pairPayload
+} from '../../selectorIngestTestHelpers.js'
 
 const KIMI: SelectorSiteTarget = {
   siteId: 'kimi',
@@ -37,14 +34,6 @@ const KIMI: SelectorSiteTarget = {
   submitMode: 'enter_key'
 }
 
-const INPUT_FINGERPRINT = {
-  tag: 'textarea',
-  dataTestId: 'prompt',
-  placeholder: 'Ask anything'
-}
-
-const BUTTON_FINGERPRINT = { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
-
 function payload(overrides: Record<string, unknown> = {}) {
   return {
     version: 1,
@@ -54,29 +43,6 @@ function payload(overrides: Record<string, unknown> = {}) {
     selector: '#composer',
     candidates: ['#composer', 'textarea[data-testid="prompt"]'],
     fingerprint: INPUT_FINGERPRINT,
-    sourceUrl: 'https://chatgpt.com/',
-    ...overrides
-  }
-}
-
-function pairPayload(overrides: Record<string, unknown> = {}) {
-  return {
-    version: 1,
-    requestId: 'request-0123456789abcdef',
-    hostname: 'chatgpt.com',
-    field: 'pair',
-    input: {
-      selector: '#composer',
-      candidates: ['#composer'],
-      fingerprint: INPUT_FINGERPRINT,
-      sourceUrl: 'https://chatgpt.com/'
-    },
-    button: {
-      selector: '#send',
-      candidates: ['#send'],
-      fingerprint: BUTTON_FINGERPRINT,
-      sourceUrl: 'https://chatgpt.com/'
-    },
     sourceUrl: 'https://chatgpt.com/',
     ...overrides
   }

@@ -63,6 +63,28 @@ export function guestStubPreamble(opts: {
   `
 }
 
+/**
+ * Keeps a send button present exactly while the composer holds text — the
+ * dynamic-button shape automatic discovery must not probe into existence.
+ * Returns the sync callback to run once and wire to a MutationObserver.
+ */
+export function syncSendButton(composer: Element, controls: Element): () => void {
+  return () => {
+    const text = composer.textContent || ''
+    const existing = controls.querySelector('[data-testid="send"]')
+    if (text.length > 0 && !existing) {
+      const button = document.createElement('button')
+      button.setAttribute('data-testid', 'send')
+      button.setAttribute('type', 'submit')
+      button.setAttribute('aria-label', 'Send message')
+      stubRect(button, 722, 730, 40, 40)
+      controls.append(button)
+    } else if (text.length === 0 && existing) {
+      existing.remove()
+    }
+  }
+}
+
 /** A visible "Send message" button with a measurable size. */
 export function makeInteractiveButton(doc: Document = document): HTMLButtonElement {
   const button = doc.createElement('button')

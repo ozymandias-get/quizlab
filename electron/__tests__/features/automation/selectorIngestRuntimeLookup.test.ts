@@ -11,23 +11,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { AiSelectorConfig, AutomationConfig } from '@shared-core/types'
 
-import type { SelectorSiteTarget } from '../../../features/ai/selectorTargets.js'
 import { generateValidateSelectorsScript } from '../../../features/automation/automationScripts/generators/validate.js'
 import { serializeAutomationConfig } from '../../../features/automation/scripts/config.js'
 import { createSelectorIngest } from '../../../features/ai/selectorIngest.js'
 
-const CHATGPT: SelectorSiteTarget = {
-  siteId: 'chatgpt',
-  displayName: 'ChatGPT',
-  hostname: 'chatgpt.com',
-  hosts: ['chatgpt.com', 'openai.com'],
-  fields: ['input', 'button'],
-  canonicalHostname: 'openai.com',
-  submitMode: 'mixed'
-}
-
-const INPUT_FINGERPRINT = { tag: 'textarea', dataTestId: 'prompt', placeholder: 'Ask anything' }
-const BUTTON_FINGERPRINT = { tag: 'button', type: 'submit', ariaLabel: 'Send message' }
+import {
+  BUTTON_FINGERPRINT,
+  CHATGPT,
+  INPUT_FINGERPRINT,
+  pairPayload
+} from '../../selectorIngestTestHelpers.js'
 
 const DOM = `
   <form>
@@ -38,28 +31,6 @@ const DOM = `
 
 function resetAutomationCache(): void {
   delete (window as { __quizlabReaderAutomationCache?: unknown }).__quizlabReaderAutomationCache
-}
-
-function pairPayload() {
-  return {
-    version: 1,
-    requestId: 'runtime-lookup-0123456789',
-    hostname: 'chatgpt.com',
-    field: 'pair',
-    input: {
-      selector: '#composer',
-      candidates: ['#composer'],
-      fingerprint: INPUT_FINGERPRINT,
-      sourceUrl: 'https://chatgpt.com/'
-    },
-    button: {
-      selector: '#send',
-      candidates: ['#send'],
-      fingerprint: BUTTON_FINGERPRINT,
-      sourceUrl: 'https://chatgpt.com/'
-    },
-    sourceUrl: 'https://chatgpt.com/'
-  }
 }
 
 async function directPatch(existing?: AiSelectorConfig): Promise<AiSelectorConfig> {

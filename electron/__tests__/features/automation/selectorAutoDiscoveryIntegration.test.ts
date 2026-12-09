@@ -50,7 +50,7 @@ import {
   discoverSelectorsForHost
 } from '../../../features/ai/selectorAutoDiscovery.js'
 
-import { stubRect } from './guestTestHelpers'
+import { stubRect, syncSendButton } from './guestTestHelpers'
 
 /**
  * A ChatGPT-like composer whose send control is rendered only while text
@@ -77,20 +77,7 @@ function buildDynamicPage() {
   stubRect(composer, 720, 20, 600, 48)
   stubRect(controls, 720, 640, 120, 48)
 
-  const sync = () => {
-    const text = composer.textContent || ''
-    const existing = controls.querySelector('[data-testid="send"]')
-    if (text.length > 0 && !existing) {
-      const button = document.createElement('button')
-      button.setAttribute('data-testid', 'send')
-      button.setAttribute('type', 'submit')
-      button.setAttribute('aria-label', 'Send message')
-      stubRect(button, 722, 730, 40, 40)
-      controls.append(button)
-    } else if (text.length === 0 && existing) {
-      existing.remove()
-    }
-  }
+  const sync = syncSendButton(composer, controls)
   sync()
   new MutationObserver(sync).observe(composer, {
     childList: true,
