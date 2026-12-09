@@ -41,15 +41,16 @@ describe('PromptItem ordering', () => {
     expect(onDragEnd).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the arrow buttons as the keyboard order controls', () => {
+  it('keeps the arrow buttons as keyboard order controls and deletes by id', () => {
     const onMoveUp = vi.fn()
     const onMoveDown = vi.fn()
+    const onDelete = vi.fn()
     render(
       <PromptItem
         prompt={{ id: 'p1', text: 'Explain this' }}
         isSelected={false}
         onSelect={vi.fn()}
-        onDelete={vi.fn()}
+        onDelete={onDelete}
         onMoveUp={onMoveUp}
         onMoveDown={onMoveDown}
         canMoveUp
@@ -60,25 +61,10 @@ describe('PromptItem ordering', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'move_up' }))
     fireEvent.click(screen.getByRole('button', { name: 'move_down' }))
+    fireEvent.click(screen.getByRole('button', { name: 'delete' }))
 
     expect(onMoveUp).toHaveBeenCalledTimes(1)
     expect(onMoveDown).toHaveBeenCalledTimes(1)
-  })
-
-  it('deletes by id without needing a mouse event', () => {
-    const onDelete = vi.fn()
-    render(
-      <PromptItem
-        prompt={{ id: 'p1', text: 'Explain this' }}
-        isSelected={false}
-        onSelect={vi.fn()}
-        onDelete={onDelete}
-        t={t}
-      />
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'delete' }))
-
     expect(onDelete).toHaveBeenCalledWith('p1')
   })
 })

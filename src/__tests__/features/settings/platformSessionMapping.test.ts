@@ -38,13 +38,10 @@ describe('platform session mapping', () => {
     expect(findPlatformSessionView('chatgpt', [GOOGLE_VIEW, CHATGPT_VIEW])).toBe(CHATGPT_VIEW)
   })
 
-  it('maps every Google app to the one shared row', () => {
+  it('maps every Google app to the one shared row, exposed exactly once', () => {
     for (const appId of ['gemini', 'aistudio', 'gdrive', 'notebooklm']) {
       expect(findPlatformSessionView(appId, [GOOGLE_VIEW, CHATGPT_VIEW])).toBe(GOOGLE_VIEW)
     }
-  })
-
-  it('exposes the Google row exactly once', () => {
     const map = buildPlatformSessionMap([GOOGLE_VIEW, CHATGPT_VIEW])
     expect(map.get('gemini')).toBe(GOOGLE_VIEW)
     expect(map.get('gdrive')).toBe(GOOGLE_VIEW)

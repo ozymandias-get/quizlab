@@ -94,29 +94,23 @@ describe('useSiteSessionsState', () => {
     mockConfirm.mockResolvedValue(true)
   })
 
-  it('distinguishes the first load from a ready empty list', () => {
-    mockQuery.hasData = false
+  it.each([
+    ['distinguishes the first load from a ready empty list', false, false, 'loading', []],
+    ['reports a failed query when no cached data exists', false, true, 'error', null],
+    [
+      'keeps cached rows usable when a background refetch fails',
+      true,
+      true,
+      'ready',
+      [CHATGPT_VIEW, GOOGLE_VIEW]
+    ]
+  ] as const)('%s', (_label, hasData, isError, expectedState, expectedViews) => {
+    mockQuery.hasData = hasData
+    mockQuery.isError = isError
     const { result } = renderHook(() => useSiteSessionsState(), { wrapper })
 
-    expect(result.current.queryState).toBe('loading')
-    expect(result.current.views).toEqual([])
-  })
-
-  it('reports a failed query when no cached data exists', () => {
-    mockQuery.hasData = false
-    mockQuery.isError = true
-    const { result } = renderHook(() => useSiteSessionsState(), { wrapper })
-
-    expect(result.current.queryState).toBe('error')
-  })
-
-  it('keeps cached rows usable when a background refetch fails', () => {
-    mockQuery.hasData = true
-    mockQuery.isError = true
-    const { result } = renderHook(() => useSiteSessionsState(), { wrapper })
-
-    expect(result.current.queryState).toBe('ready')
-    expect(result.current.views).toEqual([CHATGPT_VIEW, GOOGLE_VIEW])
+    expect(result.current.queryState).toBe(expectedState)
+    if (expectedViews !== null) expect(result.current.views).toEqual(expectedViews)
   })
 
   it('turns the import of a site on', async () => {
