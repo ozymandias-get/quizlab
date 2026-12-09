@@ -61,6 +61,12 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } })
 }))
 
+function resetAiViewClientMocks(): void {
+  vi.clearAllMocks()
+  aiViewClient.attach.mockResolvedValue(freshAttachResponse())
+  aiViewClient.onEvent.mockImplementation(() => () => {})
+}
+
 const baseOptions = {
   viewId: 'tab-1',
   source: { kind: 'ai-platform' as const, modelId: 'chatgpt' },
@@ -93,11 +99,7 @@ async function mount(options = {}, attachHost = true) {
 const lastSync = () => aiViewClient.syncHost.mock.calls.at(-1)?.[0]
 
 describe('useManagedContentView - view lifecycle', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    aiViewClient.attach.mockResolvedValue(freshAttachResponse())
-    aiViewClient.onEvent.mockImplementation(() => () => {})
-  })
+  beforeEach(resetAiViewClientMocks)
 
   it('creates exactly one managed view per mount', async () => {
     const { rerender } = await mount()
@@ -178,11 +180,7 @@ describe('useManagedContentView - view lifecycle', () => {
 })
 
 describe('useManagedContentView - native visibility', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    aiViewClient.attach.mockResolvedValue(freshAttachResponse())
-    aiViewClient.onEvent.mockImplementation(() => () => {})
-  })
+  beforeEach(resetAiViewClientMocks)
 
   it('publishes the host geometry once the view is loaded', async () => {
     await mount()
@@ -290,11 +288,7 @@ describe('useManagedContentView - controller exposure', () => {
  * to a generation, and none of it may survive into the next one.
  */
 describe('useManagedContentView - a replacement WebContents', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    aiViewClient.attach.mockResolvedValue(freshAttachResponse())
-    aiViewClient.onEvent.mockImplementation(() => () => {})
-  })
+  beforeEach(resetAiViewClientMocks)
 
   afterEach(() => {
     vi.useRealTimers()
@@ -454,11 +448,7 @@ describe('useManagedContentView - a replacement WebContents', () => {
 })
 
 describe('useManagedContentView - host geometry ordering', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    aiViewClient.attach.mockResolvedValue(freshAttachResponse())
-    aiViewClient.onEvent.mockImplementation(() => () => {})
-  })
+  beforeEach(resetAiViewClientMocks)
 
   it('applies geometry published while the manager still had no view for the id', async () => {
     // `syncAiViewHost` drops a message naming a view it does not own yet, and the
