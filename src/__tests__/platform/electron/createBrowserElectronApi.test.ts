@@ -15,7 +15,6 @@ describe('createBrowserElectronApi', () => {
     } else {
       delete (navigator as unknown as Record<string, unknown>).clipboard
     }
-    vi.restoreAllMocks()
   })
 
   it('blocks unsafe external URL protocols', async () => {

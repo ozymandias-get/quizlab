@@ -46,8 +46,6 @@ describe('useSiteSessionApi', () => {
   let onChanged: (() => void) | null
 
   beforeEach(() => {
-    vi.restoreAllMocks()
-
     ;({ queryClient, wrapper } = createQueryClientWrapper())
 
     onChanged = null

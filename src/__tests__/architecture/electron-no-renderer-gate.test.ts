@@ -100,19 +100,15 @@ async function cruiseProbes(): Promise<CruiseViolation[]> {
 describe('electron-no-renderer: kural çözümlenmiş yollara bakar', () => {
   const rule = depcruiseConfig.forbidden.find((r) => r.name === 'electron-no-renderer')
 
-  it('kural mevcut ve blocking şiddette', () => {
+  it('kural blocking, electron katmanından çıkar ve çözümlenmiş src/ yollarına bakar', () => {
     expect(rule).toBeDefined()
     expect(rule?.severity).toBe('error')
-  })
-
-  it('electron katmanından çıkar', () => {
     expect(rule?.from?.path).toBe('^electron/')
-  })
-
-  it('alias desenine değil çözümlenmiş src/ yollarına bakar', () => {
     // Ölü desen `^@…` idi: çözümleme sonrası hiçbir modül @ ile başlamaz.
     expect(rule?.to?.path).not.toMatch(/^\^@/)
     expect(rule?.to?.path).toBe('^src/(app|features|shared|platform)/')
+    expect(rule?.to?.pathNot).toBe('^src/shared/lib/(logger|formatUtils)\\.ts$')
+    expect(rule?.comment).toMatch(/logger/)
   })
 
   it('desen çözümlenmiş renderer yollarıyla eşleşir, shared-core ile eşleşmez', () => {
@@ -134,11 +130,6 @@ describe('electron-no-renderer: kural çözümlenmiş yollara bakar', () => {
       // kapsamadığını gösteriyoruz (src/shared/lib/logger.ts pathNot'a takılır).
       if (resolved !== 'src/shared/lib/logger.ts') expect(to.test(resolved)).toBe(false)
     }
-  })
-
-  it('istisnalar belgeli logger/formatUtils shimleridir, geniş allowlist yok', () => {
-    expect(rule?.to?.pathNot).toBe('^src/shared/lib/(logger|formatUtils)\\.ts$')
-    expect(rule?.comment).toMatch(/logger/)
   })
 })
 

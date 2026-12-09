@@ -29,7 +29,7 @@ describe('useDebouncedValue', () => {
     expect(result.current).toBe('initial')
   })
 
-  it('does not update before the delay elapses', () => {
+  it('emits only once the delay fully elapses', () => {
     const { result, rerender } = renderDebounced()
     rerender({ value: 'b' })
     // 199ms < 200ms — no emit yet
@@ -37,13 +37,8 @@ describe('useDebouncedValue', () => {
       vi.advanceTimersByTime(199)
     })
     expect(result.current).toBe('a')
-  })
-
-  it('emits the latest value after the delay elapses', () => {
-    const { result, rerender } = renderDebounced()
-    rerender({ value: 'b' })
     act(() => {
-      vi.advanceTimersByTime(200)
+      vi.advanceTimersByTime(1)
     })
     expect(result.current).toBe('b')
   })
@@ -67,15 +62,14 @@ describe('useDebouncedValue', () => {
   })
 
   it('cancels a pending update when the component unmounts', () => {
-    const { result, rerender, unmount } = renderDebounced()
+    const { rerender, unmount } = renderDebounced()
     rerender({ value: 'b' })
+    expect(vi.getTimerCount()).toBe(1)
+
     unmount()
-    // Should not throw; the cleanup callback clears the pending timer.
-    act(() => {
-      vi.advanceTimersByTime(200)
-    })
-    // After unmount, we can only check that the last value is still 'a' (pre-unmount).
-    expect(result.current).toBe('a')
+
+    // The cleanup clears the pending timer, so nothing can fire afterwards.
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('emits immediately when delayMs is 0', () => {

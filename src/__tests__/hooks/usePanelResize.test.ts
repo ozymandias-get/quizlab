@@ -50,7 +50,6 @@ describe('usePanelResize', () => {
     document.body.classList.remove('panel-resizing')
     document.body.style.cursor = ''
     document.body.style.userSelect = ''
-    vi.restoreAllMocks()
   })
 
   it('should initialize with default width', () => {

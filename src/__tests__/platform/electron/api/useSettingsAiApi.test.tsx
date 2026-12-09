@@ -43,7 +43,6 @@ describe('useSettingsAiApi', () => {
   const mockConfig = { inputSelector: 'textarea', buttonSelector: 'button' }
 
   beforeEach(() => {
-    vi.restoreAllMocks()
     showSuccessMock.mockReset()
     showErrorMock.mockReset()
     tMock.mockClear()

@@ -8,14 +8,10 @@
 import { useToastActions, useToastList, useToastStore } from '@shared/stores/toastStore'
 
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 beforeEach(() => {
   useToastStore.setState({ toasts: [] })
-})
-
-afterEach(() => {
-  vi.restoreAllMocks()
 })
 
 let testSeq = 0

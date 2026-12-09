@@ -11,14 +11,8 @@ function createEvent<T extends Event>(type: string, props: Record<string, unknow
   return event as T
 }
 
-function dispatchUnhandledRejection(reason: unknown, preventDefault = false): void {
-  const promise = Promise.reject(reason)
-  promise.catch(() => {}) // keep the test runner from flagging a real unhandled rejection
-  const event = createEvent<PromiseRejectionEvent>('unhandledrejection', {
-    promise,
-    reason,
-    defaultPrevented: false
-  })
+/** Dispatches `event`; when `preventDefault`, marks it default-prevented first. */
+function dispatch(event: Event, preventDefault = false): void {
   if (preventDefault) {
     event.preventDefault = () => {
       Object.defineProperty(event, 'defaultPrevented', { value: true })
@@ -28,19 +22,24 @@ function dispatchUnhandledRejection(reason: unknown, preventDefault = false): vo
   window.dispatchEvent(event)
 }
 
+function dispatchUnhandledRejection(reason: unknown, preventDefault = false): void {
+  const promise = Promise.reject(reason)
+  promise.catch(() => {}) // keep the test runner from flagging a real unhandled rejection
+  const event = createEvent<PromiseRejectionEvent>('unhandledrejection', {
+    promise,
+    reason,
+    defaultPrevented: false
+  })
+  dispatch(event, preventDefault)
+}
+
 function dispatchWindowError(message: string, preventDefault = false): void {
   const event = createEvent<ErrorEvent>('error', {
     message,
     error: new Error(message),
     defaultPrevented: false
   })
-  if (preventDefault) {
-    event.preventDefault = () => {
-      Object.defineProperty(event, 'defaultPrevented', { value: true })
-    }
-    event.preventDefault()
-  }
-  window.dispatchEvent(event)
+  dispatch(event, preventDefault)
 }
 
 describe('installGlobalErrorHandlers', () => {

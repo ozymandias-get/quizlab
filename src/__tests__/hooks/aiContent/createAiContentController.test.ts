@@ -48,13 +48,8 @@ const freshAttachResponse = (generation: number, currentUrl: string) => ({
   error: null
 })
 
-const freshResponse = (generation: number): AiViewAttachResponse => ({
-  generation,
-  currentUrl: 'https://chatgpt.com/',
-  isLoading: true,
-  hasLoadedOnce: false,
-  error: null
-})
+const freshResponse = (generation: number): AiViewAttachResponse =>
+  freshAttachResponse(generation, 'https://chatgpt.com/')
 
 /** An attach whose answer the test decides when to deliver. */
 function deferredAttach() {

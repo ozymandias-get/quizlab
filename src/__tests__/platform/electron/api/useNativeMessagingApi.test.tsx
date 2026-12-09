@@ -30,8 +30,6 @@ describe('useNativeMessagingApi', () => {
   let mockNativeMessaging: any
 
   beforeEach(() => {
-    vi.restoreAllMocks()
-
     wrapper = createQueryClientWrapper().wrapper
 
     mockNativeMessaging = {

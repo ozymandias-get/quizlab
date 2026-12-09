@@ -40,7 +40,6 @@ describe('useAiApi', () => {
   }
 
   beforeEach(() => {
-    vi.restoreAllMocks()
     showSuccessMock.mockReset()
     showErrorMock.mockReset()
     tMock.mockClear()

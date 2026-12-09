@@ -47,9 +47,11 @@ describe('useAiSurfaceMount', () => {
   it('does not mount if unmounted before the timer fires', () => {
     withIdleStubs({ ric: undefined }, () => {
       const { result, unmount } = renderHook(() => useAiSurfaceMount())
+      expect(vi.getTimerCount()).toBe(1)
 
-      // Unmount before the timer fires
+      // Unmount before the timer fires: the fallback timeout is cleared.
       unmount()
+      expect(vi.getTimerCount()).toBe(0)
 
       // Advance the timer
       act(() => {

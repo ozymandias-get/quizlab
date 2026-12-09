@@ -167,22 +167,14 @@ describe('appearanceStore', () => {
     })
 
     it('resolves system from the OS preference', () => {
+      // Production only reads `.matches` (appearanceStore.ts); the global
+      // afterEach in setup.ts restores this spy.
       vi.spyOn(window, 'matchMedia').mockImplementation(
         (query: string) =>
-          ({
-            matches: query.includes('light'),
-            media: query,
-            onchange: null,
-            addEventListener: vi.fn(),
-            removeEventListener: vi.fn(),
-            addListener: vi.fn(),
-            removeListener: vi.fn(),
-            dispatchEvent: vi.fn()
-          }) as unknown as MediaQueryList
+          ({ matches: query.includes('light'), media: query }) as unknown as MediaQueryList
       )
 
       expect(resolveThemeMode('system')).toBe('light')
-      vi.restoreAllMocks()
     })
   })
 
@@ -205,7 +197,7 @@ describe('appearanceStore', () => {
       expect(useAppearance.getState().focusMode).toBeNull()
     })
 
-    it('sets and clears focus mode', () => {
+    it('sets, clears and toggles focus mode', () => {
       useAppearance.getState().setFocusMode('pdf')
       expect(useAppearance.getState().focusMode).toBe('pdf')
 
@@ -214,15 +206,10 @@ describe('appearanceStore', () => {
 
       useAppearance.getState().setFocusMode(null)
       expect(useAppearance.getState().focusMode).toBeNull()
-    })
 
-    it('toggles focus mode on', () => {
       useAppearance.getState().toggleFocusMode('pdf')
       expect(useAppearance.getState().focusMode).toBe('pdf')
-    })
 
-    it('toggles focus mode off when same mode', () => {
-      useAppearance.getState().toggleFocusMode('pdf')
       useAppearance.getState().toggleFocusMode('pdf')
       expect(useAppearance.getState().focusMode).toBeNull()
     })

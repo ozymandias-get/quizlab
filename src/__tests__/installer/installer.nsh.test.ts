@@ -37,37 +37,31 @@ function indexOfOrFail(source: string, needle: string): number {
 }
 
 describe('installer.nsh context-menu preference', () => {
-  it('keeps the per-user verb scope', () => {
+  it('captures the previous install and preference before the old uninstaller runs', () => {
+    expect(installer).toMatch(/!macro customInit/)
+    for (const literal of [
+      '${INSTALL_REGISTRY_KEY}',
+      '${UNINSTALL_REGISTRY_KEY}',
+      '$QuizlabHadPreviousInstall',
+      '$QuizlabPdfMenuPreference',
+      'EnumRegKey $0 HKCU "Software" 0',
+      'StrCpy $QuizlabPdfMenuPreference "unknown"',
+      'ReadRegStr $QuizlabPdfMenuLabel HKCU "${QUIZLAB_PDF_MENU_KEY}" ""',
+      `ReadRegStr $QuizlabPdfMenuCommand HKCU "\${QUIZLAB_PDF_MENU_KEY}\\command" ""`,
+      '${OrIf} $QuizlabPdfMenuCommand != ""',
+      'EnumRegKey $1 HKCU "Software\\Classes\\SystemFileAssociations\\.pdf\\shell" $0',
+      'StrCmp $1 "QuizlabReader"'
+    ]) {
+      expect(installer).toContain(literal)
+    }
+  })
+
+  it('keeps the per-user verb scope and does not recreate a disabled entry', () => {
     expect(installer).toContain(
       'Software\\Classes\\SystemFileAssociations\\.pdf\\shell\\QuizlabReader'
     )
     expect(installer).not.toMatch(/WriteReg(?:Str|DWORD|ExpandStr)\s+HKLM/i)
     expect(installer).not.toMatch(/SetRegView\s+64/i)
-  })
-
-  it('captures the previous install and preference before the old uninstaller runs', () => {
-    expect(installer).toMatch(/!macro customInit/)
-    expect(installer).toContain('${INSTALL_REGISTRY_KEY}')
-    expect(installer).toContain('${UNINSTALL_REGISTRY_KEY}')
-    expect(installer).toContain('$QuizlabHadPreviousInstall')
-    expect(installer).toContain('$QuizlabPdfMenuPreference')
-  })
-
-  it('probes registry readability and reads both label and command', () => {
-    expect(installer).toContain('EnumRegKey $0 HKCU "Software" 0')
-    expect(installer).toContain('StrCpy $QuizlabPdfMenuPreference "unknown"')
-    expect(installer).toContain('ReadRegStr $QuizlabPdfMenuLabel HKCU "${QUIZLAB_PDF_MENU_KEY}" ""')
-    expect(installer).toContain(
-      `ReadRegStr $QuizlabPdfMenuCommand HKCU "\${QUIZLAB_PDF_MENU_KEY}\\command" ""`
-    )
-    expect(installer).toContain('${OrIf} $QuizlabPdfMenuCommand != ""')
-    expect(installer).toContain(
-      'EnumRegKey $1 HKCU "Software\\Classes\\SystemFileAssociations\\.pdf\\shell" $0'
-    )
-    expect(installer).toContain('StrCmp $1 "QuizlabReader"')
-  })
-
-  it('does not recreate the entry when the user disabled it', () => {
     expect(installer).toMatch(/\$QuizlabPdfMenuPreference == "0"/)
     expect(installer).toContain('DeleteRegKey HKCU "${QUIZLAB_PDF_MENU_KEY}"')
     expect(installer).toContain(

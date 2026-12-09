@@ -46,7 +46,6 @@ describe('useSettingsSystemApi', () => {
   let mockElectronApi: any
 
   beforeEach(() => {
-    vi.restoreAllMocks()
     showSuccessMock.mockReset()
     showErrorMock.mockReset()
     tMock.mockClear()

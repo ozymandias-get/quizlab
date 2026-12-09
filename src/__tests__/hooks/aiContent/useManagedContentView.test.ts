@@ -3,7 +3,7 @@ import type { AiContentController } from '@shared-core/types/aiContent'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { flushMicrotasks } from './aiContent.test-helpers'
+import { createHostElement, flushMicrotasks } from './aiContent.test-helpers'
 
 const { useManagedContentView } = await import('@shared/hooks/aiContent/useManagedContentView')
 
@@ -71,21 +71,6 @@ const baseOptions = {
   isEnabled: true,
   isHostOwner: true,
   visible: true
-}
-
-const HOST_RECT = { left: 12, top: 20, width: 300, height: 400 }
-
-function createHostElement(): HTMLDivElement {
-  return {
-    getBoundingClientRect: () => ({
-      ...HOST_RECT,
-      right: HOST_RECT.left + HOST_RECT.width,
-      bottom: HOST_RECT.top + HOST_RECT.height,
-      x: HOST_RECT.left,
-      y: HOST_RECT.top,
-      toJSON: () => ({})
-    })
-  } as unknown as HTMLDivElement
 }
 
 /** Mounts the hook with a real host element so geometry actually syncs. */

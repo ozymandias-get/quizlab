@@ -23,7 +23,6 @@ describe('useElectron', () => {
   let mockElectronApi: any
 
   beforeEach(() => {
-    vi.restoreAllMocks()
     showErrorMock.mockReset()
 
     wrapper = createQueryClientWrapper().wrapper

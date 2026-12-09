@@ -5,7 +5,7 @@ import {
 } from '@shared/hooks/useLocalStorage'
 
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Simulate a StorageEvent for cross-tab sync testing. */
 function fireStorageEvent(key: string, value: string | null): void {
@@ -20,10 +20,6 @@ function fireLocalStorageSyncEvent(key: string, value: string): void {
 beforeEach(() => {
   window.localStorage.clear()
   vi.clearAllMocks()
-})
-
-afterEach(() => {
-  vi.restoreAllMocks()
 })
 
 describe('useLocalStorage - Extended Tests', () => {
@@ -249,27 +245,18 @@ describe('useLocalStorageBoolean - Extended Tests', () => {
     expect(result.current[0]).toBe(expected)
   })
 
-  it('toggle function flips the value both ways', () => {
+  it('toggle function flips the value both ways and persists', () => {
     const { result } = renderHook(() => useLocalStorageBoolean('bool-toggle', false))
 
     act(() => {
       result.current[2]()
     })
     expect(result.current[0]).toBe(true)
+    expect(window.localStorage.getItem('bool-toggle')).toBe('true')
 
     act(() => {
       result.current[2]()
     })
     expect(result.current[0]).toBe(false)
-  })
-
-  it('toggle persists to localStorage', () => {
-    const { result } = renderHook(() => useLocalStorageBoolean('bool-persist', false))
-
-    act(() => {
-      result.current[2]()
-    })
-
-    expect(window.localStorage.getItem('bool-persist')).toBe('true')
   })
 })

@@ -23,8 +23,6 @@ describe('useAutomationApi', () => {
   let mockAutomation: any
 
   beforeEach(() => {
-    vi.restoreAllMocks()
-
     wrapper = createQueryClientWrapper().wrapper
 
     mockAutomation = {

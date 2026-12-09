@@ -6,7 +6,7 @@ import { getDroppedFilePath } from '@platform/electron/api/usePdfApi'
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
@@ -25,10 +25,6 @@ function droppedFile(legacyPath?: string): DroppedFile {
 }
 
 describe('getDroppedFilePath', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks()
-  })
-
   it('prefers the bridge-resolved path over the legacy File.path', () => {
     const getPathForFile = vi.fn(() => '/bridge/dropped.pdf')
     vi.mocked(getElectronApi).mockReturnValue({ getPathForFile } as unknown as ElectronApi)

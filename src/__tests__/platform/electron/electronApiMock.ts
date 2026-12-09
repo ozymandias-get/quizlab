@@ -44,7 +44,6 @@ export function electronApiMockFactory() {
  *
  * ```ts
  * beforeEach(() => {
- *   vi.restoreAllMocks()
  *   ;({ queryClient, wrapper } = createQueryClientWrapper())
  * })
  * ```

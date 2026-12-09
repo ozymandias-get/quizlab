@@ -12,7 +12,7 @@ import {
 } from '@shared/stores/languageStore'
 
 import i18next from 'i18next'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('i18next', () => ({
   default: {
@@ -34,10 +34,6 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-afterEach(() => {
-  vi.restoreAllMocks()
-})
-
 describe('languageStore', () => {
   describe('initial state', () => {
     it('reads a persisted language from localStorage and rejects invalid values', () => {
@@ -50,18 +46,10 @@ describe('languageStore', () => {
   })
 
   describe('setLanguage', () => {
-    it('changes language to a valid option', async () => {
+    it('changes language, persists it and notifies i18next', async () => {
       await useLanguage.getState().setLanguage('tr')
       expect(useLanguage.getState().language).toBe('tr')
-    })
-
-    it('persists to localStorage', async () => {
-      await useLanguage.getState().setLanguage('tr')
       expect(window.localStorage.getItem('appLanguage')).toBe('tr')
-    })
-
-    it('calls i18next.changeLanguage', async () => {
-      await useLanguage.getState().setLanguage('tr')
       expect(i18next.changeLanguage).toHaveBeenCalledWith('tr')
     })
 

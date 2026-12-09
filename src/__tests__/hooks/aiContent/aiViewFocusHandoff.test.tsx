@@ -20,6 +20,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AiViewEvent } from '@shared-core/types/aiView'
 
+import { createHostElement, flushMicrotasks } from './aiContent.test-helpers'
+
 const { useManagedContentView } = await import('@shared/hooks/aiContent/useManagedContentView')
 
 interface FakeView {
@@ -184,27 +186,8 @@ const baseOptions = {
   revealAfterFirstLoad: true
 }
 
-const HOST_RECT = { left: 12, top: 20, width: 300, height: 400 }
-
-function createHostElement(): HTMLDivElement {
-  return {
-    getBoundingClientRect: () => ({
-      ...HOST_RECT,
-      right: HOST_RECT.left + HOST_RECT.width,
-      bottom: HOST_RECT.top + HOST_RECT.height,
-      x: HOST_RECT.left,
-      y: HOST_RECT.top,
-      toJSON: () => ({})
-    })
-  } as unknown as HTMLDivElement
-}
-
 /** Lets the attach round trip and every queued `act` settle before asserting. */
-async function flush(): Promise<void> {
-  await act(async () => {
-    for (let turn = 0; turn < 8; turn += 1) await Promise.resolve()
-  })
-}
+const flush = () => flushMicrotasks(8)
 
 async function mount(options = {}) {
   const utils = renderHook(
