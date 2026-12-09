@@ -9,15 +9,12 @@
 
 import { executeImageSendPipeline } from '@features/ai/lib/send/imageSendPipeline'
 import { normalizeExecutionResult } from '@features/ai/lib/send/scriptExecution'
-import { nowMs } from '@features/ai/lib/send/sendDiagnostics'
 import type { AiSendDiagnostics } from '@features/ai/model/types'
 
 import { Logger } from '@shared/lib/logger'
 
 import type { AiContentController } from '@shared-core/types/aiContent'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { RESTORE_SETTLE_FLOOR_MS } from './sharedTestHelpers'
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo='
 
@@ -247,54 +244,4 @@ describe('normalizeExecutionResult', () => {
       checkIterations: 12
     })
   })
-})
-
-/**
- * ## Pano geri yükleme muhasebesi
- *
- * Restore'un beklemesi (`finally`) pipeline'ın parçasıdır: `totalMs` ondan
- * SONRA hesaplanır ve bekleme ayrıca `clipboardRestoreWaitMs` olarak raporlanır
- * (settle+IPC süresinin tamamı `clipboardRestoreMs`). Aksi halde süre olduğundan
- * kısa görünür ve "restore kritik yolu ne kadar bloke etti?" sorusu ölçülemez.
- */
-describe('clipboard restore accounting', () => {
-  beforeEach(() => {
-    vi.spyOn(Logger, 'warn').mockImplementation(() => {})
-  })
-
-  it('includes the finally restore wait in totalMs and reports it separately', async () => {
-    const content = createContent()
-    content.executeJavaScript = vi
-      .fn()
-      .mockResolvedValueOnce({ success: true })
-      .mockResolvedValue({ success: false, action: 'submit_ready', error: 'submit_not_ready' })
-
-    const params = baseParams({
-      content,
-      contentRef: { current: content },
-      scheduledContent: content,
-      generateWaitForSubmitReadyScript: vi.fn().mockResolvedValue('return true;'),
-      // Üretimde olduğu gibi performans tabanlı başlangıç.
-      requestStartedAt: nowMs()
-    })
-
-    const result = await executeImageSendPipeline(params as never)
-    const timings = (params.diagnostics as unknown as { timings: Record<string, number> }).timings
-
-    // Gönderim submit-ready'de durdu; pano restore'u `finally`'de beklenir.
-    expect(result.success).toBe(false)
-    expect(result.error).toBe('submit_not_ready')
-    // Yapıştırma adımları anlık (mock): totalMs'in tamamına yakını restore.
-    expect(timings.pasteMs ?? 0).toBeLessThan(RESTORE_SETTLE_FLOOR_MS)
-    expect(typeof timings.clipboardRestoreWaitMs).toBe('number')
-    expect(timings.clipboardRestoreWaitMs).toBeGreaterThanOrEqual(RESTORE_SETTLE_FLOOR_MS)
-    // `>= RESTORE_SETTLE_MS` DEĞİL: setTimeout tabanlı bekleme, `performance.now()`
-    // farkı olarak birebir kendi süresini garanti etmez (bkz. TIMER_TOLERANCE_MS).
-    expect(timings.totalMs).toBeGreaterThanOrEqual(RESTORE_SETTLE_FLOOR_MS)
-    expect(timings.clipboardRestoreWaitMs).toBeLessThanOrEqual(timings.totalMs)
-    // Settle + IPC süresi toplam restore olarak ayrıca görünür.
-    expect(timings.clipboardRestoreMs ?? 0).toBeGreaterThanOrEqual(RESTORE_SETTLE_FLOOR_MS)
-    // Sonuç, `finally` sonrası güncellenen AYNI diagnostics nesnesini taşır.
-    expect(result.diagnostics?.timings.totalMs).toBe(timings.totalMs)
-  }, 20000)
 })

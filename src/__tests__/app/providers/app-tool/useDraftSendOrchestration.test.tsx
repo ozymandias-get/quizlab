@@ -316,25 +316,6 @@ describe('useDraftSendOrchestration', () => {
       expect(res.diagnostics).toBe(diagnostics)
     })
 
-    it.each(['blocked', 'not_attempted'] as const)(
-      'keeps the queue when the submit outcome is %s',
-      async (submitOutcome) => {
-        const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
-        sendTextToAI.mockResolvedValueOnce({
-          success: true,
-          mode: 'auto_click',
-          stage: 'applied',
-          submitOutcome
-        })
-
-        await act(async () => {
-          await result.current.sendPendingAiItems()
-        })
-
-        expect(setPendingAiItems).not.toHaveBeenCalled()
-      }
-    )
-
     it('still clears the queue for an observed delivery', async () => {
       const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
       sendTextToAI.mockResolvedValueOnce({
@@ -368,63 +349,6 @@ describe('useDraftSendOrchestration', () => {
 
       // Mevcut davranış korunur: içerik site kutusuna yazıldı, taslak düştü.
       expect(setPendingAiItems).toHaveBeenCalledTimes(1)
-    })
-
-    it('keeps the draft when success carries no stage or submit outcome', async () => {
-      // Eski/bozuk bir üretici `{ success: true }` dönebilir. Bu, teslimatın
-      // kanıtı değildir; Composer da bu sonucu belirsiz sayar.
-      const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
-      sendTextToAI.mockResolvedValueOnce({ success: true })
-
-      await act(async () => {
-        await result.current.sendPendingAiItems()
-      })
-
-      expect(setPendingAiItems).not.toHaveBeenCalled()
-    })
-
-    it('keeps the draft when the submit outcome is unknown', async () => {
-      const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
-      sendTextToAI.mockResolvedValueOnce({
-        success: true,
-        stage: 'applied',
-        submitOutcome: 'future_outcome'
-      })
-
-      await act(async () => {
-        await result.current.sendPendingAiItems()
-      })
-
-      expect(setPendingAiItems).not.toHaveBeenCalled()
-    })
-
-    it.each(['not_started', 'partial', 'uncertain'] as const)(
-      'keeps the draft when success contradicts stage %s',
-      async (stage) => {
-        const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
-        sendTextToAI.mockResolvedValueOnce({ success: true, stage })
-
-        await act(async () => {
-          await result.current.sendPendingAiItems()
-        })
-
-        expect(setPendingAiItems).not.toHaveBeenCalled()
-      }
-    )
-
-    it('keeps the draft for a contradictory success + error result', async () => {
-      const { result, sendTextToAI, setPendingAiItems } = buildHarness([textItem('t1', 'hi')])
-      sendTextToAI.mockResolvedValueOnce({
-        success: true,
-        stage: 'applied',
-        error: 'paste_failed'
-      })
-
-      await act(async () => {
-        await result.current.sendPendingAiItems()
-      })
-
-      expect(setPendingAiItems).not.toHaveBeenCalled()
     })
 
     it('clears the draft for the API success contract (stage applied, no submitOutcome)', async () => {

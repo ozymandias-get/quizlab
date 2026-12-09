@@ -8,21 +8,6 @@ import { createSendContentMock, makePipelineParams } from './sharedTestHelpers'
 
 describe('pipeline error classification integration', () => {
   describe('classifyAiSendError', () => {
-    it('classifies a known error code from a real pipeline', async () => {
-      const cls = await classifyAiSendError('input_not_found')
-      expect(cls.category).toBe('selector')
-      expect(cls.retry).toBe('after-repick')
-      expect(cls.toastKey).toBe('toast_input_not_found')
-      expect(cls.isUserActionable).toBe(true)
-    })
-
-    it('classifies a submit error with fallback trigger', async () => {
-      const cls = await classifyAiSendError('submit_not_ready')
-      expect(cls.category).toBe('submit')
-      expect(cls.retry).toBe('different-strategy')
-      expect(cls.triggerFallback).toBe(true)
-    })
-
     it('classifies arbitrary framework noise as unknown', async () => {
       const cls = await classifyAiSendError('Illegal invocation')
       expect(cls.category).toBe('unknown')

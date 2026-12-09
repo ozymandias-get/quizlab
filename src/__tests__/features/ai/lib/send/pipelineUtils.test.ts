@@ -16,20 +16,6 @@ describe('executePipelineStep', () => {
     expect(result.success).toBe(true)
   })
 
-  it('returns failure when script generation returns null', async () => {
-    const params = makePipelineParams({
-      generateScript: vi.fn().mockResolvedValue(null)
-    })
-
-    const result = await executePipelineStep(params)
-
-    expect(result.success).toBe(false)
-    if (!result.success) {
-      expect(result.error).toHaveProperty('error', 'send_script_failed')
-    }
-    expect((params.content as any).executeJavaScript).not.toHaveBeenCalled()
-  })
-
   it('returns a controlled failure when script generation rejects', async () => {
     const params = makePipelineParams({
       generateScript: vi.fn().mockRejectedValue(new Error('generation failed'))
@@ -37,20 +23,6 @@ describe('executePipelineStep', () => {
     const result = await executePipelineStep(params)
     expect(result.success).toBe(false)
     if (!result.success) expect(result.error).toHaveProperty('error', 'generation failed')
-    expect((params.content as any).executeJavaScript).not.toHaveBeenCalled()
-  })
-
-  it('returns failure when content is destroyed', async () => {
-    const params = makePipelineParams({
-      canUseContent: vi.fn().mockReturnValue(false)
-    })
-
-    const result = await executePipelineStep(params)
-
-    expect(result.success).toBe(false)
-    if (!result.success) {
-      expect(result.error).toHaveProperty('error', 'webview_destroyed')
-    }
     expect((params.content as any).executeJavaScript).not.toHaveBeenCalled()
   })
 

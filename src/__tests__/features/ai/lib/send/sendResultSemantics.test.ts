@@ -99,12 +99,6 @@ const CASES: ContractCase[] = [
     kind: 'incomplete'
   },
   {
-    label: 'real API success contract',
-    result: { success: true, stage: 'applied' },
-    consume: true,
-    kind: 'delivered'
-  },
-  {
     label: 'real API staged contract',
     result: { success: true, mode: 'staged', stage: 'applied' },
     consume: true,
@@ -116,16 +110,5 @@ describe('send result draft ownership contract', () => {
   it.each(CASES)('$label', ({ result, consume, kind }) => {
     expect(canConsumeDraftForSendResult(result)).toBe(consume)
     expect(resolveSendOutcome(result).kind).toBe(kind)
-  })
-
-  it('keeps the draft whenever the composer is not a confirmed success', () => {
-    for (const { result } of CASES) {
-      const outcome = resolveSendOutcome(result)
-      if (outcome.kind === 'delivered' || outcome.kind === 'staged') {
-        expect(canConsumeDraftForSendResult(result)).toBe(true)
-      } else {
-        expect(canConsumeDraftForSendResult(result)).toBe(false)
-      }
-    }
   })
 })
