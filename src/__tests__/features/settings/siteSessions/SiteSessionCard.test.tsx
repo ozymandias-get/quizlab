@@ -39,6 +39,9 @@ const switchIdOf = (container: HTMLElement): string | null | undefined =>
 const renderCard = (ui: ReactElement) =>
   rtlRender(<TooltipProvider delayDuration={0}>{ui}</TooltipProvider>)
 
+const renderSiteCard = (view: SiteSessionView) =>
+  renderCard(<SiteSessionCard view={view} disabled={false} onToggle={() => {}} t={t} />)
+
 describe('SiteSessionCard', () => {
   it('shows the signed out state for a site without a session', () => {
     renderCard(<SiteSessionCard view={VIEW} disabled={false} onToggle={() => {}} t={t} />)
@@ -46,14 +49,7 @@ describe('SiteSessionCard', () => {
   })
 
   it('tells the user that the Google row also signs out the Drive panel', () => {
-    renderCard(
-      <SiteSessionCard
-        view={{ ...VIEW, siteId: 'google', kind: 'google' }}
-        disabled={false}
-        onToggle={() => {}}
-        t={t}
-      />
-    )
+    renderSiteCard({ ...VIEW, siteId: 'google', kind: 'google' })
     expect(screen.getByText('ws_google_drive_note')).toBeInTheDocument()
   })
 
@@ -67,14 +63,7 @@ describe('SiteSessionCard', () => {
     ['imported', null],
     ['imported_unverified', 'ws_status_imported_unverified']
   ] as const)('shows when the session was imported the last time (%s)', (status, statusText) => {
-    renderCard(
-      <SiteSessionCard
-        view={{ ...VIEW, status, importedAt: '2026-04-08T10:00:00.000Z' }}
-        disabled={false}
-        onToggle={() => {}}
-        t={t}
-      />
-    )
+    renderSiteCard({ ...VIEW, status, importedAt: '2026-04-08T10:00:00.000Z' })
     if (statusText) expect(screen.getByText(statusText)).toBeInTheDocument()
     expect(screen.getByText(/ws_last_pull/)).toBeInTheDocument()
   })
@@ -112,14 +101,7 @@ describe('SiteSessionCard', () => {
   })
 
   it('shows why the last import failed', () => {
-    renderCard(
-      <SiteSessionCard
-        view={{ ...VIEW, status: 'import_failed', lastError: 'write_failed' }}
-        disabled={false}
-        onToggle={() => {}}
-        t={t}
-      />
-    )
+    renderSiteCard({ ...VIEW, status: 'import_failed', lastError: 'write_failed' })
     expect(screen.getByText('ws_error_write_failed')).toBeInTheDocument()
   })
 
@@ -142,22 +124,8 @@ describe('SiteSessionCard', () => {
 
   // `a.b` and `a-b` differ, but a flattened id would not.
   it('gives two site ids different element ids', () => {
-    const dotted = renderCard(
-      <SiteSessionCard
-        view={{ ...VIEW, siteId: 'a.b' }}
-        disabled={false}
-        onToggle={() => {}}
-        t={t}
-      />
-    )
-    const dashed = renderCard(
-      <SiteSessionCard
-        view={{ ...VIEW, siteId: 'a-b' }}
-        disabled={false}
-        onToggle={() => {}}
-        t={t}
-      />
-    )
+    const dotted = renderSiteCard({ ...VIEW, siteId: 'a.b' })
+    const dashed = renderSiteCard({ ...VIEW, siteId: 'a-b' })
 
     const dottedId = switchIdOf(dotted.container)
     const dashedId = switchIdOf(dashed.container)

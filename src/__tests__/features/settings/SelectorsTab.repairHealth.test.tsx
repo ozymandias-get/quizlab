@@ -30,6 +30,23 @@ const ai = {
 const t = (key: string, params?: Record<string, string>) =>
   params ? `${key} ${Object.values(params).join(' ')}` : key
 
+function fullyRepairedSelectors(): Record<string, AiSelectorConfig> {
+  return {
+    'openai.com': {
+      version: 2,
+      input: 'textarea[data-testid="ask"]',
+      button: 'button[data-testid="send"]',
+      sourceHostname: 'openai.com',
+      health: 'repaired',
+      lastRepair: {
+        repairedAt: 1_700_000_000_000,
+        inputSelector: 'textarea[data-testid="ask"]',
+        buttonSelector: 'button[data-testid="send"]'
+      }
+    }
+  }
+}
+
 function renderHealth(selectorsData: Record<string, AiSelectorConfig>) {
   const view = resolveSelectorView({
     aiKey: 'chatgpt',
@@ -90,20 +107,7 @@ describe('platform selector self-healing health', () => {
   })
 
   it('shows the confidence and the repair date instead of raw counters', () => {
-    renderHealth({
-      'openai.com': {
-        version: 2,
-        input: 'textarea[data-testid="ask"]',
-        button: 'button[data-testid="send"]',
-        sourceHostname: 'openai.com',
-        health: 'repaired',
-        lastRepair: {
-          repairedAt: 1_700_000_000_000,
-          inputSelector: 'textarea[data-testid="ask"]',
-          buttonSelector: 'button[data-testid="send"]'
-        }
-      }
-    })
+    renderHealth(fullyRepairedSelectors())
 
     const summaries = screen.getAllByText(/selectors_repair_summary/)
     expect(summaries).toHaveLength(2)
@@ -113,20 +117,7 @@ describe('platform selector self-healing health', () => {
   })
 
   it('does not render a pending state for a fully promoted repair', () => {
-    renderHealth({
-      'openai.com': {
-        version: 2,
-        input: 'textarea[data-testid="ask"]',
-        button: 'button[data-testid="send"]',
-        sourceHostname: 'openai.com',
-        health: 'repaired',
-        lastRepair: {
-          repairedAt: 1_700_000_000_000,
-          inputSelector: 'textarea[data-testid="ask"]',
-          buttonSelector: 'button[data-testid="send"]'
-        }
-      }
-    })
+    renderHealth(fullyRepairedSelectors())
 
     expect(screen.queryByText('selectors_repair_pending')).not.toBeInTheDocument()
   })

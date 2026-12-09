@@ -101,6 +101,18 @@ describe('AiModelList', () => {
     }
   }
 
+  function createExitingProps() {
+    const onCloseAnimationEnd = vi.fn()
+    const props = createProps({
+      expandedPlatformId: null,
+      exitingPlatformIds: ['chatgpt'],
+      onToggleExpanded: vi.fn(),
+      onCloseAnimationEnd,
+      renderDetails: (key: string) => <div>{`details-${key}`}</div>
+    })
+    return { props, onCloseAnimationEnd }
+  }
+
   it('renders the known platform icon and the grid fallback for unknown icons', () => {
     const props = createProps()
 
@@ -318,14 +330,7 @@ describe('AiModelList', () => {
     const restore = stubAnimations(() => current)
 
     try {
-      const onCloseAnimationEnd = vi.fn()
-      const props = createProps({
-        expandedPlatformId: null,
-        exitingPlatformIds: ['chatgpt'],
-        onToggleExpanded: vi.fn(),
-        onCloseAnimationEnd,
-        renderDetails: (key: string) => <div>{`details-${key}`}</div>
-      })
+      const { props, onCloseAnimationEnd } = createExitingProps()
       renderWithTooltip(<AiModelList {...props} />)
 
       current = [{ finished: animation.promise, playState: 'idle' }]
@@ -346,14 +351,7 @@ describe('AiModelList', () => {
     const restore = stubAnimations(() => current)
 
     try {
-      const onCloseAnimationEnd = vi.fn()
-      const props = createProps({
-        expandedPlatformId: null,
-        exitingPlatformIds: ['chatgpt'],
-        onToggleExpanded: vi.fn(),
-        onCloseAnimationEnd,
-        renderDetails: (key: string) => <div>{`details-${key}`}</div>
-      })
+      const { props, onCloseAnimationEnd } = createExitingProps()
       const view = renderWithTooltip(<AiModelList {...props} />)
 
       view.rerender(
@@ -399,14 +397,7 @@ describe('AiModelList', () => {
     })
 
     try {
-      const onCloseAnimationEnd = vi.fn()
-      const props = createProps({
-        expandedPlatformId: null,
-        exitingPlatformIds: ['chatgpt'],
-        onToggleExpanded: vi.fn(),
-        onCloseAnimationEnd,
-        renderDetails: (key: string) => <div>{`details-${key}`}</div>
-      })
+      const { props, onCloseAnimationEnd } = createExitingProps()
       renderWithTooltip(<AiModelList {...props} />)
 
       expect(onCloseAnimationEnd).not.toHaveBeenCalled()
