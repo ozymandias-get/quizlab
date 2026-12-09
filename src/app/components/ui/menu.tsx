@@ -38,7 +38,14 @@ interface MenuItemProps extends React.ComponentProps<'button'> {
   shortcut?: string
 }
 
-function MenuItem({ className, danger, icon, shortcut, children, ...props }: MenuItemProps) {
+function MenuItem({
+  className,
+  danger: isDanger,
+  icon,
+  shortcut,
+  children,
+  ...props
+}: MenuItemProps) {
   return (
     <button
       role="menuitem"
@@ -48,7 +55,7 @@ function MenuItem({ className, danger, icon, shortcut, children, ...props }: Men
         'text-ql-12 flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-medium transition-colors',
         'hover:bg-default focus-visible:ring-focus focus-visible:ring-2 focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-50',
-        danger ? 'text-danger hover:bg-danger-soft' : 'text-foreground',
+        isDanger ? 'text-danger hover:bg-danger-soft' : 'text-foreground',
         className
       )}
       {...props}

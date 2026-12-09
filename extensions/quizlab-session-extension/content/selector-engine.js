@@ -362,7 +362,7 @@ var QuizlabSelectorEngine = (function () {
     role,
     type,
     contentEditable: isContentEditable,
-    includeText,
+    includeText: isIncludeText,
     text,
     name,
     placeholder,
@@ -376,7 +376,7 @@ var QuizlabSelectorEngine = (function () {
     ...role ? { role } : {},
     ...type ? { type } : {},
     ...isContentEditable ? { contentEditable: true } : {},
-    ...includeText ? { text: text ?? null } : {},
+    ...isIncludeText ? { text: text ?? null } : {},
     ...name ? { name } : {},
     ...placeholder ? { placeholder } : {},
     ...ariaLabel ? { ariaLabel } : {},
@@ -989,7 +989,7 @@ var QuizlabSelectorEngine = (function () {
     buttonForm = button.closest('form, [role="form"]');
   } catch {
   }
-  const sameForm = Boolean(inputForm && buttonForm && inputForm === buttonForm);
+  const isSameForm = Boolean(inputForm && buttonForm && inputForm === buttonForm);
   if (inputForm && buttonForm && inputForm !== buttonForm) {
     return {
       score: 0,
@@ -1004,7 +1004,7 @@ var QuizlabSelectorEngine = (function () {
   const ancestor = discoveryCommonAncestor(input, button);
   const depth = ancestor ? discoveryAncestorDistance(input, button, ancestor) : 99;
   const inputComposer = composerHint !== void 0 ? composerHint : discoveryFindComposerContainer(input);
-  const sameComposerContainer = Boolean(
+  const isSameComposerContainer = Boolean(
     inputComposer && (inputComposer === button || inputComposer.contains(button))
   );
   let visualDistance = 9999;
@@ -1017,11 +1017,11 @@ var QuizlabSelectorEngine = (function () {
   } catch {
   }
   let score = 0;
-  if (sameForm) {
+  if (isSameForm) {
     score += 40;
     signals.push("same_form");
   }
-  if (sameComposerContainer) {
+  if (isSameComposerContainer) {
     score += 45;
     signals.push("same_composer");
   }
@@ -1047,15 +1047,15 @@ var QuizlabSelectorEngine = (function () {
     signals.push("visual_nearby");
   }
   const isRootLevel = !ancestor || ancestor === document.body || ancestor === document.documentElement;
-  if (!sameComposerContainer && !sameForm && isRootLevel && visualDistance > 300) {
+  if (!isSameComposerContainer && !isSameForm && isRootLevel && visualDistance > 300) {
     return {
       score: 0,
       rejected: true,
       signals: [...signals, "unrelated_regions"],
       commonAncestorDepth: depth,
       visualDistance,
-      sameComposerContainer,
-      sameForm
+      sameComposerContainer: isSameComposerContainer,
+      sameForm: isSameForm
     };
   }
   return {
@@ -1064,8 +1064,8 @@ var QuizlabSelectorEngine = (function () {
     signals,
     commonAncestorDepth: depth,
     visualDistance,
-    sameComposerContainer,
-    sameForm
+    sameComposerContainer: isSameComposerContainer,
+    sameForm: isSameForm
   };
 };
     const discoveryCollectButtonCandidates = function discoveryCollectButtonCandidates(input, shouldScopeToComposer, composerHint, rootsHint) {

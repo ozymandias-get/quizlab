@@ -24,20 +24,27 @@ export function useExtensionInstall() {
   const { mutateAsync: installExtension, isPending: isInstalling } = useInstallExtensionMutation()
   const { copy: copyPath, isCopied: isPathCopied } = useClipboard()
   const [installed, setInstalled] = useState<InstalledExtension | null>(null)
-  const [installFailed, setInstallFailed] = useState(false)
+  const [hasInstallFailed, setHasInstallFailed] = useState(false)
 
   const install = useCallback(async () => {
-    setInstallFailed(false)
+    setHasInstallFailed(false)
     try {
       const result = await installExtension()
       setInstalled({ path: result.path, version: result.version, refreshed: result.refreshed })
       await copyPath(result.path)
     } catch {
-      setInstallFailed(true)
+      setHasInstallFailed(true)
     }
   }, [copyPath, installExtension])
 
-  return { installed, installFailed, isInstalling, isPathCopied, copyPath, install }
+  return {
+    installed,
+    installFailed: hasInstallFailed,
+    isInstalling,
+    isPathCopied,
+    copyPath,
+    install
+  }
 }
 
 /**

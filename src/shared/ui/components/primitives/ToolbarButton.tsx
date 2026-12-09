@@ -31,10 +31,10 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
       tooltip,
       isActive,
       className,
-      disabled = false,
+      disabled: isDisabled = false,
       size = 'default',
       tooltipSide,
-      tooltipAvoidCollisions
+      tooltipAvoidCollisions: shouldTooltipAvoidCollisions
     },
     ref
   ) => {
@@ -46,7 +46,7 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
         ref={ref}
         isIconOnly
         isSelected={isActive}
-        isDisabled={disabled}
+        isDisabled={isDisabled}
         variant={isActive ? 'default' : 'ghost'}
         onChange={() => onClick?.()}
         aria-label={tooltip}
@@ -66,7 +66,7 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
         size={size}
         variant="ghost"
         onClick={onClick}
-        disabled={disabled}
+        disabled={isDisabled}
         aria-label={tooltip}
         className={cn('text-muted hover:text-foreground', className)}
       >
@@ -77,9 +77,9 @@ export const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
     if (!tooltip) return content
 
     return (
-      <Tooltip disabled={disabled}>
+      <Tooltip disabled={isDisabled}>
         <TooltipTrigger asChild>{content}</TooltipTrigger>
-        <TooltipContent side={tooltipSide} shouldFlip={tooltipAvoidCollisions}>
+        <TooltipContent side={tooltipSide} shouldFlip={shouldTooltipAvoidCollisions}>
           {tooltip}
         </TooltipContent>
       </Tooltip>

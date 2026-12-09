@@ -43,11 +43,11 @@ function requireTrustedToastOverlaySender(event: {
   return true
 }
 
-let handlersRegistered = false
+let isHandlersRegistered = false
 
 export function registerToastOverlayHandlers(): void {
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
 
   ipcMain.on(IPC_CHANNELS.TOAST_OVERLAY_SYNC, (event, state: unknown) => {
     if (!requireTrustedIpcSender(event)) return

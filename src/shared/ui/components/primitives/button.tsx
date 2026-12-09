@@ -91,7 +91,7 @@ function Button({
   className,
   variant = 'default',
   size = 'default',
-  disabled,
+  disabled: isNativeDisabled,
   isDisabled,
   isIconOnly,
   onClick,
@@ -100,7 +100,7 @@ function Button({
   children,
   ...props
 }: ButtonProps) {
-  const resolvedDisabled = isDisabled ?? disabled
+  const resolvedDisabled = isDisabled ?? isNativeDisabled
   const iconOnly = isIconOnly ?? isIconSize(size)
   // React Aria computes `tabIndex` from focusability and never reads the prop
   // through `filterDOMProps`, so writing the attribute by hand used to be the

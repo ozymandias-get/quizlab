@@ -411,11 +411,18 @@ export function findNativePdfSearchHighlights(
     textLayer: HTMLElement
   } & NativePdfSearchOptions
 ): NativePdfSearchResult {
-  const { keyword, pageNumber, pageBox, textLayer, caseSensitive, wholeWord } = options
+  const {
+    keyword,
+    pageNumber,
+    pageBox,
+    textLayer,
+    caseSensitive: isCaseSensitive,
+    wholeWord: isWholeWord
+  } = options
   const pageText = collectNativePdfSearchPageText(textLayer)
   const matches = findNativePdfSearchMatches(pageText, keyword, pageNumber, {
-    caseSensitive,
-    wholeWord
+    caseSensitive: isCaseSensitive,
+    wholeWord: isWholeWord
   })
   return { matches, highlights: resolveNativePdfSearchHighlights(matches, pageText, pageBox) }
 }

@@ -378,11 +378,11 @@ async function handleSiteSessionPacket(
   const {
     imported,
     failed,
-    rolledBack,
-    rollbackFailed,
-    flushFailed,
+    rolledBack: isRolledBack,
+    rollbackFailed: hasRollbackFailed,
+    flushFailed: hasFlushFailed,
     staleCookiesKept,
-    identitySetChanged
+    identitySetChanged: hasIdentitySetChanged
   } = await importExternalCookies(
     targetSession,
     packet.cookies.map(toImporterCookie),
@@ -394,7 +394,7 @@ async function handleSiteSessionPacket(
   // reason code the row would show the outcome without saying what went wrong,
   // and `lastError` would stay empty. A failed rollback gets its own code so
   // the partition is treated as unverified rather than merely "not imported".
-  const hasWrittenSomething = imported > 0 && failed === 0 && !flushFailed
+  const hasWrittenSomething = imported > 0 && failed === 0 && !hasFlushFailed
 
   // The cookie import is the primary path. A site whose sign-in lives in
   // localStorage also gets its allowlisted entries written into the partition
@@ -408,7 +408,7 @@ async function handleSiteSessionPacket(
   let storageWritten = 0
   const storageEntries = packet.storage?.local ?? []
   const isStorageEligible =
-    !rollbackFailed && !flushFailed && failed === 0 && storageEntries.length > 0
+    !hasRollbackFailed && !hasFlushFailed && failed === 0 && storageEntries.length > 0
   if (isStorageEligible) {
     const allowed = storageEntries.filter((entry) =>
       isAllowedSiteSessionStorageKey(target.siteId, entry.key)
@@ -444,20 +444,20 @@ async function handleSiteSessionPacket(
   // other case where the loaded page has to be refreshed: its localStorage was
   // written by a hidden window, not by the visible one.
   if (
-    (hasWrittenSomething && identitySetChanged === true && target.kind === 'google') ||
+    (hasWrittenSomething && hasIdentitySetChanged === true && target.kind === 'google') ||
     storageWritten > 0
   ) {
     refreshSiteSessionViews(target.partition)
   }
   const importSucceeded = hasWrittenSomething || storageWritten > 0
   let error = 'import_failed'
-  if (rollbackFailed) error = 'session_restore_failed'
-  else if (flushFailed) error = 'flush_failed'
+  if (hasRollbackFailed) error = 'session_restore_failed'
+  else if (hasFlushFailed) error = 'flush_failed'
   else if (hasStorageRollbackFailed) error = 'storage_restore_failed'
   else if (isStorageUncertain) error = 'storage_result_unknown'
   else if (hasStorageFailed) error = 'storage_import_failed'
 
-  if (rollbackFailed) {
+  if (hasRollbackFailed) {
     await quarantineSiteAfterFailedRollback(config, target, targets, targetSession, error)
     await recordResult(config, target.siteId, 'failed', error)
   } else {
@@ -476,9 +476,9 @@ async function handleSiteSessionPacket(
     imported,
     failed,
     importSucceeded,
-    rolledBack: rolledBack === true,
-    rollbackFailed: rollbackFailed === true,
-    retryable: !rollbackFailed && !hasWrittenSomething,
+    rolledBack: isRolledBack === true,
+    rollbackFailed: hasRollbackFailed === true,
+    retryable: !hasRollbackFailed && !hasWrittenSomething,
     ...(staleCookiesKept !== undefined ? { staleCookiesKept } : {}),
     ...(storageEntries.length > 0
       ? {

@@ -140,8 +140,8 @@ export function useNativePdfSearch({
   textLayerReady
 }: UseNativePdfSearchOptions): NativePdfSearchHandle {
   const [keyword, setKeyword] = useState('')
-  const [caseSensitive, setCaseSensitive] = useState(false)
-  const [wholeWord, setWholeWord] = useState(false)
+  const [isCaseSensitive, setIsCaseSensitive] = useState(false)
+  const [isWholeWord, setIsWholeWord] = useState(false)
   const [matchCount, setMatchCount] = useState(0)
   const [searchError, setSearchError] = useState<string | null>(null)
 
@@ -150,8 +150,8 @@ export function useNativePdfSearch({
   const highlight = useCallback((nextKeyword: string, options?: NativePdfSearchOptions) => {
     setKeyword(nextKeyword)
     if (!options) return
-    setCaseSensitive(options.caseSensitive === true)
-    setWholeWord(options.wholeWord === true)
+    setIsCaseSensitive(options.caseSensitive === true)
+    setIsWholeWord(options.wholeWord === true)
   }, [])
   const clearHighlights = useCallback(() => setKeyword(''), [])
 
@@ -196,8 +196,8 @@ export function useNativePdfSearch({
         pageNumber: currentPage,
         pageBox,
         textLayer,
-        caseSensitive,
-        wholeWord
+        caseSensitive: isCaseSensitive,
+        wholeWord: isWholeWord
       })
       renderNativePdfSearchHighlights(layer, highlights, {
         keyword,
@@ -224,8 +224,8 @@ export function useNativePdfSearch({
     scale,
     textLayerReady,
     keyword,
-    caseSensitive,
-    wholeWord
+    isCaseSensitive,
+    isWholeWord
   ])
 
   return { highlight, clearHighlights, matchCount, searchError }

@@ -35,7 +35,7 @@ interface DraftSendIntentInput {
 }
 
 export function resolveDraftSendIntent({
-  autoSend,
+  autoSend: isAutoSend,
   feedback,
   isSubmitting
 }: DraftSendIntentInput): DraftSendIntent {
@@ -43,7 +43,7 @@ export function resolveDraftSendIntent({
   // Kısmen uygulanmış gönderim: "tekrar gönder" hem yanlış hem tehlikeli.
   if (feedback === 'incomplete') return 'awaiting'
   if (feedback === 'error') return 'retry'
-  return autoSend ? 'send' : 'prepare'
+  return isAutoSend ? 'send' : 'prepare'
 }
 
 /**

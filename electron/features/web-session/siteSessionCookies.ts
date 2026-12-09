@@ -61,7 +61,7 @@ export function isCookieDomainAllowed(
 export function cookieRemovalUrls(
   domain: string | null | undefined,
   path: string | undefined,
-  secure: boolean | undefined
+  isSecure: boolean | undefined
 ): string[] {
   const normalized = normalizeCookieDomain(domain)
   if (!normalized) return []
@@ -69,6 +69,6 @@ export function cookieRemovalUrls(
   if (!host) return []
 
   const cookiePath = path || '/'
-  const schemes = secure ? ['https'] : ['https', 'http']
+  const schemes = isSecure ? ['https'] : ['https', 'http']
   return schemes.map((scheme) => `${scheme}://${host}${cookiePath}`)
 }

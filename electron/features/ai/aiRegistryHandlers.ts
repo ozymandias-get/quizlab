@@ -62,7 +62,7 @@ export function normalizeCustomAiUrl(url: unknown): string | null {
   }
 }
 
-let handlersRegistered = false
+let isHandlersRegistered = false
 
 /**
  * Forgets the Chrome session state of a platform the user deleted.
@@ -148,8 +148,8 @@ export function registerAiRegistryHandlers() {
 
   // Guard: ipcMain will throw ERR_IPC_CHANNEL_ALREADY_REGISTERED if
   // registerGeneralHandlers() is ever called twice.
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
 
   registerIpcHandler(
     IPC_CHANNELS.ADD_CUSTOM_AI,

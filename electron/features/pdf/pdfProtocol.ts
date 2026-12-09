@@ -422,13 +422,13 @@ export function registerPdfProtocolHandlers() {
     IPC_CHANNELS.SELECT_PDF,
     async (_event, options = {}) => {
       const filterName = options.filterName || 'PDF Documents'
-      const { canceled, filePaths } = await dialog.showOpenDialog({
+      const { canceled: isCanceled, filePaths } = await dialog.showOpenDialog({
         properties: ['openFile'],
         filters: [{ name: filterName, extensions: ['pdf'] }],
         defaultPath: getDefaultDialogDirectory()
       })
 
-      if (canceled || filePaths.length === 0) return success(null)
+      if (isCanceled || filePaths.length === 0) return success(null)
 
       const filePath = filePaths[0]
       // Electron 43 no longer restores the last used directory on its own, so

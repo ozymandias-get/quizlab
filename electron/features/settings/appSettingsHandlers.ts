@@ -20,7 +20,7 @@ type AppSettingsMap = Record<string, string>
 const MAX_KEY_LENGTH = 256
 const MAX_VALUE_LENGTH = 1024 * 512 // 512 KB — matches preload IPC limit
 
-let handlersRegistered = false
+let isHandlersRegistered = false
 let settingsManager: ConfigManager<AppSettingsMap> | null = null
 
 function getManager(): ConfigManager<AppSettingsMap> {
@@ -31,8 +31,8 @@ function getManager(): ConfigManager<AppSettingsMap> {
 }
 
 export function registerAppSettingsHandlers(): void {
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
 
   const { IPC_CHANNELS } = APP_CONFIG
 

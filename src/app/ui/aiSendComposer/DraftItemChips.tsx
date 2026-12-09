@@ -35,7 +35,11 @@ function draftItemPageLabel(item: AiDraftItem): string | null {
  * bellekteki `dataUrl` doğrudan `src` olarak kullanılır — base64 dönüşümü,
  * yeniden encode veya yeni bir kopya üretilmez.
  */
-function DraftItemChips({ items, onRemoveItem, disabled = false }: DraftItemChipsProps) {
+function DraftItemChips({
+  items,
+  onRemoveItem,
+  disabled: isDisabled = false
+}: DraftItemChipsProps) {
   const { t } = useTranslation()
   const [previewId, setPreviewId] = useState<string | null>(null)
   const previewPanelId = useId()
@@ -154,7 +158,7 @@ function DraftItemChips({ items, onRemoveItem, disabled = false }: DraftItemChip
                 key={item.id}
                 item={item}
                 order={index + 1}
-                onRemove={disabled ? undefined : handleRemove}
+                onRemove={isDisabled ? undefined : handleRemove}
                 isPreviewOpen={previewId === item.id}
                 previewControlsId={previewPanelId}
                 onTogglePreview={() => handleTogglePreview(item.id)}

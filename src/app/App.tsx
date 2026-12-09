@@ -204,7 +204,7 @@ function App() {
 }
 
 const PendingAiSendLayer = memo(function PendingAiSendLayer() {
-  const { pendingAiItems, autoSend, unsafeSendIdsRef } = useAppToolQueueState()
+  const { pendingAiItems, autoSend: isAutoSend, unsafeSendIdsRef } = useAppToolQueueState()
   const {
     clearPendingAiItems,
     removePendingAiItem,
@@ -214,14 +214,14 @@ const PendingAiSendLayer = memo(function PendingAiSendLayer() {
   } = useAppToolActions()
 
   const handleSend = useCallback(
-    async ({ noteText, autoSend }: { noteText?: string; autoSend?: boolean }) => {
+    async ({ noteText, autoSend: isAutoSend }: { noteText?: string; autoSend?: boolean }) => {
       // Gönderime giren kimlikler, sonuç gelmeden **önce** sabitlenir. Sonuç
       // kısmi/belirsizse bu kimlikler kuyruğun güvenlik kaydına yazılır.
       // Kayıt composer'da değil burada tutulduğu için panel unmount olsa bile
       // "geri al" ile dönen içerik yeniden gönderilebilir hâle gelmez.
       const sentIds = pendingAiItems.map((item) => item.id)
       try {
-        const result = await sendPendingAiItems({ promptText: noteText, autoSend })
+        const result = await sendPendingAiItems({ promptText: noteText, autoSend: isAutoSend })
         if (resolveSendOutcome(result).kind === 'incomplete') markUnsafeSendIds(sentIds)
         return result
       } catch (error) {
@@ -245,7 +245,7 @@ const PendingAiSendLayer = memo(function PendingAiSendLayer() {
           onClearAll={clearPendingAiItems}
           onRemoveItem={removePendingAiItem}
           onSend={handleSend}
-          autoSend={autoSend}
+          autoSend={isAutoSend}
           onToggleAutoSend={toggleAutoSend}
           placement={placement}
           unsafeSendIdsRef={unsafeSendIdsRef}

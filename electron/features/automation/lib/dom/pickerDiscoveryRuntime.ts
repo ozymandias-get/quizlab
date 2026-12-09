@@ -310,7 +310,7 @@ export function discoveryPairEvidenceFor(
   } catch {
     // Ignore.
   }
-  const sameForm = Boolean(inputForm && buttonForm && inputForm === buttonForm)
+  const isSameForm = Boolean(inputForm && buttonForm && inputForm === buttonForm)
   if (inputForm && buttonForm && inputForm !== buttonForm) {
     return {
       score: 0,
@@ -326,7 +326,7 @@ export function discoveryPairEvidenceFor(
   const depth = ancestor ? discoveryAncestorDistance(input, button, ancestor) : 99
   const inputComposer =
     composerHint !== undefined ? composerHint : discoveryFindComposerContainer(input)
-  const sameComposerContainer = Boolean(
+  const isSameComposerContainer = Boolean(
     inputComposer && (inputComposer === button || inputComposer.contains(button))
   )
   let visualDistance = 9999
@@ -341,11 +341,11 @@ export function discoveryPairEvidenceFor(
   }
 
   let score = 0
-  if (sameForm) {
+  if (isSameForm) {
     score += 40
     signals.push('same_form')
   }
-  if (sameComposerContainer) {
+  if (isSameComposerContainer) {
     score += 45
     signals.push('same_composer')
   }
@@ -375,15 +375,15 @@ export function discoveryPairEvidenceFor(
     !ancestor || ancestor === document.body || ancestor === document.documentElement
   // A shared document root proves nothing on its own. Without a composer
   // container, a form or real visual proximity, the two elements are unrelated.
-  if (!sameComposerContainer && !sameForm && isRootLevel && visualDistance > 300) {
+  if (!isSameComposerContainer && !isSameForm && isRootLevel && visualDistance > 300) {
     return {
       score: 0,
       rejected: true,
       signals: [...signals, 'unrelated_regions'],
       commonAncestorDepth: depth,
       visualDistance,
-      sameComposerContainer,
-      sameForm
+      sameComposerContainer: isSameComposerContainer,
+      sameForm: isSameForm
     }
   }
   return {
@@ -392,8 +392,8 @@ export function discoveryPairEvidenceFor(
     signals,
     commonAncestorDepth: depth,
     visualDistance,
-    sameComposerContainer,
-    sameForm
+    sameComposerContainer: isSameComposerContainer,
+    sameForm: isSameForm
   }
 }
 

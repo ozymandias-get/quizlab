@@ -125,16 +125,16 @@ export function useAiViewHost({
   viewId,
   hostToken,
   isHostOwner,
-  visible
+  visible: isVisible
 }: UseAiViewHostOptions): UseAiViewHostResult {
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   const lastSentRef = useRef<HostSnapshot | null>(null)
   const frameRef = useRef<number | null>(null)
   const reassertFramesRef = useRef(0)
   const isHostOwnerRef = useRef(isHostOwner)
-  const visibleRef = useRef(visible)
+  const visibleRef = useRef(isVisible)
   isHostOwnerRef.current = isHostOwner
-  visibleRef.current = visible
+  visibleRef.current = isVisible
 
   /**
    * Motion watch state: one frame handle, a budget, and how many motion events
@@ -276,7 +276,7 @@ export function useAiViewHost({
     // take their observers when they become visible again, and the immediate
     // flush below reads the current rectangle at that moment. A hidden view
     // cannot lag visually, so nothing is lost by not measuring it.
-    if (!element || !isHostOwner || !visible) return
+    if (!element || !isHostOwner || !isVisible) return
 
     const observer =
       typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : null
@@ -375,14 +375,14 @@ export function useAiViewHost({
         frameRef.current = null
       }
     }
-  }, [element, isHostOwner, visible, schedule, startMotionWatch, stopMotionWatch])
+  }, [element, isHostOwner, isVisible, schedule, startMotionWatch, stopMotionWatch])
 
   // Ownership change and visibility flips both need an immediate push: the
   // bounds may be unchanged while the required action is only show or hide.
   useEffect(() => {
     if (!isHostOwner || !element) return
     flush()
-  }, [element, flush, isHostOwner, visible])
+  }, [element, flush, isHostOwner, isVisible])
 
   return { setHostElement, flush, republish }
 }

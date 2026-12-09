@@ -81,7 +81,7 @@ export async function executeImageSendPipeline(
     promptText,
     appendPromptAfterPaste,
     imageDataUrls,
-    effectiveAutoSend,
+    effectiveAutoSend: shouldAutoSend,
     requestStartedAt,
     diagnostics,
     canUseContent,
@@ -361,7 +361,7 @@ export async function executeImageSendPipeline(
       hasPromptApplied = true
       // Prompt da yazıldı: içerik hedefte tam olarak duruyor.
       stage = 'applied'
-      if (!effectiveAutoSend) {
+      if (!shouldAutoSend) {
         reportRepair()
         return finish(
           attachDiagnostics(
@@ -371,7 +371,7 @@ export async function executeImageSendPipeline(
           )
         )
       }
-    } else if (!effectiveAutoSend) {
+    } else if (!shouldAutoSend) {
       reportRepair()
       stage = 'applied'
       return finish(
@@ -384,7 +384,7 @@ export async function executeImageSendPipeline(
     }
 
     // Auto-send kapalıyken iki dal da yukarıda döndüğü için buraya yalnızca
-    // `effectiveAutoSend === true` yoluyla ulaşılır; submit adımı koşulsuzdur.
+    // `shouldAutoSend === true` yoluyla ulaşılır; submit adımı koşulsuzdur.
     const submitReadyStep = await executePipelineStep<SendImageResult>({
       name: 'Submit_ready',
       content,

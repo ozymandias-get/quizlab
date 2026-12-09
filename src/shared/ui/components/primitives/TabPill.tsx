@@ -27,7 +27,7 @@ interface TabPillProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement
 }
 
 export const TabPill = React.forwardRef<HTMLButtonElement, TabPillProps>(function TabPill(
-  { className, isActive, withControls, children, ...props },
+  { className, isActive, withControls: hasControls, children, ...props },
   ref
 ) {
   return (
@@ -39,7 +39,7 @@ export const TabPill = React.forwardRef<HTMLButtonElement, TabPillProps>(functio
       className={cn(
         TAB_PILL_BASE,
         isActive ? TAB_PILL_ACTIVE : TAB_PILL_INACTIVE,
-        withControls && 'pr-10',
+        hasControls && 'pr-10',
         className
       )}
       {...props}

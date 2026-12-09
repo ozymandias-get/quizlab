@@ -103,7 +103,7 @@ interface CleanupStepsOptions {
  */
 async function runCleanupSteps({
   label,
-  removeExpiredCacheFiles
+  removeExpiredCacheFiles: shouldRemoveExpiredCacheFiles
 }: CleanupStepsOptions): Promise<CleanupResult & { skippedPartitions: Set<string> }> {
   const startTime = Date.now()
   let filesDeleted = 0
@@ -124,7 +124,7 @@ async function runCleanupSteps({
 
     // Kullanıcı oturum profilleri otomatik temizlikte silinmez; oturumu
     // sıfırlamak için ayarlardaki "Profili Sıfırla" işlemi kullanılır.
-    if (removeExpiredCacheFiles) {
+    if (shouldRemoveExpiredCacheFiles) {
       add(await cleanupExpiredCacheFiles(userDataPath, skippedPartitions))
     }
 

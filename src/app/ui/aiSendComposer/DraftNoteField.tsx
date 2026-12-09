@@ -21,7 +21,7 @@ interface DraftNoteFieldProps {
  * Metin korunur: dock kapanınca, PDF sekmesi değişince veya içerik eklenince
  * silinmez.
  */
-function DraftNoteField({ value, onChange, onSubmit, disabled }: DraftNoteFieldProps) {
+function DraftNoteField({ value, onChange, onSubmit, disabled: isDisabled }: DraftNoteFieldProps) {
   const { t } = useTranslation()
 
   return (
@@ -37,7 +37,7 @@ function DraftNoteField({ value, onChange, onSubmit, disabled }: DraftNoteFieldP
         id="ai-draft-note"
         rows={1}
         value={value}
-        disabled={disabled}
+        disabled={isDisabled}
         size="sm"
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {

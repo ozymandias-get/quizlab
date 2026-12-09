@@ -20,11 +20,11 @@ import { resolveExternalLink } from './externalLinkPolicy.js'
 const { IPC_CHANNELS } = APP_CONFIG
 const LOG_LEVELS = new Set(['trace', 'debug', 'info', 'warn', 'error'])
 
-let handlersRegistered = false
+let isHandlersRegistered = false
 
 export function registerSystemHandlers() {
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
 
   registerIpcHandler(
     IPC_CHANNELS.OPEN_EXTERNAL,

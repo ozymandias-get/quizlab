@@ -84,9 +84,9 @@ export function useManagedContentView({
   restoredUrl,
   isEnabled,
   isHostOwner,
-  visible,
-  revealAfterFirstLoad = false,
-  hideWhenError = false,
+  visible: isVisible,
+  revealAfterFirstLoad: shouldRevealAfterFirstLoad = false,
+  hideWhenError: shouldHideWhenError = false,
   modelId,
   showWarning,
   onUrlChange,
@@ -157,7 +157,9 @@ export function useManagedContentView({
   }, [controller, hostToken, isEnabled])
 
   const isNativeVisible =
-    visible && (!revealAfterFirstLoad || hasLoadedOnce) && (!hideWhenError || error === null)
+    isVisible &&
+    (!shouldRevealAfterFirstLoad || hasLoadedOnce) &&
+    (!shouldHideWhenError || error === null)
 
   const { setHostElement, republish } = useAiViewHost({
     viewId,

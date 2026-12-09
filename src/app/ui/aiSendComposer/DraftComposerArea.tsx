@@ -43,7 +43,7 @@ function DraftComposerArea({
   isSending,
   quickActionKey,
   onQuickActionChange,
-  autoSend,
+  autoSend: isAutoSend,
   feedback,
   totalItems,
   isSubmitting
@@ -69,7 +69,7 @@ function DraftComposerArea({
         <span className="flex-1" />
         <div className="ml-auto shrink-0">
           <DraftSendButton
-            autoSend={autoSend}
+            autoSend={isAutoSend}
             onSend={onSubmit}
             feedback={feedback}
             totalItems={totalItems}

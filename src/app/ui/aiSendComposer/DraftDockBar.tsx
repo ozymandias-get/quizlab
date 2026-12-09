@@ -61,7 +61,7 @@ interface DraftDockBarProps {
  */
 function DraftDockBar({
   itemCount,
-  autoSend,
+  autoSend: isAutoSend,
   isSending,
   feedback,
   isOpen,
@@ -73,7 +73,7 @@ function DraftDockBar({
 }: DraftDockBarProps) {
   const { t } = useTranslation()
 
-  const intent = resolveDraftSendIntent({ autoSend, feedback, isSubmitting: isSending })
+  const intent = resolveDraftSendIntent({ autoSend: isAutoSend, feedback, isSubmitting: isSending })
   const sendLabel = t(DRAFT_SEND_INTENT_KEYS[intent])
   // Kısmi uygulama ve süren gönderim: iki durumda da yeni bir iş başlatılamaz.
   const canSend = itemCount > 0 && isDraftSendIntentActionable(intent)

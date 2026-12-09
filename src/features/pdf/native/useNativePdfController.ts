@@ -198,7 +198,7 @@ export interface NativePdfController {
 }
 
 export function useNativePdfController({
-  enabled,
+  enabled: isEnabled,
   pdfUrl,
   reloadKey,
   initialPage,
@@ -214,10 +214,10 @@ export function useNativePdfController({
   annotationLayerRef,
   searchLayerRef
 }: UseNativePdfControllerOptions): NativePdfController {
-  const engine: NativePdfEngineHandle = useNativePdfEngine(enabled)
+  const engine: NativePdfEngineHandle = useNativePdfEngine(isEnabled)
 
   const { status, totalPages, pageDimensions, loadError } = useNativePdfDocument({
-    enabled,
+    enabled: isEnabled,
     engine,
     pdfUrl,
     reloadKey
@@ -228,12 +228,12 @@ export function useNativePdfController({
   // re-decoding the file, so one registration is all the door capture needs.
   // Withdrawing is token-scoped, so of two mounted viewers (LeftPanel +
   // FocusOverlay) only the one unmounting clears the slot.
-  useNativePdfCaptureDocument({ enabled, engine, status, pdfUrl, reloadKey })
+  useNativePdfCaptureDocument({ enabled: isEnabled, engine, status, pdfUrl, reloadKey })
 
-  const isReady = enabled && status === 'ready'
+  const isReady = isEnabled && status === 'ready'
 
   const { currentPage, goToPreviousPage, goToNextPage, jumpToPage } = useNativePdfPageState({
-    enabled,
+    enabled: isEnabled,
     pdfUrl,
     reloadKey,
     totalPages,
@@ -253,7 +253,7 @@ export function useNativePdfController({
   // second page state, and nothing here can delay, gate or reorder a render — the
   // transition is presented when a render commits, never awaited by one.
   const { onRenderCommitted } = useNativePdfPageTransition({
-    enabled,
+    enabled: isEnabled,
     ready: status === 'ready',
     documentKey,
     currentPage,
@@ -271,7 +271,7 @@ export function useNativePdfController({
       : fitScale
 
   const { scale, zoomTo, zoomIn, zoomOut, fit } = useNativePdfScaleState({
-    enabled,
+    enabled: isEnabled,
     pdfUrl,
     reloadKey,
     fitScale
@@ -290,7 +290,7 @@ export function useNativePdfController({
   // Continuous-flow mode: the wheel scrolls inside the current page and the
   // edge continues on the neighbouring page. See the hook for the gesture rules.
   useNativePdfFlowWheel({
-    enabled,
+    enabled: isEnabled,
     isReady,
     isPanMode,
     isWheelPageTurnEnabled,
@@ -325,7 +325,7 @@ export function useNativePdfController({
   )
 
   const { renderError } = useNativePdfRender({
-    enabled,
+    enabled: isEnabled,
     engine,
     status,
     canvasRef,
@@ -334,8 +334,8 @@ export function useNativePdfController({
     onRenderCommitted
   })
 
-  const { textLayerError, textLayerReady } = useNativePdfTextLayer({
-    enabled,
+  const { textLayerError, textLayerReady: isTextLayerReady } = useNativePdfTextLayer({
+    enabled: isEnabled,
     engine,
     status,
     textLayerRef,
@@ -348,7 +348,7 @@ export function useNativePdfController({
   // is painted: canvas, text layer, annotation layer. An internal destination resolves
   // through `jumpToPage`, so a link is the same navigation the toolbar performs.
   const { annotationLayerError } = useNativePdfAnnotationLayer({
-    enabled,
+    enabled: isEnabled,
     engine,
     status,
     annotationLayerRef,
@@ -362,12 +362,12 @@ export function useNativePdfController({
   // so on a page change or a zoom the text layer's cleanup — which empties its container
   // synchronously — has to run before this effect decides what to draw.
   const { highlight, clearHighlights, matchCount, searchError } = useNativePdfSearch({
-    enabled,
+    enabled: isEnabled,
     searchLayerRef,
     documentKey,
     currentPage,
     scale,
-    textLayerReady
+    textLayerReady: isTextLayerReady
   })
 
   // Fit-width is a different number from fit-page (the latter is the smaller

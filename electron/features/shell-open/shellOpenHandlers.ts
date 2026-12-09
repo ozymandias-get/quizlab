@@ -9,11 +9,11 @@ import {
   removeShellIntegration
 } from './shellIntegrationManager.js'
 
-let handlersRegistered = false
+let isHandlersRegistered = false
 
 export function registerShellOpenHandlers(): void {
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
 
   const { IPC_CHANNELS } = APP_CONFIG
 

@@ -22,7 +22,7 @@ export function useTabStripRoving<T extends { id: string }>({
   visibleTabs,
   activeTabId,
   onSetActiveTab,
-  requireDirectTabTarget = false,
+  requireDirectTabTarget: shouldRequireDirectTabTarget = false,
   getTabElement
 }: UseTabStripRovingOptions<T>) {
   const tabButtonRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
@@ -46,7 +46,7 @@ export function useTabStripRoving<T extends { id: string }>({
       if (!(target instanceof Element)) return
       const targetTab = target.closest('[role="tab"]')
       if (!targetTab || !event.currentTarget.contains(targetTab)) return
-      if (requireDirectTabTarget && target !== targetTab) return
+      if (shouldRequireDirectTabTarget && target !== targetTab) return
 
       event.preventDefault()
 
@@ -68,7 +68,7 @@ export function useTabStripRoving<T extends { id: string }>({
         getTabElement?.(nextTab.id, nextIndex) ?? tabButtonRefs.current.get(nextTab.id) ?? null
       element?.focus()
     },
-    [visibleTabs, activeTabId, onSetActiveTab, requireDirectTabTarget, getTabElement]
+    [visibleTabs, activeTabId, onSetActiveTab, shouldRequireDirectTabTarget, getTabElement]
   )
 
   return { setTabButtonRef, handleRowKeyDown }

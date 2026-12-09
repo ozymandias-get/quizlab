@@ -57,7 +57,7 @@ export function useAiProviderContexts(params: UseAiProviderContextsParams) {
     enabledModels,
     favoriteModels,
     defaultAiModel,
-    autoSend,
+    autoSend: isAutoSend,
     getContentController,
     hasActiveContent,
     addTab,
@@ -102,8 +102,8 @@ export function useAiProviderContexts(params: UseAiProviderContextsParams) {
   )
 
   const sessionUiPrefsSliceValue = useMemo<AiSessionUiPrefsSliceState>(
-    () => ({ autoSend }),
-    [autoSend]
+    () => ({ autoSend: isAutoSend }),
+    [isAutoSend]
   )
 
   const contentValue = useMemo<AiContentState>(

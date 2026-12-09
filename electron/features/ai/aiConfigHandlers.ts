@@ -19,7 +19,7 @@ import {
 } from './aiConfigDomain.js'
 import { normalizeHostname, sanitizeConfig } from './aiConfigSanitize.js'
 
-let handlersRegistered = false
+let isHandlersRegistered = false
 let configManager: ConfigManager<AiConfigMap> | null = null
 
 /**
@@ -42,11 +42,11 @@ export async function readAiConfigMap(): Promise<AiConfigMap> {
 function parseRepairIntent(raw: unknown): SelectorRepairIntent | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
   const source = raw as Record<string, unknown>
-  const validAction = (v: unknown): v is 'update' | 'clear' | 'promote' =>
+  const isValidAction = (v: unknown): v is 'update' | 'clear' | 'promote' =>
     v === 'update' || v === 'clear' || v === 'promote'
   const intent: SelectorRepairIntent = {}
-  if (validAction(source.input)) intent.input = source.input
-  if (validAction(source.button)) intent.button = source.button
+  if (isValidAction(source.input)) intent.input = source.input
+  if (isValidAction(source.button)) intent.button = source.button
   if (typeof source.baseTimestamp === 'number' && Number.isFinite(source.baseTimestamp)) {
     intent.baseTimestamp = source.baseTimestamp
   }
@@ -403,8 +403,8 @@ export async function saveAiConfigPatch(
 }
 
 export function registerAiConfigHandlers() {
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
 
   const { IPC_CHANNELS } = APP_CONFIG
 

@@ -24,7 +24,7 @@ interface SwitchProps extends Omit<
  * `<label htmlFor>` still points at the switch.
  */
 const Switch = React.forwardRef<HTMLDivElement, SwitchProps>(function Switch(
-  { className, checked, onCheckedChange, size = 'default', disabled, id, ...props },
+  { className, checked, onCheckedChange, size = 'default', disabled: isDisabled, id, ...props },
   forwardedRef
 ) {
   const rootRef = React.useRef<HTMLDivElement | null>(null)
@@ -42,10 +42,10 @@ const Switch = React.forwardRef<HTMLDivElement, SwitchProps>(function Switch(
 
   const handleChange = React.useCallback(
     (next: boolean) => {
-      if (disabled) return
+      if (isDisabled) return
       onCheckedChange?.(next)
     },
-    [disabled, onCheckedChange]
+    [isDisabled, onCheckedChange]
   )
 
   React.useEffect(() => {
@@ -60,7 +60,7 @@ const Switch = React.forwardRef<HTMLDivElement, SwitchProps>(function Switch(
       ref={setRefs}
       isSelected={checked}
       onChange={handleChange}
-      isDisabled={disabled}
+      isDisabled={isDisabled}
       size={size === 'sm' ? 'sm' : 'md'}
       className={cn('shrink-0', className)}
       {...props}

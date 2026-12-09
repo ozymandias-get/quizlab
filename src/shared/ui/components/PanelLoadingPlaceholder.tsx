@@ -26,14 +26,14 @@ interface PanelLoadingPlaceholderProps {
  * different mark here made that first frame look like the wrong site.
  */
 const PanelLoadingPlaceholder = memo(function PanelLoadingPlaceholder({
-  withPanelChrome = false
+  withPanelChrome: hasPanelChrome = false
 }: PanelLoadingPlaceholderProps) {
   return (
     <div
       aria-hidden
       data-testid="panel-loading-placeholder"
-      className={withPanelChrome ? 'h-full w-full' : 'bg-background h-full w-full'}
-      style={withPanelChrome ? PANEL_STYLE : undefined}
+      className={hasPanelChrome ? 'h-full w-full' : 'bg-background h-full w-full'}
+      style={hasPanelChrome ? PANEL_STYLE : undefined}
     />
   )
 })

@@ -65,7 +65,7 @@ function AiSendComposer({
   onClearAll,
   onRemoveItem,
   onSend,
-  autoSend = false,
+  autoSend: isAutoSend = false,
   onToggleAutoSend,
   placement = 'inline',
   unsafeSendIdsRef
@@ -179,7 +179,7 @@ function AiSendComposer({
     setIsSubmitting,
     onSend,
     noteText,
-    effectiveAutoSend: autoSend,
+    effectiveAutoSend: isAutoSend,
     setIsExpanded: (v) => {
       const next = typeof v === 'function' ? (v as (p: boolean) => boolean)(isOpen) : v
       // Gönderim sırasında dock otomatik kapanmaz: ilerleme ve hata görünür
@@ -401,7 +401,7 @@ function AiSendComposer({
         {!isOpen && (
           <DraftDockBar
             itemCount={totalItems}
-            autoSend={autoSend}
+            autoSend={isAutoSend}
             isSending={isSending}
             feedback={sendFeedback}
             isOpen={isOpen}
@@ -464,7 +464,7 @@ function AiSendComposer({
                 isSending={isSending}
                 quickActionKey={quickActionKey}
                 onQuickActionChange={selectQuickAction}
-                autoSend={autoSend}
+                autoSend={isAutoSend}
                 feedback={sendFeedback}
                 totalItems={totalItems}
                 isSubmitting={isSubmitting}
@@ -474,7 +474,7 @@ function AiSendComposer({
             {/* C — Durum ve ikincil ayarlar. Ana eylem değil; ana eylem
                 yukarıdaki araç satırındadır. */}
             <DraftSendControls
-              autoSend={autoSend}
+              autoSend={isAutoSend}
               onToggleAutoSend={() => onToggleAutoSend?.()}
               onRetry={handleRetryCurrentDraft}
               onDismiss={dismissOutcome}

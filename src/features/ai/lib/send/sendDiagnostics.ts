@@ -62,13 +62,13 @@ export function createSendDiagnostics({
   pipeline,
   currentAI,
   activeTabId,
-  autoSend
+  autoSend: shouldAutoSend
 }: SendDiagnosticsOptions): AiSendDiagnostics {
   return {
     pipeline,
     tabId: activeTabId,
     currentAI,
-    autoSend,
+    autoSend: shouldAutoSend,
     timings: {
       queueWaitMs: 0,
       configResolveMs: 0,

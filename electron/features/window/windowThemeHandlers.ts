@@ -16,11 +16,11 @@ import { registerIpcHandler } from '../../core/typedIpcMain.js'
  * SECURITY: only the trusted main window may call this, and the payload is
  * validated to the two supported values before it reaches the window.
  */
-let handlersRegistered = false
+let isHandlersRegistered = false
 
 export function registerWindowThemeHandlers(): void {
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
 
   const { IPC_CHANNELS } = APP_CONFIG
 

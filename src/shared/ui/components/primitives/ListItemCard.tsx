@@ -8,14 +8,17 @@ interface SurfaceCardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const SurfaceCard = forwardRef<HTMLDivElement, SurfaceCardProps>(
-  ({ className = '', children, variant = 'default', interactive = false, ...props }, ref) => {
+  (
+    { className = '', children, variant = 'default', interactive: isInteractive = false, ...props },
+    ref
+  ) => {
     const variantClasses = {
       default: 'border-border bg-surface',
       muted: 'border-border bg-surface-secondary',
       accent: 'border-accent/35 bg-default-soft'
     }
 
-    const interactiveClasses = interactive
+    const interactiveClasses = isInteractive
       ? 'cursor-pointer motion-normal ease-standard transition-[color,background-color] hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
       : ''
 
@@ -39,15 +42,24 @@ interface ListItemCardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const ListItemCardInner = forwardRef<HTMLDivElement, ListItemCardProps>(
-  ({ className = '', children, active = false, interactive = true, ...props }, ref) => {
-    const activeClasses = active
+  (
+    {
+      className = '',
+      children,
+      active: isActive = false,
+      interactive: isInteractive = true,
+      ...props
+    },
+    ref
+  ) => {
+    const activeClasses = isActive
       ? 'border-border bg-surface-secondary text-foreground font-medium'
       : 'text-muted'
 
     return (
       <SurfaceCard
         ref={ref}
-        interactive={interactive}
+        interactive={isInteractive}
         className={cn('flex flex-col gap-2 p-3', activeClasses, className)}
         {...props}
       >

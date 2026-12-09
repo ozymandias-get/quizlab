@@ -22,11 +22,11 @@ import { siteSessionService } from './siteSessionService.js'
 
 const { IPC_CHANNELS } = APP_CONFIG
 
-let handlersRegistered = false
+let isHandlersRegistered = false
 
 export function registerSiteSessionHandlers(): void {
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
 
   // The broadcast module sends the fresh list to the renderer, and it does not
   // know how the list is built: the service owns the state of the sites, so

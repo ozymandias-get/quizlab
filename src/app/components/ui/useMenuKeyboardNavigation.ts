@@ -52,7 +52,7 @@ const FOCUSABLE_SELECTOR = [
  */
 function useMenuKeyboardNavigation(
   menuRef: RefObject<HTMLDivElement | null>,
-  { onClose, triggerRef, wrap = false }: UseMenuKeyboardNavigationOptions
+  { onClose, triggerRef, wrap: shouldWrap = false }: UseMenuKeyboardNavigationOptions
 ): (element: HTMLDivElement | null) => void {
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -117,13 +117,13 @@ function useMenuKeyboardNavigation(
           let nextIndex = currentIndex
           switch (event.key) {
             case 'ArrowDown':
-              if (wrap) nextIndex = (currentIndex + 1) % items.length
+              if (shouldWrap) nextIndex = (currentIndex + 1) % items.length
               else
                 nextIndex = currentIndex === -1 ? 0 : Math.min(currentIndex + 1, items.length - 1)
               break
             case 'ArrowUp':
               if (currentIndex === -1) nextIndex = items.length - 1
-              else if (wrap) nextIndex = (currentIndex - 1 + items.length) % items.length
+              else if (shouldWrap) nextIndex = (currentIndex - 1 + items.length) % items.length
               else nextIndex = Math.max(currentIndex - 1, 0)
               break
             case 'Home':
@@ -169,7 +169,7 @@ function useMenuKeyboardNavigation(
         }, 0)
       }
     },
-    [menuRef, triggerRef, wrap]
+    [menuRef, triggerRef, shouldWrap]
   )
 }
 

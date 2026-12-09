@@ -71,7 +71,7 @@ export function useComposerSendAction({
   setIsSubmitting,
   onSend,
   noteText,
-  effectiveAutoSend,
+  effectiveAutoSend: isEffectiveAutoSend,
   setIsExpanded,
   setStoredExpanded,
   onSendSucceeded
@@ -139,8 +139,8 @@ export function useComposerSendAction({
 
   const noteTextRef = useRef(noteText)
   noteTextRef.current = noteText
-  const effectiveAutoSendRef = useRef(effectiveAutoSend)
-  effectiveAutoSendRef.current = effectiveAutoSend
+  const effectiveAutoSendRef = useRef(isEffectiveAutoSend)
+  effectiveAutoSendRef.current = isEffectiveAutoSend
 
   /**
    * Render zamanlamasından bağımsız gönderim kilidi.

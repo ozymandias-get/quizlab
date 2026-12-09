@@ -19,7 +19,7 @@ export const EmptyState = ({
   action,
   className,
   size = 'md',
-  bare = false
+  bare: isBare = false
 }: EmptyStateProps) => {
   const sizeConfig = {
     sm: { iconSize: 'size-8', iconInner: 'size-4', spacing: 'p-5', gap: 'gap-2' },
@@ -31,7 +31,7 @@ export const EmptyState = ({
     <div
       className={cn(
         'flex flex-col items-center justify-center rounded-2xl text-center',
-        bare ? '' : 'border-border bg-surface border border-dashed',
+        isBare ? '' : 'border-border bg-surface border border-dashed',
         sizeConfig.spacing,
         className
       )}

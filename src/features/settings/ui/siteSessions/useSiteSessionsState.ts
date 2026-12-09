@@ -33,7 +33,7 @@ export function useSiteSessionsState() {
   const { data } = sessionQuery
   const setEnabledMutation = useSetSiteSessionEnabledMutation()
   const clearMutation = useClearSiteSessionMutation()
-  const [pairingOpen, setPairingOpen] = useState(false)
+  const [isPairingOpen, setIsPairingOpen] = useState(false)
   /** Sites whose last clear failed; only these are offered for a retry. */
   const [failedClearSiteIds, setFailedClearSiteIds] = useState<string[]>([])
   /** Live position of a bulk clear, so the UI can show `3/8` instead of a freeze. */
@@ -198,8 +198,8 @@ export function useSiteSessionsState() {
     await clearSites(retryIds)
   }, [clearSites, failedClearSiteIds, views])
 
-  const openPairing = useCallback(() => setPairingOpen(true), [])
-  const closePairing = useCallback(() => setPairingOpen(false), [])
+  const openPairing = useCallback(() => setIsPairingOpen(true), [])
+  const closePairing = useCallback(() => setIsPairingOpen(false), [])
 
   const riskItems = useRiskItems(t)
   const mitigationItems = useMitigationItems(t)
@@ -222,7 +222,7 @@ export function useSiteSessionsState() {
     confirmProps,
     riskItems,
     mitigationItems,
-    pairingOpen,
+    pairingOpen: isPairingOpen,
     openPairing,
     closePairing
   }

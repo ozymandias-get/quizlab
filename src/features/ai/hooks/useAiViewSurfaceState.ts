@@ -62,7 +62,7 @@ export function useAiViewSurfaceState({
 }: UseAiViewSurfaceStateOptions): AiViewSurfaceState {
   const { maxAliveTabs } = useAiLifecycleSettings()
   const [aliveTabIds, setAliveTabIds] = useState<string[]>(() => (activeTabId ? [activeTabId] : []))
-  const [showHome, setShowHome] = useState(() => tabIds.length === 0 || !activeTabId)
+  const [isShowingHome, setIsShowingHome] = useState(() => tabIds.length === 0 || !activeTabId)
   const [tabUrlRequests, setTabUrlRequests] = useState<Record<string, AiTabUrlRequest | undefined>>(
     {}
   )
@@ -94,14 +94,14 @@ export function useAiViewSurfaceState({
     })
   }, [])
 
-  // Combine showHome logic into one effect to avoid a cascade: when
+  // Combine isShowingHome logic into one effect to avoid a cascade: when
   // activeTabId/tabIds change, two effects would fire separately and cause two
   // renders.
   useEffect(() => {
     if (tabIds.length === 0 || !activeTabId) {
-      setShowHome(true)
+      setIsShowingHome(true)
     } else if (aiViewRequestNonce > 0) {
-      setShowHome(false)
+      setIsShowingHome(false)
     }
   }, [tabIds.length, activeTabId, aiViewRequestNonce])
 
@@ -152,8 +152,8 @@ export function useAiViewSurfaceState({
     })
   }, [activeTabId, maxAliveTabs, tabIds])
 
-  const show = useCallback(() => setShowHome(true), [])
-  const hide = useCallback(() => setShowHome(false), [])
+  const show = useCallback(() => setIsShowingHome(true), [])
+  const hide = useCallback(() => setIsShowingHome(false), [])
   const showHideHome = useMemo(() => ({ show, hide }), [show, hide])
   const coldTabIds = useMemo(() => {
     const aliveSet = new Set(aliveTabIds)
@@ -163,7 +163,7 @@ export function useAiViewSurfaceState({
   return useMemo(
     () => ({
       aliveTabIds,
-      showHome,
+      showHome: isShowingHome,
       showHideHome,
       coldTabIds,
       recordTabUrl,
@@ -174,7 +174,7 @@ export function useAiViewSurfaceState({
     }),
     [
       aliveTabIds,
-      showHome,
+      isShowingHome,
       showHideHome,
       coldTabIds,
       recordTabUrl,

@@ -184,9 +184,9 @@ function normalizeConfigFile(raw: unknown): SiteSessionConfigFile {
  */
 export function mergeLegacyGoogleState(
   state: SiteSessionConfigFile,
-  legacyEnabled: boolean | undefined
+  isLegacyEnabled: boolean | undefined
 ): SiteSessionConfigFile {
-  if (legacyEnabled !== true || state.targets[GOOGLE_AI_WEB_SITE_ID]) return state
+  if (isLegacyEnabled !== true || state.targets[GOOGLE_AI_WEB_SITE_ID]) return state
   return {
     ...state,
     targets: {
@@ -287,7 +287,7 @@ export class SiteSessionConfig {
    *   silently would look like a profile that never had the Google switch.
    */
   private async migrateLegacyState(): Promise<SiteSessionConfigFile> {
-    const legacyEnabled = migrateLegacyGoogleEnabled(await this.readLegacyState())
+    const isLegacyEnabled = migrateLegacyGoogleEnabled(await this.readLegacyState())
 
     // The file may have appeared while the legacy file was being read: read
     // it from disk so the merge starts from what is really there.
@@ -296,7 +296,7 @@ export class SiteSessionConfig {
     }
 
     const hasBeenWritten = await this.store.update((current) =>
-      mergeLegacyGoogleState(normalizeConfigFile(current), legacyEnabled)
+      mergeLegacyGoogleState(normalizeConfigFile(current), isLegacyEnabled)
     )
 
     if (!hasBeenWritten) {

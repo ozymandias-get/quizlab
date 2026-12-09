@@ -18,7 +18,7 @@ interface SettingsCollectionTabShellProps {
 
 function SettingsCollectionTabShell({
   icon,
-  showAddForm,
+  showAddForm: shouldShowAddForm,
   addLabel,
   cancelLabel,
   description,
@@ -32,10 +32,10 @@ function SettingsCollectionTabShell({
       <SettingsTabIntro
         icon={icon}
         description={description}
-        hideDescription={showAddForm}
+        hideDescription={shouldShowAddForm}
         action={
           <SettingsAddToggleButton
-            expanded={showAddForm}
+            expanded={shouldShowAddForm}
             addLabel={addLabel}
             cancelLabel={cancelLabel}
             onToggle={onToggleAddForm}

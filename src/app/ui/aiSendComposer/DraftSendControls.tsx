@@ -45,19 +45,19 @@ interface DraftSendControlsProps {
  * duyurur; yalnızca renk/tooltip ile anlatmak yeterli değildir.
  */
 function DraftSendControls({
-  autoSend,
+  autoSend: isAutoSend,
   onToggleAutoSend,
   onRetry,
   onDismiss,
   feedback,
   isSubmitting,
   isResendSafe,
-  showOutcome = true
+  showOutcome: shouldShowOutcome = true
 }: DraftSendControlsProps) {
   const { t } = useTranslation()
 
-  const isIncomplete = showOutcome && feedback === 'incomplete'
-  const canRetry = showOutcome && feedback === 'error' && isResendSafe
+  const isIncomplete = shouldShowOutcome && feedback === 'incomplete'
+  const canRetry = shouldShowOutcome && feedback === 'error' && isResendSafe
   // Retry/dismiss are shrink-0 and cannot wrap their text. When one of them is
   // present the status is moved to its own line on narrow panels instead of
   // being squeezed to zero width: the failure reason is the part the reader
@@ -66,7 +66,7 @@ function DraftSendControls({
 
   // Alt satır yalnızca **kısa durum** taşır; uzun hata metni içerik alanındaki
   // tek `role="alert"` yüzeyinde kalır (görsel tekrar ve satır büyümesi yok).
-  const statusLabel = !showOutcome
+  const statusLabel = !shouldShowOutcome
     ? null
     : feedback === 'sending'
       ? t('sending_to_ai')
@@ -96,19 +96,19 @@ function DraftSendControls({
       >
         <Switch
           size="sm"
-          checked={!!autoSend}
+          checked={!!isAutoSend}
           onCheckedChange={onToggleAutoSend}
           disabled={isSubmitting}
           // Erişilebilir ad açık/kapalı olmayı da söyler; görünen kısa etiket
           // ekran okuyucu için tek başına yetersiz.
-          aria-label={autoSend ? t('auto_send_on') : t('auto_send_off')}
+          aria-label={isAutoSend ? t('auto_send_on') : t('auto_send_off')}
         />
         <span className="text-ql-11 text-muted font-medium">{t('ai_send_mode_auto')}</span>
         {/* Anahtar tek başına durumu söylemez; kısa metin hem "Açık/Kapalı"
             hem de auto-send'in ne anlama geldiğini görünür kılar. */}
         <span
           style={
-            autoSend
+            isAutoSend
               ? {
                   color: 'var(--selection-color-source, var(--accent))',
                   backgroundColor:
@@ -118,10 +118,10 @@ function DraftSendControls({
           }
           className={cn(
             'text-ql-10 shrink-0 rounded-full px-1.5 py-0.5 font-semibold transition-colors @max-[24rem]:hidden',
-            autoSend ? 'bg-default text-accent' : 'text-muted bg-surface'
+            isAutoSend ? 'bg-default text-accent' : 'text-muted bg-surface'
           )}
         >
-          {autoSend ? t('ai_send_auto_on') : t('ai_send_auto_off')}
+          {isAutoSend ? t('ai_send_auto_on') : t('ai_send_auto_off')}
         </span>
       </label>
 
@@ -213,14 +213,14 @@ interface DraftSendButtonProps {
  * düğmesi de aynı yardımcıyı kullanır, böylece iki düğme ayrışamaz.
  */
 export function DraftSendButton({
-  autoSend,
+  autoSend: isAutoSend,
   onSend,
   feedback,
   totalItems,
   isSubmitting
 }: DraftSendButtonProps) {
   const { t } = useTranslation()
-  const intent = resolveDraftSendIntent({ autoSend, feedback, isSubmitting })
+  const intent = resolveDraftSendIntent({ autoSend: isAutoSend, feedback, isSubmitting })
   const label = t(DRAFT_SEND_INTENT_KEYS[intent])
   const isDisabled = isSubmitting || totalItems === 0 || !isDraftSendIntentActionable(intent)
 

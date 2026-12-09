@@ -145,7 +145,7 @@ export function useNativePdfTextLayer({
   scale
 }: UseNativePdfTextLayerOptions): NativePdfTextLayerHandle {
   const [textLayerError, setTextLayerError] = useState<string | null>(null)
-  const [textLayerReady, setTextLayerReady] = useState(false)
+  const [isTextLayerReady, setIsTextLayerReady] = useState(false)
   const textContentRef = useRef<CachedTextContent | null>(null)
   // Read inside async work so a zoom that lands mid-render is not lost to the
   // closure that started the effect.
@@ -186,7 +186,7 @@ export function useNativePdfTextLayer({
     // Down before the first await: from here until `render()` resolves there are no runs
     // in the DOM, and anything that measures them — search — has to see that
     // rather than the previous page's geometry.
-    setTextLayerReady(false)
+    setIsTextLayerReady(false)
 
     void (async () => {
       try {
@@ -229,7 +229,7 @@ export function useNativePdfTextLayer({
         if (scaleRef.current !== scaleAtBuild) {
           layer.update({ viewport: page.getViewport({ scale: scaleRef.current }) })
         }
-        setTextLayerReady(true)
+        setIsTextLayerReady(true)
       } catch (error) {
         // Teardown rejects the in-flight render; that is the expected way a
         // superseded layer stops, not something to show the user.
@@ -250,7 +250,7 @@ export function useNativePdfTextLayer({
       layer = null
       // And the DOM goes regardless — the canvas underneath is about to resize.
       container.replaceChildren()
-      setTextLayerReady(false)
+      setIsTextLayerReady(false)
     }
   }, [enabled, engine, status, textLayerRef, documentKey, currentPage])
 
@@ -287,5 +287,5 @@ export function useNativePdfTextLayer({
     }
   }, [scale, engine])
 
-  return { textLayerError, textLayerReady }
+  return { textLayerError, textLayerReady: isTextLayerReady }
 }

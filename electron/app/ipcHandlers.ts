@@ -16,13 +16,13 @@ import { registerSiteSessionHandlers } from '../features/web-session/siteSession
 import { setSiteSessionViewRefresher } from '../features/web-session/siteSessionViews.js'
 import { registerWindowThemeHandlers } from '../features/window/windowThemeHandlers.js'
 
-let handlersRegistered = false
+let isHandlersRegistered = false
 
 export function registerGeneralHandlers() {
   // SECURITY: Prevent duplicate registration if this function is called
   // more than once (e.g. during hot reload or test setup).
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
 
   registerScreenshotHandlers()
   registerSystemHandlers()

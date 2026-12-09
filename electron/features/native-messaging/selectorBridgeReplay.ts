@@ -91,16 +91,16 @@ export function beginRequest(
   hash: string
 ): {
   answer: Promise<ReplayAnswer>
-  settle: (answer: ReplayAnswer, deterministic: boolean) => void
+  settle: (answer: ReplayAnswer, isDeterministic: boolean) => void
 } {
   let resolve!: (answer: ReplayAnswer) => void
   const answer = new Promise<ReplayAnswer>((settle) => {
     resolve = settle
   })
   inFlightRequests.set(key, { bodyHash: hash, answer })
-  const settle = (value: ReplayAnswer, deterministic: boolean) => {
+  const settle = (value: ReplayAnswer, isDeterministic: boolean) => {
     inFlightRequests.delete(key)
-    if (deterministic) {
+    if (isDeterministic) {
       const at = Date.now()
       answeredRequests.set(key, { at, bodyHash: hash, answer: value })
       pruneRequestIds(at)

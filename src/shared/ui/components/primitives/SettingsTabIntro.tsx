@@ -11,9 +11,9 @@ function SettingsTabIntro({
   icon,
   description,
   action,
-  hideDescription = false
+  hideDescription: shouldHideDescription = false
 }: SettingsTabIntroProps) {
-  const hasBody = !!description && !hideDescription
+  const hasBody = !!description && !shouldHideDescription
 
   return (
     // Compact horizontal strip: one line of heading plus at most two lines of
@@ -24,7 +24,7 @@ function SettingsTabIntro({
         {icon}
         {hasBody && (
           <div className="max-w-2xl min-w-0">
-            {description && !hideDescription && (
+            {description && !shouldHideDescription && (
               <p className="text-ql-12 text-muted leading-relaxed [@media(max-height:700px)]:hidden">
                 {description}
               </p>

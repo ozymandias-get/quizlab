@@ -120,7 +120,7 @@ export function useAiMessaging({
   getActiveTab,
   currentAI,
   activeTabId,
-  autoSend,
+  autoSend: isAutoSend,
   aiRegistry,
   showWarning,
   openAiWorkspace
@@ -138,7 +138,7 @@ export function useAiMessaging({
     sendImageToAI: rawSendImage,
     sendBulkToAI: rawSendBulk,
     cancelOngoing
-  } = useAiSender(contentRefProxy, currentAI, autoSend, aiRegistry, activeTabId)
+  } = useAiSender(contentRefProxy, currentAI, isAutoSend, aiRegistry, activeTabId)
 
   const waitForContentReady = useCallback(
     (timeoutMs = 10_000) => waitForContentReadyForSend(getContentController, timeoutMs),

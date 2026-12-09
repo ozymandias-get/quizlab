@@ -77,7 +77,7 @@ export async function executeTextSendPipeline(
     activePromptText,
     promptText,
     text,
-    effectiveAutoSend,
+    effectiveAutoSend: shouldAutoSend,
     requestStartedAt,
     diagnostics,
     canUseContent,
@@ -120,7 +120,7 @@ export async function executeTextSendPipeline(
       generateAutoSendScript({
         config: toAutomationConfig(resolved.aiConfig),
         text: finalText,
-        submit: effectiveAutoSend,
+        submit: shouldAutoSend,
         append: true
       }),
     onTiming: (ms) => (diagnostics.timings.scriptGenerationMs = ms),
@@ -156,7 +156,7 @@ export async function executeTextSendPipeline(
   // henüz göndermediği halde "Gönderildi" bildirimi gösterilir. Staged modu
   // açıkça bildirilir; auto-send açıkken script'in bildirdiği submit modu
   // korunur.
-  if (!effectiveAutoSend) {
+  if (!shouldAutoSend) {
     return attachDiagnostics(
       { success: true, mode: 'staged', stage: 'applied', submitOutcome: 'input_only' },
       diagnostics,

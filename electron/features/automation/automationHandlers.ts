@@ -64,11 +64,11 @@ const actionHandlers: {
     generateWaitForSubmitReadyScript(config, options)
 }
 
-let handlersRegistered = false
+let isHandlersRegistered = false
 
 export function registerAutomationHandlers() {
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
 
   const { IPC_CHANNELS } = APP_CONFIG
 

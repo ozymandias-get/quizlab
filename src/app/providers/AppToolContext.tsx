@@ -131,7 +131,7 @@ const AppToolActionsContext = createContext<AppToolActionsType | null>(null)
 function AppToolProvider({ children }: { children: ReactNode }) {
   const { sendTextToAI, sendImageToAI, sendBulkToAI, cancelOngoing } = useAiMessagingActions()
   const { setAutoSend, toggleAutoSend } = useAiSessionActions()
-  const { autoSend } = useAiSessionUiPrefsState()
+  const { autoSend: isAutoSend } = useAiSessionUiPrefsState()
   const { currentAI } = useAiTabFocus()
   const { showError } = useToastActions()
 
@@ -176,7 +176,7 @@ function AppToolProvider({ children }: { children: ReactNode }) {
   }, [cancelOngoing, clearScreenshotMeta, clearPendingAiItemsRaw])
 
   const { sendPendingAiItems } = useDraftSendOrchestration({
-    autoSend,
+    autoSend: isAutoSend,
     providerId: currentAI,
     sendTextToAI,
     sendBulkToAI,
@@ -185,8 +185,8 @@ function AppToolProvider({ children }: { children: ReactNode }) {
   })
 
   const queueValue = useMemo<AppToolQueueState>(
-    () => ({ pendingAiItems, autoSend, unsafeSendIdsRef }),
-    [pendingAiItems, autoSend, unsafeSendIdsRef]
+    () => ({ pendingAiItems, autoSend: isAutoSend, unsafeSendIdsRef }),
+    [pendingAiItems, isAutoSend, unsafeSendIdsRef]
   )
 
   const screenshotValue = useMemo<AppToolScreenshotState>(

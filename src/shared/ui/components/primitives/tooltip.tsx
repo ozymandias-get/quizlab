@@ -126,10 +126,10 @@ interface TooltipTriggerProps extends React.HTMLAttributes<HTMLElement> {
  * Either branch merges React Aria's anchor ref with the caller's ref.
  */
 const TooltipTrigger = React.forwardRef<HTMLElement, TooltipTriggerProps>(function TooltipTrigger(
-  { asChild = false, className, children, ...props },
+  { asChild: isAsChild = false, className, children, ...props },
   ref
 ) {
-  if (asChild && React.isValidElement(children)) {
+  if (isAsChild && React.isValidElement(children)) {
     const child = children as React.ReactElement<Record<string, unknown>>
     return (
       <HeroTooltip.Trigger
@@ -229,32 +229,32 @@ function resolvePlacement(
 
 function Tooltip({
   children,
-  disabled = false,
-  defaultOpen,
+  disabled: isDisabled = false,
+  defaultOpen: isDefaultOpen,
   delayDuration,
-  open: openProp,
+  open: isOpenProp,
   onOpenChange
 }: TooltipProps) {
   const providerDelay = React.use(TooltipDelayContext)
-  const isControlled = openProp !== undefined
-  const [isUncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false)
-  const rawOpen = isControlled ? openProp : isUncontrolledOpen
-  const isOpen = !disabled && rawOpen
+  const isControlled = isOpenProp !== undefined
+  const [isUncontrolledOpen, setIsUncontrolledOpen] = React.useState(isDefaultOpen ?? false)
+  const rawOpen = isControlled ? isOpenProp : isUncontrolledOpen
+  const isOpen = !isDisabled && rawOpen
 
   const setOpen = React.useCallback(
     (next: boolean) => {
-      const isEffectivelyOpen = !disabled && next
-      if (!isControlled) setUncontrolledOpen(isEffectivelyOpen)
+      const isEffectivelyOpen = !isDisabled && next
+      if (!isControlled) setIsUncontrolledOpen(isEffectivelyOpen)
       onOpenChange?.(isEffectivelyOpen)
     },
-    [disabled, isControlled, onOpenChange]
+    [isDisabled, isControlled, onOpenChange]
   )
 
   // Reset the stored state, not just the derived one: a tooltip that was open
   // when its trigger got disabled must not pop back up on re-enable.
   React.useEffect(() => {
-    if (disabled && rawOpen) setOpen(false)
-  }, [disabled, rawOpen, setOpen])
+    if (isDisabled && rawOpen) setOpen(false)
+  }, [isDisabled, rawOpen, setOpen])
 
   React.useEffect(() => {
     if (!isOpen) return
@@ -286,7 +286,7 @@ function Tooltip({
   return (
     <HeroTooltip
       delay={delayDuration ?? providerDelay ?? 0}
-      isDisabled={disabled}
+      isDisabled={isDisabled}
       isOpen={isOpen}
       onOpenChange={setOpen}
     >

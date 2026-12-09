@@ -44,7 +44,7 @@ const { IPC_CHANNELS } = APP_CONFIG
 
 const DENIED = success(false)
 
-let handlersRegistered = false
+let isHandlersRegistered = false
 
 function sendEvent(event: AiViewEvent): void {
   const window = getMainWindow()
@@ -53,8 +53,8 @@ function sendEvent(event: AiViewEvent): void {
 }
 
 export function registerAiViewHandlers(): void {
-  if (handlersRegistered) return
-  handlersRegistered = true
+  if (isHandlersRegistered) return
+  isHandlersRegistered = true
   setAiViewEventSink(sendEvent)
 
   registerIpcHandler(

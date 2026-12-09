@@ -82,7 +82,7 @@ function collectDocumentName(items: readonly AiDraftItem[]): string | undefined 
 }
 
 export function useDraftSendOrchestration({
-  autoSend,
+  autoSend: isAutoSend,
   providerId,
   sendTextToAI,
   sendBulkToAI,
@@ -90,8 +90,8 @@ export function useDraftSendOrchestration({
   setPendingAiItems
 }: UseDraftSendOrchestrationProps) {
   const sendingRef = useRef(false)
-  const autoSendRef = useRef(autoSend)
-  autoSendRef.current = autoSend
+  const autoSendRef = useRef(isAutoSend)
+  autoSendRef.current = isAutoSend
 
   const executeSingleMessageSend = useCallback(
     async (items: AiDraftItem[], options?: AiSendOptions): Promise<SendRun> => {

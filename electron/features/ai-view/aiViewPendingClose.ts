@@ -34,7 +34,7 @@ interface PendingGuestClose {
   webContents: WebContents
   destroyed: boolean
   closeFailed: boolean
-  waiters: Set<(destroyed: boolean) => void>
+  waiters: Set<(isDestroyed: boolean) => void>
 }
 
 const pendingGuestCloses = new Map<WebContents, PendingGuestClose>()

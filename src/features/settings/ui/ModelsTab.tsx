@@ -59,7 +59,7 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
   const { showError } = useToastActions()
   const { mutateAsync: deleteCustomAi, isPending: isDeleting } = useDeleteCustomAi()
   const { mutateAsync: clearAiModelData, isPending: isClearingModelData } = useClearAiModelData()
-  const [showAddForm, setShowAddForm] = useState(false)
+  const [shouldShowAddForm, setShouldShowAddForm] = useState(false)
   const { expandedPlatformId, exitingPlatformIds, handleToggleExpanded, handleCloseAnimationEnd } =
     usePlatformExpansion(aiSites)
   const MIN_ENABLED_MODELS = 1
@@ -272,15 +272,15 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
     <>
       <SettingsCollectionTabShell
         icon={MODELS_ICON}
-        showAddForm={showAddForm}
+        showAddForm={shouldShowAddForm}
         addLabel={t('add_custom_ai')}
         cancelLabel={t('cancel')}
         description={t('ai_platforms_unified_description')}
-        onToggleAddForm={() => setShowAddForm((current) => !current)}
+        onToggleAddForm={() => setShouldShowAddForm((current) => !current)}
         addForm={
           <AddAiModelForm
-            showAddForm={showAddForm}
-            setShowAddForm={setShowAddForm}
+            showAddForm={shouldShowAddForm}
+            setShowAddForm={setShouldShowAddForm}
             onSuccess={handleAddSuccess}
             t={t}
           />

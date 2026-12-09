@@ -21,8 +21,8 @@ interface AddAiModelFormProps {
 }
 
 const AddAiModelForm = memo(function AddAiModelForm({
-  showAddForm,
-  setShowAddForm,
+  showAddForm: shouldShowAddForm,
+  setShowAddForm: setShouldShowAddForm,
   onSuccess,
   t
 }: AddAiModelFormProps) {
@@ -39,7 +39,10 @@ const AddAiModelForm = memo(function AddAiModelForm({
 
   // Only a visible form with typed content can lose data. Opening the form and
   // closing it again must not make the modal ask for confirmation.
-  useSettingsDirty('add-ai-model-form', showAddForm && Boolean(newAiName.trim() || newAiUrl.trim()))
+  useSettingsDirty(
+    'add-ai-model-form',
+    shouldShowAddForm && Boolean(newAiName.trim() || newAiUrl.trim())
+  )
 
   function validateName(value: string): string {
     if (!value.trim()) return t('error_name_required')
@@ -75,7 +78,7 @@ const AddAiModelForm = memo(function AddAiModelForm({
         setNewAiUrl('')
         setNameError('')
         setUrlError('')
-        setShowAddForm(false)
+        setShouldShowAddForm(false)
         onSuccess(result.data.id)
       } else {
         showError('toast_custom_ai_failed')
@@ -91,7 +94,7 @@ const AddAiModelForm = memo(function AddAiModelForm({
   // height/opacity transition and keeps the form mounted (hidden) while closed,
   // so a half-typed draft survives hiding the panel.
   return (
-    <Disclosure isExpanded={showAddForm}>
+    <Disclosure isExpanded={shouldShowAddForm}>
       <Disclosure.Content>
         <SettingsSection icon={<Plus className="h-4 w-4" />} title={t('add_custom_ai')}>
           <form onSubmit={handleAddAi} className="flex flex-col gap-4">

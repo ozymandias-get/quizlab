@@ -114,7 +114,7 @@ function NoneOption({ label }: { label: string }) {
 function DraftPromptSection({
   quickActionKey,
   onQuickActionChange,
-  disabled = false
+  disabled: isDisabled = false
 }: DraftPromptSectionProps) {
   const { t } = useTranslation()
   const { presets } = useQuickAiPresets()
@@ -144,7 +144,7 @@ function DraftPromptSection({
     <div className="flex min-w-0 shrink items-center gap-1.5">
       <Select
         selectedKey={quickActionKey ?? NONE_VALUE}
-        isDisabled={disabled}
+        isDisabled={isDisabled}
         onSelectionChange={(key) =>
           onQuickActionChange(key === NONE_VALUE ? null : (key as QuickPresetKey))
         }
@@ -199,7 +199,7 @@ function DraftPromptSection({
 
       <Select
         selectedKey={selectedPromptId ?? NONE_VALUE}
-        isDisabled={disabled}
+        isDisabled={isDisabled}
         onSelectionChange={(key) => handlePromptChange(String(key))}
         aria-label={t('ai_draft_prompt_label')}
       >

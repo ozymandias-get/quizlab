@@ -37,7 +37,7 @@ function DraftOverflowMenu({
   onClearAll,
   totalItems,
   itemIds,
-  disabled = false
+  disabled: isDisabled = false
 }: DraftOverflowMenuProps) {
   const { t } = useTranslation()
   // Latest queue, so a delayed confirmation can compare against what exists
@@ -46,8 +46,8 @@ function DraftOverflowMenu({
   itemIdsRef.current = itemIds
   // Gönderim, onay penceresi açıkken başlayabilir; karar anında güncel değeri
   // okumak için ref tutulur (menü öğesinin disabled'ı yalnızca o anı gösterir).
-  const disabledRef = useRef(disabled)
-  disabledRef.current = disabled
+  const disabledRef = useRef(isDisabled)
+  disabledRef.current = isDisabled
   const { props: confirmProps, confirm } = useConfirmDialog()
 
   const handleRequestClear = useCallback(async () => {
@@ -111,7 +111,7 @@ function DraftOverflowMenu({
               id="clear-all"
               textValue={t('ai_send_clear_all')}
               variant="danger"
-              isDisabled={disabled || totalItems === 0}
+              isDisabled={isDisabled || totalItems === 0}
               data-testid="ai-draft-clear-all"
             >
               <Trash2 className="size-3.5 shrink-0" aria-hidden />
