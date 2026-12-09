@@ -18,6 +18,7 @@ import { TooltipProvider } from '@shared/ui/components/primitives'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { settle } from './frameTestUtils'
+import { createFakeDocument, createLoadingTask } from './nativeViewerHarness'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -91,52 +92,10 @@ const PAGE_TEXT = 'the native page text goes to the ai'
 /** Selection double: a dismissal must also release the browser selection. */
 const removeAllRanges = vi.fn()
 
-function createDeferred<T>() {
-  let resolve!: (value: T) => void
-  let reject!: (error: unknown) => void
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res
-    reject = rej
-  })
-  return { promise, resolve, reject }
-}
-
-function createPage(pageNumber: number) {
-  const renderDeferred = createDeferred<void>()
-  const textContentDeferred = createDeferred<{
-    items: { str: string }[]
-    styles: Record<string, unknown>
-    lang: string | null
-  }>()
-  queueMicrotask(() =>
-    textContentDeferred.resolve({ items: [{ str: PAGE_TEXT }], styles: {}, lang: null })
-  )
-  return {
-    pageNumber,
-    getViewport: ({ scale }: { scale: number }) => ({
-      width: 400 * scale,
-      height: 600 * scale,
-      rotation: 0,
-      scale
-    }),
-    render: () => ({ promise: renderDeferred.promise, cancel: () => renderDeferred.resolve() }),
-    getTextContent: () => textContentDeferred.promise
-  }
-}
-
 function serveDocument(numPages = 12) {
   mocks.getDocument.mockImplementation(() => {
-    const deferred = createDeferred<unknown>()
-    const task = {
-      promise: deferred.promise,
-      destroy: vi.fn(() => Promise.resolve()),
-      onProgress: null,
-      onPassword: null
-    }
-    deferred.resolve({
-      numPages,
-      getPage: (pageNumber: number) => Promise.resolve(createPage(pageNumber))
-    })
+    const task = createLoadingTask()
+    task.resolve(createFakeDocument({ numPages, textItems: { 1: [PAGE_TEXT] } }))
     return task
   })
 }
