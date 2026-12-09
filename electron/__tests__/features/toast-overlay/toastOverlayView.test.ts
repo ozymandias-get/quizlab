@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createFakeEmitter } from '../ai-view/fakeWebContentsView.js'
+
 const warn = vi.hoisted(() => vi.fn())
 const addChildView = vi.hoisted(() => vi.fn())
 const removeChildView = vi.hoisted(() => vi.fn())
@@ -31,7 +33,7 @@ interface FakeView {
 let loadFileImpl: (...args: unknown[]) => Promise<unknown> = async () => undefined
 
 function createFakeView(): FakeView {
-  const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
+  const emitter = createFakeEmitter()
   let focused = false
   const webContents = {
     loadFile: vi.fn((...args: unknown[]) => loadFileImpl(...args)),
@@ -40,25 +42,13 @@ function createFakeView(): FakeView {
     isFocused: () => focused,
     focus: vi.fn(),
     close: vi.fn(() => {
-      listeners.clear()
+      emitter.listeners.clear()
     }),
     setWindowOpenHandler: vi.fn(),
-    on: (event: string, handler: (...args: unknown[]) => void) => {
-      const set = listeners.get(event) ?? new Set()
-      set.add(handler)
-      listeners.set(event, set)
-    },
-    once: (event: string, handler: (...args: unknown[]) => void) => {
-      const set = listeners.get(event) ?? new Set()
-      set.add(handler)
-      listeners.set(event, set)
-    },
-    removeListener: (event: string, handler: (...args: unknown[]) => void) => {
-      listeners.get(event)?.delete(handler)
-    },
-    emit: (event: string, ...args: unknown[]) => {
-      for (const handler of listeners.get(event) ?? []) handler(...args)
-    },
+    on: emitter.on,
+    once: emitter.once,
+    removeListener: emitter.removeListener,
+    emit: emitter.emit,
     getURL: () => 'file:///app/dist/index.html?toastOverlay=1'
   }
   const view: FakeView = {

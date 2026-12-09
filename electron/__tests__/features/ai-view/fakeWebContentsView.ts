@@ -1,6 +1,38 @@
 import { vi } from 'vitest'
 
 /**
+ * The listener registry every fake webContents here and in the toast-overlay
+ * suite hand-rolls: a `Map` of handler sets, `once` deliberately identical to
+ * `on` (no auto-remove — that is today's behavior in both fakes, do not
+ * "fix" it), and `emit` fanning out in registration order.
+ */
+export function createFakeEmitter(): {
+  listeners: Map<string, Set<(...args: unknown[]) => void>>
+  on: (event: string, handler: (...args: unknown[]) => void) => void
+  once: (event: string, handler: (...args: unknown[]) => void) => void
+  removeListener: (event: string, handler: (...args: unknown[]) => void) => void
+  emit: (event: string, ...args: unknown[]) => void
+} {
+  const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
+  const add = (event: string, handler: (...args: unknown[]) => void) => {
+    const set = listeners.get(event) ?? new Set<(...args: unknown[]) => void>()
+    set.add(handler)
+    listeners.set(event, set)
+  }
+  return {
+    listeners,
+    on: add,
+    once: add,
+    removeListener: (event, handler) => {
+      listeners.get(event)?.delete(handler)
+    },
+    emit: (event, ...args) => {
+      for (const handler of listeners.get(event) ?? []) handler(...args)
+    }
+  }
+}
+
+/**
  * Shared `WebContentsView` / `WebContents` fakes for the ai-view suites.
  *
  * The two suites genuinely differ in two axes, both parameterized here
@@ -69,7 +101,8 @@ export function createFakeWebContentsViewClass(options: {
   let nextWebContentsId = 1
 
   function createFakeWebContents(viewId: string | undefined): FakeWebContents {
-    const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
+    const emitter = createFakeEmitter()
+    const listeners = emitter.listeners
     let currentUrl = ''
     let destroyed = false
     let closeScheduled = false
@@ -118,26 +151,16 @@ export function createFakeWebContentsViewClass(options: {
       setAudioMuted: vi.fn(),
       navigationHistory: { goBack: vi.fn(), goForward: vi.fn() },
       insertCSS: vi.fn(async () => undefined),
-      on: (event: string, handler: (...args: unknown[]) => void) => {
-        const set = listeners.get(event) ?? new Set<(...args: unknown[]) => void>()
-        set.add(handler)
-        listeners.set(event, set)
-      },
-      once: (event: string, handler: (...args: unknown[]) => void) => {
-        const set = listeners.get(event) ?? new Set<(...args: unknown[]) => void>()
-        set.add(handler)
-        listeners.set(event, set)
-      },
-      removeListener: (event: string, handler: (...args: unknown[]) => void) => {
-        listeners.get(event)?.delete(handler)
-      },
+      on: emitter.on,
+      once: emitter.once,
+      removeListener: emitter.removeListener,
       emit: (event: string, ...args: unknown[]) => {
         // Electron commits the navigation before `did-navigate` fires, so
         // `getURL()` already reports the new URL here.
         if (event === 'did-navigate' || event === 'did-navigate-in-page') {
           currentUrl = String(args[1] ?? currentUrl)
         }
-        for (const handler of listeners.get(event) ?? []) handler(...args)
+        emitter.emit(event, ...args)
       }
     }
     return webContents

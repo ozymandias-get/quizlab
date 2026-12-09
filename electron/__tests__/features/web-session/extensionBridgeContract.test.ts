@@ -17,7 +17,11 @@ import {
 } from '../../../../shared/constants/selectorTransfer.js'
 import { SITE_SESSION_PROTOCOL_VERSION } from '../../../../shared/constants/siteSessionProtocol.js'
 import { getSiteSessionCookieDomains } from '../../../../shared/constants/siteSessionCookieDomains.js'
-import { createCapturingConsole, createExtensionVmContext } from '../../extensionVmHarness.js'
+import {
+  type CapturedLog as LogEntry,
+  createCapturingConsole,
+  createExtensionVmContext
+} from '../../extensionVmHarness.js'
 
 const BACKGROUND_PATH = path.join(
   process.cwd(),
@@ -122,11 +126,6 @@ interface Packet {
   status: string
   cookies: FakeCookie[]
   storage?: { local: Array<{ key: string; value: string }> }
-}
-
-interface LogEntry {
-  level: string
-  message: string
 }
 
 const DEFAULT_SITE_LIST: SiteList = {

@@ -16,6 +16,7 @@ import { deriveExtensionIdFromKey } from '../../../features/native-messaging/nat
 import { describe, expect, it } from 'vitest'
 
 import {
+  type CapturedLog as LogEntry,
   createCapturingConsole,
   createExtensionVmContext,
   runExtensionScripts
@@ -136,11 +137,6 @@ interface FakeElement {
   appendChild(child: FakeElement): FakeElement
   replaceChildren(...children: FakeElement[]): void
   click(): void
-}
-
-interface LogEntry {
-  level: string
-  message: string
 }
 
 /** A DOM element the panel can render into. */

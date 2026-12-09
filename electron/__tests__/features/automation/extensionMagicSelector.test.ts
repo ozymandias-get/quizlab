@@ -233,7 +233,6 @@ describe('chrome magic selector content script', () => {
     clickButton(confirm)
 
     const result = harness.sent.find((message) => message.type === 'selector_pick_result')
-    expect(result).toBeDefined()
     expect(result?.sessionId).toBe('session-1')
     expect(result?.field).toBe('button')
     expect(result?.payload?.selector).toBe('button[data-testid="send-button"]')
@@ -505,7 +504,6 @@ describe('chrome magic selector content script', () => {
 
       clickButton(shadowActionButton('confirm'))
       const result = harness.sent.find((message) => message.type === 'selector_pick_result')
-      expect(result).toBeDefined()
       expect(result?.field).toBe('pair')
       expect(result?.payload?.input?.selector).toBeTruthy()
       expect(result?.payload?.button?.selector).toBe('[data-composer-submit]')
@@ -540,7 +538,6 @@ describe('chrome magic selector content script', () => {
     clickButton(shadowActionButton('confirm'))
 
     const result = harness.sent.find((message) => message.type === 'selector_pick_result')
-    expect(result).toBeDefined()
     expect(result?.payload?.selector).toBe('textarea[placeholder="Ask anything"]')
   })
 
