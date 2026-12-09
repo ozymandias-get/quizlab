@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { APP_CONFIG } from '../../../app/constants.js'
+import { fakeItem, type ClipboardItemLike } from '../../clipboardTestHelpers.js'
 
 // Hoisted with the mock factory so `FakeClipboardItem` is initialized before
 // the clipboard adapter's `electron` import is resolved.
@@ -33,20 +34,7 @@ vi.mock('../../../core/ipcSecurity', () => ({
   requireTrustedIpcSender
 }))
 
-interface ClipboardItemLike {
-  types: string[]
-  getType: (type: string) => Promise<Blob>
-}
-
 type FakeClipboardItemLike = InstanceType<typeof FakeClipboardItem>
-
-/** A clipboard item exposing the flavours a read resolves with. */
-function fakeItem(types: string[], values: Record<string, string>): ClipboardItemLike {
-  return {
-    types,
-    getType: (type: string) => Promise.resolve(new Blob([values[type]], { type }))
-  }
-}
 
 /** Electron ClipboardItem yazımını testin okuyabildiği biçime çevirir. */
 function readableItems(

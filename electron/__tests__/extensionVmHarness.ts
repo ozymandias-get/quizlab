@@ -54,7 +54,7 @@ export function runExtensionScripts(context: vm.Context, files: readonly string[
   }
 }
 
-export interface ExtensionContextOptions {
+interface ExtensionContextOptions {
   chrome: unknown
   fetch: unknown
   /** Overrides the host `crypto` (the bridge contract tracks pending signatures through it). */

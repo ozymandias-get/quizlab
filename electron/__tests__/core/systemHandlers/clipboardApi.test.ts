@@ -9,6 +9,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { fakeItem, type ClipboardItemLike } from '../../clipboardTestHelpers.js'
+
 import {
   readClipboardSnapshot,
   readClipboardSnapshotWithStatus,
@@ -32,19 +34,7 @@ vi.mock('electron', () => ({
   ClipboardItem: FakeClipboardItem
 }))
 
-interface ClipboardItemLike {
-  types: string[]
-  getType: (type: string) => Promise<Blob>
-}
-
 type FakeClipboardItemLike = InstanceType<typeof FakeClipboardItem>
-
-function fakeItem(types: string[], values: Record<string, string>): ClipboardItemLike {
-  return {
-    types,
-    getType: (type: string) => Promise.resolve(new Blob([values[type]], { type }))
-  }
-}
 
 /** The `items` records of every `ClipboardItem` handed to `clipboard.write`. */
 function writtenPayloads(): Record<string, Blob | string>[] {

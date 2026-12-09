@@ -80,7 +80,7 @@ export interface FakeWebContents {
   emit: (event: string, ...args: unknown[]) => void
 }
 
-export interface FakeWebContentsControl {
+interface FakeWebContentsControl {
   holdDestroyed?: boolean
   closeErrorsRemaining?: number
   failConstructor?: boolean

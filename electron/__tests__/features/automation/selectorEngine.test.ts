@@ -91,7 +91,6 @@ describe('generated chrome selector engine', () => {
 
     const bundle = engine.generateLocatorBundle(second, 'input')
     expect(bundle).not.toBeNull()
-    expect(bundle?.primarySelector).toBeTruthy()
     expect(document.querySelector(bundle?.primarySelector as string)).toBe(second)
   })
 

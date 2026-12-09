@@ -225,7 +225,6 @@ describe('NativeMessagingManager', () => {
         ([filePath]) =>
           String(filePath).includes('bridge-secret.json') && String(filePath).endsWith('.tmp')
       )
-      expect(writeCall).toBeDefined()
       expect(JSON.parse(String(writeCall![1]))).toEqual({ secret: manager.getPairingCode() })
       expect(mockFsLink).toHaveBeenCalledWith(
         writeCall![0],

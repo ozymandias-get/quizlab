@@ -959,7 +959,6 @@ describe('extension bridge behaviour', () => {
     await harness.settle()
 
     const call = callsTo(harness, SITE_LIST_PATH)[0]
-    expect(call, 'the site list was never requested').toBeDefined()
     expect(call?.method).toBe('GET')
     expect(call?.headers['x-protocol-version']).toBe(String(SITE_SESSION_PROTOCOL_VERSION))
     expect(call?.headers['Origin']).toBe(EXTENSION_ORIGIN)

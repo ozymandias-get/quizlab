@@ -113,7 +113,6 @@ describe('behavioral learning content script', () => {
     await new Promise((resolve) => window.setTimeout(resolve, 1200))
 
     const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
-    expect(recorded).toBeTruthy()
     expect(recorded?.payload?.input).toBeTruthy()
     expect(recorded?.payload?.button).toBeTruthy()
     expect(recorded?.payload?.behavioral).toMatchObject({
@@ -238,7 +237,6 @@ describe('behavioral learning content script', () => {
     await new Promise((resolve) => window.setTimeout(resolve, 1200))
 
     const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
-    expect(recorded).toBeTruthy()
     expect(recorded?.payload?.button).toBeTruthy()
   })
 
@@ -391,7 +389,6 @@ describe('behavioral learning content script', () => {
       await new Promise((resolve) => window.setTimeout(resolve, 1200))
 
       const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
-      expect(recorded).toBeTruthy()
       expect(recorded?.payload?.button).toBeTruthy()
       const discovery = recorded?.payload?.discovery as { stage?: string } | undefined
       const behavioral = recorded?.payload?.behavioral as
@@ -472,7 +469,6 @@ describe('behavioral learning content script', () => {
     await new Promise((resolve) => window.setTimeout(resolve, 1200))
 
     const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
-    expect(recorded).toBeTruthy()
     expect(recorded?.payload?.button).toBeTruthy()
     const discovery = recorded?.payload?.discovery as { buttonGap?: number } | undefined
     expect(discovery?.buttonGap ?? 0).toBeGreaterThan(0)

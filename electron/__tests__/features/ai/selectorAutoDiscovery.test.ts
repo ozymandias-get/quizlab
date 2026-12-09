@@ -283,7 +283,6 @@ describe('discoverSelectorsForHost', () => {
     const outcome = await discoverSelectorsForHost('chatgpt.com', { force: true })
 
     expect(outcome.status).toBe('existing_ok')
-    expect(state.execute).toBeDefined()
     expect(state.saves).toHaveLength(0)
   })
 
