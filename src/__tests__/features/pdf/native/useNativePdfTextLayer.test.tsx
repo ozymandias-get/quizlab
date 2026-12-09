@@ -137,29 +137,6 @@ describe('native text layer — mount and shape', () => {
     expect(layer?.querySelectorAll('span[role="presentation"]')).toHaveLength(2)
   })
 
-  it('never leaves a second text layer or a stale page box behind', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['one'], 2: ['two'] } }))
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
-    await waitForFrames(() => expect(renderedText(container)).toBe('one'))
-
-    act(() => control.current?.goToNextPage())
-
-    await waitForFrames(() => expect(renderedText(container)).toBe('two'))
-    expect(container.querySelectorAll('[data-native-pdf-page]')).toHaveLength(1)
-    expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
-    expect(container.querySelectorAll('canvas')).toHaveLength(1)
-    // The superseded page's runs are gone, not merely hidden.
-    expect(textLayerOf(container)?.textContent).not.toContain('one')
-  })
-
   it('builds the layer from the same viewport scale the canvas was rendered at', async () => {
     serveDocument(createFakeDocument({ numPages: 12, width: 400, height: 600 }))
 
@@ -245,6 +222,12 @@ describe('native text layer — supersede and cleanup', () => {
     expect(firstLayer?.isCancelled()).toBe(true)
     expect(FakeTextLayer.instances.at(-1)).not.toBe(firstLayer)
     expect(textLayerOf(container)).toHaveAttribute('data-native-pdf-text-page', '2')
+    // No second text layer or stale page box is left behind, and the
+    // superseded page's runs are gone, not merely hidden.
+    expect(container.querySelectorAll('[data-native-pdf-page]')).toHaveLength(1)
+    expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
+    expect(container.querySelectorAll('canvas')).toHaveLength(1)
+    expect(textLayerOf(container)?.textContent).not.toContain('one')
   })
 
   it('keeps one layer through a zoom burst and updates it to the latest scale', async () => {

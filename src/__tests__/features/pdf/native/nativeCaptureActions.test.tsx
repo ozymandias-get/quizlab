@@ -91,13 +91,6 @@ vi.mock('@features/pdf/ui/components/usePdfViewerLayout', () => ({
  * else on the shared hooks — the capture ladder, the context menu, the text
  * actions — is the production code.
  */
-vi.mock('@features/pdf/ui/hooks', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@features/pdf/ui/hooks')>()
-  return {
-    ...actual
-  }
-})
-
 function serveDocument(numPages = 12) {
   mocks.getDocument.mockImplementation(() => {
     const task = createLoadingTask()

@@ -139,13 +139,6 @@ describe('groupRecentItems', () => {
     expect(result[0].labelKey).toBeNull()
   })
 
-  it('should group today items correctly', () => {
-    const now = Date.now()
-    const items = [makeItem('Today', now)]
-    const result = groupRecentItems(items)
-    expect(result.find((g) => g.id === 'today')?.items.length).toBe(1)
-  })
-
   // The bucket comes from the item's age; each row also pins that the empty
   // groups are dropped rather than rendered as headers with nothing under them.
   it.each([

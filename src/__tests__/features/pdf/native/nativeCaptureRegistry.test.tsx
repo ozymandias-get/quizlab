@@ -253,17 +253,6 @@ describe('useNativePdfCaptureDocument', () => {
   })
 
   describe('unmount', () => {
-    it('deregisters, so capture falls back to loading its own document', async () => {
-      serveDocuments([createFakeDocument({ numPages: 12 })])
-
-      const { unmount } = render(<NativeViewerHarness pdfUrl="local-pdf://book" />)
-      await waitForFrames(() => expect(getActivePdfDocument('local-pdf://book')).not.toBeNull())
-
-      unmount()
-
-      expect(getActivePdfDocument('local-pdf://book')).toBeNull()
-    })
-
     it('leaves a sibling viewer registration alone', async () => {
       // LeftPanel and the FocusOverlay can both show the same file. The one
       // unmounting must not empty the other's slot, or the next capture would

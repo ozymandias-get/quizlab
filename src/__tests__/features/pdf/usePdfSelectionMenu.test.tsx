@@ -11,16 +11,14 @@ const mocks = vi.hoisted(() => ({
   // `queueTextForAi` gerçek boolean sonucunu döndürür; `undefined` dönen bir mock
   // reddi modeller, bu yüzden kabul senaryoları açıkça `true` verir.
   queueTextForAi: vi.fn((_text: string, _meta?: unknown) => true),
-  sendTextDirectToAi: vi.fn().mockResolvedValue({ success: true, mode: 'auto_click' }),
-  pendingAiItems: [] as unknown[]
+  sendTextDirectToAi: vi.fn().mockResolvedValue({ success: true, mode: 'auto_click' })
 }))
 
 vi.mock('@app/providers/AppToolContext', () => ({
   useAppToolActions: () => ({
     queueTextForAi: mocks.queueTextForAi,
     sendTextDirectToAi: mocks.sendTextDirectToAi
-  }),
-  useAppToolQueueState: () => ({ pendingAiItems: mocks.pendingAiItems })
+  })
 }))
 
 vi.mock('react-i18next', () => reactI18nextMockFactory({ includeI18n: false }))
@@ -310,7 +308,6 @@ describe('usePdfSelectionMenu — action contract', () => {
   }
 
   it('"Taslağa Ekle" queues the snapshot, closes the menu and never triggers a send', () => {
-    mocks.pendingAiItems = [{ id: 'existing', type: 'text', text: 'x' }]
     const removeAllRanges = vi.fn()
     vi.spyOn(window, 'getSelection').mockReturnValue({
       rangeCount: 1,

@@ -43,51 +43,33 @@ describe('ContextMenu', () => {
     expect(screen.getByRole('separator')).toBeInTheDocument()
   })
 
-  it('focuses the first enabled item on open', () => {
+  it('navigates with the keyboard: arrows clamp, Home/End jump, disabled skipped', () => {
     render(<ContextMenu x={10} y={10} items={defaultItems} onClose={vi.fn()} />)
-    expect(getMenuItems()[0]).toHaveFocus()
-  })
 
-  it('moves focus down with ArrowDown', () => {
-    render(<ContextMenu x={10} y={10} items={defaultItems} onClose={vi.fn()} />)
+    // First enabled item is focused on open.
+    expect(getMenuItems()[0]).toHaveFocus()
+
     pressKey(getMenuItems()[0], 'ArrowDown')
     expect(getMenuItems()[1]).toHaveFocus()
-  })
 
-  it('moves focus up with ArrowUp', () => {
-    render(<ContextMenu x={10} y={10} items={defaultItems} onClose={vi.fn()} />)
     pressKey(getMenuItems()[1], 'ArrowUp')
     expect(getMenuItems()[0]).toHaveFocus()
-  })
 
-  it('stays at the last item with ArrowDown', () => {
-    render(<ContextMenu x={10} y={10} items={defaultItems} onClose={vi.fn()} />)
-    getMenuItems()[3].focus()
-    pressKey(getMenuItems()[3], 'ArrowDown')
-    expect(getMenuItems()[3]).toHaveFocus()
-  })
-
-  it('stays at the first item with ArrowUp', () => {
-    render(<ContextMenu x={10} y={10} items={defaultItems} onClose={vi.fn()} />)
-    getMenuItems()[0].focus()
+    // ArrowUp at the first item stays put.
     pressKey(getMenuItems()[0], 'ArrowUp')
     expect(getMenuItems()[0]).toHaveFocus()
-  })
 
-  it('jumps to the first item with Home', () => {
-    render(<ContextMenu x={10} y={10} items={defaultItems} onClose={vi.fn()} />)
-    pressKey(getMenuItems()[3], 'Home')
-    expect(getMenuItems()[0]).toHaveFocus()
-  })
-
-  it('jumps to the last item with End', () => {
-    render(<ContextMenu x={10} y={10} items={defaultItems} onClose={vi.fn()} />)
     pressKey(getMenuItems()[0], 'End')
     expect(getMenuItems()[3]).toHaveFocus()
-  })
 
-  it('skips disabled items during keyboard navigation', () => {
-    render(<ContextMenu x={10} y={10} items={defaultItems} onClose={vi.fn()} />)
+    // ArrowDown at the last item stays put.
+    pressKey(getMenuItems()[3], 'ArrowDown')
+    expect(getMenuItems()[3]).toHaveFocus()
+
+    pressKey(getMenuItems()[3], 'Home')
+    expect(getMenuItems()[0]).toHaveFocus()
+
+    // Disabled items are skipped during keyboard navigation.
     pressKey(getMenuItems()[0], 'ArrowDown')
     pressKey(getMenuItems()[1], 'ArrowDown')
     expect(getMenuItems()[3]).toHaveFocus()

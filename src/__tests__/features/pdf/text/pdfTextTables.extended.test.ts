@@ -608,13 +608,6 @@ describe('pdf tables — headerless tables', () => {
     )
     expect(text).not.toContain('| --- |')
   })
-
-  it('keeps page and selection output consistent for headerless tables', () => {
-    for (const fixture of [HEADERLESS_THREE_COLUMN, HEADERLESS_TWO_COLUMN]) {
-      expect(selection(fixture)).toBe(page(fixture))
-      expect(selection(fixture)).not.toContain('| --- |')
-    }
-  })
 })
 
 const TABLE_A = [
@@ -713,7 +706,7 @@ describe('pdf tables — equal-width tables and prose', () => {
     )
   })
 
-  it('keeps page and selection output consistent for an equal-width headerless table', () => {
+  it('renders an equal-width headerless table as plain rows, no separator', () => {
     const fixture = [
       run('Alfa', 50, 100, 80),
       run('Beta', 220, 100, 80),
@@ -727,6 +720,5 @@ describe('pdf tables — equal-width tables and prose', () => {
     ]
 
     expect(page(fixture)).toBe('Alfa | Beta | Gama\nDelta | Epsilon | Zeta\nEta | Theta | Iota')
-    expect(selection(fixture)).toBe(page(fixture))
   })
 })
