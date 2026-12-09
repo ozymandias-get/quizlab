@@ -14,6 +14,8 @@ import vm from 'node:vm'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createExtensionVmContext } from '../../extensionVmHarness.js'
+
 const SOURCE = readFileSync('extensions/quizlab-session-extension/background.js', 'utf8')
 
 const SECRET = 'a'.repeat(64)
@@ -399,7 +401,9 @@ function createHarness(options: HarnessOptions = {}) {
     return respond(404, { error: 'Not found' })
   }
 
-  const context = vm.createContext({
+  // No `shareHostDate`: the worker keeps its own realm Date (only the
+  // lifecycle suite, which drives time with fake timers, shares the host's).
+  const context = createExtensionVmContext({
     chrome,
     fetch,
     console: {
@@ -407,23 +411,8 @@ function createHarness(options: HarnessOptions = {}) {
       warn: (...args: unknown[]) => warnings.push(args.map(String).join(' ')),
       error: (...args: unknown[]) => warnings.push(args.map(String).join(' '))
     },
-    crypto: globalThis.crypto,
-    TextEncoder,
-    AbortSignal,
-    URL,
-    setTimeout,
-    clearTimeout,
-    setInterval,
-    clearInterval,
-    // The service worker loads its shared helpers with `importScripts`; a VM
-    // context has no service-worker globals, so the same files are evaluated
-    // in the same order instead.
-    importScripts: (...files: string[]) => {
-      for (const file of files) {
-        const scriptPath = path.join(process.cwd(), 'extensions/quizlab-session-extension', file)
-        vm.runInContext(readFileSync(scriptPath, 'utf-8'), context, { filename: scriptPath })
-      }
-    }
+    hostIntrinsics: true,
+    importScripts: true
   })
 
   vm.runInContext(SOURCE, context, { filename: 'background.js' })
