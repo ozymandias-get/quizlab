@@ -31,7 +31,7 @@ import { TooltipProvider } from '@shared/ui/components/primitives'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createFakeDocument, createLoadingTask } from './nativeViewerHarness'
+import { createFakeDocument, createLoadingTask, serveFakeDocument } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
 import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
@@ -92,21 +92,17 @@ vi.mock('@features/pdf/ui/components/usePdfViewerLayout', () => ({
  * actions — is the production code.
  */
 function serveDocument(numPages = 12) {
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask()
-    task.resolve(
-      createFakeDocument({
-        numPages,
-        textItems: Object.fromEntries(
-          Array.from({ length: numPages }, (_, index) => [
-            index + 1,
-            [`page ${index + 1} native text`]
-          ])
-        )
-      })
-    )
-    return task
-  })
+  serveFakeDocument(mocks.getDocument, () =>
+    createFakeDocument({
+      numPages,
+      textItems: Object.fromEntries(
+        Array.from({ length: numPages }, (_, index) => [
+          index + 1,
+          [`page ${index + 1} native text`]
+        ])
+      )
+    })
+  )
 }
 
 const pdfFile = {

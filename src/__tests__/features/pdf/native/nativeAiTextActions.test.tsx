@@ -18,7 +18,7 @@ import { TooltipProvider } from '@shared/ui/components/primitives'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
-import { createFakeDocument, createLoadingTask } from './nativeViewerHarness'
+import { createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -93,11 +93,9 @@ const PAGE_TEXT = 'the native page text goes to the ai'
 const removeAllRanges = vi.fn()
 
 function serveDocument(numPages = 12) {
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask()
-    task.resolve(createFakeDocument({ numPages, textItems: { 1: [PAGE_TEXT] } }))
-    return task
-  })
+  serveFakeDocument(mocks.getDocument, () =>
+    createFakeDocument({ numPages, textItems: { 1: [PAGE_TEXT] } })
+  )
 }
 
 const pdfFile = {
