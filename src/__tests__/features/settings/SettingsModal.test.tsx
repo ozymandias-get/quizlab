@@ -4,20 +4,6 @@ import { setSettingsDirty } from '@features/settings/ui/modal/settingsDirtyGuard
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@app/providers', () => ({
-  useAppearance: (selector: any) => selector({})
-}))
-
-vi.mock('@features/settings/hooks/useSettings', () => ({
-  useSettings: () => ({
-    appVersion: '1.0.0',
-    updateStatus: 'idle',
-    updateInfo: null,
-    checkForUpdates: vi.fn(),
-    openReleasesPage: vi.fn()
-  })
-}))
-
 vi.mock('@features/settings/ui/modal/useSettingsModalState', () => {
   const promptsTab = {
     id: 'prompts',
@@ -29,7 +15,7 @@ vi.mock('@features/settings/ui/modal/useSettingsModalState', () => {
     glow: '#f59e0b'
   }
   return {
-    useSettingsModalState: ({ onClose: _onClose }: any) => ({
+    useSettingsModalState: () => ({
       activeTab: 'prompts',
       setActiveTab: vi.fn(),
       sidebarScrollRef: { current: null },
@@ -56,7 +42,7 @@ vi.mock('@features/settings/ui/modal/SettingsModalSidebar', () => ({
 }))
 
 vi.mock('@features/settings/ui/modal/SettingsModalContent', () => ({
-  default: ({ activeTab, onClose, t: _t }: any) => (
+  default: ({ activeTab, onClose }: any) => (
     <main id="settings-modal-main-panel" role="tabpanel">
       <button onClick={onClose}>Close</button>
       {activeTab === 'prompts' && <div>Prompts Tab Content</div>}

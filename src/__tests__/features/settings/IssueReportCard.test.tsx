@@ -3,22 +3,21 @@
  * panel opens so logs written after About mounted are included, and the text
  * copied must be exactly the text the user is looking at.
  */
+import { showSuccessMock, toastStoreMockFactory } from '../../toastStoreMock'
+
 import IssueReportCard from '@features/settings/ui/about/IssueReportCard'
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const copyMock = vi.fn(async () => true)
-const showSuccessMock = vi.fn()
 let currentReport = 'REPORT_V1'
 
 vi.mock('@shared/hooks/useClipboard', () => ({
   useClipboard: () => ({ copy: copyMock, isCopied: false })
 }))
 
-vi.mock('@shared/stores/toastStore', () => ({
-  useToastActions: () => ({ showSuccess: showSuccessMock })
-}))
+vi.mock('@shared/stores/toastStore', () => toastStoreMockFactory())
 
 vi.mock('@shared/lib/logger', () => ({
   createIssueLogReport: () => currentReport

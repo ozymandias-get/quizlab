@@ -1,14 +1,11 @@
+import { reactI18nextParamsMockFactory } from '../../../reactI18nextMock'
+
 import ToastItem from '@app/components/Toast/ToastItem'
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('react-i18next', () => {
-  const t = (key: string, params?: any) => key + (params ? JSON.stringify(params) : '')
-  return {
-    useTranslation: () => ({ t, i18n: { language: 'en' } })
-  }
-})
+vi.mock('react-i18next', () => reactI18nextParamsMockFactory())
 
 describe('ToastItem', () => {
   const mockOnRemove = vi.fn()
