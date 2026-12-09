@@ -517,33 +517,39 @@ describe('useAiViewHost - bounded motion follow', () => {
     for (const callback of queued) callback(0)
   }
 
-  it('stops following after its frame budget when no end event arrives', () => {
+  /** Mounts a following host already inside a transition; first publish cleared. */
+  function mountFollowingTransition() {
     const rect = { x: 900, y: 150, width: 800, height: 600 }
     const created = createRoundedHost(rect, { radius: '16px', borderWidth: '1px' })
     const { result } = renderHook(() => useAiViewHost(defaultOptions))
-
     act(() => {
       result.current.setHostElement(created.host)
     })
     syncHost.mockClear()
-
     act(() => {
       created.frame.dispatchEvent(new Event('transitionrun', { bubbles: true }))
     })
+    return { rect, frame: created.frame }
+  }
 
-    for (let step = 0; step < 220; step += 1) {
-      rect.x = 900 - step
+  /** Moves the rect left from `startX`, flushing one frame per step. */
+  function driveMotion(rect: { x: number }, steps: number, startX: number): void {
+    for (let step = 0; step < steps; step += 1) {
+      rect.x = startX - step
       flushFrames()
     }
+  }
+
+  it('stops following after its frame budget when no end event arrives', () => {
+    const { rect } = mountFollowingTransition()
+
+    driveMotion(rect, 220, 900)
     const followed = syncHost.mock.calls.length
     expect(followed).toBeGreaterThan(0)
     expect(followed).toBeLessThanOrEqual(180)
 
     // The budget is spent: further motion sends nothing until a new event.
-    for (let step = 0; step < 20; step += 1) {
-      rect.x = 100 - step
-      flushFrames()
-    }
+    driveMotion(rect, 20, 100)
     expect(syncHost.mock.calls.length).toBe(followed)
   })
 
@@ -551,28 +557,15 @@ describe('useAiViewHost - bounded motion follow', () => {
     // A long animation exhausts the 180-frame follow. The end event must still
     // correct the final rectangle, or the view would stay wherever the budget
     // ran out.
-    const rect = { x: 900, y: 150, width: 800, height: 600 }
-    const created = createRoundedHost(rect, { radius: '16px', borderWidth: '1px' })
-    const { result } = renderHook(() => useAiViewHost(defaultOptions))
+    const { rect, frame } = mountFollowingTransition()
 
-    act(() => {
-      result.current.setHostElement(created.host)
-    })
-    syncHost.mockClear()
-
-    act(() => {
-      created.frame.dispatchEvent(new Event('transitionrun', { bubbles: true }))
-    })
-    for (let step = 0; step < 220; step += 1) {
-      rect.x = 900 - step
-      flushFrames()
-    }
+    driveMotion(rect, 220, 900)
     const followed = syncHost.mock.calls.length
     expect(followed).toBeGreaterThan(0)
 
     act(() => {
       Object.assign(rect, { x: 300 })
-      created.frame.dispatchEvent(new Event('transitionend', { bubbles: true }))
+      frame.dispatchEvent(new Event('transitionend', { bubbles: true }))
     })
     flushFrames()
 
@@ -584,33 +577,17 @@ describe('useAiViewHost - bounded motion follow', () => {
     // The budget is a hard cap for one motion session. A second transition that
     // starts while the first is still running must not re-arm it, or a stream of
     // events could keep the follow (and its IPC) alive indefinitely.
-    const rect = { x: 900, y: 150, width: 800, height: 600 }
-    const created = createRoundedHost(rect, { radius: '16px', borderWidth: '1px' })
-    const { result } = renderHook(() => useAiViewHost(defaultOptions))
+    const { rect, frame } = mountFollowingTransition()
 
-    act(() => {
-      result.current.setHostElement(created.host)
-    })
-    syncHost.mockClear()
-
-    act(() => {
-      created.frame.dispatchEvent(new Event('transitionrun', { bubbles: true }))
-    })
-    for (let step = 0; step < 200; step += 1) {
-      rect.x = 900 - step
-      flushFrames()
-    }
+    driveMotion(rect, 200, 900)
     const followed = syncHost.mock.calls.length
     expect(followed).toBeLessThanOrEqual(180)
 
     // The previous transition never ended; another property starts animating.
     act(() => {
-      created.frame.dispatchEvent(new Event('transitionrun', { bubbles: true }))
+      frame.dispatchEvent(new Event('transitionrun', { bubbles: true }))
     })
-    for (let step = 0; step < 40; step += 1) {
-      rect.x = 700 - step
-      flushFrames()
-    }
+    driveMotion(rect, 40, 700)
 
     expect(syncHost.mock.calls.length).toBe(followed)
   })
@@ -618,41 +595,22 @@ describe('useAiViewHost - bounded motion follow', () => {
   it('shares the remaining budget with overlapping motion events', () => {
     // A second transition starting mid-follow must not re-arm the cap: a stream
     // of overlapping events would otherwise keep the follow alive forever.
-    const rect = { x: 900, y: 150, width: 800, height: 600 }
-    const created = createRoundedHost(rect, { radius: '16px', borderWidth: '1px' })
-    const { result } = renderHook(() => useAiViewHost(defaultOptions))
+    const { rect, frame } = mountFollowingTransition()
+
+    // Start one pixel off the already published rectangle so every frame is
+    // a real change (a deduped frame would not count towards the cap).
+    driveMotion(rect, 100, 899)
 
     act(() => {
-      result.current.setHostElement(created.host)
+      frame.dispatchEvent(new Event('transitionrun', { bubbles: true }))
     })
-    syncHost.mockClear()
-
-    act(() => {
-      created.frame.dispatchEvent(new Event('transitionrun', { bubbles: true }))
-    })
-    for (let step = 0; step < 100; step += 1) {
-      // Start one pixel off the already published rectangle so every frame is
-      // a real change (a deduped frame would not count towards the cap).
-      rect.x = 899 - step
-      flushFrames()
-    }
-
-    act(() => {
-      created.frame.dispatchEvent(new Event('transitionrun', { bubbles: true }))
-    })
-    for (let step = 0; step < 140; step += 1) {
-      rect.x = 799 - step
-      flushFrames()
-    }
+    driveMotion(rect, 140, 799)
 
     // 240 frames of motion, but one cap of 180.
     expect(syncHost.mock.calls.length).toBe(180)
 
     const followed = syncHost.mock.calls.length
-    for (let step = 0; step < 20; step += 1) {
-      rect.x = 600 - step
-      flushFrames()
-    }
+    driveMotion(rect, 20, 600)
     expect(syncHost.mock.calls.length).toBe(followed)
   })
 })
