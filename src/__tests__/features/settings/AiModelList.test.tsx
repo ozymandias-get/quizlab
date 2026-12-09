@@ -12,6 +12,13 @@ function renderWithTooltip(ui: ReactNode) {
   return render(<TooltipProvider>{ui}</TooltipProvider>)
 }
 
+/** Every registry id that carries a URL — the full searchable catalogue. */
+function catalogIds(): string[] {
+  return Object.values(WEB_AI_REGISTRY)
+    .filter((p) => p.url)
+    .map((p) => p.id)
+}
+
 vi.mock('@ui/components/Icons', () => ({
   GridIcon: ({ className }: { className?: string }) => <span className={className}>GridIcon</span>,
   getAiIcon: vi.fn((icon: string) => (icon === 'chatgpt' ? <span>ChatGptIcon</span> : null))
@@ -122,63 +129,32 @@ describe('AiModelList', () => {
     expect(toggleFavoriteModel).toHaveBeenCalledTimes(2)
   })
 
-  it('searches the full catalogue by name and URL and reports no matches', () => {
-    const props = createProps({
-      aiSites: WEB_AI_REGISTRY,
-      modelsList: Object.values(WEB_AI_REGISTRY)
-        .filter((p) => p.url)
-        .map((p) => p.id)
-    })
+  it('searches the catalogue, highlights matches, clears and reports no matches', () => {
+    const props = createProps({ aiSites: WEB_AI_REGISTRY, modelsList: catalogIds() })
     renderWithTooltip(<AiModelList {...props} />)
     expect(screen.getAllByRole('switch')).toHaveLength(50)
+
     const search = screen.getByRole('searchbox', { name: 'search_ai_placeholder' })
     fireEvent.change(search, { target: { value: 'POE.COM' } })
     expect(screen.getAllByRole('switch')).toHaveLength(1)
     expect(screen.getByRole('switch', { name: 'Poe' })).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(screen.getByRole('switch', { name: 'Poe' }))
     expect(props.toggleModel).toHaveBeenCalledWith('poe')
+
+    // The match is highlighted, without padding that would widen the label.
+    fireEvent.change(search, { target: { value: 'poe' } })
+    const mark = document.querySelector('mark')
+    expect(mark).not.toBeNull()
+    expect(mark?.className).not.toContain('px-0.5')
+
+    // The clear action matches every other settings search field.
+    fireEvent.click(screen.getByRole('button', { name: 'clear_search' }))
+    expect(search).toHaveValue('')
+    expect(screen.getAllByRole('switch')).toHaveLength(50)
+
     fireEvent.change(search, { target: { value: 'no-matching-service' } })
     expect(screen.queryAllByRole('switch')).toHaveLength(0)
     expect(screen.getByRole('status')).toHaveTextContent('ai_catalog_no_results')
-  })
-
-  it('offers the same clear action as every other settings search field', () => {
-    const props = createProps({
-      aiSites: WEB_AI_REGISTRY,
-      modelsList: Object.values(WEB_AI_REGISTRY)
-        .filter((p) => p.url)
-        .map((p) => p.id)
-    })
-    renderWithTooltip(<AiModelList {...props} />)
-    const search = screen.getByRole('searchbox', { name: 'search_ai_placeholder' })
-
-    fireEvent.change(search, { target: { value: 'POE.COM' } })
-    expect(screen.getAllByRole('switch')).toHaveLength(1)
-
-    fireEvent.click(screen.getByRole('button', { name: 'clear_search' }))
-
-    expect(search).toHaveValue('')
-    expect(screen.getAllByRole('switch')).toHaveLength(50)
-  })
-
-  it('highlights a match without shifting the label width', () => {
-    const props = createProps({
-      aiSites: WEB_AI_REGISTRY,
-      modelsList: Object.values(WEB_AI_REGISTRY)
-        .filter((p) => p.url)
-        .map((p) => p.id)
-    })
-    renderWithTooltip(<AiModelList {...props} />)
-
-    fireEvent.change(screen.getByRole('searchbox', { name: 'search_ai_placeholder' }), {
-      target: { value: 'poe' }
-    })
-
-    const mark = document.querySelector('mark')
-    expect(mark).not.toBeNull()
-    // Horizontal padding on the inline mark widened the highlighted text and
-    // truncated the label earlier than the unhighlighted one.
-    expect(mark?.className).not.toContain('px-0.5')
   })
 
   it('keeps destructive and default controls out of the row', () => {
@@ -462,12 +438,9 @@ describe('AiModelList', () => {
 
     try {
       const onCloseAnimationEnd = vi.fn()
-      const allIds = Object.values(WEB_AI_REGISTRY)
-        .filter((platform) => platform.url)
-        .map((platform) => platform.id)
       const props = createProps({
         aiSites: WEB_AI_REGISTRY,
-        modelsList: allIds,
+        modelsList: catalogIds(),
         expandedPlatformId: null,
         exitingPlatformIds: ['chatgpt'],
         onToggleExpanded: vi.fn(),
@@ -489,7 +462,7 @@ describe('AiModelList', () => {
           <AiModelList
             {...props}
             aiSites={remainingSites}
-            modelsList={allIds.filter((id) => id !== 'chatgpt')}
+            modelsList={catalogIds().filter((id) => id !== 'chatgpt')}
             exitingPlatformIds={['chatgpt']}
           />
         </TooltipProvider>

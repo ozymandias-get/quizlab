@@ -832,17 +832,25 @@ describe('the extension worker', () => {
     expect(worker.storage.local.autoSync).toBeUndefined()
   })
 
+  // "Sync now" is a one-off transfer; it is not a setting. Whatever the
+  // outcome, the stored preference must come through untouched.
+  async function expectSyncNowPreservesPreference(
+    worker: ReturnType<typeof createHarness>,
+    expected: Record<string, unknown>
+  ) {
+    const before = worker.read<boolean>('autoSync')
+    const response = await worker.send({ type: 'sync_now' })
+    expect(response).toMatchObject(expected)
+    expect(worker.read<boolean>('autoSync')).toBe(before)
+    expect(worker.storage.local.autoSync).toBe(before)
+  }
+
   it('never changes the automatic sync preference on a manual transfer', async () => {
     const worker = createHarness()
     await worker.settle()
     worker.storage.local.autoSync = true
 
-    const delivered = await worker.send({ type: 'sync_now' })
-
-    // "Sync now" is a one-off transfer; it is not a setting.
-    expect(delivered).toMatchObject({ success: true, autoSync: true })
-    expect(worker.read<boolean>('autoSync')).toBe(true)
-    expect(worker.storage.local.autoSync).toBe(true)
+    await expectSyncNowPreservesPreference(worker, { success: true, autoSync: true })
   })
 
   it('keeps automatic syncing off after a manual transfer', async () => {
@@ -852,11 +860,7 @@ describe('the extension worker', () => {
     const restarted = createHarness({ storage: worker.storage })
     await restarted.settle()
 
-    const response = await restarted.send({ type: 'sync_now' })
-
-    expect(response).toMatchObject({ success: true, autoSync: false })
-    expect(restarted.read<boolean>('autoSync')).toBe(false)
-    expect(restarted.storage.local.autoSync).toBe(false)
+    await expectSyncNowPreservesPreference(restarted, { success: true, autoSync: false })
   })
 
   it('keeps the automatic preference after a partial transfer', async () => {
@@ -872,10 +876,11 @@ describe('the extension worker', () => {
     await worker.settle()
     worker.storage.local.autoSync = true
 
-    const response = await worker.send({ type: 'sync_now' })
-
-    expect(response).toMatchObject({ success: false, result: 'partial', autoSync: true })
-    expect(worker.storage.local.autoSync).toBe(true)
+    await expectSyncNowPreservesPreference(worker, {
+      success: false,
+      result: 'partial',
+      autoSync: true
+    })
   })
 
   it('keeps automatic syncing on when a manual transfer fails', async () => {
@@ -887,10 +892,7 @@ describe('the extension worker', () => {
       body: { error: 'session_unverified', retryable: false }
     })
 
-    const failed = await worker.send({ type: 'sync_now' })
-
-    expect(failed).toMatchObject({ success: false, autoSync: true })
-    expect(worker.storage.local.autoSync).toBe(true)
+    await expectSyncNowPreservesPreference(worker, { success: false, autoSync: true })
   })
 
   it('pushes the site again when automatic syncing is turned back on', async () => {

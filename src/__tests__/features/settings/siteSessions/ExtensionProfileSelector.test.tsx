@@ -104,6 +104,11 @@ vi.mock('@app/components/ui/confirm-dialog', () => ({
 
 vi.mock('react-i18next', () => reactI18nextMockFactory())
 
+/** The list row rendering the profile shown under `name`. */
+function rowFor(name: string): HTMLElement {
+  return screen.getByText(name).closest('[role="listitem"]') as HTMLElement
+}
+
 describe('ExtensionProfileSelector', () => {
   beforeEach(() => {
     selectProfile.mockClear()
@@ -130,7 +135,7 @@ describe('ExtensionProfileSelector', () => {
   it('selects another profile when its button is pressed', () => {
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('İş Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('İş Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_select_btn' }))
 
     expect(selectProfile).toHaveBeenCalledWith({ profileId: 'profile-b-1234' })
@@ -139,7 +144,7 @@ describe('ExtensionProfileSelector', () => {
   it('shows an origin-only profile as waiting for pairing, not as ready', () => {
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('ws_profile_auto_name').closest('[role="listitem"]')
+    const row = rowFor('ws_profile_auto_name') as HTMLElement
     expect(row).not.toBeNull()
     expect(within(row as HTMLElement).getByText('ws_profile_pairing')).toBeInTheDocument()
     expect(within(row as HTMLElement).queryByText('ws_profile_connected')).not.toBeInTheDocument()
@@ -151,7 +156,7 @@ describe('ExtensionProfileSelector', () => {
   it('does not paint an outdated extension as ready', () => {
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('Eski Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('Eski Chrome')
     expect(within(row).getByText('ws_profile_outdated')).toBeInTheDocument()
     expect(row.querySelector('.bg-success')).toBeNull()
     expect(row.querySelector('.bg-warning')).not.toBeNull()
@@ -170,7 +175,7 @@ describe('ExtensionProfileSelector', () => {
     })
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('İş Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('İş Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_select_btn' }))
 
     await waitFor(() => expect(showError).toHaveBeenCalledWith('ws_error_wipe_failed'))
@@ -180,7 +185,7 @@ describe('ExtensionProfileSelector', () => {
   it('removes a profile that is not the source after the confirmation', async () => {
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('İş Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('İş Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_remove_btn İş Chrome' }))
 
     await waitFor(() => expect(removeExtensionProfile).toHaveBeenCalledTimes(1))
@@ -198,7 +203,7 @@ describe('ExtensionProfileSelector', () => {
   it('warns that removing the selected source also clears its sessions', async () => {
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('Ana Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('Ana Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_remove_btn Ana Chrome' }))
 
     await waitFor(() =>
@@ -215,7 +220,7 @@ describe('ExtensionProfileSelector', () => {
     confirm.mockResolvedValue(false)
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('İş Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('İş Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_remove_btn İş Chrome' }))
 
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
@@ -226,7 +231,7 @@ describe('ExtensionProfileSelector', () => {
     removeExtensionProfile.mockResolvedValue({ success: false, error: 'wipe_failed' })
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('Ana Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('Ana Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_remove_btn Ana Chrome' }))
 
     await waitFor(() => expect(showError).toHaveBeenCalledWith('ws_profile_remove_failed'))
@@ -244,7 +249,7 @@ describe('ExtensionProfileSelector', () => {
     })
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('Ana Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('Ana Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_remove_btn Ana Chrome' }))
 
     await waitFor(() =>
@@ -265,7 +270,7 @@ describe('ExtensionProfileSelector', () => {
     })
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('Ana Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('Ana Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_remove_btn Ana Chrome' }))
 
     await waitFor(() => expect(showWarning).toHaveBeenCalledWith('ws_profile_remove_partial'))
@@ -281,10 +286,10 @@ describe('ExtensionProfileSelector', () => {
     )
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const other = screen.getByText('İş Chrome').closest('[role="listitem"]') as HTMLElement
+    const other = rowFor('İş Chrome')
     fireEvent.click(within(other).getByRole('button', { name: 'ws_profile_select_btn' }))
 
-    const source = screen.getByText('Ana Chrome').closest('[role="listitem"]') as HTMLElement
+    const source = rowFor('Ana Chrome')
     fireEvent.click(
       within(source).getByRole('button', { name: 'ws_profile_remove_btn Ana Chrome' })
     )
@@ -306,7 +311,7 @@ describe('ExtensionProfileSelector', () => {
     )
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('İş Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('İş Chrome')
     const button = within(row).getByRole('button', { name: 'ws_profile_remove_btn İş Chrome' })
     fireEvent.click(button)
     fireEvent.click(button)
@@ -339,7 +344,7 @@ describe('ExtensionProfileSelector', () => {
   it('renames a profile without selecting or removing it', async () => {
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('İş Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('İş Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_rename_btn İş Chrome' }))
     const input = within(row).getByRole('textbox')
     fireEvent.change(input, { target: { value: '  Okul   Hesabı ' } })
@@ -359,7 +364,7 @@ describe('ExtensionProfileSelector', () => {
   it('clears a custom name by saving an empty value', async () => {
     render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('Ana Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('Ana Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_rename_btn Ana Chrome' }))
     const input = within(row).getByRole('textbox')
     fireEvent.change(input, { target: { value: '' } })
@@ -389,7 +394,7 @@ describe('ExtensionProfileSelector', () => {
     )
     const { rerender } = render(<ExtensionProfileSelector t={(key) => key} />)
 
-    const row = screen.getByText('Ana Chrome').closest('[role="listitem"]') as HTMLElement
+    const row = rowFor('Ana Chrome')
     fireEvent.click(within(row).getByRole('button', { name: 'ws_profile_remove_btn Ana Chrome' }))
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
 

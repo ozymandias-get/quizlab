@@ -19,43 +19,28 @@ vi.mock('@features/settings/hooks/useSettings', () => ({
   })
 }))
 
-vi.mock('@features/settings/ui/modal/useSettingsModalState', () => ({
-  useSettingsModalState: ({ onClose: _onClose }: any) => ({
-    activeTab: 'prompts',
-    setActiveTab: vi.fn(),
-    settings: {},
-    sidebarScrollRef: { current: null },
-    sidebarSections: [
-      {
-        id: 'workspace',
-        label: 'Workspace',
-        tabs: [
-          {
-            id: 'prompts',
-            group: 'workspace',
-            label: 'Prompts',
-            description: 'Configure prompts',
-            icon: null,
-            accent: '',
-            glow: '#f59e0b'
-          }
-        ]
-      }
-    ],
-    t: tMock,
-    tabDefs: [
-      {
-        id: 'prompts',
-        group: 'workspace',
-        label: 'Prompts',
-        description: 'Configure prompts',
-        icon: null,
-        accent: '',
-        glow: '#f59e0b'
-      }
-    ]
-  })
-}))
+vi.mock('@features/settings/ui/modal/useSettingsModalState', () => {
+  const promptsTab = {
+    id: 'prompts',
+    group: 'workspace',
+    label: 'Prompts',
+    description: 'Configure prompts',
+    icon: null,
+    accent: '',
+    glow: '#f59e0b'
+  }
+  return {
+    useSettingsModalState: ({ onClose: _onClose }: any) => ({
+      activeTab: 'prompts',
+      setActiveTab: vi.fn(),
+      settings: {},
+      sidebarScrollRef: { current: null },
+      sidebarSections: [{ id: 'workspace', label: 'Workspace', tabs: [promptsTab] }],
+      t: tMock,
+      tabDefs: [promptsTab]
+    })
+  }
+})
 
 vi.mock('@features/settings/ui/modal/SettingsModalSidebar', () => ({
   default: ({ setActiveTab, sidebarSections }: any) => (

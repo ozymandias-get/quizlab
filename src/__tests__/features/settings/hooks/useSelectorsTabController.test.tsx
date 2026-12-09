@@ -60,6 +60,19 @@ vi.mock('@shared/lib/logger', () => ({
 }))
 
 vi.mock('react-i18next', () => reactI18nextMockFactory())
+
+/** The selector entry every handleTestSelectors test passes for site.com. */
+const entry = {
+  hostname: 'site.com',
+  config: { input: '#i', button: '#b', submitMode: 'mixed' }
+} as never
+
+const stubConfirm = (value: boolean) =>
+  vi.stubGlobal(
+    'confirm',
+    vi.fn(() => value)
+  )
+
 describe('useSelectorsTabController', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -74,10 +87,7 @@ describe('useSelectorsTabController', () => {
   })
 
   it('aborts delete when user does not confirm', async () => {
-    vi.stubGlobal(
-      'confirm',
-      vi.fn(() => false)
-    )
+    stubConfirm(false)
     const { result } = renderHook(() => useSelectorsTabController({}))
 
     await act(async () => {
@@ -88,10 +98,7 @@ describe('useSelectorsTabController', () => {
   })
 
   it('logs delete errors without throwing', async () => {
-    vi.stubGlobal(
-      'confirm',
-      vi.fn(() => true)
-    )
+    stubConfirm(true)
     mocked.deleteConfig.mockRejectedValueOnce(new Error('delete-failed'))
     const { result } = renderHook(() => useSelectorsTabController({}))
 
@@ -145,14 +152,7 @@ describe('useSelectorsTabController', () => {
     const { result } = renderHook(() => useSelectorsTabController({}))
 
     await act(async () => {
-      await result.current.handleTestSelectors(
-        'gemini',
-        {
-          hostname: 'site.com',
-          config: { input: '#i', button: '#b', submitMode: 'mixed' }
-        } as never,
-        'card-b'
-      )
+      await result.current.handleTestSelectors('gemini', entry, 'card-b')
     })
 
     expect(mocked.openAiWorkspace).toHaveBeenCalledWith('gemini')
@@ -168,14 +168,7 @@ describe('useSelectorsTabController', () => {
     const { result, rerender } = renderHook(() => useSelectorsTabController({}))
 
     await act(async () => {
-      await result.current.handleTestSelectors(
-        'gemini',
-        {
-          hostname: 'site.com',
-          config: { input: '#i', button: '#b', submitMode: 'mixed' }
-        } as never,
-        'card-open'
-      )
+      await result.current.handleTestSelectors('gemini', entry, 'card-open')
     })
 
     mocked.currentAI = 'gemini'
@@ -210,14 +203,7 @@ describe('useSelectorsTabController', () => {
     const { result } = renderHook(() => useSelectorsTabController({}))
 
     await act(async () => {
-      await result.current.handleTestSelectors(
-        'gemini',
-        {
-          hostname: 'site.com',
-          config: { input: '#i', button: '#b', submitMode: 'mixed' }
-        } as never,
-        'card-c'
-      )
+      await result.current.handleTestSelectors('gemini', entry, 'card-c')
     })
 
     expect(mocked.showWarning).toHaveBeenCalledWith(
@@ -238,14 +224,7 @@ describe('useSelectorsTabController', () => {
     const { result } = renderHook(() => useSelectorsTabController({}))
 
     await act(async () => {
-      await result.current.handleTestSelectors(
-        'gemini',
-        {
-          hostname: 'site.com',
-          config: { input: '#i', button: '#b', submitMode: 'mixed' }
-        } as never,
-        'card-d'
-      )
+      await result.current.handleTestSelectors('gemini', entry, 'card-d')
     })
     expect(mocked.showError).toHaveBeenCalledWith('selectors_test_failed', 'toast_automation_title')
     expect(mocked.loggerError).toHaveBeenCalledWith(
@@ -256,14 +235,7 @@ describe('useSelectorsTabController', () => {
     mocked.generateValidateSelectorsScript.mockResolvedValueOnce('window.__ok = true')
     mocked.contentController.executeJavaScript.mockRejectedValueOnce(new Error('exec-fail'))
     await act(async () => {
-      await result.current.handleTestSelectors(
-        'gemini',
-        {
-          hostname: 'site.com',
-          config: { input: '#i', button: '#b', submitMode: 'mixed' }
-        } as never,
-        'card-e'
-      )
+      await result.current.handleTestSelectors('gemini', entry, 'card-e')
     })
     expect(mocked.showError).toHaveBeenCalledWith('selectors_test_failed', 'toast_automation_title')
   })

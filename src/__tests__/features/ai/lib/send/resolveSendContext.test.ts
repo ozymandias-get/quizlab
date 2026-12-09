@@ -30,30 +30,25 @@ describe('resolveSendContext', () => {
     })
   })
 
+  const makeParams = (overrides: Partial<Parameters<typeof resolveSendContext>[0]> = {}) => ({
+    contentRef,
+    content,
+    scheduledContent: content,
+    aiRegistry,
+    currentAI: 'gpt-4',
+    queryClient,
+    configCache,
+    ...overrides
+  })
+
   it('returns registry_not_loaded when registry is missing', async () => {
-    const result = await resolveSendContext({
-      contentRef,
-      content,
-      scheduledContent: content,
-      aiRegistry: null,
-      currentAI: 'gpt-4',
-      queryClient,
-      configCache
-    })
+    const result = await resolveSendContext(makeParams({ aiRegistry: null }))
     expect(result).toEqual({ success: false, error: 'registry_not_loaded' })
   })
 
   it('returns wrong_url when domain regex does not match', async () => {
     content.getURL.mockReturnValue('https://example.com')
-    const result = await resolveSendContext({
-      contentRef,
-      content,
-      scheduledContent: content,
-      aiRegistry,
-      currentAI: 'gpt-4',
-      queryClient,
-      configCache
-    })
+    const result = await resolveSendContext(makeParams())
 
     expect(result).toEqual({
       success: false,
@@ -63,15 +58,7 @@ describe('resolveSendContext', () => {
   })
 
   it('returns resolved context when inputs are valid', async () => {
-    const result = await resolveSendContext({
-      contentRef,
-      content,
-      scheduledContent: content,
-      aiRegistry,
-      currentAI: 'gpt-4',
-      queryClient,
-      configCache
-    })
+    const result = await resolveSendContext(makeParams())
 
     expect(result).toEqual({
       aiConfig: aiRegistry['gpt-4'],
@@ -82,30 +69,14 @@ describe('resolveSendContext', () => {
   it('returns webview_destroyed when content is not usable', async () => {
     mockIsContentUsable.mockReturnValue(false)
 
-    const result = await resolveSendContext({
-      contentRef,
-      content,
-      scheduledContent: content,
-      aiRegistry,
-      currentAI: 'gpt-4',
-      queryClient,
-      configCache
-    })
+    const result = await resolveSendContext(makeParams())
 
     expect(result).toEqual({ success: false, error: 'webview_destroyed' })
     expect(mockGetCachedAiConfig).not.toHaveBeenCalled()
   })
 
   it('returns config_not_found when currentAI is missing from registry', async () => {
-    const result = await resolveSendContext({
-      contentRef,
-      content,
-      scheduledContent: content,
-      aiRegistry,
-      currentAI: 'unknown-model',
-      queryClient,
-      configCache
-    })
+    const result = await resolveSendContext(makeParams({ currentAI: 'unknown-model' }))
 
     expect(result).toEqual({ success: false, error: 'config_not_found' })
     expect(mockGetCachedAiConfig).not.toHaveBeenCalled()
@@ -115,15 +86,9 @@ describe('resolveSendContext', () => {
     const badContent = { getURL: 'not-a-function' } as any
     contentRef.current = badContent
 
-    const result = await resolveSendContext({
-      contentRef,
-      content: badContent,
-      scheduledContent: badContent,
-      aiRegistry,
-      currentAI: 'gpt-4',
-      queryClient,
-      configCache
-    })
+    const result = await resolveSendContext(
+      makeParams({ content: badContent, scheduledContent: badContent })
+    )
 
     expect(result).toEqual({ success: false, error: 'webview_api_missing' })
   })
@@ -131,15 +96,7 @@ describe('resolveSendContext', () => {
   it('returns webview_url_missing when getURL returns empty string', async () => {
     content.getURL.mockReturnValue('')
 
-    const result = await resolveSendContext({
-      contentRef,
-      content,
-      scheduledContent: content,
-      aiRegistry,
-      currentAI: 'gpt-4',
-      queryClient,
-      configCache
-    })
+    const result = await resolveSendContext(makeParams())
 
     expect(result).toEqual({ success: false, error: 'webview_url_missing' })
   })
