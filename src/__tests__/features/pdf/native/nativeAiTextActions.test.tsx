@@ -292,19 +292,14 @@ async function selectPageRun(): Promise<void> {
 }
 
 describe('native viewer — AI text actions', () => {
-  it('shows the binary menu on selection without auto-queueing', async () => {
-    renderDocument()
-    await selectPageRun()
-
-    expect(screen.getByTestId('pdf-selection-send')).toBeInTheDocument()
-    expect(screen.getByTestId('pdf-selection-draft')).toBeInTheDocument()
-    // Otomatik kuyruklama yok.
-    expect(mocks.queueTextForAi).not.toHaveBeenCalled()
-  })
-
   it('queues with page metadata only after Taslağa Ekle', async () => {
     renderDocument()
     await selectPageRun()
+
+    // The binary menu is showing both arms, and nothing auto-queued yet.
+    expect(screen.getByTestId('pdf-selection-send')).toBeInTheDocument()
+    expect(screen.getByTestId('pdf-selection-draft')).toBeInTheDocument()
+    expect(mocks.queueTextForAi).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByTestId('pdf-selection-draft'))
 

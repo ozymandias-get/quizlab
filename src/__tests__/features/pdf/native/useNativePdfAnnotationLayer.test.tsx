@@ -145,6 +145,9 @@ describe('native annotation layer — mount and shape', () => {
 
     const layer = annotationLayerOf(container)
     expect(container.querySelectorAll('[data-native-pdf-annotation-layer]')).toHaveLength(1)
+    // Exactly one of each layer kind lives in the page box.
+    expect(container.querySelectorAll('canvas')).toHaveLength(1)
+    expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
     // Sibling of the canvas and the text layer inside one page box: the three share a
     // positioning box and a viewport.
     expect(pageOf(container)).toContainElement(layer as HTMLElement)
@@ -188,7 +191,7 @@ describe('native annotation layer — mount and shape', () => {
     expect(container.querySelector('canvas')?.width).toBe(Math.floor(call?.width as number))
   })
 
-  it('asks for the display intent, and only the display intent', async () => {
+  it('asks for display intent only, with forms and scripting off', async () => {
     const document = createFakeDocument({ numPages: 6, annotations: { 1: [internalLink('a', 0)] } })
     serveDocument(document)
 
@@ -198,13 +201,6 @@ describe('native annotation layer — mount and shape', () => {
     // `display` is what the canvas painted; print-only annotations are not this viewer's
     // business and adding them would put geometry nothing asked for into the layer.
     expect(document.page(1).getAnnotationsCalls.every((c) => c.intent === 'display')).toBe(true)
-  })
-
-  it('renders forms off and scripting off, matching the document options', async () => {
-    serveDocument(createFakeDocument({ numPages: 6, annotations: { 1: [internalLink('a', 0)] } }))
-
-    render(<NativeViewerHarness />)
-    await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
 
     const call = FakeAnnotationLayer.calls.at(-1)
     // A widget with a baked-in appearance stays the canvas's painting and cannot be
@@ -212,17 +208,6 @@ describe('native annotation layer — mount and shape', () => {
     expect(call?.renderForms).toBe(false)
     expect(call?.enableScripting).toBe(false)
     expect(call?.hasJSActions).toBe(false)
-  })
-
-  it('leaves exactly one canvas, one text layer and one annotation layer', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 0)] } }))
-
-    const { container } = render(<NativeViewerHarness />)
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-
-    expect(container.querySelectorAll('canvas')).toHaveLength(1)
-    expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
-    expect(container.querySelectorAll('[data-native-pdf-annotation-layer]')).toHaveLength(1)
   })
 
   it('handles a document with no annotations at all', async () => {
@@ -583,22 +568,6 @@ describe('native annotation layer — link clicks', () => {
     )
     await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
 
-    await act(async () => {
-      linkAnchorsOf(container)[0].dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true })
-      )
-      await settle()
-    })
-
-    expect(control.current?.currentPage).toBe(7)
-    expect(mocks.openExternal).not.toHaveBeenCalled()
-  })
-
-  it('does not navigate the app away for an internal link', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 2)] } }))
-    const { container } = render(<NativeViewerHarness />)
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-
     const hashBefore = window.location.hash
     const event = new MouseEvent('click', { bubbles: true, cancelable: true })
     await act(async () => {
@@ -606,6 +575,8 @@ describe('native annotation layer — link clicks', () => {
       await settle()
     })
 
+    expect(control.current?.currentPage).toBe(7)
+    expect(mocks.openExternal).not.toHaveBeenCalled()
     // PDF.js's `onclick` returns `false`, which is how the anchor's fragment is
     // cancelled; the app's URL must be untouched.
     expect(event.defaultPrevented).toBe(true)

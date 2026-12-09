@@ -314,6 +314,8 @@ describe('native viewer — capture actions', () => {
     expect(offered.page).toBe(1)
     expect(offered.captureKind).toBe('full-page')
     expect(mocks.showError).not.toHaveBeenCalled()
+    // The capture borrows the mounted document: no second load/decode.
+    expect(mocks.getDocument).toHaveBeenCalledTimes(1)
     // One menu item, one queue entry: no duplicate offer and no error toast.
     await settle()
     expect(mocks.onFullPageCapture).toHaveBeenCalledTimes(1)
@@ -337,19 +339,6 @@ describe('native viewer — capture actions', () => {
     expect(offered.captureKind).toBe('full-page')
   })
 
-  it('reuses the mounted document instead of loading a second one', async () => {
-    renderDocument()
-    await waitFor(() => expect(getActivePdfDocument('local-pdf://book')).not.toBeNull())
-
-    requestFullPageImageViaContextMenu()
-    await waitFor(() => expect(mocks.onFullPageCapture).toHaveBeenCalledTimes(1))
-
-    // The whole reason the registry exists: no network round-trip and no second
-    // decode of a file that is already decoded.
-    expect(mocks.getDocument).toHaveBeenCalledTimes(1)
-    expect(getActivePdfDocument('local-pdf://book')).not.toBeNull()
-  })
-
   it('starts the crop screenshot with the native page number, and no page image', async () => {
     renderDocument()
     await waitFor(() => expect(getActivePdfDocument('local-pdf://book')).not.toBeNull())
@@ -365,6 +354,9 @@ describe('native viewer — capture actions', () => {
     )
     // The other binary arm must stay unused.
     expect(mocks.onFullPageCapture).not.toHaveBeenCalled()
+    // The menu closes once an item runs.
+    expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(0)
   })
 
   it('restarts the document on reload and keeps capture pointed at the new one', async () => {
@@ -417,18 +409,5 @@ describe('native viewer — context menu', () => {
     expect(mocks.offerFullPageText.mock.calls[0][0]).toEqual(expect.any(String))
     // Karar verilene kadar kuyruğa hiçbir şey yazılmaz.
     expect(mocks.queueTextForAi).not.toHaveBeenCalled()
-  })
-
-  it('closes after an item runs', async () => {
-    renderDocument()
-    await waitFor(() => expect(getActivePdfDocument('local-pdf://book')).not.toBeNull())
-
-    openContextMenu()
-    fireEvent.click(menuItem('ctx_crop_screenshot_ai'))
-
-    expect(screen.queryByRole('menuitem')).not.toBeInTheDocument()
-    // One menu component, one hook, one set of items — the renderer switch is in
-    // `PdfViewerDocument`, and it only chooses which capture backend they call.
-    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(0)
   })
 })

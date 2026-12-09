@@ -188,35 +188,32 @@ describe('native search overlay', () => {
     geometry.restore()
   })
 
-  it('draws a rectangle for a single match', async () => {
-    serve(createFakeDocument({ numPages: 4, textItems: { 1: ['anti-phospholipid syndrome'] } }))
-    const { view, controller, geometry } = await mountWithGeometry()
-
-    runSearch(controller, 'phospho')
-
-    const highlights = highlightsIn(searchLayerOf(view.container))
-    expect(highlights).toHaveLength(1)
-    expect(highlights[0].style.top).toBe('30px')
-    // "phospho" starts five characters into the run, so its box starts partway across
-    // the run's own box rather than at its left edge. The exact arithmetic is pinned in
-    // `nativePdfSearch.test.ts`; here the point is that a rectangle lands on the match.
-    expect(Number.parseFloat(highlights[0].style.left)).toBeGreaterThan(20)
-    expect(highlights[0].dataset.nativePdfSearchMatch).toBe('0')
-    geometry.restore()
-  })
-
-  it('draws one rectangle per match', async () => {
+  it('draws rectangles per match and per run, and clear empties only the overlay', async () => {
     serve(
       createFakeDocument({
         numPages: 4,
-        textItems: { 1: ['lupus, and more lupus, and lupus again'] }
+        textItems: {
+          1: ['anti-phospholipid syndrome, lupus lupus lupus', 'romatoid', ' artrit']
+        }
       })
     )
     const { view, controller, geometry, matchCount } = await mountWithGeometry()
+    const layer = () => searchLayerOf(view.container)
 
+    // Single match: "phospho" starts five characters into the run, so its box
+    // starts partway across the run's own box rather than at its left edge.
+    // The exact arithmetic is pinned in `nativePdfSearch.test.ts`; here the
+    // point is that a rectangle lands on the match.
+    runSearch(controller, 'phospho')
+    let highlights = highlightsIn(layer())
+    expect(highlights).toHaveLength(1)
+    expect(highlights[0].style.top).toBe('30px')
+    expect(Number.parseFloat(highlights[0].style.left)).toBeGreaterThan(20)
+    expect(highlights[0].dataset.nativePdfSearchMatch).toBe('0')
+
+    // One rectangle per match, with per-match and per-rectangle indexes.
     runSearch(controller, 'lupus')
-
-    const highlights = highlightsIn(searchLayerOf(view.container))
+    highlights = highlightsIn(layer())
     expect(highlights).toHaveLength(3)
     expect(matchCount()).toBe(3)
     expect(highlights.map((highlight) => highlight.dataset.nativePdfSearchMatch)).toEqual([
@@ -229,26 +226,30 @@ describe('native search overlay', () => {
       '1',
       '2'
     ])
-    geometry.restore()
-  })
 
-  it('draws one rectangle per run a multi-run keyword spans', async () => {
-    serve(createFakeDocument({ numPages: 4, textItems: { 1: ['romatoid', ' artrit'] } }))
-    const { view, controller, geometry } = await mountWithGeometry()
-
+    // One rectangle per run a multi-run keyword spans: two boxes, one logical
+    // match — the split the legacy renderer also produces.
     runSearch(controller, 'romatoid artrit')
-
-    const highlights = highlightsIn(searchLayerOf(view.container))
+    highlights = highlightsIn(layer())
     expect(highlights).toHaveLength(2)
-    // Two boxes, one logical match — the split the legacy renderer also produces.
     expect(highlights.map((highlight) => highlight.dataset.nativePdfSearchMatch)).toEqual([
       '0',
       '0'
     ])
+
+    // Clear empties the overlay without touching the other layers.
+    runSearch(controller, 'lupus')
+    expect(highlightsIn(layer())).toHaveLength(3)
+    runClear(controller)
+    expect(matchCount()).toBe(0)
+    expect(highlightsIn(layer())).toHaveLength(0)
+    expect(view.container.querySelector('[data-native-pdf-canvas]')).not.toBe(null)
+    expect(view.container.querySelector('[data-native-pdf-text-layer] span')).not.toBe(null)
+    expect(view.container.querySelector('[data-native-pdf-search-layer]')).not.toBe(null)
     geometry.restore()
   })
 
-  it('leaves the overlay empty when nothing matches, without reporting an error', async () => {
+  it('leaves the overlay empty when nothing matches or the keyword is blank', async () => {
     serve(createFakeDocument({ numPages: 4, textItems: { 1: ['lupus'] } }))
     const { view, controller, geometry, matchCount, searchError } = await mountWithGeometry()
 
@@ -258,6 +259,10 @@ describe('native search overlay', () => {
     expect(matchCount()).toBe(0)
     expect(searchError()).toBe(null)
     expect(view.container.querySelector('[data-native-pdf-error]')).toBe(null)
+
+    // A whitespace-only keyword draws nothing either, even though the UI guards it.
+    runSearch(controller, '   ')
+    expect(highlightsIn(searchLayerOf(view.container))).toHaveLength(0)
     geometry.restore()
   })
 
@@ -275,16 +280,6 @@ describe('native search overlay', () => {
 
     expect(highlightsIn(searchLayerOf(view.container))).toHaveLength(0)
     expect(searchError()).toBe(null)
-    geometry.restore()
-  })
-
-  it('draws nothing for a whitespace-only keyword, even though the UI guards it', async () => {
-    serve(createFakeDocument({ numPages: 4, textItems: { 1: ['lupus'] } }))
-    const { view, controller, geometry } = await mountWithGeometry()
-
-    runSearch(controller, '   ')
-
-    expect(highlightsIn(searchLayerOf(view.container))).toHaveLength(0)
     geometry.restore()
   })
 
@@ -307,24 +302,6 @@ describe('native search overlay', () => {
 })
 
 describe('native search invalidation', () => {
-  it('empties the overlay on clear, without touching the other layers', async () => {
-    serve(createFakeDocument({ numPages: 4, textItems: { 1: ['lupus'] } }))
-    const { view, controller, geometry, matchCount } = await mountWithGeometry()
-
-    runSearch(controller, 'lupus')
-    expect(highlightsIn(searchLayerOf(view.container))).toHaveLength(1)
-
-    runClear(controller)
-
-    expect(matchCount()).toBe(0)
-    expect(highlightsIn(searchLayerOf(view.container))).toHaveLength(0)
-    // The canvas, the text layer and the annotation layer are not search's to remove.
-    expect(view.container.querySelector('[data-native-pdf-canvas]')).not.toBe(null)
-    expect(view.container.querySelector('[data-native-pdf-text-layer] span')).not.toBe(null)
-    expect(view.container.querySelector('[data-native-pdf-search-layer]')).not.toBe(null)
-    geometry.restore()
-  })
-
   it('leaves the last query visible when several arrive in a row', async () => {
     serve(
       createFakeDocument({
@@ -349,29 +326,6 @@ describe('native search invalidation', () => {
     geometry.restore()
   })
 
-  it('keeps the query across a page change and redraws the new page', async () => {
-    serve(
-      createFakeDocument({
-        numPages: 6,
-        textItems: { 1: ['lupus on page one'], 2: ['lupus again on page two'] }
-      })
-    )
-    const { view, controller, geometry } = await mountWithGeometry()
-
-    runSearch(controller, 'lupus')
-    expect(highlightsIn(searchLayerOf(view.container))).toHaveLength(1)
-
-    act(() => controller.jumpToPage(2))
-    await waitForFrames(() => {
-      const layer = searchLayerOf(view.container)
-      expect(highlightsIn(layer)).toHaveLength(1)
-    })
-
-    // Same query, the new page's runs, geometry measured from the new page box.
-    expect(highlightsIn(searchLayerOf(view.container))[0].style.top).toBe('30px')
-    geometry.restore()
-  })
-
   it("never shows the previous page's rectangles", async () => {
     serve(
       createFakeDocument({
@@ -387,6 +341,8 @@ describe('native search invalidation', () => {
 
     act(() => controller.jumpToPage(2))
     await waitForFrames(() => expect(highlightsIn(searchLayerOf(view.container))).toHaveLength(1))
+    // Same query, the new page's runs, geometry measured from the new page box.
+    expect(highlightsIn(searchLayerOf(view.container))[0].style.top).toBe('30px')
     geometry.restore()
   })
 
