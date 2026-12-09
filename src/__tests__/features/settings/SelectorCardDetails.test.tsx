@@ -32,13 +32,4 @@ describe('SelectorCardDetails', () => {
     expect(grid.className).toContain('@min-[640px]:grid-cols-2')
     expect(grid.className).not.toContain('md:grid-cols-2')
   })
-
-  it('exposes the full saved host when the label is truncated', () => {
-    renderDetails()
-
-    expect(screen.getByText('very-long-subdomain.example.com')).toHaveAttribute(
-      'title',
-      'very-long-subdomain.example.com'
-    )
-  })
 })

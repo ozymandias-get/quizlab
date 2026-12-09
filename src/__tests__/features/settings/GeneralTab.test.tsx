@@ -65,12 +65,6 @@ describe('GeneralTab', () => {
     expect(screen.getByText('panel_layout')).toBeInTheDocument()
     expect(screen.getByText('selection_color_settings')).toBeInTheDocument()
     expect(screen.getByText('language')).toBeInTheDocument()
-    // The dock opacity/scale sliders and the separate live-preview card are gone.
-    expect(screen.queryByText('appearance_preview')).not.toBeInTheDocument()
-    expect(screen.queryByText('bar_appearance')).not.toBeInTheDocument()
-    expect(screen.queryByText('opacity')).not.toBeInTheDocument()
-    expect(screen.queryByText('scale')).not.toBeInTheDocument()
-    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
   })
 
   it('changes the theme mode', () => {

@@ -63,49 +63,32 @@ describe('SiteSessionCard', () => {
     expect(screen.getByText('chatgpt.com')).toBeInTheDocument()
   })
 
-  it('shows when the session was imported the last time', () => {
+  it.each([
+    ['imported', null],
+    ['imported_unverified', 'ws_status_imported_unverified']
+  ] as const)('shows when the session was imported the last time (%s)', (status, statusText) => {
     renderCard(
       <SiteSessionCard
-        view={{ ...VIEW, status: 'imported', importedAt: '2026-04-08T10:00:00.000Z' }}
+        view={{ ...VIEW, status, importedAt: '2026-04-08T10:00:00.000Z' }}
         disabled={false}
         onToggle={() => {}}
         t={t}
       />
     )
+    if (statusText) expect(screen.getByText(statusText)).toBeInTheDocument()
     expect(screen.getByText(/ws_last_pull/)).toBeInTheDocument()
   })
 
-  it('shows the cookie import time even when the sign-in was not verified', () => {
-    renderCard(
-      <SiteSessionCard
-        view={{
-          ...VIEW,
-          status: 'imported_unverified',
-          importedAt: '2026-04-08T10:00:00.000Z'
-        }}
-        disabled={false}
-        onToggle={() => {}}
-        t={t}
-      />
-    )
-    expect(screen.getByText('ws_status_imported_unverified')).toBeInTheDocument()
-    expect(screen.getByText(/ws_last_pull/)).toBeInTheDocument()
-  })
-
-  it('names the apps the Google row covers', () => {
+  // The Google row stands for four apps, so its line under the name names
+  // them (as chips and as one comma list); a row of its own keeps the host,
+  // because a host is that site's address.
+  it('names the apps the Google row covers instead of their hosts', () => {
     renderCard(<SiteSessionCard view={GOOGLE_VIEW} disabled={false} onToggle={() => {}} t={t} />)
+
     expect(screen.getByText('Gemini')).toBeInTheDocument()
     expect(screen.getByText('AI Studio')).toBeInTheDocument()
     expect(screen.getByText('Google Drive')).toBeInTheDocument()
     expect(screen.getByText('NotebookLM')).toBeInTheDocument()
-  })
-
-  // The Google row stands for four apps, so its line under the name names
-  // them; a row of its own keeps the host, because a host is that site's
-  // address.
-  it('names the apps of the Google row instead of their hosts', () => {
-    renderCard(<SiteSessionCard view={GOOGLE_VIEW} disabled={false} onToggle={() => {}} t={t} />)
-
     expect(screen.getByText('Gemini, AI Studio, Google Drive, NotebookLM')).toBeInTheDocument()
     expect(
       screen.queryByText(
@@ -182,18 +165,7 @@ describe('SiteSessionCard', () => {
     expect(dottedId).toBeTruthy()
     expect(dashedId).toBeTruthy()
     expect(dottedId).not.toBe(dashedId)
-  })
-
-  it('points the label at the switch of its own row', () => {
-    const { container } = renderCard(
-      <SiteSessionCard
-        view={{ ...VIEW, siteId: 'a.b' }}
-        disabled={false}
-        onToggle={() => {}}
-        t={t}
-      />
-    )
-
-    expect(container.querySelector('label')?.getAttribute('for')).toBe(switchIdOf(container))
+    // The label names the switch of its own row.
+    expect(dotted.container.querySelector('label')?.getAttribute('for')).toBe(dottedId)
   })
 })

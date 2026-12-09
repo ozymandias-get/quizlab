@@ -38,16 +38,23 @@ describe('IssueReportCard', () => {
 
   it('builds a fresh snapshot when the panel opens and can refresh it', async () => {
     renderCard()
+    const trigger = screen.getByRole('button', { name: /report_issue_title/ })
 
     expect(screen.queryByText('REPORT_V1')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /report_issue_title/ }))
+    fireEvent.click(trigger)
     expect(await screen.findByText('REPORT_V1')).toBeInTheDocument()
 
     currentReport = 'REPORT_V2'
     fireEvent.click(screen.getByRole('button', { name: /refresh_report/ }))
 
     expect(await screen.findByText('REPORT_V2')).toBeInTheDocument()
+
+    // Reopening also regenerates instead of keeping the first snapshot.
+    fireEvent.click(trigger)
+    currentReport = 'REPORT_V3'
+    fireEvent.click(trigger)
+    expect(await screen.findByText('REPORT_V3')).toBeInTheDocument()
   })
 
   it('copies exactly the text shown in the preview', async () => {
@@ -73,19 +80,5 @@ describe('IssueReportCard', () => {
 
     await waitFor(() => expect(copyMock).toHaveBeenCalledTimes(1))
     expect(showSuccessMock).not.toHaveBeenCalled()
-  })
-
-  it('regenerates the snapshot on every open instead of keeping the first one', async () => {
-    renderCard()
-    const trigger = screen.getByRole('button', { name: /report_issue_title/ })
-
-    fireEvent.click(trigger)
-    expect(await screen.findByText('REPORT_V1')).toBeInTheDocument()
-
-    fireEvent.click(trigger)
-    currentReport = 'REPORT_V2'
-
-    fireEvent.click(trigger)
-    expect(await screen.findByText('REPORT_V2')).toBeInTheDocument()
   })
 })

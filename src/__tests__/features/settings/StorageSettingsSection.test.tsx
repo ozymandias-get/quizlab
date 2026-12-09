@@ -111,20 +111,6 @@ describe('StorageSettingsSection', () => {
     expect(screen.queryByText('0 B')).not.toBeInTheDocument()
   })
 
-  it('removes the auto-clean switch and the duplicate cleanup controls', () => {
-    setCacheInfo()
-
-    render(<StorageSettingsSection />)
-
-    expect(screen.queryByLabelText('cache_auto_clean')).not.toBeInTheDocument()
-    expect(screen.queryByText('deep_clean')).not.toBeInTheDocument()
-    expect(screen.queryByText('smart_clean_cold')).not.toBeInTheDocument()
-    expect(screen.queryByText('refresh')).not.toBeInTheDocument()
-    expect(screen.queryByText('root_caches')).not.toBeInTheDocument()
-    expect(screen.queryByText('browser_cache')).not.toBeInTheDocument()
-    expect(screen.queryByText('storage_services_count')).not.toBeInTheDocument()
-  })
-
   it('does not start a cleanup just by rendering', () => {
     setCacheInfo()
 

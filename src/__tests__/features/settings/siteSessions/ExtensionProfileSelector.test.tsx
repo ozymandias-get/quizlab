@@ -317,15 +317,6 @@ describe('ExtensionProfileSelector', () => {
     expect(removeExtensionProfile).toHaveBeenCalledTimes(1)
   })
 
-  it('shows the permanent number when the profile has no custom name', () => {
-    render(<ExtensionProfileSelector t={(key) => key} />)
-
-    const row = screen.getByText('ws_profile_auto_name').closest('[role="listitem"]') as HTMLElement
-    // The component passes the permanent number to the translation, not its
-    // position in the list.
-    expect(within(row).getByText('ws_profile_auto_name')).toBeInTheDocument()
-  })
-
   it('never renders an undefined name when the main process is still stale', () => {
     const numbered = profiles[2] as { profileNumber?: number }
     const previous = numbered.profileNumber

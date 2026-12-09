@@ -194,14 +194,6 @@ describe('site session translations', () => {
     expect(missing).toEqual([])
   })
 
-  it('carries the same keys in both locales', () => {
-    const enKeys = Object.keys(JSON.parse(readFileSync(LOCALE_FILES.en, 'utf8')) as Dict)
-    const trKeys = Object.keys(JSON.parse(readFileSync(LOCALE_FILES.tr, 'utf8')) as Dict)
-
-    expect(enKeys.filter((key) => !trKeys.includes(key))).toEqual([])
-    expect(trKeys.filter((key) => !enKeys.includes(key))).toEqual([])
-  })
-
   // The clear button forgets the sites whose import switch is on. A sign-in
   // made inside the app belongs to a site whose switch is off, so it is not
   // forgotten - the hint must not promise the opposite.

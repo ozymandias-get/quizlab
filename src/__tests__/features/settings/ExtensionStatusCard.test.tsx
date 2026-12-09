@@ -40,14 +40,43 @@ describe('ExtensionStatusCard', () => {
     state.copy.mockResolvedValue(true)
   })
 
-  it('uses the error colour for a connection error instead of the idle grey', () => {
-    const { container, getByText } = render(
-      <ExtensionStatusCard t={(key) => key} onShowPairing={vi.fn()} />
-    )
+  it.each([
+    // A connection error wears the error colour instead of the idle grey.
+    [{ status: 'error', paired: true }, 'ws_extension_status_error', '.bg-danger', null],
+    // The bridge marks a profile seen after the origin check: enough to show
+    // activity, but only a signed request may look like a ready connection.
+    [
+      { status: 'connected', paired: false },
+      'ws_extension_status_unpaired',
+      '.bg-amber-500',
+      '.bg-emerald-500'
+    ],
+    [
+      { status: 'connected', paired: true },
+      'ws_extension_status_connected',
+      '.bg-emerald-500',
+      null
+    ],
+    [
+      { status: 'connecting', paired: false, userHint: 'waiting' },
+      'ws_extension_status_waiting',
+      '.bg-amber-500',
+      null
+    ]
+  ])(
+    'renders the expected status text and colour',
+    (info, statusText, presentClass, absentClass) => {
+      state.info = info
 
-    expect(getByText('ws_extension_status_error')).toBeInTheDocument()
-    expect(container.querySelector('.bg-danger')).toBeInTheDocument()
-  })
+      const { container, getByText } = render(
+        <ExtensionStatusCard t={(key) => key} onShowPairing={vi.fn()} />
+      )
+
+      expect(getByText(statusText)).toBeInTheDocument()
+      expect(container.querySelector(presentClass)).toBeInTheDocument()
+      if (absentClass) expect(container.querySelector(absentClass)).not.toBeInTheDocument()
+    }
+  )
 
   it('announces connection status changes through a polite live region', () => {
     const { getByRole } = render(<ExtensionStatusCard t={(key) => key} onShowPairing={vi.fn()} />)
@@ -58,57 +87,19 @@ describe('ExtensionStatusCard', () => {
     expect(status).toHaveAttribute('aria-atomic', 'true')
   })
 
-  it('shows an origin-only request as unpaired, never as a ready connection', () => {
-    // The bridge marks a profile seen after the origin check. That is enough
-    // to show activity, but only a signed request may look like a ready
-    // connection.
-    state.info = { status: 'connected', paired: false }
-
-    const { container, getByText } = render(
-      <ExtensionStatusCard t={(key) => key} onShowPairing={vi.fn()} />
-    )
-
-    expect(getByText('ws_extension_status_unpaired')).toBeInTheDocument()
-    expect(container.querySelector('.bg-amber-500')).toBeInTheDocument()
-    expect(container.querySelector('.bg-emerald-500')).not.toBeInTheDocument()
-  })
-
-  it('shows a signed and paired extension as connected', () => {
-    state.info = { status: 'connected', paired: true }
-
-    const { container, getByText } = render(
-      <ExtensionStatusCard t={(key) => key} onShowPairing={vi.fn()} />
-    )
-
-    expect(getByText('ws_extension_status_connected')).toBeInTheDocument()
-    expect(container.querySelector('.bg-emerald-500')).toBeInTheDocument()
-  })
-
-  it('shows a seen profile without a selected source as waiting', () => {
-    state.info = { status: 'connecting', paired: false, userHint: 'waiting' }
-
-    const { container, getByText } = render(
-      <ExtensionStatusCard t={(key) => key} onShowPairing={vi.fn()} />
-    )
-
-    expect(getByText('ws_extension_status_waiting')).toBeInTheDocument()
-    expect(container.querySelector('.bg-amber-500')).toBeInTheDocument()
-  })
-
-  it('names the development build in a development app', () => {
-    state.info = { status: 'disconnected', paired: false, environment: 'dev' }
-
-    const { getByText } = render(<ExtensionStatusCard t={(key) => key} onShowPairing={vi.fn()} />)
-
-    expect(getByText('ws_extension_dev_build_notice')).toBeInTheDocument()
-  })
-
-  it('shows no development notice in the release app', () => {
-    state.info = { status: 'disconnected', paired: false, environment: 'prod' }
+  it.each([
+    ['dev', true],
+    ['prod', false]
+  ])('names the development build only in a development app (%s)', (environment, shown) => {
+    state.info = { status: 'disconnected', paired: false, environment }
 
     const { queryByText } = render(<ExtensionStatusCard t={(key) => key} onShowPairing={vi.fn()} />)
 
-    expect(queryByText('ws_extension_dev_build_notice')).not.toBeInTheDocument()
+    if (shown) {
+      expect(queryByText('ws_extension_dev_build_notice')).toBeInTheDocument()
+    } else {
+      expect(queryByText('ws_extension_dev_build_notice')).not.toBeInTheDocument()
+    }
   })
 
   it('prepares the bundled extension and copies its folder', async () => {
