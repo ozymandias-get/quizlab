@@ -48,7 +48,7 @@ import {
   minimumVersion,
   rangeFloor
 } from '../../../scripts/check-declaration-consistency.mjs'
-import { requireStepBlock } from './workflowSteps.test-helpers'
+import { expectStepBlocking, requireStepBlock } from './workflowSteps.test-helpers'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const read = (...parts: string[]): string => readFileSync(join(ROOT, ...parts), 'utf-8')
@@ -74,16 +74,6 @@ const ENGINES_NODE = packageJson.engines.node
 
 /** The `major.minor` substring the documents are expected to carry. */
 const FLOOR_LABEL = '24.15'
-
-/**
- * The blocking contract, as a function so it can be asserted in both
- * directions. Mirrors the argument used for the electronegativity ignore and the
- * audit-exception rules: a rule that is never shown rejecting anything may be
- * a rule that accepts everything.
- */
-const expectBlocking = (step: string): void => {
-  expect(step).not.toContain('continue-on-error')
-}
 
 /** The npm script has to run the gate and nothing else. */
 const expectRunsTheGate = (command: string | undefined): void => {
@@ -463,7 +453,7 @@ describe('declaration gate: it is wired, and it is blocking', () => {
   })
 
   it('is blocking: the step carries no continue-on-error', () => {
-    expectBlocking(requireStepBlock(WORKFLOW, CI_STEP))
+    expectStepBlocking(WORKFLOW, CI_STEP)
   })
 
   it('sits next to the other pre-flight declaration gates', () => {

@@ -35,3 +35,8 @@ export function requireStepBlock(workflow: string, stepName: string): string {
   expect(block, `workflow step not found: ${stepName}`).toBeDefined()
   return block as string
 }
+
+/** Asserts a step exists and is not softened with `continue-on-error`. */
+export function expectStepBlocking(workflow: string, stepName: string): void {
+  expect(requireStepBlock(workflow, stepName)).not.toContain('continue-on-error')
+}

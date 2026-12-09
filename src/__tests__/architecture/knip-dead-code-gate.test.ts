@@ -43,7 +43,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import packageJson from '../../../package.json'
-import { requireStepBlock, stepNames } from './workflowSteps.test-helpers'
+import { expectStepBlocking, requireStepBlock, stepNames } from './workflowSteps.test-helpers'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const read = (...parts: string[]): string => readFileSync(join(ROOT, ...parts), 'utf-8')
@@ -264,7 +264,7 @@ describe('CI: the dead-code gate is blocking and tolerance-free', () => {
     // code (11 unused exports, 48 unused exported types). That debt is gone, so
     // a softened step would now only hide regressions — the whole point of the
     // gate is that any finding fails the build.
-    expect(knipStep()).not.toContain('continue-on-error')
+    expectStepBlocking(workflow, KNIP_STEP)
   })
 
   it('runs knip bare, with no issue ceiling to regress against', () => {
@@ -287,13 +287,10 @@ describe('CI: the dead-code gate is blocking and tolerance-free', () => {
     // ubuntu-latest ships a preinstalled Node, so softening `Setup Node.js`
     // leaves CI running on whatever the image has, silently below the
     // `24.15.0` floor that `ci:check-declarations` exists to protect.
-    for (const name of [
-      'Setup Node.js',
-      'Repository hygiene guard',
-      'Version consistency',
-      'Declaration consistency'
-    ]) {
-      expect(requireStepBlock(workflow, name)).not.toContain('continue-on-error')
+    // 'Declaration consistency' is owned by its own gate file; the steps
+    // listed here are the ones no other suite asserts.
+    for (const name of ['Setup Node.js', 'Repository hygiene guard', 'Version consistency']) {
+      expectStepBlocking(workflow, name)
     }
   })
 })

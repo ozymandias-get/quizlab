@@ -24,7 +24,7 @@ import { describe, expect, it } from 'vitest'
 
 import packageJson from '../../../package.json'
 import { advisoryIdsOf, validateException } from '../../../scripts/check-audit.mjs'
-import { requireStepBlock } from './workflowSteps.test-helpers'
+import { expectStepBlocking, requireStepBlock } from './workflowSteps.test-helpers'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const WORKFLOW = readFileSync(join(ROOT, '.github', 'workflows', 'build.yml'), 'utf-8')
@@ -60,7 +60,7 @@ describe('security gate: quality job runs them', () => {
   ])('%s is not allowed to fail silently', (stepName) => {
     // A continue-on-error step reports success no matter what it finds, which
     // is how these gates lose their meaning.
-    expect(requireStepBlock(WORKFLOW, stepName)).not.toContain('continue-on-error')
+    expectStepBlocking(WORKFLOW, stepName)
   })
 
   it('installs a pinned semgrep so the rule engine cannot drift', () => {
