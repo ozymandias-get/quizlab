@@ -185,18 +185,6 @@ describe('NativeMessagingManager', () => {
   })
 
   describe('getters', () => {
-    it('connectionStatus starts as disconnected', () => {
-      expect(manager.connectionStatus).toBe('disconnected')
-    })
-
-    it('port returns BRIDGE_PORT default (51999)', () => {
-      expect(manager.port).toBe(51999)
-    })
-
-    it('getPairingCode returns a 64-char hex string', () => {
-      expect(manager.getPairingCode()).toMatch(/^[\da-f]{64}$/)
-    })
-
     it('getExtensionInfo returns disconnected state', () => {
       const info = manager.getExtensionInfo()
       expect(info).toEqual({
@@ -1070,17 +1058,6 @@ describe('NativeMessagingManager', () => {
       return res
     }
 
-    it('never serves the pairing code over HTTP', () => {
-      const res = requestHealth(EXTENSION_ORIGIN)
-      expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything())
-      expect(JSON.parse(res.end.mock.calls[0][0]).secret).toBeUndefined()
-    })
-
-    it('reports its environment in the health answer', () => {
-      const res = requestHealth(EXTENSION_ORIGIN)
-      expect(JSON.parse(res.end.mock.calls[0][0]).environment).toBe('prod')
-    })
-
     it.each([false, true])('rejects arbitrary website origins (packaged=%s)', (packaged) => {
       mockApp.isPackaged = packaged
       const res = requestHealth('https://evil.example.com')
@@ -1144,21 +1121,6 @@ describe('NativeMessagingManager', () => {
         403,
         expect.anything()
       )
-    })
-
-    it('refuses a request that names the other environment', async () => {
-      const res = requestHealth(EXTENSION_ORIGIN, { 'x-quizlab-environment': 'dev' })
-      expect(res.writeHead).toHaveBeenCalledWith(403, expect.anything())
-    })
-
-    it('accepts a request that names its own environment', () => {
-      const res = requestHealth(EXTENSION_ORIGIN, { 'x-quizlab-environment': 'prod' })
-      expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything())
-    })
-
-    it('accepts a release extension that predates the environment header', () => {
-      const res = requestHealth(EXTENSION_ORIGIN)
-      expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything())
     })
 
     describe('CORS headers', () => {

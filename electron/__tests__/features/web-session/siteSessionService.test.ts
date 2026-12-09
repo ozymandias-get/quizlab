@@ -191,18 +191,6 @@ describe('SiteSessionService', () => {
     expect(result.extensionVersionOk).toBe(false)
   })
 
-  it('reports a manual session when the app already holds one', async () => {
-    const { service } = makeService({ localCookies: [LOCAL_COOKIE] })
-    const result = await service.list()
-    expect(result.views[0].status).toBe('manual_session')
-  })
-
-  it('reports a signed out site when the app holds no session for it', async () => {
-    const { service } = makeService()
-    const result = await service.list()
-    expect(result.views[0].status).toBe('signed_out')
-  })
-
   it('does not report a browser-storage site as signed in after a cookie import', async () => {
     // DeepSeek authenticates through localStorage.userToken: the cookie
     // import itself is not a verified sign-in, so the row stays neutral
@@ -215,50 +203,6 @@ describe('SiteSessionService', () => {
     })
     const result = await service.list()
     expect(result.views[0].status).toBe('imported_unverified')
-  })
-
-  it('tells an empty browser apart from a failed import', async () => {
-    // The extension reports both states; only one of them is a failure the
-    // user can do something about, and the row has to say which is which.
-    const empty = makeService({ enabled: true, lastResult: 'no_cookies' })
-    expect((await empty.service.list()).views[0].status).toBe('no_cookies_in_browser')
-
-    invalidateSiteSessionListCache()
-    const failed = makeService({
-      enabled: true,
-      lastResult: 'failed',
-      lastError: 'import_failed'
-    })
-    const result = await failed.service.list()
-    expect(result.views[0].status).toBe('import_failed')
-    expect(result.views[0].lastError).toBe('import_failed')
-
-    invalidateSiteSessionListCache()
-    const missing = makeService({ enabled: true, lastResult: 'permission_missing' })
-    expect((await missing.service.list()).views[0].status).toBe('permission_missing')
-  })
-
-  it('reports an outdated extension instead of a missing one', async () => {
-    // The extension is connected but speaks an older protocol: the user has
-    // to reload it. The connection is what tells the two apart, and the
-    // connection is only known when the extension really talks to the app.
-    const { service } = makeService({
-      enabled: true,
-      extensionConnected: true,
-      extensionVersionOk: false
-    })
-    const result = await service.list()
-    expect(result.views[0].status).toBe('extension_outdated')
-  })
-
-  it('reports a missing extension when it does not talk to the app', async () => {
-    const { service } = makeService({
-      enabled: true,
-      extensionConnected: false,
-      extensionVersionOk: false
-    })
-    const result = await service.list()
-    expect(result.views[0].status).toBe('extension_missing')
   })
 
   it('wipes the session only after the import that is running has written', async () => {

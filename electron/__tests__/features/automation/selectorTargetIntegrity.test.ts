@@ -46,11 +46,13 @@ describe('selector target integrity (resolver + cache)', () => {
       inputCandidates: ['textarea[placeholder="Ask"]'],
       button: 'button[aria-label="Send message"]',
       submitMode: 'click',
-      inputFingerprint: { tag: 'textarea', placeholder: 'Ask' }
+      inputFingerprint: { tag: 'textarea', placeholder: 'Ask' },
+      health: 'needs_repick'
     })
     const result = await window.eval(script)
 
     expect(result.success).toBe(false)
+    expect(result.error).toBe('selector_repick_required')
     expect(result.diagnostics.input.strategy).toBe('none')
     expect(result.diagnostics.input.matchedSelector).toBeNull()
   })

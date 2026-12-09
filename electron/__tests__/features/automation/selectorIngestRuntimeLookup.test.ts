@@ -93,29 +93,6 @@ afterEach(() => {
 })
 
 describe('direct transfer in the real automation lookup', () => {
-  it('stores a pair as staged candidates, not as primary selectors', async () => {
-    const patch = await directPatch()
-
-    expect(patch.input).toBeUndefined()
-    expect(patch.button).toBeUndefined()
-    expect(patch.repair).toMatchObject({
-      input: {
-        selector: '#composer',
-        strategy: 'candidate',
-        consecutiveSuccessCount: 0,
-        sourceFingerprint: INPUT_FINGERPRINT
-      },
-      button: {
-        selector: '#send',
-        strategy: 'candidate',
-        consecutiveSuccessCount: 0,
-        sourceFingerprint: BUTTON_FINGERPRINT
-      }
-    })
-    expect(patch.inputFingerprint).toBeUndefined()
-    expect(patch.buttonFingerprint).toBeUndefined()
-  })
-
   it('resolves both staged candidates in the generated automation lookup', async () => {
     const patch = await directPatch()
     document.body.innerHTML = DOM

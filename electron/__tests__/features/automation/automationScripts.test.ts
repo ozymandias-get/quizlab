@@ -155,31 +155,6 @@ describe('automationScripts', () => {
     expect(result.diagnostics.input.matchedSelector).toBe('textarea')
   })
 
-  it('rejects ambiguous selector matches and surfaces re-pick requirement', async () => {
-    document.body.innerHTML = `
-            <textarea placeholder="Ask"></textarea>
-            <textarea placeholder="Ask"></textarea>
-            <button>Send</button>
-        `
-
-    const validateScript = generateValidateSelectorsScript({
-      inputCandidates: ['textarea[placeholder="Ask"]'],
-      button: 'button',
-      submitMode: 'click',
-      inputFingerprint: {
-        tag: 'textarea',
-        placeholder: 'Ask'
-      },
-      health: 'needs_repick'
-    })
-
-    const result = await window.eval(validateScript)
-
-    expect(result.success).toBe(false)
-    expect(result.error).toBe('selector_repick_required')
-    expect(result.diagnostics.input.strategy).not.toBe('cache')
-  })
-
   it('keeps click-send enter fallback available when submit mode is enter_key', async () => {
     const input = document.createElement('textarea')
     document.body.appendChild(input)

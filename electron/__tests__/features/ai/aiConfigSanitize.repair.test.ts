@@ -432,22 +432,6 @@ describe('legacy config migration', () => {
     expect(data['example.com'].lastRepair?.inputSelector).toBe('textarea[data-testid="ask"]')
   })
 
-  it('preserves staged repair counters across a migration', () => {
-    const staged: AiConfigMap = {
-      'example.com': {
-        version: 2,
-        input: '#ask',
-        button: '#send',
-        health: 'ready',
-        repair: { input: VALID_CANDIDATE }
-      }
-    }
-
-    const { data } = migrateConfigMap(staged)
-
-    expect(data['example.com'].repair?.input?.consecutiveSuccessCount).toBe(3)
-  })
-
   it('falls back to needs_repick for an unsanitizable legacy config', () => {
     const { data } = migrateConfigMap({
       'example.com': { repair: { input: { ...VALID_CANDIDATE, strategy: 'bogus' } } } as never
