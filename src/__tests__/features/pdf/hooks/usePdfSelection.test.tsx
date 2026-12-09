@@ -41,22 +41,8 @@ vi.mock('@platform/electron/api/usePdfApi', () => ({
   getDroppedFilePath: (file: File & { path?: string }) => file.path ?? ''
 }))
 
-const localStorageMock = (function () {
-  let store: Record<string, string> = {}
-  return {
-    getItem: vi.fn((key: string) => store[key] || null),
-    setItem: vi.fn((key: string, value: string) => {
-      store[key] = value.toString()
-    }),
-    removeItem: vi.fn((key: string) => {
-      delete store[key]
-    }),
-    clear: vi.fn(() => {
-      store = {}
-    })
-  }
-})()
-vi.stubGlobal('localStorage', localStorageMock)
+let setItemSpy: ReturnType<typeof vi.spyOn>
+let removeItemSpy: ReturnType<typeof vi.spyOn>
 
 const createWrapper = () => {
   const queryClient = new QueryClient({
@@ -73,11 +59,18 @@ const createWrapper = () => {
 describe('usePdfSelection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    localStorageMock.clear()
+    window.localStorage.clear()
+    setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
+    removeItemSpy = vi.spyOn(Storage.prototype, 'removeItem')
     // The PDF state is now backed by zustand singleton stores. Reset them
     // so each test starts from a clean slate.
     resetPdfTabStore()
     resetReadingProgressStore()
+  })
+
+  afterEach(() => {
+    setItemSpy.mockRestore()
+    removeItemSpy.mockRestore()
   })
 
   it('should select PDF successfully', async () => {
@@ -94,7 +87,7 @@ describe('usePdfSelection', () => {
       expect(result.current.pdfFile).toEqual(mockPdfFile)
     })
 
-    expect(localStorageMock.setItem).toHaveBeenCalledWith(
+    expect(setItemSpy).toHaveBeenCalledWith(
       STORAGE_KEYS.LAST_PDF_READING,
       expect.stringContaining('test.pdf')
     )
@@ -133,7 +126,7 @@ describe('usePdfSelection', () => {
     const storedData = JSON.stringify([
       { name: 'moved.pdf', path: '/moved/path.pdf', page: 1, totalPages: 0 }
     ])
-    localStorageMock.setItem(STORAGE_KEYS.LAST_PDF_READING, storedData)
+    window.localStorage.setItem(STORAGE_KEYS.LAST_PDF_READING, storedData)
     resetReadingProgressStore()
     const error = Object.assign(new Error('gone'), { code: 'not_found' })
     mockRegisterPdfPathMutate.mockRejectedValue(error)
@@ -186,7 +179,7 @@ describe('usePdfSelection', () => {
     const storedData = JSON.stringify([
       { name: 'resumed.pdf', path: '/resume/path.pdf', page: 5, totalPages: 10 }
     ])
-    localStorageMock.setItem(STORAGE_KEYS.LAST_PDF_READING, storedData)
+    window.localStorage.setItem(STORAGE_KEYS.LAST_PDF_READING, storedData)
     resetReadingProgressStore()
 
     const mockResult = { name: 'resumed.pdf', path: '/resume/path.pdf' }
@@ -206,7 +199,7 @@ describe('usePdfSelection', () => {
 
   it('flushes debounced reading progress before resume so the latest page is kept', async () => {
     const pdfPath = '/resume/path.pdf'
-    localStorageMock.setItem(
+    window.localStorage.setItem(
       STORAGE_KEYS.LAST_PDF_READING,
       JSON.stringify([{ name: 'resumed.pdf', path: pdfPath, page: 1, totalPages: 100 }])
     )
@@ -236,7 +229,7 @@ describe('usePdfSelection', () => {
     const storedData = JSON.stringify([
       { name: 'fail.pdf', path: '/fail/path.pdf', page: 1, totalPages: 0 }
     ])
-    localStorageMock.setItem(STORAGE_KEYS.LAST_PDF_READING, storedData)
+    window.localStorage.setItem(STORAGE_KEYS.LAST_PDF_READING, storedData)
     resetReadingProgressStore()
 
     mockRegisterPdfPathMutate.mockRejectedValue(new Error('File not found'))
@@ -253,13 +246,13 @@ describe('usePdfSelection', () => {
       })
     })
 
-    expect(localStorageMock.removeItem).not.toHaveBeenCalledWith(STORAGE_KEYS.LAST_PDF_READING)
+    expect(removeItemSpy).not.toHaveBeenCalledWith(STORAGE_KEYS.LAST_PDF_READING)
     errorSpy.mockRestore()
   })
 
   it('should retrieve last reading info', async () => {
     const data = { name: 'info.pdf', path: '/info.pdf', page: 10, totalPages: 20 }
-    localStorageMock.setItem(STORAGE_KEYS.LAST_PDF_READING, JSON.stringify(data))
+    window.localStorage.setItem(STORAGE_KEYS.LAST_PDF_READING, JSON.stringify(data))
     resetReadingProgressStore()
 
     const { result } = renderHook(() => usePdfSelection(), { wrapper: createWrapper() })
@@ -348,14 +341,14 @@ describe('usePdfSelection', () => {
     })
 
     expect(result.current.activeTabInitialPage).toBe(7)
-    expect(localStorageMock.setItem).toHaveBeenCalledWith(
+    expect(setItemSpy).toHaveBeenCalledWith(
       STORAGE_KEYS.LAST_PDF_READING,
       expect.stringContaining('"page":7')
     )
   })
 
   it('should not lose entries added via upsertLastReadingInfo when debounced progress is flushed', async () => {
-    localStorageMock.setItem(
+    window.localStorage.setItem(
       STORAGE_KEYS.LAST_PDF_READING,
       JSON.stringify([
         { name: 'a.pdf', path: '/a.pdf', page: 3, totalPages: 10 },
