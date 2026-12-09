@@ -16,7 +16,7 @@ interface UseSettingsReturn {
 
 export function useSettings(): UseSettingsReturn {
   const {
-    updateAvailable,
+    hasUpdateAvailable,
     updateInfo: appUpdateInfo,
     isCheckingUpdate,
     hasCheckedUpdate,
@@ -29,10 +29,10 @@ export function useSettings(): UseSettingsReturn {
   const updateStatus = useMemo(() => {
     if (isCheckingUpdate) return 'checking'
     if (appUpdateInfo?.error) return 'error'
-    if (updateAvailable) return 'available'
-    if (hasCheckedUpdate && !updateAvailable) return 'latest'
+    if (hasUpdateAvailable) return 'available'
+    if (hasCheckedUpdate && !hasUpdateAvailable) return 'latest'
     return 'idle'
-  }, [isCheckingUpdate, appUpdateInfo, updateAvailable, hasCheckedUpdate])
+  }, [isCheckingUpdate, appUpdateInfo, hasUpdateAvailable, hasCheckedUpdate])
 
   const checkForUpdates = useCallback(async () => {
     await appCheckForUpdates()

@@ -113,9 +113,9 @@ function joinFragmentItems(items: PdfTextItem[]): string {
 
     const fontSize = Math.max(previousFontSize, itemFontSize(item))
     const gap = item.left - previousRight
-    const addSpace =
+    const shouldAddSpace =
       gap > Math.max(0.4, fontSize * 0.12) && shouldInsertSpace(text, run, gap, fontSize)
-    text = addSpace ? `${text} ${run}` : `${text}${run}`
+    text = shouldAddSpace ? `${text} ${run}` : `${text}${run}`
     previousRight = Math.max(previousRight, item.left + item.width)
     previousFontSize = fontSize
   }
@@ -206,10 +206,10 @@ function buildTextFragments(items: PdfTextItem[]): PdfTextFragment[] {
       const fontSize = Math.max(itemFontSize(item), previous ? itemFontSize(previous) : 0)
       const gapBreak = Math.max(8, fontSize * FRAGMENT_GAP_FACTOR)
       const gap = item.left - bucketRight
-      const split =
+      const shouldSplit =
         gap > gapBreak && !isWhitespaceOnly(item.text) && !isWhitespaceOnly(previous?.text ?? '')
 
-      if (split) {
+      if (shouldSplit) {
         flush()
         bucket = [item]
         bucketRight = item.left + item.width

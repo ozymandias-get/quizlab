@@ -63,10 +63,10 @@ export function handleCookiePost(
   }
 
   let bodySize = 0
-  let oversized = false
+  let isOversized = false
   // A request is answered at most once: the early 413 and the `end` path can
   // both be reached when the body ends right at the read limit.
-  let answered = false
+  let hasAnswered = false
   const chunks: Buffer[] = []
   // The signature covers the profile id and the whole body, so it is hashed
   // while the body comes in: a body that does not fit is never kept in memory
@@ -86,8 +86,8 @@ export function handleCookiePost(
    * state.
    */
   const stopReading = (): void => {
-    if (answered) return
-    answered = true
+    if (hasAnswered) return
+    hasAnswered = true
     chunks.length = 0
     Logger.warn('[NativeMessaging] Dropped a cookie payload that is too large to read')
     res.writeHead(PACKET_TOO_LARGE_STATUS, { 'Content-Type': 'application/json' })
@@ -102,7 +102,7 @@ export function handleCookiePost(
 
   req.on('data', (chunk: Buffer) => {
     // Once the answer is out nothing else is read from this body.
-    if (answered) return
+    if (hasAnswered) return
     // The chunk does not fit into what is left of the read budget: the body is
     // bigger than anything this bridge will ever look at, so it is answered
     // now. A single huge chunk is not hashed either, only the chunks before it
@@ -118,14 +118,14 @@ export function handleCookiePost(
       chunks.push(remaining >= chunk.length ? chunk : Buffer.from(chunk.subarray(0, remaining)))
     }
     bodySize += chunk.length
-    if (bodySize > MAX_COOKIE_BODY_SIZE) oversized = true
+    if (bodySize > MAX_COOKIE_BODY_SIZE) isOversized = true
     digest.update(chunk)
   })
 
   // A client that hangs up mid-upload is not a failure of the bridge, and an
   // unhandled `error` on the request would be thrown as an uncaught exception.
   req.on('error', (error: Error) => {
-    answered = true
+    hasAnswered = true
     chunks.length = 0
     Logger.warn(`[NativeMessaging] A cookie upload was cut off: ${error.message}`)
   })
@@ -136,7 +136,7 @@ export function handleCookiePost(
 
   req.on('end', async () => {
     try {
-      if (answered) return
+      if (hasAnswered) return
       if (!matchesSignature(digest.digest('hex'), signature)) {
         Logger.warn('[NativeMessaging] Rejected cookie POST: invalid HMAC signature')
         sendJson(res, 401, { error: 'Invalid signature' })
@@ -175,7 +175,7 @@ export function handleCookiePost(
         return
       }
 
-      if (oversized) {
+      if (isOversized) {
         // The packet is bigger than the bridge reads, so it can never be
         // imported. The extension is told so instead of seeing a broken
         // connection: a broken connection looks like a network that is down,

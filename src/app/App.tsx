@@ -53,7 +53,7 @@ function App() {
   }, [])
 
   const {
-    updateAvailable,
+    hasUpdateAvailable,
     updateInfo,
     isLayoutSwapped,
     isAiSurfaceMounted,
@@ -114,7 +114,7 @@ function App() {
   useDriveViewRetirement()
   const isAiFocusSurface = isFocusActive && focus.mode === 'ai'
   const shouldShowUpdateNotice =
-    updateAvailable && Boolean(updateInfo) && updateNotice.isVisible && !isFocusActive
+    hasUpdateAvailable && Boolean(updateInfo) && updateNotice.isVisible && !isFocusActive
 
   useUpdateNoticeToast({
     shouldShow: shouldShowUpdateNotice,

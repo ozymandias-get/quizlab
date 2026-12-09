@@ -71,28 +71,28 @@ export async function isRoundObsolete(
 
   const now = Date.now()
   const age = now - round.openedAt
-  const versionChanged = configVersion !== round.configVersion
+  const hasVersionChanged = configVersion !== round.configVersion
   // The catalogue can change without advancing the config version (a custom
   // site added, renamed or removed), so the targets are compared as well. A
   // list that no longer matches the round is stale even when it is younger
   // than the time limit. The comparison is cached for a short window so a
   // burst of packets does not rebuild the whole catalogue for each one.
-  let catalogueChanged = false
+  let hasCatalogueChanged = false
   const lastCheckedAt = round.catalogueCheckedAt
   if (lastCheckedAt === undefined || now - lastCheckedAt >= SITE_SESSION_CATALOGUE_CACHE_MS) {
     const currentTargets = await loadTargets()
-    catalogueChanged = siteSessionTargetsFingerprint(currentTargets) !== round.targetsFingerprint
+    hasCatalogueChanged = siteSessionTargetsFingerprint(currentTargets) !== round.targetsFingerprint
     // Only a positive result may be cached. Caching "changed" let the next
     // packet inside the window skip the comparison and be accepted against
     // the obsolete list.
-    if (!catalogueChanged) round.catalogueCheckedAt = now
+    if (!hasCatalogueChanged) round.catalogueCheckedAt = now
   }
-  if (age > SITE_SESSION_ROUND_MAX_AGE_MS || versionChanged || catalogueChanged) {
+  if (age > SITE_SESSION_ROUND_MAX_AGE_MS || hasVersionChanged || hasCatalogueChanged) {
     round.invalidated = true
     Logger.warn(
       `[SiteSessionBridge] Refused a packet from an obsolete round ` +
         `(age ${age}ms, version ${round.configVersion} -> ${configVersion}, ` +
-        `catalogue ${catalogueChanged ? 'changed' : 'unchanged'}).`
+        `catalogue ${hasCatalogueChanged ? 'changed' : 'unchanged'}).`
     )
     return true
   }

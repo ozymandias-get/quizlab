@@ -97,17 +97,17 @@ export async function resolveWebPermission(
     // only a display concern.
   }
 
-  const granted = await askForConsent(
+  const isGranted = await askForConsent(
     request.partition,
     host,
     describePermission(request.permission),
     getMainWindow
   )
-  recordConsentDecision(request.partition, host, request.permission, granted)
-  if (!granted) {
+  recordConsentDecision(request.partition, host, request.permission, isGranted)
+  if (!isGranted) {
     Logger.warn(
       `[Permissions] User denied ${request.permission} for ${host} in ${request.partition}`
     )
   }
-  return granted
+  return isGranted
 }

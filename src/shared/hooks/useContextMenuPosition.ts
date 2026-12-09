@@ -22,20 +22,20 @@ export function useContextMenuPosition(
 ): { left: number; top: number } | null {
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
 
-  const positionMenu = useCallback(() => {
+  const handleMenuPosition = useCallback(() => {
     const element = menuRef.current
     if (!contextMenu || !element) return
     const anchorY = preferAbove ? contextMenu.y - element.offsetHeight - 4 : contextMenu.y
     setPosition(fitMenuElementToViewport(element, contextMenu.x, anchorY))
   }, [contextMenu, menuRef, preferAbove])
 
-  useLayoutEffect(positionMenu, [positionMenu])
+  useLayoutEffect(handleMenuPosition, [handleMenuPosition])
 
   useEffect(() => {
     if (!contextMenu) return
-    window.addEventListener('resize', positionMenu)
-    return () => window.removeEventListener('resize', positionMenu)
-  }, [contextMenu, positionMenu])
+    window.addEventListener('resize', handleMenuPosition)
+    return () => window.removeEventListener('resize', handleMenuPosition)
+  }, [contextMenu, handleMenuPosition])
 
   return position
 }

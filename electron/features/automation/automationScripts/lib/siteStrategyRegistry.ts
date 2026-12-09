@@ -206,12 +206,12 @@ function containsClickableControl(root: Element): boolean {
 /**
  * Composer girdisinin bulunduğu kabuğu döner.
  *
- * `requireControls` yalnızca gönder DÜĞMESİ aranırken doğrudur: o durumda
+ * `shouldRequireControls` yalnızca gönder DÜĞMESİ aranırken doğrudur: o durumda
  * butonsuz bir kabuk geçerli bir arama alanı değildir ve arama sessizce
  * sayfa geneline düşerdi. Girdi aranırken bu şart aranmaz (bir sayfanın
  * composer'ı tek başına input içerebilir).
  */
-function findComposerContainer(requireControls: boolean): Element | null {
+function findComposerContainer(shouldRequireControls: boolean): Element | null {
   let input: Element | null = null
   for (const selector of COMPOSER_INPUT_SELECTORS) {
     try {
@@ -231,7 +231,7 @@ function findComposerContainer(requireControls: boolean): Element | null {
         container = null
       }
       if (!container) continue
-      if (requireControls && !containsClickableControl(container)) continue
+      if (shouldRequireControls && !containsClickableControl(container)) continue
       return container
     }
   }
@@ -244,7 +244,7 @@ function findComposerContainer(requireControls: boolean): Element | null {
       container = null
     }
     if (!container) continue
-    if (requireControls && !containsClickableControl(container)) continue
+    if (shouldRequireControls && !containsClickableControl(container)) continue
     return container
   }
 

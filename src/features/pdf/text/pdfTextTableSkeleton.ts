@@ -190,20 +190,24 @@ export function buildLogicalRows(
     }
 
     const advance = previous ? line.top - previous.top : Number.POSITIVE_INFINITY
-    const tight = advance <= maxContinuationAdvance(line.fontSize)
+    const isTight = advance <= maxContinuationAdvance(line.fontSize)
     const rowPitch = current && rows.length >= 2 ? current.top - rows[rows.length - 2].top : null
-    const occupied = current !== null && columns.every((column) => current?.cells[column] !== '')
+    const isOccupied = current !== null && columns.every((column) => current?.cells[column] !== '')
     const firstOccupied = current ? current.cells.findIndex((cell) => cell.length > 0) : -1
-    const includesFirst = firstOccupied >= 0 && columns.includes(firstOccupied)
-    const withinRowBand =
+    const isIncludingFirstOccupied = firstOccupied >= 0 && columns.includes(firstOccupied)
+    const isWithinRowBand =
       rowPitch === null
         ? rows.length >= 2
         : current !== null && line.top - current.top <= rowPitch * CONTINUATION_ROW_BAND_FACTOR
-    const spans =
+    const isSpanningAnotherColumn =
       line.fragments.length === 1 &&
       spansAnotherColumn(line.fragments[0], skeleton.centres, skeleton.tolerance)
     const canContinue =
-      current !== null && tight && !spans && occupied && (!includesFirst || withinRowBand)
+      current !== null &&
+      isTight &&
+      !isSpanningAnotherColumn &&
+      isOccupied &&
+      (!isIncludingFirstOccupied || isWithinRowBand)
 
     if (canContinue && current) {
       for (const [index, column] of columns.entries()) {

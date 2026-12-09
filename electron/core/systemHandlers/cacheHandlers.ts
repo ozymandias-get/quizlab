@@ -37,7 +37,7 @@ const SHARED_GOOGLE_PARTITION = GOOGLE_AI_WEB_SESSION_PARTITION.replace(/^persis
 async function clearPartitionCaches(
   partitions: Iterable<string>,
   storages: readonly PartitionStorageKind[],
-  parallel = true
+  shouldRunInParallel = true
 ): Promise<void> {
   const clear = async (partition: string) => {
     const partitionSession = session.fromPartition(partition)
@@ -45,7 +45,7 @@ async function clearPartitionCaches(
     await partitionSession.clearStorageData({ storages: [...storages] })
   }
   const list = [...partitions]
-  if (parallel) {
+  if (shouldRunInParallel) {
     await Promise.all(list.map(clear))
     return
   }

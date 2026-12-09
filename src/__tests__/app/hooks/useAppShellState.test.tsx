@@ -19,7 +19,7 @@ vi.mock('@app/providers', () => ({
       toggleFocusMode: mockToggleFocusMode
     }),
   useUpdate: () => ({
-    updateAvailable: false,
+    hasUpdateAvailable: false,
     updateInfo: null
   })
 }))

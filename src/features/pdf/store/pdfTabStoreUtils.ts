@@ -44,10 +44,10 @@ export function revokePdfBlobUrlIfUnreferenced(
   exceptTabId?: string
 ): void {
   if (!streamUrl?.startsWith('blob:')) return
-  const stillReferenced = tabs.some(
+  const isStillReferenced = tabs.some(
     (tab) => tab.id !== exceptTabId && tab.file?.streamUrl === streamUrl
   )
-  if (!stillReferenced) revokeObjectUrl(streamUrl)
+  if (!isStillReferenced) revokeObjectUrl(streamUrl)
 }
 
 export function isSamePdfFull(a: PdfFile | null | undefined, b: PdfFile): boolean {

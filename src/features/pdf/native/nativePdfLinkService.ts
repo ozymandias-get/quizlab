@@ -197,7 +197,7 @@ export function createNativePdfLinkService({
   jumpToPage,
   openExternal
 }: NativePdfLinkServiceOptions): NativePdfLinkService {
-  let disposed = false
+  let isDisposed = false
 
   /**
    * Resolve a destination array to a 1-based page number, or `null`.
@@ -259,7 +259,7 @@ export function createNativePdfLinkService({
     externalLinkEnabled: true,
 
     addLinkAttributes(link, url, newWindow = false) {
-      if (disposed) {
+      if (isDisposed) {
         interceptAnchorActivation(link, () => {})
         return
       }
@@ -287,7 +287,7 @@ export function createNativePdfLinkService({
     getDestinationHash: destinationHash,
 
     async goToDestination(destination) {
-      if (disposed) return
+      if (isDisposed) return
       const pdfDocument = getPdfDocument()
       if (!pdfDocument) return
 
@@ -295,7 +295,7 @@ export function createNativePdfLinkService({
       // Every await is followed by this check: a page change, a zoom or a document
       // switch while a named destination was being looked up must not move the
       // viewer afterwards.
-      if (disposed || !pageNumber) return
+      if (isDisposed || !pageNumber) return
 
       jumpToPage(pageNumber)
     },
@@ -326,7 +326,7 @@ export function createNativePdfLinkService({
     },
 
     dispose() {
-      disposed = true
+      isDisposed = true
     }
   }
 }

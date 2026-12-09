@@ -103,7 +103,7 @@ function AiTabStrip({
   )
 
   const handleToggleOverflow = useCallback(() => {
-    actions.setIsOverflowOpen((prev: boolean) => !prev)
+    actions.setIsOverflowOpen((isOverflowOpen: boolean) => !isOverflowOpen)
   }, [actions])
 
   const handleCloseOverflow = useCallback(() => {

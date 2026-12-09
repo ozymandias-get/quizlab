@@ -199,7 +199,7 @@ export function useAiSender(
   )
 
   /**
-   * Shared image/bulk send. `invalidInput` is computed by the wrappers so the
+   * Shared image/bulk send. `isInvalidInput` is computed by the wrappers so the
    * single-image path keeps returning `invalid_input` for an empty string while
    * the bulk path rejects an empty array; both otherwise use the same pipeline.
    */
@@ -207,7 +207,7 @@ export function useAiSender(
     (
       imageDataUrls: string[],
       options: AiSendOptions,
-      invalidInput: boolean
+      isInvalidInput: boolean
     ): Promise<SendImageResult> => {
       const scheduledContent = contentRef.current
       const requestStartedAt = nowMs()
@@ -219,7 +219,7 @@ export function useAiSender(
         autoSend: effectiveAutoSend
       })
 
-      if (!scheduledContent || invalidInput) {
+      if (!scheduledContent || isInvalidInput) {
         return failFast('invalid_input', diagnostics, requestStartedAt)
       }
 

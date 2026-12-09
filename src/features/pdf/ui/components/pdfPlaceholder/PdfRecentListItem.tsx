@@ -116,7 +116,7 @@ function PdfRecentListItem({
   const openedMeta = item.lastOpenedAt
     ? formatRelativeTime(item.lastOpenedAt, language)
     : t('last_opened_unknown')
-  const showProgress = !isInvalid && item.totalPages > 0 && Number.isFinite(progress)
+  const shouldShowProgress = !isInvalid && item.totalPages > 0 && Number.isFinite(progress)
   const isActive = !!activePdfPath && isSamePdfPath(item.path, activePdfPath)
 
   const interactionProps = isInvalid
@@ -204,7 +204,7 @@ function PdfRecentListItem({
                 <div
                   className={`text-ql-12 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-normal ${isInvalid ? 'text-danger' : 'text-muted'}`}
                 >
-                  {showProgress ? (
+                  {shouldShowProgress ? (
                     <span
                       className="text-ql-10 border-border/80 bg-default/70 text-muted inline-flex items-center rounded-full border px-2 py-0.5 font-semibold whitespace-nowrap tabular-nums"
                       data-testid="pdf-recent-progress-label"
@@ -288,7 +288,7 @@ function PdfRecentListItem({
             </div>
           </div>
 
-          {showProgress && (
+          {shouldShowProgress && (
             <div aria-hidden className="bg-default/60 h-[2px] w-full">
               <div
                 className="h-full rounded-r-full transition-[width] duration-300"

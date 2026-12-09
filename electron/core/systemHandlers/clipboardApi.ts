@@ -148,9 +148,9 @@ export async function readClipboardSnapshotWithStatus(): Promise<ClipboardReadRe
     let text: string | undefined
     let html: string | undefined
     let image: { mimeType: string; bytes: Buffer } | undefined
-    let textFailed = false
-    let htmlFailed = false
-    let imageFailed = false
+    let hasTextFailed = false
+    let hasHtmlFailed = false
+    let hasImageFailed = false
     const unsupportedTypes = new Set<string>()
     let textSources = 0
     let htmlSources = 0
@@ -167,18 +167,18 @@ export async function readClipboardSnapshotWithStatus(): Promise<ClipboardReadRe
         const result = await readTextFlavour(item, TEXT_PLAIN)
         if (result.ok) {
           text = result.value
-          textFailed = false
+          hasTextFailed = false
         } else {
-          textFailed = true
+          hasTextFailed = true
         }
       }
       if (html === undefined && item.types.includes(TEXT_HTML)) {
         const result = await readTextFlavour(item, TEXT_HTML)
         if (result.ok) {
           html = result.value
-          htmlFailed = false
+          hasHtmlFailed = false
         } else {
-          htmlFailed = true
+          hasHtmlFailed = true
         }
       }
       const imageType = item.types.find((type) => type.startsWith(IMAGE_PREFIX))
@@ -186,24 +186,24 @@ export async function readClipboardSnapshotWithStatus(): Promise<ClipboardReadRe
         const result = await readImageFlavour(item, imageType)
         if (result.ok) {
           image = result.value
-          imageFailed = false
+          hasImageFailed = false
         } else {
-          imageFailed = true
+          hasImageFailed = true
         }
       }
     }
 
-    const multipleValues = textSources > 1 || htmlSources > 1 || imageSources > 1
+    const hasMultipleValues = textSources > 1 || htmlSources > 1 || imageSources > 1
     return {
       ok:
-        !textFailed &&
-        !htmlFailed &&
-        !imageFailed &&
+        !hasTextFailed &&
+        !hasHtmlFailed &&
+        !hasImageFailed &&
         unsupportedTypes.size === 0 &&
-        !multipleValues,
+        !hasMultipleValues,
       data: { text, html, image },
       ...(unsupportedTypes.size > 0 ? { unsupportedTypes: [...unsupportedTypes] } : {}),
-      ...(multipleValues ? { ambiguousMultipleValues: true } : {})
+      ...(hasMultipleValues ? { ambiguousMultipleValues: true } : {})
     }
   } catch {
     return { ok: false, data: {} }

@@ -72,9 +72,9 @@ export async function wipeSiteSession(
 ): Promise<SiteSessionWipeResult> {
   // A cookie store that cannot be read must not stop the wipe: the storage of
   // the origin has to go as well, otherwise the site keeps its session.
-  let cookieReadFailed = false
+  let hasCookieReadFailed = false
   const existingCookies = await targetSession.cookies.get({}).catch(() => {
-    cookieReadFailed = true
+    hasCookieReadFailed = true
     return []
   })
   const removals: { domain: string; removal: Promise<unknown> }[] = []
@@ -100,7 +100,7 @@ export async function wipeSiteSession(
     Logger.warn(`[SiteSessionWipe] ${count} cookie(s) of "${domain}" could not be removed.`)
   }
 
-  let storageFailed = false
+  let hasStorageFailed = false
   // The wipe is per origin: the partition can hold the data of other origins,
   // and clearing the whole partition would take them down too. A site may live
   // on more than one origin — the Google group on four — and every one of them
@@ -112,7 +112,7 @@ export async function wipeSiteSession(
         storages: ['localstorage', 'indexdb', 'serviceworkers', 'cachestorage']
       })
     } catch {
-      storageFailed = true
+      hasStorageFailed = true
       Logger.warn(`[SiteSessionWipe] Storage of "${origin}" could not be cleared.`)
     }
   }
@@ -157,8 +157,8 @@ export async function wipeSiteSession(
     Logger.warn('[SiteSessionWipe] The cookie store could not be flushed:', error)
   }
 
-  const cookiesCleared = !cookieReadFailed && failuresByDomain.size === 0
-  const storageCleared = !storageFailed
+  const cookiesCleared = !hasCookieReadFailed && failuresByDomain.size === 0
+  const storageCleared = !hasStorageFailed
   const result: SiteSessionWipeResult = {
     ok: cookiesCleared && storageCleared && authCacheCleared !== false && !flushFailed,
     cookiesCleared,

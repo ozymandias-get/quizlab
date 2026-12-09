@@ -218,11 +218,11 @@ async function enforceSizeLimits(
       if (bytesToFree <= 0) break
       // Aktif partition'lar için sadece %50'sini hedefle, soğuk/pasif için tamamı
       const cat = getActivityCategory(key)
-      const aggressive = cat === 'cold' || cat === 'passive'
-      const target = aggressive ? 0 : Math.floor(breakdown.partitionCaches[key] * 0.5)
+      const isAggressiveCleanup = cat === 'cold' || cat === 'passive'
+      const target = isAggressiveCleanup ? 0 : Math.floor(breakdown.partitionCaches[key] * 0.5)
       const current = breakdown.partitionCaches[key]
       // Aktif ve zaten küçükse atla
-      if (!aggressive && current < 20 * 1024 * 1024) continue
+      if (!isAggressiveCleanup && current < 20 * 1024 * 1024) continue
       Logger.info(
         `[enforceSizeLimits] Aggressive trim ${key} (cat=${cat}) → target ${target} bytes`
       )

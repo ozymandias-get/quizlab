@@ -45,8 +45,8 @@ export async function deleteBatch(
   const batch = files.slice(0, batchSize)
   const results = await Promise.allSettled(
     batch.map(async (file) => {
-      const success = await safeDeleteFile(file.absolutePath, userDataPath)
-      if (success) {
+      const isDeleted = await safeDeleteFile(file.absolutePath, userDataPath)
+      if (isDeleted) {
         deleted++
         freed += file.size
       } else {
@@ -79,8 +79,8 @@ export async function cleanupOrphanedTempFiles(
         if (stat.isSymbolicLink()) continue
 
         if (now - stat.mtimeMs > TEMP_FILE_TTL_MS) {
-          const success = await safeDeleteFile(tmpPath, userDataPath)
-          if (success) {
+          const isDeleted = await safeDeleteFile(tmpPath, userDataPath)
+          if (isDeleted) {
             totalDeleted++
             totalFreed += stat.size
           } else {

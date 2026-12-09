@@ -22,12 +22,12 @@ export function useDebouncedValue<T>(input: T, delayMs: number): T {
       return
     }
 
-    const handle = window.setTimeout(() => {
+    const timeoutId = window.setTimeout(() => {
       setDebounced(input)
     }, delayMs)
 
     return () => {
-      window.clearTimeout(handle)
+      window.clearTimeout(timeoutId)
     }
   }, [input, delayMs])
 

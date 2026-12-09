@@ -164,20 +164,20 @@ function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelec
           showError(t('ws_profile_remove_error'))
           return
         }
-        const sourceNow = latest.id === latestSelection.current
-        if (sourceNow !== isSource) {
-          isSource = sourceNow
+        const isNowSource = latest.id === latestSelection.current
+        if (isNowSource !== isSource) {
+          isSource = isNowSource
           confirmed = await confirmRemoval(isSource)
           if (!confirmed) return
         }
 
         const result = await removeMutation.mutateAsync({ profileId: profile.id })
         if (!result.success) {
-          const partial =
+          const isPartialRemoval =
             result.partial === true ||
             (result.clearedSiteIds?.length ?? 0) > 0 ||
             (result.failedSiteIds?.length ?? 0) > 0
-          if (partial) {
+          if (isPartialRemoval) {
             // The profile is still there and part of the sessions are gone:
             // the user has to see exactly that, not a plain failure.
             showWarning(

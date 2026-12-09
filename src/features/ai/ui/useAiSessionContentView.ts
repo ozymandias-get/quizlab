@@ -57,16 +57,16 @@ export function useAiSessionStaleCheck(initialUrl: string | undefined, isActive:
       if (!initialUrl) return
       if (!isActive) return
 
-      let cancelled = false
+      let isCancelled = false
       staleCheckHandle.current = {
         cancel: () => {
-          cancelled = true
+          isCancelled = true
         }
       }
 
       const runCheck = async () => {
         staleCheckTimerRef.current = null
-        if (cancelled || !content || !isActiveRef.current) return
+        if (isCancelled || !content || !isActiveRef.current) return
 
         try {
           const currentUrl = content.getURL?.()
@@ -77,7 +77,7 @@ export function useAiSessionStaleCheck(initialUrl: string | undefined, isActive:
           if (c.origin === b.origin) return
 
           const isStale = await content.executeJavaScript(STALE_CONTENT_DETECTION_SCRIPT)
-          if (cancelled) return
+          if (isCancelled) return
 
           if (isStale) {
             void content.loadURL?.(initialUrl)

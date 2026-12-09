@@ -198,7 +198,7 @@ export async function removeStaleCookies(
   }
 
   return {
-    failed: (await Promise.all(removals)).filter((removed) => !removed).length,
+    failed: (await Promise.all(removals)).filter((isRemoved) => !isRemoved).length,
     kept
   }
 }
@@ -217,17 +217,17 @@ export async function removeCookiesByKeys(
     return false
   }
 
-  let failed = false
+  let hasFailed = false
   for (const cookie of existingCookies) {
     if (!isCookieDomainAllowed(cookie.domain, allowedDomains)) continue
     const key = electronCookieKey(cookie)
     if (!key || !keys.has(key)) continue
     const domain = normalizeCookieDomain(cookie.domain) ?? ''
     for (const url of cookieRemovalUrls(cookie.domain, cookie.path, cookie.secure)) {
-      if (!(await removeCookie(targetSession, url, cookie.name, domain))) failed = true
+      if (!(await removeCookie(targetSession, url, cookie.name, domain))) hasFailed = true
     }
   }
-  return !failed
+  return !hasFailed
 }
 
 /** Whether the final cookie store matches the snapshot for this site. */

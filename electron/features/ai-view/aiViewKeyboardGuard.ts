@@ -68,21 +68,21 @@ export function installChatGptShortcutGuard(
   const installed = guards.get(webContents)
   if (installed) return installed
 
-  const onBeforeInput = (event: Electron.Event, input: Electron.Input): void => {
+  const handleBeforeInput = (event: Electron.Event, input: Electron.Input): void => {
     if (!isChatGptSidebarShortcut(input)) return
     // Cancelling the keydown is what stops the page handler from seeing the
     // chord; the matching keyup still arrives and no other listener acts on it.
     event.preventDefault()
   }
 
-  webContents.on('before-input-event', onBeforeInput)
+  webContents.on('before-input-event', handleBeforeInput)
 
   const dispose = (): void => {
     if (guards.get(webContents) !== dispose) return
     guards.delete(webContents)
     // A destroyed WebContents has already dropped its listeners.
     if (webContents.isDestroyed()) return
-    webContents.removeListener('before-input-event', onBeforeInput)
+    webContents.removeListener('before-input-event', handleBeforeInput)
   }
 
   guards.set(webContents, dispose)

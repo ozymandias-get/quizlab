@@ -318,13 +318,13 @@ async function runDiscovery(
     Array.isArray(options.missingFields) && options.missingFields.length > 0
       ? new Set(options.missingFields.filter((field) => field === 'input' || field === 'button'))
       : null
-  const inputIsTarget =
+  const isInputTarget =
     !locatorCovered(existing, 'input') && (!requestedMissing || requestedMissing.has('input'))
-  const buttonIsTarget =
+  const isButtonTarget =
     submitMode !== 'enter_key' &&
     !locatorCovered(existing, 'button') &&
     (!requestedMissing || requestedMissing.has('button'))
-  if (!inputIsTarget && !buttonIsTarget) {
+  if (!isInputTarget && !isButtonTarget) {
     return { status: 'existing_ok', hostname }
   }
 
@@ -346,14 +346,14 @@ async function runDiscovery(
   }
 
   const verdict = evaluateDiscoveryResult({ result, hasWorkingConfig: false })
-  const inputOnlySufficient = submitMode === 'enter_key' && verdict === 'input_only'
+  const isInputOnlySufficient = submitMode === 'enter_key' && verdict === 'input_only'
 
   // No automatic active probe. A button that only exists while the composer
   // holds text cannot be discovered safely on a third-party page: a pre-existing
   // page observer can read or act on the temporary character. Static discovery
   // and the user's real draft remain the only automatic inputs; otherwise the
   // existing manual Magic Selector is the fallback.
-  if (verdict !== 'detected' && !inputOnlySufficient) {
+  if (verdict !== 'detected' && !isInputOnlySufficient) {
     return { status: verdict, hostname, verdict }
   }
 
@@ -363,8 +363,8 @@ async function runDiscovery(
 
   const inputBundle = bundleOf(result.input)
   const buttonBundle = bundleOf(result.button)
-  const needsButton = submitMode !== 'enter_key'
-  if (!inputBundle || (needsButton && !buttonBundle)) {
+  const isButtonNeeded = submitMode !== 'enter_key'
+  if (!inputBundle || (isButtonNeeded && !buttonBundle)) {
     return { status: 'rejected', hostname, reason: 'incomplete_pair', verdict }
   }
 
@@ -379,7 +379,7 @@ async function runDiscovery(
   let preservedInput: VerifiedField | null = null
   let preservedButton: VerifiedField | null = null
 
-  if (inputIsTarget) {
+  if (isInputTarget) {
     const verified = await verifyInView(viewId, 'input', inputBundle, null)
     if (!verified.ok) {
       return { status: 'verification_failed', hostname, reason: verified.reason, verdict }
@@ -390,7 +390,7 @@ async function runDiscovery(
     // composer is still only valid when the button that will actually be used
     // belongs to it. The stored primary/staged button is what the runtime uses;
     // an inherited default is only the fallback when nothing is stored.
-    if (submitMode !== 'enter_key' && !buttonIsTarget) {
+    if (submitMode !== 'enter_key' && !isButtonTarget) {
       const counterpart = await verifyCounterpartLocator({
         viewId,
         field: 'button',
@@ -409,7 +409,7 @@ async function runDiscovery(
       preservedButton = counterpart.verified
     }
   }
-  if (buttonIsTarget && buttonBundle) {
+  if (isButtonTarget && buttonBundle) {
     if (getAiViewDocumentToken(viewId) !== documentToken) {
       return { status: 'cancelled', hostname, reason: 'view_navigated', verdict }
     }
@@ -569,12 +569,12 @@ async function runDiscovery(
     ...(stagedButton ? { buttonFingerprint: stagedButton.bundle.fingerprint } : {})
   }
 
-  const saved = await saveAiConfigPatch(hostname, patch, {
+  const hasBeenSaved = await saveAiConfigPatch(hostname, patch, {
     expectedTimestamp: baseTimestamp,
     expectedSignature: locatorSnapshotSignature(latest ?? undefined),
     preserveAbsentLocators: true
   })
-  if (!saved) {
+  if (!hasBeenSaved) {
     // The CAS guard refused the write because the config moved after the
     // snapshot. If a manual selection now covers the pair, that is the expected
     // outcome; anything else is a real save failure.

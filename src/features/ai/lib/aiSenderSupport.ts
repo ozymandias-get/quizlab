@@ -385,20 +385,20 @@ export async function getCachedAiConfig(options: {
     return { config: baseConfig, regex: null }
   }
 
-  const queryInvalidated =
+  const isQueryInvalidated =
     typeof queryClient?.getQueryState === 'function' &&
     queryClient.getQueryState(AI_CONFIG_KEY(hostname))?.isInvalidated === true
 
   const configSignature = JSON.stringify(baseConfig || {})
   const cacheKey = `${currentUrl}::${currentAI}::${configSignature}::${configCacheEpochValue()}`
 
-  if (!queryInvalidated && configCache.key === cacheKey && configCache.cache) {
+  if (!isQueryInvalidated && configCache.key === cacheKey && configCache.cache) {
     const retryAt = discoveryRetryAt.get(hostname) ?? 0
     // Only a previously attempted discovery schedules a retry. Without one, an
     // incomplete cached config is still a normal cache hit (the caller may be a
     // unit test or a host with no managed view).
-    const retryPending = retryAt > 0 && Date.now() >= retryAt
-    if (!configNeedsDiscovery(configCache.cache.config) || !retryPending) {
+    const isRetryPending = retryAt > 0 && Date.now() >= retryAt
+    if (!configNeedsDiscovery(configCache.cache.config) || !isRetryPending) {
       return configCache.cache
     }
   }
@@ -430,17 +430,17 @@ export async function getCachedAiConfig(options: {
     // could only ever repeat the first link or the `'mixed'` fallback.
     const {
       submitMode: effectiveSubmitMode,
-      needsInput,
-      needsButton
+      needsInput: isInputMissing,
+      needsButton: isButtonMissing
     } = getMissingLocators(effectiveConfig)
-    const needsDiscovery = needsInput || needsButton
-    const discoveryAllowed =
-      needsDiscovery &&
+    const isDiscoveryNeeded = isInputMissing || isButtonMissing
+    const canDiscoverSelectors =
+      isDiscoveryNeeded &&
       Boolean(api) &&
       typeof api?.aiView?.discoverSelectors === 'function' &&
       content.isDestroyed?.() !== true &&
       !isContentCancelled(content)
-    if (discoveryAllowed && api) {
+    if (canDiscoverSelectors && api) {
       try {
         const outcome = await api.aiView.discoverSelectors(hostname, {
           ...(typeof content.viewId === 'string' && content.viewId
@@ -448,10 +448,10 @@ export async function getCachedAiConfig(options: {
             : {}),
           submitMode: effectiveSubmitMode,
           missingFields: [
-            ...(needsInput ? (['input'] as const) : []),
-            ...(needsButton ? (['button'] as const) : [])
+            ...(isInputMissing ? (['input'] as const) : []),
+            ...(isButtonMissing ? (['button'] as const) : [])
           ],
-          ...(!needsInput && effectiveConfig.input
+          ...(!isInputMissing && effectiveConfig.input
             ? {
                 preservedInput: {
                   selector: effectiveConfig.input,
@@ -464,7 +464,7 @@ export async function getCachedAiConfig(options: {
                 }
               }
             : {}),
-          ...(!needsButton && effectiveSubmitMode !== 'enter_key' && effectiveConfig.button
+          ...(!isButtonMissing && effectiveSubmitMode !== 'enter_key' && effectiveConfig.button
             ? {
                 preservedButton: {
                   selector: effectiveConfig.button,
@@ -492,7 +492,7 @@ export async function getCachedAiConfig(options: {
         discoveryRetryAt.set(hostname, Date.now() + DISCOVERY_RETRY_MS)
         reportSuppressedError('discoverAiSelectors', { cause: err })
       }
-    } else if (needsDiscovery) {
+    } else if (isDiscoveryNeeded) {
       // No managed view / no API yet (for example the first render before the
       // composer exists). Schedule the same bounded retry instead of pinning an
       // incomplete config in the cache forever.

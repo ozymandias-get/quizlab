@@ -47,11 +47,11 @@ export function migrateReadingHistory(): void {
     const parsed = JSON.parse(stored)
     if (!Array.isArray(parsed)) return
 
-    let migrated = false
+    let hasMigrated = false
     const migratedItems = parsed.map((item) => {
       if (item && typeof item === 'object' && item.path && item.name) {
         if (item.mode || item.libraryId) {
-          migrated = true
+          hasMigrated = true
         }
         const { mode, libraryId, ...clean } = item
         return clean
@@ -59,7 +59,7 @@ export function migrateReadingHistory(): void {
       return item
     })
 
-    if (migrated) {
+    if (hasMigrated) {
       setStorageItem(STORAGE_KEYS.LAST_PDF_READING, JSON.stringify(migratedItems))
       Logger.info('[ReadingHistory] Migrated old entries (stripped library fields)')
     }

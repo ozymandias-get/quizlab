@@ -269,14 +269,14 @@ export function readSmallBody(
   return new Promise((resolve) => {
     const chunks: Buffer[] = []
     let size = 0
-    let settled = false
+    let isSettled = false
     const finish = (value: { body: string } | { failed: true }) => {
-      if (settled) return
-      settled = true
+      if (isSettled) return
+      isSettled = true
       resolve(value)
     }
     req.on('data', (chunk: Buffer) => {
-      if (settled) return
+      if (isSettled) return
       size += chunk.length
       if (size > MAX_PROFILE_BODY_SIZE) {
         sendJson(res, 413, { error: 'packet_too_large' })
@@ -289,7 +289,7 @@ export function readSmallBody(
     req.on('aborted', () => finish({ failed: true }))
     req.on('error', () => finish({ failed: true }))
     req.on('end', () => {
-      if (settled) return
+      if (isSettled) return
       finish({ body: Buffer.concat(chunks).toString('utf8') })
     })
   })

@@ -144,7 +144,7 @@ export async function executeImageSendPipeline(
   // Not: bu bütçe element keşfi sonrasındaki hazır-olma beklemesidir. Butonun
   // geç oluşması (yavaş upload) ayrı keşif bütçesiyle desteklenir ve
   // `submitReadyElementLookupMs` olarak ölçülür.
-  let promptApplied = false
+  let hasPromptApplied = false
 
   /**
    * Hedefe **gerçekte ne bırakıldığı**, hatadan bağımsız olarak izlenir.
@@ -212,7 +212,7 @@ export async function executeImageSendPipeline(
       const releaseClipboardLease = await acquireClipboardLease()
       try {
         if (isContentCancelled(content)) return cancelledResult()
-        const copied = await copyImageToClipboardWithRetry({
+        const hasCopied = await copyImageToClipboardWithRetry({
           copyImageToClipboard,
           imageDataUrl,
           // Tek gönderim = tek snapshot: tüm görseller aynı kapsamı taşır,
@@ -220,11 +220,11 @@ export async function executeImageSendPipeline(
           scope: clipboard.scopeId,
           diagnostics
         })
-        if (!copied) {
+        if (!hasCopied) {
           return fail('clipboard_failed')
         }
 
-        let pasteSuccess = false
+        let hasPasteSuccess = false
         if (canUseContent(content, scheduledContent) && typeof content.paste === 'function') {
           // Pano yazımı asenkron: kullanıcı kopyalama sürerken iptal edebilir ya
           // da yeni bir gönderim başlatabilir. Bu noktada yapıştırmak, iptal
@@ -233,7 +233,7 @@ export async function executeImageSendPipeline(
           // durumdur.
           if (isContentCancelled(content)) return cancelledResult()
           try {
-            pasteSuccess = await content.paste()
+            hasPasteSuccess = await content.paste()
           } catch (err) {
             reportSuppressedError('imageSend.nativePaste', { cause: err })
             // A rejected response does not prove that the paste did not occur.
@@ -242,7 +242,7 @@ export async function executeImageSendPipeline(
             return fail('paste_not_applied')
           }
         }
-        if (!pasteSuccess) {
+        if (!hasPasteSuccess) {
           if (!canUseContent(content, scheduledContent)) return webviewDestroyedResult()
           // Native yapıştırma yanıtı beklenirken de iptal edilebilir; fallback de
           // hedefe içerik yazar.
@@ -253,9 +253,9 @@ export async function executeImageSendPipeline(
             stage = 'uncertain'
             return fail('paste_not_applied')
           }
-          pasteSuccess = fallback
+          hasPasteSuccess = fallback
         }
-        if (!pasteSuccess) {
+        if (!hasPasteSuccess) {
           return fail('paste_failed')
         }
         // Bu görsel hedefe girdi. Bundan sonraki **her** hata "kısmi uygulama"
@@ -358,7 +358,7 @@ export async function executeImageSendPipeline(
       })
       if (!promptStep.success) return finish(promptStep.error)
 
-      promptApplied = true
+      hasPromptApplied = true
       // Prompt da yazıldı: içerik hedefte tam olarak duruyor.
       stage = 'applied'
       if (!effectiveAutoSend) {
@@ -471,7 +471,7 @@ export async function executeImageSendPipeline(
       attachDiagnostics(
         {
           success: true,
-          mode: promptApplied ? 'auto_click_with_prompt' : 'auto_click',
+          mode: hasPromptApplied ? 'auto_click_with_prompt' : 'auto_click',
           submitOutcome
         },
         diagnostics,

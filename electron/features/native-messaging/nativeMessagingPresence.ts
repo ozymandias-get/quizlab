@@ -73,11 +73,11 @@ export function markExtensionReachable(host: ExtensionPresenceHost, profileId?: 
   const profile = host._profiles.get(id)
   if (!profile) return
   profile.lastSeenAt = now
-  const wasDisconnected = !profile.connected
+  const isDisconnected = !profile.connected
   profile.connected = true
   host._connectionStatus = 'connected'
   host._waitingSince = null
-  if (wasDisconnected) host.broadcastExtensionConnected()
+  if (isDisconnected) host.broadcastExtensionConnected()
 }
 
 /**
@@ -106,8 +106,8 @@ export function markExtensionSeen(
     // the old state means the settings page can still say "outdated" instead
     // of "not connected".
     host._legacyConnectedAt = now
-    const wasConnected = host._connectionStatus === 'connected'
-    if (wasConnected) return
+    const isConnected = host._connectionStatus === 'connected'
+    if (isConnected) return
     host._connectionStatus = 'connected'
     host._waitingSince = null
     host.broadcastExtensionConnected()
@@ -139,9 +139,9 @@ export function markExtensionSeen(
     host._profiles.set(id, profile)
   } else {
     profile.lastSeenAt = now
-    const wasDisconnected = !profile.connected
+    const isDisconnected = !profile.connected
     profile.connected = true
-    if (!wasDisconnected) {
+    if (!isDisconnected) {
       // Nothing visible changed. The liveness is remembered, the renderer
       // does not need an event for every poll.
       host._connectionStatus = 'connected'
@@ -252,19 +252,19 @@ export function recordExtensionProtocolVersion(
 /** One period of the liveness check, every 30 s. */
 export function runLivenessTick(host: ExtensionPresenceHost, now: number): void {
   if (host._profiles.size > 0) {
-    let lostOne = false
+    let hasLostOne = false
     for (const profile of host._profiles.values()) {
       if (!profile.connected) continue
       if (now - profile.lastSeenAt <= 120000) continue
       profile.connected = false
       profile.protocolVersion = null
-      lostOne = true
+      hasLostOne = true
     }
     if (![...host._profiles.values()].some((profile) => profile.connected)) {
       host._connectionStatus = 'disconnected'
       host._waitingSince = null
     }
-    if (lostOne) host.broadcastExtensionDisconnected()
+    if (hasLostOne) host.broadcastExtensionDisconnected()
     return
   }
 

@@ -90,8 +90,8 @@ function writePinnedAiProjects(projects: PinnedAiProject[]): void {
  */
 export function savePinnedAiProject(project: PinnedAiProject): void {
   const current = readPinnedAiProjects()
-  const exists = current.some((item) => item.id === project.id)
-  const next = exists
+  const hasExistingProject = current.some((item) => item.id === project.id)
+  const next = hasExistingProject
     ? current.map((item) =>
         item.id === project.id
           ? { ...item, name: project.name, modelId: project.modelId, url: project.url }

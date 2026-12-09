@@ -52,21 +52,21 @@ export function useNativePdfFlowWheel({
     const onWheel = (event: WheelEvent) => {
       if (event.deltaY === 0) return
       const scroller = root.querySelector<HTMLElement>(NATIVE_SCROLL_SELECTOR) ?? root
-      const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2
-      const atTop = scroller.scrollTop <= 0
-      const goingDown = event.deltaY > 0
-      if (goingDown ? !atBottom : !atTop) return
-      if (goingDown ? currentPage >= totalPages : currentPage <= 1) return
+      const isAtBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2
+      const isAtTop = scroller.scrollTop <= 0
+      const isGoingDown = event.deltaY > 0
+      if (isGoingDown ? !isAtBottom : !isAtTop) return
+      if (isGoingDown ? currentPage >= totalPages : currentPage <= 1) return
       event.preventDefault()
       const now = performance.now()
       if (now - lastTurn < FLOW_PAGE_TURN_THROTTLE_MS) return
       lastTurn = now
-      if (goingDown) goToNextPage()
+      if (isGoingDown) goToNextPage()
       else goToPreviousPage()
       // The new page starts at the edge the reader is entering from.
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          if (goingDown) scroller.scrollTop = 0
+          if (isGoingDown) scroller.scrollTop = 0
           else scroller.scrollTop = scroller.scrollHeight
         })
       })

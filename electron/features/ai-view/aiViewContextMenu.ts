@@ -68,7 +68,7 @@ export function installAiViewContextMenu(webContents: WebContents): () => void {
   const installed = installs.get(webContents)
   if (installed) return installed
 
-  const onContextMenu = (_event: Electron.Event, params: Electron.ContextMenuParams): void => {
+  const handleContextMenu = (_event: Electron.Event, params: Electron.ContextMenuParams): void => {
     if (webContents.isDestroyed()) return
 
     const labels = labelsForLocale(app.getLocale())
@@ -114,13 +114,13 @@ export function installAiViewContextMenu(webContents: WebContents): () => void {
     Menu.buildFromTemplate(template).popup(owner && !owner.isDestroyed() ? { window: owner } : {})
   }
 
-  webContents.on('context-menu', onContextMenu)
+  webContents.on('context-menu', handleContextMenu)
 
   const dispose = (): void => {
     if (installs.get(webContents) !== dispose) return
     installs.delete(webContents)
     if (webContents.isDestroyed()) return
-    webContents.removeListener('context-menu', onContextMenu)
+    webContents.removeListener('context-menu', handleContextMenu)
   }
 
   installs.set(webContents, dispose)

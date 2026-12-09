@@ -454,14 +454,14 @@ function closeWebContentsForPlatformDeletion(entry: ManagedAiView): Promise<bool
   if (webContents.isDestroyed()) return Promise.resolve(true)
 
   return new Promise((resolve) => {
-    let settled = false
+    let isSettled = false
     let timeout: NodeJS.Timeout | null = null
 
-    const finish = (destroyed: boolean) => {
-      if (settled) return
-      settled = true
+    const finish = (isDestroyed: boolean) => {
+      if (isSettled) return
+      isSettled = true
       try {
-        webContents.removeListener('destroyed', onDestroyed)
+        webContents.removeListener('destroyed', handleDestroyed)
       } catch {
         // A WebContents that has already emitted `destroyed` may reject
         // listener operations; the event has done its job.
@@ -470,12 +470,12 @@ function closeWebContentsForPlatformDeletion(entry: ManagedAiView): Promise<bool
         clearTimeout(timeout)
         timeout = null
       }
-      resolve(destroyed)
+      resolve(isDestroyed)
     }
 
-    const onDestroyed = () => finish(true)
+    const handleDestroyed = () => finish(true)
 
-    webContents.once('destroyed', onDestroyed)
+    webContents.once('destroyed', handleDestroyed)
     timeout = setTimeout(() => finish(false), PLATFORM_VIEW_CLOSE_TIMEOUT_MS)
 
     try {

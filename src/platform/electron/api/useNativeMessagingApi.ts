@@ -7,8 +7,11 @@ import type {
 
 import { getElectronApi, hasElectronApi } from '@shared/lib/electronApi'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { useElectronMutation, useElectronQuery } from '../useElectron'
 
 const NATIVE_MESSAGING_STATUS_KEY = ['native-messaging', 'status'] as const
 const NATIVE_MESSAGING_PAIRING_CODE_KEY = ['native-messaging', 'pairing-code'] as const
@@ -23,17 +26,22 @@ const NATIVE_MESSAGING_POLL_MS = 5000
  * read when the user asks to pair.
  */
 export function useNativeMessagingPairingCodeQuery(enabled: boolean) {
-  return useQuery({
-    queryKey: NATIVE_MESSAGING_PAIRING_CODE_KEY,
-    queryFn: async (): Promise<string> => {
-      const api = getElectronApi()
-      if (!api?.nativeMessaging) throw new Error('Electron API not available')
+  const { t } = useTranslation()
+
+  return useElectronQuery<string>({
+    key: NATIVE_MESSAGING_PAIRING_CODE_KEY,
+    queryFn: async (api) => {
+      if (!api.nativeMessaging?.getPairingCode) {
+        throw new Error(t('error_electron_unavailable'))
+      }
       const result = await api.nativeMessaging.getPairingCode()
       return result.code
     },
-    enabled,
-    staleTime: Infinity,
-    retry: false
+    options: {
+      enabled,
+      staleTime: Infinity,
+      retry: false
+    }
   })
 }
 
@@ -44,15 +52,21 @@ export function useNativeMessagingPairingCodeQuery(enabled: boolean) {
  * path to the clipboard and how to explain the Chrome steps.
  */
 export function useInstallExtensionMutation() {
-  return useMutation({
-    mutationFn: async (): Promise<NativeMessagingExtensionInstallResult> => {
-      const api = getElectronApi()
-      if (!api?.nativeMessaging?.installExtension) {
-        throw new Error('Electron API not available')
+  const { t } = useTranslation()
+
+  return useElectronMutation<NativeMessagingExtensionInstallResult, void>(
+    async (api) => {
+      if (!api.nativeMessaging?.installExtension) {
+        throw new Error(t('error_electron_unavailable'))
       }
       return api.nativeMessaging.installExtension()
+    },
+    {
+      // The caller surfaces failures inline (installFailed), so the base
+      // hook must not add a second, generic toast on top of it.
+      showErrorToast: false
     }
-  })
+  )
 }
 
 /**
@@ -64,23 +78,23 @@ export function useInstallExtensionMutation() {
  */
 export function useRemoveExtensionProfileMutation() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
-  return useMutation({
-    mutationFn: async ({
-      profileId
-    }: {
-      profileId: string
-    }): Promise<NativeMessagingProfileRemovalResult> => {
-      const api = getElectronApi()
-      if (!api?.nativeMessaging?.removeProfile) {
-        throw new Error('Electron API not available')
+  return useElectronMutation<NativeMessagingProfileRemovalResult, { profileId: string }>(
+    async (api, { profileId }) => {
+      if (!api.nativeMessaging?.removeProfile) {
+        throw new Error(t('error_electron_unavailable'))
       }
       return api.nativeMessaging.removeProfile(profileId)
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: NATIVE_MESSAGING_STATUS_KEY })
+    {
+      // The selector shows its own domain toast for removal failures.
+      showErrorToast: false,
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: NATIVE_MESSAGING_STATUS_KEY })
+      }
     }
-  })
+  )
 }
 
 /**
@@ -92,25 +106,26 @@ export function useRemoveExtensionProfileMutation() {
  */
 export function useRenameExtensionProfileMutation() {
   const queryClient = useQueryClient()
+  const { t } = useTranslation()
 
-  return useMutation({
-    mutationFn: async ({
-      profileId,
-      name
-    }: {
-      profileId: string
-      name: string
-    }): Promise<NativeMessagingProfileRenameResult> => {
-      const api = getElectronApi()
-      if (!api?.nativeMessaging?.renameProfile) {
-        throw new Error('Electron API not available')
+  return useElectronMutation<
+    NativeMessagingProfileRenameResult,
+    { profileId: string; name: string }
+  >(
+    async (api, { profileId, name }) => {
+      if (!api.nativeMessaging?.renameProfile) {
+        throw new Error(t('error_electron_unavailable'))
       }
       return api.nativeMessaging.renameProfile(profileId, name)
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: NATIVE_MESSAGING_STATUS_KEY })
+    {
+      // The selector shows its own domain toast for rename failures.
+      showErrorToast: false,
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: NATIVE_MESSAGING_STATUS_KEY })
+      }
     }
-  })
+  )
 }
 
 /**
@@ -137,15 +152,16 @@ export function useNativeMessagingStatusQuery() {
     }
   }, [queryClient])
 
-  return useQuery({
-    queryKey: NATIVE_MESSAGING_STATUS_KEY,
-    queryFn: async (): Promise<NativeMessagingExtensionInfo | null> => {
-      const api = getElectronApi()
-      if (!api?.nativeMessaging) return null
+  return useElectronQuery<NativeMessagingExtensionInfo | null>({
+    key: NATIVE_MESSAGING_STATUS_KEY,
+    queryFn: async (api) => {
+      if (!api.nativeMessaging) return null
       return api.nativeMessaging.getStatus()
     },
-    refetchInterval: NATIVE_MESSAGING_POLL_MS,
-    staleTime: NATIVE_MESSAGING_POLL_MS - 1000,
-    retry: false
+    options: {
+      refetchInterval: NATIVE_MESSAGING_POLL_MS,
+      staleTime: NATIVE_MESSAGING_POLL_MS - 1000,
+      retry: false
+    }
   })
 }

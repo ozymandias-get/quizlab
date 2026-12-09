@@ -24,7 +24,7 @@ export function applyThemeMode(mode: ThemeMode): void {
 export function watchSystemTheme(onChange: () => void): () => void {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
   const query = window.matchMedia('(prefers-color-scheme: light)')
-  const listener = () => onChange()
-  query.addEventListener('change', listener)
-  return () => query.removeEventListener('change', listener)
+  const handleSystemThemeChange = () => onChange()
+  query.addEventListener('change', handleSystemThemeChange)
+  return () => query.removeEventListener('change', handleSystemThemeChange)
 }

@@ -88,7 +88,7 @@ export function bridgeWebContentsEvents(context: AiViewEventBridgeContext): () =
     }
   }
 
-  const onDidStartLoading = () => {
+  const handleDidStartLoading = () => {
     // A new attempt supersedes the previous outcome, so a stale failure must not
     // survive into the next navigation's snapshot. `hasLoadedOnce` is
     // deliberately untouched: it means "the first load attempt settled", and a
@@ -97,14 +97,14 @@ export function bridgeWebContentsEvents(context: AiViewEventBridgeContext): () =
     emit({ ...base, kind: 'did-start-loading', currentUrl: currentUrl() })
   }
 
-  const onDomReady = () => {
+  const handleDomReady = () => {
     applyPageChrome(webContents)
     // A document arrived, so the load produced something real.
     onLoadStateChange({ error: null, currentUrl: currentUrl() })
     emit({ ...base, kind: 'dom-ready', currentUrl: currentUrl() })
   }
 
-  const onDidStopLoading = () => {
+  const handleDidStopLoading = () => {
     onLoadStateChange({
       isLoading: false,
       hasLoadedOnce: true,
@@ -113,7 +113,7 @@ export function bridgeWebContentsEvents(context: AiViewEventBridgeContext): () =
     emit({ ...base, kind: 'did-stop-loading', currentUrl: currentUrl() })
   }
 
-  const onDidFailLoad = (
+  const handleDidFailLoad = (
     _event: Electron.Event,
     errorCode: number,
     errorDescription: string,
@@ -141,7 +141,7 @@ export function bridgeWebContentsEvents(context: AiViewEventBridgeContext): () =
   // main-frame navigation event (`did-frame-navigate` covers child frames and is
   // deliberately not bridged, so SPA traffic inside an iframe cannot be mistaken
   // for the panel's own document).
-  const onDidNavigate = (
+  const handleDidNavigate = (
     _event: Electron.Event,
     url: string,
     _httpResponseCode: number,
@@ -154,7 +154,7 @@ export function bridgeWebContentsEvents(context: AiViewEventBridgeContext): () =
     emit({ ...base, kind: 'did-navigate', url, isMainFrame: true })
   }
 
-  const onDidNavigateInPage = (
+  const handleDidNavigateInPage = (
     _event: Electron.Event,
     url: string,
     isMainFrame: boolean,
@@ -166,7 +166,7 @@ export function bridgeWebContentsEvents(context: AiViewEventBridgeContext): () =
     emit({ ...base, kind: 'did-navigate-in-page', url, isMainFrame })
   }
 
-  const onRenderProcessGone = (
+  const handleRenderProcessGone = (
     _event: Electron.Event,
     details: Electron.RenderProcessGoneDetails
   ) => {
@@ -185,7 +185,7 @@ export function bridgeWebContentsEvents(context: AiViewEventBridgeContext): () =
     })
   }
 
-  const onConsoleMessage = (
+  const handleConsoleMessage = (
     event: Electron.Event<Electron.WebContentsConsoleMessageEventParams>
   ) => {
     emit({
@@ -195,25 +195,25 @@ export function bridgeWebContentsEvents(context: AiViewEventBridgeContext): () =
     })
   }
 
-  webContents.on('did-start-loading', onDidStartLoading)
-  webContents.on('did-stop-loading', onDidStopLoading)
-  webContents.on('dom-ready', onDomReady)
-  webContents.on('did-fail-load', onDidFailLoad)
-  webContents.on('did-navigate', onDidNavigate)
-  webContents.on('did-navigate-in-page', onDidNavigateInPage)
-  webContents.on('render-process-gone', onRenderProcessGone)
-  webContents.on('console-message', onConsoleMessage)
+  webContents.on('did-start-loading', handleDidStartLoading)
+  webContents.on('did-stop-loading', handleDidStopLoading)
+  webContents.on('dom-ready', handleDomReady)
+  webContents.on('did-fail-load', handleDidFailLoad)
+  webContents.on('did-navigate', handleDidNavigate)
+  webContents.on('did-navigate-in-page', handleDidNavigateInPage)
+  webContents.on('render-process-gone', handleRenderProcessGone)
+  webContents.on('console-message', handleConsoleMessage)
 
   return () => {
     if (webContents.isDestroyed()) return
-    webContents.removeListener('did-start-loading', onDidStartLoading)
-    webContents.removeListener('did-stop-loading', onDidStopLoading)
-    webContents.removeListener('dom-ready', onDomReady)
-    webContents.removeListener('did-fail-load', onDidFailLoad)
-    webContents.removeListener('did-navigate', onDidNavigate)
-    webContents.removeListener('did-navigate-in-page', onDidNavigateInPage)
-    webContents.removeListener('render-process-gone', onRenderProcessGone)
-    webContents.removeListener('console-message', onConsoleMessage)
+    webContents.removeListener('did-start-loading', handleDidStartLoading)
+    webContents.removeListener('did-stop-loading', handleDidStopLoading)
+    webContents.removeListener('dom-ready', handleDomReady)
+    webContents.removeListener('did-fail-load', handleDidFailLoad)
+    webContents.removeListener('did-navigate', handleDidNavigate)
+    webContents.removeListener('did-navigate-in-page', handleDidNavigateInPage)
+    webContents.removeListener('render-process-gone', handleRenderProcessGone)
+    webContents.removeListener('console-message', handleConsoleMessage)
   }
 }
 

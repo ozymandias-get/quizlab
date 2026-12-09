@@ -165,16 +165,16 @@ export function getActivePdfDocument(pdfUrl: string): ActivePdfDocumentHandle | 
   const current = activeEntry
   if (!current || current.pdfUrl !== pdfUrl) return null
 
-  let alive: boolean
+  let isAlive: boolean
   try {
-    alive = current.handle.isAlive()
+    isAlive = current.handle.isAlive()
   } catch {
     // A throwing probe is indistinguishable from a dead document, and treating it
     // as alive would hand capture a proxy it cannot use.
-    alive = false
+    isAlive = false
   }
 
-  if (!alive) {
+  if (!isAlive) {
     if (activeEntry === current) activeEntry = null
     return null
   }

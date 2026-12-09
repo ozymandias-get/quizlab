@@ -95,10 +95,10 @@ export function routeCookiePacket(
     return { ok: false, reason: 'target_disabled' }
   }
 
-  const carriesForeignCookie = packet.cookies.some(
+  const hasForeignCookie = packet.cookies.some(
     (cookie) => !isCookieDomainAllowed(cookie.domain, target.cookieDomains)
   )
-  if (carriesForeignCookie) {
+  if (hasForeignCookie) {
     return { ok: false, reason: 'domain_mismatch' }
   }
 

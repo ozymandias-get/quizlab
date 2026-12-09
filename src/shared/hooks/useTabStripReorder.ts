@@ -38,7 +38,7 @@ export function useTabStripReorder({ onReorder }: UseTabStripReorderOptions) {
   const draggedIdRef = useRef<string | null>(null)
   const dropTargetRef = useRef<TabStripDropTarget | null>(null)
 
-  const reset = useCallback(() => {
+  const handleDragEnd = useCallback(() => {
     draggedIdRef.current = null
     dropTargetRef.current = null
     setDraggedId(null)
@@ -92,9 +92,9 @@ export function useTabStripReorder({ onReorder }: UseTabStripReorderOptions) {
       if (active && target && active !== target.tabId) {
         onReorder(active, target.tabId, target.placeAfter)
       }
-      reset()
+      handleDragEnd()
     },
-    [onReorder, reset]
+    [onReorder, handleDragEnd]
   )
 
   const handleDragLeave = useCallback((event: DragEvent<HTMLElement>) => {
@@ -110,7 +110,7 @@ export function useTabStripReorder({ onReorder }: UseTabStripReorderOptions) {
     onDragOver: handleDragOver,
     onDrop: handleDrop,
     onDragLeave: handleDragLeave,
-    onDragEnd: reset
+    onDragEnd: handleDragEnd
   }
 
   return { draggedId, dropTarget, rowDragHandlers }

@@ -114,19 +114,19 @@ const syncRef = (items: LastReadingInfo[]): void => {
 }
 
 /** Report a history write failure once, not on every debounce tick. */
-let historyWriteFailureNotified = false
+let hasHistoryWriteFailureBeenNotified = false
 
 const persistRecentReadingInfo = (items: LastReadingInfo[]): void => {
-  const saved = writeReadingHistory(items)
+  const isSaved = writeReadingHistory(items)
   syncRef(items)
   useReadingProgressStore.setState({ recentReadingInfo: items })
 
-  if (saved) {
-    historyWriteFailureNotified = false
+  if (isSaved) {
+    hasHistoryWriteFailureBeenNotified = false
     return
   }
-  if (!historyWriteFailureNotified) {
-    historyWriteFailureNotified = true
+  if (!hasHistoryWriteFailureBeenNotified) {
+    hasHistoryWriteFailureBeenNotified = true
     // The in-memory list is still updated; only persistence failed. Say so
     // instead of letting the next launch silently lose the reading position.
     useToastStore.getState().showWarning('toast_pdf_history_save_failed')

@@ -64,7 +64,7 @@ function entryPathPrefix(pathname: string): string | undefined {
 function usableEntry(
   platform: AiPlatform,
   siteId: string,
-  useEntryPath = false
+  shouldUseEntryPath = false
 ): SelectorSiteTarget | null {
   const rawUrl = typeof platform.url === 'string' ? platform.url.trim() : ''
   if (!rawUrl) return null
@@ -86,7 +86,7 @@ function usableEntry(
   // opens on `/app`, AI Studio moves to `/prompts/...` after login, and a pick
   // on those pages is legitimate. Only a user-added site's entry path is an
   // identity, because two custom sites can share one host.
-  const pathPrefix = useEntryPath ? entryPathPrefix(parsed.pathname) : undefined
+  const pathPrefix = shouldUseEntryPath ? entryPathPrefix(parsed.pathname) : undefined
   const submitMode =
     normalizeSubmitMode(platform.submitMode) ?? normalizeSubmitMode(platform.meta?.submitMode)
   return {
@@ -252,11 +252,11 @@ export function findSelectorSiteMatch(
   // The selector store is keyed by hostname, not by siteId or path. Two sites
   // sharing the same storage hostname cannot keep independent selectors, so
   // both are flagged as ambiguous rather than overwriting each other.
-  const storageConflict = sites.some(
+  const hasStorageConflict = sites.some(
     (other) => other.siteId !== best.site.siteId && other.hostname === best.site.hostname
   )
   const ambiguous =
-    storageConflict ||
+    hasStorageConflict ||
     ranked.some(
       (entry) =>
         entry.tier === best.tier &&
@@ -327,18 +327,18 @@ export function statusOfSite(
 
     const other: 'input' | 'button' = field === 'input' ? 'button' : 'input'
     const lastRepair = config.lastRepair
-    const thisRepaired = lastRepair?.[`${field}Selector`] === selector
-    const otherRepaired =
+    const isThisRepaired = lastRepair?.[`${field}Selector`] === selector
+    const isOtherRepaired =
       typeof config[other] === 'string' && lastRepair?.[`${other}Selector`] === config[other]
 
     if (config.health === 'needs_repick') {
       if (repair?.[field]) return 'needs_repick'
-      if (repair?.[other]) return thisRepaired ? 'repaired' : 'ready'
+      if (repair?.[other]) return isThisRepaired ? 'repaired' : 'ready'
       return 'unknown'
     }
     if (config.health === 'repaired') {
-      if (thisRepaired) return 'repaired'
-      if (otherRepaired) return 'ready'
+      if (isThisRepaired) return 'repaired'
+      if (isOtherRepaired) return 'ready'
       return 'unknown'
     }
     if (config.health === 'ready' || config.health === 'migrated') {

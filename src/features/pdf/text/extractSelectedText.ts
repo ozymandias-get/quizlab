@@ -101,24 +101,24 @@ function selectedContentsOf(range: Range, node: Node): Range | null {
   whole.selectNodeContents(node)
 
   // This range ends before the node's contents begin.
-  const rangeEndsBeforeNodeStarts = range.compareBoundaryPoints(Range.START_TO_END, whole) < 0
+  const isRangeEndingBeforeNodeStarts = range.compareBoundaryPoints(Range.START_TO_END, whole) < 0
   // The node's contents end before this range begins.
-  const nodeEndsBeforeRangeStarts = range.compareBoundaryPoints(Range.END_TO_START, whole) > 0
-  if (rangeEndsBeforeNodeStarts || nodeEndsBeforeRangeStarts) return null
+  const isNodeEndingBeforeRangeStarts = range.compareBoundaryPoints(Range.END_TO_START, whole) > 0
+  if (isRangeEndingBeforeNodeStarts || isNodeEndingBeforeRangeStarts) return null
 
   // The intersection starts at whichever start is later and ends at whichever end
   // is earlier, so each boundary is taken from one range or from the other.
-  const rangeStartsLater = range.compareBoundaryPoints(Range.START_TO_START, whole) > 0
-  const rangeEndsEarlier = range.compareBoundaryPoints(Range.END_TO_END, whole) < 0
+  const isRangeStartingLater = range.compareBoundaryPoints(Range.START_TO_START, whole) > 0
+  const isRangeEndingEarlier = range.compareBoundaryPoints(Range.END_TO_END, whole) < 0
 
   const covered = document.createRange()
   covered.setStart(
-    rangeStartsLater ? range.startContainer : whole.startContainer,
-    rangeStartsLater ? range.startOffset : whole.startOffset
+    isRangeStartingLater ? range.startContainer : whole.startContainer,
+    isRangeStartingLater ? range.startOffset : whole.startOffset
   )
   covered.setEnd(
-    rangeEndsEarlier ? range.endContainer : whole.endContainer,
-    rangeEndsEarlier ? range.endOffset : whole.endOffset
+    isRangeEndingEarlier ? range.endContainer : whole.endContainer,
+    isRangeEndingEarlier ? range.endOffset : whole.endOffset
   )
   return covered
 }
@@ -221,16 +221,16 @@ export function extractSelectedText(
   }
 
   const range = selection.getRangeAt(0)
-  const commonAncestorInside = isNodeInsideContainer(range.commonAncestorContainer, container)
-  const anchorInside = isNodeInsideContainer(selection.anchorNode, container)
-  const focusInside = isNodeInsideContainer(selection.focusNode, container)
+  const isCommonAncestorInside = isNodeInsideContainer(range.commonAncestorContainer, container)
+  const isAnchorInside = isNodeInsideContainer(selection.anchorNode, container)
+  const isFocusInside = isNodeInsideContainer(selection.focusNode, container)
   const rect = range.getBoundingClientRect()
-  const overlapsContainer = doesRectOverlapContainer(rect, container)
+  const isRectOverlappingContainer = doesRectOverlapContainer(rect, container)
 
   if (
-    !commonAncestorInside &&
-    !(anchorInside && focusInside) &&
-    !(overlapsContainer && (anchorInside || focusInside))
+    !isCommonAncestorInside &&
+    !(isAnchorInside && isFocusInside) &&
+    !(isRectOverlappingContainer && (isAnchorInside || isFocusInside))
   ) {
     return null
   }

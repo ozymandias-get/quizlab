@@ -53,7 +53,7 @@
  * currentPage)`. Any change, or unmount, cancels the live layer and empties the
  * container. `TextLayer#cancel()` rejects the in-flight `render()` with an
  * `AbortException` — recognised and dropped, never surfaced. Because every
- * await is followed by a `cancelled` check, a text-content lookup that settles
+ * await is followed by an `isCancelled` check, a text-content lookup that settles
  * late cannot construct a layer over the new page's container, and cannot publish
  * state either. That is the whole of the document-switch and page-switch
  * protection; it is the mechanism `useNativePdfRender` already uses for the canvas.
@@ -174,7 +174,7 @@ export function useNativePdfTextLayer({
     const engineInstance = engine()
     if (!engineInstance) return
 
-    let cancelled = false
+    let isCancelled = false
     // Owned by the effect, so teardown can reach the live instance. PDF.js's own
     // supersede mechanism is `cancel()`; the flag is this hook's UI-side guard.
     let layer: TextLayer | null = null
@@ -191,7 +191,7 @@ export function useNativePdfTextLayer({
     void (async () => {
       try {
         const page = await engineInstance.manager.getPage(currentPage)
-        if (cancelled) return
+        if (isCancelled) return
 
         const cached = textContentRef.current
         const textContentPromise =
@@ -211,7 +211,7 @@ export function useNativePdfTextLayer({
         }
 
         const textContent = await textContentPromise
-        if (cancelled) return
+        if (isCancelled) return
 
         // One viewport, one scale: exactly what the canvas renderer used. Read the
         // scale after the awaits so a zoom during the lookup builds at the new one.
@@ -222,7 +222,7 @@ export function useNativePdfTextLayer({
         liveLayerRef.current = { documentKey, pageNumber: currentPage, layer }
         await layer.render()
         // The runs are in the DOM now, so a dependent capability may measure them.
-        if (cancelled) return
+        if (isCancelled) return
 
         // A zoom between the viewport lookup and the end of the stream: keep
         // PDF.js's internal scale in step with the one the page box now uses.
@@ -233,13 +233,13 @@ export function useNativePdfTextLayer({
       } catch (error) {
         // Teardown rejects the in-flight render; that is the expected way a
         // superseded layer stops, not something to show the user.
-        if (cancelled || isTextLayerAborted(error)) return
+        if (isCancelled || isTextLayerAborted(error)) return
         setTextLayerError(toNativePdfErrorMessage(error))
       }
     })()
 
     return () => {
-      cancelled = true
+      isCancelled = true
       if (liveLayerRef.current?.layer === layer) {
         liveLayerRef.current = null
       }
@@ -270,11 +270,11 @@ export function useNativePdfTextLayer({
     const engineInstance = engine()
     if (!engineInstance) return
 
-    let cancelled = false
+    let isCancelled = false
     void (async () => {
       try {
         const page = await engineInstance.manager.getPage(live.pageNumber)
-        if (cancelled || liveLayerRef.current !== live) return
+        if (isCancelled || liveLayerRef.current !== live) return
         live.layer.update({ viewport: page.getViewport({ scale }) })
       } catch {
         // A layer torn down between the lookup and the update is a normal
@@ -283,7 +283,7 @@ export function useNativePdfTextLayer({
     })()
 
     return () => {
-      cancelled = true
+      isCancelled = true
     }
   }, [scale, engine])
 

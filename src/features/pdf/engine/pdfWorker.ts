@@ -50,7 +50,7 @@ import { pdfWorkerUrl } from './pdfDocumentOptions'
  */
 export const nativeWorkerUrl: string = pdfWorkerUrl()
 
-let configured = false
+let isConfigured = false
 
 /**
  * Publish the native worker URL to the `pdfjs-dist` runtime exactly once.
@@ -61,12 +61,12 @@ let configured = false
  * so the flag is what makes the guarantee observable.
  */
 export function initializeNativePdfWorker(): void {
-  if (configured) return
+  if (isConfigured) return
   GlobalWorkerOptions.workerSrc = nativeWorkerUrl
-  configured = true
+  isConfigured = true
 }
 
 /** Test seam: resets the once-only guard so idempotency can be re-asserted. */
 export function resetNativePdfWorkerForTests(): void {
-  configured = false
+  isConfigured = false
 }

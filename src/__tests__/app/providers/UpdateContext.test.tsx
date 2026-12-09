@@ -77,10 +77,10 @@ describe('UpdateContext', () => {
     } as any)
 
     const TestComponent = () => {
-      const { updateAvailable, updateInfo, hasCheckedUpdate } = useUpdate()
+      const { hasUpdateAvailable, updateInfo, hasCheckedUpdate } = useUpdate()
       return (
         <div>
-          <div data-testid="available">{String(updateAvailable)}</div>
+          <div data-testid="available">{String(hasUpdateAvailable)}</div>
           <div data-testid="version">{updateInfo?.version}</div>
           <div data-testid="fetched">{String(hasCheckedUpdate)}</div>
         </div>

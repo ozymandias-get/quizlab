@@ -102,14 +102,14 @@ const ShellIntegrationCard = memo(() => {
   if (!status || !status.supported) return null
 
   const state = status.state
-  const checksAsOn = state === 'enabled' || state === 'repair'
+  const isEnabledOrRepair = state === 'enabled' || state === 'repair'
   const canModify = status.canModify
-  const pending = isInstalling || isRemoving
-  const disabled = !canModify || pending || isFetching
+  const isPending = isInstalling || isRemoving
+  const isDisabled = !canModify || isPending || isFetching
 
-  const handleToggle = (next: boolean) => {
-    if (disabled) return
-    if (next) {
+  const handleToggle = (shouldEnable: boolean) => {
+    if (isDisabled) return
+    if (shouldEnable) {
       void runInstall()
     } else {
       void runRemove()
@@ -138,7 +138,7 @@ const ShellIntegrationCard = memo(() => {
               <button
                 type="button"
                 onClick={() => void runInstall()}
-                disabled={pending || isFetching}
+                disabled={isPending || isFetching}
                 className="text-ql-11 text-accent hover:text-foreground focus-visible:ring-focus rounded-sm font-medium underline underline-offset-2 focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
               >
                 {t('shell_integration_repair')}
@@ -167,13 +167,13 @@ const ShellIntegrationCard = memo(() => {
         </div>
 
         <div className="flex shrink-0 items-center gap-2 pt-0.5">
-          {pending && <InlineSpinner size="xs" aria-label={t('saving')} />}
+          {isPending && <InlineSpinner size="xs" aria-label={t('saving')} />}
           {state !== 'unknown' && (
             <SettingsToggleSwitch
               id={SHELL_SWITCH_ID}
-              checked={checksAsOn}
+              checked={isEnabledOrRepair}
               onChange={handleToggle}
-              disabled={disabled}
+              disabled={isDisabled}
               size="sm"
               aria-label={t('shell_integration_title')}
               aria-describedby={SHELL_DESCRIPTION_ID}

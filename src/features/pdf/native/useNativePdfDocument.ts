@@ -15,7 +15,7 @@
  *
  *   - the engine's generation counter makes a superseded `load()` resolve to
  *     `null` and destroys the abandoned task
- *   - this hook's per-effect `cancelled` flag drops anything that settles after
+ *   - this hook's per-effect `isCancelled` flag drops anything that settles after
  *     the identity changed or the viewer went away, including the `getPage(1)`
  *     that measures the page
  *
@@ -25,7 +25,7 @@
  *
  * ## No state update after unmount
  *
- * Every `await` is followed by a `cancelled` check, so a load that settles after
+ * Every `await` is followed by an `isCancelled` check, so a load that settles after
  * teardown updates nothing.
  */
 import { useEffect, useState } from 'react'
@@ -97,7 +97,7 @@ export function useNativePdfDocument({
     // the same commit; there is nothing to load into.
     if (!engineInstance) return
 
-    let cancelled = false
+    let isCancelled = false
     setStatus('loading')
     setLoadError(null)
     setTotalPages(0)
@@ -106,12 +106,12 @@ export function useNativePdfDocument({
     void (async () => {
       try {
         const document_ = await engineInstance.manager.load(pdfUrl)
-        if (cancelled) return
+        if (isCancelled) return
         // `null` means the engine superseded this load (a newer document won).
         if (!document_) return
 
         const firstPage = await engineInstance.manager.getPage(1)
-        if (cancelled) return
+        if (isCancelled) return
         const viewport = firstPage.getViewport({ scale: 1 })
 
         setTotalPages(document_.numPages)
@@ -123,7 +123,7 @@ export function useNativePdfDocument({
         setLoadedIdentity(identity)
         setStatus('ready')
       } catch (error) {
-        if (cancelled) return
+        if (isCancelled) return
         setLoadError(toNativePdfErrorMessage(error))
         setLoadedIdentity(identity)
         setStatus('error')
@@ -131,7 +131,7 @@ export function useNativePdfDocument({
     })()
 
     return () => {
-      cancelled = true
+      isCancelled = true
     }
     // `reloadKey` is the reload signal: it is what makes the same URL start a
     // new document lifecycle even though nothing else in the closure changed.

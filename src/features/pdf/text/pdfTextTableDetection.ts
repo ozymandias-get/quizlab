@@ -203,7 +203,7 @@ function collectTableRuns(rows: [number, PdfTextFragment[]][]): MeasuredLine[][]
 
       const physicalAdvance = line.top - previous.top
       const textGap = line.top - currentRowBottom
-      const tight = physicalAdvance <= maxContinuationAdvance(line.fontSize)
+      const isTight = physicalAdvance <= maxContinuationAdvance(line.fontSize)
 
       if (physicalAdvance > maxRowAdvance(previous)) {
         close()
@@ -217,15 +217,16 @@ function collectTableRuns(rows: [number, PdfTextFragment[]][]): MeasuredLine[][]
       // pattern does not look like a boundary. Header repetition, a new
       // header-shaped row or a type-size change must confirm the gap; a very
       // large reset also splits headerless tables.
-      if (!tight && rowGaps.length > 0) {
+      if (!isTight && rowGaps.length > 0) {
         const localGap = median(rowGaps)
-        const headerLike =
+        const isHeaderLike =
           looksLikeHeaderRow(rowFragments, skeleton) ||
           repeatsHeaderText(rowFragments, run[0].fragments) ||
           line.fontSize >= previous.fontSize * HEADER_STYLE_RATIO
-        const separatedByGap = textGap > localGap * ROW_RHYTHM_FACTOR + 2
-        const rhythmReset = rowGaps.length >= 2 && textGap > localGap * ROW_RHYTHM_RESET_FACTOR + 4
-        if ((separatedByGap && headerLike) || rhythmReset) {
+        const isSeparatedByGap = textGap > localGap * ROW_RHYTHM_FACTOR + 2
+        const hasRhythmReset =
+          rowGaps.length >= 2 && textGap > localGap * ROW_RHYTHM_RESET_FACTOR + 4
+        if ((isSeparatedByGap && isHeaderLike) || hasRhythmReset) {
           close()
           start(line)
           continue
@@ -237,14 +238,14 @@ function collectTableRuns(rows: [number, PdfTextFragment[]][]): MeasuredLine[][]
       // allowed only at the top of the run, where a merged header cell can make
       // the first row narrower than the body. Later changes end the run rather
       // than bridging two different layouts into one table.
-      const mayGrow = run.length <= 2
-      if (added.length > 0 && (!mayGrow || added.length > 1)) {
+      const canGrow = run.length <= 2
+      if (added.length > 0 && (!canGrow || added.length > 1)) {
         close()
         start(line)
         continue
       }
 
-      if (!tight) {
+      if (!isTight) {
         if (run.length >= 2) pushRowGap(textGap)
         currentRowBottom = line.bottom
       } else {
@@ -280,15 +281,15 @@ function collectTableRuns(rows: [number, PdfTextFragment[]][]): MeasuredLine[][]
       // Otherwise a paragraph that follows the table would be swallowed as a
       // one-cell row.
       const textGap = line.top - currentRowBottom
-      const tight = line.top - previous.top <= maxContinuationAdvance(line.fontSize)
+      const isTight = line.top - previous.top <= maxContinuationAdvance(line.fontSize)
       const nextFragments = rows[index + 1]?.[1]
-      const tableContinues = nextFragments !== undefined && isCandidateTableRow(nextFragments)
-      if (!tight && !tableContinues) {
+      const isTableContinuing = nextFragments !== undefined && isCandidateTableRow(nextFragments)
+      if (!isTight && !isTableContinuing) {
         close()
         continue
       }
 
-      if (!tight) {
+      if (!isTight) {
         if (run.length >= 2) pushRowGap(textGap)
         currentRowBottom = line.bottom
       } else {
@@ -336,7 +337,7 @@ function headerEvidence(rows: LogicalRow[], options: DetectTablesOptions): Heade
       if (cell.length > dataMedian) hasLongerColumn = true
     }
   }
-  const shorterThanBody = labels && hasShorterColumn && !hasLongerColumn
+  const isShorterThanBody = labels && hasShorterColumn && !hasLongerColumn
 
   const headerFont = median(header?.fontSizes ?? [])
   const dataFont = median(dataRows.flatMap((row) => row.fontSizes))
@@ -353,7 +354,7 @@ function headerEvidence(rows: LogicalRow[], options: DetectTablesOptions): Heade
 
   // Header labels often do not share the body's text widths; an out-of-range
   // header cell keeps a headerless first data row from being promoted.
-  const widthOutlier =
+  const hasWidthOutlier =
     header?.widths.some((width, index) => {
       if (width <= 0) return false
       const values = dataRows.map((row) => row.widths[index]).filter((value) => value > 0)
@@ -366,7 +367,7 @@ function headerEvidence(rows: LogicalRow[], options: DetectTablesOptions): Heade
   // A numeric/measurement body column under a non-numeric label is a strong
   // header cue. All body values must be numeric so that a single data row with
   // one non-numeric value does not turn into a header.
-  const valueContrast = headerCells.some((cell, index) => {
+  const hasValueContrast = headerCells.some((cell, index) => {
     if (/\d/u.test(cell)) return false
     const values = dataRows.map((row) => row.cells[index]).filter(Boolean)
     return values.length >= 2 && values.every(numericLike)
@@ -374,7 +375,7 @@ function headerEvidence(rows: LogicalRow[], options: DetectTablesOptions): Heade
 
   const trusted = options.requireExplicitHeader
     ? labels && (style || separator)
-    : labels && (style || separator || shorterThanBody || widthOutlier || valueContrast)
+    : labels && (style || separator || isShorterThanBody || hasWidthOutlier || hasValueContrast)
 
   return { labels, trusted, separator, style }
 }
@@ -456,12 +457,12 @@ function buildTableFromRun(
 
   const header = rows[0].cells
   const dataRows = rows.slice(1).map((row) => row.cells)
-  const complete = rows.every((row) => row.cells.every((cell) => cell.length > 0))
+  const isComplete = rows.every((row) => row.cells.every((cell) => cell.length > 0))
   const confident =
     evidence.trusted &&
     header.every((cell) => cell.length > 0 && !/^\d+(?:[.,]\d+)?$/.test(cell)) &&
     dataRows.length > 0 &&
-    complete
+    isComplete
 
   return {
     kind: 'table',

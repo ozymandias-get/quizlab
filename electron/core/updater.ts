@@ -105,10 +105,10 @@ async function getLatestRelease(): Promise<LatestReleaseResult> {
     // neither responds nor errors would leave the IPC handler (and the
     // `isChecking` guard) stuck forever, disabling update checks.
     return new Promise((resolve) => {
-      let settled = false
+      let isSettled = false
       const settle = (result: LatestReleaseResult) => {
-        if (settled) return
-        settled = true
+        if (isSettled) return
+        isSettled = true
         clearTimeout(fallbackTimeoutId)
         resolve(result)
       }

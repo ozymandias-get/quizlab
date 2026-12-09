@@ -82,8 +82,8 @@ export function getSiteSessionConfigPath(): string {
  */
 export function migrateLegacyGoogleEnabled(legacy: unknown): boolean | undefined {
   if (typeof legacy !== 'object' || legacy === null) return undefined
-  const enabled = (legacy as { enabled?: unknown }).enabled
-  return typeof enabled === 'boolean' ? enabled : undefined
+  const isEnabled = (legacy as { enabled?: unknown }).enabled
+  return typeof isEnabled === 'boolean' ? isEnabled : undefined
 }
 
 /** The last results an import can report. */
@@ -295,11 +295,11 @@ export class SiteSessionConfig {
       await this.store.read(true)
     }
 
-    const written = await this.store.update((current) =>
+    const hasBeenWritten = await this.store.update((current) =>
       mergeLegacyGoogleState(normalizeConfigFile(current), legacyEnabled)
     )
 
-    if (!written) {
+    if (!hasBeenWritten) {
       throw new Error('[Web Session] The legacy state could not be migrated.')
     }
 
@@ -328,7 +328,7 @@ export class SiteSessionConfig {
       return state
     }
 
-    const written = await this.store.update((current) => {
+    const hasBeenWritten = await this.store.update((current) => {
       const currentState = normalizeConfigFile(current)
       const existing = currentState.targets[siteId] ?? createTargetState(false)
       return {
@@ -346,7 +346,7 @@ export class SiteSessionConfig {
       }
     })
 
-    if (!written) {
+    if (!hasBeenWritten) {
       throw new Error(`[Web Session] The switch of "${siteId}" could not be written.`)
     }
 
@@ -366,12 +366,12 @@ export class SiteSessionConfig {
   async requestResync(): Promise<void> {
     await this.loadState()
 
-    const written = await this.store.update((current) => {
+    const hasBeenWritten = await this.store.update((current) => {
       const state = normalizeConfigFile(current)
       return { ...state, configVersion: state.configVersion + 1 }
     })
 
-    if (!written) {
+    if (!hasBeenWritten) {
       throw new Error('[Web Session] A resync could not be requested.')
     }
   }
@@ -389,7 +389,7 @@ export class SiteSessionConfig {
     await this.loadState()
     if (PROHIBITED_KEYS.has(siteId)) return
 
-    const written = await this.store.update((current) => {
+    const hasBeenWritten = await this.store.update((current) => {
       const currentState = normalizeConfigFile(current)
       const existing = currentState.targets[siteId] ?? createTargetState(false)
       return {
@@ -401,7 +401,7 @@ export class SiteSessionConfig {
       }
     })
 
-    if (!written) throw new Error(failureMessage)
+    if (!hasBeenWritten) throw new Error(failureMessage)
   }
 
   /**
@@ -456,7 +456,7 @@ export class SiteSessionConfig {
   async resetResults(siteId: string): Promise<void> {
     await this.loadState()
     if (PROHIBITED_KEYS.has(siteId)) return
-    const written = await this.store.update((current) => {
+    const hasBeenWritten = await this.store.update((current) => {
       const state = normalizeConfigFile(current)
       const existing = state.targets[siteId]
       if (!existing) return state
@@ -475,7 +475,7 @@ export class SiteSessionConfig {
         }
       }
     })
-    if (!written) throw new Error('Session history could not be cleared.')
+    if (!hasBeenWritten) throw new Error('Session history could not be cleared.')
   }
 
   /**
@@ -494,7 +494,7 @@ export class SiteSessionConfig {
     await this.loadState()
     if (PROHIBITED_KEYS.has(siteId)) return
 
-    const written = await this.store.update((current) => {
+    const hasBeenWritten = await this.store.update((current) => {
       const currentState = normalizeConfigFile(current)
       if (!currentState.targets[siteId]) return currentState
 
@@ -507,7 +507,7 @@ export class SiteSessionConfig {
       }
     })
 
-    if (!written) {
+    if (!hasBeenWritten) {
       throw new Error(`[Web Session] The state of "${siteId}" could not be removed.`)
     }
   }

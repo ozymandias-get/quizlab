@@ -9,8 +9,8 @@ let idleTimer: NodeJS.Timeout | null = null
 let onBlur: (() => void) | null = null
 let onFocus: (() => void) | null = null
 
-function setIdleState(idle: boolean): void {
-  isIdle = idle
+function setIdleState(shouldBeIdle: boolean): void {
+  isIdle = shouldBeIdle
 }
 
 export function startIdleDetection(onIdle: () => void, onActive?: () => void): void {

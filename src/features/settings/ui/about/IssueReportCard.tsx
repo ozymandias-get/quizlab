@@ -35,9 +35,9 @@ const IssueReportCard = memo(({ t, appVersion, language }: IssueReportCardProps)
   )
 
   const handleExpandedChange = useCallback(
-    (expanded: boolean) => {
-      setIsExpanded(expanded)
-      if (expanded) setReport(buildReport())
+    (isNextExpanded: boolean) => {
+      setIsExpanded(isNextExpanded)
+      if (isNextExpanded) setReport(buildReport())
     },
     [buildReport]
   )

@@ -74,22 +74,22 @@ function watchClientDisconnect(
   const abort = () => {
     if (!controller.signal.aborted) controller.abort()
   }
-  const onRequestAborted = () => abort()
-  const onRequestClose = () => {
+  const handleRequestAborted = () => abort()
+  const handleRequestClose = () => {
     if (!req.complete) abort()
   }
-  const onResponseClose = () => {
+  const handleResponseClose = () => {
     if (!res.writableEnded) abort()
   }
 
-  req.once('aborted', onRequestAborted)
-  req.once('close', onRequestClose)
-  res.once('close', onResponseClose)
+  req.once('aborted', handleRequestAborted)
+  req.once('close', handleRequestClose)
+  res.once('close', handleResponseClose)
 
   return () => {
-    req.removeListener('aborted', onRequestAborted)
-    req.removeListener('close', onRequestClose)
-    res.removeListener('close', onResponseClose)
+    req.removeListener('aborted', handleRequestAborted)
+    req.removeListener('close', handleRequestClose)
+    res.removeListener('close', handleResponseClose)
   }
 }
 
@@ -101,16 +101,16 @@ function readBoundedBody(
   return new Promise((resolve) => {
     const chunks: Buffer[] = []
     let size = 0
-    let settled = false
+    let isSettled = false
 
     const finish = (value: { body: string } | { tooLarge: true } | { aborted: true }) => {
-      if (settled) return
-      settled = true
+      if (isSettled) return
+      isSettled = true
       resolve(value)
     }
 
     req.on('data', (chunk: Buffer) => {
-      if (settled) return
+      if (isSettled) return
       if (chunk.length > MAX_SELECTOR_READ_SIZE - size) {
         // Nothing past the read budget is kept or hashed; the answer is final.
         chunks.length = 0
@@ -128,7 +128,7 @@ function readBoundedBody(
     req.on('aborted', () => finish({ aborted: true }))
     req.on('error', () => finish({ aborted: true }))
     req.on('end', () => {
-      if (settled) return
+      if (isSettled) return
       if (size > MAX_SELECTOR_BODY_SIZE) {
         sendJson(res, STATUS_PICK_TOO_LARGE, { error: 'packet_too_large' })
         finish({ tooLarge: true })
@@ -324,15 +324,15 @@ async function handleSelectorTransfer(
 
     const pending = beginRequest(key, hash)
     let answer: ReplayAnswer
-    let deterministic = false
+    let isDeterministic = false
     try {
       let parsedBody: unknown
       try {
         parsedBody = JSON.parse(body)
       } catch {
         answer = { status: 400, body: { error: 'invalid_payload', reason: 'malformed_json' } }
-        deterministic = true
-        pending.settle(answer, deterministic)
+        isDeterministic = true
+        pending.settle(answer, isDeterministic)
         sendJson(res, answer.status, answer.body)
         return
       }
@@ -342,8 +342,8 @@ async function handleSelectorTransfer(
       // the body's id cannot find.
       if (!parsedBody || typeof parsedBody !== 'object') {
         answer = { status: 400, body: { error: 'invalid_payload', reason: 'not_an_object' } }
-        deterministic = true
-        pending.settle(answer, deterministic)
+        isDeterministic = true
+        pending.settle(answer, isDeterministic)
         sendJson(res, answer.status, answer.body)
         return
       }
@@ -352,7 +352,7 @@ async function handleSelectorTransfer(
         // Not stored: the id itself has not been used successfully, so a
         // corrected body with the same id may still be processed.
         answer = { status: 400, body: { error: 'invalid_payload', reason: 'request_id_mismatch' } }
-        deterministic = false
+        isDeterministic = false
       } else {
         const disconnect = new AbortController()
         const stopWatching = watchClientDisconnect(req, res, disconnect)
@@ -377,7 +377,7 @@ async function handleSelectorTransfer(
             status: 403,
             body: { error: PROFILE_REVOKED_ERROR, retryable: false }
           }
-          deterministic = false
+          isDeterministic = false
         } else {
           switch (outcome.status) {
             case 'saved':
@@ -391,7 +391,7 @@ async function handleSelectorTransfer(
                   staged: outcome.staged
                 }
               }
-              deterministic = true
+              isDeterministic = true
               break
             case 'invalid_payload':
               answer =
@@ -401,28 +401,28 @@ async function handleSelectorTransfer(
                       status: 400,
                       body: { error: 'invalid_payload', reason: outcome.reason }
                     }
-              deterministic = true
+              isDeterministic = true
               break
             case 'unknown_site':
               answer = { status: 403, body: { error: 'unknown_site' } }
-              deterministic = true
+              isDeterministic = true
               break
             case 'ambiguous_site':
               answer = { status: 403, body: { error: 'ambiguous_site', retryable: false } }
-              deterministic = true
+              isDeterministic = true
               break
             case 'cancelled':
               // The client went away before the write started. Nothing is
               // committed (a completed save returns `saved` instead), and the
               // request id is not remembered so a reconnect can retry.
               answer = { status: 499, body: { error: 'cancelled', retryable: false } }
-              deterministic = false
+              isDeterministic = false
               break
             case 'save_failed':
               // The config write lost its CAS race or failed. Never answer with
               // success; the same pick may be retried under the same request id.
               answer = { status: 500, body: { error: 'save_failed', retryable: true } }
-              deterministic = false
+              isDeterministic = false
               break
           }
         }
@@ -433,9 +433,9 @@ async function handleSelectorTransfer(
       // network failure to the extension and hides the real cause.
       Logger.error('[NativeMessaging] Failed to handle the selector transfer:', error)
       answer = { status: 500, body: { error: 'internal_error' } }
-      deterministic = false
+      isDeterministic = false
     }
-    pending.settle(answer, deterministic)
+    pending.settle(answer, isDeterministic)
     sendJson(res, answer.status, answer.body)
   } catch (error) {
     // The signature was valid, so this is our own failure (a profile write, a

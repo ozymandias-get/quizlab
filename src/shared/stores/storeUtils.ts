@@ -16,10 +16,10 @@ export const createDebouncedStorageAdapter = <T>(delayMs = 250) => {
   const pending = new Map<string, string>()
 
   const flush = (key: string) => {
-    const value = pending.get(key)
-    if (value !== undefined) {
+    const pendingValue = pending.get(key)
+    if (pendingValue !== undefined) {
       try {
-        localStorage.setItem(key, value)
+        localStorage.setItem(key, pendingValue)
       } catch {}
       pending.delete(key)
     }
@@ -30,14 +30,14 @@ export const createDebouncedStorageAdapter = <T>(delayMs = 250) => {
     }
   }
 
-  const flushAll = () => {
+  const handleFlushAll = () => {
     for (const k of pending.keys()) flush(k)
   }
 
   if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', flushAll)
+    window.addEventListener('beforeunload', handleFlushAll)
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flushAll()
+      if (document.visibilityState === 'hidden') handleFlushAll()
     })
   }
 

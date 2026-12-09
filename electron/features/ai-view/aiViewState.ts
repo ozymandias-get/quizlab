@@ -245,26 +245,26 @@ export function snapshotOf(entry: ManagedAiView): AiViewStateSnapshot {
  * truth without the renderer having to re-attach.
  */
 export function commitLoadState(entry: ManagedAiView, change: AiViewLoadStateChange): void {
-  let changed = false
+  let hasChanged = false
 
   if (change.documentChanged) entry.documentRevision += 1
   if (change.currentUrl) entry.currentUrl = change.currentUrl
   if (change.isLoading !== undefined && change.isLoading !== entry.isLoading) {
     entry.isLoading = change.isLoading
-    changed = true
+    hasChanged = true
   }
   if (change.hasLoadedOnce !== undefined && change.hasLoadedOnce !== entry.hasLoadedOnce) {
     entry.hasLoadedOnce = change.hasLoadedOnce
-    changed = true
+    hasChanged = true
   }
   if (change.error !== undefined) {
     const before = entry.loadError
     entry.loadError = change.error
-    if (before?.code !== entry.loadError?.code) changed = true
-    if (before?.description !== entry.loadError?.description) changed = true
+    if (before?.code !== entry.loadError?.code) hasChanged = true
+    if (before?.description !== entry.loadError?.description) hasChanged = true
   }
 
-  if (!changed) return
+  if (!hasChanged) return
   emit({ viewId: entry.viewId, kind: 'state', ...snapshotOf(entry) })
 }
 

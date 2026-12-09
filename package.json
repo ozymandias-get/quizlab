@@ -357,7 +357,9 @@
       "src/**/*.{ts,tsx,css}",
       "electron/**/*.{ts,tsx}",
       "shared/**/*.ts",
-      "scripts/**/*.{mjs,mts}"
+      "scripts/**/*.{mjs,mts}",
+      "scripts/**/*.cjs",
+      "config/**/*.cjs"
     ],
     "ignoreDependencies": [
       "@doyensec/electronegativity"

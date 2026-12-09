@@ -123,7 +123,7 @@ function AiViewSurface({
     if (previousActiveTabRef.current === activeTabId) return
     previousActiveTabRef.current = activeTabId
     // Closing the last tab is a switch to "no tab": clear any veil state,
-    // otherwise `overlayBlocksViews` can stay true and hide every native view.
+    // otherwise `isOverlayBlockingViews` can stay true and hide every native view.
     setSwitchingTabId(activeTabId || null)
     if (!activeTabId) return
     const timer = window.setTimeout(() => setSwitchingTabId(null), 500)
@@ -133,7 +133,7 @@ function AiViewSurface({
   const switchingTab = switchingTabId
     ? (tabs.find((tab) => tab.id === switchingTabId) ?? null)
     : null
-  const overlayBlocksViews = isOverlayActive || isRevealInProgress || switchingTabId !== null
+  const isOverlayBlockingViews = isOverlayActive || isRevealInProgress || switchingTabId !== null
 
   const aliveSet = useMemo(() => new Set(aliveTabIds), [aliveTabIds])
 
@@ -150,7 +150,7 @@ function AiViewSurface({
             tab={tab}
             isActive={isActive}
             isSurfaceActive={isSurfaceActive}
-            isOverlayActive={overlayBlocksViews}
+            isOverlayActive={isOverlayBlockingViews}
             restoredUrl={getRestoredUrl(tab.id, tab.modelId)}
             urlRequest={tabUrlRequests[tab.id]}
             onUrlRequestHandled={clearTabUrlRequest}
@@ -164,7 +164,7 @@ function AiViewSurface({
       activeTabId,
       showHome,
       isSurfaceActive,
-      overlayBlocksViews,
+      isOverlayBlockingViews,
       getRestoredUrl,
       tabUrlRequests,
       clearTabUrlRequest,

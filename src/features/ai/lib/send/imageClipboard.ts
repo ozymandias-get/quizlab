@@ -52,10 +52,10 @@ export async function acquireClipboardLease(): Promise<() => void> {
   const previous = clipboardLeaseTail
   clipboardLeaseTail = previous.then(() => current)
   await previous
-  let released = false
+  let isReleased = false
   return () => {
-    if (released) return
-    released = true
+    if (isReleased) return
+    isReleased = true
     release()
   }
 }
@@ -85,8 +85,8 @@ interface ClipboardRestore {
 
 export function createClipboardRestore(diagnostics?: AiSendDiagnostics): ClipboardRestore {
   const scopeId = nextClipboardScopeId()
-  let pasteCompleted = false
-  let restored = false
+  let hasPasteCompleted = false
+  let isRestored = false
   let restorePromise: Promise<void> | null = null
 
   const recordRestoreFailure = (cause: unknown) => {
@@ -99,7 +99,7 @@ export function createClipboardRestore(diagnostics?: AiSendDiagnostics): Clipboa
   const runRestore = async () => {
     const startedAt = nowMs()
     try {
-      if (pasteCompleted) await sleep(RESTORE_SETTLE_MS)
+      if (hasPasteCompleted) await sleep(RESTORE_SETTLE_MS)
       const api = getElectronApi()
       if (api?.restoreClipboard) {
         // `false` = bu kapsam için snapshot yok (bozuk/çalınmış sahiplik) —
@@ -117,14 +117,14 @@ export function createClipboardRestore(diagnostics?: AiSendDiagnostics): Clipboa
       if (diagnostics) {
         diagnostics.timings.clipboardRestoreMs = roundMs(nowMs() - startedAt)
       }
-      restored = true
+      isRestored = true
     }
   }
 
   return {
     scopeId,
     markPasteCompleted() {
-      pasteCompleted = true
+      hasPasteCompleted = true
     },
     restore() {
       if (!restorePromise) {
@@ -133,7 +133,7 @@ export function createClipboardRestore(diagnostics?: AiSendDiagnostics): Clipboa
       return restorePromise
     },
     get pending() {
-      return !restored
+      return !isRestored
     }
   }
 }
@@ -154,11 +154,11 @@ export async function copyImageToClipboardWithRetry(params: {
   const { copyImageToClipboard, imageDataUrl, scope, diagnostics } = params
 
   const clipboardStartedAt = nowMs()
-  let copied = false
+  let hasCopied = false
   for (let attempt = 0; attempt < CLIPBOARD_COPY_ATTEMPTS; attempt++) {
     try {
-      copied = await copyImageToClipboard(imageDataUrl, scope)
-      if (copied) break
+      hasCopied = await copyImageToClipboard(imageDataUrl, scope)
+      if (hasCopied) break
     } catch (clipboardError) {
       reportSuppressedError('imageSend.clipboardCopy', { cause: clipboardError })
     }
@@ -172,5 +172,5 @@ export async function copyImageToClipboardWithRetry(params: {
     (diagnostics.timings.clipboardMs ?? 0) + (nowMs() - clipboardStartedAt)
   )
 
-  return copied
+  return hasCopied
 }

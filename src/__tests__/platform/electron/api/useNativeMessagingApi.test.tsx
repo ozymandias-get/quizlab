@@ -101,7 +101,7 @@ describe('useNativeMessagingApi', () => {
   ])('reports an error when the %s API is not available', async (_label, run) => {
     vi.mocked(getElectronApi).mockReturnValue({} as any)
 
-    await expect(run()).rejects.toThrow('Electron API not available')
+    await expect(run()).rejects.toThrow('Electron API is not available')
   })
 
   it('forgets a Chrome profile through the main process', async () => {

@@ -104,7 +104,7 @@ export function registerScreenshotHandlers() {
       // Declared outside the try so the finally below can unwind a snapshot that
       // was taken for a write which never landed.
       let pushedEntry: ClipboardSnapshot | null = null
-      let writeSucceeded = false
+      let hasWriteSucceeded = false
       const hasValidScope =
         scope === undefined || (typeof scope === 'string' && CLIPBOARD_SCOPE_PATTERN.test(scope))
 
@@ -169,10 +169,10 @@ export function registerScreenshotHandlers() {
           let lastError: unknown = null
           for (let attempt = 0; attempt < 3; attempt++) {
             if (attempt > 0) {
-              const stillOwned = hasBorrowCycleWrittenImage()
+              const isStillOwned = hasBorrowCycleWrittenImage()
                 ? await clipboardStillHoldsAppImage()
                 : await clipboardStillMatches(reservation.entry)
-              if (!stillOwned) {
+              if (!isStillOwned) {
                 Logger.warn('[Clipboard] Copy retry stopped: clipboard ownership changed')
                 return { ok: false, reservation, ownershipLost: true }
               }
@@ -194,7 +194,7 @@ export function registerScreenshotHandlers() {
         })
 
         pushedEntry = writeResult.reservation.pushed ? writeResult.reservation.entry : null
-        writeSucceeded = writeResult.ok
+        hasWriteSucceeded = writeResult.ok
         if (!writeResult.ok) {
           if ('lastError' in writeResult && writeResult.lastError) {
             Logger.error('[Clipboard] Copy failed after retries:', writeResult.lastError)
@@ -214,7 +214,7 @@ export function registerScreenshotHandlers() {
         // girdi stack'i doldurur. Kapsamlı akışta girdi sahipliği korunur:
         // pipeline'ın `finally`'si restore(scope) ile onu zaten çözer ve
         // panoya hiç dokunulmamış olsa bile sahiplik defteri temiz kapanır.
-        if (pushedEntry && !writeSucceeded && !scope) {
+        if (pushedEntry && !hasWriteSucceeded && !scope) {
           discardClipboardSnapshot(pushedEntry)
         }
       }

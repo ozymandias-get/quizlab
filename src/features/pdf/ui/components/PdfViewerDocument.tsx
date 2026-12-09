@@ -113,14 +113,14 @@ function PdfViewerDocument(props: PdfViewerDocumentProps) {
     //
     // Odağın açılışta zaten yok olması (ör. menü klavyeyle açıldı) bir iptal
     // değildir: yalnızca "önce vardı, sonra gitti" geçişi kapatır.
-    let hadFocus = document.hasFocus()
+    let hasHadFocus = document.hasFocus()
     const focusPoll = window.setInterval(() => {
-      const focused = document.hasFocus()
-      if (focused) {
-        hadFocus = true
+      const isFocused = document.hasFocus()
+      if (isFocused) {
+        hasHadFocus = true
         return
       }
-      if (hadFocus) dismissSelection()
+      if (hasHadFocus) dismissSelection()
     }, 150)
     window.addEventListener('blur', handleFocusLoss)
     document.addEventListener('keydown', handleKeyDown)

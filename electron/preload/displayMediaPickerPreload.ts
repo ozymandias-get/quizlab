@@ -24,9 +24,9 @@ const SOURCES = sourcesCh ?? 'display-media-picker:sources'
 type SourceRow = { id: string; name: string; thumbnailDataUrl: string }
 
 contextBridge.exposeInMainWorld('displayMediaPicker', {
-  onSources: (cb: (sources: SourceRow[]) => void) => {
+  onSources: (sourcesCallback: (sources: SourceRow[]) => void) => {
     ipcRenderer.once(SOURCES, (_e, sources: SourceRow[]) => {
-      cb(sources)
+      sourcesCallback(sources)
     })
   },
   select: (index: number) => ipcRenderer.send(SELECT, index),

@@ -191,10 +191,10 @@ export function usePdfCaptureActions({
         pdfUrlRef.current === pdfUrlAtCaptureTime
       // A superseded request is a normal outcome of fast page/document
       // switching, not an error. Say it once so the button does not look dead.
-      let cancelNotified = false
+      let hasCancelBeenNotified = false
       const notifyCancelled = () => {
-        if (cancelNotified || !mountedRef.current) return
-        cancelNotified = true
+        if (hasCancelBeenNotified || !mountedRef.current) return
+        hasCancelBeenNotified = true
         showInfo('toast_capture_cancelled')
       }
       Logger.info(
@@ -344,7 +344,7 @@ export function usePdfCaptureActions({
         // blobUrl -> dataUrl fetch round-trip (which can fail if the blob
         // URL is revoked or fetch is blocked). Use captureCanvasAsBlob's own
         // area threshold to pick JPEG for large canvases.
-        let queued = false
+        let isQueued = false
         try {
           const area = targetCanvas.width * targetCanvas.height
           const isLarge = area > DEFAULT_MAX_CANVAS_AREA
@@ -356,11 +356,11 @@ export function usePdfCaptureActions({
           if (!isCurrentCapture()) return
           if (dataUrl) {
             onFullPageCapture(dataUrl, buildFullPageMeta(pageAtCaptureTime), actionPoint)
-            queued = true
+            isQueued = true
           }
         } catch {}
 
-        if (!queued) {
+        if (!isQueued) {
           let result
           try {
             result = await captureCanvasAsBlob(targetCanvas)

@@ -46,43 +46,43 @@ export function isAllowedMainFrameUrl(rawUrl: string) {
     return cached
   }
 
-  let allowed = false
+  let isAllowed = false
   // A verdict is only cacheable when the check actually ran to completion. A
   // parse failure or a throw from the path comparison is not a decision about
   // this URL — it is a failure to decide — and caching it would freeze a
   // transient failure into a permanent "denied" for the rest of the session.
-  let decided = false
+  let hasDecided = false
   try {
     const parsed = new URL(rawUrl)
 
     if (isDev) {
-      allowed = DEV_SERVER_ORIGIN !== null && parsed.origin === DEV_SERVER_ORIGIN
+      isAllowed = DEV_SERVER_ORIGIN !== null && parsed.origin === DEV_SERVER_ORIGIN
     } else if (parsed.protocol === 'file:') {
       const targetPath = path.normalize(fileURLToPath(parsed))
       const distRoot = path.normalize(path.join(app.getAppPath(), 'dist'))
       const relativePath = path.relative(distRoot, targetPath)
-      allowed =
+      isAllowed =
         relativePath === '' ||
         (relativePath !== '..' &&
           !relativePath.startsWith(`..${path.sep}`) &&
           !path.isAbsolute(relativePath))
     }
-    decided = true
+    hasDecided = true
   } catch {
-    allowed = false
-    decided = false
+    isAllowed = false
+    hasDecided = false
   }
 
-  if (decided) {
+  if (hasDecided) {
     if (mainFrameUrlCache.size >= MAX_MAIN_FRAME_URL_CACHE_SIZE) {
       const oldestKey = mainFrameUrlCache.keys().next().value
       if (oldestKey !== undefined) {
         mainFrameUrlCache.delete(oldestKey)
       }
     }
-    mainFrameUrlCache.set(cacheKey, allowed)
+    mainFrameUrlCache.set(cacheKey, isAllowed)
   }
-  return allowed
+  return isAllowed
 }
 
 async function openExternalUrl(rawUrl: string) {

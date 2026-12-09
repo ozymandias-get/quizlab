@@ -167,10 +167,10 @@ export function useNativePdfSearch({
     // exception: it empties the overlay but deliberately leaves both the error
     // and the count untouched, because nothing was measured there. This is also
     // the path every geometry invalidation takes.
-    const clearSearchOverlay = (resetMatchCount: boolean) => {
+    const clearSearchOverlay = (shouldResetMatchCount: boolean) => {
       layer.replaceChildren()
       setSearchError(null)
-      if (resetMatchCount) setMatchCount(0)
+      if (shouldResetMatchCount) setMatchCount(0)
     }
     if (!enabled || !keyword.trim()) {
       clearSearchOverlay(true)

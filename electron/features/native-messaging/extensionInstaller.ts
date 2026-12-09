@@ -252,8 +252,8 @@ export class BundledExtensionInstaller {
     markerPath: string,
     source: InspectedBundle
   ): Promise<void> {
-    const hadTarget = await this.pathExists(this.targetDirectory)
-    if (hadTarget) {
+    const hasExistingTarget = await this.pathExists(this.targetDirectory)
+    if (hasExistingTarget) {
       // A stale backup from an earlier successful update is not a fallback for
       // this one; the current target is.
       await this.removeTree(backupPath)
@@ -273,7 +273,7 @@ export class BundledExtensionInstaller {
     } catch (error) {
       // Put the working copy back. If even that fails, the backup stays where
       // it is and the next install restores it; the old files are not lost.
-      const restoreError = hadTarget
+      const restoreError = hasExistingTarget
         ? await this.restoreBackup(backupPath).catch((restoreFailure: unknown) => restoreFailure)
         : null
       await this.removeTree(stagingPath)
@@ -352,8 +352,8 @@ export class BundledExtensionInstaller {
         return
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code
-        const retryable = code === 'EPERM' || code === 'EACCES' || code === 'EBUSY'
-        if (!retryable || attempt === RENAME_ATTEMPTS) throw error
+        const isRetryable = code === 'EPERM' || code === 'EACCES' || code === 'EBUSY'
+        if (!isRetryable || attempt === RENAME_ATTEMPTS) throw error
         await delay(RENAME_RETRY_DELAY_MS)
       }
     }

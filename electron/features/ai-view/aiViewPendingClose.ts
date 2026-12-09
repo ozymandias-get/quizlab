@@ -86,18 +86,18 @@ function waitForPendingGuestClose(record: PendingGuestClose): Promise<boolean> {
   if (record.closeFailed) return Promise.resolve(false)
 
   return new Promise((resolve) => {
-    let settled = false
+    let isSettled = false
     let timeout: NodeJS.Timeout | null = null
 
-    const finish = (destroyed: boolean) => {
-      if (settled) return
-      settled = true
+    const finish = (isDestroyed: boolean) => {
+      if (isSettled) return
+      isSettled = true
       record.waiters.delete(finish)
       if (timeout) {
         clearTimeout(timeout)
         timeout = null
       }
-      resolve(destroyed)
+      resolve(isDestroyed)
     }
 
     record.waiters.add(finish)

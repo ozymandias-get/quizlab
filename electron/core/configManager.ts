@@ -86,10 +86,10 @@ export class ConfigManager<T extends object> {
     return result
   }
 
-  public async read(force: boolean = false): Promise<T> {
+  public async read(shouldForce: boolean = false): Promise<T> {
     return this.enqueue(async () => {
-      if (this.cache && !force) return this.cache
-      if (force) {
+      if (this.cache && !shouldForce) return this.cache
+      if (shouldForce) {
         this.fileEnsured = false
       }
       try {

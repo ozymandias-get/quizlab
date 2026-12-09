@@ -14,13 +14,13 @@ import { reportSuppressedError } from '@shared/lib/logger'
 
 type Handler = (event: AiViewEvent) => void
 
-const handlers = new Set<Handler>()
+const eventHandlers = new Set<Handler>()
 let unsubscribe: (() => void) | null = null
 
-function dispatch(event: AiViewEvent): void {
-  for (const handler of handlers) {
+function handleAiViewEvent(event: AiViewEvent): void {
+  for (const eventHandler of eventHandlers) {
     try {
-      handler(event)
+      eventHandler(event)
     } catch (error) {
       reportSuppressedError('aiView.eventHandler', { cause: error })
     }
@@ -36,20 +36,20 @@ export function getAiViewClient() {
 }
 
 export function subscribeAiViewEvents(handler: Handler): () => void {
-  handlers.add(handler)
+  eventHandlers.add(handler)
 
   if (!unsubscribe) {
     const client = getAiViewClient()
     if (!client) {
-      handlers.delete(handler)
-      return () => handlers.delete(handler)
+      eventHandlers.delete(handler)
+      return () => eventHandlers.delete(handler)
     }
-    unsubscribe = client.onEvent(dispatch)
+    unsubscribe = client.onEvent(handleAiViewEvent)
   }
 
   return () => {
-    handlers.delete(handler)
-    if (handlers.size === 0 && unsubscribe) {
+    eventHandlers.delete(handler)
+    if (eventHandlers.size === 0 && unsubscribe) {
       unsubscribe()
       unsubscribe = null
     }

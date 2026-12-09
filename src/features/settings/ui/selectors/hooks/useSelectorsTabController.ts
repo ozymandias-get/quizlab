@@ -251,7 +251,7 @@ export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabCo
     clearPendingTestTimeout()
 
     const abort = new AbortController()
-    let timedOut = false
+    let hasTimedOut = false
     let timeout: ReturnType<typeof setTimeout> | null = null
 
     const reportFailure = (message: string) => {
@@ -261,7 +261,7 @@ export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabCo
 
     const run = async () => {
       timeout = setTimeout(() => {
-        timedOut = true
+        hasTimedOut = true
         abort.abort()
         reportFailure(t('selectors_test_open_tab_timeout'))
       }, OPEN_TAB_TEST_TIMEOUT_MS)
@@ -283,7 +283,7 @@ export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabCo
         if (abort.signal.aborted) return
         await executeSelectorTest(pending.selectorEntry, pending.cardId, contentController)
       } catch (err) {
-        if (timedOut) return
+        if (hasTimedOut) return
         if (abort.signal.aborted) {
           // The user switched away or closed the tab while waiting; put the
           // card back to a neutral state instead of leaving a spinner forever.

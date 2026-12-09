@@ -12,8 +12,8 @@ const MAX_CHALLENGES = 32
 export class NativeMessagingRepairChallenges {
   private readonly challenges = new Map<string, RepairChallenge>()
 
-  issue(profileId: string, profileRevoked: boolean): string | null {
-    if (!profileRevoked) return null
+  issue(profileId: string, isProfileRevoked: boolean): string | null {
+    if (!isProfileRevoked) return null
 
     const now = Date.now()
     for (const [key, entry] of this.challenges) {

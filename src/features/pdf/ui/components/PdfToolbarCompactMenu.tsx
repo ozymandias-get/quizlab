@@ -112,10 +112,10 @@ function PdfToolbarCompactMenu({
       // the window: the trigger sits near the *left* edge in this toolbar, so
       // a right-aligned menu would hang off-screen instead of fixing anything.
       const spaceToRight = window.innerWidth - triggerRect.left
-      const overflowsRight = menuRect.width > 0 && spaceToRight < menuRect.width + MENU_GAP
+      const isOverflowingRight = menuRect.width > 0 && spaceToRight < menuRect.width + MENU_GAP
       const canFlipLeft = triggerRect.right - menuRect.width - MENU_GAP >= 0
       setVertical(nextVertical)
-      setHorizontal(overflowsRight && canFlipLeft ? 'right' : 'left')
+      setHorizontal(isOverflowingRight && canFlipLeft ? 'right' : 'left')
     }
   }, [isOpen])
 
@@ -207,18 +207,18 @@ function PdfToolbarCompactMenu({
           {isNarrowToolbar && (
             <ZoomOut>
               {(zoomProps) => {
-                const atMin = isPdfZoomAtMinScale(zoomProps.scale)
+                const isAtMinScale = isPdfZoomAtMinScale(zoomProps.scale)
                 return (
                   <MenuItem
                     icon={<ZoomOutIcon />}
-                    disabled={atMin}
+                    disabled={isAtMinScale}
                     onClick={() => {
-                      if (atMin) return
+                      if (isAtMinScale) return
                       zoomProps.onClick()
                       close(true)
                     }}
                   >
-                    {atMin ? t('zoom_min_reached') : t('zoom_out')}
+                    {isAtMinScale ? t('zoom_min_reached') : t('zoom_out')}
                   </MenuItem>
                 )
               }}
@@ -227,18 +227,18 @@ function PdfToolbarCompactMenu({
           {isNarrowToolbar && (
             <ZoomIn>
               {(zoomProps) => {
-                const atMax = isPdfZoomAtMaxScale(zoomProps.scale)
+                const isAtMaxScale = isPdfZoomAtMaxScale(zoomProps.scale)
                 return (
                   <MenuItem
                     icon={<ZoomInIcon />}
-                    disabled={atMax}
+                    disabled={isAtMaxScale}
                     onClick={() => {
-                      if (atMax) return
+                      if (isAtMaxScale) return
                       zoomProps.onClick()
                       close(true)
                     }}
                   >
-                    {atMax ? t('zoom_max_reached') : t('zoom_in')}
+                    {isAtMaxScale ? t('zoom_max_reached') : t('zoom_in')}
                   </MenuItem>
                 )
               }}

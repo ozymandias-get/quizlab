@@ -54,11 +54,11 @@ export function registerLivePartition(partition: string): () => void {
   if (!key) return () => {}
 
   livePartitions.set(key, (livePartitions.get(key) ?? 0) + 1)
-  let released = false
+  let isReleased = false
 
   return () => {
-    if (released) return
-    released = true
+    if (isReleased) return
+    isReleased = true
 
     const count = livePartitions.get(key) ?? 0
     if (count <= 1) livePartitions.delete(key)
@@ -95,11 +95,11 @@ export function tryBeginPartitionCleanup(partition: string): (() => void) | null
 
   const lease = createLease()
   cleanupLeases.set(key, lease)
-  let released = false
+  let isReleased = false
 
   return () => {
-    if (released) return
-    released = true
+    if (isReleased) return
+    isReleased = true
     if (cleanupLeases.get(key) === lease) {
       cleanupLeases.delete(key)
       lease.resolve()

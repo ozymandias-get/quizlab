@@ -548,7 +548,7 @@ export function stopPdfCleanupInterval(): void {
   }
 }
 
-export const clearAllPdfPaths = () => {
+export function clearAllPdfPaths(): void {
   pdfRegistry.clear()
   sessionAllowedPdfPaths.clear()
 }

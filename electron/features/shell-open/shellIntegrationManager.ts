@@ -285,19 +285,19 @@ export function createShellIntegrationManager(adapter: ShellIntegrationAdapter) 
     // A packaged build must point at its own executable. A DEV build only
     // checks that the existing entry still resolves to an executable, so
     // showing the status never implies the user's PROD entry is broken.
-    const executableOk = canModify
+    const isExecutableOk = canModify
       ? sameExecutable(parsed.executable, env.exePath) && adapter.exists(env.exePath)
       : adapter.exists(parsed.executable)
 
-    if (!executableOk || !label) {
+    if (!isExecutableOk || !label) {
       return { ...base, installed: true, label, state: 'repair' }
     }
 
     return { ...base, installed: true, label, state: 'enabled' }
   }
 
-  async function writePreference(enabled: boolean): Promise<void> {
-    const expected = enabled ? '1' : '0'
+  async function writePreference(isEnabled: boolean): Promise<void> {
+    const expected = isEnabled ? '1' : '0'
     await adapter.run(['add', PREFERENCE_KEY, '/v', PREFERENCE_VALUE, '/d', expected, '/f'])
     // The preference is the installer's only record of user intent. Never
     // continue with the shell keys unless the write is readable back.

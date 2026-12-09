@@ -62,17 +62,17 @@ const PdfThumbnail = memo(function PdfThumbnail({
     if (!isVisible) return
     const canvas = canvasRef.current
     if (!canvas) return
-    let cancelled = false
+    let isCancelled = false
     const controller = new AbortController()
     void renderPageThumbnail(pageNumber, canvas, THUMBNAIL_RENDER_WIDTH, controller.signal)
       .then(() => {
-        if (!cancelled) setHasRendered(true)
+        if (!isCancelled) setHasRendered(true)
       })
       .catch(() => {
-        if (!cancelled) setHasFailed(true)
+        if (!isCancelled) setHasFailed(true)
       })
     return () => {
-      cancelled = true
+      isCancelled = true
       controller.abort()
     }
   }, [isVisible, pageNumber, renderPageThumbnail])

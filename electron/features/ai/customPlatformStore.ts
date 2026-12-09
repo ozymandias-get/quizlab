@@ -42,6 +42,6 @@ export function getCustomPlatformStore(): ConfigManager<CustomPlatformsMap> {
   return store
 }
 
-export async function readCustomPlatforms(force = false): Promise<CustomPlatformsMap> {
-  return filterLegacySitePlatforms(await getCustomPlatformStore().read(force))
+export async function readCustomPlatforms(shouldForce = false): Promise<CustomPlatformsMap> {
+  return filterLegacySitePlatforms(await getCustomPlatformStore().read(shouldForce))
 }

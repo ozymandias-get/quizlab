@@ -27,7 +27,7 @@ describe('useSettings', () => {
 
     mockUseAppVersion.mockReturnValue({ data: '1.2.3' })
     mockUseUpdate.mockReturnValue({
-      updateAvailable: false,
+      hasUpdateAvailable: false,
       updateInfo: null,
       isCheckingUpdate: false,
       hasCheckedUpdate: false,
@@ -54,10 +54,10 @@ describe('useSettings', () => {
     ['error', { updateInfo: { error: 'Network Error' }, isCheckingUpdate: false }],
     [
       'available',
-      { updateAvailable: true, updateInfo: { version: '2.0.0' }, isCheckingUpdate: false }
+      { hasUpdateAvailable: true, updateInfo: { version: '2.0.0' }, isCheckingUpdate: false }
     ],
-    ['latest', { updateAvailable: false, hasCheckedUpdate: true, isCheckingUpdate: false }],
-    ['idle', { updateAvailable: false, hasCheckedUpdate: false, isCheckingUpdate: false }]
+    ['latest', { hasUpdateAvailable: false, hasCheckedUpdate: true, isCheckingUpdate: false }],
+    ['idle', { hasUpdateAvailable: false, hasCheckedUpdate: false, isCheckingUpdate: false }]
   ])('derives updateStatus %s from the update context', (expected, updateContext) => {
     mockUseUpdate.mockReturnValue({
       updateInfo: null,
@@ -72,7 +72,7 @@ describe('useSettings', () => {
 
   it('forwards the update info alongside the available status', () => {
     mockUseUpdate.mockReturnValue({
-      updateAvailable: true,
+      hasUpdateAvailable: true,
       updateInfo: { version: '2.0.0' },
       isCheckingUpdate: false,
       hasCheckedUpdate: false,

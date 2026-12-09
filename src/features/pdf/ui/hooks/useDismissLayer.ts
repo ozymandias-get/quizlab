@@ -64,7 +64,7 @@ export function useDismissLayer({
   const onEscapeRef = useRef(onEscape)
   onEscapeRef.current = onEscape
 
-  const escapeEnabled = onEscape !== undefined
+  const isEscapeEnabled = onEscape !== undefined
 
   useEffect(() => {
     if (!isOpen) return
@@ -88,19 +88,19 @@ export function useDismissLayer({
       event.preventDefault()
       onEscapeRef.current?.()
     }
-    if (escapeEnabled) window.addEventListener('keydown', handleKeyDown, true)
+    if (isEscapeEnabled) window.addEventListener('keydown', handleKeyDown, true)
 
     return () => {
       document.removeEventListener(eventType, handleOutsidePress, capture)
       if (dismissOnScroll) window.removeEventListener('scroll', handleScroll, true)
       if (dismissOnResize) window.removeEventListener('resize', handleResize)
-      if (escapeEnabled) window.removeEventListener('keydown', handleKeyDown, true)
+      if (isEscapeEnabled) window.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [
     isOpen,
     eventType,
     capture,
-    escapeEnabled,
+    isEscapeEnabled,
     dismissOnScroll,
     dismissOnResize,
     dismissWhenContainerMissing

@@ -93,7 +93,7 @@ function getSourceFingerprint(
 ): AiSelectorConfig['inputFingerprint'] {
   const primary = getLocatorFingerprint(config, kind)
   const staged = config.repair?.[kind] ?? null
-  const stagedMatched = isStagedMatched(
+  const hasStagedMatch = isStagedMatched(
     staged,
     diagnostics?.recovered,
     diagnostics?.matchedSelector
@@ -102,7 +102,7 @@ function getSourceFingerprint(
   // staged selector, the primary fingerprint must not replace it: the two may
   // describe different elements and the next send would then reject the staged
   // selector against the primary's identity.
-  if (stagedMatched && staged?.sourceFingerprint) return staged.sourceFingerprint
+  if (hasStagedMatch && staged?.sourceFingerprint) return staged.sourceFingerprint
   // A first-discovery candidate may be staged before any primary/fingerprint
   // exists. Reusing the candidate's own fingerprint keeps its identity stable so
   // real successes accumulate instead of resetting the streak every send.
@@ -174,13 +174,13 @@ function evaluateLocator(params: {
     ? (locatorDiagnostics.matchedSelector as string)
     : null
   const staged = config.repair?.[kind] ?? null
-  const stagedMatched = isStagedMatched(staged, locatorDiagnostics.recovered, matchedSelector)
+  const hasStagedMatch = isStagedMatched(staged, locatorDiagnostics.recovered, matchedSelector)
   // The runtime may resolve any bounded alternative of the same staged bundle.
   // The candidate's declared selector is the stable identity for the streak;
   // using the particular alternative that won this send would reset the
   // counter every time the browser picked a different alias for one element.
   const stagedIdentitySelector =
-    stagedMatched && staged?.selector && isPersistableSelector(staged.selector)
+    hasStagedMatch && staged?.selector && isPersistableSelector(staged.selector)
       ? staged.selector
       : null
   const stableSelector = stagedIdentitySelector ?? reportedStableSelector
@@ -215,11 +215,11 @@ function evaluateLocator(params: {
   const previous = getRepairCandidate(config.repair, kind)
   const sourceFingerprint = getSourceFingerprint(config, kind, locatorDiagnostics, previous)
   const primaryKey = getLocatorSelectorKeys(kind).primary
-  const primarySelector = config[primaryKey] === stableSelector
+  const isPrimarySelector = config[primaryKey] === stableSelector
   const primaryFingerprint = getLocatorFingerprint(config, kind)
-  const identityChanged =
-    stagedMatched && !sameFingerprintIdentity(sourceFingerprint, primaryFingerprint)
-  if (primarySelector && !identityChanged) {
+  const hasIdentityChanged =
+    hasStagedMatch && !sameFingerprintIdentity(sourceFingerprint, primaryFingerprint)
+  if (isPrimarySelector && !hasIdentityChanged) {
     return { candidate: null, reason: 'selector_unchanged', shouldPersist: false }
   }
 
@@ -375,12 +375,12 @@ export function evaluateSelectorRepairEvidence(
   const patch: AiSelectorConfig = {}
   let shouldPersist = false
   let promoted = false
-  let needsRepick = false
+  let shouldRepick = false
   // A staged counter only reaches disk when it actually moved (a fresh
   // observation) or when a previously staged candidate was dropped. A healthy
   // primary produces no candidate and therefore no write at all, so the normal
   // path stays churn-free.
-  let repairStateChanged = false
+  let hasRepairStateChanged = false
 
   for (const kind of REPAIR_KINDS) {
     const evaluated = evaluateLocator({ config, diagnostics, kind, now })
@@ -395,7 +395,7 @@ export function evaluateSelectorRepairEvidence(
       if (config.repair?.[kind] && evaluated.reason !== 'not_recovered') {
         nextRepair[kind] = null
         repairIntent[kind] = 'clear'
-        repairStateChanged = true
+        hasRepairStateChanged = true
         shouldPersist = true
       }
       continue
@@ -407,21 +407,21 @@ export function evaluateSelectorRepairEvidence(
     }
     if (evaluated.shouldPersist) {
       repairIntent[kind] = 'update'
-      repairStateChanged = true
+      hasRepairStateChanged = true
       shouldPersist = true
     }
 
     const promotion = promoteLocator({ config, kind, candidate: evaluated.candidate, now })
     if (promotion.blocked) {
       reasons[kind] = 'flapping_repair'
-      needsRepick = true
+      shouldRepick = true
       continue
     }
     if (promotion.promoted) {
       promoted = true
       repairIntent[kind] = 'promote'
       shouldPersist = true
-      repairStateChanged = true
+      hasRepairStateChanged = true
       Object.assign(patch, promotion.patch)
       // A promoted selector is the new baseline: clear the staged counter so the
       // next drift starts from zero instead of immediately re-promoting.
@@ -435,7 +435,10 @@ export function evaluateSelectorRepairEvidence(
   }
 
   const repairState = nextRepair.input || nextRepair.button ? nextRepair : null
-  if (repairStateChanged && JSON.stringify(repairState) !== JSON.stringify(config.repair ?? null)) {
+  if (
+    hasRepairStateChanged &&
+    JSON.stringify(repairState) !== JSON.stringify(config.repair ?? null)
+  ) {
     patch.repair = repairState
     if (repairIntent.input || repairIntent.button) {
       patch.repairIntent = repairIntent
@@ -443,7 +446,7 @@ export function evaluateSelectorRepairEvidence(
     shouldPersist = true
   }
 
-  if (needsRepick && config.health !== 'needs_repick') {
+  if (shouldRepick && config.health !== 'needs_repick') {
     patch.health = 'needs_repick'
     shouldPersist = true
   }

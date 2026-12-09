@@ -198,7 +198,7 @@ export function compareDescriptorToFingerprint(
   // Strict anti-confusion guard for send buttons: dictation, voice mode,
   // microphone, and attachment controls must never pass as a send button.
   if (field === 'button') {
-    const descriptorIsSend =
+    const isDescriptorSend =
       descriptor.dataComposerSubmit === true ||
       hasSendLikeSignal([
         presentString(descriptor.ariaLabel),
@@ -207,9 +207,9 @@ export function compareDescriptorToFingerprint(
         presentString(descriptor.name),
         ...stringListOf(descriptor.classTokens)
       ])
-    const descriptorIsNonSend =
+    const isDescriptorNonSend =
       descriptor.hasDictationAttr === true || hasNonSendControlSignal(descriptorSignals)
-    if (descriptorIsNonSend && !descriptorIsSend) {
+    if (isDescriptorNonSend && !isDescriptorSend) {
       return 'insufficient'
     }
     if (
@@ -332,11 +332,11 @@ export function buildFingerprintFromDescriptor(
   const contentEditable = descriptor.contentEditable === true ? true : undefined
 
   if (field === 'button') {
-    const buttonLike =
+    const isButtonLike =
       tag === 'button' ||
       role === 'button' ||
       (tag === 'input' && (type === 'submit' || type === 'button'))
-    if (!buttonLike) return null
+    if (!isButtonLike) return null
     const signals = [ariaLabel, title, dataTestId, name, ...classTokens]
     const isNonSend = descriptor.hasDictationAttr === true || hasNonSendControlSignal(signals)
     const isSend =

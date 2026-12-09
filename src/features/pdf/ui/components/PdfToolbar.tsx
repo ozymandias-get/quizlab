@@ -93,9 +93,9 @@ function PdfToolbar({
   const resetSearchForOwner = usePdfSearchStore((s) => s.resetOwner)
   // A viewer only mirrors the shared query while it belongs to its document.
   // `null` means the bar was opened without a document yet.
-  const ownsSearch = searchOwnerId === null || searchOwnerId === documentId
-  const isSearchOpen = storeSearchOpen && ownsSearch
-  const searchKeyword = ownsSearch ? storeSearchKeyword : ''
+  const canMirrorSearch = searchOwnerId === null || searchOwnerId === documentId
+  const isSearchOpen = storeSearchOpen && canMirrorSearch
+  const searchKeyword = canMirrorSearch ? storeSearchKeyword : ''
   const searchKeywordRef = useRef(searchKeyword)
   searchKeywordRef.current = searchKeyword
   const searchOptionsRef = useRef({ caseSensitive, wholeWord })

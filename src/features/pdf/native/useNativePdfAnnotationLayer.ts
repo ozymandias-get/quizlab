@@ -29,7 +29,7 @@
  * layer's shape: `TextLayer` streams into a container and has to be stopped
  * mid-stream, while `AnnotationLayer.render()` builds every element synchronously and
  * awaits only the (empty, when there is no struct tree) aria pass. So the guards here
- * are the `cancelled` flag plus `destroy()`, not a cancellation signal.
+ * are the `isCancelled` flag plus `destroy()`, not a cancellation signal.
  *
  * `div` must be an `HTMLDivElement` and `page` must be the `PDFPageProxy` — the
  * element factory reads `page.view` when it normalises annotation points. That is
@@ -59,7 +59,7 @@
  *
  * The effect depends on `(enabled, engine, status, container, documentKey,
  * currentPage, scale)`. Any change, or unmount, destroys the live layer and empties
- * the container. Every DOM-touching call is guarded by `cancelled` **before** it
+ * the container. Every DOM-touching call is guarded by `isCancelled` **before** it
  * happens — never after — because the layer div outlives the effect: a late append
  * from a superseded run would land in the *new* page's box, and clearing the div from
  * a stale run would erase the page that is currently on screen.
@@ -187,7 +187,7 @@ export function useNativePdfAnnotationLayer({
     const engineInstance = engine()
     if (!engineInstance) return
 
-    let cancelled = false
+    let isCancelled = false
     let layer: AnnotationLayer | null = null
     let linkService: NativePdfLinkService | null = null
 
@@ -199,14 +199,14 @@ export function useNativePdfAnnotationLayer({
     void (async () => {
       try {
         const page = await engineInstance.manager.getPage(currentPage)
-        if (cancelled) return
+        if (isCancelled) return
 
         // One viewport, one scale: exactly what the canvas renderer used.
         const viewport = page.getViewport({ scale })
         // `display` is the intent this viewer means: it is what the canvas painted.
         // The print-only annotations are never seen here.
         const annotations = await page.getAnnotations({ intent: 'display' })
-        if (cancelled) return
+        if (isCancelled) return
 
         linkService = createNativePdfLinkService({
           getPdfDocument: () => engineInstance.manager.getDocument(),
@@ -234,13 +234,13 @@ export function useNativePdfAnnotationLayer({
         )
       } catch (error) {
         // A superseded run is not a failure, and neither is a destroyed engine.
-        if (cancelled) return
+        if (isCancelled) return
         setAnnotationLayerError(toNativePdfErrorMessage(error))
       }
     })()
 
     return () => {
-      cancelled = true
+      isCancelled = true
       // `destroy()` empties the div and drops every element the layer built; the
       // explicit `replaceChildren()` covers the window before the layer was
       // constructed, and is harmless afterwards.

@@ -73,14 +73,14 @@ function findColumnGutter(fragments: PdfTextFragment[]): number | null {
   }
 
   for (let x = start; x <= end; x += step) {
-    const crossing = narrow.some(
+    const isCrossing = narrow.some(
       (fragment) => fragment.left + EPSILON < x && fragment.right - EPSILON > x
     )
-    const leftCount = narrow.some((fragment) => fragment.right <= x + EPSILON)
-    const rightCount = narrow.some((fragment) => fragment.left >= x - EPSILON)
-    const free = !crossing && leftCount && rightCount
+    const hasLeftFragment = narrow.some((fragment) => fragment.right <= x + EPSILON)
+    const hasRightFragment = narrow.some((fragment) => fragment.left >= x - EPSILON)
+    const isFree = !isCrossing && hasLeftFragment && hasRightFragment
 
-    if (free) {
+    if (isFree) {
       runStart ??= x
     } else {
       closeRun(x)
@@ -213,25 +213,25 @@ export function segmentFragmentsByVerticalGaps(fragments: PdfTextFragment[]): Pd
 
   for (let index = 0; index < measured.length; index += 1) {
     const row = measured[index]
-    let cut = false
+    let shouldCut = false
 
     if (current.length > 0) {
       const gap = row.top - previousBottom
       if (gap > cutGap) {
-        cut = true
+        shouldCut = true
       } else if (index > 0) {
         const previous = measured[index - 1]
         const next = measured[index + 1]
-        const changed = row.signature !== previous.signature
+        const hasChanged = row.signature !== previous.signature
         // A layout change must be confirmed by the following row. Otherwise a
         // single missing column line, an indented list continuation or the last
         // row of a region would be treated as a new region.
-        const persists = next !== undefined && next.signature === row.signature
-        cut = changed && persists
+        const isSignaturePersisting = next !== undefined && next.signature === row.signature
+        shouldCut = hasChanged && isSignaturePersisting
       }
     }
 
-    if (cut) {
+    if (shouldCut) {
       segments.push(current)
       current = []
       previousBottom = Number.NEGATIVE_INFINITY

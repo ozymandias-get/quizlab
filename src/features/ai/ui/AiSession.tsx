@@ -187,9 +187,9 @@ const AiSession = memo(
       const pending = pendingNavigationRef.current
       if (!pending || !isSurfaceActive || isSleeping || !canHostRemoteView || !hasLoadedOnce) return
 
-      let cancelled = false
+      let isCancelled = false
       const isCurrentRequest = () =>
-        !cancelled && pendingNavigationRef.current?.nonce === pending.nonce
+        !isCancelled && pendingNavigationRef.current?.nonce === pending.nonce
 
       void (async () => {
         const api = getElectronApi()
@@ -202,20 +202,20 @@ const AiSession = memo(
         if (!isCurrentRequest()) return
 
         if (currentUrl !== pending.url) {
-          let loaded = await loadPending()
+          let isLoaded = await loadPending()
           if (!isCurrentRequest()) return
 
           // One bounded retry for a transient failure. The request stays pending
           // on the second failure; a later wake/request can retry it, but this
           // effect must not spin.
-          if (!loaded) {
+          if (!isLoaded) {
             await new Promise((resolve) => setTimeout(resolve, 750))
             if (!isCurrentRequest()) return
-            loaded = await loadPending()
+            isLoaded = await loadPending()
             if (!isCurrentRequest()) return
           }
 
-          if (!loaded) return
+          if (!isLoaded) return
         }
 
         // Only the request that is still current may clear the slot. A newer
@@ -230,7 +230,7 @@ const AiSession = memo(
         }
       })()
       return () => {
-        cancelled = true
+        isCancelled = true
       }
     }, [canHostRemoteView, entryOverride?.seq, hasLoadedOnce, isSleeping, isSurfaceActive, tab.id])
 

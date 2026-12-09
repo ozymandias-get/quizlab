@@ -145,7 +145,7 @@ export function usePdfTextActions({
 
     let timeoutId: ReturnType<typeof setTimeout> | null = null
     let frameId: number | null = null
-    let pointerStartedInsideContainer = false
+    let hasPointerStartedInsideContainer = false
     let scrollFreezeTimer: ReturnType<typeof setTimeout> | null = null
     let isScrolling = false
 
@@ -187,13 +187,13 @@ export function usePdfTextActions({
      */
     const shouldSkipPointerPress = (): boolean => {
       if (!isScrolling && isSelectionEnabled()) return false
-      pointerStartedInsideContainer = false
+      hasPointerStartedInsideContainer = false
       return true
     }
 
     const handlePointerDown = (event: PointerEvent) => {
       if (shouldSkipPointerPress()) return
-      pointerStartedInsideContainer =
+      hasPointerStartedInsideContainer =
         event.target instanceof Node && container.contains(event.target)
     }
 
@@ -214,14 +214,14 @@ export function usePdfTextActions({
      * is touched, and the browser's selection is left exactly as it is.
      */
     const releasePointerLatch = () => {
-      pointerStartedInsideContainer = false
+      hasPointerStartedInsideContainer = false
     }
 
     const handlePointerUp = (event: PointerEvent) => {
       if (shouldSkipPointerPress()) return
 
-      const shouldCheckSelection = pointerStartedInsideContainer
-      pointerStartedInsideContainer = false
+      const shouldCheckSelection = hasPointerStartedInsideContainer
+      hasPointerStartedInsideContainer = false
       if (shouldCheckSelection) {
         scheduleSelectionUpdate()
         return
@@ -246,7 +246,7 @@ export function usePdfTextActions({
     const handleSelectionChange = () => {
       if (!isSelectionEnabled()) return
       if (isScrolling) return
-      if (pointerStartedInsideContainer) return
+      if (hasPointerStartedInsideContainer) return
 
       const selection = window.getSelection()
 

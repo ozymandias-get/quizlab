@@ -85,8 +85,8 @@ export async function loadRenderer(window: BrowserWindow) {
     return
   }
 
-  const devServerReady = await waitForDevServer()
-  if (!devServerReady) {
+  const isDevServerReady = await waitForDevServer()
+  if (!isDevServerReady) {
     throw new Error(
       `Renderer dev server was not reachable at ${DEV_SERVER_URL} within ${DEV_SERVER_TIMEOUT_MS / 1000} seconds. ` +
         'Start the app with `npm run dev`, or run `npm run dev:web` before `npm run dev:electron`.'

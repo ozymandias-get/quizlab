@@ -46,12 +46,12 @@ export async function isSiteSessionQuarantined(
   target: SiteSessionTargetRow,
   state: Pick<SiteSessionConfigFile, 'targets'>
 ): Promise<boolean> {
-  let quarantined =
+  let isQuarantined =
     quarantinedSites.has(target.siteId) || state.targets[target.siteId]?.quarantined === true
-  if (!quarantined) {
-    quarantined = (await readQuarantineMarker(target.siteId)) !== 'absent'
+  if (!isQuarantined) {
+    isQuarantined = (await readQuarantineMarker(target.siteId)) !== 'absent'
   }
-  return quarantined
+  return isQuarantined
 }
 
 /**
@@ -70,12 +70,12 @@ export async function quarantineSiteAfterFailedRollback(
   error: string
 ): Promise<void> {
   quarantinedSites.add(target.siteId)
-  let durable = false
+  let isDurable = false
 
   if (typeof config.quarantine === 'function') {
     try {
       await config.quarantine(target.siteId, error)
-      durable = true
+      isDurable = true
     } catch (writeError) {
       Logger.warn(
         `[SiteSessionBridge] The quarantine of "${target.siteId}" could not be recorded: ` +
@@ -84,17 +84,17 @@ export async function quarantineSiteAfterFailedRollback(
     }
   }
 
-  if (!durable) {
+  if (!isDurable) {
     // A separate marker file survives a config file that is locked or
     // corrupt, which is the case most likely to break the write above.
-    durable = await writeQuarantineMarker(target.siteId, error)
+    isDurable = await writeQuarantineMarker(target.siteId, error)
   }
 
-  if (!durable && typeof config.setEnabled === 'function') {
+  if (!isDurable && typeof config.setEnabled === 'function') {
     // Switching the site off is a second durable way to stop the import.
     try {
       await config.setEnabled(target.siteId, false)
-      durable = true
+      isDurable = true
     } catch (disableError) {
       Logger.warn(
         `[SiteSessionBridge] The site "${target.siteId}" could not be switched off after ` +
@@ -104,7 +104,7 @@ export async function quarantineSiteAfterFailedRollback(
     }
   }
 
-  if (!durable) {
+  if (!isDurable) {
     // Nothing could be recorded. The only state left that a restart reads is
     // the session itself, so remove the unverified cookies rather than let
     // them be used.

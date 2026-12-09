@@ -124,12 +124,12 @@ async function processRepair(params: {
   const baseConfig = latest ?? aiConfig
 
   const sendTime = asSingleSelectorConfig(aiConfig)
-  const inputMoved = latest !== null && hasFieldLocatorMoved(sendTime, latest, 'input')
-  const buttonMoved = latest !== null && hasFieldLocatorMoved(sendTime, latest, 'button')
+  const hasInputMoved = latest !== null && hasFieldLocatorMoved(sendTime, latest, 'input')
+  const hasButtonMoved = latest !== null && hasFieldLocatorMoved(sendTime, latest, 'button')
 
   // Compare-and-swap per locator: if both moved, drop all stale evidence; if
   // only one moved, keep evaluating the untouched locator.
-  if (inputMoved && buttonMoved) {
+  if (hasInputMoved && hasButtonMoved) {
     Logger.info(
       `${SELECTOR_REPAIR_LOG_PREFIX} ${hostname} dropping stale evidence (locators changed since capture)`
     )
@@ -137,11 +137,11 @@ async function processRepair(params: {
   }
 
   const scopedDiagnostics: AutomationExecutionDiagnostics =
-    inputMoved || buttonMoved
+    hasInputMoved || hasButtonMoved
       ? {
           ...evidence,
-          ...(inputMoved ? { input: undefined } : {}),
-          ...(buttonMoved ? { button: undefined } : {})
+          ...(hasInputMoved ? { input: undefined } : {}),
+          ...(hasButtonMoved ? { button: undefined } : {})
         }
       : evidence
 
@@ -151,13 +151,13 @@ async function processRepair(params: {
   })
   if (!evaluation?.shouldPersist) return false
 
-  const persisted = await applySelectorRepair({
+  const hasPersisted = await applySelectorRepair({
     hostname,
     patch: evaluation.patch,
     queryClient,
     configCache
   })
-  if (!persisted) return false
+  if (!hasPersisted) return false
 
   Logger.info(
     `${SELECTOR_REPAIR_LOG_PREFIX} ${hostname} promoted=${evaluation.promoted} ` +

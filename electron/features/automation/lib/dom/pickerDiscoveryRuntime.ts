@@ -371,10 +371,11 @@ export function discoveryPairEvidenceFor(
     signals.push('visual_nearby')
   }
 
-  const rootLevel = !ancestor || ancestor === document.body || ancestor === document.documentElement
+  const isRootLevel =
+    !ancestor || ancestor === document.body || ancestor === document.documentElement
   // A shared document root proves nothing on its own. Without a composer
   // container, a form or real visual proximity, the two elements are unrelated.
-  if (!sameComposerContainer && !sameForm && rootLevel && visualDistance > 300) {
+  if (!sameComposerContainer && !sameForm && isRootLevel && visualDistance > 300) {
     return {
       score: 0,
       rejected: true,

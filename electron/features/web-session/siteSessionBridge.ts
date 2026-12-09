@@ -394,7 +394,7 @@ async function handleSiteSessionPacket(
   // reason code the row would show the outcome without saying what went wrong,
   // and `lastError` would stay empty. A failed rollback gets its own code so
   // the partition is treated as unverified rather than merely "not imported".
-  const wroteSomething = imported > 0 && failed === 0 && !flushFailed
+  const hasWrittenSomething = imported > 0 && failed === 0 && !flushFailed
 
   // The cookie import is the primary path. A site whose sign-in lives in
   // localStorage also gets its allowlisted entries written into the partition
@@ -407,9 +407,9 @@ async function handleSiteSessionPacket(
   let storageUncertain = false
   let storageWritten = 0
   const storageEntries = packet.storage?.local ?? []
-  const storageEligible =
+  const isStorageEligible =
     !rollbackFailed && !flushFailed && failed === 0 && storageEntries.length > 0
-  if (storageEligible) {
+  if (isStorageEligible) {
     const allowed = storageEntries.filter((entry) =>
       isAllowedSiteSessionStorageKey(target.siteId, entry.key)
     )
@@ -444,12 +444,12 @@ async function handleSiteSessionPacket(
   // other case where the loaded page has to be refreshed: its localStorage was
   // written by a hidden window, not by the visible one.
   if (
-    (wroteSomething && identitySetChanged === true && target.kind === 'google') ||
+    (hasWrittenSomething && identitySetChanged === true && target.kind === 'google') ||
     storageWritten > 0
   ) {
     refreshSiteSessionViews(target.partition)
   }
-  const importSucceeded = wroteSomething || storageWritten > 0
+  const importSucceeded = hasWrittenSomething || storageWritten > 0
   let error = 'import_failed'
   if (rollbackFailed) error = 'session_restore_failed'
   else if (flushFailed) error = 'flush_failed'
@@ -478,7 +478,7 @@ async function handleSiteSessionPacket(
     importSucceeded,
     rolledBack: rolledBack === true,
     rollbackFailed: rollbackFailed === true,
-    retryable: !rollbackFailed && !wroteSomething,
+    retryable: !rollbackFailed && !hasWrittenSomething,
     ...(staleCookiesKept !== undefined ? { staleCookiesKept } : {}),
     ...(storageEntries.length > 0
       ? {

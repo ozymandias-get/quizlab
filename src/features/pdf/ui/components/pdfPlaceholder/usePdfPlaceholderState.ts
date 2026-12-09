@@ -37,12 +37,12 @@ export function usePdfPlaceholderState({
       if (prev.size === 0) return prev
       const validPaths = new Set(recentItems.map((item) => item.path))
       const next = new Set<string>()
-      let changed = false
+      let hasChanged = false
       for (const path of prev) {
         if (validPaths.has(path)) next.add(path)
-        else changed = true
+        else hasChanged = true
       }
-      return changed ? next : prev
+      return hasChanged ? next : prev
     })
   }, [recentItems])
 
@@ -75,10 +75,10 @@ export function usePdfPlaceholderState({
 
   const groupedItems = useMemo(() => groupRecentItems(processedItems), [processedItems])
 
-  const setRecentPathInvalid = useCallback((path: string, invalid: boolean) => {
+  const setRecentPathInvalid = useCallback((path: string, isInvalid: boolean) => {
     setInvalidPaths((prev) => {
       const next = new Set(prev)
-      if (invalid) next.add(path)
+      if (isInvalid) next.add(path)
       else next.delete(path)
       return next
     })

@@ -15,7 +15,7 @@ import {
 export type UpdateInfo = UpdateCheckResult
 
 interface UpdateContextType {
-  updateAvailable: boolean
+  hasUpdateAvailable: boolean
   updateInfo: UpdateInfo | null
   isCheckingUpdate: boolean
   hasCheckedUpdate: boolean
@@ -36,7 +36,7 @@ function UpdateProvider({ children }: { children: ReactNode }) {
   const { data, isLoading, isFetched, refetch } = useCheckForUpdates(isEnabled)
 
   const updateInfo: UpdateInfo | null = data ?? null
-  const updateAvailable = !!data?.available
+  const hasUpdateAvailable = !!data?.available
 
   const checkForUpdates = useCallback(async (): Promise<UpdateInfo> => {
     const result = await refetch()
@@ -45,13 +45,13 @@ function UpdateProvider({ children }: { children: ReactNode }) {
 
   const contextValue = useMemo(
     () => ({
-      updateAvailable,
+      hasUpdateAvailable,
       updateInfo,
       isCheckingUpdate: isLoading && isEnabled,
       hasCheckedUpdate: isFetched,
       checkForUpdates
     }),
-    [updateAvailable, updateInfo, isLoading, isEnabled, isFetched, checkForUpdates]
+    [hasUpdateAvailable, updateInfo, isLoading, isEnabled, isFetched, checkForUpdates]
   )
 
   return <UpdateContext.Provider value={contextValue}>{children}</UpdateContext.Provider>

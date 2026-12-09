@@ -79,7 +79,7 @@ export function syncAiViewHost(
   viewId: string,
   hostToken: string,
   rawBounds: unknown,
-  visible: boolean
+  isVisible: boolean
 ): boolean {
   const entry = getManagedAiView(viewId)
   if (!entry) return false
@@ -94,7 +94,7 @@ export function syncAiViewHost(
   // platform already accepted this value.
   ensureBorderRadius(entry, nextRadius)
 
-  if (!visible || !isUsableBounds(bounds)) {
+  if (!isVisible || !isUsableBounds(bounds)) {
     /*
      * A host that is not showing the view gives up its claim instead of keeping
      * it warm.

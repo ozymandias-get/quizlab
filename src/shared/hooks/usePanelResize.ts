@@ -156,7 +156,7 @@ export function usePanelResize({
     }
 
     let rafId: number | null = null
-    const updateContainerWidth = () => {
+    const handleContainerWidthUpdate = () => {
       if (rafId !== null) cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => {
         rafId = null
@@ -168,17 +168,17 @@ export function usePanelResize({
     // which includes the workspace gutter. A deferred measurement would let the
     // first paint (and its width transition) land on a slightly wrong width.
     applyContainerWidth()
-    window.addEventListener('resize', updateContainerWidth)
+    window.addEventListener('resize', handleContainerWidthUpdate)
 
     const parent = leftPanelRef.current?.parentElement
     const observer =
       parent && typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(updateContainerWidth)
+        ? new ResizeObserver(handleContainerWidthUpdate)
         : null
     if (parent && observer) observer.observe(parent)
 
     return () => {
-      window.removeEventListener('resize', updateContainerWidth)
+      window.removeEventListener('resize', handleContainerWidthUpdate)
       observer?.disconnect()
       if (rafId !== null) cancelAnimationFrame(rafId)
     }
@@ -379,18 +379,18 @@ export function usePanelResize({
    * `endResize` returns immediately once `isResizingRef` is false.
    */
   useEffect(() => {
-    const endIfResizing = () => {
+    const handleResizeEnd = () => {
       if (isResizingRef.current) endResizeRef.current()
     }
 
-    window.addEventListener('pointerup', endIfResizing)
-    window.addEventListener('pointercancel', endIfResizing)
-    window.addEventListener('blur', endIfResizing)
+    window.addEventListener('pointerup', handleResizeEnd)
+    window.addEventListener('pointercancel', handleResizeEnd)
+    window.addEventListener('blur', handleResizeEnd)
 
     return () => {
-      window.removeEventListener('pointerup', endIfResizing)
-      window.removeEventListener('pointercancel', endIfResizing)
-      window.removeEventListener('blur', endIfResizing)
+      window.removeEventListener('pointerup', handleResizeEnd)
+      window.removeEventListener('pointercancel', handleResizeEnd)
+      window.removeEventListener('blur', handleResizeEnd)
     }
   }, [])
 

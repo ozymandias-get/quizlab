@@ -99,7 +99,7 @@ function overlayHeight(): number {
   return Math.min(max, Math.max(1, desired))
 }
 
-function applyOverlayBounds(visible: boolean): void {
+function applyOverlayBounds(isVisible: boolean): void {
   const window = getMainWindow()
   if (!entry) return
   if (!window || window.isDestroyed()) return
@@ -113,7 +113,7 @@ function applyOverlayBounds(visible: boolean): void {
     width,
     height
   }
-  const sameBounds =
+  const hasSameBounds =
     entry.appliedBounds !== null &&
     entry.appliedBounds.x === bounds.x &&
     entry.appliedBounds.y === bounds.y &&
@@ -121,13 +121,13 @@ function applyOverlayBounds(visible: boolean): void {
     entry.appliedBounds.height === bounds.height
   // A resize observer can re-fire after the view itself reflows the page. Do
   // not write identical bounds back to Electron on every frame.
-  if (!sameBounds) {
+  if (!hasSameBounds) {
     entry.view.setBounds(bounds)
     entry.appliedBounds = bounds
   }
-  if (entry.visible !== visible) {
-    entry.view.setVisible(visible)
-    entry.visible = visible
+  if (entry.visible !== isVisible) {
+    entry.view.setVisible(isVisible)
+    entry.visible = isVisible
   }
 }
 
@@ -211,10 +211,10 @@ function publishState(): void {
   entry.webContents.send(IPC_CHANNELS.TOAST_OVERLAY_STATE, latestState)
 }
 
-function notifyReady(ready: boolean): void {
-  if (lastReadyNotice === ready) return
-  lastReadyNotice = ready
-  sendToRenderer(IPC_CHANNELS.TOAST_OVERLAY_READY, ready)
+function notifyReady(isReady: boolean): void {
+  if (lastReadyNotice === isReady) return
+  lastReadyNotice = isReady
+  sendToRenderer(IPC_CHANNELS.TOAST_OVERLAY_READY, isReady)
 }
 
 function notifyUnavailable(): void {
@@ -225,7 +225,7 @@ function notifyUnavailable(): void {
   sendToRenderer(IPC_CHANNELS.TOAST_OVERLAY_UNAVAILABLE)
 }
 
-function destroyEntry(notify: boolean): void {
+function destroyEntry(shouldNotify: boolean): void {
   if (!entry) return
   const current = entry
   entry = null
@@ -263,7 +263,7 @@ function destroyEntry(notify: boolean): void {
     }
   }
 
-  if (notify) notifyUnavailable()
+  if (shouldNotify) notifyUnavailable()
 }
 
 function createEntry(): ToastOverlayEntry | null {
@@ -297,14 +297,14 @@ function createEntry(): ToastOverlayEntry | null {
     visible: false
   }
 
-  const onDidFinishLoad = () => {
+  const handleDidFinishLoad = () => {
     if (entry !== created) return
     created.loaded = true
     // The document is loaded, but React has not rendered or subscribed yet.
     // Publication is safe; visibility waits for the explicit readiness signal.
     publishState()
   }
-  const onDidFailLoad = (
+  const handleDidFailLoad = (
     _event: unknown,
     _errorCode: number,
     _errorDescription: string,
@@ -315,7 +315,7 @@ function createEntry(): ToastOverlayEntry | null {
     Logger.warn('[ToastOverlay] The overlay page failed to load')
     destroyEntry(true)
   }
-  const onDidStartNavigation = (
+  const handleDidStartNavigation = (
     _event: unknown,
     _url: string,
     isInPlace: boolean,
@@ -336,19 +336,19 @@ function createEntry(): ToastOverlayEntry | null {
     notifyReady(false)
     sendToRenderer(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, false)
   }
-  const onRenderProcessGone = () => {
+  const handleRenderProcessGone = () => {
     if (entry !== created) return
     Logger.warn('[ToastOverlay] The overlay renderer is gone; falling back to the DOM stack')
     destroyEntry(true)
   }
-  const onDestroyed = () => {
+  const handleDestroyed = () => {
     if (entry !== created) return
     // `webContents.close()` inside `destroyEntry` is guarded for the already
     // destroyed case, so this still removes the native child and detaches the
     // listeners instead of leaving a dead view on the window.
     destroyEntry(true)
   }
-  const onWindowClosed = () => {
+  const handleWindowClosed = () => {
     if (entry !== created) return
     destroyEntry(false)
   }
@@ -357,29 +357,29 @@ function createEntry(): ToastOverlayEntry | null {
     applyOverlayBounds(entry.ready && Boolean(latestState?.toasts.length))
   }
 
-  webContents.on('did-finish-load', onDidFinishLoad)
-  webContents.on('did-fail-load', onDidFailLoad)
-  webContents.on('did-start-navigation', onDidStartNavigation)
-  webContents.on('render-process-gone', onRenderProcessGone)
-  webContents.on('destroyed', onDestroyed)
+  webContents.on('did-finish-load', handleDidFinishLoad)
+  webContents.on('did-fail-load', handleDidFailLoad)
+  webContents.on('did-start-navigation', handleDidStartNavigation)
+  webContents.on('render-process-gone', handleRenderProcessGone)
+  webContents.on('destroyed', handleDestroyed)
   window.on('resize', applyOnResize)
-  window.on('closed', onWindowClosed)
+  window.on('closed', handleWindowClosed)
 
   created.disposers.push(
-    () => webContents.removeListener('did-finish-load', onDidFinishLoad),
-    () => webContents.removeListener('did-fail-load', onDidFailLoad),
-    () => webContents.removeListener('did-start-navigation', onDidStartNavigation),
-    () => webContents.removeListener('render-process-gone', onRenderProcessGone),
-    () => webContents.removeListener('destroyed', onDestroyed),
+    () => webContents.removeListener('did-finish-load', handleDidFinishLoad),
+    () => webContents.removeListener('did-fail-load', handleDidFailLoad),
+    () => webContents.removeListener('did-start-navigation', handleDidStartNavigation),
+    () => webContents.removeListener('render-process-gone', handleRenderProcessGone),
+    () => webContents.removeListener('destroyed', handleDestroyed),
     () => window.removeListener('resize', applyOnResize),
-    () => window.removeListener('closed', onWindowClosed)
+    () => window.removeListener('closed', handleWindowClosed)
   )
 
   // Track the main surface so a toast click can hand keyboard focus back to the
   // renderer (or the AI page) that had it before the overlay took the click.
-  const onMainFocus = () => noteFocusedSurface('main')
-  window.webContents.on('focus', onMainFocus)
-  created.disposers.push(() => window.webContents.removeListener('focus', onMainFocus))
+  const handleMainFocus = () => noteFocusedSurface('main')
+  window.webContents.on('focus', handleMainFocus)
+  created.disposers.push(() => window.webContents.removeListener('focus', handleMainFocus))
 
   try {
     window.contentView.addChildView(view)
@@ -555,9 +555,9 @@ export function forwardToastOverlayIntent(rawIntent: unknown): boolean {
 }
 
 /** Relays hover/focus pause to the renderer queue, never to a second timer. */
-export function forwardToastOverlayInteraction(paused: boolean): boolean {
-  if (typeof paused !== 'boolean') return false
-  sendToRenderer(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, paused)
+export function forwardToastOverlayInteraction(isPaused: boolean): boolean {
+  if (typeof isPaused !== 'boolean') return false
+  sendToRenderer(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, isPaused)
   return true
 }
 

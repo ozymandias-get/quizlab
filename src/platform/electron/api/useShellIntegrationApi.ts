@@ -1,53 +1,64 @@
 import type { ShellIntegrationStatus } from '@shared-core/types'
 
-import { getElectronApi, hasElectronApi } from '@shared/lib/electronApi'
+import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useElectronMutation, useElectronQuery } from '../useElectron'
 
 const SHELL_INTEGRATION_KEY = ['shell-integration', 'status'] as const
 
-function getApi() {
-  const api = getElectronApi()
-  if (!api?.shellIntegration) throw new Error('Electron API not available')
-  return api.shellIntegration
-}
-
 export function useShellIntegrationStatus() {
-  return useQuery({
-    queryKey: SHELL_INTEGRATION_KEY,
-    queryFn: async (): Promise<ShellIntegrationStatus | null> => {
-      if (!hasElectronApi()) return null
-      const api = getElectronApi()
-      if (!api?.shellIntegration) return null
+  return useElectronQuery<ShellIntegrationStatus | null>({
+    key: SHELL_INTEGRATION_KEY,
+    queryFn: async (api) => {
+      if (!api.shellIntegration) return null
       return api.shellIntegration.getStatus()
     },
-    staleTime: 30 * 1000,
-    retry: false
+    options: {
+      staleTime: 30 * 1000,
+      retry: false
+    }
   })
 }
 
 export function useShellIntegrationInstall() {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (locale?: string) => {
-      const api = getApi()
-      return api.install(locale)
+  const { t } = useTranslation()
+
+  return useElectronMutation<{ success: boolean; error?: string }, string | undefined>(
+    async (api, locale) => {
+      if (!api.shellIntegration?.install) {
+        throw new Error(t('error_electron_unavailable'))
+      }
+      return api.shellIntegration.install(locale)
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: SHELL_INTEGRATION_KEY })
+    {
+      // The card shows its own domain toast for install failures.
+      showErrorToast: false,
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: SHELL_INTEGRATION_KEY })
+      }
     }
-  })
+  )
 }
 
 export function useShellIntegrationRemove() {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async () => {
-      const api = getApi()
-      return api.remove()
+  const { t } = useTranslation()
+
+  return useElectronMutation<{ success: boolean; error?: string }, void>(
+    async (api) => {
+      if (!api.shellIntegration?.remove) {
+        throw new Error(t('error_electron_unavailable'))
+      }
+      return api.shellIntegration.remove()
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: SHELL_INTEGRATION_KEY })
+    {
+      // The card shows its own domain toast for removal failures.
+      showErrorToast: false,
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: SHELL_INTEGRATION_KEY })
+      }
     }
-  })
+  )
 }

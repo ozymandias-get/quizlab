@@ -82,7 +82,7 @@ export function createBridgeRequestHandler(manager: unknown) {
 
   return (req: IncomingMessage, res: ServerResponse): void => {
     const requestOrigin = req.headers.origin as string | undefined
-    const originAllowed = isAllowedBridgeOrigin(requestOrigin, getOriginPolicy(manager))
+    const isOriginAllowed = isAllowedBridgeOrigin(requestOrigin, getOriginPolicy(manager))
     const profile = readRequestProfile(req)
 
     res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS')
@@ -91,12 +91,12 @@ export function createBridgeRequestHandler(manager: unknown) {
       `Content-Type, x-hmac-signature, x-protocol-version, ${PROFILE_ID_HEADER}, ${PROFILE_NAME_HEADER}, ${ENVIRONMENT_HEADER}, ${SELECTOR_REQUEST_ID_HEADER}`
     )
     res.setHeader('Vary', 'Origin')
-    if (originAllowed && requestOrigin) {
+    if (isOriginAllowed && requestOrigin) {
       res.setHeader('Access-Control-Allow-Origin', requestOrigin)
     }
 
     if (req.method === 'OPTIONS') {
-      if (!originAllowed) {
+      if (!isOriginAllowed) {
         rejectDisallowedOrigin(res, requestOrigin)
         return
       }
@@ -105,7 +105,7 @@ export function createBridgeRequestHandler(manager: unknown) {
       return
     }
 
-    if (!originAllowed) {
+    if (!isOriginAllowed) {
       rejectDisallowedOrigin(res, requestOrigin)
       return
     }

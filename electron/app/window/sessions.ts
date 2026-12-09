@@ -27,10 +27,10 @@ async function handleDisplayMediaRequest(
   // try/catch would let the catch block call it a second time when the first
   // call throws, so the "answer exactly once" decision is made up front and
   // every later failure just falls through to the single pending answer.
-  let answered = false
+  let hasAnswered = false
   const answerOnce = (streams: Streams): void => {
-    if (answered) return
-    answered = true
+    if (hasAnswered) return
+    hasAnswered = true
     callback(streams)
   }
 

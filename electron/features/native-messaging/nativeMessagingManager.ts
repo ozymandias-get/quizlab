@@ -431,11 +431,11 @@ class NativeMessagingManager {
     return this.runSelectionWrite(async () => {
       if (!this.hasProfile(profileId)) return false
       const id = profileId.trim()
-      const wasSelected = this._selectedProfileId === id
+      const isSelectedProfile = this._selectedProfileId === id
       const removedNumber = this._profiles.get(id)?.profileNumber
-      const nextSelection = wasSelected ? null : this._selectedProfileId
-      const nextVersion = wasSelected ? this._selectionVersion + 1 : this._selectionVersion
-      const nextAutoSelect = wasSelected ? false : this._autoSelectProfile
+      const nextSelection = isSelectedProfile ? null : this._selectedProfileId
+      const nextVersion = isSelectedProfile ? this._selectionVersion + 1 : this._selectionVersion
+      const shouldAutoSelectNext = isSelectedProfile ? false : this._autoSelectProfile
       const revokedAt = Date.now()
       const nextRevoked = [
         ...revokedProfileRecords(this._revokedProfiles, this._revokedProfileNumbers),
@@ -450,7 +450,7 @@ class NativeMessagingManager {
         await this.writeProfileSnapshot({
           selectedProfileId: nextSelection,
           selectionVersion: nextVersion,
-          autoSelectProfile: nextAutoSelect,
+          autoSelectProfile: shouldAutoSelectNext,
           profiles: activeProfileRecords(
             [...this._profiles.values()].filter((profile) => profile.id !== id)
           ),
@@ -470,7 +470,7 @@ class NativeMessagingManager {
       // past its retired number.
       this._revokedProfiles.set(id, revokedAt)
       if (removedNumber !== undefined) this._revokedProfileNumbers.set(id, removedNumber)
-      if (wasSelected) {
+      if (isSelectedProfile) {
         this._selectedProfileId = null
         this._selectionVersion = nextVersion
         this._autoSelectProfile = false

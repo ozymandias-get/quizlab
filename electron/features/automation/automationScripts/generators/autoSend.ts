@@ -104,7 +104,7 @@ const generateAutoSendScript = (
   config: AutomationConfig,
   text: string,
   shouldSubmit: boolean = true,
-  appendMode: boolean = false,
+  shouldAppendMode: boolean = false,
   budget?: SubmitBudgetOptions
 ): string => {
   const serialized = serializeAutomationConfig(config)
@@ -117,7 +117,7 @@ const generateAutoSendScript = (
   return `
     ${createScriptPreamble('auto_send', serialized, true)}
 ${buildInjectedComposerPairHelpers()}
-        const APPEND_TEXT_MODE = ${appendMode ? 'true' : 'false'};
+        const APPEND_TEXT_MODE = ${shouldAppendMode ? 'true' : 'false'};
 
 ${buildSetInputValueScript()}
 

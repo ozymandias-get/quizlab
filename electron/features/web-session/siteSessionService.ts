@@ -175,7 +175,7 @@ export class SiteSessionService {
    * under the lock of the site, so an import that is already running finishes
    * before the wipe and cannot undo it.
    */
-  async setEnabled(siteId: string, enabled: boolean): Promise<SiteSessionActionResult> {
+  async setEnabled(siteId: string, isEnabled: boolean): Promise<SiteSessionActionResult> {
     // The switch changes what the list shows, so the list that is kept is
     // dropped before anything is written.
     invalidateSiteSessionListCache()
@@ -185,7 +185,7 @@ export class SiteSessionService {
 
     try {
       return await withSiteSessionLock(siteId, async () => {
-        if (!enabled) return this.switchOff(target)
+        if (!isEnabled) return this.switchOff(target)
         try {
           // Switching the site on is the user's explicit recovery from a
           // quarantine. The durable marker is removed first: if it cannot be
@@ -284,8 +284,8 @@ export class SiteSessionService {
         // of pretending the whole change failed or succeeded.
         result = await this.sourceChangeWipeFailure(clear, clearedSiteIds.length > 0)
       } else {
-        const selected = await nativeMessagingManager.selectProfile(profileId)
-        result = selected
+        const isSelected = await nativeMessagingManager.selectProfile(profileId)
+        result = isSelected
           ? { success: true }
           : await this.sourceChangeWriteFailure(clearedSiteIds, clearedSiteIds.length > 0)
       }
@@ -320,9 +320,9 @@ export class SiteSessionService {
     invalidateSiteSessionListCache()
 
     if (!isSelected) {
-      const removed = await nativeMessagingManager.removeProfile(id)
+      const hasBeenRemoved = await nativeMessagingManager.removeProfile(id)
       invalidateSiteSessionListCache()
-      return removed ? { success: true } : { success: false, error: 'write_failed' }
+      return hasBeenRemoved ? { success: true } : { success: false, error: 'write_failed' }
     }
 
     nativeMessagingManager.beginSelectionChange()
@@ -336,8 +336,8 @@ export class SiteSessionService {
         return await this.sourceChangeWipeFailure(clear, true)
       }
 
-      const removed = await nativeMessagingManager.removeProfile(id)
-      if (!removed) return await this.sourceChangeWriteFailure(clearedSiteIds, true)
+      const hasBeenRemoved = await nativeMessagingManager.removeProfile(id)
+      if (!hasBeenRemoved) return await this.sourceChangeWriteFailure(clearedSiteIds, true)
       return {
         success: true,
         ...(clearedSiteIds.length > 0 ? { clearedSiteIds } : {})
@@ -387,7 +387,7 @@ export class SiteSessionService {
       failedSiteIds: string[]
       failedWipes: Record<string, NonNullable<SiteSessionActionResult['partial']>>
     },
-    requestReimport: boolean
+    shouldRequestReimport: boolean
   ): Promise<NativeMessagingProfileSelectionResult> {
     const result: NativeMessagingProfileSelectionResult = {
       success: false,
@@ -397,7 +397,7 @@ export class SiteSessionService {
       ...(Object.keys(clear.failedWipes).length > 0 ? { failedWipes: clear.failedWipes } : {}),
       partial: clear.clearedSiteIds.length > 0
     }
-    if (!requestReimport || !(await this.requestReimport())) return result
+    if (!shouldRequestReimport || !(await this.requestReimport())) return result
     return { ...result, reimportRequested: true }
   }
 
@@ -407,14 +407,14 @@ export class SiteSessionService {
    */
   private async sourceChangeWriteFailure(
     clearedSiteIds: string[],
-    requestReimport: boolean
+    shouldRequestReimport: boolean
   ): Promise<NativeMessagingProfileSelectionResult> {
     const result: NativeMessagingProfileSelectionResult = {
       success: false,
       error: 'write_failed',
       ...(clearedSiteIds.length > 0 ? { clearedSiteIds, failedSiteIds: [], partial: true } : {})
     }
-    if (!requestReimport || !(await this.requestReimport())) return result
+    if (!shouldRequestReimport || !(await this.requestReimport())) return result
     return { ...result, reimportRequested: true }
   }
 

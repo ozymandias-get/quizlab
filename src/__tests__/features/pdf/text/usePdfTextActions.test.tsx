@@ -308,7 +308,7 @@ describe('usePdfTextActions', () => {
   /**
    * A press that never gets its `pointerup`.
    *
-   * `handlePointerDown` latches `pointerStartedInsideContainer` so the drag's own
+   * `handlePointerDown` latches `hasPointerStartedInsideContainer` so the drag's own
    * `selectionchange`s do not fight the pointerup that will resolve the pill, and
    * `handleSelectionChange` bails out entirely while that latch stands. Nothing in
    * the old listener set ever cleared it except the `pointerup` that a cancelled

@@ -752,7 +752,7 @@ var QuizlabSelectorEngine = (function () {
   }
   return { score: Math.min(100, score), signals, rejected: null };
 };
-    const discoveryScoreButtonCandidate = function discoveryScoreButtonCandidate(el, input, withinComposer) {
+    const discoveryScoreButtonCandidate = function discoveryScoreButtonCandidate(el, input, isWithinComposer) {
   const signals = [];
   const blocked = discoveryRejectHiddenOrBlocked(el, signals);
   if (blocked) return blocked;
@@ -760,8 +760,8 @@ var QuizlabSelectorEngine = (function () {
     return { score: 0, signals: ["blocked_control"], rejected: "blocked_control" };
   }
   const info = discoveryReadSignals(el);
-  const buttonLike = info.tag === "button" || info.role === "button" || info.tag === "input" && (info.type === "submit" || info.type === "button");
-  if (!buttonLike) return { score: 0, signals, rejected: "not_found" };
+  const isButtonLike = info.tag === "button" || info.role === "button" || info.tag === "input" && (info.type === "submit" || info.type === "button");
+  if (!isButtonLike) return { score: 0, signals, rejected: "not_found" };
   if (discoveryInPageChrome(el)) {
     return { score: 0, signals: ["page_chrome"], rejected: "hidden" };
   }
@@ -800,7 +800,7 @@ var QuizlabSelectorEngine = (function () {
     score += 10;
     signals.push("in_form");
   }
-  if (withinComposer) {
+  if (isWithinComposer) {
     score += 18;
     signals.push("in_composer");
   }
@@ -822,7 +822,7 @@ var QuizlabSelectorEngine = (function () {
     } catch {
     }
   }
-  if (!withinComposer && !signals.includes("near_composer") && !discoveryHasSendSignal(el)) {
+  if (!isWithinComposer && !signals.includes("near_composer") && !discoveryHasSendSignal(el)) {
     return { score: 0, signals: ["unrelated_form"], rejected: "pair_mismatch" };
   }
   return { score: Math.min(100, score), signals, rejected: null };
@@ -1046,8 +1046,8 @@ var QuizlabSelectorEngine = (function () {
     score += 6;
     signals.push("visual_nearby");
   }
-  const rootLevel = !ancestor || ancestor === document.body || ancestor === document.documentElement;
-  if (!sameComposerContainer && !sameForm && rootLevel && visualDistance > 300) {
+  const isRootLevel = !ancestor || ancestor === document.body || ancestor === document.documentElement;
+  if (!sameComposerContainer && !sameForm && isRootLevel && visualDistance > 300) {
     return {
       score: 0,
       rejected: true,
@@ -1068,8 +1068,8 @@ var QuizlabSelectorEngine = (function () {
     sameForm
   };
 };
-    const discoveryCollectButtonCandidates = function discoveryCollectButtonCandidates(input, scopeToComposer, composerHint, rootsHint) {
-  const composer = scopeToComposer ? composerHint !== void 0 ? composerHint : discoveryFindComposerContainer(input) : null;
+    const discoveryCollectButtonCandidates = function discoveryCollectButtonCandidates(input, shouldScopeToComposer, composerHint, rootsHint) {
+  const composer = shouldScopeToComposer ? composerHint !== void 0 ? composerHint : discoveryFindComposerContainer(input) : null;
   const roots = composer ? [composer] : rootsHint ?? discoveryCollectRoots();
   const seen = /* @__PURE__ */ new Set();
   const result = [];

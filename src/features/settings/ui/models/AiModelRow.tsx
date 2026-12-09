@@ -100,7 +100,7 @@ const AiModelRow = memo(function AiModelRow({
   const isCustom = site.isCustom
   const hostname = hostnameOf(site.url)
   const platformLabel = getAiPlatformLabel(site, modelKey, t)
-  const disclosureEnabled = Boolean(onToggleExpanded)
+  const isDisclosureEnabled = Boolean(onToggleExpanded)
   const panelRef = useRef<HTMLDivElement>(null)
 
   // RAC/HeroUI measures the panel in a layout effect and animates it through
@@ -141,10 +141,10 @@ const AiModelRow = memo(function AiModelRow({
     if (isExpanded || !hasDetails || !onCloseAnimationEnd) return
 
     const panel = panelRef.current
-    let cancelled = false
+    let isCancelled = false
     let wake: (() => void) | null = null
     const finishIfStillClosed = () => {
-      if (cancelled || isExpandedRef.current) return
+      if (isCancelled || isExpandedRef.current) return
       // A transition canceled by a media/preference change never reaches RAC's
       // own `hidden` follow-up. The panel is already closed, so restore the
       // same invariant before releasing the details.
@@ -158,7 +158,7 @@ const AiModelRow = memo(function AiModelRow({
     }
 
     const waitForClose = async () => {
-      while (!cancelled) {
+      while (!isCancelled) {
         // A canceled transition can be replaced by a fresh one (or by the
         // reopen animation). Re-read the panel each round instead of assuming
         // the first `finished` rejection explains why it ended.
@@ -183,7 +183,7 @@ const AiModelRow = memo(function AiModelRow({
     void waitForClose()
 
     return () => {
-      cancelled = true
+      isCancelled = true
       wake?.()
       wake = null
     }
@@ -202,7 +202,7 @@ const AiModelRow = memo(function AiModelRow({
         {/* The trigger is a real button stretched over the row instead of
             wrapping the row: the favourite button and the enable switch stay
             independent controls, outside the trigger and above it. */}
-        {disclosureEnabled && (
+        {isDisclosureEnabled && (
           <Accordion.Heading className="absolute inset-0 z-0 m-0">
             <Accordion.Trigger
               aria-label={`${t(isExpanded ? 'ai_platform_collapse' : 'ai_platform_expand')} — ${platformLabel}`}
@@ -283,7 +283,7 @@ const AiModelRow = memo(function AiModelRow({
             className="pointer-events-auto"
           />
 
-          {disclosureEnabled && (
+          {isDisclosureEnabled && (
             <span className="pointer-events-none flex size-7 shrink-0 items-center justify-center">
               <Accordion.Indicator className="text-muted group-hover/row:text-foreground ms-0 size-4 shrink-0 transition-colors">
                 <ChevronDown className="size-4" />
@@ -293,7 +293,7 @@ const AiModelRow = memo(function AiModelRow({
         </div>
       </div>
 
-      {disclosureEnabled && (
+      {isDisclosureEnabled && (
         <Accordion.Panel ref={panelRef}>
           <div className="border-border mx-3 mb-3 border-t pt-3">{details}</div>
         </Accordion.Panel>

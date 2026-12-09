@@ -71,8 +71,9 @@ export type WebPermissionRequest = {
   isMainFrame?: boolean
 }
 
-export const isCustomPartition = (partition: string): boolean =>
-  partition.startsWith(CUSTOM_PARTITION_PREFIX)
+export function isCustomPartition(partition: string): boolean {
+  return partition.startsWith(CUSTOM_PARTITION_PREFIX)
+}
 
 /**
  * Capabilities that expose nothing about the user or their machine: they
@@ -267,10 +268,10 @@ export function recordConsentDecision(
   partition: string,
   host: string,
   permission: string,
-  granted: boolean
+  isGranted: boolean
 ): void {
   const key = consentKey(partition, host, permission)
-  if (granted) {
+  if (isGranted) {
     consentGrants.add(key)
     consentDenials.delete(key)
   } else {
@@ -330,14 +331,14 @@ export function evaluateWebPermission(request: WebPermissionRequest): WebPermiss
   const host = hostnameOf(request.requestingUrl) ?? hostnameOf(request.requestingOrigin)
   if (!host) return deny('malformed_origin')
 
-  let originTrusted = false
+  let isOriginTrusted = false
   for (const trusted of trustedHosts) {
     if (hostMatches(host, trusted)) {
-      originTrusted = true
+      isOriginTrusted = true
       break
     }
   }
-  if (!originTrusted) return deny('origin_not_registered')
+  if (!isOriginTrusted) return deny('origin_not_registered')
 
   if (PASSIVE_PERMISSIONS.has(permission)) {
     return { granted: true, reason: 'allowed_passive', requiresConsent: false }

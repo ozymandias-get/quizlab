@@ -79,10 +79,10 @@ export async function createWindow() {
   // unawaited write can be cut short by a fast app quit, losing the last
   // bounds. The renderer's own pending writes are synchronous localStorage
   // writes flushed on `beforeunload`, which fires on the closing call below.
-  let closeInProgress = false
+  let isCloseInProgress = false
   window.on('close', (event) => {
-    if (closeInProgress) return
-    closeInProgress = true
+    if (isCloseInProgress) return
+    isCloseInProgress = true
     event.preventDefault()
     void (async () => {
       await saveWindowState(window)
@@ -94,7 +94,7 @@ export async function createWindow() {
     event.preventDefault()
     // A close that is already saving its state wins: reloading a window that
     // is about to close would only restart the renderer pointlessly.
-    if (closeInProgress || window.isDestroyed()) return
+    if (isCloseInProgress || window.isDestroyed()) return
     if (input.shift === true) window.webContents.reloadIgnoringCache()
     else window.webContents.reload()
   })

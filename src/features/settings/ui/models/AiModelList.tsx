@@ -183,7 +183,7 @@ const AiModelList = memo(function AiModelList({
           const isLastModel = isEnabled && enabledModelCount <= minEnabledModels
           const isExpanded = expandedPlatformId === key
           const isExiting = exitingSet.has(key)
-          const showsDetails = isExpanded || isExiting
+          const shouldShowDetails = isExpanded || isExiting
           return (
             <AiModelRow
               key={key}
@@ -199,7 +199,7 @@ const AiModelList = memo(function AiModelList({
               onToggleFavorite={handleToggleFavorite}
               isExpanded={isExpanded}
               onToggleExpanded={onToggleExpanded}
-              details={showsDetails && renderDetails ? renderDetails(key) : null}
+              details={shouldShowDetails && renderDetails ? renderDetails(key) : null}
               onCloseAnimationEnd={isExiting ? onCloseAnimationEnd : undefined}
             />
           )

@@ -123,7 +123,7 @@ export function useNativePdfRender({
     const engineInstance = engine()
     if (!engineInstance) return
 
-    let cancelled = false
+    let isCancelled = false
     // Clear eagerly so a failure from the previous page does not stay on screen
     // while the replacement page renders.
     setRenderError(null)
@@ -135,14 +135,14 @@ export function useNativePdfRender({
       try {
         const page = await engineInstance.manager.getPage(currentPage)
         // The identity may have moved on while the page proxy was resolving.
-        if (cancelled) return
+        if (isCancelled) return
 
         const buffer = bufferRef.current ?? (bufferRef.current = document.createElement('canvas'))
         // Canvas sizing is the engine's job: it derives width/height from the
         // page's own viewport at this scale, rotation included. It happens on
         // the detached buffer, so the visible canvas keeps the outgoing page.
         const rendered = await engineInstance.renderer.renderPage(page, buffer, { scale })
-        if (cancelled) return
+        if (isCancelled) return
 
         // Commit: resize + blit in one task. A redundant assignment would reset
         // the backing store, so the size guard is kept; a same-size page turn
@@ -162,13 +162,13 @@ export function useNativePdfRender({
         // is waiting for any more has already said so.
         onRenderCommittedRef.current?.(currentPage)
       } catch (error) {
-        if (cancelled || isRenderCancelled(error)) return
+        if (isCancelled || isRenderCancelled(error)) return
         setRenderError({ page: currentPage, scale, message: toNativePdfErrorMessage(error) })
       }
     })()
 
     return () => {
-      cancelled = true
+      isCancelled = true
       engineInstance.renderer.cancel()
     }
   }, [enabled, engine, status, canvasRef, currentPage, scale])

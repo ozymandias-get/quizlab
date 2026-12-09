@@ -237,10 +237,10 @@ export function findNativePdfSearchMatches(
       const before = index > 0 ? haystack.charAt(index - 1) : ''
       const after =
         index + needleLength < haystack.length ? haystack.charAt(index + needleLength) : ''
-      const touchesWord =
+      const isTouchingWord =
         (before !== '' && WORD_CHAR_PATTERN.test(before)) ||
         (after !== '' && WORD_CHAR_PATTERN.test(after))
-      if (touchesWord) {
+      if (isTouchingWord) {
         index += 1
         continue
       }

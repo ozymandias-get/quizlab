@@ -124,8 +124,8 @@ export const usePdfTabStore = create<PdfTabStore>((set, get) => ({
     if (!closedTab) return
     const nextTabs = pdfTabs.filter((tab) => tab.id !== tabId)
     const { activePdfTabId: currentActiveId } = get()
-    const wasActive = currentActiveId === tabId
-    const nextActiveId = !wasActive
+    const isActiveTab = currentActiveId === tabId
+    const nextActiveId = !isActiveTab
       ? currentActiveId
       : (nextTabs[Math.max(0, tabIndex - 1)] || nextTabs[0])?.id || ''
 

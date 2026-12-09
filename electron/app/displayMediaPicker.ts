@@ -90,10 +90,10 @@ export async function showDisplayMediaPicker(
   sources: DesktopCapturerSource[]
 ): Promise<number | null> {
   return new Promise((resolve) => {
-    let settled = false
+    let isSettled = false
     const finish = (index: number | null) => {
-      if (settled) return
-      settled = true
+      if (isSettled) return
+      isSettled = true
       resolve(index)
     }
 

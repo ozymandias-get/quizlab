@@ -151,11 +151,11 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
   const performClearModelData = useCallback(
     async (id: string, name: string) => {
       const platform = aiSites[id]
-      const usesGooglePartition = platform?.partition === GOOGLE_AI_WEB_SESSION_PARTITION
+      const isUsingGooglePartition = platform?.partition === GOOGLE_AI_WEB_SESSION_PARTITION
       // The Google apps share one partition. Naming the affected apps here is
       // the only place the destructive confirmation can tell the user that
       // resetting Gemini also signs AI Studio, NotebookLM and Drive out.
-      const title = usesGooglePartition
+      const title = isUsingGooglePartition
         ? t('confirm_clear_ai_model_data_google', {
             name,
             apps: GOOGLE_WEB_SESSION_APPS.map((app) => getSiteSessionMemberAppName(app.id)).join(
@@ -183,11 +183,11 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
   const handleManageGoogleSession = useCallback(() => {
     const element = googleSectionRef.current
     if (!element) return
-    const reduceMotion =
+    const shouldReduceMotion =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     element.scrollIntoView({
-      behavior: reduceMotion ? 'auto' : 'smooth',
+      behavior: shouldReduceMotion ? 'auto' : 'smooth',
       block: 'nearest'
     })
   }, [])

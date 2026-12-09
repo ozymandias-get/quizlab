@@ -18,9 +18,9 @@ let cleanupComplete = false
  * Register the cleanup callback.  Called once during app initialization
  * from `index.ts`.  Subsequent calls are ignored.
  */
-export function registerCleanup(fn: () => Promise<void>): void {
+export function registerCleanup(cleanupTask: () => Promise<void>): void {
   if (cleanupFn) return
-  cleanupFn = fn
+  cleanupFn = cleanupTask
 }
 
 /**

@@ -189,16 +189,16 @@ export function verifyPick(
   const verifiedSelectors: string[] = []
   /** Distinct elements the matching attempts resolved to. */
   const verifiedElements = new Set<string>()
-  let sawMismatch = false
-  let sawUnknownMatch = false
-  let sawUnstable = false
-  let sawInsufficient = false
+  let hasSeenMismatch = false
+  let hasSeenUnknownMatch = false
+  let hasSeenUnstable = false
+  let hasSeenInsufficient = false
 
   for (const attempt of attempts) {
     if (typeof attempt.matchedSelector !== 'string') continue
     const matched = attempt.matchedSelector.trim()
     if (!candidates.includes(matched)) {
-      sawUnknownMatch = true
+      hasSeenUnknownMatch = true
       continue
     }
     if (
@@ -206,7 +206,7 @@ export function verifyPick(
       attempt.strategy !== 'candidate' &&
       attempt.strategy !== 'recursive'
     ) {
-      sawUnstable = true
+      hasSeenUnstable = true
       continue
     }
     // The verifier names the candidate it actually resolved; `matchedSelector`
@@ -222,13 +222,13 @@ export function verifyPick(
       matched
     )
     if (verdict === 'mismatch') {
-      sawMismatch = true
+      hasSeenMismatch = true
       conflicting.add(sourceSelector)
       conflicting.add(matched)
       continue
     }
     if (verdict === 'insufficient') {
-      sawInsufficient = true
+      hasSeenInsufficient = true
       continue
     }
     if (!verifiedSelectors.includes(matched)) {
@@ -254,10 +254,10 @@ export function verifyPick(
     })
 
   if (safeCandidates.length === 0) {
-    if (sawMismatch) return { ok: false, reason: 'identity_mismatch' }
-    if (sawInsufficient) return { ok: false, reason: 'identity_insufficient' }
-    if (sawUnknownMatch) return { ok: false, reason: 'unknown_match' }
-    if (sawUnstable) return { ok: false, reason: 'unstable_strategy' }
+    if (hasSeenMismatch) return { ok: false, reason: 'identity_mismatch' }
+    if (hasSeenInsufficient) return { ok: false, reason: 'identity_insufficient' }
+    if (hasSeenUnknownMatch) return { ok: false, reason: 'unknown_match' }
+    if (hasSeenUnstable) return { ok: false, reason: 'unstable_strategy' }
     return { ok: false, reason: 'no_match' }
   }
 

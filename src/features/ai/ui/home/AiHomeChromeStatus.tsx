@@ -36,8 +36,8 @@ const AiHomeChromeStatus = memo(function AiHomeChromeStatus({
 
   if (!hasEnabledSiteSession(views)) return null
 
-  const needsAttention = hasSiteSessionNeedingAttention(views)
-  const label = needsAttention ? t('ws_toolbar_attention') : t('ws_toolbar_title')
+  const hasSessionNeedingAttention = hasSiteSessionNeedingAttention(views)
+  const label = hasSessionNeedingAttention ? t('ws_toolbar_attention') : t('ws_toolbar_title')
 
   return (
     <Button
@@ -52,7 +52,7 @@ const AiHomeChromeStatus = memo(function AiHomeChromeStatus({
         aria-hidden
         className={cn(
           'size-1.5 rounded-full',
-          needsAttention ? 'bg-warning motion-safe:animate-pulse' : 'bg-success'
+          hasSessionNeedingAttention ? 'bg-warning motion-safe:animate-pulse' : 'bg-success'
         )}
       />
       <Globe aria-hidden className="size-3.5" />

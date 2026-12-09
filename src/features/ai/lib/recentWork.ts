@@ -165,11 +165,11 @@ export function readRecentAiWork(): RecentAiWorkEntry[] {
   }
 }
 
-let recentWorkWriteFailureNotified = false
+let hasRecentWorkWriteFailureBeenNotified = false
 
 function reportRecentWorkWriteFailure(): void {
-  if (recentWorkWriteFailureNotified) return
-  recentWorkWriteFailureNotified = true
+  if (hasRecentWorkWriteFailureBeenNotified) return
+  hasRecentWorkWriteFailureBeenNotified = true
   try {
     useToastStore
       .getState()
@@ -187,7 +187,7 @@ function reportRecentWorkWriteFailure(): void {
 function writeRecentAiWork(entries: RecentAiWorkEntry[]): boolean {
   const result = writeStorageItem(STORAGE_KEYS.RECENT_AI_WORK, JSON.stringify(entries))
   if (result.ok) {
-    recentWorkWriteFailureNotified = false
+    hasRecentWorkWriteFailureBeenNotified = false
     return true
   }
   reportRecentWorkWriteFailure()
@@ -227,7 +227,7 @@ export function removeRecentAiWork(id: string): void {
 
 export function clearRecentAiWork(): void {
   if (removeStorageItem(STORAGE_KEYS.RECENT_AI_WORK)) {
-    recentWorkWriteFailureNotified = false
+    hasRecentWorkWriteFailureBeenNotified = false
     return
   }
   reportRecentWorkWriteFailure()

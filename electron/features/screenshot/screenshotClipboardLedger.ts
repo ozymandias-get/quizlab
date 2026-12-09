@@ -153,10 +153,10 @@ export async function reserveClipboardSnapshot(scope?: string): Promise<Snapshot
       // hâlâ o görsel olmalı; hiç yazılamadıysa (başarısız copy) pano hâlâ
       // ilk snapshot ile aynı olmalı. Aksi halde kullanıcı araya içerik
       // kopyalamıştır ve eski snapshot üzerinden ilerlemek onu ezerdi.
-      const unchanged = borrowCycleWroteImage
+      const isUnchanged = borrowCycleWroteImage
         ? await clipboardStillHoldsAppImage()
         : await clipboardStillMatches(source)
-      if (!unchanged) {
+      if (!isUnchanged) {
         Logger.warn('[Clipboard] Snapshot refused: clipboard changed during active borrow cycle')
         return { pushed: false, entry: null }
       }
@@ -236,9 +236,9 @@ export async function resetClipboardSnapshots(): Promise<void> {
  * panoyu değiştirmiştir.
  */
 function sameClipboardContent(a: ClipboardSnapshotData, b: ClipboardSnapshotData): boolean {
-  const aHasImage = a.image !== undefined
-  const bHasImage = b.image !== undefined
-  if (aHasImage !== bHasImage) return false
+  const hasImageA = a.image !== undefined
+  const hasImageB = b.image !== undefined
+  if (hasImageA !== hasImageB) return false
   if (a.image && b.image) {
     if (!sameClipboardImage(a.image, b.image)) return false
   }
@@ -324,9 +324,9 @@ function restoreSnapshot(snapshot: ClipboardSnapshot): Promise<boolean> {
       resetBorrowCycle()
       return false
     }
-    const restored = await writeClipboardSnapshotUnlocked(snapshot)
+    const isRestored = await writeClipboardSnapshotUnlocked(snapshot)
     resetBorrowCycle()
-    return restored
+    return isRestored
   })
 }
 

@@ -60,8 +60,8 @@ export function resolveExternalLink(rawUrl: unknown): ExternalLinkDecision {
 
   // The parsed protocol is authoritative for `HTTP:`-style casing; the raw prefix
   // check additionally refuses anything the parser was lenient about.
-  const rawProtocolMatch = ALLOWED_PROTOCOLS.some((protocol) => rawUrl.startsWith(protocol))
-  if (!rawProtocolMatch) return REJECTED
+  const hasRawProtocolMatch = ALLOWED_PROTOCOLS.some((protocol) => rawUrl.startsWith(protocol))
+  if (!hasRawProtocolMatch) return REJECTED
 
   if (parsedUrl.protocol === 'https:') {
     const host = parsedUrl.hostname.toLowerCase()

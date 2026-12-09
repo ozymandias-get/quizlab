@@ -39,7 +39,7 @@ vi.mock('@app/hooks/useCacheThresholdWarning', () => ({
 }))
 vi.mock('@app/hooks/useAppShellState', () => ({
   useAppShellState: () => ({
-    updateAvailable: false,
+    hasUpdateAvailable: false,
     updateInfo: null,
     isLayoutSwapped: false,
     animations: {},

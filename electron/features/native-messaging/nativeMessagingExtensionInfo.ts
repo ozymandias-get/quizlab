@@ -101,10 +101,10 @@ export function buildExtensionInfo(
   const selectedProfileId = view.selectedProfileId
   const selected = selectedProfileState(view)
   const status = deriveStatus(view, now)
-  const legacyActive = isLegacyConnected(view, now)
+  const isLegacyActive = isLegacyConnected(view, now)
   const paired = selected?.connected
     ? selected.paired
-    : legacyActive
+    : isLegacyActive
       ? view.paired
       : (selected?.paired ?? view.paired)
   const profiles: NativeMessagingExtensionProfile[] = [...view.profiles.values()]

@@ -41,7 +41,7 @@ const PlatformGeneralSection = memo(function PlatformGeneralSection({
       return ''
     }
   })()
-  const usesGooglePartition = site.partition === GOOGLE_AI_WEB_SESSION_PARTITION
+  const isUsingGooglePartition = site.partition === GOOGLE_AI_WEB_SESSION_PARTITION
 
   return (
     <div className="border-border bg-surface divide-border flex flex-col divide-y rounded-lg border">
@@ -90,7 +90,7 @@ const PlatformGeneralSection = memo(function PlatformGeneralSection({
             <p className="text-ql-11 text-muted mt-0.5 leading-relaxed">
               {t('ai_platform_clear_data_hint')}
             </p>
-            {usesGooglePartition && (
+            {isUsingGooglePartition && (
               <p className="text-ql-11 text-warning mt-1 leading-relaxed">
                 {t('ai_platform_clear_google_hint')}
               </p>

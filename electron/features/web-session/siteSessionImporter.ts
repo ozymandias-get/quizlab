@@ -130,15 +130,19 @@ async function restoreSnapshot(
   const restoredImport = await importExternalCookies(targetSession, [...snapshot], allowedDomains, {
     preserveCookieNames: [...preserveCookieNames]
   })
-  const removed = await removeCookiesByKeys(targetSession, newOnlyKeys, allowedDomains)
-  const snapshotRestored = await rollbackMatchesSnapshot(targetSession, snapshot, allowedDomains)
+  const hasBeenRemoved = await removeCookiesByKeys(targetSession, newOnlyKeys, allowedDomains)
+  const hasSnapshotBeenRestored = await rollbackMatchesSnapshot(
+    targetSession,
+    snapshot,
+    allowedDomains
+  )
   const flushFailed = await flushStorage(targetSession, ' after a rollback')
   return {
     failed:
       restoredImport.failed > 0 ||
       restoredImport.flushFailed === true ||
-      !removed ||
-      !snapshotRestored ||
+      !hasBeenRemoved ||
+      !hasSnapshotBeenRestored ||
       flushFailed,
     flushFailed
   }
@@ -315,12 +319,12 @@ export async function importExternalCookies(
   })
   const rolledBackResult = (
     rollback: Awaited<ReturnType<typeof restoreSnapshot>>,
-    flushFailed: boolean
+    hasFlushFailed: boolean
   ): ImportExternalCookiesResult => ({
     ...result(),
     rolledBack: true,
     rollbackFailed: rollback.failed,
-    ...(flushFailed ? { flushFailed: true } : {})
+    ...(hasFlushFailed ? { flushFailed: true } : {})
   })
 
   if (failed > 0 && options.rollbackOnPartialFailure && snapshot !== null) {
@@ -348,8 +352,8 @@ export async function importExternalCookies(
     )
   }
 
-  const flushFailed = await flushStorage(targetSession, '')
-  if (flushFailed && options.rollbackOnPartialFailure && snapshot !== null) {
+  const hasFlushFailed = await flushStorage(targetSession, '')
+  if (hasFlushFailed && options.rollbackOnPartialFailure && snapshot !== null) {
     // The cookies reached the store but could not be written to disk. A
     // restart may therefore load the old state while the user was told that
     // the session was imported. The import is undone and the restored state is
@@ -368,5 +372,5 @@ export async function importExternalCookies(
     return rolledBackResult(rollback, true)
   }
 
-  return { ...result(), ...(flushFailed ? { flushFailed: true } : {}) }
+  return { ...result(), ...(hasFlushFailed ? { flushFailed: true } : {}) }
 }

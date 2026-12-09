@@ -317,22 +317,25 @@ function applyField(
     strategy: 'candidate',
     sourceFingerprint: bundle.fingerprint
   })
-  const sameIdentity = Boolean(existingCandidate && stagedCandidateId(existingCandidate) === nextId)
+  const hasSameIdentity = Boolean(
+    existingCandidate && stagedCandidateId(existingCandidate) === nextId
+  )
 
-  if (sameIdentity && existingCandidate) {
+  if (hasSameIdentity && existingCandidate) {
     // Same element identity: keep the earned streak, but refresh the bounded
     // alternatives and the manual/automatic trust marker.
-    const keepExistingConfidence = existingCandidate.confidenceScore >= confidence.confidenceScore
+    const shouldKeepExistingConfidence =
+      existingCandidate.confidenceScore >= confidence.confidenceScore
     // An automatic discovery must not downgrade a candidate the user picked
     // manually; the manual trust marker survives a later automatic transfer.
     const nextOrigin =
       existingCandidate.origin === 'manual' && origin === 'discovery' ? 'manual' : origin
     repair[field] = {
       ...existingCandidate,
-      confidenceScore: keepExistingConfidence
+      confidenceScore: shouldKeepExistingConfidence
         ? existingCandidate.confidenceScore
         : confidence.confidenceScore,
-      confidenceLevel: keepExistingConfidence
+      confidenceLevel: shouldKeepExistingConfidence
         ? existingCandidate.confidenceLevel
         : confidence.confidenceLevel,
       origin: nextOrigin,
@@ -399,12 +402,12 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
     }
     if (discovery) {
       const origin = discovery.origin ?? 'auto_pair'
-      const inputIsAutomatic = origin !== 'auto_button'
-      const buttonIsAutomatic = origin !== 'auto_input'
+      const isInputAutomatic = origin !== 'auto_button'
+      const isButtonAutomatic = origin !== 'auto_input'
       if (payload.field === 'pair') {
         if (
-          (inputIsAutomatic && !hasDistinctiveDiscoveryIdentity(payload.input.fingerprint)) ||
-          (buttonIsAutomatic && !hasDistinctiveDiscoveryIdentity(payload.button.fingerprint))
+          (isInputAutomatic && !hasDistinctiveDiscoveryIdentity(payload.input.fingerprint)) ||
+          (isButtonAutomatic && !hasDistinctiveDiscoveryIdentity(payload.button.fingerprint))
         ) {
           return { status: 'invalid_payload', reason: 'discovery_identity_insufficient' }
         }
@@ -491,20 +494,20 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
       ...patch,
       ...(repair.input || repair.button ? { repair } : {})
     }
-    const locatorUnchanged =
+    const isLocatorUnchanged =
       Boolean(existing) &&
       locatorSnapshotSignature(mergedForComparison) === snapshot.signature &&
       storedSource === (existing?.sourceUrl ?? null)
-    if (locatorUnchanged) {
+    if (isLocatorUnchanged) {
       return { status: 'saved', hostname, field: payload.field, staged }
     }
 
-    const saved = await deps.savePatch(storedHost, patch, {
+    const hasBeenSaved = await deps.savePatch(storedHost, patch, {
       expectedTimestamp: snapshot.timestamp,
       expectedSignature: snapshot.signature,
       preserveAbsentLocators: true
     })
-    if (!saved) return { status: 'save_failed' }
+    if (!hasBeenSaved) return { status: 'save_failed' }
 
     deps.broadcastConfigChanged(storedHost)
     return { status: 'saved', hostname, field: payload.field, staged }

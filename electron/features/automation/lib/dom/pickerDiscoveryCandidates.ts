@@ -430,13 +430,13 @@ export function discoveryScoreInputCandidate(el: Element): {
 
 /**
  * Scores a send-control candidate relative to the resolved composer input.
- * `withinComposer` means the element lives inside the composer shell; the pair
+ * `isWithinComposer` means the element lives inside the composer shell; the pair
  * relation is scored separately.
  */
 export function discoveryScoreButtonCandidate(
   el: Element,
   input: Element | null,
-  withinComposer: boolean
+  isWithinComposer: boolean
 ): { score: number; signals: string[]; rejected: string | null } {
   const signals: string[] = []
   const blocked = discoveryRejectHiddenOrBlocked(el, signals)
@@ -445,11 +445,11 @@ export function discoveryScoreButtonCandidate(
     return { score: 0, signals: ['blocked_control'], rejected: 'blocked_control' }
   }
   const info = discoveryReadSignals(el)
-  const buttonLike =
+  const isButtonLike =
     info.tag === 'button' ||
     info.role === 'button' ||
     (info.tag === 'input' && (info.type === 'submit' || info.type === 'button'))
-  if (!buttonLike) return { score: 0, signals, rejected: 'not_found' }
+  if (!isButtonLike) return { score: 0, signals, rejected: 'not_found' }
   if (discoveryInPageChrome(el)) {
     return { score: 0, signals: ['page_chrome'], rejected: 'hidden' }
   }
@@ -489,7 +489,7 @@ export function discoveryScoreButtonCandidate(
     score += 10
     signals.push('in_form')
   }
-  if (withinComposer) {
+  if (isWithinComposer) {
     score += 18
     signals.push('in_composer')
   }
@@ -516,7 +516,7 @@ export function discoveryScoreButtonCandidate(
   }
   // Not in the composer, not near it and with no send label: this is some other
   // form's submit button.
-  if (!withinComposer && !signals.includes('near_composer') && !discoveryHasSendSignal(el)) {
+  if (!isWithinComposer && !signals.includes('near_composer') && !discoveryHasSendSignal(el)) {
     return { score: 0, signals: ['unrelated_form'], rejected: 'pair_mismatch' }
   }
   return { score: Math.min(100, score), signals, rejected: null }
@@ -525,11 +525,11 @@ export function discoveryScoreButtonCandidate(
 /** Resolves the button candidates inside the composer, or the whole document. */
 export function discoveryCollectButtonCandidates(
   input: Element | null,
-  scopeToComposer: boolean,
+  shouldScopeToComposer: boolean,
   composerHint?: Element | null,
   rootsHint?: ParentNode[]
 ): Element[] {
-  const composer = scopeToComposer
+  const composer = shouldScopeToComposer
     ? composerHint !== undefined
       ? composerHint
       : discoveryFindComposerContainer(input)

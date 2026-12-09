@@ -75,7 +75,7 @@ export function useCanvasGpuCleanup(containerRef: RefObject<HTMLElement | null>)
     if (!container || typeof MutationObserver === 'undefined') return
 
     const observer = new MutationObserver((mutations) => {
-      let sawCanvasAddition = false
+      let hasSeenCanvasAddition = false
       for (const mutation of mutations) {
         for (const node of mutation.removedNodes) {
           if (!(node instanceof HTMLElement)) continue
@@ -89,14 +89,14 @@ export function useCanvasGpuCleanup(containerRef: RefObject<HTMLElement | null>)
             }
           }
         }
-        if (!sawCanvasAddition) {
+        if (!hasSeenCanvasAddition) {
           for (const node of mutation.addedNodes) {
             if (!(node instanceof HTMLElement)) continue
             if (
               node.tagName === 'CANVAS' ||
               (node.childElementCount > 0 && node.querySelector('canvas') !== null)
             ) {
-              sawCanvasAddition = true
+              hasSeenCanvasAddition = true
               break
             }
           }
@@ -104,7 +104,7 @@ export function useCanvasGpuCleanup(containerRef: RefObject<HTMLElement | null>)
       }
       // Enforce the pixel-area budget when canvases are added (page swap, zoom
       // re-render, capture) so an unbounded rasterized area is never retained.
-      if (sawCanvasAddition) {
+      if (hasSeenCanvasAddition) {
         enforceCanvasPixelBudget(container)
       }
     })

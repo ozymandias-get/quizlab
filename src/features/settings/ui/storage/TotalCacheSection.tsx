@@ -33,7 +33,7 @@ function TotalCacheSection({
   language: string
   t: TFunction
 }) {
-  const measurementFailed = isError || (!isLoading && totalBytes === undefined)
+  const hasMeasurementFailed = isError || (!isLoading && totalBytes === undefined)
 
   return (
     <div className="space-y-1">
@@ -48,7 +48,7 @@ function TotalCacheSection({
             <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden />
             {t('cache_measuring')}
           </span>
-        ) : measurementFailed || totalBytes === undefined ? (
+        ) : hasMeasurementFailed || totalBytes === undefined ? (
           <span role="alert" className="text-ql-11 text-danger">
             {t('cache_measure_failed')}
           </span>

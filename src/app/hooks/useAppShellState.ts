@@ -10,7 +10,7 @@ import { useOnlineStatus } from './useOnlineStatus'
 export function useAppShellState() {
   useOnlineStatus()
 
-  const { updateAvailable, updateInfo } = useUpdate()
+  const { hasUpdateAvailable, updateInfo } = useUpdate()
   const { isLayoutSwapped, focusMode, setFocusMode, toggleFocusMode } = useAppearance(
     useShallow((s) => ({
       isLayoutSwapped: s.isLayoutSwapped,
@@ -53,7 +53,7 @@ export function useAppShellState() {
 
   return useMemo(
     () => ({
-      updateAvailable,
+      hasUpdateAvailable,
       updateInfo,
       isLayoutSwapped,
       isAiSurfaceMounted,
@@ -62,7 +62,7 @@ export function useAppShellState() {
       focus
     }),
     [
-      updateAvailable,
+      hasUpdateAvailable,
       updateInfo,
       isLayoutSwapped,
       isAiSurfaceMounted,

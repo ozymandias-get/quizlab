@@ -29,7 +29,7 @@ type PageSource = Pick<PDFDocumentProxy, 'getPage'>
  * one page at a time, so a handful of entries covers scroll-ahead and capture
  * without letting a long reading session grow the map without bound.
  */
-export const DEFAULT_MAX_CACHED_PAGES = 8
+const DEFAULT_MAX_CACHED_PAGES = 8
 
 interface PdfPageCacheOptions {
   /** Upper bound on retained entries. Values below 1 are clamped to 1. */

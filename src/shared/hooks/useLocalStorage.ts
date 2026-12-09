@@ -38,10 +38,10 @@ function useBaseStorage<T>({
   const [storedValue, setStoredValue] = useState<T>(() => {
     if (!isClient) return initialValue
     try {
-      const item = getStorageItem(key)
-      if (item === null) return initialValue
+      const storedRawValue = getStorageItem(key)
+      if (storedRawValue === null) return initialValue
 
-      const parsed = deserialize(item)
+      const parsed = deserialize(storedRawValue)
       if (parsed === INVALID_STORED_VALUE) return initialValue
 
       if (validate && !validate(parsed)) {
@@ -214,9 +214,9 @@ export function useLocalStorageString(
   // Ensure current value is valid if validValues changes
   useEffect(() => {
     if (validValues && validValues.length > 0 && !validValues.includes(storedValue)) {
-      const item = getStorageItem(key)
-      if (item && validValues.includes(item)) {
-        setValue(item)
+      const storedRawValue = getStorageItem(key)
+      if (storedRawValue && validValues.includes(storedRawValue)) {
+        setValue(storedRawValue)
       } else {
         setValue(initialValue)
       }

@@ -65,7 +65,7 @@ function getPartitionCacheRoot(userDataPath: string, partition: string): string 
 const RETRYABLE_FS_CODES = new Set(['EBUSY', 'EACCES', 'EPERM', 'ENOTEMPTY', 'ETXTBSY'])
 
 async function fsRetry<T>(
-  fn: () => Promise<T>,
+  operation: () => Promise<T>,
   options?: { maxRetries?: number; baseDelayMs?: number }
 ): Promise<T> {
   const maxRetries = options?.maxRetries ?? 3
@@ -73,7 +73,7 @@ async function fsRetry<T>(
   let lastError: Error | undefined
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      return await fn()
+      return await operation()
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err))
       const code = (err as NodeJS.ErrnoException)?.code
@@ -149,7 +149,7 @@ async function removeCacheDirectory(target: string): Promise<DirectoryOutcome> {
 export async function clearSafeCacheDirectories(
   userDataPath: string,
   partitions: Set<string>,
-  includeRoot = true,
+  shouldIncludeRoot = true,
   heldPartitionLeases?: ReadonlySet<string>
 ): Promise<SafeCacheDirectoryResult> {
   const result: SafeCacheDirectoryResult = {
@@ -180,7 +180,7 @@ export async function clearSafeCacheDirectories(
     }
   }
 
-  if (includeRoot) {
+  if (shouldIncludeRoot) {
     await clearRootTargets(userDataPath)
   }
 
@@ -189,9 +189,9 @@ export async function clearSafeCacheDirectories(
     if (!partitionRoot) continue
 
     const key = normalizePartitionKey(partition)
-    const alreadyHeld = heldPartitionLeases?.has(key) === true
-    const release = alreadyHeld ? null : tryBeginPartitionCleanup(partition)
-    if (!alreadyHeld && !release) {
+    const isAlreadyHeld = heldPartitionLeases?.has(key) === true
+    const release = isAlreadyHeld ? null : tryBeginPartitionCleanup(partition)
+    if (!isAlreadyHeld && !release) {
       result.skippedPartitions.add(key)
       continue
     }

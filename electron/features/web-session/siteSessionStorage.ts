@@ -129,22 +129,22 @@ function installNavigationGuard(window: BrowserWindow, origin: string): () => vo
  */
 function withTimeout<T>(promise: Promise<T>, ms: number, code: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    let settled = false
+    let isSettled = false
     const timer = setTimeout(() => {
-      if (settled) return
-      settled = true
+      if (isSettled) return
+      isSettled = true
       reject(new Error(code))
     }, ms)
     promise.then(
       (value) => {
-        if (settled) return
-        settled = true
+        if (isSettled) return
+        isSettled = true
         clearTimeout(timer)
         resolve(value)
       },
       (error) => {
-        if (settled) return
-        settled = true
+        if (isSettled) return
+        isSettled = true
         clearTimeout(timer)
         reject(error)
       }
@@ -163,32 +163,32 @@ function withTimeout<T>(promise: Promise<T>, ms: number, code: string): Promise<
  */
 async function waitForDomReady(window: BrowserWindow, origin: string): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    let settled = false
+    let isSettled = false
     let timer: ReturnType<typeof setTimeout> | null = null
     const removeListeners = (): void => {
       try {
-        window.webContents.removeListener('dom-ready', onReady)
+        window.webContents.removeListener('dom-ready', handleReady)
       } catch {}
       try {
-        window.webContents.removeListener('did-fail-load', onFail)
+        window.webContents.removeListener('did-fail-load', handleFail)
       } catch {}
       try {
-        window.webContents.removeListener('render-process-gone', onGone)
+        window.webContents.removeListener('render-process-gone', handleGone)
       } catch {}
       try {
-        window.webContents.removeListener('destroyed', onDestroyed)
+        window.webContents.removeListener('destroyed', handleDestroyed)
       } catch {}
     }
     const finish = (error?: Error): void => {
-      if (settled) return
-      settled = true
+      if (isSettled) return
+      isSettled = true
       if (timer) clearTimeout(timer)
       removeListeners()
       if (error) reject(error)
       else resolve()
     }
-    const onReady = (): void => finish()
-    const onFail = (
+    const handleReady = (): void => finish()
+    const handleFail = (
       _event: Electron.Event,
       _code: number,
       _description: string,
@@ -199,14 +199,14 @@ async function waitForDomReady(window: BrowserWindow, origin: string): Promise<v
       // still has to catch a later main-frame failure.
       if (isMainFrame) finish(new Error('load_failed'))
     }
-    const onGone = (): void => finish(new Error('renderer_gone'))
-    const onDestroyed = (): void => finish(new Error('window_closed'))
+    const handleGone = (): void => finish(new Error('renderer_gone'))
+    const handleDestroyed = (): void => finish(new Error('window_closed'))
 
     timer = setTimeout(() => finish(new Error('load_timeout')), LOAD_TIMEOUT_MS)
-    window.webContents.once('dom-ready', onReady)
-    window.webContents.on('did-fail-load', onFail)
-    window.webContents.once('render-process-gone', onGone)
-    window.webContents.once('destroyed', onDestroyed)
+    window.webContents.once('dom-ready', handleReady)
+    window.webContents.on('did-fail-load', handleFail)
+    window.webContents.once('render-process-gone', handleGone)
+    window.webContents.once('destroyed', handleDestroyed)
     void window.webContents.loadURL(origin).catch(() => finish(new Error('load_failed')))
   })
 }
@@ -322,7 +322,7 @@ export async function importSiteSessionStorage(
 
   let window: BrowserWindow | null = null
   let removeNavigationGuard = (): void => {}
-  let writeStarted = false
+  let hasWriteStarted = false
   try {
     setupAiSession(partition)
     window = new BrowserWindow({
@@ -368,7 +368,7 @@ export async function importSiteSessionStorage(
       throw new Error('origin_changed')
     }
 
-    writeStarted = true
+    hasWriteStarted = true
     const raw = await withTimeout(
       window.webContents.executeJavaScriptInIsolatedWorld(STORAGE_WORLD_ID, [
         { code: storageWriteScript(entries) }
@@ -377,31 +377,31 @@ export async function importSiteSessionStorage(
       'write_timeout'
     )
     const result = Array.isArray(raw) ? raw[raw.length - 1] : raw
-    const readable = result !== null && typeof result === 'object'
+    const isReadable = result !== null && typeof result === 'object'
     const written =
-      readable && Number.isFinite(result.written)
+      isReadable && Number.isFinite(result.written)
         ? Math.max(0, Math.min(entries.length, Number(result.written)))
         : 0
-    const changed = readable ? result.changed === true : written > 0
-    const rolledBack = readable && result.rolledBack === true
-    const rollbackFailed = readable && result.rollbackFailed === true
-    const scriptError = readable && typeof result.error === 'string' ? result.error : undefined
+    const hasChanged = isReadable ? result.changed === true : written > 0
+    const rolledBack = isReadable && result.rolledBack === true
+    const rollbackFailed = isReadable && result.rollbackFailed === true
+    const scriptError = isReadable && typeof result.error === 'string' ? result.error : undefined
     // The isolated script owns this code; anything else is treated as the
     // generic write failure so a page cannot invent a code of its own.
     const safeScriptError = scriptError === 'write_failed' ? 'write_failed' : undefined
-    const writeConfirmed = written === entries.length && safeScriptError === undefined
+    const isWriteConfirmed = written === entries.length && safeScriptError === undefined
     // A rollback that the script verified is a clean failure. Anything that
     // changed the store without a verified rollback is uncertain.
-    const uncertain = !readable || (changed && !rolledBack && !writeConfirmed)
+    const uncertain = !isReadable || (hasChanged && !rolledBack && !isWriteConfirmed)
 
-    let flushFailed = false
+    let hasFlushFailed = false
     try {
       await electronSession.fromPartition(partition).flushStorageData()
     } catch {
-      flushFailed = true
+      hasFlushFailed = true
     }
 
-    if (flushFailed) {
+    if (hasFlushFailed) {
       return {
         written,
         failed: Math.max(0, entries.length - written),
@@ -416,13 +416,13 @@ export async function importSiteSessionStorage(
       ...(rolledBack ? { rolledBack } : {}),
       ...(rollbackFailed ? { rollbackFailed } : {}),
       ...(uncertain ? { uncertain } : {}),
-      ...(!writeConfirmed ? { error: safeScriptError ?? 'write_failed' } : {})
+      ...(!isWriteConfirmed ? { error: safeScriptError ?? 'write_failed' } : {})
     }
   } catch (error) {
     const code = safeErrorCode(error)
     Logger.warn(`[SiteSessionStorage] The storage of "${origin}" could not be written (${code}).`)
     const uncertain =
-      writeStarted &&
+      hasWriteStarted &&
       (code === 'write_timeout' ||
         code === 'renderer_gone' ||
         code === 'window_closed' ||

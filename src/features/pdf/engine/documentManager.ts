@@ -81,7 +81,7 @@ export function createPdfDocumentManager(): PdfDocumentManager {
   let activeDocument: PDFDocumentProxy | null = null
   let pageCache: PdfPageCache | null = null
   let lastSource: PdfDocumentSource | null = null
-  let destroyed = false
+  let isDestroyed = false
 
   function disposeActiveDocument(): void {
     pageCache?.clear()
@@ -93,7 +93,7 @@ export function createPdfDocumentManager(): PdfDocumentManager {
   }
 
   async function load(source: PdfDocumentSource): Promise<PDFDocumentProxy | null> {
-    if (destroyed) {
+    if (isDestroyed) {
       throw new Error('PdfDocumentManager: load() called after destroy()')
     }
 
@@ -127,7 +127,7 @@ export function createPdfDocumentManager(): PdfDocumentManager {
       throw error
     }
 
-    if (destroyed || myGeneration !== generation) {
+    if (isDestroyed || myGeneration !== generation) {
       // Superseded while loading.
       //
       // The task was already torn down by `disposeActiveDocument()` — the
@@ -166,15 +166,15 @@ export function createPdfDocumentManager(): PdfDocumentManager {
     },
 
     destroy(): void {
-      if (destroyed) return
-      destroyed = true
+      if (isDestroyed) return
+      isDestroyed = true
       // Invalidate any in-flight load so it cannot publish after teardown.
       generation += 1
       disposeActiveDocument()
     },
 
     get destroyed(): boolean {
-      return destroyed
+      return isDestroyed
     }
   }
 }

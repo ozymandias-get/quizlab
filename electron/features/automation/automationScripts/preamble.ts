@@ -6,7 +6,7 @@ type ScriptKind = 'focus' | 'auto_send' | 'click_send' | 'validate' | 'submit_re
 function createScriptPreamble(
   kind: ScriptKind,
   config: SerializedAutomationConfig,
-  includeButton = false
+  shouldIncludeButton = false
 ) {
   const ambiguousSelectorBehavior =
     kind === 'auto_send' || kind === 'click_send' ? 'pick' : 'reject'
@@ -19,7 +19,7 @@ function createScriptPreamble(
         const config = ${JSON.stringify(config)};
         const diagnostics = createDiagnostics('${kind}', {
             inputSelector: uniqueStrings(config.input.selectors).join(', '),
-            includeButton: ${includeButton},
+            includeButton: ${shouldIncludeButton},
             buttonSelector: uniqueStrings(config.button.selectors).join(', ')
         });
     `

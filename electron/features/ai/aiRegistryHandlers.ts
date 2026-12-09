@@ -43,7 +43,7 @@ const normalizeCustomAiName = (name: unknown): string | null => {
   return normalized
 }
 
-export const normalizeCustomAiUrl = (url: unknown): string | null => {
+export function normalizeCustomAiUrl(url: unknown): string | null {
   if (typeof url !== 'string') return null
 
   let normalized = url.trim()
@@ -100,12 +100,12 @@ async function forgetDeletedPlatformSession(platformId: string): Promise<void> {
  */
 async function wipeCustomPlatformSession(partition: string): Promise<boolean> {
   const targetSession = electronSession.fromPartition(partition)
-  let failed = false
+  let hasFailed = false
 
   try {
     await targetSession.clearCache()
   } catch (error) {
-    failed = true
+    hasFailed = true
     Logger.warn('[AI] The cache of the deleted platform could not be cleared:', error)
   }
 
@@ -114,32 +114,32 @@ async function wipeCustomPlatformSession(partition: string): Promise<boolean> {
       storages: [...APP_CONFIG.CLEANUP.PARTITION_STORAGE_TYPES]
     })
   } catch (error) {
-    failed = true
+    hasFailed = true
     Logger.warn('[AI] The storage of the deleted platform could not be cleared:', error)
   }
 
   try {
     await targetSession.clearAuthCache()
   } catch (error) {
-    failed = true
+    hasFailed = true
     Logger.warn('[AI] The auth cache of the deleted platform could not be cleared:', error)
   }
 
   try {
     await targetSession.flushStorageData()
   } catch (error) {
-    failed = true
+    hasFailed = true
     Logger.warn('[AI] The storage of the deleted platform could not be flushed:', error)
   }
 
   try {
     await targetSession.cookies.flushStore()
   } catch (error) {
-    failed = true
+    hasFailed = true
     Logger.warn('[AI] The cookie store of the deleted platform could not be flushed:', error)
   }
 
-  return !failed
+  return !hasFailed
 }
 
 export function registerAiRegistryHandlers() {
@@ -251,8 +251,8 @@ export function registerAiRegistryHandlers() {
           )
         }
 
-        const deleted = await manager.deleteItem(id)
-        if (!deleted) {
+        const isDeleted = await manager.deleteItem(id)
+        if (!isDeleted) {
           return failure('internal_error', 'The AI platform could not be removed.')
         }
 
@@ -291,9 +291,9 @@ export function registerAiRegistryHandlers() {
 
   registerIpcHandler(
     IPC_CHANNELS.GET_AI_REGISTRY,
-    async (_event, forceRefresh: boolean = false) => {
+    async (_event, shouldForceRefresh: boolean = false) => {
       try {
-        const customPlatforms = filterLegacySitePlatforms(await manager.read(forceRefresh))
+        const customPlatforms = filterLegacySitePlatforms(await manager.read(shouldForceRefresh))
 
         const mergedRegistry: Record<string, AiPlatform> = { ...AI_REGISTRY, ...customPlatforms }
 

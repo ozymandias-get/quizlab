@@ -56,16 +56,16 @@ function extensionInstallStatus(
   loaded: boolean
 } | null {
   if (!installed) return null
-  const connected = info?.status === 'connected'
-  const paired = connected && info?.paired === true
+  const isConnected = info?.status === 'connected'
+  const isPaired = isConnected && info?.paired === true
   return {
-    statusKey: paired
+    statusKey: isPaired
       ? 'ws_extension_install_status_paired'
-      : connected
+      : isConnected
         ? 'ws_extension_install_status_unpaired'
         : 'ws_extension_install_status_load',
-    paired,
-    loaded: connected || info?.paired === true
+    paired: isPaired,
+    loaded: isConnected || info?.paired === true
   }
 }
 
