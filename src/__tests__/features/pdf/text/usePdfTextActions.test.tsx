@@ -163,6 +163,12 @@ function mountHook(
   return { container, panel, containerRef, onTextSelection, page, ...rendered }
 }
 
+/** A press inside the container released anywhere in the document. */
+function pressAndRelease(container: HTMLElement) {
+  container.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+  document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+}
+
 describe('usePdfTextActions', () => {
   beforeEach(() => {
     nextPage = 100
@@ -251,10 +257,7 @@ describe('usePdfTextActions', () => {
       vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
 
       act(() => {
-        harness.container.dispatchEvent(
-          new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-        )
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+        pressAndRelease(harness.container)
       })
       act(flushFrames)
 
@@ -325,10 +328,7 @@ describe('usePdfTextActions', () => {
       const getSelection = vi.spyOn(window, 'getSelection')
       getSelection.mockReturnValue(quickSelectionOn(onTextNode))
       act(() => {
-        harness.container.dispatchEvent(
-          new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-        )
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+        pressAndRelease(harness.container)
       })
       act(flushFrames)
       expect(harness.container.classList.contains(SELECTION_ACTIVE_CLASS)).toBe(true)
@@ -427,10 +427,7 @@ describe('usePdfTextActions', () => {
       // First establish a real selection inside the PDF panel.
       vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(inside))
       act(() => {
-        harness.container.dispatchEvent(
-          new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-        )
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+        pressAndRelease(harness.container)
       })
       act(flushFrames)
       expect(harness.container.classList.contains(SELECTION_ACTIVE_CLASS)).toBe(true)
@@ -502,10 +499,7 @@ describe('usePdfTextActions', () => {
         // Establish a live selection first, so there is state to protect.
         vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
         act(() => {
-          harness.container.dispatchEvent(
-            new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-          )
-          document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+          pressAndRelease(harness.container)
         })
         // Fake timers provide their own requestAnimationFrame, so the frame is
         // driven by the clock rather than by flushFrames().
@@ -553,10 +547,7 @@ describe('usePdfTextActions', () => {
 
       act(() => {
         harness.container.dispatchEvent(new Event('scroll'))
-        harness.container.dispatchEvent(
-          new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-        )
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+        pressAndRelease(harness.container)
         document.dispatchEvent(new Event('selectionchange'))
       })
 
@@ -577,20 +568,14 @@ describe('usePdfTextActions', () => {
         })
         act(() => {
           vi.advanceTimersByTime(149)
-          harness.container.dispatchEvent(
-            new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-          )
-          document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+          pressAndRelease(harness.container)
         })
 
         act(() => {
           vi.advanceTimersByTime(1)
         })
         act(() => {
-          harness.container.dispatchEvent(
-            new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-          )
-          document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+          pressAndRelease(harness.container)
         })
         // vi.useFakeTimers() installs its own requestAnimationFrame, so the
         // scheduled frame is driven by the clock rather than by flushFrames().
@@ -613,10 +598,7 @@ describe('usePdfTextActions', () => {
 
       act(() => {
         other.dispatchEvent(new Event('scroll'))
-        harness.container.dispatchEvent(
-          new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-        )
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+        pressAndRelease(harness.container)
       })
       act(flushFrames)
 
@@ -639,14 +621,8 @@ describe('usePdfTextActions', () => {
       )
 
       act(() => {
-        harness.container.dispatchEvent(
-          new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-        )
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
-        harness.container.dispatchEvent(
-          new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-        )
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+        pressAndRelease(harness.container)
+        pressAndRelease(harness.container)
       })
 
       // Only the most recent frame survives.
@@ -664,10 +640,7 @@ describe('usePdfTextActions', () => {
       vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
 
       act(() => {
-        harness.container.dispatchEvent(
-          new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-        )
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+        pressAndRelease(harness.container)
       })
       expect(frames.pendingCount()).toBe(1)
 
@@ -709,10 +682,7 @@ describe('usePdfTextActions', () => {
       )
 
       act(() => {
-        harness.container.dispatchEvent(
-          new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-        )
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+        pressAndRelease(harness.container)
       })
       act(flushFrames)
 
@@ -727,10 +697,7 @@ describe('usePdfTextActions', () => {
       getSelection.mockReturnValue(quickSelectionOn(textNode))
 
       act(() => {
-        harness.container.dispatchEvent(
-          new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-        )
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+        pressAndRelease(harness.container)
       })
       act(flushFrames)
       expect(harness.container.classList.contains(SELECTION_ACTIVE_CLASS)).toBe(true)

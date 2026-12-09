@@ -99,6 +99,18 @@ interface Control {
   } | null
 }
 
+function mountHarness() {
+  const control: Control = { current: null }
+  const view = render(
+    <NativeViewerHarness
+      onController={(c) => {
+        control.current = c
+      }}
+    />
+  )
+  return { container: view.container, control }
+}
+
 describe('native text layer — mount and shape', () => {
   it('mounts one text layer for the current page, inside the page box', async () => {
     serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['hello', 'world'] } }))
@@ -152,15 +164,7 @@ describe('native text layer — mount and shape', () => {
   it('asks for the page text once and reuses it across zooms', async () => {
     const document = createFakeDocument({ numPages: 12, textItems: { 1: ['cached'] } })
     serveDocument(document)
-    const control: Control = { current: null }
-
-    render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { control } = mountHarness()
     await waitForFrames(() => expect(FakeTextLayer.calls.length).toBeGreaterThan(0))
     const lookupsAfterFirstRender = document.page(1).getTextContentCalls.length
     const layer = FakeTextLayer.instances.at(-1)
@@ -185,15 +189,7 @@ describe('native text layer — mount and shape', () => {
 describe('native text layer — supersede and cleanup', () => {
   it('replaces the layer on a page change and cancels the previous one', async () => {
     serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['one'], 2: ['two'] } }))
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
     await waitForFrames(() => expect(renderedText(container)).toBe('one'))
     const firstLayer = FakeTextLayer.instances.at(-1)
 
@@ -213,15 +209,7 @@ describe('native text layer — supersede and cleanup', () => {
 
   it('keeps one layer through a zoom burst and updates it to the latest scale', async () => {
     serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['one'] } }))
-    const control: Control = { current: null }
-
-    render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { control } = mountHarness()
     await waitForFrames(() => expect(FakeTextLayer.calls.length).toBeGreaterThan(0))
     const layer = FakeTextLayer.instances.at(-1)
 
@@ -272,15 +260,7 @@ describe('native text layer — supersede and cleanup', () => {
     // Hold the render open so the page change below supersedes an in-flight layer
     // and PDF.js's own `cancel()` → `render()` rejection is what the hook has to drop.
     FakeTextLayer.autoResolve = false
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
     await waitForFrames(() => expect(FakeTextLayer.instances.length).toBeGreaterThan(0))
     const held = FakeTextLayer.instances.at(-1)
     expect(held?.isCancelled()).toBe(false)
@@ -297,15 +277,7 @@ describe('native text layer — supersede and cleanup', () => {
   it('surfaces a genuine text-layer failure instead of failing silently', async () => {
     const document = createFakeDocument({ numPages: 12, settleTextContent: false })
     serveDocument(document)
-    const control: Control = { current: null }
-
-    render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { control } = mountHarness()
     await waitForFrames(() =>
       expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
     )
@@ -350,15 +322,7 @@ describe('native text layer — races', () => {
       textItems: { 2: ['page two text'] }
     })
     serveDocument(document)
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
     await waitForFrames(() =>
       expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
     )
@@ -386,15 +350,7 @@ describe('native text layer — races', () => {
       textItems: { 1: ['slow', 'page'] }
     })
     serveDocument(document)
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
     await waitForFrames(() =>
       expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
     )

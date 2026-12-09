@@ -115,6 +115,18 @@ interface Control {
   } | null
 }
 
+function mountHarness() {
+  const control: Control = { current: null }
+  const view = render(
+    <NativeViewerHarness
+      onController={(c) => {
+        control.current = c
+      }}
+    />
+  )
+  return { container: view.container, control }
+}
+
 describe('native annotation layer — mount and shape', () => {
   it('mounts one annotation layer for the current page, inside the page box', async () => {
     serveDocument(createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 0)] } }))
@@ -193,14 +205,7 @@ describe('native annotation layer — mount and shape', () => {
   it('handles a document with no annotations at all', async () => {
     serveDocument(createFakeDocument({ numPages: 9 }))
 
-    const control: Control = { current: null }
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
 
     await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
     await settle()
@@ -225,15 +230,7 @@ describe('native annotation layer — supersede and cleanup', () => {
         annotations: { 1: [internalLink('a', 0)], 2: [internalLink('b', 0)] }
       })
     )
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
     await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
     const firstLayer = FakeAnnotationLayer.instances.at(-1)
 
@@ -253,15 +250,7 @@ describe('native annotation layer — supersede and cleanup', () => {
 
   it('rebuilds at the latest scale when a zoom burst supersedes itself', async () => {
     serveDocument(createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 0)] } }))
-    const control: Control = { current: null }
-
-    render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { control } = mountHarness()
     await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
     const stale = FakeAnnotationLayer.instances.at(-1)
 
@@ -383,15 +372,7 @@ describe('native annotation layer — supersede and cleanup', () => {
   it('degrades the layer without taking the page down when annotations fail', async () => {
     const document = createFakeDocument({ numPages: 12, settleAnnotations: false })
     serveDocument(document)
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
     await waitForFrames(() =>
       expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
     )
@@ -412,15 +393,7 @@ describe('native annotation layer — supersede and cleanup', () => {
   it('does not report a superseded lookup as a failure', async () => {
     const document = createFakeDocument({ numPages: 12, settleAnnotations: false })
     serveDocument(document)
-    const control: Control = { current: null }
-
-    render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { control } = mountHarness()
     await waitForFrames(() =>
       expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
     )
@@ -488,15 +461,7 @@ describe('native annotation layer — races', () => {
       annotations: { 1: [internalLink('pageOne', 0)], 2: [internalLink('pageTwo', 0)] }
     })
     serveDocument(document)
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
     await waitForFrames(() =>
       expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
     )
@@ -537,15 +502,7 @@ describe('native annotation layer — link clicks', () => {
         annotations: { 1: [internalLink('a', 6)] }
       })
     )
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
     await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
 
     const hashBefore = window.location.hash
@@ -571,15 +528,7 @@ describe('native annotation layer — link clicks', () => {
         annotations: { 1: [{ ...internalLink('a', 0), dest: 'chapterTwo' }] }
       })
     )
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
     await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
 
     await act(async () => {
@@ -654,15 +603,7 @@ describe('native annotation layer — link clicks', () => {
 
   it('activates an internal link with the keyboard on the same path', async () => {
     serveDocument(createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 3)] } }))
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
+    const { container, control } = mountHarness()
     await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
 
     const link = linkAnchorsOf(container)[0]
