@@ -112,13 +112,8 @@ describe('PdfViewer', () => {
 
     expect(documentProps().initialPage).toBe(8)
     expect(documentProps().onReadingProgressChange).toBe(onReadingProgressChange)
-  })
-
-  it('hands down the file it was given, not a stale one', () => {
-    render(<PdfViewer pdfFile={pdfFile} onSelectPdf={vi.fn()} />)
-
-    const props = documentProps()
-    expect(props.pdfFile).toBe(pdfFile)
-    expect(props.pdfUrl).toBe('local-pdf://test')
+    // The file handed down is the one given, not a stale one.
+    expect(documentProps().pdfFile).toBe(pdfFile)
+    expect(documentProps().pdfUrl).toBe('local-pdf://test')
   })
 })

@@ -44,6 +44,7 @@ describe('OverflowMenu', () => {
 
   it('opens below the trigger when there is room', () => {
     renderMenu()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     const trigger = screen.getByRole('button', { name: 'More tabs' })
     vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
       top: 100,
@@ -79,18 +80,18 @@ describe('OverflowMenu', () => {
     expect(dialog.parentElement).toHaveClass('bottom-full')
   })
 
-  it('renders closed without a popover', () => {
-    renderMenu()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
   it('opens with dialog semantics and a labeled surface', () => {
     renderMenu()
     openMenu()
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveAttribute('aria-label', 'More tabs')
-    expect(screen.getByRole('button', { name: 'First Tab' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Close tab' })).toHaveLength(2)
+    const firstTab = screen.getByRole('button', { name: 'First Tab' })
+    expect(firstTab).toBeInTheDocument()
+    expect(firstTab).toHaveAttribute('type', 'button')
+    expect(firstTab).not.toBeDisabled()
+    const closeButtons = screen.getAllByRole('button', { name: 'Close tab' })
+    expect(closeButtons).toHaveLength(2)
+    expect(closeButtons[0]).toHaveAttribute('type', 'button')
   })
 
   it('focuses the first tab button when opened', () => {
@@ -122,17 +123,5 @@ describe('OverflowMenu', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'More tabs' })).toHaveFocus()
-  })
-
-  it('keeps tab buttons keyboard-reachable', () => {
-    renderMenu()
-    openMenu()
-    const firstTab = screen.getByRole('button', { name: 'First Tab' })
-    const closeButtons = screen.getAllByRole('button', { name: 'Close tab' })
-    expect(firstTab).toHaveAttribute('type', 'button')
-    expect(closeButtons[0]).toHaveAttribute('type', 'button')
-    expect(firstTab).not.toBeDisabled()
-    firstTab.focus()
-    expect(firstTab).toHaveFocus()
   })
 })

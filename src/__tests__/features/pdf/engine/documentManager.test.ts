@@ -78,7 +78,7 @@ describe('createPdfDocumentManager', () => {
     vi.clearAllMocks()
   })
 
-  it('loads a document and exposes it as active', async () => {
+  it('loads through the shared options with the worker configured, and exposes it as active', async () => {
     const doc = makeDocument()
     mocks.getDocument.mockReturnValue(resolvedTask(doc))
     const manager = createPdfDocumentManager()
@@ -88,38 +88,10 @@ describe('createPdfDocumentManager', () => {
     expect(loaded).toBe(doc)
     expect(manager.getDocument()).toBe(doc)
     expect(manager.destroyed).toBe(false)
-  })
-
-  it('routes every load through the shared document options', async () => {
-    mocks.getDocument.mockReturnValue(resolvedTask(makeDocument()))
-    const manager = createPdfDocumentManager()
-
-    await manager.load('local-pdf://a')
-
     expect(mocks.getDocument).toHaveBeenCalledWith(
       expect.objectContaining({ url: 'local-pdf://a', enableScripting: false })
     )
-  })
-
-  it('ensures the native worker is configured before the first load', async () => {
-    mocks.getDocument.mockReturnValue(resolvedTask(makeDocument()))
-    const manager = createPdfDocumentManager()
-
-    await manager.load('local-pdf://a')
-
     expect(mocks.initializeNativePdfWorker).toHaveBeenCalled()
-  })
-
-  it('propagates a load failure and leaves no active document', async () => {
-    const task = makeTask()
-    mocks.getDocument.mockReturnValue(task)
-    const manager = createPdfDocumentManager()
-
-    const pending = manager.load('local-pdf://broken')
-    task.reject(new Error('InvalidPDFException'))
-
-    await expect(pending).rejects.toThrow('InvalidPDFException')
-    expect(manager.getDocument()).toBeNull()
   })
 
   it('destroys the loading task a failed load leaves behind', async () => {
@@ -185,6 +157,7 @@ describe('createPdfDocumentManager', () => {
     const first = manager.load('local-pdf://broken')
     failing.reject(new Error('boom'))
     await expect(first).rejects.toThrow('boom')
+    expect(manager.getDocument()).toBeNull()
 
     const doc = makeDocument()
     mocks.getDocument.mockReturnValueOnce(resolvedTask(doc))
@@ -192,29 +165,18 @@ describe('createPdfDocumentManager', () => {
   })
 
   describe('replacing a document', () => {
-    it('destroys the previous task when a new load starts', async () => {
-      const first = resolvedTask(makeDocument())
-      mocks.getDocument.mockReturnValueOnce(first).mockReturnValueOnce(resolvedTask(makeDocument()))
-      const manager = createPdfDocumentManager()
-
-      await manager.load('local-pdf://a')
-      await manager.load('local-pdf://b')
-
-      expect(first.destroy).toHaveBeenCalledTimes(1)
-    })
-
-    it('makes only the newest document active', async () => {
+    it('makes only the newest document active and destroys the previous task', async () => {
       const docA = makeDocument(1)
       const docB = makeDocument(2)
-      mocks.getDocument
-        .mockReturnValueOnce(resolvedTask(docA))
-        .mockReturnValueOnce(resolvedTask(docB))
+      const first = resolvedTask(docA)
+      mocks.getDocument.mockReturnValueOnce(first).mockReturnValueOnce(resolvedTask(docB))
       const manager = createPdfDocumentManager()
 
       await manager.load('local-pdf://a')
       await manager.load('local-pdf://b')
 
       expect(manager.getDocument()).toBe(docB)
+      expect(first.destroy).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -254,10 +216,11 @@ describe('createPdfDocumentManager', () => {
   })
 
   describe('reload', () => {
-    it('re-loads the last requested source', async () => {
+    it('re-loads the last requested source and destroys the task it replaced', async () => {
       const docA = makeDocument(1)
       const docB = makeDocument(2)
-      mocks.getDocument.mockReturnValueOnce(resolvedTask(docA))
+      const first = resolvedTask(docA)
+      mocks.getDocument.mockReturnValueOnce(first)
       const manager = createPdfDocumentManager()
 
       await manager.load('local-pdf://a')
@@ -268,17 +231,6 @@ describe('createPdfDocumentManager', () => {
         expect.objectContaining({ url: 'local-pdf://a' })
       )
       expect(manager.getDocument()).toBe(docB)
-    })
-
-    it('destroys the task it replaced', async () => {
-      const first = resolvedTask(makeDocument())
-      mocks.getDocument.mockReturnValueOnce(first)
-      const manager = createPdfDocumentManager()
-
-      await manager.load('local-pdf://a')
-      mocks.getDocument.mockReturnValueOnce(resolvedTask(makeDocument()))
-      await manager.reload()
-
       expect(first.destroy).toHaveBeenCalledTimes(1)
     })
 
@@ -290,17 +242,6 @@ describe('createPdfDocumentManager', () => {
   })
 
   describe('pages', () => {
-    it('serves a page from the active document', async () => {
-      const doc = makeDocument()
-      mocks.getDocument.mockReturnValue(resolvedTask(doc))
-      const manager = createPdfDocumentManager()
-      await manager.load('local-pdf://a')
-
-      await manager.getPage(2)
-
-      expect(doc.getPage).toHaveBeenCalledWith(2)
-    })
-
     it('caches pages within one document', async () => {
       const doc = makeDocument()
       mocks.getDocument.mockReturnValue(resolvedTask(doc))
@@ -310,6 +251,7 @@ describe('createPdfDocumentManager', () => {
       await manager.getPage(2)
       await manager.getPage(2)
 
+      expect(doc.getPage).toHaveBeenCalledWith(2)
       expect(doc.getPage).toHaveBeenCalledTimes(1)
     })
 
@@ -336,7 +278,7 @@ describe('createPdfDocumentManager', () => {
   })
 
   describe('destroy', () => {
-    it('destroys the active task and drops the document', async () => {
+    it('destroys the active task, drops the document, and is idempotent', async () => {
       const task = resolvedTask(makeDocument())
       mocks.getDocument.mockReturnValue(task)
       const manager = createPdfDocumentManager()
@@ -347,20 +289,11 @@ describe('createPdfDocumentManager', () => {
       expect(task.destroy).toHaveBeenCalledTimes(1)
       expect(manager.getDocument()).toBeNull()
       expect(manager.destroyed).toBe(true)
-    })
-
-    it('is idempotent and does not double-destroy', async () => {
-      const task = resolvedTask(makeDocument())
-      mocks.getDocument.mockReturnValue(task)
-      const manager = createPdfDocumentManager()
-      await manager.load('local-pdf://a')
 
       expect(() => {
         manager.destroy()
         manager.destroy()
-        manager.destroy()
       }).not.toThrow()
-
       expect(task.destroy).toHaveBeenCalledTimes(1)
     })
 

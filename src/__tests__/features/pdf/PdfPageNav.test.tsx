@@ -43,19 +43,6 @@ describe('PdfPageNav', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('page_input_range')
   })
 
-  it('jumps to a valid whole page and closes the input', () => {
-    const { onJumpToPage } = renderNav()
-
-    fireEvent.click(screen.getByRole('button', { name: /61/ }))
-    const input = screen.getByRole('textbox')
-
-    fireEvent.change(input, { target: { value: '10' } })
-    fireEvent.keyDown(input, { key: 'Enter' })
-
-    expect(onJumpToPage).toHaveBeenCalledWith(10)
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-  })
-
   it('returns focus to the page button when Escape cancels the edit', () => {
     renderNav()
 
@@ -78,19 +65,6 @@ describe('PdfPageNav', () => {
     fireEvent.blur(input)
 
     expect(onJumpToPage).toHaveBeenCalledWith(7)
-  })
-
-  it('rejects non-numeric input instead of parsing its leading digits', () => {
-    const { onJumpToPage } = renderNav()
-
-    fireEvent.click(screen.getByRole('button', { name: /61/ }))
-    const input = screen.getByRole('textbox')
-
-    fireEvent.change(input, { target: { value: 'abc' } })
-    fireEvent.keyDown(input, { key: 'Enter' })
-
-    expect(onJumpToPage).not.toHaveBeenCalled()
-    expect(input).toBeInTheDocument()
   })
 
   // Regression: the change handler stripped non-digits, so a pasted "12abc"
@@ -120,6 +94,7 @@ describe('PdfPageNav', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
 
     expect(onJumpToPage).toHaveBeenCalledWith(10)
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /61/ })).toHaveFocus()
   })
 

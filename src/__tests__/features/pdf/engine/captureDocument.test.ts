@@ -96,50 +96,37 @@ afterEach(() => {
 })
 
 describe('loadTemporaryCaptureDocument', () => {
-  it("loads through the engine, so the document options are the engine's", async () => {
-    await loadTemporaryCaptureDocument('local-pdf://book')
+  it('loads through the engine with the one worker source, and release destroys the task once', async () => {
+    const temporary = await loadTemporaryCaptureDocument('local-pdf://book')
+    const task = lastTask!
 
+    // Through the engine: the document options are the engine's own (scripting
+    // disabled, packaged asset dirs), never a parameter object of this
+    // module's invention — `isEvalSupported` was removed in pdf.js 4.x and
+    // must not reappear here.
     expect(mocks.getDocument).toHaveBeenCalledTimes(1)
     const options = mocks.getDocument.mock.calls[0][0] as Record<string, unknown>
     expect(options.url).toBe('local-pdf://book')
-    // PDF JavaScript actions stay disabled, and the four asset directories are
-    // the packaged pdfjs-dist ones. Both come from `createPdfDocumentOptions`, which
-    // is why this module never builds a parameter object of its own.
     expect(options.enableScripting).toBe(false)
     expect(options.cMapUrl).toContain('pdfjs/cmaps/')
     expect(options.standardFontDataUrl).toContain('pdfjs/standard_fonts/')
     expect(options.wasmUrl).toContain('pdfjs/wasm/')
     expect(options.iccUrl).toContain('pdfjs/iccs/')
-    // `isEvalSupported` was removed in pdf.js 4.x; it must not reappear here.
     expect('isEvalSupported' in options).toBe(false)
-  })
-
-  it('bootstraps the native worker, so the temporary document uses the one worker source', async () => {
-    await loadTemporaryCaptureDocument('local-pdf://book')
-
+    // The native worker is bootstrapped so the temporary document uses the
+    // one worker source.
     expect(mocks.initializeNativePdfWorker).toHaveBeenCalled()
-  })
-
-  it('destroys the loading task on release — the PDF.js 6 teardown path', async () => {
-    const temporary = await loadTemporaryCaptureDocument('local-pdf://book')
-    const task = lastTask!
 
     expect(task.destroy).not.toHaveBeenCalled()
 
     temporary.release()
 
     // Not the document: PDF.js 6 removed `PDFDocumentProxy#destroy()`. The task
-    // owns the document and the worker, so this is the whole boundary.
+    // owns the document and the worker, so this is the whole boundary — and a
+    // second release is a no-op.
     expect(task.destroy).toHaveBeenCalledTimes(1)
-  })
-
-  it('is safe to release twice', async () => {
-    const temporary = await loadTemporaryCaptureDocument('local-pdf://book')
-
     temporary.release()
-    temporary.release()
-
-    expect(lastTask!.destroy).toHaveBeenCalledTimes(1)
+    expect(task.destroy).toHaveBeenCalledTimes(1)
   })
 
   it('leaves the handle dead after release, so a late reader cannot use it', async () => {

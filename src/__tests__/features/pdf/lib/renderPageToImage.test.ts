@@ -211,6 +211,13 @@ describe('renderPageToImageFallback', () => {
       expect(mocks.loadTemporaryCaptureDocument).toHaveBeenCalledTimes(1)
       expect(result).not.toBeNull()
       expect(temporary.release).toHaveBeenCalledTimes(1)
+
+      // The registry did the eviction; a second capture must now see an empty
+      // slot rather than probing the dead handle again.
+      mocks.loadTemporaryCaptureDocument.mockClear()
+      await renderPageToImageFallback('local-pdf://pdf_a', 1, { scale: 2 })
+      expect(stale.isAlive).toHaveBeenCalledTimes(1)
+      expect(mocks.loadTemporaryCaptureDocument).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -225,41 +232,21 @@ describe('renderPageToImageFallback', () => {
       expect(other.getPage).not.toHaveBeenCalled()
       expect(mocks.loadTemporaryCaptureDocument).toHaveBeenCalledWith('local-pdf://pdf_a')
     })
-
-    it('evicts the dead entry so a later capture does not retry it', async () => {
-      const stale = makeHandle({ 1: makePage(595, 842) })
-      stale.isAlive.mockReturnValue(false)
-      setActivePdfDocument(stale, 'local-pdf://pdf_a')
-      serveTemporaryDocument({ 1: makePage(595, 842) })
-
-      await renderPageToImageFallback('local-pdf://pdf_a', 1, { scale: 2 })
-
-      // The registry did the eviction; a second capture must now see an empty slot
-      // rather than probing a dead handle again.
-      mocks.loadTemporaryCaptureDocument.mockClear()
-      await renderPageToImageFallback('local-pdf://pdf_a', 1, { scale: 2 })
-      expect(stale.isAlive).toHaveBeenCalledTimes(1)
-      expect(mocks.loadTemporaryCaptureDocument).toHaveBeenCalledTimes(1)
-    })
   })
 
   describe('temporary self-loaded document', () => {
-    it('loads an isolated document when nothing is registered', async () => {
-      const temporary = serveTemporaryDocument({ 1: makePage(595, 842) })
-
-      await renderPageToImageFallback('local-pdf://pdf_a', 1, { scale: 2 })
-
-      expect(mocks.loadTemporaryCaptureDocument).toHaveBeenCalledTimes(1)
-      expect(temporary.handle.getPage).toHaveBeenCalledWith(1)
-    })
-
     it('renders the page and returns the blob, its object url and the pixel size', async () => {
       const page = makePage(595, 842)
-      serveTemporaryDocument({ 1: page })
+      const temporary = serveTemporaryDocument({ 1: page })
       const toBlobCalls = stubToBlob('blob')
 
       const result = await renderPageToImageFallback('local-pdf://pdf_a', 1, { scale: 2 })
 
+      // Nothing was registered, so an isolated document was loaded for page 1
+      // — and released again on the success path.
+      expect(mocks.loadTemporaryCaptureDocument).toHaveBeenCalledTimes(1)
+      expect(temporary.handle.getPage).toHaveBeenCalledWith(1)
+      expect(temporary.release).toHaveBeenCalledTimes(1)
       expect(page.render).toHaveBeenCalledTimes(1)
       expect(page.getViewport).toHaveBeenCalledWith({ scale: 2 })
       expect(toBlobCalls).toEqual([{ type: 'image/png', quality: undefined }])
@@ -267,14 +254,6 @@ describe('renderPageToImageFallback', () => {
       expect(result?.blobUrl).toMatch(/^blob:/)
       expect(result?.width).toBe(1190)
       expect(result?.height).toBe(1684)
-    })
-
-    it('releases the document it loaded itself on the success path', async () => {
-      const temporary = serveTemporaryDocument({ 1: makePage(595, 842) })
-
-      await renderPageToImageFallback('local-pdf://pdf_a', 1, { scale: 2 })
-
-      expect(temporary.release).toHaveBeenCalledTimes(1)
     })
 
     it('releases the document it loaded itself when getPage rejects', async () => {
@@ -305,6 +284,7 @@ describe('renderPageToImageFallback', () => {
       await expect(
         renderPageToImageFallback('local-pdf://pdf_a', 1, { scale: 2 })
       ).resolves.toBeNull()
+      expect(mocks.loadTemporaryCaptureDocument).toHaveBeenCalledTimes(1)
       expect(mocks.findPageCanvas).toHaveBeenCalledTimes(1)
     })
   })
@@ -342,12 +322,12 @@ describe('renderPageToImageFallback', () => {
     })
 
     it('downscales until the rendered area fits the budget', async () => {
-      // A0 at scale 2 overshoots the 16 MP budget, so the second measurement
+      // A0 at scale 2 overshoots the 1 MP budget, so the second measurement
       // must be asked for at the reduced scale.
       const page = makePage(1684, 2384)
       serveTemporaryDocument({ 1: page })
 
-      const maxPixels = 16_000_000
+      const maxPixels = 1_000_000
       const result = await renderPageToImageFallback('local-pdf://pdf_a', 1, {
         scale: 2,
         maxPixels
@@ -359,23 +339,11 @@ describe('renderPageToImageFallback', () => {
       expect(applied).toBeCloseTo(expectedDownscales(page, requested, maxPixels), 10)
       expect(applied).toBeLessThan(requested)
       expect(result!.width * result!.height).toBeLessThanOrEqual(maxPixels * BUDGET_TOLERANCE)
-    })
-
-    it('scales the canvas and the render viewport by the same reduced factor', async () => {
-      const page = makePage(1684, 2384)
-      serveTemporaryDocument({ 1: page })
-
-      const result = await renderPageToImageFallback('local-pdf://pdf_a', 1, {
-        scale: 2,
-        maxPixels: 1_000_000
-      })
-
-      // The viewport handed to render() must be the downscalled one and must
+      // The viewport handed to render() must be the downscaled one and must
       // match the canvas, otherwise the page is stretched or cropped.
       const renderArg = page.render.mock.calls[0]?.[0]
       expect(renderArg?.viewport.width).toBe(result?.width)
       expect(renderArg?.viewport.height).toBe(result?.height)
-      expect(result!.width * result!.height).toBeLessThanOrEqual(1_000_000 * BUDGET_TOLERANCE)
     })
 
     it('never produces a zero-sized canvas', async () => {
@@ -402,18 +370,6 @@ describe('renderPageToImageFallback', () => {
       expect(mocks.findPageCanvas).toHaveBeenCalledWith(1)
     })
 
-    it('warns that the direct render failed before falling back', async () => {
-      serveTemporaryDocument({})
-      mocks.findPageCanvas.mockReturnValue(makeMountedCanvas(100, 100))
-
-      await renderPageToImageFallback('local-pdf://pdf_a', 1, { scale: 1 })
-
-      expect(mocks.loggerWarn).toHaveBeenCalledWith(
-        expect.stringContaining('pdfjs direct render failed'),
-        expect.anything()
-      )
-    })
-
     it('paints the clone white before drawing so transparent pages stay legible', async () => {
       serveTemporaryDocument({})
       mocks.findPageCanvas.mockReturnValue(makeMountedCanvas(100, 100))
@@ -422,6 +378,11 @@ describe('renderPageToImageFallback', () => {
       await renderPageToImageFallback('local-pdf://pdf_a', 1, { scale: 1 })
 
       expect(fillRect).toHaveBeenCalledWith(0, 0, 100, 100)
+      // The direct render's failure is warned about before falling back.
+      expect(mocks.loggerWarn).toHaveBeenCalledWith(
+        expect.stringContaining('pdfjs direct render failed'),
+        expect.anything()
+      )
     })
 
     it('applies the pixel budget to the clone as well', async () => {
@@ -465,17 +426,6 @@ describe('renderPageToImageFallback', () => {
       expect(result).toMatchObject({ width: 80, height: 40 })
       // The self-loaded document was still released after the toBlob failure.
       expect(temporary.release).toHaveBeenCalledTimes(1)
-    })
-
-    it('returns null rather than throwing when every rung fails', async () => {
-      mocks.loadTemporaryCaptureDocument.mockRejectedValue(new Error('network down'))
-      mocks.findPageCanvas.mockReturnValue(null)
-
-      await expect(
-        renderPageToImageFallback('local-pdf://pdf_a', 1, { scale: 2 })
-      ).resolves.toBeNull()
-      expect(mocks.loadTemporaryCaptureDocument).toHaveBeenCalledTimes(1)
-      expect(mocks.findPageCanvas).toHaveBeenCalledTimes(1)
     })
   })
 

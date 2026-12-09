@@ -26,28 +26,14 @@ describe('PdfSearchBar', () => {
     )
 
     expect(screen.getByText('SampleDocument.pdf')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByText('SampleDocument.pdf'))
-    expect(onToggle).toHaveBeenCalled()
-  })
-
-  it('names the search entry point instead of only the document', () => {
-    renderWithTooltip(
-      <PdfSearchBar
-        isOpen={false}
-        onToggle={vi.fn()}
-        keyword=""
-        onKeywordChange={vi.fn()}
-        onSearch={vi.fn()}
-        onClear={vi.fn()}
-        fileName="SampleDocument.pdf"
-      />
-    )
-
+    // The entry point is named for the search, not only the document.
     expect(screen.getByRole('button', { name: 'search: SampleDocument.pdf' })).toHaveAttribute(
       'aria-expanded',
       'false'
     )
+
+    fireEvent.click(screen.getByText('SampleDocument.pdf'))
+    expect(onToggle).toHaveBeenCalled()
   })
 
   it('renders open search bar, handles input change and Enter search trigger', () => {
@@ -176,7 +162,7 @@ describe('PdfSearchBar', () => {
     expect(screen.getByTestId('pdf-search-match-count')).toHaveTextContent('search_no_results')
   })
 
-  it('shows 0 without marking an empty query invalid', () => {
+  it('shows 0 without marking an empty query invalid, even with a stale count', () => {
     renderWithTooltip(
       <PdfSearchBar
         isOpen
@@ -185,6 +171,7 @@ describe('PdfSearchBar', () => {
         onKeywordChange={vi.fn()}
         onSearch={vi.fn()}
         onClear={vi.fn()}
+        matchCount={7}
       />
     )
 
@@ -210,23 +197,5 @@ describe('PdfSearchBar', () => {
     expect(input).toHaveFocus()
     expect(input.selectionStart).toBe(0)
     expect(input.selectionEnd).toBe('cardiology'.length)
-  })
-
-  // An empty field has no matches by definition. The parent resets its own
-  // count, but a stale value must never paint next to an empty query.
-  it('shows zero matches for an empty query even when the parent reports a stale count', () => {
-    renderWithTooltip(
-      <PdfSearchBar
-        isOpen
-        onToggle={vi.fn()}
-        keyword="   "
-        onKeywordChange={vi.fn()}
-        onSearch={vi.fn()}
-        onClear={vi.fn()}
-        matchCount={7}
-      />
-    )
-
-    expect(screen.getByTestId('pdf-search-match-count')).toHaveTextContent('0')
   })
 })
