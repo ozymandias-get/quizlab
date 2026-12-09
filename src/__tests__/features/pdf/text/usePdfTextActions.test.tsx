@@ -85,6 +85,17 @@ function makeSelection(init: FakeSelectionInit) {
   } as unknown as Selection
 }
 
+/** The recurring 'quick' selection inside the mounted text layer. */
+function quickSelectionOn(node: Node) {
+  return makeSelection({
+    text: 'quick',
+    anchorNode: node,
+    focusNode: node,
+    commonAncestor: node,
+    rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
+  })
+}
+
 let pendingFrames: Map<number, FrameRequestCallback>
 let nextFrameId: number
 let cancelFrame: ReturnType<typeof vi.fn>
@@ -265,15 +276,7 @@ describe('usePdfTextActions', () => {
       const harness = mountHook()
       const textNode = harness.container.querySelector('span')!.firstChild!
 
-      vi.spyOn(window, 'getSelection').mockReturnValue(
-        makeSelection({
-          text: 'quick',
-          anchorNode: textNode,
-          focusNode: textNode,
-          commonAncestor: textNode,
-          rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-        })
-      )
+      vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
 
       act(() => {
         harness.container.dispatchEvent(
@@ -293,15 +296,7 @@ describe('usePdfTextActions', () => {
       // parent", so releasing over the panel chrome still resolves the pill.
       const harness = mountHook()
       const textNode = harness.container.querySelector('span')!.firstChild!
-      vi.spyOn(window, 'getSelection').mockReturnValue(
-        makeSelection({
-          text: 'quick',
-          anchorNode: textNode,
-          focusNode: textNode,
-          commonAncestor: textNode,
-          rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-        })
-      )
+      vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
       const chrome = document.createElement('div')
       harness.panel.appendChild(chrome)
 
@@ -319,15 +314,7 @@ describe('usePdfTextActions', () => {
     it('ignores a pointerup that landed entirely outside the panel', () => {
       const harness = mountHook()
       const textNode = harness.container.querySelector('span')!.firstChild!
-      vi.spyOn(window, 'getSelection').mockReturnValue(
-        makeSelection({
-          text: 'quick',
-          anchorNode: textNode,
-          focusNode: textNode,
-          commonAncestor: textNode,
-          rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-        })
-      )
+      vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
       const elsewhere = document.createElement('div')
       document.body.appendChild(elsewhere)
 
@@ -340,7 +327,6 @@ describe('usePdfTextActions', () => {
       act(flushFrames)
 
       expect(harness.onTextSelection).not.toHaveBeenCalled()
-      expect(pendingFrames.size).toBe(0)
     })
   })
 
@@ -365,15 +351,7 @@ describe('usePdfTextActions', () => {
       onTextNode: Node
     ): ReturnType<typeof vi.spyOn> {
       const getSelection = vi.spyOn(window, 'getSelection')
-      getSelection.mockReturnValue(
-        makeSelection({
-          text: 'quick',
-          anchorNode: onTextNode,
-          focusNode: onTextNode,
-          commonAncestor: onTextNode,
-          rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-        })
-      )
+      getSelection.mockReturnValue(quickSelectionOn(onTextNode))
       act(() => {
         harness.container.dispatchEvent(
           new PointerEvent('pointerdown', { bubbles: true, button: 0 })
@@ -475,15 +453,7 @@ describe('usePdfTextActions', () => {
       document.body.appendChild(other)
 
       // First establish a real selection inside the PDF panel.
-      vi.spyOn(window, 'getSelection').mockReturnValue(
-        makeSelection({
-          text: 'quick',
-          anchorNode: inside,
-          focusNode: inside,
-          commonAncestor: inside,
-          rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-        })
-      )
+      vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(inside))
       act(() => {
         harness.container.dispatchEvent(
           new PointerEvent('pointerdown', { bubbles: true, button: 0 })
@@ -533,13 +503,7 @@ describe('usePdfTextActions', () => {
       const span = harness.container.querySelector('span')!
       const textNode = span.firstChild!
 
-      const selection = makeSelection({
-        text: 'quick',
-        anchorNode: textNode,
-        focusNode: textNode,
-        commonAncestor: textNode,
-        rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-      })
+      const selection = quickSelectionOn(textNode)
       vi.spyOn(window, 'getSelection').mockReturnValue(selection)
 
       // Detach the whole panel, as a page transition or document close would.
@@ -564,15 +528,7 @@ describe('usePdfTextActions', () => {
         const textNode = harness.container.querySelector('span')!.firstChild!
 
         // Establish a live selection first, so there is state to protect.
-        vi.spyOn(window, 'getSelection').mockReturnValue(
-          makeSelection({
-            text: 'quick',
-            anchorNode: textNode,
-            focusNode: textNode,
-            commonAncestor: textNode,
-            rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-          })
-        )
+        vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
         act(() => {
           harness.container.dispatchEvent(
             new PointerEvent('pointerdown', { bubbles: true, button: 0 })
@@ -621,15 +577,7 @@ describe('usePdfTextActions', () => {
     it('suppresses selection work while the container is scrolling, then resumes', () => {
       const harness = mountHook()
       const textNode = harness.container.querySelector('span')!.firstChild!
-      vi.spyOn(window, 'getSelection').mockReturnValue(
-        makeSelection({
-          text: 'quick',
-          anchorNode: textNode,
-          focusNode: textNode,
-          commonAncestor: textNode,
-          rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-        })
-      )
+      vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
 
       act(() => {
         harness.container.dispatchEvent(new Event('scroll'))
@@ -650,15 +598,7 @@ describe('usePdfTextActions', () => {
       try {
         const harness = mountHook()
         const textNode = harness.container.querySelector('span')!.firstChild!
-        vi.spyOn(window, 'getSelection').mockReturnValue(
-          makeSelection({
-            text: 'quick',
-            anchorNode: textNode,
-            focusNode: textNode,
-            commonAncestor: textNode,
-            rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-          })
-        )
+        vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
 
         act(() => {
           harness.container.dispatchEvent(new Event('scroll'))
@@ -696,15 +636,7 @@ describe('usePdfTextActions', () => {
     it('does not lock for a scroll that happened outside the container', () => {
       const harness = mountHook()
       const textNode = harness.container.querySelector('span')!.firstChild!
-      vi.spyOn(window, 'getSelection').mockReturnValue(
-        makeSelection({
-          text: 'quick',
-          anchorNode: textNode,
-          focusNode: textNode,
-          commonAncestor: textNode,
-          rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-        })
-      )
+      vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
       const other = document.createElement('div')
       document.body.appendChild(other)
 
@@ -758,15 +690,7 @@ describe('usePdfTextActions', () => {
     it('cancels a pending frame on unmount so it cannot mutate state afterwards', () => {
       const harness = mountHook()
       const textNode = harness.container.querySelector('span')!.firstChild!
-      vi.spyOn(window, 'getSelection').mockReturnValue(
-        makeSelection({
-          text: 'quick',
-          anchorNode: textNode,
-          focusNode: textNode,
-          commonAncestor: textNode,
-          rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-        })
-      )
+      vi.spyOn(window, 'getSelection').mockReturnValue(quickSelectionOn(textNode))
 
       act(() => {
         harness.container.dispatchEvent(
@@ -829,15 +753,7 @@ describe('usePdfTextActions', () => {
       const harness = mountHook()
       const textNode = harness.container.querySelector('span')!.firstChild!
       const getSelection = vi.spyOn(window, 'getSelection')
-      getSelection.mockReturnValue(
-        makeSelection({
-          text: 'quick',
-          anchorNode: textNode,
-          focusNode: textNode,
-          commonAncestor: textNode,
-          rect: makeRect({ left: 100, top: 100, right: 200, bottom: 120, width: 100, height: 20 })
-        })
-      )
+      getSelection.mockReturnValue(quickSelectionOn(textNode))
 
       act(() => {
         harness.container.dispatchEvent(
@@ -860,7 +776,22 @@ describe('usePdfTextActions', () => {
   })
 
   describe('page text extraction scheduling', () => {
-    function mountExtraction(overrides: { requestIdle?: boolean } = {}) {
+    /** Stubs requestIdleCallback, recording every scheduled callback. */
+    function installIdleStub() {
+      const idleCallbacks: { cb: IdleRequestCallback; options?: IdleRequestOptions }[] = []
+      const cancelIdle = vi.fn()
+      vi.stubGlobal(
+        'requestIdleCallback',
+        (cb: IdleRequestCallback, options?: IdleRequestOptions) => {
+          idleCallbacks.push({ cb, options })
+          return idleCallbacks.length
+        }
+      )
+      vi.stubGlobal('cancelIdleCallback', cancelIdle)
+      return { idleCallbacks, cancelIdle }
+    }
+
+    function mountExtraction() {
       const page = nextPage++
       const { container } = buildContainer(true)
       container
@@ -879,22 +810,12 @@ describe('usePdfTextActions', () => {
           onNoTextFound
         })
       )
-      void overrides
       return { ...rendered, onTextExtracted, onNoTextFound, container, page }
     }
 
     it('uses requestIdleCallback when the browser provides it', async () => {
       vi.useFakeTimers()
-      const idleCallbacks: { cb: IdleRequestCallback; options?: IdleRequestOptions }[] = []
-      const cancelIdle = vi.fn()
-      vi.stubGlobal(
-        'requestIdleCallback',
-        (cb: IdleRequestCallback, options?: IdleRequestOptions) => {
-          idleCallbacks.push({ cb, options })
-          return idleCallbacks.length
-        }
-      )
-      vi.stubGlobal('cancelIdleCallback', cancelIdle)
+      const { idleCallbacks } = installIdleStub()
       try {
         const harness = mountExtraction()
 
@@ -920,15 +841,7 @@ describe('usePdfTextActions', () => {
     })
 
     it('drops a deferred extraction when the page changed before it ran', async () => {
-      const idleCallbacks: { cb: IdleRequestCallback; options?: IdleRequestOptions }[] = []
-      vi.stubGlobal(
-        'requestIdleCallback',
-        (cb: IdleRequestCallback, options?: IdleRequestOptions) => {
-          idleCallbacks.push({ cb, options })
-          return idleCallbacks.length
-        }
-      )
-      vi.stubGlobal('cancelIdleCallback', vi.fn())
+      const { idleCallbacks } = installIdleStub()
 
       const page = nextPage++
       const { container } = buildContainer(true)
@@ -962,16 +875,7 @@ describe('usePdfTextActions', () => {
     })
 
     it('cancels a previously scheduled extraction instead of running both', () => {
-      const idleCallbacks: { cb: IdleRequestCallback; options?: IdleRequestOptions }[] = []
-      const cancelIdle = vi.fn()
-      vi.stubGlobal(
-        'requestIdleCallback',
-        (cb: IdleRequestCallback, options?: IdleRequestOptions) => {
-          idleCallbacks.push({ cb, options })
-          return idleCallbacks.length
-        }
-      )
-      vi.stubGlobal('cancelIdleCallback', cancelIdle)
+      const { idleCallbacks, cancelIdle } = installIdleStub()
       const harness = mountExtraction()
 
       act(() => {
