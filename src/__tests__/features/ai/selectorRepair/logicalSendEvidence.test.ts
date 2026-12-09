@@ -23,10 +23,9 @@ import { aggregateLogicalSendEvidence } from '@features/ai/lib/selectorRepair/lo
 
 import {
   createSendDiagnostics,
-  healthyInputDiagnostics,
+  healthyDiagnostics,
   loggerMockFactory,
-  recoveredButtonDiagnostics,
-  recoveredInputDiagnostics,
+  recoveredDiagnostics,
   scriptDiagnostics
 } from './repairStore.test-helpers'
 
@@ -62,8 +61,8 @@ describe('logical send evidence aggregation', () => {
     expect(
       aggregateLogicalSendEvidence(
         createSendDiagnostics({
-          focusScript: scriptDiagnostics(healthyInputDiagnostics()),
-          submitReadyScript: scriptDiagnostics(healthyInputDiagnostics())
+          focusScript: scriptDiagnostics(healthyDiagnostics('input')),
+          submitReadyScript: scriptDiagnostics(healthyDiagnostics('input'))
         })
       )
     ).toBeNull()
@@ -75,9 +74,9 @@ describe('logical send evidence aggregation', () => {
     const aggregated = aggregateLogicalSendEvidence(
       createSendDiagnostics({
         pipeline: 'image',
-        promptScript: scriptDiagnostics(recoveredInputDiagnostics()),
+        promptScript: scriptDiagnostics(recoveredDiagnostics('input')),
         clickScript: {
-          ...scriptDiagnostics(healthyInputDiagnostics(), recoveredButtonDiagnostics()),
+          ...scriptDiagnostics(healthyDiagnostics('input'), recoveredDiagnostics('button')),
           kind: 'click_send'
         }
       })
@@ -121,9 +120,9 @@ describe('logical send evidence aggregation', () => {
     const aggregated = aggregateLogicalSendEvidence(
       createSendDiagnostics({
         pipeline: 'image',
-        promptScript: scriptDiagnostics(healthyInputDiagnostics()),
+        promptScript: scriptDiagnostics(healthyDiagnostics('input')),
         clickScript: {
-          ...scriptDiagnostics(healthyInputDiagnostics(), recoveredButtonDiagnostics()),
+          ...scriptDiagnostics(healthyDiagnostics('input'), recoveredDiagnostics('button')),
           kind: 'click_send'
         }
       })
@@ -146,9 +145,9 @@ describe('logical send evidence aggregation', () => {
     const aggregated = aggregateLogicalSendEvidence(
       createSendDiagnostics({
         pipeline: 'image',
-        script: scriptDiagnostics(recoveredInputDiagnostics()),
-        promptScript: scriptDiagnostics(recoveredInputDiagnostics()),
-        clickScript: scriptDiagnostics(recoveredInputDiagnostics())
+        script: scriptDiagnostics(recoveredDiagnostics('input')),
+        promptScript: scriptDiagnostics(recoveredDiagnostics('input')),
+        clickScript: scriptDiagnostics(recoveredDiagnostics('input'))
       })
     )
 
@@ -164,9 +163,9 @@ describe('logical send evidence aggregation', () => {
   it('H2: an ambiguous record never displaces a trustworthy one', () => {
     const aggregated = aggregateLogicalSendEvidence(
       createSendDiagnostics({
-        script: scriptDiagnostics(recoveredInputDiagnostics()),
+        script: scriptDiagnostics(recoveredDiagnostics('input')),
         promptScript: scriptDiagnostics(
-          recoveredInputDiagnostics({
+          recoveredDiagnostics('input', {
             ambiguous: true,
             repairEligible: false,
             repairReason: 'ambiguous_candidates'
@@ -182,10 +181,13 @@ describe('logical send evidence aggregation', () => {
   it('H3: a blocklisted record never displaces a trustworthy one', () => {
     const aggregated = aggregateLogicalSendEvidence(
       createSendDiagnostics({
-        promptScript: scriptDiagnostics(healthyInputDiagnostics(), recoveredButtonDiagnostics()),
+        promptScript: scriptDiagnostics(
+          healthyDiagnostics('input'),
+          recoveredDiagnostics('button')
+        ),
         clickScript: scriptDiagnostics(
-          healthyInputDiagnostics(),
-          recoveredButtonDiagnostics({
+          healthyDiagnostics('input'),
+          recoveredDiagnostics('button', {
             repairEligible: false,
             repairReason: 'blocked_send_control'
           })
@@ -230,8 +232,8 @@ describe('logical send evidence aggregation', () => {
   ] as const)('$label', ({ first, second, expected }) => {
     const aggregated = aggregateLogicalSendEvidence(
       createSendDiagnostics({
-        script: scriptDiagnostics(recoveredInputDiagnostics(first)),
-        promptScript: scriptDiagnostics(recoveredInputDiagnostics(second))
+        script: scriptDiagnostics(recoveredDiagnostics('input', first)),
+        promptScript: scriptDiagnostics(recoveredDiagnostics('input', second))
       })
     )
 
@@ -239,11 +241,11 @@ describe('logical send evidence aggregation', () => {
   })
 
   it('is order independent: reversing the scripts picks the same evidence', () => {
-    const inputA = recoveredInputDiagnostics({
+    const inputA = recoveredDiagnostics('input', {
       strategy: 'semantic',
       stableSelector: 'textarea[aria-label="Ask"]'
     })
-    const inputB = recoveredInputDiagnostics({
+    const inputB = recoveredDiagnostics('input', {
       strategy: 'candidate',
       stableSelector: 'textarea[data-testid="ask"]'
     })

@@ -16,7 +16,7 @@ import {
   createSendDiagnostics,
   loggerMockFactory,
   mockGetElectronApi,
-  recoveredInputDiagnostics,
+  recoveredDiagnostics,
   repairElectronApiMockFactory,
   scriptDiagnostics
 } from './repairStore.test-helpers'
@@ -69,7 +69,7 @@ function send(hostname: string, aiConfig: AiSelectorConfig = STALE_CONFIG) {
     aiConfig,
     currentUrl: `https://${hostname}/chat`,
     diagnostics: createSendDiagnostics({
-      script: scriptDiagnostics(recoveredInputDiagnostics())
+      script: scriptDiagnostics(recoveredDiagnostics('input'))
     }),
     queryClient,
     configCache

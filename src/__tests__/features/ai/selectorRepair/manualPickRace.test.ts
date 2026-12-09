@@ -19,8 +19,7 @@ import {
   createSendDiagnostics,
   loggerMockFactory,
   mockGetElectronApi,
-  recoveredButtonDiagnostics,
-  recoveredInputDiagnostics,
+  recoveredDiagnostics,
   repairElectronApiMockFactory,
   scriptDiagnostics,
   type RepairStore
@@ -90,7 +89,7 @@ function send(hostname: string, aiConfig: AiSelectorConfig = SEND_TIME_CONFIG) {
     aiConfig,
     currentUrl: `https://${hostname}/chat`,
     diagnostics: createSendDiagnostics({
-      script: scriptDiagnostics(recoveredInputDiagnostics())
+      script: scriptDiagnostics(recoveredDiagnostics('input'))
     }),
     queryClient,
     configCache
@@ -211,12 +210,12 @@ describe('manual re-pick vs repair race', () => {
       currentUrl: 'https://example.com/chat',
       diagnostics: createSendDiagnostics({
         script: scriptDiagnostics(
-          recoveredInputDiagnostics({
+          recoveredDiagnostics('input', {
             requestedSelector: '#old-in',
             matchedSelector: '#stale-in-recovery',
             stableSelector: '#stale-in-recovery'
           }),
-          recoveredButtonDiagnostics({
+          recoveredDiagnostics('button', {
             requestedSelector: '#old-btn',
             matchedSelector: '#new-btn-recovery',
             stableSelector: '#new-btn-recovery'

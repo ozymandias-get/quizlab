@@ -151,13 +151,15 @@ const BASE_BUTTON: Omit<AutomationSelectorDiagnostics, 'requestedSelector' | 'ma
 }
 
 /** A healthy locator: found directly, nothing to learn. */
-export function healthyInputDiagnostics(
+export function healthyDiagnostics(
+  kind: 'input' | 'button',
   overrides: Partial<AutomationSelectorDiagnostics> = {}
 ): AutomationSelectorDiagnostics {
+  const selector = kind === 'input' ? '#ask' : '#send'
   return {
-    requestedSelector: '#ask',
-    matchedSelector: '#ask',
-    ...BASE_LOCATOR,
+    requestedSelector: selector,
+    matchedSelector: selector,
+    ...(kind === 'input' ? BASE_LOCATOR : BASE_BUTTON),
     strategy: 'direct',
     recovered: false,
     repairEligible: false,
@@ -170,45 +172,23 @@ export function healthyInputDiagnostics(
   }
 }
 
-export function recoveredInputDiagnostics(
+export function recoveredDiagnostics(
+  kind: 'input' | 'button',
   overrides: Partial<AutomationSelectorDiagnostics> = {}
 ): AutomationSelectorDiagnostics {
-  return {
-    requestedSelector: '#gone',
-    matchedSelector: 'textarea[data-testid="ask"]',
-    ...BASE_LOCATOR,
-    ...overrides
-  }
-}
-
-export function recoveredButtonDiagnostics(
-  overrides: Partial<AutomationSelectorDiagnostics> = {}
-): AutomationSelectorDiagnostics {
-  return {
-    requestedSelector: 'button#old',
-    matchedSelector: 'button[data-testid="send"]',
-    ...BASE_BUTTON,
-    ...overrides
-  }
-}
-
-export function healthyButtonDiagnostics(
-  overrides: Partial<AutomationSelectorDiagnostics> = {}
-): AutomationSelectorDiagnostics {
-  return {
-    requestedSelector: '#send',
-    matchedSelector: '#send',
-    ...BASE_BUTTON,
-    strategy: 'direct',
-    recovered: false,
-    repairEligible: false,
-    repairReason: 'not_recovered',
-    stableSelector: null,
-    confidenceScore: undefined,
-    confidenceLevel: undefined,
-    operationSucceeded: undefined,
-    ...overrides
-  }
+  return kind === 'input'
+    ? {
+        requestedSelector: '#gone',
+        matchedSelector: 'textarea[data-testid="ask"]',
+        ...BASE_LOCATOR,
+        ...overrides
+      }
+    : {
+        requestedSelector: 'button#old',
+        matchedSelector: 'button[data-testid="send"]',
+        ...BASE_BUTTON,
+        ...overrides
+      }
 }
 
 export function scriptDiagnostics(

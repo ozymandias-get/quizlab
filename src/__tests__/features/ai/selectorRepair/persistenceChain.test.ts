@@ -14,12 +14,10 @@
 import {
   createRepairStore,
   createSendDiagnostics,
-  healthyButtonDiagnostics,
+  healthyDiagnostics,
   loggerMockFactory,
-  healthyInputDiagnostics,
   mockGetElectronApi,
-  recoveredButtonDiagnostics,
-  recoveredInputDiagnostics,
+  recoveredDiagnostics,
   repairElectronApiMockFactory,
   scriptDiagnostics
 } from './repairStore.test-helpers'
@@ -74,13 +72,13 @@ const configCache: ConfigCache = { key: null, cache: null }
 /** One successful logical text send: the composer field was recovered and used. */
 function recoveredTextSend() {
   return createSendDiagnostics({
-    script: scriptDiagnostics(recoveredInputDiagnostics(), healthyButtonDiagnostics())
+    script: scriptDiagnostics(recoveredDiagnostics('input'), healthyDiagnostics('button'))
   })
 }
 
 function healthyTextSend() {
   return createSendDiagnostics({
-    script: scriptDiagnostics(healthyInputDiagnostics(), healthyButtonDiagnostics())
+    script: scriptDiagnostics(healthyDiagnostics('input'), healthyDiagnostics('button'))
   })
 }
 
@@ -197,8 +195,8 @@ describe('selector repair durability', () => {
       currentUrl: URL,
       diagnostics: createSendDiagnostics({
         script: scriptDiagnostics(
-          healthyInputDiagnostics({ requestedSelector: 'textarea[data-testid="ask"]' }),
-          healthyButtonDiagnostics()
+          healthyDiagnostics('input', { requestedSelector: 'textarea[data-testid="ask"]' }),
+          healthyDiagnostics('button')
         )
       }),
       queryClient,
@@ -225,9 +223,9 @@ describe('selector repair durability', () => {
     // may be staged.
     const failedSend = createSendDiagnostics({
       pipeline: 'image',
-      promptScript: scriptDiagnostics(recoveredInputDiagnostics()),
+      promptScript: scriptDiagnostics(recoveredDiagnostics('input')),
       clickScript: {
-        ...scriptDiagnostics(healthyInputDiagnostics()),
+        ...scriptDiagnostics(healthyDiagnostics('input')),
         kind: 'click_send',
         error: 'click_failed'
       }
@@ -258,8 +256,8 @@ describe('selector repair durability', () => {
       currentUrl: URL,
       diagnostics: createSendDiagnostics({
         script: scriptDiagnostics(
-          recoveredInputDiagnostics({ operationSucceeded: false }),
-          recoveredButtonDiagnostics({ operationSucceeded: false })
+          recoveredDiagnostics('input', { operationSucceeded: false }),
+          recoveredDiagnostics('button', { operationSucceeded: false })
         )
       }),
       queryClient,

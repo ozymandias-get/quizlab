@@ -12,7 +12,7 @@ import {
   createSendDiagnostics,
   loggerMockFactory,
   mockGetElectronApi,
-  recoveredInputDiagnostics,
+  recoveredDiagnostics,
   repairElectronApiMockFactory,
   scriptDiagnostics
 } from './repairStore.test-helpers'
@@ -176,7 +176,7 @@ describe('reportSelectorRepair', () => {
       aiConfig: config,
       currentUrl: 'not-a-url',
       diagnostics: createSendDiagnostics({
-        script: scriptDiagnostics(recoveredInputDiagnostics())
+        script: scriptDiagnostics(recoveredDiagnostics('input'))
       }),
       queryClient: createQueryClient(),
       configCache: createConfigCache()
