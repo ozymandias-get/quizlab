@@ -134,7 +134,7 @@ export async function settle(): Promise<void> {
  * Gives up after `timeoutMs` and rethrows the last assertion error, so a
  * failure names the condition instead of a bare timeout.
  */
-export async function waitForFramesWith(
+async function waitForFramesWith(
   check: () => void,
   hasPendingFrames: () => boolean,
   flushPendingFrames: () => void | Promise<void>,

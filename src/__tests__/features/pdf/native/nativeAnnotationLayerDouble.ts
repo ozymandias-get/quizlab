@@ -53,7 +53,7 @@ export interface FakeAnnotation {
  * The link-service members `LinkAnnotationElement.render()` calls. The double stores
  * the real object, so a click on the anchor it builds exercises the real adapter.
  */
-export interface FakeLinkServiceSurface {
+interface FakeLinkServiceSurface {
   externalLinkEnabled: boolean
   addLinkAttributes: (link: HTMLAnchorElement, url: string, newWindow?: boolean) => void
   getDestinationHash: (destination: string | unknown[]) => string
@@ -66,7 +66,7 @@ export interface FakeLinkServiceSurface {
 }
 
 /** One recorded `new AnnotationLayer(...)` plus its `render()` arguments. */
-export interface FakeAnnotationLayerCall {
+interface FakeAnnotationLayerCall {
   div: HTMLElement
   page: unknown
   scale: number

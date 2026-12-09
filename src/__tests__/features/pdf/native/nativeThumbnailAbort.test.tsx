@@ -20,12 +20,7 @@ import { render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { useNativePdfController } from '@features/pdf/native/useNativePdfController'
-import {
-  installFakeAnimationFrames,
-  settle,
-  waitForFramesWith,
-  type FakeAnimationFrames
-} from './frameTestUtils'
+import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -53,14 +48,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function drainFrames(): Promise<void> {
-  frames.flush()
-  await settle()
-}
-
-const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => frames.pendingCount() > 0, drainFrames, timeoutMs)
-
 function serveDocument(document: FakeDocument): void {
   serveFakeDocument(mocks.getDocument, document)
 }
@@ -82,7 +69,7 @@ describe('thumbnail render cancellation', () => {
         }}
       />
     )
-    await waitForFrames(() => expect(controller?.status).toBe('ready'))
+    await frames.waitForFrames(() => expect(controller?.status).toBe('ready'))
 
     const canvas = document.createElement('canvas')
     const abort = new AbortController()
@@ -116,7 +103,7 @@ describe('thumbnail render cancellation', () => {
         }}
       />
     )
-    await waitForFrames(() => expect(controller?.status).toBe('ready'))
+    await frames.waitForFrames(() => expect(controller?.status).toBe('ready'))
 
     const canvas = document.createElement('canvas')
     const abort = new AbortController()
@@ -124,7 +111,7 @@ describe('thumbnail render cancellation', () => {
       controller as unknown as ReturnType<typeof useNativePdfController>
     ).renderPageThumbnail(3, canvas, 144, abort.signal)
 
-    await waitForFrames(() => expect(pdfDocument.page(3).renderCalls).toHaveLength(1))
+    await frames.waitForFrames(() => expect(pdfDocument.page(3).renderCalls).toHaveLength(1))
     abort.abort()
 
     await expect(run).rejects.toMatchObject({ name: 'RenderingCancelledException' })

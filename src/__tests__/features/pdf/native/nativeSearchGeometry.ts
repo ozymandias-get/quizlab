@@ -41,7 +41,7 @@ interface StubRect {
   height: number
 }
 
-export interface NativeSearchGeometryOptions {
+interface NativeSearchGeometryOptions {
   /** Client coordinates of the page box's top-left corner. Default `0, 0`. */
   pageOrigin?: { left: number; top: number }
   /** Runs per visual row before the next row starts. Default `4`. */

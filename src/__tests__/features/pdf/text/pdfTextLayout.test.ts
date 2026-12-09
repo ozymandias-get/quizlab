@@ -6,7 +6,6 @@
  * There is no jsdom layout involved: every box is explicit, so the tests describe
  * geometry rather than relying on a browser to invent it.
  */
-import { extractStructuredPdfText } from '@features/pdf/text/pdfTextPipeline'
 import type { PdfTextItem } from '@features/pdf/text/types'
 
 import { describe, expect, it } from 'vitest'

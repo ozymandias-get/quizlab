@@ -177,7 +177,7 @@ export interface FakeDocument {
   cachedPageNumber: (ref: unknown) => number | null
 }
 
-export interface CreateDocumentOptions {
+interface CreateDocumentOptions {
   numPages: number
   width?: number
   height?: number
@@ -413,7 +413,7 @@ export function serveFakeDocument(
   return tasks
 }
 
-export interface HarnessProps {
+interface HarnessProps {
   enabled?: boolean
   pdfUrl?: string
   reloadKey?: number

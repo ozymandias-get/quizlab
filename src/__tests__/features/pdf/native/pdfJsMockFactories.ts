@@ -21,15 +21,15 @@
  */
 import { vi } from 'vitest'
 
-export interface PdfJsDistMocks {
+interface PdfJsDistMocks {
   getDocument: ReturnType<typeof vi.fn>
 }
 
-export interface PdfWorkerMocks {
+interface PdfWorkerMocks {
   initializeNativePdfWorker: ReturnType<typeof vi.fn>
 }
 
-export class RenderingCancelledException extends Error {
+class RenderingCancelledException extends Error {
   constructor(message = 'Rendering cancelled') {
     super(message)
     this.name = 'RenderingCancelledException'

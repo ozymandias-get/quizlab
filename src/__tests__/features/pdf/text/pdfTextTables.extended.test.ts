@@ -13,7 +13,6 @@ import {
   extractPageTextFromDom,
   invalidatePageCache
 } from '@features/pdf/text/extractPageTextFromDom'
-import { extractStructuredPdfText } from '@features/pdf/text/pdfTextPipeline'
 import type { PdfTextItem } from '@features/pdf/text/types'
 
 import { describe, expect, it } from 'vitest'

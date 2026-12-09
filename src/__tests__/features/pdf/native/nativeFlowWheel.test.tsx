@@ -13,12 +13,7 @@ import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  installFakeAnimationFrames,
-  settle,
-  waitForFramesWith,
-  type FakeAnimationFrames
-} from './frameTestUtils'
+import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -48,15 +43,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** Drain the queued frames, then let the state updates they caused settle. */
-async function drainFrames(): Promise<void> {
-  frames.flush()
-  await settle()
-}
-
-const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => frames.pendingCount() > 0, drainFrames, timeoutMs)
-
 function serveDocument(numPages: number): void {
   serveFakeDocument(mocks.getDocument, createFakeDocument({ numPages }))
 }
@@ -80,7 +66,7 @@ async function mountFlow(options: { initialPage: number; numPages?: number }): P
   )
 
   // The scroll container is the ready state: before it there is only a spinner.
-  await waitForFrames(() => expect(scrollerOf(container)).toBeTruthy())
+  await frames.waitForFrames(() => expect(scrollerOf(container)).toBeTruthy())
   const scroller = scrollerOf(container)
   // jsdom reports zero for every layout box: the page is both at its top and
   // at its bottom until the test says otherwise. The handler only reads these
@@ -88,7 +74,7 @@ async function mountFlow(options: { initialPage: number; numPages?: number }): P
   Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 2000 })
   Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 800 })
 
-  await waitForFrames(() => expect(controller?.currentPage).toBe(options.initialPage))
+  await frames.waitForFrames(() => expect(controller?.currentPage).toBe(options.initialPage))
   return {
     container,
     currentPage: () => (controller as { currentPage: number }).currentPage
@@ -145,7 +131,8 @@ describe('the continuous-flow wheel', () => {
 
     wheel(scroller, { deltaY: 120 })
     await settle()
-    await drainFrames()
+    frames.flush()
+    await settle()
 
     expect(view.currentPage()).toBe(3)
   })

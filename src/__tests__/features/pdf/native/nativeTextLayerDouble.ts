@@ -36,7 +36,7 @@ export interface FakeTextContent {
 }
 
 /** One recorded `new TextLayer(...)`, with the arguments flattened for assertions. */
-export interface FakeTextLayerCall {
+interface FakeTextLayerCall {
   container: HTMLElement
   scale: number
   width: number
