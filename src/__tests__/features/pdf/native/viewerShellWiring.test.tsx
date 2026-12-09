@@ -15,12 +15,10 @@
  */
 import { reactI18nextMockFactory } from '../../../reactI18nextMock'
 
-import PdfViewerDocument from '@features/pdf/ui/components/PdfViewerDocument'
+import { renderPdfViewerDocument } from './pdfViewerDocumentTestUtils'
 
-import { act, render, screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-
-import type { PdfViewerDocumentProps } from '@features/pdf/hooks/usePdfViewerState'
 
 const mocks = vi.hoisted(() => ({
   toolbarProps: { current: null as Record<string, unknown> | null },
@@ -107,24 +105,8 @@ vi.mock('@features/pdf/ui/components/PdfToolbar', () => ({
   }
 }))
 
-const pdfFile = {
-  path: 'book.pdf',
-  name: 'book.pdf',
-  size: 1000,
-  lastModified: 0,
-  streamUrl: 'local-pdf://book'
-}
-
 function renderDocument() {
-  const props: PdfViewerDocumentProps = {
-    pdfFile,
-    pdfUrl: 'local-pdf://book',
-    t: (key: string) => key,
-    isInteractionBlocked: false,
-    startScreenshot: vi.fn(),
-    onFullPageCapture: vi.fn()
-  }
-  return render(<PdfViewerDocument {...props} />)
+  return renderPdfViewerDocument({ tooltip: false })
 }
 
 /** The props the toolbar mock last received. */

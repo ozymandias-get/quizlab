@@ -10,12 +10,8 @@
  */
 import { reactI18nextMockFactory } from '../../../reactI18nextMock'
 
-import PdfViewerDocument from '@features/pdf/ui/components/PdfViewerDocument'
-
-import type { PdfViewerDocumentProps } from '@features/pdf/hooks/usePdfViewerState'
-
-import { TooltipProvider } from '@shared/ui/components/primitives'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { renderPdfViewerDocument as renderDocument } from './pdfViewerDocumentTestUtils'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
 import { createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
@@ -96,33 +92,6 @@ function serveDocument(numPages = 12) {
   serveFakeDocument(mocks.getDocument, () =>
     createFakeDocument({ numPages, textItems: { 1: [PAGE_TEXT] } })
   )
-}
-
-const pdfFile = {
-  path: 'book.pdf',
-  name: 'book.pdf',
-  size: 1000,
-  lastModified: 0,
-  streamUrl: 'local-pdf://book'
-}
-
-function renderDocument() {
-  function Harness() {
-    const props: PdfViewerDocumentProps = {
-      pdfFile,
-      pdfUrl: 'local-pdf://book',
-      t: (key: string) => key,
-      isInteractionBlocked: false,
-      startScreenshot: vi.fn(),
-      onFullPageCapture: vi.fn()
-    }
-    return (
-      <TooltipProvider>
-        <PdfViewerDocument {...props} />
-      </TooltipProvider>
-    )
-  }
-  return render(<Harness />)
 }
 
 let frames: FakeAnimationFrames

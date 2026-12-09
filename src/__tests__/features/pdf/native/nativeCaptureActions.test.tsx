@@ -18,17 +18,14 @@
  */
 import { reactI18nextMockFactory } from '../../../reactI18nextMock'
 
-import PdfViewerDocument from '@features/pdf/ui/components/PdfViewerDocument'
-
-import type { PdfViewerDocumentProps } from '@features/pdf/hooks/usePdfViewerState'
+import { renderPdfViewerDocument } from './pdfViewerDocumentTestUtils'
 
 import {
   clearActivePdfDocument,
   getActivePdfDocument
 } from '@features/pdf/lib/activePdfDocumentRegistry'
 
-import { TooltipProvider } from '@shared/ui/components/primitives'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createFakeDocument, createLoadingTask, serveFakeDocument } from './nativeViewerHarness'
@@ -105,14 +102,6 @@ function serveDocument(numPages = 12) {
   )
 }
 
-const pdfFile = {
-  path: 'book.pdf',
-  name: 'book.pdf',
-  size: 1000,
-  lastModified: 0,
-  streamUrl: 'local-pdf://book'
-}
-
 /* ------------------------------------------------------------------ canvas */
 
 /**
@@ -148,19 +137,10 @@ const waitFor = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForDrained(check, timeoutMs)
 
 function renderDocument() {
-  const props: PdfViewerDocumentProps = {
-    pdfFile,
-    pdfUrl: 'local-pdf://book',
-    t: (key: string) => key,
-    isInteractionBlocked: false,
+  return renderPdfViewerDocument({
     startScreenshot: mocks.startScreenshot,
     onFullPageCapture: mocks.onFullPageCapture
-  }
-  return render(
-    <TooltipProvider>
-      <PdfViewerDocument {...props} />
-    </TooltipProvider>
-  )
+  })
 }
 
 /** Full-page image via the right-click menu (toolbar AI controls were removed). */
