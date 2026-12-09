@@ -119,6 +119,28 @@ function publishRadius(host: HTMLDivElement): number {
   return syncHost.mock.calls[0][0].bounds.borderRadius
 }
 
+let frames: Map<number, FrameRequestCallback>
+let nextHandle: number
+
+/** Installs the hand-driven frame queue the follow/re-assertion suites flush. */
+function installFakeRaf(): void {
+  frames = new Map()
+  nextHandle = 0
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    nextHandle += 1
+    frames.set(nextHandle, callback)
+    return nextHandle
+  })
+  vi.stubGlobal('cancelAnimationFrame', (handle: number) => {
+    frames.delete(handle)
+  })
+}
+
+function teardownFakeRaf(): void {
+  vi.unstubAllGlobals()
+  document.body.innerHTML = ''
+}
+
 describe('useAiViewHost - corner radius', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -427,10 +449,7 @@ describe('useAiViewHost - observation budget', () => {
     document.body.innerHTML = ''
   })
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    document.body.innerHTML = ''
-  })
+  afterEach(teardownFakeRaf)
 
   it('observes only while this host can actually move the view', () => {
     const host = createHost({ x: 0, y: 0, width: 100, height: 100 })
@@ -488,28 +507,13 @@ describe('useAiViewHost - observation budget', () => {
  * loop running: the follow has a hard frame budget.
  */
 describe('useAiViewHost - bounded motion follow', () => {
-  let frames: Map<number, FrameRequestCallback>
-  let nextHandle: number
-
   beforeEach(() => {
     syncHost.mockClear()
     document.body.innerHTML = ''
-    frames = new Map()
-    nextHandle = 0
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-      nextHandle += 1
-      frames.set(nextHandle, callback)
-      return nextHandle
-    })
-    vi.stubGlobal('cancelAnimationFrame', (handle: number) => {
-      frames.delete(handle)
-    })
+    installFakeRaf()
   })
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    document.body.innerHTML = ''
-  })
+  afterEach(teardownFakeRaf)
 
   function flushFrames(): void {
     const queued = [...frames.values()]
@@ -625,28 +629,13 @@ describe('useAiViewHost - bounded motion follow', () => {
  * chance, and losing it stranded the view on its previous rectangle.
  */
 describe('useAiViewHost - re-assertion', () => {
-  let frames: Map<number, FrameRequestCallback>
-  let nextHandle: number
-
   beforeEach(() => {
     syncHost.mockClear()
     document.body.innerHTML = ''
-    frames = new Map()
-    nextHandle = 0
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-      nextHandle += 1
-      frames.set(nextHandle, callback)
-      return nextHandle
-    })
-    vi.stubGlobal('cancelAnimationFrame', (handle: number) => {
-      frames.delete(handle)
-    })
+    installFakeRaf()
   })
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    document.body.innerHTML = ''
-  })
+  afterEach(teardownFakeRaf)
 
   /** Runs queued frames, including the ones a callback queues in turn. */
   function flushFrames(count: number): void {
