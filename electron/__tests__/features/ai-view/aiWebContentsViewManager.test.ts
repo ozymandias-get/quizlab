@@ -13,131 +13,17 @@ vi.mock('../../../core/logger.js', () => ({
 
 let createdViews: Array<Record<string, unknown>> = []
 
-class FakeWebContentsView {
-  static boundsHistory: Array<{ viewId: string; bounds: unknown }> = []
-  static radiusHistory: Array<{ viewId: string; radius: number }> = []
-  static visibleHistory: Array<{ viewId: string; visible: boolean }> = []
-  /** Number of upcoming `setBorderRadius` calls that fail the way Electron rejects. */
-  static radiusFailuresRemaining = 0
+import { createFakeWebContentsViewClass } from './fakeWebContentsView'
 
-  viewId: string
-  bounds: unknown
-  visible = false
-
-  constructor(options: { webPreferences: { partition: string }; [key: string]: unknown }) {
-    WebContentsViewMock(options)
-    this.viewId = String((options as Record<string, unknown>).__viewId ?? 'unnamed')
-    createdViews.push(options as unknown as Record<string, unknown>)
-    this.webContents = createFakeWebContents(this.viewId)
+const { FakeWebContentsView, resetWebContentsIds } = createFakeWebContentsViewClass({
+  control: {},
+  viewIdMode: 'options',
+  closeMode: 'clearListeners',
+  recordConstruct: (options) => WebContentsViewMock(options),
+  onConstruct: (options) => {
+    createdViews.push(options)
   }
-
-  webContents: ReturnType<typeof createFakeWebContents>
-
-  setBounds(bounds: unknown) {
-    this.bounds = bounds
-    FakeWebContentsView.boundsHistory.push({ viewId: this.viewId, bounds })
-  }
-
-  setBorderRadius(radius: number) {
-    FakeWebContentsView.radiusHistory.push({ viewId: this.viewId, radius })
-    if (FakeWebContentsView.radiusFailuresRemaining > 0) {
-      FakeWebContentsView.radiusFailuresRemaining -= 1
-      // Electron's converter throws on a fractional radius; a fake that never
-      // fails cannot cover the retry path.
-      throw new Error('Error processing argument at index 0, conversion failure')
-    }
-  }
-
-  setVisible(visible: boolean) {
-    this.visible = visible
-    FakeWebContentsView.visibleHistory.push({ viewId: this.viewId, visible })
-  }
-}
-
-interface FakeWebContents {
-  id: number
-  destroyed: boolean
-  listeners: Map<string, Set<(...args: unknown[]) => void>>
-  session: object
-  loadURL: ReturnType<typeof vi.fn>
-  reload: ReturnType<typeof vi.fn>
-  reloadIgnoringCache: ReturnType<typeof vi.fn>
-  executeJavaScript: ReturnType<typeof vi.fn>
-  insertText: ReturnType<typeof vi.fn>
-  sendInputEvent: ReturnType<typeof vi.fn>
-  paste: ReturnType<typeof vi.fn>
-  focus: ReturnType<typeof vi.fn>
-  close: ReturnType<typeof vi.fn>
-  isDestroyed: () => boolean
-  getURL: () => string
-  setUserAgent: ReturnType<typeof vi.fn>
-  setIgnoreMouseEvents: ReturnType<typeof vi.fn>
-  setWindowOpenHandler: ReturnType<typeof vi.fn>
-  setAudioMuted: ReturnType<typeof vi.fn>
-  navigationHistory: { goBack: ReturnType<typeof vi.fn>; goForward: ReturnType<typeof vi.fn> }
-  on: (event: string, handler: (...args: unknown[]) => void) => void
-  once: (event: string, handler: (...args: unknown[]) => void) => void
-  removeListener: (event: string, handler: (...args: unknown[]) => void) => void
-  insertCSS: ReturnType<typeof vi.fn>
-  emit: (event: string, ...args: unknown[]) => void
-}
-
-let nextWebContentsId = 1
-
-function createFakeWebContents(viewId: string): FakeWebContents {
-  const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
-  let currentUrl = ''
-  return {
-    id: nextWebContentsId++,
-    destroyed: false,
-    listeners,
-    session: { partition: 'test' },
-    loadURL: vi.fn(async (url: string) => {
-      currentUrl = url
-    }),
-    reload: vi.fn(),
-    reloadIgnoringCache: vi.fn(),
-    executeJavaScript: vi.fn(async () => ({ success: true })),
-    insertText: vi.fn(),
-    sendInputEvent: vi.fn(),
-    paste: vi.fn(),
-    focus: vi.fn(),
-    close: vi.fn(() => {
-      listeners.clear()
-    }),
-    isDestroyed: () => false,
-    getURL: () => currentUrl,
-    setUserAgent: vi.fn(),
-    setIgnoreMouseEvents: vi.fn(),
-    setWindowOpenHandler: vi.fn(),
-    setAudioMuted: vi.fn(),
-    navigationHistory: { goBack: vi.fn(), goForward: vi.fn() },
-    insertCSS: vi.fn(async () => undefined),
-    on: (event: string, handler: (...args: unknown[]) => void) => {
-      const set = listeners.get(event) ?? new Set<(...args: unknown[]) => void>()
-      set.add(handler)
-      listeners.set(event, set)
-    },
-    once: (event: string, handler: (...args: unknown[]) => void) => {
-      const set = listeners.get(event) ?? new Set<(...args: unknown[]) => void>()
-      set.add(handler)
-      listeners.set(event, set)
-    },
-    removeListener: (event: string, handler: (...args: unknown[]) => void) => {
-      listeners.get(event)?.delete(handler)
-    },
-    emit: (event: string, ...args: unknown[]) => {
-      // Electron commits the navigation before `did-navigate` fires, so `getURL()`
-      // already reports the new URL here. Modelling that is what makes the
-      // manager's URL snapshot assertion meaningful.
-      if (event === 'did-navigate' || event === 'did-navigate-in-page') {
-        currentUrl = String(args[1] ?? currentUrl)
-      }
-      for (const handler of listeners.get(event) ?? []) handler(...args)
-    },
-    viewId
-  } as unknown as FakeWebContents
-}
+})
 
 vi.mock('electron', () => ({
   WebContentsView: FakeWebContentsView,
@@ -257,7 +143,7 @@ async function reset() {
     setPermissionRequestHandler: vi.fn(),
     setPermissionCheckHandler: vi.fn()
   })
-  nextWebContentsId = 1
+  resetWebContentsIds()
 }
 
 describe('AiWebContentsViewManager - creation', () => {

@@ -54,110 +54,14 @@ fromPartition.mockReturnValue({
 })
 
 const WebContentsViewMock = vi.fn()
+import { createFakeWebContentsViewClass } from './fakeWebContentsView'
 
-class FakeWebContentsView {
-  static visibleHistory: Array<{ viewId: string; visible: boolean }> = []
-  static liveViewIds: string[] = []
-  static allWebContents: FakeWebContents[] = []
-
-  viewId: string
-  webContents: FakeWebContents
-
-  constructor(options: { webPreferences: { partition: string }; [key: string]: unknown }) {
-    if (attachControl.failConstructor) {
-      attachControl.failConstructor = false
-      throw new Error('view constructor failed')
-    }
-    WebContentsViewMock(options)
-    this.viewId = `view-${FakeWebContentsView.allWebContents.length}`
-    this.webContents = createFakeWebContents()
-    FakeWebContentsView.allWebContents.push(this.webContents)
-    FakeWebContentsView.liveViewIds.push(this.viewId)
-  }
-
-  setBounds() {}
-  setBorderRadius() {}
-  setVisible(visible: boolean) {
-    FakeWebContentsView.visibleHistory.push({ viewId: this.viewId, visible })
-  }
-}
-
-interface FakeWebContents {
-  listeners: Map<string, Set<(...args: unknown[]) => void>>
-  loadURL: ReturnType<typeof vi.fn>
-  reload: ReturnType<typeof vi.fn>
-  close: ReturnType<typeof vi.fn>
-  isDestroyed: () => boolean
-  getURL: () => string
-  setUserAgent: ReturnType<typeof vi.fn>
-  setWindowOpenHandler: ReturnType<typeof vi.fn>
-  navigationHistory: { goBack: ReturnType<typeof vi.fn>; goForward: ReturnType<typeof vi.fn> }
-  on: (event: string, handler: (...args: unknown[]) => void) => void
-  once: (event: string, handler: (...args: unknown[]) => void) => void
-  removeListener: (event: string, handler: (...args: unknown[]) => void) => void
-  insertCSS: ReturnType<typeof vi.fn>
-  emit: (event: string, ...args: unknown[]) => void
-}
-
-function createFakeWebContents(): FakeWebContents {
-  const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
-  let currentUrl = ''
-  let destroyed = false
-  let closeScheduled = false
-
-  const webContents = {
-    listeners,
-    loadURL: vi.fn(async (url: string) => {
-      currentUrl = url
-    }),
-    reload: vi.fn(),
-    close: vi.fn(() => {
-      if (destroyed || closeScheduled) return
-      if (attachControl.closeErrorsRemaining > 0) {
-        attachControl.closeErrorsRemaining -= 1
-        throw new Error('close failed')
-      }
-      closeScheduled = true
-      if (attachControl.holdDestroyed) return
-      // Real Electron keeps `isDestroyed()` false immediately after close();
-      // the flag flips and `destroyed` fires only when the close completes. A
-      // microtask reproduces that ordering without a wall-clock wait.
-      queueMicrotask(() => {
-        destroyed = true
-        webContents.emit('destroyed')
-      })
-    }),
-    isDestroyed: () => destroyed,
-    getURL: () => currentUrl,
-    setUserAgent: vi.fn(),
-    setWindowOpenHandler: vi.fn(),
-    navigationHistory: { goBack: vi.fn(), goForward: vi.fn() },
-    insertCSS: vi.fn(async () => undefined),
-    on: (event: string, handler: (...args: unknown[]) => void) => {
-      const set = listeners.get(event) ?? new Set<(...args: unknown[]) => void>()
-      set.add(handler)
-      listeners.set(event, set)
-    },
-    once: (event: string, handler: (...args: unknown[]) => void) => {
-      const set = listeners.get(event) ?? new Set<(...args: unknown[]) => void>()
-      set.add(handler)
-      listeners.set(event, set)
-    },
-    removeListener: (event: string, handler: (...args: unknown[]) => void) => {
-      listeners.get(event)?.delete(handler)
-    },
-    emit: (event: string, ...args: unknown[]) => {
-      // Electron commits a navigation before `did-navigate` fires, so `getURL()`
-      // already reports the new URL here.
-      if (event === 'did-navigate' || event === 'did-navigate-in-page') {
-        currentUrl = String(args[1] ?? currentUrl)
-      }
-      for (const handler of listeners.get(event) ?? []) handler(...args)
-    }
-  }
-
-  return webContents as unknown as FakeWebContents
-}
+const { FakeWebContentsView } = createFakeWebContentsViewClass({
+  control: attachControl,
+  viewIdMode: 'sequential',
+  closeMode: 'lifecycle',
+  recordConstruct: (options) => WebContentsViewMock(options)
+})
 
 vi.mock('electron', () => ({
   WebContentsView: FakeWebContentsView,
