@@ -20,15 +20,19 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-function renderOpenTooltip() {
-  return render(
+function tooltipElement(disabled = false) {
+  return (
     <TooltipProvider delayDuration={0}>
-      <Tooltip defaultOpen>
+      <Tooltip defaultOpen disabled={disabled}>
         <TooltipTrigger>Trigger</TooltipTrigger>
         <TooltipContent>Hint</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   )
+}
+
+function renderOpenTooltip() {
+  return render(tooltipElement())
 }
 
 describe('Tooltip', () => {
@@ -69,31 +73,15 @@ describe('Tooltip', () => {
   })
 
   it('closes a disabled trigger and does not reopen it on re-enable', () => {
-    const { rerender } = render(
-      <TooltipProvider delayDuration={0}>
-        <Tooltip defaultOpen>
-          <TooltipTrigger>Trigger</TooltipTrigger>
-          <TooltipContent>Hint</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    )
+    const { rerender } = renderOpenTooltip()
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
 
-    const renderTooltip = (disabled: boolean) => (
-      <TooltipProvider delayDuration={0}>
-        <Tooltip defaultOpen disabled={disabled}>
-          <TooltipTrigger>Trigger</TooltipTrigger>
-          <TooltipContent>Hint</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    )
-
-    rerender(renderTooltip(true))
+    rerender(tooltipElement(true))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
     // The stored open state was reset, not just hidden: a trigger that becomes
     // enabled again must not resurrect a bubble with no hover behind it.
-    rerender(renderTooltip(false))
+    rerender(tooltipElement(false))
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
