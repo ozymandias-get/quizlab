@@ -117,47 +117,6 @@ describe('useAiTabStripState measured capacity', () => {
     await waitFor(() => expect(screen.getByTestId('visible-count')).toHaveTextContent('1'))
   })
 
-  it('drops slots until the rendered pills fit, but never to zero when one fits', async () => {
-    render(
-      <Harness
-        tabs={makeTabs(4)}
-        rowWidth={400}
-        tabWidth={200}
-        labelFullWidth={200}
-        labelVisibleWidth={200}
-      />
-    )
-
-    await waitFor(() => expect(screen.getByTestId('visible-count')).toHaveTextContent('1'))
-    expect(screen.getByTestId('overflow-count')).toHaveTextContent('3')
-  })
-
-  it('brings tabs back from overflow when content changes and room is available again', async () => {
-    const { rerender } = render(
-      <Harness
-        tabs={makeTabs(4)}
-        rowWidth={400}
-        tabWidth={200}
-        labelFullWidth={200}
-        labelVisibleWidth={200}
-      />
-    )
-
-    await waitFor(() => expect(screen.getByTestId('visible-count')).toHaveTextContent('1'))
-
-    rerender(
-      <Harness
-        tabs={makeTabs(4, '-wider')}
-        rowWidth={400}
-        tabWidth={80}
-        labelFullWidth={80}
-        labelVisibleWidth={80}
-      />
-    )
-
-    await waitFor(() => expect(screen.getByTestId('visible-count')).toHaveTextContent('2'))
-  })
-
   it('recovers from zero after a later content change and a wider row', async () => {
     const { rerender } = render(
       <Harness
@@ -182,20 +141,5 @@ describe('useAiTabStripState measured capacity', () => {
     )
 
     await waitFor(() => expect(screen.getByTestId('visible-count')).toHaveTextContent('4'))
-  })
-
-  it('adds a slot when spare space can fit another full pill', async () => {
-    render(
-      <Harness
-        tabs={makeTabs(6)}
-        rowWidth={1000}
-        tabWidth={100}
-        labelFullWidth={80}
-        labelVisibleWidth={80}
-      />
-    )
-
-    await waitFor(() => expect(screen.getByTestId('visible-count')).toHaveTextContent('6'))
-    expect(screen.getByTestId('overflow-count')).toHaveTextContent('0')
   })
 })

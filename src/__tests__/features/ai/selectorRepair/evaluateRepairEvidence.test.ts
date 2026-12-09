@@ -237,39 +237,11 @@ describe('evaluateSelectorRepairEvidence', () => {
 
     expect(third?.promoted).toBe(true)
     expect(third?.patch.input).toBe('textarea[data-testid="ask"]')
-  })
-
-  it('promotes after the shared consecutive success threshold', () => {
-    const staged: AiSelectorConfig = {
-      ...BASE_CONFIG,
-      repair: {
-        input: {
-          selector: 'textarea[data-testid="ask"]',
-          strategy: 'candidate',
-          confidenceScore: 95,
-          confidenceLevel: 'high',
-          firstSeenAt: NOW,
-          lastSeenAt: NOW,
-          successCount: SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD - 1,
-          consecutiveSuccessCount: SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD - 1,
-          sourceFingerprint: { tag: 'textarea', dataTestId: 'ask' }
-        }
-      }
-    }
-
-    const result = evaluateSelectorRepairEvidence({
-      config: staged,
-      diagnostics: executionDiagnostics(),
-      now: NOW + 5000
-    })
-
-    expect(result?.promoted).toBe(true)
-    expect(result?.patch.input).toBe('textarea[data-testid="ask"]')
     // The old primary survives as the first fallback.
-    expect(result?.patch.inputCandidates).toEqual(['textarea[data-testid="ask"]', '#gone'])
-    expect(result?.patch.health).toBe('repaired')
+    expect(third?.patch.inputCandidates).toEqual(['textarea[data-testid="ask"]', '#gone'])
+    expect(third?.patch.health).toBe('repaired')
     // The staged counter is cleared so the new baseline starts from zero.
-    expect(result?.patch.repair).toBeNull()
+    expect(third?.patch.repair).toBeNull()
   })
 
   it('accumulates one streak across the bounded alternatives of one candidate', () => {
@@ -407,42 +379,38 @@ describe('evaluateSelectorRepairEvidence', () => {
     expect(result?.patch.input).toBeUndefined()
   })
 
-  it('never stages a low-confidence recovery', () => {
-    const result = evaluateSelectorRepairEvidence({
-      config: BASE_CONFIG,
-      diagnostics: executionDiagnostics({
+  it.each([
+    [
+      'a low-confidence recovery',
+      {
         confidenceLevel: 'low',
         confidenceScore: 20,
         repairEligible: false,
         repairReason: 'low_confidence'
-      }),
-      now: NOW
-    })
-    expect(result).toBeNull()
-  })
-
-  it('never stages a medium-confidence recovery', () => {
-    const result = evaluateSelectorRepairEvidence({
-      config: BASE_CONFIG,
-      diagnostics: executionDiagnostics({
+      }
+    ],
+    [
+      'a medium-confidence recovery',
+      {
         confidenceLevel: 'medium',
         confidenceScore: 60,
         repairEligible: false,
         repairReason: 'medium_confidence'
-      }),
-      now: NOW
-    })
-    expect(result).toBeNull()
-  })
-
-  it('never stages an ambiguous recovery', () => {
+      }
+    ],
+    [
+      'an ambiguous recovery',
+      { ambiguous: true, repairEligible: false, repairReason: 'ambiguous_candidates' }
+    ],
+    ['a recovery whose operation did not succeed', { operationSucceeded: false }],
+    [
+      'a runtime marker selector',
+      { strategy: 'fingerprint', stableSelector: 'fingerprint:descriptor' }
+    ]
+  ] as const)('never stages %s', (_label, overrides) => {
     const result = evaluateSelectorRepairEvidence({
       config: BASE_CONFIG,
-      diagnostics: executionDiagnostics({
-        ambiguous: true,
-        repairEligible: false,
-        repairReason: 'ambiguous_candidates'
-      }),
+      diagnostics: executionDiagnostics(overrides),
       now: NOW
     })
     expect(result).toBeNull()
@@ -459,27 +427,6 @@ describe('evaluateSelectorRepairEvidence', () => {
     })
     expect(result?.reasons.button).toBe('blocked_send_control')
     expect(result?.patch.button).toBeUndefined()
-  })
-
-  it('never stages a recovery whose operation did not succeed', () => {
-    const result = evaluateSelectorRepairEvidence({
-      config: BASE_CONFIG,
-      diagnostics: executionDiagnostics({ operationSucceeded: false }),
-      now: NOW
-    })
-    expect(result).toBeNull()
-  })
-
-  it('never persists a runtime marker selector', () => {
-    const result = evaluateSelectorRepairEvidence({
-      config: BASE_CONFIG,
-      diagnostics: executionDiagnostics({
-        strategy: 'fingerprint',
-        stableSelector: 'fingerprint:descriptor'
-      }),
-      now: NOW
-    })
-    expect(result).toBeNull()
   })
 
   it('refuses a button recovery that came from a provider strategy', () => {
@@ -601,18 +548,5 @@ describe('evaluateSelectorRepairEvidence', () => {
     })
 
     expect(result?.patch.repair).toBeNull()
-  })
-
-  it('stages input and button independently', () => {
-    const result = evaluateSelectorRepairEvidence({
-      config: BASE_CONFIG,
-      diagnostics: executionDiagnostics({}, { strategy: 'fingerprint' }),
-      now: NOW
-    })
-
-    expect(result?.patch.repair?.input?.selector).toBe('textarea[data-testid="ask"]')
-    expect(result?.patch.repair?.button?.selector).toBe('button[data-testid="send"]')
-    expect(result?.patch.input).toBeUndefined()
-    expect(result?.patch.button).toBeUndefined()
   })
 })

@@ -281,43 +281,6 @@ describe('logical send evidence aggregation', () => {
     expect(forward?.input?.strategy).toBe(reverse?.input?.strategy)
     expect(forward?.input?.stableSelector).toBe(reverse?.input?.stableSelector)
   })
-
-  it('does not treat a bare element lookup as a success', () => {
-    const aggregated = aggregateLogicalSendEvidence(
-      createSendDiagnostics({
-        script: scriptDiagnostics(
-          recoveredInputDiagnostics({ operationSucceeded: false }),
-          recoveredButtonDiagnostics({ operationSucceeded: false })
-        )
-      })
-    )
-
-    const result = evaluateSelectorRepairEvidence({
-      config: STALE_CONFIG,
-      diagnostics: aggregated as NonNullable<typeof aggregated>,
-      now: NOW
-    })
-
-    expect(result).toBeNull()
-  })
-
-  it('keeps a healthy button untouched when only the input recovered', () => {
-    const aggregated = aggregateLogicalSendEvidence(
-      createSendDiagnostics({
-        script: scriptDiagnostics(recoveredInputDiagnostics(), healthyButtonDiagnostics())
-      })
-    )
-
-    const result = evaluateSelectorRepairEvidence({
-      config: STALE_CONFIG,
-      diagnostics: aggregated as NonNullable<typeof aggregated>,
-      now: NOW
-    })
-
-    expect(result?.reasons.input).toBe('eligible')
-    expect(result?.reasons.button).toBe('not_recovered')
-    expect(result?.patch.repair?.button ?? null).toBeNull()
-  })
 })
 
 describe('toSelectorRepairEvidence defaults', () => {

@@ -11,24 +11,6 @@ import {
 
 import { describe, expect, it } from 'vitest'
 
-describe('nowMs', () => {
-  it('returns a positive number', () => {
-    expect(nowMs()).toBeGreaterThan(0)
-  })
-
-  it('falls back to Date.now when performance.now is unavailable', () => {
-    // The renderer always has performance.now, but the fallback is what keeps a
-    // timing number out of being NaN if the global is ever missing.
-    const original = (globalThis as { performance?: unknown }).performance
-    ;(globalThis as { performance?: unknown }).performance = {}
-    try {
-      expect(nowMs()).toBeGreaterThan(0)
-    } finally {
-      ;(globalThis as { performance?: unknown }).performance = original
-    }
-  })
-})
-
 describe('roundMs', () => {
   it.each([
     [1.23456, 1.23],

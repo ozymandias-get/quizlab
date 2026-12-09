@@ -71,34 +71,21 @@ describe('ToastContainer', () => {
     setStoreToasts(ERROR_TOAST, SUCCESS_TOAST)
     render(<ToastContainer />)
 
-    expect(await screen.findByText('error_message')).toBeInTheDocument()
-    expect(screen.getByText('success_message')).toBeInTheDocument()
+    const errorToast = await screen.findByText('error_message')
+    const successToast = screen.getByText('success_message')
+    expect(errorToast).toBeInTheDocument()
+    expect(successToast).toBeInTheDocument()
 
     const stack = screen.getByRole('region', { name: 'notifications' })
     expect(stack).toBeInTheDocument()
     expect(screen.getAllByTestId('toast-item')).toHaveLength(2)
-  })
 
-  it('keeps the error variant assertive and the success variant polite', async () => {
-    setStoreToasts(ERROR_TOAST, SUCCESS_TOAST)
-    render(<ToastContainer />)
-
-    const errorToast = await screen.findByText('error_message')
+    // Error variant is assertive, success polite; domain type maps onto the
+    // HeroUI variant class.
     expect(errorToast.closest('[role="alert"]')).not.toBeNull()
-
-    const successToast = screen.getByText('success_message')
     expect(successToast.closest('[role="status"]')).not.toBeNull()
-  })
-
-  it('maps the domain type onto the HeroUI toast variant', async () => {
-    setStoreToasts(ERROR_TOAST, SUCCESS_TOAST)
-    render(<ToastContainer />)
-
-    const success = await screen.findByText('success_message')
-    expect(success.closest('[data-testid="toast-item"]')).toHaveClass('toast--success')
-
-    const error = screen.getByText('error_message')
-    expect(error.closest('[data-testid="toast-item"]')).toHaveClass('toast--danger')
+    expect(successToast.closest('[data-testid="toast-item"]')).toHaveClass('toast--success')
+    expect(errorToast.closest('[data-testid="toast-item"]')).toHaveClass('toast--danger')
   })
 
   it('does not duplicate a store row into the queue on rerender', async () => {

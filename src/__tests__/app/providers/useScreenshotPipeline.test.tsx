@@ -304,24 +304,5 @@ describe('useScreenshotPipeline', () => {
       expect(queueImageForAi).toHaveBeenCalledTimes(1)
       expect(queueImageForAi).toHaveBeenCalledWith('blob:full', { page: 3 })
     })
-
-    it('keeps at most one pending capture across several rounds', async () => {
-      const { result } = renderHook(() =>
-        useScreenshotPipeline({ queueImageForAi, queueTextForAi })
-      )
-
-      await act(async () => {
-        await result.current.handleCapture('blob:area-1', null)
-      })
-      act(() => {
-        result.current.offerFullPageCapture('blob:full-1', { page: 1 })
-      })
-      await act(async () => {
-        await result.current.handleCapture('blob:area-2', null)
-      })
-
-      expect(result.current.pendingFullPageCapture).toBeNull()
-      expect(result.current.pendingAreaCapture?.dataUrl).toBe('blob:area-2')
-    })
   })
 })

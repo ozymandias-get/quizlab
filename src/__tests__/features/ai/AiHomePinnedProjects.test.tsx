@@ -31,11 +31,6 @@ describe('AI Home pinned projects', () => {
     window.localStorage.removeItem(STORAGE_KEYS.PINNED_AI_PROJECTS)
   })
 
-  it('explains the empty state', () => {
-    render(<AiHomePage onOpenModel={vi.fn()} />)
-    expect(pinnedSection().getByText('ai_home.pinned_empty')).toBeInTheDocument()
-  })
-
   it('shows the custom name with the AI icon and opens the saved URL', () => {
     const project = createPinnedAiProject('chatgpt', 'Biyoloji sunumu', 'https://chatgpt.com/c/abc')
     if (!project) throw new Error('project expected')

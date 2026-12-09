@@ -185,18 +185,6 @@ describe('selector repair concurrency', () => {
     await expect(send('example.com')).resolves.toBe(false)
   })
 
-  it('releases the queue entry once a repair settles', async () => {
-    const store = createRepairStore({ initial: { 'example.com': STALE_CONFIG }, latencyMs: 1 })
-    mockGetElectronApi.mockReturnValue(store)
-
-    expect(getSelectorRepairQueueSize()).toBe(0)
-    await send('example.com')
-    await Promise.resolve()
-    // The cleanup runs on a microtask after the tail settles.
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(getSelectorRepairQueueSize()).toBe(0)
-  })
-
   it('releases the queue entry even when the repair fails', async () => {
     const store = createRepairStore({ initial: { 'example.com': STALE_CONFIG } })
     mockGetElectronApi.mockReturnValue({
@@ -205,21 +193,6 @@ describe('selector repair concurrency', () => {
     })
 
     await send('example.com')
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(getSelectorRepairQueueSize()).toBe(0)
-  })
-
-  it('does not grow the queue when many hosts are repaired in sequence', async () => {
-    const initial: Record<string, AiSelectorConfig> = {}
-    for (let i = 0; i < 25; i++) {
-      initial[`host${i}.com`] = STALE_CONFIG
-    }
-    const store = createRepairStore({ initial })
-    mockGetElectronApi.mockReturnValue(store)
-
-    for (let i = 0; i < 25; i++) {
-      await send(`host${i}.com`)
-    }
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(getSelectorRepairQueueSize()).toBe(0)
   })

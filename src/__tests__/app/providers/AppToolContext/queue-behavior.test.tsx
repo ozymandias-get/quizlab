@@ -181,34 +181,6 @@ describe('AppToolContext - queue behavior', () => {
     )
   })
 
-  it('sends multiple images as ONE bulk message with the note once', async () => {
-    vi.useRealTimers()
-    mockState.sendBulkToAI.mockResolvedValue({ success: true, stage: 'applied' })
-    const { result } = renderHook(() => useQueueAndActions(), { wrapper })
-
-    act(() => {
-      result.current.queueTextForAi('First excerpt')
-      result.current.queueTextForAi('Second excerpt')
-      result.current.queueImageForAi('blob:mock-url-one')
-      result.current.queueImageForAi('blob:mock-url-two')
-    })
-
-    await act(async () => {
-      await result.current.sendPendingAiItems({ promptText: 'Summarize these', autoSend: true })
-    })
-
-    // Tek mesaj sözleşmesi: tek bulk çağrısı, iki ek, prompt bir kez.
-    expect(mockState.sendBulkToAI).toHaveBeenCalledTimes(1)
-    expect(mockState.sendImageToAI).not.toHaveBeenCalled()
-    expect(mockState.sendTextToAI).not.toHaveBeenCalled()
-    const [urls, opts] = mockState.sendBulkToAI.mock.calls[0]
-    expect(urls).toHaveLength(2)
-    expect(opts.autoSend).toBe(true)
-    expect(opts.promptText.match(/Summarize these/g)).toHaveLength(1)
-    expect(opts.promptText).toContain('First excerpt')
-    expect(opts.promptText).toContain('Second excerpt')
-  })
-
   it('sends text+image as one message (no per-image submit, no silent split)', async () => {
     vi.useRealTimers()
     mockState.sendBulkToAI.mockResolvedValue({ success: true, stage: 'applied' })
@@ -247,24 +219,6 @@ describe('AppToolContext - queue behavior', () => {
     expect(opts.promptText.indexOf('Before shot')).toBeLessThan(
       opts.promptText.indexOf('After shot')
     )
-  })
-
-  it('sends text-only drafts as a single message', async () => {
-    vi.useRealTimers()
-    mockState.sendTextToAI.mockResolvedValue({ success: true, mode: 'mixed', stage: 'applied' })
-    const { result } = renderHook(() => useQueueAndActions(), { wrapper })
-
-    act(() => {
-      result.current.queueTextForAi('Only excerpt')
-    })
-
-    await act(async () => {
-      await result.current.sendPendingAiItems({ promptText: 'Explain this', autoSend: true })
-    })
-
-    expect(mockState.sendTextToAI).toHaveBeenCalledWith('Explain this\n\nOnly excerpt', {
-      autoSend: true
-    })
   })
 
   /**

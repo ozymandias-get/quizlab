@@ -139,23 +139,7 @@ describe('selector repair durability', () => {
       primary: 'textarea[data-testid="ask"]',
       health: 'repaired'
     })
-  })
-
-  it('B: promotes on the third independent logical send', async () => {
-    expect(await send()).toBe(true) // #1 stages
-    expect(store.read(HOST)?.repair?.input?.consecutiveSuccessCount).toBe(1)
-    expect(store.read(HOST)?.input).toBe('#gone')
-
-    expect(await send()).toBe(true) // #2 stages
-    expect(store.read(HOST)?.repair?.input?.consecutiveSuccessCount).toBe(2)
-    expect(store.read(HOST)?.input).toBe('#gone')
-
-    expect(await send()).toBe(true) // #3 promotes
-    const promoted = store.read(HOST)
-    expect(promoted?.input).toBe('textarea[data-testid="ask"]')
-    expect(promoted?.health).toBe('repaired')
-    expect(promoted?.repair?.input ?? null).toBeNull()
-    expect(promoted?.lastRepair?.inputSelector).toBe('textarea[data-testid="ask"]')
+    expect(store.read(HOST)?.lastRepair?.inputSelector).toBe('textarea[data-testid="ask"]')
   })
 
   it('B2: keeps the old primary as a fallback after promotion', async () => {

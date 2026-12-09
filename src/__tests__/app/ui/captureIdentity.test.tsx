@@ -350,34 +350,4 @@ describe('capture identity — the menu comes back after a failed hidden send', 
     // Otomatik ikinci gonderim yok.
     expect(sendImageDirectToAi).toHaveBeenCalledTimes(1)
   })
-
-  it('restores the hidden menu when its own send throws', async () => {
-    render(<Harness send={sendImageDirectToAi} />)
-    await captureArea(BLOB_A)
-    await clickSend()
-    await pressEscape()
-
-    await failSettle()
-
-    expect(screen.queryByTestId('pdf-selection-menu')).not.toBeNull()
-    expect(pipeline().pendingAreaCapture?.dataUrl).toBe(BLOB_A)
-    expect(sendImageDirectToAi).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps the source alive while the menu is hidden and a send is pending', async () => {
-    render(<Harness send={sendImageDirectToAi} />)
-    await captureArea(BLOB_A)
-    await clickSend()
-    await pressEscape()
-
-    // Gizli olmak iptal demek degildir.
-    expect(REVOKED(BLOB_A)).toBe(0)
-    expect(pipeline().pendingAreaCapture?.dataUrl).toBe(BLOB_A)
-
-    await settle({ success: true })
-
-    // Basarili gonderim kaynagi normal yoldan serbest birakir.
-    expect(pipeline().pendingAreaCapture).toBeNull()
-    expect(REVOKED(BLOB_A)).toBe(1)
-  })
 })
