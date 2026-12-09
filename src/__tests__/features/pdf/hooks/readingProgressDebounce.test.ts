@@ -7,27 +7,10 @@ import { useToastStore } from '@shared/stores/toastStore'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const localStorageMock = (function () {
-  let store: Record<string, string> = {}
-  return {
-    getItem: vi.fn((key: string) => store[key] || null),
-    setItem: vi.fn((key: string, value: string) => {
-      store[key] = value.toString()
-    }),
-    removeItem: vi.fn((key: string) => {
-      delete store[key]
-    }),
-    clear: vi.fn(() => {
-      store = {}
-    })
-  }
-})()
-vi.stubGlobal('localStorage', localStorageMock)
-
 describe('reading progress debounce', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    localStorageMock.clear()
+    window.localStorage.clear()
     resetReadingProgressStore()
   })
 
@@ -115,7 +98,7 @@ describe('reading progress debounce', () => {
 
   it('tells the user when the reading history could not be written', () => {
     const showWarning = vi.spyOn(useToastStore.getState(), 'showWarning')
-    localStorageMock.setItem.mockImplementationOnce(() => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
       throw new Error('quota exceeded')
     })
 

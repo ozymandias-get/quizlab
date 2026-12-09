@@ -244,37 +244,35 @@ describe('usePdfSelectionMenu — positioning', () => {
     vi.spyOn(window, 'getSelection').mockReturnValue(
       selectionWithEndRect(scrolledRect, span) as unknown as Selection
     )
-    let frameCallbacks: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      frameCallbacks.push(cb)
-      return frameCallbacks.length
-    })
-    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    vi.useFakeTimers()
 
-    const { result } = setup()
+    try {
+      const { result } = setup()
 
-    act(() => {
-      result.current.handleSelection('selected words', position)
-    })
-    expect(result.current.menu).not.toBeNull()
+      act(() => {
+        result.current.handleSelection('selected words', position)
+      })
+      expect(result.current.menu).not.toBeNull()
 
-    act(() => {
-      container.dispatchEvent(new Event('scroll'))
-    })
-    // The menu fades while the page moves and re-anchors after a short idle
-    // window, so let that timer run before asserting the new position.
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 150))
-    })
+      act(() => {
+        container.dispatchEvent(new Event('scroll'))
+      })
+      // The menu fades while the page moves and re-anchors after a short idle
+      // window, so let that timer run before asserting the new position.
+      await act(async () => {
+        vi.advanceTimersByTime(150)
+      })
 
-    const expected = computeSelectionMenuAnchor(scrolledRect, {
-      top: 100,
-      bottom: 700,
-      left: 50,
-      right: 600
-    })
-    expect(result.current.menu?.position).toEqual({ top: expected.top, left: expected.left })
-    vi.unstubAllGlobals()
+      const expected = computeSelectionMenuAnchor(scrolledRect, {
+        top: 100,
+        bottom: 700,
+        left: 50,
+        right: 600
+      })
+      expect(result.current.menu?.position).toEqual({ top: expected.top, left: expected.left })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

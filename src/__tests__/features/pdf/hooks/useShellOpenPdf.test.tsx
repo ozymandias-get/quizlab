@@ -40,27 +40,10 @@ function installElectronApi() {
   }
 }
 
-const localStorageMock = (function () {
-  let store: Record<string, string> = {}
-  return {
-    getItem: vi.fn((key: string) => store[key] || null),
-    setItem: vi.fn((key: string, value: string) => {
-      store[key] = value.toString()
-    }),
-    removeItem: vi.fn((key: string) => {
-      delete store[key]
-    }),
-    clear: vi.fn(() => {
-      store = {}
-    })
-  }
-})()
-vi.stubGlobal('localStorage', localStorageMock)
-
 describe('useShellOpenPdf', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    localStorageMock.clear()
+    window.localStorage.clear()
     capturedCallback = null
     resetPdfTabStore()
     resetReadingProgressStore()
@@ -108,7 +91,7 @@ describe('useShellOpenPdf', () => {
   })
 
   it('keeps the stored page when Explorer opens the same PDF again', async () => {
-    localStorageMock.setItem(
+    window.localStorage.setItem(
       STORAGE_KEYS.LAST_PDF_READING,
       JSON.stringify([
         {
