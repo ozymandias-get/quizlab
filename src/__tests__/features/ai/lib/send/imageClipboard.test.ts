@@ -149,20 +149,10 @@ describe('createClipboardRestore', () => {
     } as unknown as ReturnType<typeof getElectronApi>)
   })
 
-  it('restores once and stays a no-op afterwards', async () => {
-    const clipboard = createClipboardRestore()
-
-    expect(clipboard.pending).toBe(true)
-    await clipboard.restore()
-    await clipboard.restore()
-
-    expect(restoreClipboard).toHaveBeenCalledTimes(1)
-    expect(clipboard.pending).toBe(false)
-  })
-
   it('memoises the restore promise so concurrent and later calls share one IPC', async () => {
     const clipboard = createClipboardRestore()
 
+    expect(clipboard.pending).toBe(true)
     const first = clipboard.restore()
     const second = clipboard.restore()
 
@@ -170,8 +160,9 @@ describe('createClipboardRestore', () => {
     // await edilse bile IPC ikinci kez çalışmaz.
     expect(second).toBe(first)
     await Promise.all([first, second])
-    await clipboard.restore()
+    expect(clipboard.pending).toBe(false)
 
+    await clipboard.restore()
     expect(restoreClipboard).toHaveBeenCalledTimes(1)
   })
 
@@ -232,28 +223,29 @@ describe('createClipboardRestore', () => {
     expect(restoreClipboard).toHaveBeenCalledWith(first.scopeId)
   })
 
-  it('records a restore failure when the main process reports no snapshot', async () => {
-    // `false`: bu kapsam için sahiplik bulunamadı — "geri yüklendi" sayılmaz.
-    restoreClipboard.mockResolvedValueOnce(false)
-    const diagnostics = makeDiagnostics()
-    const clipboard = createClipboardRestore(diagnostics)
+  // `false` means no snapshot was owned for this scope — not a restore. A
+  // `true` resolution marks no failure and reports nothing.
+  it.each([
+    [false, true],
+    [true, false]
+  ])(
+    'marks clipboardRestoreFailed=%s when the main process resolves %s',
+    async (resolved, failed) => {
+      restoreClipboard.mockResolvedValueOnce(resolved)
+      const diagnostics = makeDiagnostics()
+      const clipboard = createClipboardRestore(diagnostics)
 
-    await clipboard.restore()
+      await clipboard.restore()
 
-    expect(diagnostics.clipboardRestoreFailed).toBe(true)
-    expect(reportSuppressedError).toHaveBeenCalled()
-  })
-
-  it('does not mark a failure when the restore succeeds', async () => {
-    restoreClipboard.mockResolvedValueOnce(true)
-    const diagnostics = makeDiagnostics()
-    const clipboard = createClipboardRestore(diagnostics)
-
-    await clipboard.restore()
-
-    expect(diagnostics.clipboardRestoreFailed).toBeFalsy()
-    expect(reportSuppressedError).not.toHaveBeenCalled()
-  })
+      if (failed) {
+        expect(diagnostics.clipboardRestoreFailed).toBe(true)
+        expect(reportSuppressedError).toHaveBeenCalled()
+      } else {
+        expect(diagnostics.clipboardRestoreFailed).toBeFalsy()
+        expect(reportSuppressedError).not.toHaveBeenCalled()
+      }
+    }
+  )
 })
 
 describe('acquireClipboardLease', () => {

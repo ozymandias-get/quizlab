@@ -20,8 +20,17 @@ describe('pipeline error classification integration', () => {
   })
 
   describe('executePipelineStep attaches classification to diagnostics', () => {
-    it('attaches a classified error when script returns input_not_found', async () => {
-      const content = createSendContentMock({ success: false, error: 'input_not_found' })
+    it.each([
+      [
+        'input_not_found',
+        { category: 'selector', retry: 'after-repick', toastKey: 'toast_input_not_found' }
+      ],
+      [
+        'submit_not_ready',
+        { category: 'submit', retry: 'different-strategy', triggerFallback: true }
+      ]
+    ])('attaches a classified error when the script returns %s', async (errorCode, expected) => {
+      const content = createSendContentMock({ success: false, error: errorCode })
       const params = makePipelineParams({ content, scheduledContent: content })
 
       const result = await executePipelineStep<SendTextResult>(params)
@@ -29,26 +38,10 @@ describe('pipeline error classification integration', () => {
 
       if (!result.success) {
         // 1) Flat string still works (backward compat)
-        expect(result.error.error).toBe('input_not_found')
+        expect(result.error.error).toBe(errorCode)
         // 2) Rich classification is in diagnostics
         expect(result.error.diagnostics?.classification).toBeDefined()
-        expect(result.error.diagnostics?.classification?.category).toBe('selector')
-        expect(result.error.diagnostics?.classification?.retry).toBe('after-repick')
-        expect(result.error.diagnostics?.classification?.toastKey).toBe('toast_input_not_found')
-      }
-    })
-
-    it('attaches a classified error when script returns submit_not_ready', async () => {
-      const content = createSendContentMock({ success: false, error: 'submit_not_ready' })
-      const params = makePipelineParams({ content, scheduledContent: content })
-
-      const result = await executePipelineStep<SendTextResult>(params)
-      expect(result.success).toBe(false)
-
-      if (!result.success) {
-        expect(result.error.diagnostics?.classification?.category).toBe('submit')
-        expect(result.error.diagnostics?.classification?.retry).toBe('different-strategy')
-        expect(result.error.diagnostics?.classification?.triggerFallback).toBe(true)
+        expect(result.error.diagnostics?.classification).toMatchObject(expected)
       }
     })
 

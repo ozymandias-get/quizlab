@@ -100,22 +100,22 @@ function baseParams(content: AiContentController, scripts: string[]) {
   } as unknown as Parameters<typeof executeImageSendPipeline>[0]
 }
 
-describe('executeImageSendPipeline — single-message contract', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mocks.resolveSendContextForPipeline.mockResolvedValue({
-      ok: true,
-      resolved: {
-        aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
-        currentUrl: 'https://chatgpt.com/'
-      }
-    })
-    // Varsayılan: yapıştırma fallback'i çalışır. "Yapıştırılamadı" diyen testler
-    // bunu **açıkça** kapatır; `clearAllMocks` uygulamayı sıfırlamadığı için
-    // varsayılan her `beforeEach`'te yeniden yazılmalıdır.
-    mocks.safeContentPaste.mockResolvedValue(true)
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.resolveSendContextForPipeline.mockResolvedValue({
+    ok: true,
+    resolved: {
+      aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
+      currentUrl: 'https://chatgpt.com/'
+    }
   })
+  // Varsayılan: yapıştırma fallback'i çalışır. "Yapıştırılamadı" diyen testler
+  // bunu **açıkça** kapatır; `clearAllMocks` uygulamayı sıfırlamadığı için
+  // varsayılan her `beforeEach`'te yeniden yazılmalıdır.
+  mocks.safeContentPaste.mockResolvedValue(true)
+})
 
+describe('executeImageSendPipeline — single-message contract', () => {
   it('pastes every attachment, adds the prompt once, and clicks send once', async () => {
     const { content, scripts } = makeContent()
     const params = baseParams(content, scripts)
@@ -191,28 +191,19 @@ describe('executeImageSendPipeline — single-message contract', () => {
  * sınanır — gerisi saf outcome tablosunda kapsanır.
  */
 describe('executeImageSendPipeline — partial application is never auto-resendable', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mocks.resolveSendContextForPipeline.mockResolvedValue({
-      ok: true,
-      resolved: {
-        aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
-        currentUrl: 'https://chatgpt.com/'
-      }
-    })
-    // Varsayılan: yapıştırma fallback'i çalışır. "Yapıştırılamadı" diyen testler
-    // bunu **açıkça** kapatır; `clearAllMocks` uygulamayı sıfırlamadığı için
-    // varsayılan her `beforeEach`'te yeniden yazılmalıdır.
-    mocks.safeContentPaste.mockResolvedValue(true)
-  })
-
   /** Pipeline sonucunu composer'ın gördüğü gönderim durumuna çevirir. */
   const asOutcome = (result: Awaited<ReturnType<typeof executeImageSendPipeline>>) =>
     resolveSendOutcome(result)
 
-  it('reports not_started when the FIRST image cannot be pasted (retry is safe)', async () => {
+  // Both paste paths fail after `landed` images made it in: the reported
+  // stage must reflect exactly how much landed (0 → not_started, else partial).
+  it.each([
+    ['first', 0],
+    ['second', 1],
+    ['third', 2]
+  ])('reports the landed stage when the %s image cannot be pasted', async (_label, landed) => {
     const { content, mocks: contentMocks, scripts } = makeContent()
-    // Her iki yapıştırma yolu da başarısız: hedefe hiçbir şey girmedi.
+    for (let i = 0; i < landed; i++) contentMocks.paste.mockResolvedValueOnce(true)
     contentMocks.paste.mockResolvedValue(false)
     mocks.safeContentPaste.mockResolvedValue(false)
     const params = baseParams(content, scripts)
@@ -221,7 +212,8 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
 
     expect(result.success).toBe(false)
     expect(result.error).toBe('paste_failed')
-    expect(result.stage).toBe('not_started')
+    expect(result.stage).toBe(landed === 0 ? 'not_started' : 'partial')
+    expect(content.paste).toHaveBeenCalledTimes(landed + 1)
   })
 
   it('does not paste again when the native paste response is lost', async () => {
@@ -240,19 +232,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     expect(result).toMatchObject({ success: false, error: 'paste_not_applied', stage: 'uncertain' })
   })
 
-  it('reports partial when the SECOND image fails after one landed', async () => {
-    const { content, mocks: contentMocks, scripts } = makeContent()
-    // İlk yapıştırma başarılı, ikincisi (ve fallback'i) başarısız.
-    contentMocks.paste.mockResolvedValueOnce(true).mockResolvedValue(false)
-    mocks.safeContentPaste.mockResolvedValue(false)
-    const params = baseParams(content, scripts)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.error).toBe('paste_failed')
-    expect(result.stage).toBe('partial')
-  })
-
   it('preserves the partial stage if preparing the next step rejects after a paste', async () => {
     const { content, scripts } = makeContent()
     const params = baseParams(content, scripts)
@@ -261,21 +240,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     )
     const result = await executeImageSendPipeline(params)
     expect(result).toMatchObject({ success: false, stage: 'partial' })
-  })
-
-  it('reports partial when the THIRD image fails after two landed', async () => {
-    const { content, mocks: contentMocks, scripts } = makeContent()
-    contentMocks.paste
-      .mockResolvedValueOnce(true)
-      .mockResolvedValueOnce(true)
-      .mockResolvedValue(false)
-    mocks.safeContentPaste.mockResolvedValue(false)
-    const params = baseParams(content, scripts)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(content.paste).toHaveBeenCalledTimes(3)
-    expect(result.stage).toBe('partial')
   })
 
   it('reports partial when the clipboard dies after earlier images landed', async () => {
@@ -348,7 +312,7 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     expect(result.stage).toBe('partial')
   })
 
-  it('keeps autosend_failed_draft_saved incomplete (V3 contract preserved)', async () => {
+  it('returns autosend_failed_draft_saved when click generation fails', async () => {
     const { content, scripts } = makeContent()
     const params = baseParams(content, scripts)
     // Tıkla gönder betiği üretilemez → click adımı başarısız.
@@ -415,18 +379,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
  * her görsel gönderimine sabit ~700ms gecikme eklerdi.
  */
 describe('executeImageSendPipeline — clipboard restore lifecycle', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mocks.resolveSendContextForPipeline.mockResolvedValue({
-      ok: true,
-      resolved: {
-        aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
-        currentUrl: 'https://chatgpt.com/'
-      }
-    })
-    mocks.safeContentPaste.mockResolvedValue(true)
-  })
-
   it('restores the clipboard exactly once and off the prompt/submit critical path', async () => {
     const { content, mocks: contentMocks, scripts } = makeContent()
     const params = baseParams(content, scripts)
@@ -575,17 +527,6 @@ describe('executeImageSendPipeline — clipboard restore lifecycle', () => {
  * durumunu kontrol eder; iptal ayrı bir durumdur.
  */
 describe('executeImageSendPipeline — cancellation', () => {
-  beforeEach(() => {
-    mocks.resolveSendContextForPipeline.mockResolvedValue({
-      ok: true,
-      resolved: {
-        aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
-        currentUrl: 'https://chatgpt.com/'
-      }
-    })
-    mocks.safeContentPaste.mockResolvedValue(true)
-  })
-
   it('does not paste an image copied before the request was cancelled', async () => {
     const { content, scripts } = makeContent()
     const params = baseParams(content, scripts)

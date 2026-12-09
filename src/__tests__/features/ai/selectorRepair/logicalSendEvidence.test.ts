@@ -197,61 +197,46 @@ describe('logical send evidence aggregation', () => {
     expect(aggregated?.button?.repairReason).toBe('eligible')
   })
 
-  it('prefers the lower-risk strategy when both records are usable', () => {
+  // Ranking between two usable input records: candidate (saved candidate
+  // list) outranks semantic; an unusable candidate falls back to semantic;
+  // within one strategy the higher confidence score wins.
+  it.each([
+    {
+      label: 'prefers the lower-risk strategy when both records are usable',
+      first: { strategy: 'semantic', stableSelector: 'textarea[aria-label="Ask"]' },
+      second: {
+        strategy: 'candidate',
+        stableSelector: 'textarea[data-testid="ask"]',
+        confidenceScore: 95
+      },
+      expected: { strategy: 'candidate' }
+    },
+    {
+      label: 'falls back to semantic when the candidate record is not usable',
+      first: {
+        strategy: 'candidate',
+        unstableSelector: true,
+        repairEligible: false,
+        repairReason: 'unstable_selector'
+      },
+      second: { strategy: 'semantic', stableSelector: 'textarea[aria-label="Ask"]' },
+      expected: { strategy: 'semantic' }
+    },
+    {
+      label: 'prefers the higher confidence score within the same strategy',
+      first: { confidenceScore: 40 },
+      second: { confidenceScore: 120 },
+      expected: { confidenceScore: 120 }
+    }
+  ] as const)('$label', ({ first, second, expected }) => {
     const aggregated = aggregateLogicalSendEvidence(
       createSendDiagnostics({
-        script: scriptDiagnostics(
-          recoveredInputDiagnostics({
-            strategy: 'semantic',
-            stableSelector: 'textarea[aria-label="Ask"]'
-          })
-        ),
-        promptScript: scriptDiagnostics(
-          recoveredInputDiagnostics({
-            strategy: 'candidate',
-            stableSelector: 'textarea[data-testid="ask"]',
-            confidenceScore: 95
-          })
-        )
+        script: scriptDiagnostics(recoveredInputDiagnostics(first)),
+        promptScript: scriptDiagnostics(recoveredInputDiagnostics(second))
       })
     )
 
-    // candidate (saved candidate list) outranks semantic.
-    expect(aggregated?.input?.strategy).toBe('candidate')
-  })
-
-  it('falls back to semantic when the candidate record is not usable', () => {
-    const aggregated = aggregateLogicalSendEvidence(
-      createSendDiagnostics({
-        script: scriptDiagnostics(
-          recoveredInputDiagnostics({
-            strategy: 'candidate',
-            unstableSelector: true,
-            repairEligible: false,
-            repairReason: 'unstable_selector'
-          })
-        ),
-        promptScript: scriptDiagnostics(
-          recoveredInputDiagnostics({
-            strategy: 'semantic',
-            stableSelector: 'textarea[aria-label="Ask"]'
-          })
-        )
-      })
-    )
-
-    expect(aggregated?.input?.strategy).toBe('semantic')
-  })
-
-  it('prefers the higher confidence score within the same strategy', () => {
-    const aggregated = aggregateLogicalSendEvidence(
-      createSendDiagnostics({
-        script: scriptDiagnostics(recoveredInputDiagnostics({ confidenceScore: 40 })),
-        promptScript: scriptDiagnostics(recoveredInputDiagnostics({ confidenceScore: 120 }))
-      })
-    )
-
-    expect(aggregated?.input?.confidenceScore).toBe(120)
+    expect(aggregated?.input).toMatchObject(expected)
   })
 
   it('is order independent: reversing the scripts picks the same evidence', () => {

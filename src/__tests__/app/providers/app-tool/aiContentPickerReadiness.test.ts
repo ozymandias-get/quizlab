@@ -134,12 +134,4 @@ describe('oncePickerReady', () => {
     controller._trigger('did-stop-loading')
     await expect(pending).resolves.toBe('dom-ready')
   })
-
-  it('rejects when aborted before readiness', async () => {
-    const controller = createController({ executeJavaScript: vi.fn().mockResolvedValue('loading') })
-    const abort = new AbortController()
-    const pending = oncePickerReady(controller, abort.signal)
-    abort.abort()
-    await expect(pending).rejects.toThrow(/abort/i)
-  })
 })

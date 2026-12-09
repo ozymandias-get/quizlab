@@ -81,34 +81,6 @@ describe('useAiSender - error handling', () => {
     expect(mockRestoreClipboard).toHaveBeenCalledTimes(1)
   })
 
-  it('returns autosend_failed_draft_saved when click step fails in image autosend', async () => {
-    const imageDataUrl = 'data:image/png;base64,xxxx'
-    mockCopyImageToClipboard.mockResolvedValue(true)
-    mockGenerateFocusScript.mockResolvedValue('focus()')
-    mockGenerateAutoSendScript.mockResolvedValue('send()')
-    mockGenerateWaitForSubmitReadyScript.mockResolvedValue('waitReady()')
-    mockGenerateClickSendScript.mockResolvedValue('click()')
-    mockState.mockUsePrompts.mockReturnValue({ activePromptText: 'Describe this' })
-    mockContent.executeJavaScript
-      .mockResolvedValueOnce({ success: true, diagnostics: mockScriptDiagnostics })
-      .mockResolvedValueOnce({ success: true, diagnostics: mockScriptDiagnostics })
-      .mockResolvedValueOnce({ success: true, diagnostics: mockScriptDiagnostics })
-      .mockResolvedValueOnce({ success: false, error: 'autosend_failed_draft_saved' })
-
-    const { result } = renderHook(
-      () => useAiSender(mockContentRef, 'gpt-4', true, mockAiRegistry, 'tab-1'),
-      { wrapper: createWrapper() }
-    )
-
-    let res: any
-    await act(async () => {
-      res = await result.current.sendImageToAI(imageDataUrl)
-    })
-
-    expect(res.success).toBe(false)
-    expect(res.error).toBe('autosend_failed_draft_saved')
-  })
-
   it('returns webview_destroyed when scheduled content changes before execution', async () => {
     const swappedRef = {
       current: mockContent

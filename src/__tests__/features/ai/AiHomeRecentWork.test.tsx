@@ -197,24 +197,20 @@ describe('formatLastUsed', () => {
     return formatLastUsed(now - millisecondsAgo, now, 'en', 'just now', absolute).relative
   }
 
-  it('keeps the first minute as just now', () => {
-    expect(at(0)).toBe('just now')
-    expect(at(59_000)).toBe('just now')
-  })
-
-  it('counts minutes, hours and days', () => {
-    expect(at(5 * 60_000)).toBe('5 minutes ago')
-    expect(at(60 * 60_000)).toBe('1 hour ago')
-    expect(at(24 * 60 * 60_000)).toBe('yesterday')
-    expect(at(3 * 24 * 60 * 60_000)).toBe('3 days ago')
+  it.each([
+    [0, 'just now'],
+    [59_000, 'just now'],
+    [-5 * 60_000, 'just now'],
+    [5 * 60_000, '5 minutes ago'],
+    [60 * 60_000, '1 hour ago'],
+    [24 * 60 * 60_000, 'yesterday'],
+    [3 * 24 * 60 * 60_000, '3 days ago']
+  ])('formats %sms ago as %s', (ago, expected) => {
+    expect(at(ago)).toBe(expected)
   })
 
   it('falls back to a short date beyond a week', () => {
     expect(at(8 * 24 * 60 * 60_000)).toMatch(/^Dec \d{1,2}$/)
-  })
-
-  it('shows a future timestamp as just now instead of "in 5 minutes"', () => {
-    expect(at(-5 * 60_000)).toBe('just now')
   })
 
   it('does not format a timestamp that is outside the Date range', () => {

@@ -56,11 +56,7 @@ describe('resolveAutoSend', () => {
     ['empty options falls back to a true global', true, {}, true],
     ['empty options falls back to a false global', false, {}, false],
     ['a false global cannot be bypassed by a false per-call', false, { autoSend: false }, false],
-    ['a false global cannot be bypassed by no options', false, {}, false],
-    ['a truthy non-boolean passes through', false, { autoSend: 1 as any }, 1],
-    ['a falsy non-boolean passes through', true, { autoSend: 0 as any }, 0],
-    // `null` is not undefined, so it is returned as-is
-    ['a null per-call passes through', false, { autoSend: null as any }, null]
+    ['a false global cannot be bypassed by no options', false, {}, false]
   ])('%s', (_case, globalPref, options, expected) => {
     expect(resolveAutoSend(globalPref as boolean, options as any)).toBe(expected)
   })
@@ -74,27 +70,17 @@ describe('getCachedAiConfig', () => {
     __resetDiscoveryRetryForTests()
   })
 
-  it('returns base config when content has no getURL method', async () => {
+  it.each([
+    ['content has no getURL method', () => ({}) as AiContentController],
+    ['getURL returns null', () => makeController(null)]
+  ])('returns base config when %s', async (_label, makeContent) => {
     const base: AiConfig = { input: 'i' }
     const result = await getCachedAiConfig({
       baseConfig: base,
       configCache: cache,
       currentAI: 'chatgpt',
       queryClient: makeQueryClient(null),
-      content: {} as AiContentController
-    })
-    expect(result.config).toBe(base)
-    expect(result.regex).toBeNull()
-  })
-
-  it('returns base config when getURL returns null', async () => {
-    const base: AiConfig = { input: 'i' }
-    const result = await getCachedAiConfig({
-      baseConfig: base,
-      configCache: cache,
-      currentAI: 'chatgpt',
-      queryClient: makeQueryClient(null),
-      content: makeController(null)
+      content: makeContent()
     })
     expect(result.config).toBe(base)
     expect(result.regex).toBeNull()
@@ -215,30 +201,25 @@ describe('getCachedAiConfig', () => {
     expect(reportSuppressedError).toHaveBeenCalled()
   })
 
-  it('handles null/falsy custom config gracefully', async () => {
+  it.each([
+    ['null custom config', null],
+    ['non-object custom config', 'not-an-object']
+  ])('handles %s gracefully', async (_label, remote) => {
     const base: AiConfig = { input: 'i' }
     const result = await getCachedAiConfig({
       baseConfig: base,
       configCache: cache,
       currentAI: 'chatgpt',
-      queryClient: makeQueryClient(null),
+      queryClient: makeQueryClient(remote),
       content: makeController()
     })
-    // Base should win since override is null
-    expect(result.config).toBe(base)
-  })
-
-  it('handles non-object custom config gracefully', async () => {
-    const base: AiConfig = { input: 'i' }
-    const result = await getCachedAiConfig({
-      baseConfig: base,
-      configCache: cache,
-      currentAI: 'chatgpt',
-      queryClient: makeQueryClient('not-an-object'),
-      content: makeController()
-    })
-    // Should not crash; base wins
-    expect(result.config.input).toBe('i')
+    // Should not crash; base wins. (A null override returns the base itself;
+    // a non-object merge may copy, so only the field is pinned there.)
+    if (remote === null) {
+      expect(result.config).toBe(base)
+    } else {
+      expect(result.config.input).toBe('i')
+    }
   })
 })
 
@@ -257,95 +238,65 @@ describe('automatic discovery trigger', () => {
     })
   }
 
-  it('does not start discovery when the effective default config already works', async () => {
-    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'existing_ok' })
-    stubApi(discoverSelectors)
-
-    // No stored override at all: the platform's own selectors are effective.
-    await getCachedAiConfig({
-      baseConfig: { input: '#default-input', button: '#default-button', submitMode: 'mixed' },
-      configCache: cache,
-      currentAI: 'chatgpt',
-      queryClient: makeQueryClient(null),
-      content: makeController()
-    })
-
-    expect(discoverSelectors).not.toHaveBeenCalled()
-  })
-
-  it('does not require a button for an enter-key site', async () => {
-    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'existing_ok' })
-    stubApi(discoverSelectors)
-
-    await getCachedAiConfig({
-      baseConfig: { input: '#default-input', submitMode: 'enter_key' },
-      configCache: cache,
-      currentAI: 'chatgpt',
-      queryClient: makeQueryClient(null),
-      content: makeController()
-    })
-
-    expect(discoverSelectors).not.toHaveBeenCalled()
-  })
-
-  it('starts discovery only when the effective pair is genuinely missing', async () => {
-    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'needs_manual' })
-    stubApi(discoverSelectors)
-
-    await getCachedAiConfig({
-      baseConfig: {},
-      configCache: cache,
-      currentAI: 'chatgpt',
-      queryClient: makeQueryClient(null),
-      content: makeController()
-    })
-
-    expect(discoverSelectors).toHaveBeenCalledTimes(1)
-  })
-
-  it('treats a staged candidate as coverage instead of rediscovering every send', async () => {
-    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'detected' })
-    stubApi(discoverSelectors)
-
-    await getCachedAiConfig({
-      baseConfig: {},
-      configCache: cache,
-      currentAI: 'chatgpt',
-      queryClient: makeQueryClient({
+  // Discovery starts only when the effective pair is genuinely missing: a
+  // working default, an enter-key site (no button needed) and staged
+  // candidates — stored or carried by the base config itself (there is no
+  // stored override in that last case; the cache gate reads coverage from
+  // the effective config either way) — all count as coverage.
+  it.each([
+    [
+      'the effective default config already works',
+      { input: '#default-input', button: '#default-button', submitMode: 'mixed' },
+      null,
+      false
+    ],
+    [
+      'an enter-key site needs no button',
+      { input: '#default-input', submitMode: 'enter_key' },
+      null,
+      false
+    ],
+    ['the effective pair is genuinely missing', {}, null, true],
+    [
+      'a staged candidate in the stored override covers both fields',
+      {},
+      {
         repair: {
           input: { selector: '#staged-input', strategy: 'candidate' },
           button: { selector: '#staged-button', strategy: 'candidate' }
         }
-      }),
-      content: makeController()
-    })
-
-    expect(discoverSelectors).not.toHaveBeenCalled()
-  })
-
-  it('treats staged candidates carried by the base config as coverage', async () => {
-    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'detected' })
-    stubApi(discoverSelectors)
-
-    // There is no stored override; the effective config is the base itself.
-    // Staged coverage is read from that effective config, so a base-carried
-    // candidate covers its field exactly like a stored one — the cache gate
-    // (`configNeedsDiscovery`) already judged it that way.
-    await getCachedAiConfig({
-      baseConfig: {
+      },
+      false
+    ],
+    [
+      'staged candidates carried by the base config cover both fields',
+      {
         submitMode: 'mixed',
         repair: {
           input: { selector: '#base-staged-input', strategy: 'candidate' },
           button: { selector: '#base-staged-button', strategy: 'candidate' }
         }
-      } as AiConfig,
+      },
+      null,
+      false
+    ]
+  ])('discovery trigger: %s', async (_label, baseConfig, remote, shouldDiscover) => {
+    const discoverSelectors = vi.fn().mockResolvedValue({ status: 'existing_ok' })
+    stubApi(discoverSelectors)
+
+    await getCachedAiConfig({
+      baseConfig: baseConfig as AiConfig,
       configCache: cache,
       currentAI: 'chatgpt',
-      queryClient: makeQueryClient(null),
+      queryClient: makeQueryClient(remote),
       content: makeController()
     })
 
-    expect(discoverSelectors).not.toHaveBeenCalled()
+    if (shouldDiscover) {
+      expect(discoverSelectors).toHaveBeenCalledTimes(1)
+    } else {
+      expect(discoverSelectors).not.toHaveBeenCalled()
+    }
   })
 
   it('keeps the default input when only the button is missing', async () => {

@@ -192,23 +192,7 @@ describe('useComposerSendAction', () => {
   // so the outcome is `incomplete`: the user is told, and the automatic retry
   // stays closed. Assuming otherwise is how a duplicate message reaches the
   // target.
-  it('treats a thrown send as an undecidable, non-repeatable outcome', async () => {
-    const { result } = setupWith({
-      onSend: (async () => {
-        throw new Error('boom')
-      }) as unknown as (payload: Payload) => Promise<unknown>
-    })
-
-    await act(async () => {
-      await result.current.handleSend()
-    })
-
-    expect(result.current.sendFeedback).toBe('incomplete')
-    expect(result.current.isResendSafe).toBe(false)
-    expect(result.current.lastError).not.toBeNull()
-  })
-
-  it('never re-runs the send intent after it threw', async () => {
+  it('treats a thrown send as undecidable and never re-runs it on retry', async () => {
     const onSend = vi.fn(async () => {
       throw new Error('boom')
     }) as unknown as (payload: Payload) => Promise<unknown>
@@ -217,6 +201,10 @@ describe('useComposerSendAction', () => {
     await act(async () => {
       await result.current.handleSend({ noteText: 'Explain this' })
     })
+
+    expect(result.current.sendFeedback).toBe('incomplete')
+    expect(result.current.isResendSafe).toBe(false)
+    expect(result.current.lastError).not.toBeNull()
 
     await act(async () => {
       result.current.handleRetry()

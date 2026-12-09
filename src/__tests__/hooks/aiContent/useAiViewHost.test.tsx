@@ -110,6 +110,15 @@ function createRoundedHost(
   return { host, frame }
 }
 
+/** Mounts the hook on `host` and returns the border radius it publishes. */
+function publishRadius(host: HTMLElement): number {
+  const { result } = renderHook(() => useAiViewHost(defaultOptions))
+  act(() => {
+    result.current.setHostElement(host)
+  })
+  return syncHost.mock.calls[0][0].bounds.borderRadius
+}
+
 describe('useAiViewHost - corner radius', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -121,39 +130,21 @@ describe('useAiViewHost - corner radius', () => {
     document.body.innerHTML = ''
   })
 
-  it('sends the panel radius less its border, so the native view corner lines up', () => {
+  // The panel radius less its border, rounded: the native API only takes
+  // integers (Electron's converter *throws* on 17.75, which left the native
+  // view square while the CSS-rounded PDF panel next to it was round).
+  it.each([
+    ['16px', 15],
+    ['18.75px', 18]
+  ])('sends the panel radius %s less its border, rounded to an integer', (radius, expected) => {
     const { host } = createRoundedHost(
       { x: 0, y: 0, width: 500, height: 400 },
-      { radius: '16px', borderWidth: '1px' }
+      { radius, borderWidth: '1px' }
     )
-    const { result } = renderHook(() => useAiViewHost(defaultOptions))
 
-    act(() => {
-      result.current.setHostElement(host)
-    })
-
-    expect(syncHost.mock.calls[0][0].bounds.borderRadius).toBe(15)
-  })
-
-  it('rounds a fractional CSS radius, because the native API only takes integers', () => {
-    // Regression guard for the bottom-corner mismatch between the PDF panel and
-    // the AI panel. `--radius-2xl` is 1.25rem, so at the 15px root this app uses
-    // the panel's inner radius is 17.75px. Electron's `View.setBorderRadius` is
-    // declared as `Integer` and its converter *throws* on 17.75, which left the
-    // native view square while the CSS-rounded PDF panel next to it was round.
-    const { host } = createRoundedHost(
-      { x: 0, y: 0, width: 500, height: 400 },
-      { radius: '18.75px', borderWidth: '1px' }
-    )
-    const { result } = renderHook(() => useAiViewHost(defaultOptions))
-
-    act(() => {
-      result.current.setHostElement(host)
-    })
-
-    const radius = syncHost.mock.calls[0][0].bounds.borderRadius
-    expect(radius).toBe(18)
-    expect(Number.isInteger(radius)).toBe(true)
+    const published = publishRadius(host)
+    expect(published).toBe(expected)
+    expect(Number.isInteger(published)).toBe(true)
   })
 
   it('measures the bottom corners, not just the top ones', () => {
@@ -164,13 +155,8 @@ describe('useAiViewHost - corner radius', () => {
       { x: 0, y: 0, width: 500, height: 400 },
       { radius: '18.75px', borderWidth: '1px', bottomRadius: '6px' }
     )
-    const { result } = renderHook(() => useAiViewHost(defaultOptions))
 
-    act(() => {
-      result.current.setHostElement(host)
-    })
-
-    expect(syncHost.mock.calls[0][0].bounds.borderRadius).toBe(5)
+    expect(publishRadius(host)).toBe(5)
   })
 
   it('takes the narrowest inner corner when the four radii differ', () => {
@@ -179,25 +165,15 @@ describe('useAiViewHost - corner radius', () => {
       { radius: '18.75px', borderWidth: '1px' }
     )
     frame.style.borderBottomRightRadius = '8px'
-    const { result } = renderHook(() => useAiViewHost(defaultOptions))
 
-    act(() => {
-      result.current.setHostElement(host)
-    })
-
-    expect(syncHost.mock.calls[0][0].bounds.borderRadius).toBe(7)
+    expect(publishRadius(host)).toBe(7)
   })
 
   it('falls back to square corners when no ancestor clips', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
-    const { result } = renderHook(() => useAiViewHost(defaultOptions))
 
-    act(() => {
-      result.current.setHostElement(host)
-    })
-
-    expect(syncHost.mock.calls[0][0].bounds.borderRadius).toBe(0)
+    expect(publishRadius(host)).toBe(0)
   })
 
   it('ignores a clipping ancestor that is not rounded', () => {
@@ -205,13 +181,8 @@ describe('useAiViewHost - corner radius', () => {
       { x: 0, y: 0, width: 500, height: 400 },
       { radius: '0px', borderWidth: '0px' }
     )
-    const { result } = renderHook(() => useAiViewHost(defaultOptions))
 
-    act(() => {
-      result.current.setHostElement(host)
-    })
-
-    expect(syncHost.mock.calls[0][0].bounds.borderRadius).toBe(0)
+    expect(publishRadius(host)).toBe(0)
   })
 
   it('re-publishes geometry when only the panel radius changes', async () => {

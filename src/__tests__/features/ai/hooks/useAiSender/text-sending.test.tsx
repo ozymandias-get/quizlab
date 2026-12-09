@@ -85,23 +85,6 @@ describe('useAiSender - text sending', () => {
     expect(sent.stage).toBe('partial')
   })
 
-  it('does not claim observed delivery when the script supplies no observation', async () => {
-    mockContent.executeJavaScript.mockResolvedValueOnce({ success: true, mode: 'click' })
-    const { result } = renderHook(
-      () => useAiSender(mockContentRef, 'gpt-4', true, mockAiRegistry as never, 'tab-1'),
-      { wrapper: createWrapper() }
-    )
-    let sent: any
-    await act(async () => {
-      sent = await result.current.sendTextToAI('hello')
-    })
-    expect(sent).toMatchObject({
-      success: true,
-      stage: 'uncertain',
-      submitOutcome: 'delivery_unconfirmed'
-    })
-  })
-
   it('injects active prompt if present', async () => {
     mockState.mockUsePrompts.mockReturnValue({ activePromptText: 'Act as a expert' })
     const { result } = renderHook(

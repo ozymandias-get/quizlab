@@ -103,35 +103,47 @@ describe('useScreenshotPipeline — full-page capture decision', () => {
     expect(result.current.pendingFullPageTextCapture).toBeNull()
   })
 
-  it('enforces single ownership: page text supersedes a pending image capture', () => {
-    const { result } = setup()
+  type Pipeline = ReturnType<typeof useScreenshotPipeline>
 
-    act(() => {
-      result.current.offerFullPageCapture('blob:page-13', { page: 13, captureKind: 'full-page' })
-    })
-    act(() => {
-      result.current.offerFullPageText('sayfa metni', null)
-    })
+  it.each([
+    {
+      label: 'page text supersedes a pending image capture',
+      seed: (r: Pipeline) =>
+        r.offerFullPageCapture('blob:page-13', { page: 13, captureKind: 'full-page' }),
+      offer: (r: Pipeline) => r.offerFullPageText('sayfa metni', null),
+      superseded: (r: Pipeline) => r.pendingFullPageCapture,
+      surviving: (r: Pipeline) => r.pendingFullPageTextCapture?.text,
+      expected: 'sayfa metni',
+      revoked: 'blob:page-13'
+    },
+    {
+      label: 'a new image capture supersedes pending page text',
+      seed: (r: Pipeline) => r.offerFullPageText('sayfa metni', null),
+      offer: (r: Pipeline) =>
+        r.offerFullPageCapture('blob:page-13', { page: 13, captureKind: 'full-page' }),
+      superseded: (r: Pipeline) => r.pendingFullPageTextCapture,
+      surviving: (r: Pipeline) => r.pendingFullPageCapture?.dataUrl,
+      expected: 'blob:page-13',
+      revoked: null
+    }
+  ])(
+    'enforces single ownership: $label',
+    ({ seed, offer, superseded, surviving, expected, revoked }) => {
+      const { result } = setup()
 
-    expect(result.current.pendingFullPageCapture).toBeNull()
-    expect(result.current.pendingFullPageTextCapture?.text).toBe('sayfa metni')
-    // Görsel kaynağı iptal edilir (blob sızmasın).
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:page-13')
-  })
+      act(() => {
+        seed(result.current)
+      })
+      act(() => {
+        offer(result.current)
+      })
 
-  it('enforces single ownership the other way: a new image capture supersedes pending text', () => {
-    const { result } = setup()
-
-    act(() => {
-      result.current.offerFullPageText('sayfa metni', null)
-    })
-    act(() => {
-      result.current.offerFullPageCapture('blob:page-13', { page: 13, captureKind: 'full-page' })
-    })
-
-    expect(result.current.pendingFullPageTextCapture).toBeNull()
-    expect(result.current.pendingFullPageCapture?.dataUrl).toBe('blob:page-13')
-  })
+      expect(superseded(result.current)).toBeNull()
+      expect(surviving(result.current)).toBe(expected)
+      // Görsel kaynağı iptal edilir (blob sızmasın).
+      if (revoked) expect(revokeObjectURL).toHaveBeenCalledWith(revoked)
+    }
+  )
 
   it('revokes a dismissed capture and never queues it', () => {
     const { result } = setup()

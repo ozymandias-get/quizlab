@@ -579,49 +579,40 @@ describe('AiSendComposer (compact draft)', () => {
       fireEvent.click(screen.getByTestId('ai-draft-badge'))
     }
 
-    it('labels the action "send" when auto-send is on', () => {
+    // With auto-send off the action must not claim delivery ("Gönder").
+    it.each([
+      [true, 'send_to_ai'],
+      [false, 'ai_send_prepare']
+    ])('labels the action %s when auto-send is %s', (autoSend, expectedName) => {
       renderComposer(
         <AiSendComposer
           items={[textItem('t1', 'hello')]}
           onClearAll={vi.fn()}
           onSend={vi.fn()}
-          autoSend
+          autoSend={autoSend}
         />
       )
       fireEvent.click(screen.getByTestId('ai-draft-badge'))
-      expect(screen.getByTestId('ai-draft-send')).toHaveAccessibleName('send_to_ai')
-      // Panel açıkken aynı eylem iki yerde tekrarlanmaz.
-      expect(screen.queryByTestId('ai-draft-pill-send')).not.toBeInTheDocument()
+      expect(screen.getByTestId('ai-draft-send')).toHaveAccessibleName(expectedName)
+      if (autoSend) {
+        // Panel açıkken aynı eylem iki yerde tekrarlanmaz.
+        expect(screen.queryByTestId('ai-draft-pill-send')).not.toBeInTheDocument()
+      }
     })
 
-    it('labels the action "prepare" when auto-send is off', () => {
-      renderComposer(
-        <AiSendComposer
-          items={[textItem('t1', 'hello')]}
-          onClearAll={vi.fn()}
-          onSend={vi.fn()}
-          autoSend={false}
-        />
-      )
-      fireEvent.click(screen.getByTestId('ai-draft-badge'))
-      // "Gönder" gibi bir teslim iddiasında bulunmaz.
-      expect(screen.getByTestId('ai-draft-send')).toHaveAccessibleName('ai_send_prepare')
-    })
-
-    it('shows no status at all after a staged send', async () => {
-      const onSend = vi.fn().mockResolvedValue({
-        success: true,
-        mode: 'staged',
-        stage: 'applied'
-      })
+    // Staging and delivery are both success outcomes, and success is silent:
+    // the prepared/sent content is sitting in the site's composer to see.
+    it.each([
+      ['staged', { success: true, mode: 'staged', stage: 'applied' }],
+      ['delivered', { success: true, stage: 'applied' }]
+    ])('shows no status at all after a %s send', async (_label, result) => {
+      const onSend = vi.fn().mockResolvedValue(result)
       openPanel(onSend)
 
       await act(async () => {
         fireEvent.click(screen.getByTestId('ai-draft-send'))
       })
 
-      // Staging is a success outcome, and success is silent. The prepared text
-      // is sitting in the site's composer for the user to see.
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 
@@ -638,17 +629,6 @@ describe('AiSendComposer (compact draft)', () => {
 
       // Hata: içerik hedefe gitmedi, not kullanıcının tek kopyası.
       expect(screen.getByLabelText('ai_draft_note_label')).toHaveValue('explain')
-    })
-
-    it('shows no status at all after a delivered send', async () => {
-      const onSend = vi.fn().mockResolvedValue({ success: true, stage: 'applied' })
-      openPanel(onSend)
-
-      await act(async () => {
-        fireEvent.click(screen.getByTestId('ai-draft-send'))
-      })
-
-      expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
 
     it('does not stay in a sending state when the pipeline rejects a concurrent send', async () => {

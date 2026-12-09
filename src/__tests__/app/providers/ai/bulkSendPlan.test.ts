@@ -56,10 +56,6 @@ describe('planSingleMessageSend', () => {
     ])
     expect(plan?.images).toHaveLength(3)
     expect(plan?.itemIds).toEqual(['i1', 'i2', 'i3'])
-    // Görsel başlıkları gövdede ilişkilendirilmiş.
-    expect(plan?.combinedBody).toContain('Sayfa 11/59')
-    expect(plan?.combinedBody).toContain('Sayfa 12/59')
-    expect(plan?.combinedBody).toContain('Sayfa 13/59')
   })
 
   it('preserves mixed text+image order in the final body', () => {

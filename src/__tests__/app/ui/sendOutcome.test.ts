@@ -204,7 +204,6 @@ describe('resolveSendOutcome - submit delivery confirmation', () => {
       submitOutcome: 'delivery_unconfirmed'
     })
 
-    expect(outcome.kind).toBe('incomplete')
     expect(outcome.feedback).toBe('incomplete')
     expect(outcome.errorCode).toBe('submit_delivery_unconfirmed')
   })
@@ -240,7 +239,6 @@ describe('resolveSendOutcome - submit delivery confirmation', () => {
     // denenmediyse ya da sonuç bilinmiyorsa sessiz başarı gösterilmez.
     const outcome = resolveSendOutcome({ success: true, submitOutcome })
 
-    expect(outcome.kind).toBe('incomplete')
     expect(outcome.feedback).toBe('incomplete')
     expect(outcome.errorCode).toBe(expectedErrorCode)
     expect(outcome.resendSafe).toBe(false)

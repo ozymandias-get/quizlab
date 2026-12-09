@@ -19,21 +19,14 @@ describe('per-content cancellation', () => {
   })
 
   describe('cancel flag utilities', () => {
-    it('isContentCancelled returns false for fresh content', () => {
-      const wv = createSendContentMock({ success: true })
-      expect(isContentCancelled(wv)).toBe(false)
-    })
-
-    it('cancelContentSends sets the flag for the given content', () => {
-      const wv = createSendContentMock({ success: true })
-      cancelContentSends(wv)
-      expect(isContentCancelled(wv)).toBe(true)
-    })
-
-    it('cancellation is per-content (does not affect others)', () => {
+    it('cancellation is per-content: fresh content is not cancelled, others unaffected', () => {
       const wv1 = createSendContentMock({ success: true })
       const wv2 = createSendContentMock({ success: true })
+      expect(isContentCancelled(wv1)).toBe(false)
+      expect(isContentCancelled(wv2)).toBe(false)
+
       cancelContentSends(wv1)
+
       expect(isContentCancelled(wv1)).toBe(true)
       expect(isContentCancelled(wv2)).toBe(false)
     })

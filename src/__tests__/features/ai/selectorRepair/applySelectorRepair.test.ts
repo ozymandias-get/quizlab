@@ -8,7 +8,13 @@
  * next send keeps injecting the pre-repair selectors and the feature looks inert
  * until the app is restarted.
  */
-import { mockGetElectronApi, repairElectronApiMockFactory } from './repairStore.test-helpers'
+import {
+  createSendDiagnostics,
+  mockGetElectronApi,
+  recoveredInputDiagnostics,
+  repairElectronApiMockFactory,
+  scriptDiagnostics
+} from './repairStore.test-helpers'
 
 import type { AiSelectorConfig } from '@shared-core/types'
 import { SELF_HEAL_PROMOTION_SUCCESS_THRESHOLD } from '@shared-core/selectorRepair'
@@ -117,21 +123,11 @@ describe('applySelectorRepair', () => {
     ).resolves.toBe(false)
   })
 
-  it('reports failure without throwing when the save is refused', async () => {
-    mockSaveAiConfig.mockResolvedValue(false)
-
-    await expect(
-      applySelectorRepair({
-        hostname: 'example.com',
-        patch: PATCH,
-        queryClient: createQueryClient(),
-        configCache: createConfigCache()
-      })
-    ).resolves.toBe(false)
-  })
-
-  it('reports failure without throwing when the save rejects', async () => {
-    mockSaveAiConfig.mockRejectedValue(new Error('ipc down'))
+  it.each([
+    ['refused', () => mockSaveAiConfig.mockResolvedValue(false)],
+    ['rejects', () => mockSaveAiConfig.mockRejectedValue(new Error('ipc down'))]
+  ])('reports failure without throwing when the save is %s', async (_label, setupSave) => {
+    setupSave()
 
     await expect(
       applySelectorRepair({
@@ -169,44 +165,6 @@ const STAGED_CONFIG: AiSelectorConfig = {
   }
 }
 
-/**
- * One successful logical text send in which the saved input selector did NOT
- * work and a stable candidate did — the only situation that may learn.
- */
-function sendDiagnostics(): AiSendDiagnostics {
-  return {
-    pipeline: 'text',
-    currentAI: 'custom-ai',
-    autoSend: false,
-    timings: { queueWaitMs: 0, configResolveMs: 0, totalMs: 0 },
-    script: {
-      kind: 'auto_send',
-      pageUrl: 'https://example.com/',
-      totalMs: 1,
-      input: {
-        requestedSelector: '#gone',
-        matchedSelector: 'textarea[data-testid="ask"]',
-        strategy: 'candidate',
-        durationMs: 1,
-        waitIterations: 1,
-        cacheHits: 0,
-        cacheInvalidations: 0,
-        interactiveRequired: false,
-        recovered: true,
-        confidenceScore: 95,
-        confidenceLevel: 'high',
-        stableSelector: 'textarea[data-testid="ask"]',
-        repairEligible: true,
-        repairReason: 'eligible',
-        operationSucceeded: true
-      },
-      setInputMs: 1,
-      submitMs: 0,
-      error: null
-    }
-  }
-}
-
 describe('reportSelectorRepair', () => {
   const config = STAGED_CONFIG
 
@@ -222,7 +180,9 @@ describe('reportSelectorRepair', () => {
     const persisted = await reportSelectorRepair({
       aiConfig: config,
       currentUrl: 'not-a-url',
-      diagnostics: sendDiagnostics(),
+      diagnostics: createSendDiagnostics({
+        script: scriptDiagnostics(recoveredInputDiagnostics())
+      }),
       queryClient: createQueryClient(),
       configCache: createConfigCache()
     })
