@@ -1075,6 +1075,12 @@ describe('NativeMessagingManager', () => {
       }
     )
 
+    it('never serves the pairing code over HTTP', () => {
+      const res = requestHealth(EXTENSION_ORIGIN)
+      expect(res.writeHead).toHaveBeenCalledWith(200, expect.anything())
+      expect(JSON.parse(res.end.mock.calls[0][0]).secret).toBeUndefined()
+    })
+
     it('serves the dev server origin only in development', async () => {
       expect(requestHealth('http://localhost:5173').writeHead).toHaveBeenCalledWith(
         403,
