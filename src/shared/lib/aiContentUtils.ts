@@ -33,7 +33,7 @@ export const safeContentPaste = async (
 
   Logger.warn('[ContentPaste] content.paste() not found or failed, attempting input simulation.')
 
-  let inputStarted = false
+  let hasInputStarted = false
   try {
     const isMac = hasElectronApi() && getElectronApi()?.platform === 'darwin'
     const modifier = isMac ? 'meta' : 'control'
@@ -44,7 +44,7 @@ export const safeContentPaste = async (
         modifiers: [modifier]
       }
 
-      inputStarted = true
+      hasInputStarted = true
       const down = await content.sendInputEvent({ type: 'keyDown', ...inputDef })
       if (down === false) return false
       const character = await content.sendInputEvent({ type: 'char', ...inputDef })
@@ -56,6 +56,6 @@ export const safeContentPaste = async (
     return false
   } catch (error) {
     Logger.error('[ContentPaste] Input simulation failed:', error)
-    return inputStarted ? null : false
+    return hasInputStarted ? null : false
   }
 }

@@ -15,7 +15,7 @@ import { getAiViewClient, subscribeAiViewEvents } from './aiViewClient'
 /**
  * Renderer-side handle for one main-process-owned `WebContentsView`.
  *
- * The controller keeps a local mirror of the view's URL, loading flag and
+ * The controller keeps a local mirror of the view's URL, isLoading flag and
  * readiness so the synchronous accessors the send pipeline relies on
  * (`getURL()`, `isDestroyed()`) keep working without a round trip. Every
  * mutation goes through typed IPC keyed by `viewId`, so the renderer can only
@@ -41,7 +41,7 @@ interface AiContentControllerHandle extends AiContentController {
   releaseHost: (hostToken: string) => Promise<boolean>
   /**
    * Retires the managed view: it is destroyed in main and this handle's mirror
-   * of it goes back to "no view" (not ready, not loading, generation dropped).
+   * of it goes back to "no view" (not isReady, not isLoading, generation dropped).
    */
   destroy: () => Promise<boolean>
   /** Detaches the shared event subscription; does not touch the managed view. */
@@ -61,7 +61,7 @@ export function createAiContentController(
    *
    * Attach is a round trip, so it can still be in flight when the tab is closed,
    * slept or evicted: `destroy()` clears the local mirror and answers, then the
-   * pending attach resolves and would write a generation and flip `ready` back
+   * pending attach resolves and would write a generation and flip `isReady` back
    * to true — reporting a `WebContents` that main has already closed as usable,
    * which is how the send pipeline ends up injecting into a dead view. Every
    * completion therefore checks its own stamp and drops itself if a newer
@@ -71,29 +71,29 @@ export function createAiContentController(
   /**
    * True from an explicit `destroy()` until the next `attach()`.
    *
-   * While retired the view this handle mirrors is gone, so incoming events are
+   * While isRetired the view this handle mirrors is gone, so incoming events are
    * dropped rather than buffered: the only thing buffered events can do at that
    * point is fill the buffer, and replaying one against a later attach would be
    * filtered by generation anyway.
    */
-  let retired = false
+  let isRetired = false
   let currentUrl: string | undefined
-  let loading = true
+  let isLoading = true
   /**
    * Mirrors `AiContentController.isReady`: true once main confirmed the view
    * exists, false before that and again after it was destroyed. `isDestroyed()`
    * is its inverse — the pair is what lets the send and picker pipelines refuse a
    * view that no longer exists without a round trip.
    */
-  let ready = false
+  let isReady = false
   const buffered: AiViewEvent[] = []
 
   const eventListeners = new Map<AiViewEventKind, Set<(event: never) => void>>()
-  const readyListeners = new Set<(ready: boolean) => void>()
+  const readyListeners = new Set<(isReady: boolean) => void>()
 
   function setReady(next: boolean): void {
-    if (ready === next) return
-    ready = next
+    if (isReady === next) return
+    isReady = next
     for (const listener of readyListeners) {
       try {
         listener(next)
@@ -108,8 +108,8 @@ export function createAiContentController(
     // feed the mirror because the send pipeline reads `getURL()` synchronously.
     if ('currentUrl' in event && event.currentUrl) currentUrl = event.currentUrl
     else if ('url' in event && event.url) currentUrl = event.url
-    if (event.kind === 'did-start-loading') loading = true
-    if (event.kind === 'did-stop-loading' || event.kind === 'dom-ready') loading = false
+    if (event.kind === 'did-start-loading') isLoading = true
+    if (event.kind === 'did-stop-loading' || event.kind === 'dom-ready') isLoading = false
     if (event.kind === 'state') applySnapshot(event)
 
     const listeners = eventListeners.get(event.kind)
@@ -132,13 +132,13 @@ export function createAiContentController(
    */
   function applySnapshot(snapshot: AiViewStateSnapshot): void {
     if (snapshot.currentUrl) currentUrl = snapshot.currentUrl
-    loading = snapshot.isLoading
+    isLoading = snapshot.isLoading
   }
 
   const unsubscribeEvents = subscribeAiViewEvents((event) => {
     if (event.viewId !== viewId) return
     if (generation === null) {
-      if (retired) return
+      if (isRetired) return
       if (buffered.length < MAX_BUFFERED_EVENTS) buffered.push(event)
       return
     }
@@ -151,7 +151,7 @@ export function createAiContentController(
     const epoch = ++lifecycleEpoch
     // Cleared up front: main may report the guest's first navigation before this
     // invoke resolves, and those events are buffered rather than dropped.
-    retired = false
+    isRetired = false
     try {
       const response = await client.attach({
         viewId,
@@ -192,7 +192,7 @@ export function createAiContentController(
     } catch (error) {
       reportSuppressedError('aiContent.attach', { cause: error })
       // A rejection that lands after a destroy must not report the controller as
-      // merely "not ready": the destroy already moved it to retired.
+      // merely "not isReady": the destroy already moved it to isRetired.
       if (epoch !== lifecycleEpoch) return false
       setReady(false)
       return false
@@ -208,9 +208,9 @@ export function createAiContentController(
     // event from the dying view cannot write state in between, and so readiness
     // subscribers are released even if main never answers.
     generation = null
-    retired = true
+    isRetired = true
     buffered.length = 0
-    loading = false
+    isLoading = false
     setReady(false)
     // `currentUrl` is deliberately kept: it is the only record of where the
     // conversation was, and both `recreate()` and a later `attach()` replay it.
@@ -233,7 +233,7 @@ export function createAiContentController(
 
   /**
    * Runs one view command only while the mirror is live. The guard keeps the
-   * original short-circuit order (`client` first, then `ready`) and reads
+   * original short-circuit order (`client` first, then `isReady`) and reads
    * both at call time, so a command issued after a destroy still resolves the
    * same fallback instead of touching a view that is already gone.
    */
@@ -241,7 +241,7 @@ export function createAiContentController(
     fallback: T,
     run: (liveClient: NonNullable<typeof client>) => Promise<T>
   ): Promise<T> {
-    if (!client || !ready) return Promise.resolve(fallback)
+    if (!client || !isReady) return Promise.resolve(fallback)
     return run(client)
   }
 
@@ -282,9 +282,9 @@ export function createAiContentController(
 
     focus: () => runWhenReady(false, (liveClient) => liveClient.focus({ viewId })),
 
-    isDestroyed: () => !ready,
-    isLoading: () => loading,
-    isReady: () => ready,
+    isDestroyed: () => !isReady,
+    isLoading: () => isLoading,
+    isReady: () => isReady,
 
     subscribeEvent: <K extends AiViewEventKind>(
       kind: K,
@@ -301,7 +301,7 @@ export function createAiContentController(
     subscribeReady: (listener) => {
       readyListeners.add(listener)
       try {
-        listener(ready)
+        listener(isReady)
       } catch (error) {
         reportSuppressedError('aiContent.subscribeReady', { cause: error })
       }

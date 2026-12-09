@@ -185,9 +185,9 @@ export function collectNativePdfSearchPageText(
 }
 
 /** Equality of two single UTF-16 code units, folding case unless asked not to. */
-function unitsMatch(haystackUnit: string, needleUnit: string, caseSensitive: boolean): boolean {
+function unitsMatch(haystackUnit: string, needleUnit: string, isCaseSensitive: boolean): boolean {
   if (haystackUnit === needleUnit) return true
-  return !caseSensitive && haystackUnit.toLowerCase() === needleUnit.toLowerCase()
+  return !isCaseSensitive && haystackUnit.toLowerCase() === needleUnit.toLowerCase()
 }
 
 /** Options for the two match modes the search bar exposes. */
@@ -215,25 +215,25 @@ export function findNativePdfSearchMatches(
   options: NativePdfSearchOptions = {}
 ): NativePdfSearchMatch[] {
   if (!keyword.trim()) return []
-  const caseSensitive = options.caseSensitive === true
-  const wholeWord = options.wholeWord === true
+  const isCaseSensitive = options.caseSensitive === true
+  const isWholeWord = options.wholeWord === true
   const haystack = pageText.text
   const needleLength = keyword.length
   const matches: NativePdfSearchMatch[] = []
   let index = 0
   scan: while (index + needleLength <= haystack.length) {
     // Cheap prescreen on the first unit, then verify the rest.
-    if (!unitsMatch(haystack.charAt(index), keyword.charAt(0), caseSensitive)) {
+    if (!unitsMatch(haystack.charAt(index), keyword.charAt(0), isCaseSensitive)) {
       index += 1
       continue
     }
     for (let offset = 1; offset < needleLength; offset += 1) {
-      if (!unitsMatch(haystack.charAt(index + offset), keyword.charAt(offset), caseSensitive)) {
+      if (!unitsMatch(haystack.charAt(index + offset), keyword.charAt(offset), isCaseSensitive)) {
         index += 1
         continue scan
       }
     }
-    if (wholeWord) {
+    if (isWholeWord) {
       const before = index > 0 ? haystack.charAt(index - 1) : ''
       const after =
         index + needleLength < haystack.length ? haystack.charAt(index + needleLength) : ''

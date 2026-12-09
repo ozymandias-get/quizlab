@@ -84,12 +84,12 @@ function FocusOverlay({
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const lastFocusedRef = useRef<HTMLElement | null>(null)
   const [isRevealSettled, setIsRevealSettled] = useState(false)
-  const [showEscHint, setShowEscHint] = useState(true)
+  const [shouldShowEscHint, setShouldShowEscHint] = useState(true)
   const isClosingRef = useRef(false)
 
   useEffect(() => {
     setIsRevealSettled(false)
-    setShowEscHint(true)
+    setShouldShowEscHint(true)
     isClosingRef.current = false
     const timer = window.setTimeout(() => {
       if (isClosingRef.current) return
@@ -101,7 +101,7 @@ function FocusOverlay({
   // The shortcut is discoverable for the first two seconds, then gets out of
   // the way; the close button remains for anyone who missed it.
   useEffect(() => {
-    const timer = window.setTimeout(() => setShowEscHint(false), 2000)
+    const timer = window.setTimeout(() => setShouldShowEscHint(false), 2000)
     return () => window.clearTimeout(timer)
   }, [mode])
 
@@ -126,7 +126,7 @@ function FocusOverlay({
    * immediately, so the flag exists purely to keep an in-flight animation
    * callback from re-showing the view.
    */
-  const requestClose = useCallback(() => {
+  const handleCloseRequest = useCallback(() => {
     if (isClosingRef.current) return
     isClosingRef.current = true
     setIsRevealSettled(false)
@@ -151,7 +151,7 @@ function FocusOverlay({
       if (document.querySelector('[data-slot="menu-surface"], [role="menu"], [role="listbox"]')) {
         return
       }
-      requestClose()
+      handleCloseRequest()
     }
     // Window capture, not a document bubble listener: React Aria components
     // inside the shell (the focused close button's tooltip among them) install
@@ -161,7 +161,7 @@ function FocusOverlay({
     // control of its own Escape.
     window.addEventListener('keydown', handleKeyDown, true)
     return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [isDialogOpen, requestClose])
+  }, [isDialogOpen, handleCloseRequest])
 
   useEffect(() => {
     lastFocusedRef.current = (document.activeElement as HTMLElement | null) ?? null
@@ -180,9 +180,9 @@ function FocusOverlay({
 
   const handleBackdropClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
-      if (event.target === event.currentTarget) requestClose()
+      if (event.target === event.currentTarget) handleCloseRequest()
     },
-    [requestClose]
+    [handleCloseRequest]
   )
 
   const closeLabel = t('focus_close_aria')
@@ -200,12 +200,12 @@ function FocusOverlay({
         // The document-level handler owns Escape (it has to ignore inputs and
         // nested menus first); this listener only satisfies the dialog element's
         // keyboard contract.
-        if (event.key === 'Escape' && event.target === event.currentTarget) requestClose()
+        if (event.key === 'Escape' && event.target === event.currentTarget) handleCloseRequest()
       }}
       className="animate-app-enter z-modal"
       style={BACKDROP_STYLE}
     >
-      {showEscHint && (
+      {shouldShowEscHint && (
         <div
           key="esc-hint"
           className="animate-surface-in text-foreground text-ql-11 border-border bg-overlay shadow-overlay pointer-events-none absolute top-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border px-3 py-1.5 font-medium"
@@ -227,7 +227,7 @@ function FocusOverlay({
             buttons, which sit above the renderer in that corner. */}
         <header className="window-controls-safe border-border bg-surface flex h-12 shrink-0 items-center justify-between border-b px-4">
           <span className="text-ql-12 text-muted min-w-0 truncate font-medium">{focusTitle}</span>
-          <FocusCloseButton ref={closeButtonRef} onClick={requestClose} label={closeLabel} />
+          <FocusCloseButton ref={closeButtonRef} onClick={handleCloseRequest} label={closeLabel} />
         </header>
 
         <div className="relative flex min-h-0 flex-1 flex-col">

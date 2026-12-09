@@ -2,7 +2,7 @@ import type { AiSelectorConfig, SelectorRepairIntent } from '@shared-core/types'
 
 import { failure, success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
-import { ConfigManager } from '../../core/ConfigManager.js'
+import { ConfigManager } from '../../core/configManager.js'
 import { getAiConfigPath } from '../../core/coreHelpers.js'
 import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'

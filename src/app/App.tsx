@@ -42,12 +42,12 @@ function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [settingsInitialTab, setSettingsInitialTab] = useState<string | undefined>()
 
-  const openSettings = useCallback((tab?: string) => {
+  const handleOpenSettings = useCallback((tab?: string) => {
     setSettingsInitialTab(tab)
     setIsSettingsOpen(true)
   }, [])
 
-  const closeSettings = useCallback(() => {
+  const handleCloseSettings = useCallback(() => {
     setIsSettingsOpen(false)
     setSettingsInitialTab(undefined)
   }, [])
@@ -161,7 +161,7 @@ function App() {
           isPanelResizing={isPanelResizing}
           isAiSurfaceActive={!isAiFocusSurface}
           aiViewSurfaceState={aiViewSurfaceState}
-          onOpenSettings={openSettings}
+          onOpenSettings={handleOpenSettings}
         />
       )}
 
@@ -175,14 +175,14 @@ function App() {
             isResizing={false}
             isAiSurfaceActive={isAiFocusSurface}
             aiViewSurfaceState={aiViewSurfaceState}
-            onOpenSettings={openSettings}
+            onOpenSettings={handleOpenSettings}
           />
         </Suspense>
       )}
 
       <SettingsModalHost
         isOpen={isSettingsOpen}
-        onClose={closeSettings}
+        onClose={handleCloseSettings}
         initialTab={settingsInitialTab}
       />
 

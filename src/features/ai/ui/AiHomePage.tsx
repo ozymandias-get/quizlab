@@ -77,7 +77,7 @@ function PlatformGridSection({
 function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }: AiHomePageProps) {
   const { t } = useTranslation()
   const [searchQuery, setSearchQuery] = useState('')
-  const [showAllPlatforms, setShowAllPlatforms] = useState(false)
+  const [shouldShowAllPlatforms, setShouldShowAllPlatforms] = useState(false)
   const {
     activeModelIds,
     aiSites,
@@ -355,16 +355,16 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-expanded={showAllPlatforms}
-                  onClick={() => setShowAllPlatforms((current) => !current)}
+                  aria-expanded={shouldShowAllPlatforms}
+                  onClick={() => setShouldShowAllPlatforms((current) => !current)}
                 >
-                  {showAllPlatforms
+                  {shouldShowAllPlatforms
                     ? t('ai_home.hide_all_platforms')
                     : t('ai_home.show_all_platforms')}
                 </Button>
               </div>
 
-              {showAllPlatforms && disabledOtherIds.length > 0 && (
+              {shouldShowAllPlatforms && disabledOtherIds.length > 0 && (
                 <PlatformGridSection
                   title={t('ai_home.all_platforms_title')}
                   count={disabledOtherIds.length}

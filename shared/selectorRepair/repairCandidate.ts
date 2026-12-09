@@ -106,9 +106,9 @@ export function advanceRepairCandidate(
   const { previous, candidateId, selector, strategy, confidenceScore, confidenceLevel, now } =
     params
   const sourceFingerprint = params.sourceFingerprint ?? null
-  const identityChanged = !previous || !isSameRepairCandidate(previous, candidateId)
+  const hasIdentityChanged = !previous || !isSameRepairCandidate(previous, candidateId)
 
-  if (!previous || identityChanged) {
+  if (!previous || hasIdentityChanged) {
     return {
       candidate: createRepairCandidate({
         selector,

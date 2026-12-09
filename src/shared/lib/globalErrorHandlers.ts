@@ -35,12 +35,12 @@ function reportError(error: unknown): void {
     .showError(shown, i18next.t('toast_error_title'), undefined, TOAST_DURATION.LONG)
 }
 
-let installed = false
+let isInstalled = false
 
 /** Installs global `error` / `unhandledrejection` handlers. Returns an uninstall function. */
 export function installGlobalErrorHandlers(): () => void {
-  if (installed || typeof window === 'undefined') return () => {}
-  installed = true
+  if (isInstalled || typeof window === 'undefined') return () => {}
+  isInstalled = true
 
   const handleRejection = (event: PromiseRejectionEvent) => {
     if (event.defaultPrevented) return
@@ -57,6 +57,6 @@ export function installGlobalErrorHandlers(): () => void {
   return () => {
     window.removeEventListener('unhandledrejection', handleRejection)
     window.removeEventListener('error', handleError)
-    installed = false
+    isInstalled = false
   }
 }

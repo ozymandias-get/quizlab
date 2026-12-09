@@ -41,7 +41,9 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /** Returns true if the value is a 3- or 6-digit hex color string (with leading `#`). */
-export const isValidHexColor = (color: string) => HEX_COLOR_REGEX.test(color)
+export function isValidHexColor(color: string) {
+  return HEX_COLOR_REGEX.test(color)
+}
 
 /**
  * Hex renk kodunu RGBA formatına çevirir
@@ -49,7 +51,7 @@ export const isValidHexColor = (color: string) => HEX_COLOR_REGEX.test(color)
  * @param {number} alpha - Opaklık (0-1 arası)
  * @returns {string} rgba(r, g, b, alpha)
  */
-export const hexToRgba = (hex: string, alpha: number = 1): string => {
+export function hexToRgba(hex: string, alpha: number = 1): string {
   if (!hex) return `rgba(0, 0, 0, ${alpha})`
 
   const cleanHex = hex.replace('#', '')

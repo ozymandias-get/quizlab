@@ -124,7 +124,7 @@ export function evaluateDiscoveryResult(params: {
   if (hasWorkingConfig) return 'existing_ok'
   if (result.cancelled) return 'cancelled'
 
-  const inputStrong = Boolean(
+  const isInputStrong = Boolean(
     result.input &&
     result.inputEvidence &&
     isDiscoveryCandidateStrong({
@@ -134,7 +134,7 @@ export function evaluateDiscoveryResult(params: {
       minScore: DISCOVERY_INPUT_MIN_SCORE
     })
   )
-  const buttonStrong = Boolean(
+  const isButtonStrong = Boolean(
     result.button &&
     result.buttonEvidence &&
     isDiscoveryCandidateStrong({
@@ -145,9 +145,9 @@ export function evaluateDiscoveryResult(params: {
     })
   )
 
-  const buttonNotHardRejected = !result.buttonEvidence || result.buttonEvidence.rejected === null
+  const isButtonNotHardRejected = !result.buttonEvidence || result.buttonEvidence.rejected === null
 
-  if (inputStrong && buttonStrong) {
+  if (isInputStrong && isButtonStrong) {
     if (!isDiscoveryPairStrong(result.pairEvidence)) return 'ambiguous'
     // A static pair is enough when both candidates were independently strong.
     return 'detected'
@@ -156,9 +156,9 @@ export function evaluateDiscoveryResult(params: {
   // Differential evidence can supply the button only when the input itself was
   // strong: a probe is never run on an unidentified composer.
   if (
-    inputStrong &&
-    !buttonStrong &&
-    buttonNotHardRejected &&
+    isInputStrong &&
+    !isButtonStrong &&
+    isButtonNotHardRejected &&
     result.button &&
     isDifferentialEvidenceUsable(result.differential)
   ) {
@@ -168,15 +168,20 @@ export function evaluateDiscoveryResult(params: {
 
   // Behavioral evidence is only a fallback for the button when the pair itself
   // was already isolated by semantic + pair analysis.
-  if (inputStrong && !buttonStrong && buttonNotHardRejected && isBehavioralEvidenceStrong(result)) {
+  if (
+    isInputStrong &&
+    !isButtonStrong &&
+    isButtonNotHardRejected &&
+    isBehavioralEvidenceStrong(result)
+  ) {
     return 'detected'
   }
 
   // An input that is strong while a button candidate exists but cannot be told
   // apart from a twin is ambiguity, not "the button is just missing".
   if (
-    inputStrong &&
-    !buttonStrong &&
+    isInputStrong &&
+    !isButtonStrong &&
     result.button &&
     result.buttonEvidence &&
     (result.buttonEvidence.rejected !== null ||
@@ -185,7 +190,7 @@ export function evaluateDiscoveryResult(params: {
     return 'ambiguous'
   }
 
-  if (inputStrong) return 'input_only'
+  if (isInputStrong) return 'input_only'
   if (result.inputEvidence?.rejected === 'ambiguous') return 'ambiguous'
   return 'needs_manual'
 }

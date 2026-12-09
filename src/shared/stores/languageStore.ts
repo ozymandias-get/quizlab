@@ -44,13 +44,14 @@ interface LanguageState {
   completeOnboarding: () => void
 }
 
-export const getInitialLanguage = (): string => {
+export function getInitialLanguage(): string {
   const saved = getStorageItem(STORAGE_KEYS.APP_LANGUAGE)
   return saved && VALID_LANGUAGES.includes(saved) ? saved : DEFAULT_LANGUAGE
 }
 
-export const getInitialOnboardingDone = (): boolean =>
-  getStorageItem(STORAGE_KEYS.APP_LANGUAGE_ONBOARDING_DONE) === 'true'
+export function getInitialOnboardingDone(): boolean {
+  return getStorageItem(STORAGE_KEYS.APP_LANGUAGE_ONBOARDING_DONE) === 'true'
+}
 
 const persistOnboardingDone = (done: boolean): boolean =>
   done

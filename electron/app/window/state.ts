@@ -1,7 +1,7 @@
 import { app, type BrowserWindow, screen } from 'electron'
 import path from 'path'
 
-import { ConfigManager } from '../../core/ConfigManager.js'
+import { ConfigManager } from '../../core/configManager.js'
 import { Logger } from '../../core/logger.js'
 import { APP_CONFIG } from '../constants.js'
 

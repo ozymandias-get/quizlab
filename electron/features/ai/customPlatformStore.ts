@@ -1,6 +1,6 @@
 import type { AiPlatform } from '@shared-core/types'
 
-import { ConfigManager } from '../../core/ConfigManager.js'
+import { ConfigManager } from '../../core/configManager.js'
 import { getCustomPlatformsPath } from '../../core/coreHelpers.js'
 
 export type CustomPlatformsMap = Record<string, AiPlatform>

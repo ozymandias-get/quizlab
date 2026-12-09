@@ -365,7 +365,7 @@ describe('single runtime: the capture registry has one producer', () => {
 
   it('capture loads its temporary document through the engine capture adapter', () => {
     expect(codeOf(repoPath('src/features/pdf/lib/renderPageToImage.ts'))).toContain(
-      "from '@features/pdf/engine/captureDocument'"
+      "from '../engine/captureDocument'"
     )
   })
 })

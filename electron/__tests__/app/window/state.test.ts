@@ -12,7 +12,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('../../../core/ConfigManager', () => ({
+vi.mock('../../../core/configManager', () => ({
   ConfigManager: vi.fn().mockImplementation(function () {
     return {
       read: readMock,

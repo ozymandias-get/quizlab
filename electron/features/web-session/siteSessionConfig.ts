@@ -25,7 +25,7 @@ import path from 'node:path'
 import { app } from 'electron'
 
 import { GOOGLE_AI_WEB_SITE_ID } from '../../../shared/constants/googleAiWebApps.js'
-import { ConfigManager } from '../../core/ConfigManager.js'
+import { ConfigManager } from '../../core/configManager.js'
 
 /** The file this feature writes its state into. */
 const CONFIG_FILE_NAME = 'site-sessions.json'

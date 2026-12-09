@@ -62,12 +62,12 @@ function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelec
   // One action at a time: selecting, renaming and removing all change the
   // rows, and a second click before the first request settled would use a
   // stale selection.
-  const [actionPending, setActionPending] = useState(false)
+  const [isActionPending, setIsActionPending] = useState(false)
   const actionInFlight = useRef(false)
   const [renameTargetId, setRenameTargetId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const isProfileActionPending =
-    actionPending ||
+    isActionPending ||
     selectMutation.isPending ||
     removeMutation.isPending ||
     renameMutation.isPending
@@ -75,13 +75,13 @@ function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelec
   const beginAction = useCallback(() => {
     if (actionInFlight.current) return false
     actionInFlight.current = true
-    setActionPending(true)
+    setIsActionPending(true)
     return true
   }, [])
 
   const endAction = useCallback(() => {
     actionInFlight.current = false
-    setActionPending(false)
+    setIsActionPending(false)
   }, [])
 
   const onSelect = useCallback(

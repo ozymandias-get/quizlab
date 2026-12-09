@@ -5,6 +5,7 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "skipLibCheck": false,
+    "isolatedModules": true,
     "allowSyntheticDefaultImports": true,
     "allowJs": false,
     "strict": true,

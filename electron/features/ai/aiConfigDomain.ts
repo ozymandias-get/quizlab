@@ -10,7 +10,7 @@ import {
   normalizeSelectorHealth,
   normalizeSubmitMode
 } from '../../../shared/selectorConfig.js'
-import type { ConfigManager } from '../../core/ConfigManager.js'
+import type { ConfigManager } from '../../core/configManager.js'
 import { CONFIG_KEYS, CONFIG_VERSION } from './aiConfigConstants.js'
 import { normalizeHostname, sanitizeConfig } from './aiConfigSanitize.js'
 

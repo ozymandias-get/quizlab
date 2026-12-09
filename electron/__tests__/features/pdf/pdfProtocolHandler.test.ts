@@ -42,7 +42,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('../../../core/ConfigManager', () => ({
+vi.mock('../../../core/configManager', () => ({
   ConfigManager: class {
     setItem = setItemMock
     read = readMock

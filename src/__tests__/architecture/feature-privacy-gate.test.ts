@@ -23,7 +23,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { depcruiseConfig } from './depcruiseConfig.test-helpers'
 
-const FEATURE_DIRS = ['ai', 'pdf', 'settings', 'screenshot', 'automation', 'onboarding']
+const FEATURE_DIRS = ['ai', 'pdf', 'settings', 'screenshot', 'onboarding']
 
 /**
  * Loading the flat config pulls in every ESLint plugin, which is slow enough

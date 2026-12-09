@@ -34,7 +34,7 @@ vi.mock('../../../app/windowManager', () => ({
   }))
 }))
 
-vi.mock('../../../core/ConfigManager', () => ({
+vi.mock('../../../core/configManager', () => ({
   ConfigManager: class<T extends Record<string, string>> {
     constructor(_filePath: string) {}
 

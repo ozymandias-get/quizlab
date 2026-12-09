@@ -32,7 +32,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-vi.mock('../../../core/ConfigManager', () => {
+vi.mock('../../../core/configManager', () => {
   class MockConfigManager {
     setItem = setItem
     read = read

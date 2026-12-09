@@ -108,7 +108,7 @@ function Button({
   // option is that same behaviour, owned by React Aria: -1 while the button is
   // focusable, absent while it is disabled, and restored on the next render.
   // Plain `tabIndex={0}` needs nothing because that is already the default.
-  const excludeFromTabOrder = tabIndex !== undefined && tabIndex < 0
+  const shouldExcludeFromTabOrder = tabIndex !== undefined && tabIndex < 0
 
   const innerRef = React.useRef<HTMLButtonElement | null>(null)
   const appliedAriaRef = React.useRef<Set<string>>(new Set())
@@ -169,7 +169,7 @@ function Button({
       size={HERO_SIZE[size]}
       isIconOnly={iconOnly}
       isDisabled={resolvedDisabled}
-      excludeFromTabOrder={excludeFromTabOrder || undefined}
+      excludeFromTabOrder={shouldExcludeFromTabOrder || undefined}
       className={classes}
       onClick={handleClick}
     >

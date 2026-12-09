@@ -19,7 +19,7 @@ interface ToastCardProps {
  * Row content stays with the caller, because the overlay routes decisions back
  * to the main process while the in-DOM stack closes its own queue entry.
  */
-export function ToastCard({ toast, type, children }: ToastCardProps) {
+function ToastCard({ toast, type, children }: ToastCardProps) {
   return (
     <Toast
       toast={toast}
@@ -31,3 +31,5 @@ export function ToastCard({ toast, type, children }: ToastCardProps) {
     </Toast>
   )
 }
+
+export default ToastCard

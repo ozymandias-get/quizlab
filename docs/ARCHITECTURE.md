@@ -62,7 +62,7 @@ Two design points that shape everything below:
 its own — it exists so UI primitives get their own import-sort group.
 
 The feature set is fixed by `FEATURE_NAMES` in `config/dependency-cruiser.cjs:15`:
-`ai`, `automation`, `onboarding`, `pdf`, `screenshot`, `settings`.
+`ai`, `onboarding`, `pdf`, `screenshot`, `settings`.
 A new feature directory must be added there (and to `FEATURE_DIRS` in
 `src/__tests__/architecture/feature-privacy-gate.test.ts`) or its cross-feature
 edges are not policed.
@@ -224,7 +224,7 @@ Directory responsibilities:
   (`window/remoteContentSecurity.ts`), permission policy
   (`window/permissionPolicy.ts`), the IPC aggregator (`ipcHandlers.ts:17`), and
   the display-media picker window (`displayMediaPicker.ts`).
-- `electron/core/` — `ConfigManager.ts` (serialized JSON store with
+- `electron/core/` — `configManager.ts` (serialized JSON store with
   prototype-pollution protection), `logger.ts`, CSP builder,
   cache accounting/cleanup, `updater.ts`, and the IPC plumbing:
   `typedIpcMain.ts`, `ipcSecurity.ts`, `systemHandlers/`.

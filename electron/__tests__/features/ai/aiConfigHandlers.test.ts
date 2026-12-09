@@ -37,7 +37,7 @@ vi.mock('../../../app/windowManager', () => ({
   }))
 }))
 
-vi.mock('../../../core/ConfigManager', () => {
+vi.mock('../../../core/configManager', () => {
   let queue: Promise<unknown> = Promise.resolve()
   return {
     ConfigManager: class<T extends Record<string, unknown>> {

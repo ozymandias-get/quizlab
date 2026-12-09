@@ -14,7 +14,7 @@ import {
   runToastOverlayDecision,
   TOAST_PROVIDER_PROPS
 } from './toastOverlayBridge'
-import { ToastQueueRow } from './ToastQueueRow'
+import ToastQueueRow from './ToastQueueRow'
 import { useToastQueue } from './useToastQueue'
 
 interface HeroToastPayload {
@@ -53,21 +53,22 @@ const ToastContainer = memo(function ToastContainer() {
   const toastsRef = useRef(toasts)
   toastsRef.current = toasts
   const overlayApiRef = useRef(getToastOverlayApi())
-  const [overlaySupported, setOverlaySupported] = useState(() => overlayApiRef.current !== null)
+  const [isOverlaySupported, setIsOverlaySupported] = useState(() => overlayApiRef.current !== null)
   /** The native React tree mounted and confirmed it can paint the snapshot. */
-  const [overlayReady, setOverlayReady] = useState(false)
+  const [isOverlayReady, setIsOverlayReady] = useState(false)
   /** Hover/focus pause reported by the overlay's own region. */
-  const [overlayInteractionPaused, setOverlayInteractionPaused] = useState(false)
+  const [isOverlayInteractionPaused, setIsOverlayInteractionPaused] = useState(false)
   /**
    * The overlay crashed or never became ready. The DOM stack owns presentation
    * until a later toast is allowed to make one controlled recovery attempt.
    */
-  const [overlayFailed, setOverlayFailed] = useState(false)
+  const [isOverlayFailed, setIsOverlayFailed] = useState(false)
   const overlayRecoveryUsedRef = useRef(false)
   const failedToastIdsRef = useRef<Set<string>>(new Set())
-  const overlayActive = overlaySupported && overlayReady
-  const readinessPending = overlaySupported && !overlayFailed && !overlayReady && toasts.length > 0
-  const shouldPauseForOverlay = overlayInteractionPaused || readinessPending
+  const overlayActive = isOverlaySupported && isOverlayReady
+  const readinessPending =
+    isOverlaySupported && !isOverlayFailed && !isOverlayReady && toasts.length > 0
+  const shouldPauseForOverlay = isOverlayInteractionPaused || readinessPending
 
   /**
    * The store remains the public service contract (`showError`, `addToast`,
@@ -116,26 +117,26 @@ const ToastContainer = memo(function ToastContainer() {
    */
   useEffect(() => {
     const api = overlayApiRef.current
-    if (!api || !overlaySupported || overlayFailed) return
+    if (!api || !isOverlaySupported || isOverlayFailed) return
     // Sync even before readiness: the empty startup snapshot is what creates
     // and warms the native document, and later snapshots keep it current while
     // the DOM stack still owns presentation.
     api.sync(buildToastOverlayState(toasts, i18n.language, resolvedTheme))
-  }, [i18n.language, overlayFailed, overlaySupported, resolvedTheme, toasts])
+  }, [i18n.language, isOverlayFailed, isOverlaySupported, resolvedTheme, toasts])
 
   const handleOverlayFailure = useCallback(() => {
-    setOverlayReady(false)
-    setOverlayInteractionPaused(false)
+    setIsOverlayReady(false)
+    setIsOverlayInteractionPaused(false)
     if (overlayRecoveryUsedRef.current) {
       // One controlled recovery attempt already happened. Do not rebuild native
       // renderers forever; the DOM stack is the safe owner for this session.
-      setOverlaySupported(false)
-      setOverlayFailed(false)
+      setIsOverlaySupported(false)
+      setIsOverlayFailed(false)
       return
     }
     // Arm exactly one retry for the next toast that was not present at failure.
     failedToastIdsRef.current = new Set(toastsRef.current.map((toast) => toast.id))
-    setOverlayFailed(true)
+    setIsOverlayFailed(true)
   }, [])
 
   /**
@@ -168,12 +169,12 @@ const ToastContainer = memo(function ToastContainer() {
    * re-render of the same stack is not mistaken for a new attempt.
    */
   useEffect(() => {
-    if (!overlayFailed || overlayRecoveryUsedRef.current) return
+    if (!isOverlayFailed || overlayRecoveryUsedRef.current) return
     const hasNewToast = toasts.some((toast) => !failedToastIdsRef.current.has(toast.id))
     if (!hasNewToast) return
     overlayRecoveryUsedRef.current = true
-    setOverlayFailed(false)
-  }, [overlayFailed, toasts])
+    setIsOverlayFailed(false)
+  }, [isOverlayFailed, toasts])
 
   /**
    * Decisions come back from the overlay. `action` and `close` intentionally run
@@ -218,11 +219,11 @@ const ToastContainer = memo(function ToastContainer() {
     // The overlay is not inside the main DOM, so HeroUI's own region hover
     // cannot see it. The component combines this with readiness into one pause,
     // keeping the queue as the only timer.
-    const offInteraction = api.onInteraction(setOverlayInteractionPaused)
+    const offInteraction = api.onInteraction(setIsOverlayInteractionPaused)
     const offReady = api.onReady((ready) => {
-      setOverlayReady(ready)
+      setIsOverlayReady(ready)
       // A ready overlay owns presentation again, including after a recovery.
-      if (ready) setOverlayFailed(false)
+      if (ready) setIsOverlayFailed(false)
     })
     const offUnavailable = api.onUnavailable(handleOverlayFailure)
 

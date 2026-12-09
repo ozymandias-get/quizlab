@@ -164,7 +164,12 @@ interface ToastItemProps {
  * Toast.Provider; this component only renders content and reports the two
  * user decisions (`onDismiss`, `onAction`) the store contract exposes.
  */
-const ToastItem = memo(({ toast, onRemove, onDecision, onOpenExternal }: ToastItemProps) => {
+const ToastItem = memo(function ToastItem({
+  toast,
+  onRemove,
+  onDecision,
+  onOpenExternal
+}: ToastItemProps) {
   const { t } = useTranslation()
   const isError = toast.type === 'error'
 

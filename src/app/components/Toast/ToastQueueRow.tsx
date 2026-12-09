@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
 
-import { ToastCard } from './ToastCard'
+import ToastCard from './ToastCard'
 import ToastItem from './ToastItem'
 
 interface ToastQueueRowProps {
@@ -19,7 +19,7 @@ interface ToastQueueRowProps {
  * paint through this so the in-DOM stack and the native overlay mirror cannot
  * drift apart visually; only the decision callbacks differ.
  */
-export function ToastQueueRow({
+function ToastQueueRow({
   heroToast,
   toast,
   onRemove,
@@ -37,3 +37,5 @@ export function ToastQueueRow({
     </ToastCard>
   )
 }
+
+export default ToastQueueRow

@@ -42,7 +42,7 @@ function PdfPageNav({
   const [isEditingPage, setIsEditingPage] = useState(false)
   const [pageInputValue, setPageInputValue] = useState('')
   const [isPageInvalid, setIsPageInvalid] = useState(false)
-  const [showRevertNotice, setShowRevertNotice] = useState(false)
+  const [shouldShowRevertNotice, setShouldShowRevertNotice] = useState(false)
   const isPageEditActiveRef = useRef(false)
   const pageInputRef = useRef<HTMLInputElement>(null)
   const pageButtonRef = useRef<HTMLButtonElement>(null)
@@ -72,15 +72,15 @@ function PdfPageNav({
       clearTimeout(revertNoticeTimeoutRef.current)
       revertNoticeTimeoutRef.current = null
     }
-    setShowRevertNotice(false)
+    setShouldShowRevertNotice(false)
   }, [])
 
   const announceRevert = useCallback(() => {
     clearRevertNotice()
-    setShowRevertNotice(true)
+    setShouldShowRevertNotice(true)
     revertNoticeTimeoutRef.current = setTimeout(() => {
       revertNoticeTimeoutRef.current = null
-      setShowRevertNotice(false)
+      setShouldShowRevertNotice(false)
     }, 4000)
   }, [clearRevertNotice])
 
@@ -280,13 +280,13 @@ function PdfPageNav({
             variant="ghost"
             size="xs"
             onClick={startPageInput}
-            aria-describedby={showRevertNotice ? revertNoticeId : undefined}
+            aria-describedby={shouldShowRevertNotice ? revertNoticeId : undefined}
             className="text-ql-12 text-foreground hover:text-accent @max-[430px]:text-ql-10 border-border bg-surface h-7 min-w-[54px] cursor-text rounded-full border px-2.5 text-center font-medium tabular-nums"
           >
             {currentPage} <span className="text-muted mx-0.5">/</span>{' '}
             <span className="text-muted">{totalPages}</span>
           </Button>
-          {showRevertNotice && (
+          {shouldShowRevertNotice && (
             <span
               id={revertNoticeId}
               role="alert"

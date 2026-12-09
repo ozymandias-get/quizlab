@@ -103,8 +103,8 @@ export function resolveClipRadius(element: HTMLElement): number {
   let node: HTMLElement | null = element
   while (node instanceof HTMLElement && node !== document.body) {
     const style = window.getComputedStyle(node)
-    const clips = style.overflowX === 'hidden' || style.overflowY === 'hidden'
-    if (clips) {
+    const isClipped = style.overflowX === 'hidden' || style.overflowY === 'hidden'
+    if (isClipped) {
       const radius = innerCornerRadius(style)
       if (radius > 0) return Math.round(radius)
     }

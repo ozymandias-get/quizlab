@@ -5,7 +5,7 @@ import {
   TOAST_PROVIDER_PROPS,
   TOAST_STACK_WIDTH
 } from '@app/components/Toast/toastOverlayBridge'
-import { ToastQueueRow } from '@app/components/Toast/ToastQueueRow'
+import ToastQueueRow from '@app/components/Toast/ToastQueueRow'
 import { useToastQueue } from '@app/components/Toast/useToastQueue'
 import { applyThemeMode } from '@shared/lib/theme'
 import type { Toast as ToastData } from '@shared/stores/toastStore'
@@ -57,7 +57,7 @@ function ToastOverlayApp() {
     theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
   }))
   const [regionElement, setRegionElement] = useState<HTMLElement | null>(null)
-  const [stateReceived, setStateReceived] = useState(false)
+  const [hasStateReceived, setHasStateReceived] = useState(false)
   const readySentRef = useRef(false)
   const lastSentHeightRef = useRef(0)
 
@@ -81,7 +81,7 @@ function ToastOverlayApp() {
     if (!api) return
     const offState = api.onState((next) => {
       setState(next)
-      setStateReceived(true)
+      setHasStateReceived(true)
     })
     // `did-finish-load` can fire before React has mounted this listener; the
     // request closes that race without polling.
@@ -101,7 +101,7 @@ function ToastOverlayApp() {
    */
   useEffect(() => {
     const api = apiRef.current
-    if (!api || !stateReceived || readySentRef.current) return
+    if (!api || !hasStateReceived || readySentRef.current) return
     if (state.toasts.length > 0 && visibleCount === 0) return
     // No requestAnimationFrame gate here: the native view is hidden until this
     // signal, and Chromium throttles rAF in a hidden WebContentsView. The effect
@@ -109,7 +109,7 @@ function ToastOverlayApp() {
     // in the DOM at this point.
     readySentRef.current = true
     api.notifyReady()
-  }, [state.toasts.length, stateReceived, visibleCount])
+  }, [state.toasts.length, hasStateReceived, visibleCount])
 
   useEffect(() => {
     applyThemeMode(state.theme)

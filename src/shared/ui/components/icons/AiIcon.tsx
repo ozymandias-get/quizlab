@@ -43,7 +43,7 @@ export function AiIcon({ modelKey, ...iconProps }: { modelKey: string } & IconPr
 /**
  * AI Model Icon Helper — loads the matching brand SVG in a separate chunk on first use.
  */
-export const getAiIcon = (modelKey: string): ReactNode => {
+export function getAiIcon(modelKey: string): ReactNode {
   if (!AI_ICON_KEYS.has(modelKey)) return null
   return <AiIcon modelKey={modelKey} />
 }

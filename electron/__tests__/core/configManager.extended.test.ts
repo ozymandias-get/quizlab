@@ -9,7 +9,7 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 
-import { ConfigManager } from '@electron/core/ConfigManager'
+import { ConfigManager } from '@electron/core/configManager'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

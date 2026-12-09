@@ -243,9 +243,9 @@ function Tooltip({
 
   const setOpen = React.useCallback(
     (next: boolean) => {
-      const effective = !disabled && next
-      if (!isControlled) setUncontrolledOpen(effective)
-      onOpenChange?.(effective)
+      const isEffectivelyOpen = !disabled && next
+      if (!isControlled) setUncontrolledOpen(isEffectivelyOpen)
+      onOpenChange?.(isEffectivelyOpen)
     },
     [disabled, isControlled, onOpenChange]
   )

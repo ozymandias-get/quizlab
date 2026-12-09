@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url'
 
 import { failure, success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
-import { ConfigManager } from '../../core/ConfigManager.js'
+import { ConfigManager } from '../../core/configManager.js'
 import { getDefaultDialogDirectory, rememberDialogDirectory } from '../../core/dialogDirectory.js'
 import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
