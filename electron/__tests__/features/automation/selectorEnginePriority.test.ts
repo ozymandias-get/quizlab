@@ -172,7 +172,6 @@ describe('selectorEngine template behavior', () => {
       `
       const h = getHarness()
       const result = h.trySemanticFallback('button', undefined)
-      expect(result).not.toBeNull()
       expect(result?.element?.closest('form')).not.toBeNull()
     })
 

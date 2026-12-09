@@ -804,7 +804,6 @@ describe('extension bridge contract', () => {
 
   it('speaks the same protocol as the app', () => {
     const declared = /const PROTOCOL_VERSION = (\d+)/.exec(source)
-    expect(declared).not.toBeNull()
     expect(Number(declared?.[1])).toBe(SITE_SESSION_PROTOCOL_VERSION)
   })
 

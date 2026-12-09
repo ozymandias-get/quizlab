@@ -90,7 +90,6 @@ describe('generated chrome selector engine', () => {
     second.setAttribute('placeholder', 'Target composer')
 
     const bundle = engine.generateLocatorBundle(second, 'input')
-    expect(bundle).not.toBeNull()
     expect(document.querySelector(bundle?.primarySelector as string)).toBe(second)
   })
 
@@ -103,7 +102,6 @@ describe('generated chrome selector engine', () => {
     second.setAttribute('placeholder', 'Second composer')
 
     const bundle = engine.generateLocatorBundle(second, 'input')
-    expect(bundle).not.toBeNull()
     const resolvesToPicked = (bundle?.candidates ?? []).some((candidate) => {
       try {
         return document.querySelector(candidate) === second

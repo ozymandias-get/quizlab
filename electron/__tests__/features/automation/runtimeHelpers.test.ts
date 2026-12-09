@@ -139,7 +139,6 @@ describe('runtime helpers (guest-page template strings)', () => {
       })
 
       const result = helpers.run('x.com', 'button')
-      expect(result).not.toBeNull()
       expect(result?.strategyId).toBe('working')
     })
 

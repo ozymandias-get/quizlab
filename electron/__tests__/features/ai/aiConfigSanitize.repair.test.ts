@@ -54,13 +54,11 @@ describe('sanitizeConfig repair metadata', () => {
       repair: { input: VALID_CANDIDATE, button: null }
     })
 
-    expect(result).not.toBeNull()
     expect(result!.repair?.input).toEqual(VALID_CANDIDATE)
     expect(result!.repair?.button).toBeNull()
 
     // Absent repair metadata must not materialise as an empty object either.
     const withoutRepair = sanitizeConfig({ input: '#ask', button: '#send' })
-    expect(withoutRepair).not.toBeNull()
     expect('repair' in (withoutRepair as object)).toBe(false)
     expect('lastRepair' in (withoutRepair as object)).toBe(false)
   })
@@ -82,7 +80,6 @@ describe('sanitizeConfig repair metadata', () => {
       }
     })
 
-    expect(result).not.toBeNull()
     expect(result!.repair?.input).toMatchObject({
       origin: 'manual',
       candidates: ['textarea[data-testid="ask"]', '#ask', 'textarea[placeholder="Ask"]']
@@ -253,7 +250,6 @@ describe('sanitizeConfig repair metadata', () => {
       repair: null,
       lastRepair: null
     })
-    expect(result).not.toBeNull()
     expect(result!.repair).toBeNull()
     expect(result!.lastRepair).toBeNull()
   })

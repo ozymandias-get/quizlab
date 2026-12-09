@@ -223,7 +223,6 @@ describe('trySemanticFallback button scoping', () => {
         </form>
       `
       const result = getHarness().trySemanticFallback('button', config)
-      expect(result, `${attribute} must not be resolved as the send button`).not.toBeNull()
       expect(result?.element, `${attribute} must not be resolved as the send button`).toBe(
         document.getElementById('send')
       )
@@ -244,7 +243,6 @@ describe('trySemanticFallback button scoping', () => {
       </form>
     `
     const result = getHarness().trySemanticFallback('button', config)
-    expect(result).not.toBeNull()
     expect(result?.element).toBe(document.getElementById('composer-submit'))
   })
 })

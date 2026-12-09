@@ -170,7 +170,6 @@ describe('siteStrategyRegistry', () => {
       const matches = findStrategiesForHostname('claude.ai')
       const claude = matches.find((s) => s.id === 'builtin:claude')!
       const result = claude.produce('input')
-      expect(result).not.toBeNull()
       expect(result!.element).toBe(textarea)
       expect(result!.matchedSelector).toContain('textarea')
     })
@@ -205,7 +204,6 @@ describe('siteStrategyRegistry', () => {
       const matches = findStrategiesForHostname('claude.ai')
       const claude = matches.find((s) => s.id === 'builtin:claude')!
       const result = claude.produce('button')
-      expect(result).not.toBeNull()
       expect(result!.element).toBe(button)
     })
 
@@ -223,8 +221,6 @@ describe('siteStrategyRegistry', () => {
 
       const r1 = deepseek.produce('input')
       const r2 = generic.produce('input')
-      expect(r1).not.toBeNull()
-      expect(r2).not.toBeNull()
       expect(r1!.element).toBe(ta)
       expect(r2!.element).toBe(ta)
     })
@@ -253,7 +249,6 @@ describe('siteStrategyRegistry', () => {
       mockAllRects(document.body)
 
       const result = produceButton()
-      expect(result).not.toBeNull()
       expect(result!.element!.getAttribute('aria-label')).toBe('Gönder')
     })
 
@@ -322,7 +317,6 @@ describe('siteStrategyRegistry', () => {
       mockAllRects(document.body)
 
       const result = produceButton()
-      expect(result).not.toBeNull()
       expect(result!.element).toBe(document.getElementById('real-send'))
     })
 
@@ -341,7 +335,6 @@ describe('siteStrategyRegistry', () => {
       mockAllRects(document.body)
 
       const result = produceButton()
-      expect(result).not.toBeNull()
       expect(result!.element).toBe(document.getElementById('composer-send'))
     })
 
@@ -357,7 +350,6 @@ describe('siteStrategyRegistry', () => {
       mockAllRects(document.body)
 
       const result = produceButton()
-      expect(result).not.toBeNull()
       expect(result!.element).toBe(document.getElementById('header-send'))
     })
 
@@ -396,7 +388,6 @@ describe('siteStrategyRegistry', () => {
       mockAllRects(document.body)
 
       const result = produceButton()
-      expect(result).not.toBeNull()
       expect(result!.element).toBe(document.getElementById('send'))
     })
 

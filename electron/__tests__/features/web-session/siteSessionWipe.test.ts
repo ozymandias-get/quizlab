@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { wipeSiteSession } from '../../../features/web-session/siteSessionWipe.js'
+import { CHATGPT_TARGET as TARGET } from './siteSessionTestHelpers.js'
 
 const remove = vi.fn()
 const clearStorageData = vi.fn()
@@ -8,17 +9,6 @@ const clearAuthCache = vi.fn()
 const flushStorageData = vi.fn()
 const flushStore = vi.fn()
 const get = vi.fn()
-
-const TARGET = {
-  siteId: 'chatgpt',
-  hostname: 'chatgpt.com',
-  origins: ['https://chatgpt.com'],
-  partition: 'persist:ai_chatgpt',
-  cookieDomains: ['.chatgpt.com', '.openai.com'],
-  labelKey: 'ws_target_chatgpt',
-  kind: 'builtin' as const,
-  memberAppIds: ['chatgpt']
-}
 
 function fakeSession() {
   return {

@@ -3,16 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { isCookieDomainAllowed } from '../../../features/web-session/siteSessionCookies.js'
 import { routeCookiePacket } from '../../../features/web-session/siteSessionCookieRouter.js'
 
-const CHATGPT = {
-  siteId: 'chatgpt',
-  hostname: 'chatgpt.com',
-  origins: ['https://chatgpt.com'],
-  partition: 'persist:ai_chatgpt',
-  cookieDomains: ['.chatgpt.com', '.openai.com'],
-  labelKey: 'ws_target_chatgpt',
-  kind: 'builtin' as const,
-  memberAppIds: ['chatgpt']
-}
+import { CHATGPT_TARGET as CHATGPT } from './siteSessionTestHelpers.js'
 
 const CLAUDE = {
   ...CHATGPT,

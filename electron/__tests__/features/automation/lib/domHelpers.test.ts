@@ -220,7 +220,6 @@ describe('getSafeClassTokens', () => {
     document.body.appendChild(el)
 
     const bundle = generateLocatorBundle(el, 'button')
-    expect(bundle).not.toBeNull()
     expect(bundle!.fingerprint.classTokens).toBeUndefined()
     // Identity evidence that actually survives a redeploy is untouched.
     expect(bundle!.fingerprint.dataTestId).toBe('send-button')
@@ -244,7 +243,6 @@ describe('generateLocatorBundle', () => {
     el.setAttribute('type', 'text')
     el.setAttribute('placeholder', 'Type here')
     const bundle = generateLocatorBundle(el, 'input')
-    expect(bundle).not.toBeNull()
     expect(bundle!.candidates.length).toBeGreaterThan(0)
     expect(bundle!.fingerprint.tag).toBe('input')
   })

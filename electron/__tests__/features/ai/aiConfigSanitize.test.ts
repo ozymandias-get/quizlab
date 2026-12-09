@@ -51,7 +51,6 @@ describe('sanitizeConfig', () => {
 
   it('should sanitize a minimal valid config with input and button', () => {
     const result = sanitizeConfig({ input: '#myInput', button: '#myButton' })
-    expect(result).not.toBeNull()
     expect(result!.input).toBe('#myInput')
     expect(result!.button).toBe('#myButton')
   })

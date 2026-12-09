@@ -65,17 +65,7 @@ import { acceptSiteSessionPacket } from '../../../features/web-session/siteSessi
 import { invalidateSiteSessionListCache } from '../../../features/web-session/siteSessionListCache.js'
 import { partitionExistsOnDisk } from '../../../features/web-session/siteSessionPartitions.js'
 import { clearQuarantineMarker } from '../../../features/web-session/siteSessionQuarantine.js'
-
-const CHATGPT = {
-  siteId: 'chatgpt',
-  hostname: 'chatgpt.com',
-  origins: ['https://chatgpt.com'],
-  partition: 'persist:ai_chatgpt',
-  cookieDomains: ['.chatgpt.com', '.openai.com'],
-  labelKey: 'ws_target_chatgpt',
-  kind: 'builtin' as const,
-  memberAppIds: ['chatgpt']
-}
+import { CHATGPT_TARGET as CHATGPT } from './siteSessionTestHelpers.js'
 
 const DEEPSEEK = {
   ...CHATGPT,
