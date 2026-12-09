@@ -20,7 +20,7 @@ import { render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { useNativePdfController } from '@features/pdf/native/useNativePdfController'
-import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
+import { resetNativeViewerTestDoubles, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -40,8 +40,7 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
 let frames: FakeAnimationFrames
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  frames = installFakeAnimationFrames()
+  frames = resetNativeViewerTestDoubles()
 })
 
 afterEach(() => {

@@ -13,7 +13,7 @@ import { reactI18nextMockFactory } from '../../../reactI18nextMock'
 import { renderPdfViewerDocument as renderDocument } from './pdfViewerDocumentTestUtils'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
+import { resetNativeViewerTestDoubles, type FakeAnimationFrames } from './frameTestUtils'
 import { createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
 
 const mocks = vi.hoisted(() => ({
@@ -102,10 +102,9 @@ const waitFor = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForDrained(check, timeoutMs)
 
 beforeEach(() => {
-  vi.clearAllMocks()
+  frames = resetNativeViewerTestDoubles()
   mocks.sendTextDirectToAi.mockResolvedValue({ success: true })
   serveDocument()
-  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {

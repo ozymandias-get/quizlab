@@ -20,7 +20,7 @@ import { makeRect } from '../rectTestUtils'
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
+import { resetNativeViewerTestDoubles, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -109,8 +109,7 @@ function stampGeometry(container: HTMLElement, boxes: DOMRect[]): void {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  frames = installFakeAnimationFrames()
+  frames = resetNativeViewerTestDoubles()
 })
 
 afterEach(() => {

@@ -30,9 +30,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubCanvasBackend } from '../canvasTestUtils'
 import { createFakeDocument, createLoadingTask, serveFakeDocument } from './nativeViewerHarness'
-import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
-import { FakeTextLayer } from './nativeTextLayerDouble'
-import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
+import { resetNativeViewerTestDoubles, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -157,10 +155,8 @@ function offeredCaptures(): { url: string; page?: number; captureKind?: string }
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
   clearActivePdfDocument()
-  FakeTextLayer.reset()
-  FakeAnnotationLayer.reset()
+  frames = resetNativeViewerTestDoubles()
   blobUrls = 0
   serveDocument()
   stubCanvasBackend()
@@ -174,7 +170,6 @@ beforeEach(() => {
     writable: true,
     value: vi.fn()
   })
-  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {

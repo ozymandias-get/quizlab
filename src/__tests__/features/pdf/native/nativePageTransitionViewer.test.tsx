@@ -31,14 +31,12 @@ import {
   createFakeDocument,
   serveFakeDocument
 } from './nativeViewerHarness'
-import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
-import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { useNativePdfController } from '@features/pdf/native/useNativePdfController'
-import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
+import { resetNativeViewerTestDoubles, settle, type FakeAnimationFrames } from './frameTestUtils'
 import { installAnimateRecorder } from './animateTestUtils'
 import { stubMatchMedia } from './matchMediaTestUtils'
 
@@ -82,11 +80,8 @@ function setPrefersReducedMotion(reduced: boolean): void {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  FakeTextLayer.reset()
-  FakeAnnotationLayer.reset()
   turns = []
-  frames = installFakeAnimationFrames()
+  frames = resetNativeViewerTestDoubles()
   setPrefersReducedMotion(false)
 
   restoreAnimate = installAnimateRecorder((turn) => turns.push(turn))
