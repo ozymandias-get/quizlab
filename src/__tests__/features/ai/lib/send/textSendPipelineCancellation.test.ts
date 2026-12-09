@@ -13,7 +13,6 @@
  */
 import type { AiContentController } from '@shared-core/types/aiContent'
 
-import { resolveSendOutcome } from '@app/ui/aiSendComposer/sendOutcome'
 import { cancelContentSends } from '@features/ai/lib/aiSenderSupport'
 import { executeTextSendPipeline } from '@features/ai/lib/send/textSendPipeline'
 
@@ -112,7 +111,6 @@ describe('a text send cancelled while its script runs', () => {
       stage: 'applied',
       submitOutcome: 'observed'
     })
-    expect(resolveSendOutcome(result)).toMatchObject({ kind: 'delivered', resendSafe: true })
   })
 
   it('keeps an unverified submit as uncertain instead of a silent success', async () => {
@@ -126,9 +124,6 @@ describe('a text send cancelled while its script runs', () => {
       stage: 'uncertain',
       submitOutcome: 'delivery_unconfirmed'
     })
-    const outcome = resolveSendOutcome(result)
-    expect(outcome.kind).toBe('incomplete')
-    expect(outcome.resendSafe).toBe(false)
   })
 
   it('reports a staged write as staged, not as a delivery', async () => {
@@ -142,18 +137,12 @@ describe('a text send cancelled while its script runs', () => {
       stage: 'applied',
       submitOutcome: 'input_only'
     })
-    expect(resolveSendOutcome(result)).toMatchObject({ kind: 'staged', resendSafe: true })
   })
 
   it('reports a failed script as failed, with the code it returned', async () => {
     const { result } = await sendThenCancel({ success: false, error: 'input_not_found' }, true)
 
     expect(result).toMatchObject({ success: false, error: 'input_not_found', stage: 'not_started' })
-    expect(resolveSendOutcome(result)).toMatchObject({
-      kind: 'failed',
-      errorCode: 'input_not_found',
-      resendSafe: true
-    })
   })
 
   it('treats the page-side abort the script reports as partial, never as retryable', async () => {
@@ -165,9 +154,6 @@ describe('a text send cancelled while its script runs', () => {
     )
 
     expect(result).toMatchObject({ success: false, error: 'cancelled', stage: 'partial' })
-    const outcome = resolveSendOutcome(result)
-    expect(outcome.kind).toBe('incomplete')
-    expect(outcome.resendSafe).toBe(false)
   })
 })
 
@@ -195,7 +181,6 @@ describe('text send failure stage uses script evidence', () => {
       error: 'button_not_found',
       stage: 'not_started'
     })
-    expect(resolveSendOutcome(result)).toMatchObject({ kind: 'failed', resendSafe: true })
   })
 
   it('keeps an unchanged field retryable when text verification proves nothing landed', async () => {
@@ -206,7 +191,6 @@ describe('text send failure stage uses script evidence', () => {
     })
 
     expect(result).toMatchObject({ success: false, stage: 'not_started' })
-    expect(resolveSendOutcome(result)).toMatchObject({ kind: 'failed', resendSafe: true })
   })
 
   it('never retries after a partial text placement', async () => {
@@ -217,13 +201,11 @@ describe('text send failure stage uses script evidence', () => {
     })
 
     expect(result).toMatchObject({ success: false, stage: 'partial' })
-    expect(resolveSendOutcome(result)).toMatchObject({ kind: 'incomplete', resendSafe: false })
   })
 
   it('stays conservative when the script reports no verification evidence', async () => {
     const result = await runWithScriptResult({ success: false, error: 'text_input_unverified' })
 
     expect(result).toMatchObject({ success: false, stage: 'partial' })
-    expect(resolveSendOutcome(result)).toMatchObject({ kind: 'incomplete', resendSafe: false })
   })
 })

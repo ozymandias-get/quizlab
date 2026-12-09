@@ -184,14 +184,11 @@ describe('executeImageSendPipeline — single-message contract', () => {
  * ## Kısmi uygulama → güvensiz otomatik retry
  *
  * `paste_failed` kodu tek başına "hiçbir şey olmadı" demek değildir: üçüncü
- * görselde döndüğünde ilk ikisi hedef kutunun içindedir. Bu dosya her senaryo
- * için **iki şeyi** birlikte doğrular:
- *
- * 1. Pipeline gerçekte ne kadar ilerlediğini `stage` ile bildiriyor mu?
- * 2. O aşama, `resolveSendOutcome`'un otomatik tekrarı kapatmasını sağlıyor mu?
- *
- * "İkinci kopya oluşmadığını" doğrulamak için `resolveSendOutcome` üzerinden
- * gidilir: `resendSafe: false` geliyorsa composer "Tekrar dene"yi sunmaz.
+ * görselde döndüğünde ilk ikisi hedef kutunun içindedir. Bu dosya her senaryoda
+ * pipeline'ın gerçekte ne kadar ilerlediğini `stage` ile doğru bildirdiğini
+ * doğrular; `resolveSendOutcome`'a çeviri (ikinci kopyanın engellenmesi)
+ * yalnızca aşamanın tek başına yetmediği "applied + hata" durumunda ayrıca
+ * sınanır — gerisi saf outcome tablosunda kapsanır.
  */
 describe('executeImageSendPipeline — partial application is never auto-resendable', () => {
   beforeEach(() => {
@@ -225,10 +222,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     expect(result.success).toBe(false)
     expect(result.error).toBe('paste_failed')
     expect(result.stage).toBe('not_started')
-
-    const outcome = asOutcome(result)
-    expect(outcome.kind).toBe('failed')
-    expect(outcome.resendSafe).toBe(true)
   })
 
   it('does not paste again when the native paste response is lost', async () => {
@@ -237,7 +230,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     const result = await executeImageSendPipeline(baseParams(content, scripts))
     expect(result).toMatchObject({ success: false, error: 'paste_not_applied', stage: 'uncertain' })
     expect(mocks.safeContentPaste).not.toHaveBeenCalled()
-    expect(asOutcome(result).resendSafe).toBe(false)
   })
 
   it('treats an incomplete simulated paste as uncertain', async () => {
@@ -246,7 +238,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     mocks.safeContentPaste.mockResolvedValueOnce(null)
     const result = await executeImageSendPipeline(baseParams(content, scripts))
     expect(result).toMatchObject({ success: false, error: 'paste_not_applied', stage: 'uncertain' })
-    expect(asOutcome(result).resendSafe).toBe(false)
   })
 
   it('reports partial when the SECOND image fails after one landed', async () => {
@@ -260,11 +251,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
 
     expect(result.error).toBe('paste_failed')
     expect(result.stage).toBe('partial')
-
-    const outcome = asOutcome(result)
-    // Otomatik tekrar kapalı: yoksa aynı görseller ikinci kez yapıştırılır.
-    expect(outcome.kind).toBe('incomplete')
-    expect(outcome.resendSafe).toBe(false)
   })
 
   it('preserves the partial stage if preparing the next step rejects after a paste', async () => {
@@ -275,7 +261,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     )
     const result = await executeImageSendPipeline(params)
     expect(result).toMatchObject({ success: false, stage: 'partial' })
-    expect(asOutcome(result).resendSafe).toBe(false)
   })
 
   it('reports partial when the THIRD image fails after two landed', async () => {
@@ -291,7 +276,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
 
     expect(content.paste).toHaveBeenCalledTimes(3)
     expect(result.stage).toBe('partial')
-    expect(asOutcome(result).resendSafe).toBe(false)
   })
 
   it('reports partial when the clipboard dies after earlier images landed', async () => {
@@ -306,7 +290,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
 
     expect(result.error).toBe('clipboard_failed')
     expect(result.stage).toBe('partial')
-    expect(asOutcome(result).resendSafe).toBe(false)
   })
 
   it('reports partial when every image landed but the prompt script fails', async () => {
@@ -318,7 +301,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
 
     expect(content.paste).toHaveBeenCalledTimes(3)
     expect(result.stage).toBe('partial')
-    expect(asOutcome(result).resendSafe).toBe(false)
   })
 
   it('reports partial when images and prompt are ready but submit-ready fails', async () => {
@@ -364,7 +346,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
 
     expect(result.error).toBe('webview_destroyed')
     expect(result.stage).toBe('partial')
-    expect(asOutcome(result).resendSafe).toBe(false)
   })
 
   it('keeps autosend_failed_draft_saved incomplete (V3 contract preserved)', async () => {
@@ -376,8 +357,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     const result = await executeImageSendPipeline(params)
 
     expect(result.error).toBe('autosend_failed_draft_saved')
-    expect(asOutcome(result).kind).toBe('incomplete')
-    expect(asOutcome(result).resendSafe).toBe(false)
   })
 
   it('reports an unconfirmed submission without claiming the draft is still present', async () => {
@@ -389,7 +368,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     )
     const result = await executeImageSendPipeline(baseParams(content, scripts))
     expect(result).toMatchObject({ success: false, error: 'submit_unverified', stage: 'uncertain' })
-    expect(asOutcome(result).resendSafe).toBe(false)
   })
 
   it('reports applied for a delivered send so the composer can confirm it', async () => {
@@ -399,7 +377,7 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     const result = await executeImageSendPipeline(params)
 
     expect(result.stage).toBe('applied')
-    expect(asOutcome(result).kind).toBe('delivered')
+    expect(result.success).toBe(true)
   })
 
   it('reports applied for a staged send, never as delivered', async () => {
@@ -412,8 +390,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     const result = await executeImageSendPipeline(params)
 
     expect(result.stage).toBe('applied')
-    // Auto-send kapalı: teslim iddiası yok, "hazırlandı" denir.
-    expect(asOutcome(result).kind).toBe('staged')
   })
 
   it('treats a non-data URL as not_started before anything is written', async () => {
@@ -427,7 +403,6 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
 
     expect(result.error).toBe('invalid_image_format')
     expect(content.paste).not.toHaveBeenCalled()
-    expect(asOutcome(result).resendSafe).toBe(true)
   })
 })
 
@@ -588,10 +563,6 @@ describe('executeImageSendPipeline — clipboard restore lifecycle', () => {
     expect(result.success).toBe(true)
     expect(result.submitOutcome).toBe('delivery_unconfirmed')
     expect(result.stage).toBe('uncertain')
-
-    const outcome = resolveSendOutcome(result)
-    expect(outcome.kind).toBe('incomplete')
-    expect(outcome.resendSafe).toBe(false)
   }, 20000)
 })
 
