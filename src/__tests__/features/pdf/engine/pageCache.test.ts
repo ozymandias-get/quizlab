@@ -5,7 +5,7 @@
  * are about what it retains and when it drops it — not about avoiding work,
  * which PDF.js already does internally via `PDFDocumentProxy.getPage`.
  */
-import { createPageCache, DEFAULT_MAX_CACHED_PAGES } from '@features/pdf/engine/pageCache'
+import { createPageCache } from '@features/pdf/engine/pageCache'
 
 import type { PDFPageProxy } from 'pdfjs-dist'
 

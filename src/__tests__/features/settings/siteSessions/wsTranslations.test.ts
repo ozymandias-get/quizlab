@@ -35,11 +35,6 @@ const SCANNED_PATHS = [
   join(REPO_ROOT, 'shared', 'constants', 'siteSessionMemberApps.ts')
 ]
 
-const LOCALE_FILES = {
-  en: join(SRC_ROOT, 'shared', 'i18n', 'locales', 'en', 'ws.json'),
-  tr: join(SRC_ROOT, 'shared', 'i18n', 'locales', 'tr', 'ws.json')
-}
-
 /** The main process answers a refusal with one of these codes. */
 const MAIN_PROCESS_DIR = join(REPO_ROOT, 'electron', 'features', 'web-session')
 

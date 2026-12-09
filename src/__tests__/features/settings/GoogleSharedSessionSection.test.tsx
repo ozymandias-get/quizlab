@@ -1,7 +1,5 @@
 import { reactI18nextParamsMockFactory } from '../../reactI18nextMock'
 
-import type { SiteSessionView } from '@shared-core/types/siteSession'
-
 import GoogleSharedSessionSection from '@features/settings/ui/models/GoogleSharedSessionSection'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
@@ -13,18 +11,6 @@ vi.mock('react-i18next', () => reactI18nextParamsMockFactory())
 
 const t = (key: string, params?: Record<string, string>) =>
   params ? `${key} ${Object.values(params).join(' ')}` : key
-
-const GOOGLE_VIEW: SiteSessionView = {
-  siteId: 'google',
-  labelKey: 'ws_target_google',
-  hostname: 'gemini.google.com, aistudio.google.com, drive.google.com, notebook.google.com',
-  kind: 'google',
-  memberAppIds: ['gemini', 'aistudio', 'gdrive', 'notebooklm'],
-  enabled: true,
-  status: 'imported_unverified',
-  importedAt: null,
-  lastError: null
-}
 
 function renderSection(ui: ReactElement) {
   return rtlRender(<TooltipProvider delayDuration={0}>{ui}</TooltipProvider>)

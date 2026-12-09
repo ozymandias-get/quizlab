@@ -42,9 +42,6 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
   return createPdfWorkerMock(mocks)
 })
 
-/** Fit scale for a 400×600 page in an 800×1000 container: min(2, 1.666…) → 1.67. */
-const FIT_SCALE = 1.67
-
 let frameCallbacks: FrameRequestCallback[]
 
 beforeEach(() => {

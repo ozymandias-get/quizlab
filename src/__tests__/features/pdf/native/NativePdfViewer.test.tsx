@@ -401,21 +401,6 @@ describe('NativePdfViewer — document lifecycle', () => {
 })
 
 describe('NativePdfViewer — page state', () => {
-  function mountWith(document: FakeDocument, initialPage?: number) {
-    serveDocument(document)
-    const observed: { currentPage: number; totalPages: number } = { currentPage: 0, totalPages: 0 }
-    const view = render(
-      <NativeViewerHarness
-        initialPage={initialPage}
-        onController={(c) => {
-          observed.currentPage = c.currentPage
-          observed.totalPages = c.totalPages
-        }}
-      />
-    )
-    return { ...view, observed }
-  }
-
   it('never navigates past either end of the document', async () => {
     const document = createFakeDocument({ numPages: 3 })
     serveDocument(document)

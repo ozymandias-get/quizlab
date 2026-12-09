@@ -6,7 +6,7 @@ import { AiDraftLayer } from '@app/ui/AiDraftLayer'
 import { registerDomSlot, unregisterDomSlot } from '@shared/lib/domSlot'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => ({

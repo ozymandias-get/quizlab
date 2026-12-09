@@ -729,19 +729,22 @@ describe('site session bridge', () => {
   it.each([
     ['present', 'survived a restart'],
     ['unknown', 'cannot be read']
-  ] as const)('fails closed when the durable marker %s (%s)', async (marker) => {
-    read.mockResolvedValue(stateWith(true))
-    readQuarantineMarker.mockResolvedValue(marker)
+  ] as const)(
+    'fails closed when the durable marker %s (%s)',
+    async (marker: 'present' | 'unknown', _when: string) => {
+      read.mockResolvedValue(stateWith(true))
+      readQuarantineMarker.mockResolvedValue(marker)
 
-    const outcome = await acceptSiteSessionPacket({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com', secure: true }]
-    })
+      const outcome = await acceptSiteSessionPacket({
+        targetId: 'chatgpt',
+        status: 'ok',
+        cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com', secure: true }]
+      })
 
-    expect(outcome).toMatchObject({ accepted: false, reason: 'session_unverified' })
-    expect(set).not.toHaveBeenCalled()
-  })
+      expect(outcome).toMatchObject({ accepted: false, reason: 'session_unverified' })
+      expect(set).not.toHaveBeenCalled()
+    }
+  )
 
   it('blocks a site for the rest of the run when the quarantine cannot be persisted', async () => {
     read.mockResolvedValue(stateWith(true))

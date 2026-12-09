@@ -23,7 +23,6 @@ import { aggregateLogicalSendEvidence } from '@features/ai/lib/selectorRepair/lo
 
 import {
   createSendDiagnostics,
-  healthyButtonDiagnostics,
   healthyInputDiagnostics,
   recoveredButtonDiagnostics,
   recoveredInputDiagnostics,

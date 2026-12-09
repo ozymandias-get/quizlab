@@ -2,7 +2,6 @@ import {
   generateAutoSendScript,
   generateClickSendScript,
   generateFocusScript,
-  generateValidateSelectorsScript,
   generateWaitForSubmitReadyScript
 } from '@electron/features/automation/automationScripts'
 
