@@ -130,6 +130,14 @@ function mockBridgeReadFile(secretFileContent: string, profileError?: Error): vo
 describe('NativeMessagingManager', () => {
   let manager: typeof import('../../../features/native-messaging/nativeMessagingManager.js').nativeMessagingManager
 
+  function invokeRequest(url: string, headers: Record<string, string>) {
+    const createCall = mockCreateServer.mock.calls.find((call) => typeof call[0] === 'function')
+    const handler = createCall![0] as (req: unknown, res: unknown) => void
+    const res = { writeHead: vi.fn(), end: vi.fn(), setHeader: vi.fn() }
+    handler({ method: 'GET', url, headers }, res)
+    return res
+  }
+
   beforeEach(async () => {
     vi.clearAllMocks()
     // These tests describe the installed release app: a packaged build whose
@@ -1215,18 +1223,7 @@ describe('NativeMessagingManager', () => {
     })
 
     function request(url: string, origin: string | undefined) {
-      const createCall = mockCreateServer.mock.calls.find((call) => typeof call[0] === 'function')
-      const handler = createCall![0] as (req: unknown, res: unknown) => void
-      const res = { writeHead: vi.fn(), end: vi.fn(), setHeader: vi.fn() }
-      handler(
-        {
-          method: 'GET',
-          url,
-          headers: origin === undefined ? {} : { origin }
-        },
-        res
-      )
-      return res
+      return invokeRequest(url, origin === undefined ? {} : { origin })
     }
 
     it('marks the extension as connected when a request comes from its origin', () => {
@@ -1256,21 +1253,10 @@ describe('NativeMessagingManager', () => {
     })
 
     function requestHealth(version?: string) {
-      const createCall = mockCreateServer.mock.calls.find((call) => typeof call[0] === 'function')
-      const handler = createCall![0] as (req: unknown, res: unknown) => void
-      const res = { writeHead: vi.fn(), end: vi.fn(), setHeader: vi.fn() }
-      handler(
-        {
-          method: 'GET',
-          url: '/api/health',
-          headers: {
-            origin: QUIZLAB_EXTENSION_ORIGIN,
-            ...(version === undefined ? {} : { 'x-protocol-version': version })
-          }
-        },
-        res
-      )
-      return res
+      return invokeRequest('/api/health', {
+        origin: QUIZLAB_EXTENSION_ORIGIN,
+        ...(version === undefined ? {} : { 'x-protocol-version': version })
+      })
     }
 
     it('knows no version before the extension says one', () => {

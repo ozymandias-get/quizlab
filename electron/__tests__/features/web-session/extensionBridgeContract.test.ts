@@ -310,6 +310,23 @@ function patternsForCookie(cookie: FakeCookie, hostPermissions: readonly string[
  * Chrome records the cookie queries and the fake bridge records the requests,
  * which lets the test pin the behaviour the app depends on.
  */
+function sendPick(harness: Harness, started: { sessionId: unknown }, selector: string) {
+  return harness.messageFromTab(
+    {
+      type: 'selector_pick_result',
+      sessionId: String(started.sessionId),
+      field: 'input',
+      payload: {
+        selector,
+        candidates: [selector],
+        fingerprint: { tag: 'textarea' },
+        sourceUrl: 'https://chatgpt.com/c/1'
+      }
+    },
+    { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
+  )
+}
+
 function createHarness(options: HarnessOptions = {}): Harness {
   const fetchCalls: FetchCall[] = []
   const cookieQueries: string[] = []
@@ -2028,21 +2045,7 @@ describe('extension magic selector', () => {
       body: { error: 'save_failed', retryable: true }
     })
     const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
-    const pick = () =>
-      harness.messageFromTab(
-        {
-          type: 'selector_pick_result',
-          sessionId: String(started.sessionId),
-          field: 'input',
-          payload: {
-            selector: '#composer',
-            candidates: ['#composer'],
-            fingerprint: { tag: 'textarea' },
-            sourceUrl: 'https://chatgpt.com/c/1'
-          }
-        },
-        { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
-      )
+    const pick = () => sendPick(harness, started, '#composer')
 
     expect(await pick()).toMatchObject({ ok: false, state: 'save_failed', retryable: true })
 
@@ -2064,21 +2067,7 @@ describe('extension magic selector', () => {
       body: { error: 'save_failed', retryable: true }
     })
     const started = await harness.message({ type: 'selector_start', tabId: 7, field: 'input' })
-    const send = (selector: string) =>
-      harness.messageFromTab(
-        {
-          type: 'selector_pick_result',
-          sessionId: String(started.sessionId),
-          field: 'input',
-          payload: {
-            selector,
-            candidates: [selector],
-            fingerprint: { tag: 'textarea' },
-            sourceUrl: 'https://chatgpt.com/c/1'
-          }
-        },
-        { tab: { id: 7 }, frameId: 0, documentId: 'doc-1' }
-      )
+    const send = (selector: string) => sendPick(harness, started, selector)
 
     await send('#composer')
     await send('#composer')
