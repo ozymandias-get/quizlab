@@ -9,6 +9,18 @@ const hostPatternsSource = readFileSync(
   'extensions/quizlab-session-extension/lib/hostPatterns.js',
   'utf8'
 )
+const profileNameSource = readFileSync(
+  'extensions/quizlab-session-extension/lib/profileName.js',
+  'utf8'
+)
+const selectorControlsSource = readFileSync(
+  'extensions/quizlab-session-extension/lib/selectorControls.js',
+  'utf8'
+)
+const panelControlsSource = readFileSync(
+  'extensions/quizlab-session-extension/lib/panelControls.js',
+  'utf8'
+)
 
 interface PopupOptions {
   /** The answer of the worker to a message. */
@@ -64,14 +76,17 @@ async function popup(options: PopupOptions = {}) {
   })
 
   // sidepanel.html loads the shared host helpers before the panel script; the
-  // VM has no script tags, so the same file is evaluated first here.
-  vm.runInContext(hostPatternsSource, context, {
-    filename: 'extensions/quizlab-session-extension/lib/hostPatterns.js'
-  })
-
-  vm.runInContext(source, context, {
-    filename: 'extensions/quizlab-session-extension/sidepanel.js'
-  })
+  // VM has no script tags, so the same files are evaluated first here, in the
+  // same order as the HTML.
+  for (const [libSource, filename] of [
+    [hostPatternsSource, 'extensions/quizlab-session-extension/lib/hostPatterns.js'],
+    [profileNameSource, 'extensions/quizlab-session-extension/lib/profileName.js'],
+    [selectorControlsSource, 'extensions/quizlab-session-extension/lib/selectorControls.js'],
+    [panelControlsSource, 'extensions/quizlab-session-extension/lib/panelControls.js'],
+    [source, 'extensions/quizlab-session-extension/sidepanel.js']
+  ] as const) {
+    vm.runInContext(libSource, context, { filename })
+  }
   await vi.waitFor(() =>
     expect(document.getElementById('status')?.textContent).toContain('izin verilmiş')
   )

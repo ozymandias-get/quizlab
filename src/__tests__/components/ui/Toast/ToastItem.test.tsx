@@ -23,20 +23,13 @@ describe('ToastItem', () => {
 
   const messageOf = () => screen.getByTestId('toast-message')
 
-  it('calls onRemove when the close button is clicked', () => {
-    render(<ToastItem toast={mockToast} onRemove={mockOnRemove} />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'close_notification' }))
-
-    expect(mockOnRemove).toHaveBeenCalledWith('123')
-  })
-
-  it('reports a dismissal when the close button is clicked', () => {
+  it('removes and reports a dismissal when the close button is clicked', () => {
     const onDismiss = vi.fn()
     render(<ToastItem toast={{ ...mockToast, onDismiss }} onRemove={mockOnRemove} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'close_notification' }))
 
+    expect(mockOnRemove).toHaveBeenCalledWith('123')
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 

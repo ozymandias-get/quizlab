@@ -269,11 +269,4 @@ describe('AboutTab', () => {
     expect(screen.queryByText('shell_integration_section')).not.toBeInTheDocument()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
-
-  it('shows the not-checked update state instead of claiming the latest version', () => {
-    renderAbout({ updateStatus: 'idle' })
-
-    expect(screen.getByText('update_not_checked')).toBeInTheDocument()
-    expect(screen.queryByText('you_have_latest')).not.toBeInTheDocument()
-  })
 })

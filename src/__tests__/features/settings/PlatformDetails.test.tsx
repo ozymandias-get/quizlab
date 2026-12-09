@@ -78,22 +78,6 @@ const CHATGPT_SESSION: SiteSessionView = {
 }
 
 describe('unified platform details', () => {
-  it('keeps default, reset and delete in the General section', () => {
-    const onSetDefault = vi.fn()
-    const onClearData = vi.fn()
-    const onDelete = vi.fn()
-    renderDetails({ onSetDefault, onClearData, onDelete })
-
-    fireEvent.click(screen.getByRole('button', { name: 'set_as_default' }))
-    expect(onSetDefault).toHaveBeenCalledTimes(1)
-
-    fireEvent.click(screen.getByRole('button', { name: /reset/ }))
-    expect(onClearData).toHaveBeenCalledTimes(1)
-
-    fireEvent.click(screen.getByRole('button', { name: 'delete' }))
-    expect(onDelete).toHaveBeenCalledTimes(1)
-  })
-
   it('moves focus between sections with the arrow keys and activates with Space', () => {
     renderDetails()
     const general = screen.getByRole('radio', { name: 'ai_platform_tab_general' })

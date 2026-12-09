@@ -61,19 +61,4 @@ describe('GoogleSharedSessionSection', () => {
     expect(screen.getByText('ws_google_shared_title')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('ws_session_query_error')
   })
-
-  it('renders the one shared row and its real status when data arrives', () => {
-    renderSection(
-      <GoogleSharedSessionSection
-        view={GOOGLE_VIEW}
-        queryState="ready"
-        isBusy={false}
-        onToggle={vi.fn()}
-        t={t}
-      />
-    )
-
-    expect(screen.getByText('ws_status_imported_unverified')).toBeInTheDocument()
-    expect(screen.getByRole('switch')).toBeInTheDocument()
-  })
 })

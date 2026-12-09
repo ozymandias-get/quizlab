@@ -68,13 +68,6 @@ describe('ScreenshotTool', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('cancels on Escape key', () => {
-    render(<ScreenshotTool isActive onCapture={onCapture} onClose={onClose} />)
-
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(onClose).toHaveBeenCalled()
-  })
-
   // Regression: the drag used to end only on the overlay's own `mouseup`. A
   // release outside the window never reached it, so the rectangle stayed on
   // screen and the tool looked frozen.

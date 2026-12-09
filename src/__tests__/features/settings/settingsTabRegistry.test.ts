@@ -50,28 +50,6 @@ describe('settings tab registry', () => {
     ])
   })
 
-  it('offers no separate Sites tab', () => {
-    expect(SETTINGS_TABS.map((tab) => tab.id)).not.toContain('sites')
-  })
-
-  it('offers no Notifications tab', () => {
-    expect(SETTINGS_TABS.map((tab) => tab.id)).not.toContain('notifications')
-  })
-
-  it('no longer offers Selectors or Session Import as separate tabs', () => {
-    const ids = SETTINGS_TABS.map((tab) => tab.id)
-    expect(ids).not.toContain('selectors')
-    expect(ids).not.toContain('site-sessions')
-  })
-
-  it('no longer offers the removed Hub, Appearance, Language or Storage tabs', () => {
-    const ids = SETTINGS_TABS.map((tab) => tab.id)
-    expect(ids).not.toContain('bottom-bar')
-    expect(ids).not.toContain('appearance')
-    expect(ids).not.toContain('language')
-    expect(ids).not.toContain('storage')
-  })
-
   it.each([
     ['Selectors', 'selectors', 'models'],
     ['Session Import', 'site-sessions', 'models'],

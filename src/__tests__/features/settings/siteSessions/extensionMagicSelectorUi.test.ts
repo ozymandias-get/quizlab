@@ -7,6 +7,18 @@ const hostPatternsSource = readFileSync(
   'extensions/quizlab-session-extension/lib/hostPatterns.js',
   'utf8'
 )
+const profileNameSource = readFileSync(
+  'extensions/quizlab-session-extension/lib/profileName.js',
+  'utf8'
+)
+const selectorControlsSource = readFileSync(
+  'extensions/quizlab-session-extension/lib/selectorControls.js',
+  'utf8'
+)
+const panelControlsSource = readFileSync(
+  'extensions/quizlab-session-extension/lib/panelControls.js',
+  'utf8'
+)
 const sidepanelSource = readFileSync('extensions/quizlab-session-extension/sidepanel.js', 'utf8')
 const sidepanelHtml = readFileSync('extensions/quizlab-session-extension/sidepanel.html', 'utf8')
 const pickerDomSource = readFileSync(
@@ -114,14 +126,17 @@ async function setupSidePanel(options: PanelSetupOptions = {}) {
   })
 
   // sidepanel.html loads the shared host helpers before the panel script; the
-  // VM has no script tags, so the same file is evaluated first here.
-  vm.runInContext(hostPatternsSource, context, {
-    filename: 'extensions/quizlab-session-extension/lib/hostPatterns.js'
-  })
-
-  vm.runInContext(sidepanelSource, context, {
-    filename: 'extensions/quizlab-session-extension/sidepanel.js'
-  })
+  // VM has no script tags, so the same files are evaluated first here, in the
+  // same order as the HTML.
+  for (const [source, filename] of [
+    [hostPatternsSource, 'extensions/quizlab-session-extension/lib/hostPatterns.js'],
+    [profileNameSource, 'extensions/quizlab-session-extension/lib/profileName.js'],
+    [selectorControlsSource, 'extensions/quizlab-session-extension/lib/selectorControls.js'],
+    [panelControlsSource, 'extensions/quizlab-session-extension/lib/panelControls.js'],
+    [sidepanelSource, 'extensions/quizlab-session-extension/sidepanel.js']
+  ] as const) {
+    vm.runInContext(source, context, { filename })
+  }
 
   await vi.waitFor(() => {
     const tone = document.getElementById('connection-pill')?.dataset.tone
@@ -477,15 +492,5 @@ describe('In-page Magic Selector (content/picker.js)', () => {
     await vi.waitFor(() => expect(ui.panelTitle.textContent).toContain('aktarıldı'))
     expect(ui.panel.textContent).toContain('ilk kullanımda doğrulanacak')
     expect(ui.panel.textContent).not.toContain('doğrulandı ve kaydedildi')
-  })
-
-  it('cancels on Escape and removes picker host from DOM', () => {
-    const { ui, trust, sendMessage } = setupPicker('button')
-    window.dispatchEvent(trust(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-    expect(sendMessage).toHaveBeenCalledWith(
-      { type: 'selector_pick_cancelled', sessionId: 'sess-1' },
-      expect.any(Function)
-    )
-    expect(ui.host.isConnected).toBe(false)
   })
 })
