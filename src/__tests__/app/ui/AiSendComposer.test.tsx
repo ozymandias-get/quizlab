@@ -1,3 +1,5 @@
+import { featuresAiPromptPresetOverrides } from './featuresAiMock'
+
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -27,22 +29,10 @@ vi.mock('@shared/hooks', async (importOriginal) => {
   }
 })
 
-vi.mock('@features/ai', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@features/ai')>()
-  return {
-    ...actual,
-    usePrompts: () => ({
-      allPrompts: [],
-      activePromptText: null,
-      selectedPromptId: null,
-      addPrompt: vi.fn(),
-      deletePrompt: vi.fn(),
-      selectPrompt: vi.fn(),
-      clearSelection: vi.fn()
-    }),
-    useQuickAiPresets: () => ({ presets: [], primaryPresets: [], secondaryPresets: [] })
-  }
-})
+vi.mock('@features/ai', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@features/ai')>()),
+  ...featuresAiPromptPresetOverrides()
+}))
 
 function textItem(id: string, text: string) {
   return { id, type: 'text' as const, text }
