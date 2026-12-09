@@ -138,6 +138,15 @@ function createCookie(overrides: Partial<FakeCookie> = {}): FakeCookie {
   }
 }
 
+/** A `beforeSiteList` hook that holds the first armed request on `probeGate`. */
+function gatedBeforeSiteList(probeGate: Promise<void>, gate: { armed: boolean; gated: boolean }) {
+  return async () => {
+    if (!gate.armed || gate.gated) return
+    gate.gated = true
+    await probeGate
+  }
+}
+
 function createHarness(options: HarnessOptions = {}) {
   const storage = options.storage ?? createStorage()
   const alarms = new Map<
@@ -926,22 +935,15 @@ describe('the extension worker', () => {
     const probeGate = new Promise<void>((resolve) => {
       releaseProbe = resolve
     })
-    let gateArmed = false
-    let gated = false
+    const gateState = { armed: false, gated: false }
     const worker = createHarness({
-      bridge: {
-        beforeSiteList: async () => {
-          if (!gateArmed || gated) return
-          gated = true
-          await probeGate
-        }
-      }
+      bridge: { beforeSiteList: gatedBeforeSiteList(probeGate, gateState) }
     })
     await worker.settle()
     expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(true)
 
     // From here on the next site-list request (the pairing probe) is held.
-    gateArmed = true
+    gateState.armed = true
     const pairing = worker.send({ type: 'pair', secret: OTHER_SECRET })
     // Let the pair handler reach the gated probe request, then queue the
     // heartbeat behind it.
@@ -970,8 +972,7 @@ describe('the extension worker', () => {
     const probeGate = new Promise<void>((resolve) => {
       releaseProbe = resolve
     })
-    let gateArmed = false
-    let gated = false
+    const gateState = { armed: false, gated: false }
     const worker = createHarness({
       storage: {
         local: {
@@ -981,18 +982,12 @@ describe('the extension worker', () => {
         },
         session: {}
       },
-      bridge: {
-        beforeSiteList: async () => {
-          if (!gateArmed || gated) return
-          gated = true
-          await probeGate
-        }
-      }
+      bridge: { beforeSiteList: gatedBeforeSiteList(probeGate, gateState) }
     })
     await worker.settle()
     expect(worker.read<boolean>('pairingInvalid')).toBe(true)
 
-    gateArmed = true
+    gateState.armed = true
     const pairing = worker.send({ type: 'pair', secret: SECRET })
     await worker.settle()
     worker.fireAlarm(HEARTBEAT_ALARM)
@@ -1013,23 +1008,16 @@ describe('the extension worker', () => {
     const probeGate = new Promise<void>((resolve) => {
       releaseProbe = resolve
     })
-    let gateArmed = false
-    let gated = false
+    const gateState = { armed: false, gated: false }
     const worker = createHarness({
-      bridge: {
-        beforeSiteList: async () => {
-          if (!gateArmed || gated) return
-          gated = true
-          await probeGate
-        }
-      }
+      bridge: { beforeSiteList: gatedBeforeSiteList(probeGate, gateState) }
     })
     await worker.settle()
     expect(worker.read<string>('bridgeInstanceId')).toBe('instance-1')
 
     // The app restarted between the last poll and this pairing attempt.
     worker.bridge.instanceId = 'instance-2'
-    gateArmed = true
+    gateState.armed = true
     const pairing = worker.send({ type: 'pair', secret: OTHER_SECRET })
     await worker.settle()
 
@@ -1061,20 +1049,13 @@ describe('the extension worker', () => {
     const probeGate = new Promise<void>((resolve) => {
       releaseProbe = resolve
     })
-    let gateArmed = false
-    let gated = false
+    const gateState = { armed: false, gated: false }
     const worker = createHarness({
-      bridge: {
-        beforeSiteList: async () => {
-          if (!gateArmed || gated) return
-          gated = true
-          await probeGate
-        }
-      }
+      bridge: { beforeSiteList: gatedBeforeSiteList(probeGate, gateState) }
     })
     await worker.settle()
     worker.bridge.instanceId = 'instance-2'
-    gateArmed = true
+    gateState.armed = true
 
     const pairing = worker.send({ type: 'pair', secret: OTHER_SECRET })
     await worker.settle()
