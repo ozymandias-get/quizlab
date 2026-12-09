@@ -17,7 +17,7 @@ import type { PdfViewerDocumentProps } from '@features/pdf/hooks/usePdfViewerSta
 import { TooltipProvider } from '@shared/ui/components/primitives'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { settle } from './frameTestUtils'
+import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
 import { createFakeDocument, createLoadingTask } from './nativeViewerHarness'
 
 const mocks = vi.hoisted(() => ({
@@ -127,52 +127,18 @@ function renderDocument() {
   return render(<Harness />)
 }
 
-let frameCallbacks: FrameRequestCallback[]
+let frames: FakeAnimationFrames
 
-function flushFrames(): void {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
-}
-
-async function drainFrames(): Promise<void> {
-  for (let i = 0; i < 12; i++) {
-    await settle()
-    if (frameCallbacks.length === 0) continue
-    flushFrames()
-  }
-  await settle()
-}
-
-async function waitFor(check: () => void, timeoutMs = 2000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  let lastError: unknown
-  for (;;) {
-    await drainFrames()
-    try {
-      check()
-      return
-    } catch (error) {
-      lastError = error
-    }
-    if (Date.now() > deadline) throw lastError
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    })
-  }
-}
+const flushFrames = () => frames.flush()
+const drainFrames = () => frames.drain()
+const waitFor = (check: () => void, timeoutMs = 2000): Promise<void> =>
+  frames.waitForDrained(check, timeoutMs)
 
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.sendTextDirectToAi.mockResolvedValue({ success: true })
   serveDocument()
-  frameCallbacks = []
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {
