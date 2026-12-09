@@ -32,8 +32,8 @@ const ESCAPE_OWNED_SELECTOR = '[data-escape-owned]'
 function hasVisibleLayoutBox(element: HTMLElement): boolean {
   const style = window.getComputedStyle(element)
   if (style.display === 'none' || style.visibility === 'hidden') return false
-  const documentHasLayout = document.documentElement.getClientRects().length > 0
-  return !documentHasLayout || element.getClientRects().length > 0
+  const hasDocumentLayout = document.documentElement.getClientRects().length > 0
+  return !hasDocumentLayout || element.getClientRects().length > 0
 }
 
 /**
@@ -265,14 +265,14 @@ export function useDialogBehavior({
     })
     return () => {
       cancelAnimationFrame(focusFrame)
-      const wasTopmost = openDialogs.at(-1) === token
+      const isStillTopmost = openDialogs.at(-1) === token
       const index = openDialogs.indexOf(token)
       if (index !== -1) openDialogs.splice(index, 1)
       openDialogCount = Math.max(0, openDialogCount - 1)
       emitOpenDialogChange()
       if (openDialogCount === 0) document.body.style.overflow = originalBodyOverflow
       window.removeEventListener('keydown', handleKeyDown, true)
-      if (wasTopmost && previouslyFocused?.isConnected) previouslyFocused.focus()
+      if (isStillTopmost && previouslyFocused?.isConnected) previouslyFocused.focus()
     }
   }, [isOpen, dialogRef])
 }

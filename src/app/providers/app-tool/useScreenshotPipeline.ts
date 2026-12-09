@@ -321,8 +321,8 @@ export function useScreenshotPipeline({
   const confirmPendingImageAsDraft = useCallback(
     (pending: PendingAreaCapture | PendingFullPageCapture | null, clearPending: () => void) => {
       if (!pending) return false
-      const accepted = queueImageForAi(pending.dataUrl, pending.meta ?? undefined)
-      if (!accepted) return false
+      const isAccepted = queueImageForAi(pending.dataUrl, pending.meta ?? undefined)
+      if (!isAccepted) return false
       clearPending()
       return true
     },
@@ -414,8 +414,8 @@ export function useScreenshotPipeline({
   const confirmPendingFullPageTextAsDraft = useCallback(() => {
     const pending = pendingFullPageTextRef.current
     if (!pending) return false
-    const accepted = queueTextForAi(pending.text, pending.meta ?? undefined)
-    if (!accepted) return false
+    const isAccepted = queueTextForAi(pending.text, pending.meta ?? undefined)
+    if (!isAccepted) return false
     setPendingFullPageText(null)
     return true
   }, [queueTextForAi, setPendingFullPageText])

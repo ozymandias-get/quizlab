@@ -63,8 +63,8 @@ export function waitForContentReady(
   }
 
   return withAbortSignal(signal, (resolve) =>
-    subscribe((ready) => {
-      if (ready) resolve(undefined)
+    subscribe((isReady) => {
+      if (isReady) resolve(undefined)
     })
   )
 }
@@ -96,14 +96,14 @@ function subscribePickerReadiness(
 
   if (!controller) return () => {}
 
-  let disposed = false
-  let fulfilled = false
+  let isDisposed = false
+  let isFulfilled = false
 
   const tryFulfill = (reason: PickerReadinessReason) => {
-    if (disposed || fulfilled || signal?.aborted) return
+    if (isDisposed || isFulfilled || signal?.aborted) return
 
-    fulfilled = true
-    disposed = true
+    isFulfilled = true
+    isDisposed = true
     cleanupListeners()
     if (signal) signal.removeEventListener('abort', handleAbort)
     onReady(reason)
@@ -113,8 +113,8 @@ function subscribePickerReadiness(
   const handleStopLoading = () => tryFulfill('did-stop-loading')
 
   const handleAbort = () => {
-    if (disposed) return
-    disposed = true
+    if (isDisposed) return
+    isDisposed = true
     cleanupListeners()
   }
 
@@ -133,8 +133,8 @@ function subscribePickerReadiness(
   // ReadyState catch-up for events that already fired before we subscribed.
   const runCatchup = async () => {
     if (
-      disposed ||
-      fulfilled ||
+      isDisposed ||
+      isFulfilled ||
       signal?.aborted ||
       typeof controller.executeJavaScript !== 'function'
     ) {
@@ -144,8 +144,8 @@ function subscribePickerReadiness(
     try {
       const readyState = await controller.executeJavaScript('document.readyState')
       if (
-        !disposed &&
-        !fulfilled &&
+        !isDisposed &&
+        !isFulfilled &&
         !signal?.aborted &&
         (readyState === 'interactive' || readyState === 'complete')
       ) {
@@ -167,8 +167,8 @@ function subscribePickerReadiness(
   }
 
   return () => {
-    if (disposed) return
-    disposed = true
+    if (isDisposed) return
+    isDisposed = true
     cleanupListeners()
     if (signal) signal.removeEventListener('abort', handleAbort)
   }

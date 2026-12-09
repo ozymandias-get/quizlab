@@ -61,17 +61,17 @@ let clipboardSnapshots: ClipboardSnapshot[] = []
  * "ben yazmadım" demesi, A'nın bıraktığı görselin geri yüklenmemesi anlamına
  * gelmemelidir. Bu yüzden yazma kanıtı tüm borrow cycle için tutulur.
  */
-let borrowCycleWroteImage = false
+let hasWrittenAnImageThisBorrowCycle = false
 let lastAppClipboardImage: { mimeType: string; bytes: Buffer } | null = null
 
 function resetBorrowCycle(): void {
-  borrowCycleWroteImage = false
+  hasWrittenAnImageThisBorrowCycle = false
   lastAppClipboardImage = null
 }
 
 /** Whether this borrow cycle has written an image to the clipboard yet. */
 export function hasBorrowCycleWrittenImage(): boolean {
-  return borrowCycleWroteImage
+  return hasWrittenAnImageThisBorrowCycle
 }
 
 /**
@@ -82,7 +82,7 @@ export function hasBorrowCycleWrittenImage(): boolean {
  * one's.
  */
 export function markBorrowCycleWroteImage(bytes: Buffer): void {
-  borrowCycleWroteImage = true
+  hasWrittenAnImageThisBorrowCycle = true
   lastAppClipboardImage = { mimeType: 'image/png', bytes }
 }
 
@@ -139,7 +139,7 @@ export async function reserveClipboardSnapshot(scope?: string): Promise<Snapshot
         // Aynı gönderimin sonraki görseli: pano hâlâ uygulamanın bıraktığı
         // görseli mi taşıyor? Kullanıcı araya yeni metin/görsel kopyaladıysa
         // sonraki görseli yazmak o içeriği ezerdi.
-        if (borrowCycleWroteImage && !(await clipboardStillHoldsAppImage())) {
+        if (hasWrittenAnImageThisBorrowCycle && !(await clipboardStillHoldsAppImage())) {
           Logger.warn('[Clipboard] Copy refused: clipboard changed during send')
           return { pushed: false, entry: null }
         }
@@ -153,7 +153,7 @@ export async function reserveClipboardSnapshot(scope?: string): Promise<Snapshot
       // hâlâ o görsel olmalı; hiç yazılamadıysa (başarısız copy) pano hâlâ
       // ilk snapshot ile aynı olmalı. Aksi halde kullanıcı araya içerik
       // kopyalamıştır ve eski snapshot üzerinden ilerlemek onu ezerdi.
-      const isUnchanged = borrowCycleWroteImage
+      const isUnchanged = hasWrittenAnImageThisBorrowCycle
         ? await clipboardStillHoldsAppImage()
         : await clipboardStillMatches(source)
       if (!isUnchanged) {
@@ -284,7 +284,7 @@ function sameClipboardImage(
  * @returns true: snapshot geri yazılabilir; false: kullanıcı içeriği korunmalı.
  */
 async function shouldRestoreSnapshot(entry: ClipboardSnapshot): Promise<boolean> {
-  if (!borrowCycleWroteImage || !lastAppClipboardImage) return false
+  if (!hasWrittenAnImageThisBorrowCycle || !lastAppClipboardImage) return false
 
   const current = await readClipboardSnapshotWithStatus()
   // Okunamayan pano "boş pano" değildir; sahiplik doğrulanamıyorsa yazma.

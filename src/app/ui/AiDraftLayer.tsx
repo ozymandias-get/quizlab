@@ -20,8 +20,8 @@ interface DraftTarget {
  */
 function isSlotVisible(slot: HTMLElement | null): slot is HTMLElement {
   if (!slot?.isConnected || typeof window === 'undefined') return false
-  const documentHasLayout = document.documentElement.getClientRects().length > 0
-  if (documentHasLayout) return slot.getClientRects().length > 0
+  const hasDocumentLayout = document.documentElement.getClientRects().length > 0
+  if (hasDocumentLayout) return slot.getClientRects().length > 0
 
   let node: HTMLElement | null = slot
   while (node && node !== document.body) {
@@ -116,18 +116,18 @@ function AiDraftLayer({
   // A Drive footer exists to reserve layout only for real draft content. In the
   // commit that clears the last item, the previous target is still `docked`;
   // do not portal into it for that frame and briefly shrink the Drive page.
-  const dockedWithoutContent = !hasContent && target.placement === 'docked'
+  const isDockedWithoutContent = !hasContent && target.placement === 'docked'
 
   useLayoutEffect(() => {
     container.style.display = 'contents'
-    if (target.slot && !dockedWithoutContent) target.slot.appendChild(container)
+    if (target.slot && !isDockedWithoutContent) target.slot.appendChild(container)
     else if (hasContent) document.body.appendChild(container)
     else container.remove()
 
     return () => container.remove()
-  }, [container, dockedWithoutContent, hasContent, target])
+  }, [container, isDockedWithoutContent, hasContent, target])
 
-  if (dockedWithoutContent) return null
+  if (isDockedWithoutContent) return null
   if (!target.slot && !hasContent) return null
 
   return createPortal(children(target.placement), container)

@@ -45,14 +45,14 @@ const SettingsModal = memo(function SettingsModal({
    */
   const handleRequestClose = useCallback(async () => {
     if (hasUnsavedChanges) {
-      const discard = await confirm({
+      const hasConfirmedDiscard = await confirm({
         title: t('settings_unsaved_changes_title'),
         description: t('settings_unsaved_changes_description'),
         confirmLabel: t('settings_discard_changes'),
         cancelLabel: t('settings_keep_editing'),
         variant: 'destructive'
       })
-      if (!discard) return
+      if (!hasConfirmedDiscard) return
     }
     onClose()
   }, [confirm, hasUnsavedChanges, onClose, t])

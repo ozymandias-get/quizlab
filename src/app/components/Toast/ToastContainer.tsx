@@ -65,10 +65,10 @@ const ToastContainer = memo(function ToastContainer() {
   const [isOverlayFailed, setIsOverlayFailed] = useState(false)
   const overlayRecoveryUsedRef = useRef(false)
   const failedToastIdsRef = useRef<Set<string>>(new Set())
-  const overlayActive = isOverlaySupported && isOverlayReady
-  const readinessPending =
+  const isOverlayActive = isOverlaySupported && isOverlayReady
+  const isReadinessPending =
     isOverlaySupported && !isOverlayFailed && !isOverlayReady && toasts.length > 0
-  const shouldPauseForOverlay = isOverlayInteractionPaused || readinessPending
+  const shouldPauseForOverlay = isOverlayInteractionPaused || isReadinessPending
 
   /**
    * The store remains the public service contract (`showError`, `addToast`,
@@ -156,12 +156,12 @@ const ToastContainer = memo(function ToastContainer() {
    * or toast-count updates; only leaving/entering the pending state restarts it.
    */
   useEffect(() => {
-    if (!readinessPending) return
+    if (!isReadinessPending) return
     const timer = window.setTimeout(() => {
       handleOverlayFailure()
     }, OVERLAY_READY_FALLBACK_MS)
     return () => window.clearTimeout(timer)
-  }, [handleOverlayFailure, readinessPending])
+  }, [handleOverlayFailure, isReadinessPending])
 
   /**
    * One controlled recovery: if the overlay crashed, a toast that appears
@@ -220,10 +220,10 @@ const ToastContainer = memo(function ToastContainer() {
     // cannot see it. The component combines this with readiness into one pause,
     // keeping the queue as the only timer.
     const offInteraction = api.onInteraction(setIsOverlayInteractionPaused)
-    const offReady = api.onReady((ready) => {
-      setIsOverlayReady(ready)
+    const offReady = api.onReady((isReady) => {
+      setIsOverlayReady(isReady)
       // A ready overlay owns presentation again, including after a recovery.
-      if (ready) setIsOverlayFailed(false)
+      if (isReady) setIsOverlayFailed(false)
     })
     const offUnavailable = api.onUnavailable(handleOverlayFailure)
 
@@ -245,7 +245,7 @@ const ToastContainer = memo(function ToastContainer() {
       // owner, but it must not paint a second copy over the page. Hiding it also
       // keeps its duplicate live region out of the accessibility tree; the
       // visible native mirror is the announced one.
-      className={overlayActive ? 'toast-underlay' : undefined}
+      className={isOverlayActive ? 'toast-underlay' : undefined}
     >
       {({ toast: queuedToast }) => {
         const payload = queuedToast.content

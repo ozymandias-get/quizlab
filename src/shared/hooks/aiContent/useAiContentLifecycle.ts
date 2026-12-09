@@ -132,12 +132,12 @@ export function useAiContentLifecycle({
    * waiting", not "the load succeeded" — otherwise a view whose entry load failed
    * fatally stays behind its splash with nothing on screen.
    */
-  const settleFirstLoad = useCallback((content: AiContentController, notify: boolean) => {
+  const settleFirstLoad = useCallback((content: AiContentController, shouldNotify: boolean) => {
     setIsLoading(false)
     if (hasInitiallyLoadedRef.current) return
     hasInitiallyLoadedRef.current = true
     setHasLoadedOnce(true)
-    if (notify) onPageSettledRef.current?.(content)
+    if (shouldNotify) onPageSettledRef.current?.(content)
   }, [])
 
   const abortPendingAutomation = useCallback(() => {

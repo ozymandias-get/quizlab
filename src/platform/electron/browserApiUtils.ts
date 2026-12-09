@@ -1,7 +1,7 @@
 import type { PdfSelection } from '@shared-core/types'
 
 const objectUrls = new Set<string>()
-let beforeUnloadListenerRegistered = false
+let isBeforeUnloadListenerRegistered = false
 
 export const getPlatform = (): string => {
   const platform = navigator.platform.toLowerCase()
@@ -44,9 +44,9 @@ export const revokeObjectUrl = (objectUrl: string): void => {
 }
 
 export const registerBeforeUnloadCleanup = (): void => {
-  if (typeof window !== 'undefined' && !beforeUnloadListenerRegistered) {
+  if (typeof window !== 'undefined' && !isBeforeUnloadListenerRegistered) {
     window.addEventListener('beforeunload', revokeTrackedObjectUrls, { once: true })
-    beforeUnloadListenerRegistered = true
+    isBeforeUnloadListenerRegistered = true
   }
 }
 

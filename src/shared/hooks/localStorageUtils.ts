@@ -88,7 +88,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   return proto === Object.prototype || proto === null
 }
 
-export const matchesInitialShape = (initialValue: unknown, parsed: unknown): boolean => {
+export const isMatchingInitialShape = (initialValue: unknown, parsed: unknown): boolean => {
   if (initialValue === null || initialValue === undefined) return true
   if (Array.isArray(initialValue)) return Array.isArray(parsed)
   if (isPlainObject(initialValue)) return isPlainObject(parsed)

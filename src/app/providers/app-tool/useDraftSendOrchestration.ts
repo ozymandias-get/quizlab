@@ -98,7 +98,7 @@ export function useDraftSendOrchestration({
       if (items.length === 0) {
         return { result: { success: false, error: 'invalid_input' }, sentItemIds: [] }
       }
-      const effectiveAutoSend = resolveAutoSend(autoSendRef.current, options)
+      const isEffectiveAutoSend = resolveAutoSend(autoSendRef.current, options)
       const plan = planSingleMessageSend(items)
       if (!plan) {
         return { result: { success: false, error: 'invalid_input' }, sentItemIds: [] }
@@ -132,7 +132,7 @@ export function useDraftSendOrchestration({
       if (plan.images.length === 0) {
         const sendResult =
           (await sendTextToAI(combinedPrompt ?? '', {
-            autoSend: effectiveAutoSend,
+            autoSend: isEffectiveAutoSend,
             ...sourceDocument
           })) ?? NO_SEND_RESULT
         return finishSingleSend(sendResult, '[DraftOrchestration] Single-message text send failed')
@@ -171,7 +171,7 @@ export function useDraftSendOrchestration({
 
       const sendResult =
         (await sendBulkToAI(imageDataUrls, {
-          autoSend: effectiveAutoSend,
+          autoSend: isEffectiveAutoSend,
           promptText: combinedPrompt,
           ...sourceDocument
         })) ?? NO_SEND_RESULT

@@ -276,7 +276,7 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
         addLabel={t('add_custom_ai')}
         cancelLabel={t('cancel')}
         description={t('ai_platforms_unified_description')}
-        onToggleAddForm={() => setShouldShowAddForm((current) => !current)}
+        onToggleAddForm={() => setShouldShowAddForm((isShowingAddForm) => !isShowingAddForm)}
         addForm={
           <AddAiModelForm
             showAddForm={shouldShowAddForm}

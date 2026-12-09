@@ -75,9 +75,9 @@ function PdfToolbarCompactMenu({
   const menuRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
-  const close = useCallback((returnFocus = false) => {
+  const close = useCallback((shouldReturnFocus = false) => {
     setIsOpen(false)
-    if (returnFocus) triggerRef.current?.focus()
+    if (shouldReturnFocus) triggerRef.current?.focus()
   }, [])
 
   // Shared ARIA menu keyboard contract: first item on open, arrow/Home/End
@@ -138,7 +138,7 @@ function PdfToolbarCompactMenu({
           type="button"
           variant="ghost"
           size="compact"
-          onClick={() => setIsOpen((open) => !open)}
+          onClick={() => setIsOpen((isPreviousOpen) => !isPreviousOpen)}
           aria-label={t('pdf_more_tools')}
           aria-haspopup="menu"
           aria-expanded={isOpen}

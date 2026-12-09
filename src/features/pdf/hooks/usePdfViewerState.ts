@@ -61,10 +61,16 @@ export function usePdfViewerState(props: PdfViewerDocumentProps): UsePdfViewerSt
   // Page-by-page wheel navigation vs. free scrolling inside the current page.
   const [isWheelPageTurnEnabled, setIsWheelPageTurnEnabled] = useState(true)
   const handleToggleWheelPageTurn = useCallback(
-    () => setIsWheelPageTurnEnabled((enabled) => !enabled),
+    () =>
+      setIsWheelPageTurnEnabled(
+        (isPreviousWheelPageTurnEnabled) => !isPreviousWheelPageTurnEnabled
+      ),
     []
   )
-  const handleTogglePanMode = useCallback(() => setIsPanMode((v) => !v), [])
+  const handleTogglePanMode = useCallback(
+    () => setIsPanMode((isPreviousPanMode) => !isPreviousPanMode),
+    []
+  )
   const handleExitPanMode = useCallback(() => setIsPanMode(false), [])
 
   // Declared above the controller so the renderer sees the same "pan is engaged"

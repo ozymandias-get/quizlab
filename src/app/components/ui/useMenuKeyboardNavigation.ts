@@ -161,9 +161,9 @@ function useMenuKeyboardNavigation(
         // (or onto the element the user actually clicked) before deciding.
         window.setTimeout(() => {
           const active = document.activeElement
-          const focusWasLost = !active || active === document.body || !active.isConnected
+          const isFocusLost = !active || active === document.body || !active.isConnected
 
-          if (focusWasLost) {
+          if (isFocusLost) {
             getRestoreTarget()?.focus()
           }
         }, 0)

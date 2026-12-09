@@ -141,9 +141,9 @@ export function useCaptureChoiceActions({
       // Kaynağın gönderim üzerindeki müsahadeti biter: ertelenmiş bir iptal
       // varsa burada ve şimdi yapılır (yoksa kaynak sızar).
       releaseCaptureSource(captureId)
-      const ours = stillPending()
+      const isOurs = stillPending()
       if (result?.success) {
-        if (ours) {
+        if (isOurs) {
           // Kaynak artık gerekmiyor: yalnızca **hâlâ bizimki olan** yakalama
           // normal kabul yolundan serbest bırakılır.
           if (area) dismissPendingArea()
@@ -154,7 +154,7 @@ export function useCaptureChoiceActions({
         }
         // Başka bir yakalama bekliyorsa menüsüne, konumuna ya da geri
         // bildirimine **hiç dokunulmaz**.
-      } else if (ours) {
+      } else if (isOurs) {
         // Hata: menü geri gelir, kullanıcı tekrar deneyebilir veya vazgeçebilir.
         // Otomatik tekrar **yok**: belirsiz bir teslimde aynı içeriği ikinci kez
         // göndermek hedefte ikinci bir kopya bırakır.

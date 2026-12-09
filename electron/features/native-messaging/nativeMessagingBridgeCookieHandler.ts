@@ -212,10 +212,10 @@ export function handleCookiePost(
         // A round the app has already replaced, a running wipe and a source
         // that changed under the packet are retryable; after the retry the
         // extension sees the new source or the revocation and stops.
-        const retryable = outcome.reason === 'stale_round' || outcome.reason === 'source_changed'
-        sendJson(res, outcome.reason === 'domain_mismatch' ? 400 : retryable ? 409 : 403, {
+        const isRetryable = outcome.reason === 'stale_round' || outcome.reason === 'source_changed'
+        sendJson(res, outcome.reason === 'domain_mismatch' ? 400 : isRetryable ? 409 : 403, {
           error: outcome.reason,
-          retryable
+          retryable: isRetryable
         })
         return
       }
@@ -224,11 +224,11 @@ export function handleCookiePost(
       // the routing checks versus the session was really written. The old
       // field is kept for the extension, but it now tells the truth about the
       // import instead of about the envelope.
-      const importSucceeded = outcome.importSucceeded ?? true
+      const hasImportSucceeded = outcome.importSucceeded ?? true
       sendJson(res, 200, {
-        success: importSucceeded,
+        success: hasImportSucceeded,
         accepted: true,
-        importSucceeded,
+        importSucceeded: hasImportSucceeded,
         rolledBack: outcome.rolledBack === true,
         rollbackFailed: outcome.rollbackFailed === true,
         retryable: outcome.retryable === true,

@@ -21,8 +21,14 @@ interface ExtensionStatusCardProps {
 function ExtensionStatusCard({ t, onShowPairing, embedded = false }: ExtensionStatusCardProps) {
   // Polling + connect/disconnect invalidation live in the platform hook (STD-014).
   const { data: extensionInfo } = useNativeMessagingStatusQuery()
-  const { installed, installFailed, isInstalling, isPathCopied, copyPath, install } =
-    useExtensionInstall()
+  const {
+    installed,
+    installFailed: hasInstallFailed,
+    isInstalling,
+    isPathCopied,
+    copyPath,
+    install
+  } = useExtensionInstall()
 
   const statusKey = (info: NativeMessagingExtensionInfo | null): string => {
     if (!info) return 'ws_extension_status_disconnected'
@@ -62,10 +68,11 @@ function ExtensionStatusCard({ t, onShowPairing, embedded = false }: ExtensionSt
   // The files being ready is not the same as Chrome loading them, and loading
   // is not the same as pairing. The block only turns green when the extension
   // really paired; otherwise it says what the user still has to do.
-  const { installStatusKey, installedPaired, installedLoaded } = extensionInstallView(
-    installed,
-    extensionInfo
-  )
+  const {
+    installStatusKey,
+    installedPaired: hasInstalledPaired,
+    installedLoaded: hasInstalledLoaded
+  } = extensionInstallView(installed, extensionInfo)
   const isDevBuild = extensionInfo?.environment === 'dev'
 
   const content = (
@@ -145,7 +152,7 @@ function ExtensionStatusCard({ t, onShowPairing, embedded = false }: ExtensionSt
       {installed && installStatusKey && (
         <div
           className={`mt-3 flex flex-col gap-2 rounded-xl border p-3 ${
-            installedPaired
+            hasInstalledPaired
               ? 'border-emerald-500/20 bg-emerald-500/[0.04]'
               : 'border-amber-500/25 bg-amber-500/[0.04]'
           }`}
@@ -153,7 +160,7 @@ function ExtensionStatusCard({ t, onShowPairing, embedded = false }: ExtensionSt
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
               className={`text-ql-11 font-semibold ${
-                installedPaired ? 'text-emerald-400' : 'text-amber-400'
+                hasInstalledPaired ? 'text-emerald-400' : 'text-amber-400'
               }`}
             >
               {t('ws_extension_install_ready')} · v{installed.version}
@@ -181,7 +188,7 @@ function ExtensionStatusCard({ t, onShowPairing, embedded = false }: ExtensionSt
           </code>
           <p className="text-ql-11 text-muted leading-relaxed">{t('ws_extension_install_hint')}</p>
           <p className="text-ql-11 text-muted leading-relaxed">{t(installStatusKey)}</p>
-          {installed.refreshed && installedLoaded && (
+          {installed.refreshed && hasInstalledLoaded && (
             <p className="text-ql-11 leading-relaxed text-amber-400">
               {t('ws_extension_install_reload_hint')}
             </p>
@@ -189,7 +196,7 @@ function ExtensionStatusCard({ t, onShowPairing, embedded = false }: ExtensionSt
         </div>
       )}
 
-      {installFailed && (
+      {hasInstallFailed && (
         <p role="alert" className="text-ql-11 text-danger mt-2">
           {t('ws_extension_install_error')}
         </p>

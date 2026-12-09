@@ -67,7 +67,7 @@ function stopCleanupInterval(): void {
   }
 }
 
-let pendingFlush = false
+let isFlushPending = false
 let inFlightFlush: Promise<void> | null = null
 
 async function flushOnce(): Promise<void> {
@@ -107,16 +107,16 @@ async function flushOnce(): Promise<void> {
 export function flushToDisk(): Promise<void> {
   if (!diskLogPath) return Promise.resolve()
   if (inFlightFlush) {
-    pendingFlush = true
+    isFlushPending = true
     return inFlightFlush
   }
 
   const run = (async () => {
     try {
       do {
-        pendingFlush = false
+        isFlushPending = false
         await flushOnce()
-      } while (pendingFlush)
+      } while (isFlushPending)
     } finally {
       inFlightFlush = null
     }

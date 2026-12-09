@@ -80,7 +80,7 @@ function PdfToolbar({
 }: PdfToolbarProps) {
   const { t } = useTranslation()
   const documentId = pdfDocumentId(pdfFile)
-  const storeSearchOpen = usePdfSearchStore((s) => s.isOpen)
+  const isStoreSearchOpen = usePdfSearchStore((s) => s.isOpen)
   const storeSearchKeyword = usePdfSearchStore((s) => s.keyword)
   const isCaseSensitive = usePdfSearchStore((s) => s.caseSensitive)
   const isWholeWord = usePdfSearchStore((s) => s.wholeWord)
@@ -94,7 +94,7 @@ function PdfToolbar({
   // A viewer only mirrors the shared query while it belongs to its document.
   // `null` means the bar was opened without a document yet.
   const canMirrorSearch = searchOwnerId === null || searchOwnerId === documentId
-  const isSearchOpen = storeSearchOpen && canMirrorSearch
+  const isSearchOpen = isStoreSearchOpen && canMirrorSearch
   const searchKeyword = canMirrorSearch ? storeSearchKeyword : ''
   const searchKeywordRef = useRef(searchKeyword)
   searchKeywordRef.current = searchKeyword

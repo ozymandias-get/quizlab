@@ -79,7 +79,7 @@ export async function executeImageSendPipeline(
     configCache,
     activePromptText,
     promptText,
-    appendPromptAfterPaste,
+    appendPromptAfterPaste: shouldAppendPromptAfterPasteOption,
     imageDataUrls,
     effectiveAutoSend: shouldAutoSend,
     requestStartedAt,
@@ -247,13 +247,13 @@ export async function executeImageSendPipeline(
           // Native yapıştırma yanıtı beklenirken de iptal edilebilir; fallback de
           // hedefe içerik yazar.
           if (isContentCancelled(content)) return cancelledResult()
-          const fallback = await safeContentPaste(content, { skipNative: true })
-          if (fallback === null) {
+          const hasFallbackSucceeded = await safeContentPaste(content, { skipNative: true })
+          if (hasFallbackSucceeded === null) {
             clipboard.markPasteCompleted()
             stage = 'uncertain'
             return fail('paste_not_applied')
           }
-          hasPasteSuccess = fallback
+          hasPasteSuccess = hasFallbackSucceeded
         }
         if (!hasPasteSuccess) {
           return fail('paste_failed')
@@ -333,7 +333,8 @@ export async function executeImageSendPipeline(
       diagnostics.timings.postPastePromptDelayMs = POST_PASTE_PROMPT_DELAY
 
       const shouldAppendPromptAfterPaste =
-        resolved.aiConfig.appendPromptAfterPaste !== false && appendPromptAfterPaste !== false
+        resolved.aiConfig.appendPromptAfterPaste !== false &&
+        shouldAppendPromptAfterPasteOption !== false
 
       const promptStep = await executePipelineStep<SendImageResult>({
         name: 'Script',

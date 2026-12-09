@@ -101,13 +101,14 @@ export function sanitizeFingerprint(
   const classTokens = sanitizeClassTokens(raw.classTokens)
   const localPath = sanitizePathSegments(raw.localPath)
   const hostChain = sanitizeHostChain(raw.hostChain)
-  const contentEditable = typeof raw.contentEditable === 'boolean' ? raw.contentEditable : undefined
+  const isContentEditable =
+    typeof raw.contentEditable === 'boolean' ? raw.contentEditable : undefined
 
   return {
     tag,
     ...setIfDefined('role', role),
     ...setIfDefined('type', type),
-    ...setIfDefined('contentEditable', contentEditable),
+    ...setIfDefined('contentEditable', isContentEditable),
     ...setIfDefined('text', text),
     ...setIfDefined('name', name),
     ...setIfDefined('placeholder', placeholder),

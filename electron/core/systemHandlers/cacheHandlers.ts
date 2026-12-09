@@ -92,11 +92,11 @@ export function registerCacheHandlers(): void {
             }
           }
 
-          let defaultSessionCleared = true
+          let hasDefaultSessionCleared = true
           try {
             await session.defaultSession.clearCache()
           } catch (error) {
-            defaultSessionCleared = false
+            hasDefaultSessionCleared = false
             Logger.error('[IPC] Default session cache clear failed:', error)
           }
 
@@ -109,7 +109,7 @@ export function registerCacheHandlers(): void {
             blocked: directories.blocked,
             errors: directories.errors,
             skippedPartitions,
-            defaultSessionCleared
+            defaultSessionCleared: hasDefaultSessionCleared
           }
         })
         invalidateCacheInfo()

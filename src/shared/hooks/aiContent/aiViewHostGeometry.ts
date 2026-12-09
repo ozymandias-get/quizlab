@@ -123,7 +123,7 @@ export function resolveClipRadius(element: HTMLElement): number {
  * equal and be dropped. The native view then kept the previous corner radius
  * while painting the new bounds.
  */
-export function snapshotEqual(a: HostSnapshot | null, b: HostSnapshot): boolean {
+export function isSnapshotEqual(a: HostSnapshot | null, b: HostSnapshot): boolean {
   return (
     a !== null &&
     a.visible === b.visible &&

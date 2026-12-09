@@ -182,10 +182,10 @@ export function useAiDraftQueue(onReject?: () => void) {
       cancelDeferredRevoke(url)
       const timer = setTimeout(() => {
         deferredRevokesRef.current.delete(url)
-        const toastStillThere =
+        const isToastStillThere =
           undoToastId !== undefined &&
           useToastStore.getState().toasts.some((toast) => toast.id === undoToastId)
-        if (!toastStillThere) {
+        if (!isToastStillThere) {
           revokeBlobUrl(url)
           return
         }

@@ -100,8 +100,8 @@ function Button({
   children,
   ...props
 }: ButtonProps) {
-  const resolvedDisabled = isDisabled ?? isNativeDisabled
-  const iconOnly = isIconOnly ?? isIconSize(size)
+  const isEffectiveDisabled = isDisabled ?? isNativeDisabled
+  const isEffectiveIconOnly = isIconOnly ?? isIconSize(size)
   // React Aria computes `tabIndex` from focusability and never reads the prop
   // through `filterDOMProps`, so writing the attribute by hand used to be the
   // only way to keep a roving tab stop at -1. Its own `excludeFromTabOrder`
@@ -167,8 +167,8 @@ function Button({
       ref={setRefs}
       variant={VARIANT_MAP[variant]}
       size={HERO_SIZE[size]}
-      isIconOnly={iconOnly}
-      isDisabled={resolvedDisabled}
+      isIconOnly={isEffectiveIconOnly}
+      isDisabled={isEffectiveDisabled}
       excludeFromTabOrder={shouldExcludeFromTabOrder || undefined}
       className={classes}
       onClick={handleClick}

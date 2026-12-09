@@ -12,8 +12,8 @@ import {
   INVALID_STORED_VALUE,
   isClient,
   isLocalStorageChangeEvent,
+  isMatchingInitialShape,
   LOCAL_STORAGE_SYNC_EVENT,
-  matchesInitialShape,
   parseJsonValue,
   safeStringify,
   setStorageItem
@@ -186,7 +186,7 @@ export function useLocalStorage<T>(key: string, initialValue: T): [T, SetValue<T
     initialValue,
     serialize: safeStringify,
     deserialize: parseJsonValue,
-    validate: (val) => matchesInitialShape(initialValue, val)
+    validate: (val) => isMatchingInitialShape(initialValue, val)
   })
 }
 
@@ -230,7 +230,7 @@ export function useLocalStorageBoolean(
   key: string,
   initialValue: boolean = false
 ): [boolean, SetValue<boolean>, () => void] {
-  const [storedValue, setValue] = useBaseStorage<boolean>({
+  const [isStoredValue, setValue] = useBaseStorage<boolean>({
     key,
     initialValue,
     // Module-level so the identity is stable: inline arrows here would make the
@@ -241,8 +241,8 @@ export function useLocalStorageBoolean(
   })
 
   const toggle = useCallback(() => {
-    setValue((prev) => !prev)
+    setValue((isPreviousValue) => !isPreviousValue)
   }, [setValue])
 
-  return [storedValue, setValue, toggle]
+  return [isStoredValue, setValue, toggle]
 }

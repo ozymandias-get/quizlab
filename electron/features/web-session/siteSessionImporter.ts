@@ -136,15 +136,15 @@ async function restoreSnapshot(
     snapshot,
     allowedDomains
   )
-  const flushFailed = await flushStorage(targetSession, ' after a rollback')
+  const hasFlushFailed = await flushStorage(targetSession, ' after a rollback')
   return {
     failed:
       restoredImport.failed > 0 ||
       restoredImport.flushFailed === true ||
       !hasBeenRemoved ||
       !hasSnapshotBeenRestored ||
-      flushFailed,
-    flushFailed
+      hasFlushFailed,
+    flushFailed: hasFlushFailed
   }
 }
 
@@ -265,10 +265,10 @@ export async function importExternalCookies(
     }
   }
 
-  let identitySetChanged: boolean | undefined
+  let hasIdentitySetChanged: boolean | undefined
   if (snapshotIdentityKeys) {
     const incomingKeys = new Set(writes.map((write) => write.key))
-    identitySetChanged =
+    hasIdentitySetChanged =
       incomingKeys.size !== snapshotIdentityKeys.size ||
       [...incomingKeys].some((key) => !snapshotIdentityKeys.has(key)) ||
       [...snapshotIdentityKeys].some((key) => !incomingKeys.has(key))
@@ -312,7 +312,7 @@ export async function importExternalCookies(
   const result = (): ImportExternalCookiesResult => ({
     imported,
     failed,
-    ...(identitySetChanged === true ? { identitySetChanged: true } : {}),
+    ...(hasIdentitySetChanged === true ? { identitySetChanged: true } : {}),
     ...(duplicatesDropped > 0 ? { duplicatesDropped } : {}),
     ...(staleCookiesKept > 0 ? { staleCookiesKept } : {}),
     ...(preserved > 0 ? { preserved } : {})

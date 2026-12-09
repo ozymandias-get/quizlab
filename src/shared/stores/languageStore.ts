@@ -53,8 +53,8 @@ export function getInitialOnboardingDone(): boolean {
   return getStorageItem(STORAGE_KEYS.APP_LANGUAGE_ONBOARDING_DONE) === 'true'
 }
 
-const persistOnboardingDone = (done: boolean): boolean =>
-  done
+const persistOnboardingDone = (isDone: boolean): boolean =>
+  isDone
     ? setStorageItem(STORAGE_KEYS.APP_LANGUAGE_ONBOARDING_DONE, 'true')
     : removeStorageItem(STORAGE_KEYS.APP_LANGUAGE_ONBOARDING_DONE)
 
@@ -68,8 +68,8 @@ export const useLanguage = create<LanguageState>((set, get) => ({
     if (!VALID_LANGUAGES.includes(newLang)) return
     const seq = get()._requestSeq + 1
     set({ _requestSeq: seq })
-    const persisted = setStorageItem(STORAGE_KEYS.APP_LANGUAGE, newLang)
-    if (!persisted) {
+    const isPersisted = setStorageItem(STORAGE_KEYS.APP_LANGUAGE, newLang)
+    if (!isPersisted) {
       Logger.warn('LocalStorage language save failed')
       set({ lastError: 'Language preference could not be saved persistently' })
     }
@@ -77,7 +77,7 @@ export const useLanguage = create<LanguageState>((set, get) => ({
     if (get()._requestSeq === seq) {
       // A successful save also clears a stale error from an earlier failure;
       // a failed save keeps its error visible.
-      set(persisted ? { language: newLang, lastError: null } : { language: newLang })
+      set(isPersisted ? { language: newLang, lastError: null } : { language: newLang })
     }
   },
   completeOnboarding: () => {

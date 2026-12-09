@@ -44,11 +44,12 @@ export function useAiModelPreferences({
   const toggleFavoriteModel = useCallback(
     (id: string) => {
       if (!Object.hasOwn(aiRegistry, id)) return
-      const adding = !favoriteModels.includes(id)
+      const isAddingFavorite = !favoriteModels.includes(id)
       setFavoriteModels((current) =>
-        adding ? [...new Set([...current, id])] : current.filter((key) => key !== id)
+        isAddingFavorite ? [...new Set([...current, id])] : current.filter((key) => key !== id)
       )
-      if (adding) setEnabledModels((current) => (current.includes(id) ? current : [...current, id]))
+      if (isAddingFavorite)
+        setEnabledModels((current) => (current.includes(id) ? current : [...current, id]))
     },
     [aiRegistry, favoriteModels, setFavoriteModels, setEnabledModels]
   )

@@ -449,7 +449,7 @@ async function handleSiteSessionPacket(
   ) {
     refreshSiteSessionViews(target.partition)
   }
-  const importSucceeded = hasWrittenSomething || storageWritten > 0
+  const hasImportSucceeded = hasWrittenSomething || storageWritten > 0
   let error = 'import_failed'
   if (hasRollbackFailed) error = 'session_restore_failed'
   else if (hasFlushFailed) error = 'flush_failed'
@@ -464,8 +464,8 @@ async function handleSiteSessionPacket(
     await recordResult(
       config,
       target.siteId,
-      importSucceeded ? 'imported' : 'failed',
-      importSucceeded && !hasStorageFailed && !isStorageUncertain && !hasStorageRollbackFailed
+      hasImportSucceeded ? 'imported' : 'failed',
+      hasImportSucceeded && !hasStorageFailed && !isStorageUncertain && !hasStorageRollbackFailed
         ? undefined
         : error
     )
@@ -475,7 +475,7 @@ async function handleSiteSessionPacket(
     accepted: true,
     imported,
     failed,
-    importSucceeded,
+    importSucceeded: hasImportSucceeded,
     rolledBack: isRolledBack === true,
     rollbackFailed: hasRollbackFailed === true,
     retryable: !hasRollbackFailed && !hasWrittenSomething,

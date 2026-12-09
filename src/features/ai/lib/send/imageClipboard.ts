@@ -104,8 +104,8 @@ export function createClipboardRestore(diagnostics?: AiSendDiagnostics): Clipboa
       if (api?.restoreClipboard) {
         // `false` = bu kapsam için snapshot yok (bozuk/çalınmış sahiplik) —
         // sessizce "geri yüklendi" sayılmaz.
-        const restoredOk = await api.restoreClipboard(scopeId)
-        if (restoredOk === false) {
+        const hasRestoreSucceeded = await api.restoreClipboard(scopeId)
+        if (hasRestoreSucceeded === false) {
           recordRestoreFailure(
             new Error('clipboard restore reported no snapshot for this send scope')
           )

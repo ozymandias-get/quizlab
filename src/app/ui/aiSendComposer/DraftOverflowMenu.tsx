@@ -62,21 +62,21 @@ function DraftOverflowMenu({
     for (;;) {
       if (snapshot.length === 0 || disabledRef.current) return
 
-      const confirmed = await confirm({
+      const isConfirmed = await confirm({
         title: t('ai_send_clear_all'),
         description: t('ai_send_clear_all_confirm', { count: snapshot.length }),
         confirmLabel: t('ai_send_clear_all'),
         cancelLabel: t('cancel'),
         variant: 'destructive'
       })
-      if (!confirmed) return
+      if (!isConfirmed) return
       // Onay penceresi açıkken bir gönderim başladıysa temizleme yapılmaz.
       if (disabledRef.current) return
 
       const current = itemIdsRef.current
-      const unchanged =
+      const isUnchanged =
         current.length === snapshot.length && current.every((id, index) => id === snapshot[index])
-      if (unchanged) {
+      if (isUnchanged) {
         onClearAll()
         return
       }

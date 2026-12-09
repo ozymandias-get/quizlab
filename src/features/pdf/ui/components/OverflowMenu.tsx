@@ -60,7 +60,7 @@ function OverflowMenu({
       wrapperRef={overflowRef}
       triggerRef={triggerRef}
       isOpen={isOpen}
-      onToggleOpen={() => setIsOpen((prev) => !prev)}
+      onToggleOpen={() => setIsOpen((isPreviousOpen) => !isPreviousOpen)}
       label={moreLabel}
       placement={menuPlacement}
     >

@@ -125,8 +125,8 @@ export function usePdfResizeRefit(
       return
     }
 
-    const wasPanelResizing = previousPanelResizingRef.current
-    const wasEnabled = previousEnabledRef.current
+    const hasBeenPanelResizing = previousPanelResizingRef.current
+    const hasBeenEnabled = previousEnabledRef.current
     previousPanelResizingRef.current = isPanelResizing
     previousEnabledRef.current = true
 
@@ -143,12 +143,12 @@ export function usePdfResizeRefit(
     // observer's first reading can be stale or zero. Forcing a refit
     // here guarantees the fit scale kicks in even if the observer's initial
     // callback never lands.
-    if (!wasEnabled) {
+    if (!hasBeenEnabled) {
       scheduleRefit()
       return
     }
 
-    if (wasPanelResizing) {
+    if (hasBeenPanelResizing) {
       resizeObserverCooldownRef.current = true
       scheduleRefit()
 

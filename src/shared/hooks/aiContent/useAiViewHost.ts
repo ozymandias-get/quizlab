@@ -3,7 +3,12 @@ import type { AiViewBounds } from '@shared-core/types/aiView'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { getAiViewClient } from './aiViewClient'
-import { type HostSnapshot, resolveClipRadius, snapshotEqual, toBounds } from './aiViewHostGeometry'
+import {
+  type HostSnapshot,
+  isSnapshotEqual,
+  resolveClipRadius,
+  toBounds
+} from './aiViewHostGeometry'
 
 /**
  * Keeps a main-process `WebContentsView` aligned with a React host placeholder.
@@ -157,10 +162,10 @@ export function useAiViewHost({
   }, [element])
 
   const publish = useCallback(
-    (force: boolean): boolean => {
+    (shouldForce: boolean): boolean => {
       if (!isHostOwnerRef.current) return false
       if (
-        !force &&
+        !shouldForce &&
         !visibleRef.current &&
         lastSentRef.current !== null &&
         !lastSentRef.current.visible
@@ -174,7 +179,7 @@ export function useAiViewHost({
       // frames will produce a rectangle.
       if (!bounds) return false
       const snapshot: HostSnapshot = { bounds, visible: visibleRef.current }
-      if (!force && snapshotEqual(lastSentRef.current, snapshot)) return false
+      if (!shouldForce && isSnapshotEqual(lastSentRef.current, snapshot)) return false
       lastSentRef.current = snapshot
       client.syncHost({ viewId, hostToken, bounds, visible: snapshot.visible })
       return true

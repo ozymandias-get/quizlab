@@ -32,7 +32,7 @@ interface AppearanceState {
   selectionColor: string
   setSelectionColor: (color: string) => void
   isLayoutSwapped: boolean
-  setIsLayoutSwapped: (value: boolean) => void
+  setIsLayoutSwapped: (isLayoutSwapped: boolean) => void
   toggleLayoutSwap: () => void
   // Transient focus mode (NOT persisted). When set, the matching panel
   // (PDF or AI) takes over the full screen until the user exits.
@@ -50,7 +50,7 @@ export const useAppearance = create<AppearanceState>()(
       selectionColor: '#EAB308',
       setSelectionColor: (color) => set({ selectionColor: color }),
       isLayoutSwapped: false,
-      setIsLayoutSwapped: (value) => set({ isLayoutSwapped: value }),
+      setIsLayoutSwapped: (isLayoutSwapped) => set({ isLayoutSwapped }),
       toggleLayoutSwap: () => set((state) => ({ isLayoutSwapped: !state.isLayoutSwapped })),
 
       focusMode: null,

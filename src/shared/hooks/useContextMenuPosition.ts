@@ -18,16 +18,16 @@ export function useContextMenuPosition(
    * that opens downward at the cursor immediately falls under the native page.
    * The opposite direction keeps the same menu in the DOM tab-strip band.
    */
-  preferAbove = false
+  shouldPreferAbove = false
 ): { left: number; top: number } | null {
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
 
   const handleMenuPosition = useCallback(() => {
     const element = menuRef.current
     if (!contextMenu || !element) return
-    const anchorY = preferAbove ? contextMenu.y - element.offsetHeight - 4 : contextMenu.y
+    const anchorY = shouldPreferAbove ? contextMenu.y - element.offsetHeight - 4 : contextMenu.y
     setPosition(fitMenuElementToViewport(element, contextMenu.x, anchorY))
-  }, [contextMenu, menuRef, preferAbove])
+  }, [contextMenu, menuRef, shouldPreferAbove])
 
   useLayoutEffect(handleMenuPosition, [handleMenuPosition])
 

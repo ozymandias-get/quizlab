@@ -165,7 +165,7 @@ export function useSiteSessionsState() {
     if (importedViews.length === 0) return
 
     const count = importedViews.length
-    const confirmed = await confirm({
+    const hasConfirmed = await confirm({
       title: t('ws_clear_all_confirm_title'),
       description:
         count === 1
@@ -174,7 +174,7 @@ export function useSiteSessionsState() {
       confirmLabel: t('ws_clear_all_btn'),
       variant: 'destructive'
     })
-    if (!confirmed) return
+    if (!hasConfirmed) return
 
     // The user may have toggled imports while the dialog was open. Clear only
     // the confirmed sites that are still enabled right now.

@@ -148,8 +148,8 @@ export function useAiMessaging({
   /** `waitForContentReady` + ölçüm: ek IPC/log yok, yalnızca süre kaydı. */
   const waitForContentReadyMeasured = useCallback(async () => {
     const readyStartedAt = diagNowMs()
-    const ready = await waitForContentReady()
-    return { ready, contentReadyMs: diagRoundMs(diagNowMs() - readyStartedAt) }
+    const isReady = await waitForContentReady()
+    return { ready: isReady, contentReadyMs: diagRoundMs(diagNowMs() - readyStartedAt) }
   }, [waitForContentReady])
 
   /**

@@ -11,7 +11,7 @@ export function moveItemWithinList<T extends { id: string }>(
   items: T[],
   itemId: string,
   targetId: string,
-  placeAfter: boolean
+  shouldPlaceAfter: boolean
 ): T[] {
   if (itemId === targetId) return items
   const fromIndex = items.findIndex((item) => item.id === itemId)
@@ -22,6 +22,6 @@ export function moveItemWithinList<T extends { id: string }>(
   const [moved] = next.splice(fromIndex, 1)
   if (!moved) return items
   const targetIndex = next.findIndex((item) => item.id === targetId)
-  next.splice(placeAfter ? targetIndex + 1 : targetIndex, 0, moved)
+  next.splice(shouldPlaceAfter ? targetIndex + 1 : targetIndex, 0, moved)
   return next
 }

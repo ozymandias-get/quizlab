@@ -41,7 +41,7 @@ const PlatformSelectorsSection = memo(function PlatformSelectorsSection({
     savedHost,
     submitMode,
     canTestOnCurrentTab,
-    existingTab,
+    existingTab: hasExistingTab,
     validation
   } = view
 
@@ -76,7 +76,7 @@ const PlatformSelectorsSection = memo(function PlatformSelectorsSection({
 
       <SelectorCardDetails
         savedHost={savedHost}
-        existingTab={existingTab}
+        existingTab={hasExistingTab}
         selectorHealth={selectorHealth}
         canTestOnCurrentTab={canTestOnCurrentTab}
         submitMode={submitMode}

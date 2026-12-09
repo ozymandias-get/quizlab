@@ -330,7 +330,7 @@ export function buildFingerprintFromDescriptor(
   const ariaLabel = presentString(descriptor.ariaLabel) || undefined
   const title = presentString(descriptor.title) || undefined
   const classTokens = stringListOf(descriptor.classTokens).slice(0, 12)
-  const contentEditable = descriptor.contentEditable === true ? true : undefined
+  const isContentEditable = descriptor.contentEditable === true ? true : undefined
 
   if (field === 'button') {
     const isButtonLike =
@@ -352,7 +352,7 @@ export function buildFingerprintFromDescriptor(
     !placeholder &&
     !ariaLabel &&
     !title &&
-    !contentEditable &&
+    !isContentEditable &&
     !role &&
     !type &&
     classTokens.length === 0
@@ -366,7 +366,7 @@ export function buildFingerprintFromDescriptor(
       tag,
       role,
       type,
-      contentEditable,
+      contentEditable: isContentEditable,
       includeText: field === 'button' && text !== null,
       text,
       name,

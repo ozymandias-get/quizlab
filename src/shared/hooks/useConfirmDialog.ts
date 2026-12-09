@@ -30,7 +30,7 @@ export function useConfirmDialog() {
   const [options, setOptions] = useState<ConfirmOptions | null>(null)
   // The resolver is not rendered; a ref avoids a second render and keeps the
   // callbacks stable.
-  const resolveRef = useRef<((value: boolean) => void) | null>(null)
+  const resolveRef = useRef<((isConfirmed: boolean) => void) | null>(null)
 
   const confirm = useCallback((newOptions: ConfirmOptions) => {
     setOptions(newOptions)
@@ -40,11 +40,11 @@ export function useConfirmDialog() {
     })
   }, [])
 
-  const settle = useCallback((value: boolean) => {
+  const settle = useCallback((isConfirmed: boolean) => {
     setIsOpen(false)
     const resolve = resolveRef.current
     resolveRef.current = null
-    resolve?.(value)
+    resolve?.(isConfirmed)
   }, [])
 
   const handleConfirm = useCallback(() => settle(true), [settle])

@@ -71,7 +71,7 @@ async function handleDisplayMediaRequest(
   }
 }
 
-let sessionsConfigured = false
+let haveSessionsBeenConfigured = false
 const configuredAiPartitions = new Set<string>()
 
 const defaultMainWindowResolver: MainWindowResolver = () => BrowserWindow.getFocusedWindow()
@@ -158,7 +158,7 @@ export function setupAiSession(
 }
 
 export function setupSessions(getMainWindow: MainWindowResolver) {
-  if (sessionsConfigured) return
+  if (haveSessionsBeenConfigured) return
 
   try {
     const defaultSession = session.defaultSession
@@ -166,7 +166,7 @@ export function setupSessions(getMainWindow: MainWindowResolver) {
       applyPermissionPolicy(defaultSession, APP_SESSION_PARTITION, getMainWindow)
     }
 
-    sessionsConfigured = true
+    haveSessionsBeenConfigured = true
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     Logger.error(`[Sessions] Error:`, message)

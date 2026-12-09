@@ -12,7 +12,7 @@ import { Logger } from './logger.js'
 
 let cleanupFn: (() => Promise<void>) | null = null
 let cleanupPromise: Promise<void> | null = null
-let cleanupComplete = false
+let isCleanupComplete = false
 
 /**
  * Register the cleanup callback.  Called once during app initialization
@@ -28,7 +28,7 @@ export function registerCleanup(cleanupTask: () => Promise<void>): void {
  * Safe to call multiple times — the cleanup runs at most once.
  */
 export async function runCleanup(): Promise<void> {
-  if (cleanupComplete) return
+  if (isCleanupComplete) return
   if (cleanupPromise) {
     await cleanupPromise
     return
@@ -40,7 +40,7 @@ export async function runCleanup(): Promise<void> {
       Logger.error('[AppCleanup] Cleanup failed:', error)
     })
     .finally(() => {
-      cleanupComplete = true
+      isCleanupComplete = true
       cleanupPromise = null
     })
 

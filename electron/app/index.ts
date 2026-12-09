@@ -39,9 +39,9 @@ app.commandLine.appendSwitch('enable-features', 'CanvasOopRasterization')
 
 /** Pencere henüz hazır değilken gelen sağ-tık PDF yolları. */
 const pendingShellPdfPaths: string[] = []
-let shellRendererReady = false
+let isShellRendererReady = false
 /** Set when the renderer signals readiness before the window was armed. */
-let shellReadySignalReceived = false
+let hasReceivedShellReadySignal = false
 /** The flush callback of the currently armed window. */
 let shellReadyFlush: (() => void) | null = null
 
@@ -49,7 +49,7 @@ function deliverShellPdfPaths(filePaths: string[]) {
   if (filePaths.length === 0) return
   const mainWindow = getMainWindow()
   if (
-    shellRendererReady &&
+    isShellRendererReady &&
     mainWindow &&
     !mainWindow.isDestroyed() &&
     mainWindow.webContents &&
@@ -96,7 +96,7 @@ function handleShellArgv(argv: string[]) {
  */
 function armShellPdfDelivery(window: BrowserWindow | null): void {
   if (!window || window.isDestroyed()) return
-  shellRendererReady = false
+  isShellRendererReady = false
   let fallbackTimer: ReturnType<typeof setTimeout> | null = null
 
   const flush = () => {
@@ -105,7 +105,7 @@ function armShellPdfDelivery(window: BrowserWindow | null): void {
       fallbackTimer = null
     }
     if (window.isDestroyed() || window.webContents.isDestroyed()) return
-    shellRendererReady = true
+    isShellRendererReady = true
     flushPendingShellPdfPaths()
   }
   shellReadyFlush = flush
@@ -120,29 +120,29 @@ function armShellPdfDelivery(window: BrowserWindow | null): void {
   // the navigation. The fallback belongs to a document, so it is restarted
   // when the next one finishes loading.
   window.webContents.on('did-start-loading', () => {
-    shellRendererReady = false
+    isShellRendererReady = false
     if (fallbackTimer) {
       clearTimeout(fallbackTimer)
       fallbackTimer = null
     }
   })
   window.webContents.on('did-finish-load', () => {
-    if (!shellRendererReady) armFallback()
+    if (!isShellRendererReady) armFallback()
   })
 
   // The renderer sends the ready signal from the effect that installs the
   // listener, so this is the real guarantee. The timer is only a fallback for
   // a renderer that never signals; it is no longer the first-delivery path.
-  if (shellReadySignalReceived) {
-    shellReadySignalReceived = false
+  if (hasReceivedShellReadySignal) {
+    hasReceivedShellReadySignal = false
     flush()
   } else {
     armFallback()
   }
 
   window.once('closed', () => {
-    shellRendererReady = false
-    shellReadySignalReceived = false
+    isShellRendererReady = false
+    hasReceivedShellReadySignal = false
     if (shellReadyFlush === flush) shellReadyFlush = null
     if (fallbackTimer) {
       clearTimeout(fallbackTimer)
@@ -165,13 +165,13 @@ ipcMain.on(APP_CONFIG.IPC_CHANNELS.SHELL_PDF_READY, (event) => {
   if (shellReadyFlush) {
     shellReadyFlush()
   } else {
-    shellReadySignalReceived = true
+    hasReceivedShellReadySignal = true
   }
 })
 
 if (getProfileName() === 'stable') {
-  const gotTheLock = app.requestSingleInstanceLock()
-  if (!gotTheLock) {
+  const hasGottenTheLock = app.requestSingleInstanceLock()
+  if (!hasGottenTheLock) {
     app.quit()
     process.exit(0)
   }
@@ -211,7 +211,7 @@ app.commandLine.appendSwitch('log-level', '3')
 
 app.commandLine.appendSwitch('high-dpi-support', '1')
 
-let quitAfterCleanup = false
+let shouldQuitAfterCleanup = false
 
 async function initializeApp() {
   initLogger({ userDataPath: app.getPath('userData'), logToDisk: true })
@@ -292,7 +292,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', (event) => {
-  if (quitAfterCleanup) return
+  if (shouldQuitAfterCleanup) return
   event.preventDefault()
   void (async () => {
     try {
@@ -300,7 +300,7 @@ app.on('before-quit', (event) => {
       // half-quit with no way out, so the quit still runs in `finally`.
       await runCleanup()
     } finally {
-      quitAfterCleanup = true
+      shouldQuitAfterCleanup = true
       app.quit()
     }
   })()

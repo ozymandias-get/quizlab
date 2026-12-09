@@ -71,7 +71,7 @@ function AiViewSurface({
 
   const {
     aliveTabIds,
-    showHome,
+    showHome: isShowingHome,
     showHideHome,
     recordTabUrl,
     getRestoredUrl,
@@ -112,7 +112,7 @@ function AiViewSurface({
   // overlay — or any dialog anywhere in the app — has to be able to hide it.
   // `isRevealInProgress` is the same rule for the focus shell's clip-path
   // expansion: `clip-path` cannot clip a view that is not in the DOM tree.
-  const isOverlayActive = showHome || isDialogOpen
+  const isOverlayActive = isShowingHome || isDialogOpen
 
   // Briefly cover the native view while a different AI tab takes over: the
   // outgoing WebContentsView paints its last frame above the DOM, so without
@@ -142,7 +142,7 @@ function AiViewSurface({
       tabs.map((tab) => {
         if (!aliveSet.has(tab.id)) return null
 
-        const isActive = tab.id === activeTabId && !showHome
+        const isActive = tab.id === activeTabId && !isShowingHome
 
         return (
           <AiSession
@@ -162,7 +162,7 @@ function AiViewSurface({
       tabs,
       aliveSet,
       activeTabId,
-      showHome,
+      isShowingHome,
       isSurfaceActive,
       isOverlayBlockingViews,
       getRestoredUrl,
@@ -188,7 +188,7 @@ function AiViewSurface({
         style={panelStyle}
       >
         <AiTabStrip
-          showHome={showHome}
+          showHome={isShowingHome}
           onShowHome={showHideHome.show}
           onHideHome={showHideHome.hide}
           getTabUrl={getRestoredUrl}
@@ -197,7 +197,7 @@ function AiViewSurface({
         />
 
         <div className="relative min-h-0 flex-1">
-          {showHome && (
+          {isShowingHome && (
             <div key="home" className="animate-surface-in absolute inset-0 z-10">
               <Suspense fallback={null}>
                 <AiHomePage

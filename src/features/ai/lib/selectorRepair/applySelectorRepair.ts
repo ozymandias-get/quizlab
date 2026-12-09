@@ -51,8 +51,8 @@ export async function applySelectorRepair(params: ApplySelectorRepairParams): Pr
       return false
     }
 
-    const saved = await api.saveAiConfig(hostname, patch)
-    if (!saved) {
+    const isSaved = await api.saveAiConfig(hostname, patch)
+    if (!isSaved) {
       Logger.warn(`${SELECTOR_REPAIR_LOG_PREFIX} saveAiConfig rejected the repair patch`)
       return false
     }

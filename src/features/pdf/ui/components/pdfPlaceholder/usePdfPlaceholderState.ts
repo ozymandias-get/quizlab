@@ -98,8 +98,8 @@ export function usePdfPlaceholderState({
   const handleRelink = useCallback(
     async (item: RecentItemView) => {
       if (!onRelinkPdf) return
-      const success = await onRelinkPdf(item.path)
-      if (success) setRecentPathInvalid(item.path, false)
+      const hasRelinkSucceeded = await onRelinkPdf(item.path)
+      if (hasRelinkSucceeded) setRecentPathInvalid(item.path, false)
     },
     [onRelinkPdf, setRecentPathInvalid]
   )
@@ -134,7 +134,7 @@ export function usePdfPlaceholderState({
   }, [onClearResumePdf])
 
   const toggleMobileSearch = useCallback(() => {
-    setIsMobileSearchOpen((prev) => !prev)
+    setIsMobileSearchOpen((isPreviousMobileSearchOpen) => !isPreviousMobileSearchOpen)
   }, [])
 
   return {

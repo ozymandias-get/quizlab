@@ -211,14 +211,14 @@ function CaptureChoiceMenu() {
    */
   const handleAddToDraft = useCallback(() => {
     if (feedback === 'working') return
-    const accepted = pendingAreaRef.current
+    const isAccepted = pendingAreaRef.current
       ? confirmPendingAreaAsDraft()
       : pendingFullPageRef.current
         ? confirmPendingFullPageAsDraft()
         : pendingTextRef.current
           ? confirmPendingFullPageTextAsDraft()
           : false
-    if (!accepted) {
+    if (!isAccepted) {
       showFeedbackFor('error', 1800)
       return
     }

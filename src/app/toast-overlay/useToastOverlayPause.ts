@@ -18,31 +18,31 @@ export function useToastOverlayPause(
 ): void {
   useEffect(() => {
     if (!api || !regionElement) return
-    let hovered = false
-    let focused = false
-    let paused = false
+    let isHovered = false
+    let isFocused = false
+    let isPaused = false
 
     const publish = () => {
-      const next = hovered || focused
-      if (next === paused) return
-      paused = next
-      api.interaction(next)
+      const isPauseRequested = isHovered || isFocused
+      if (isPauseRequested === isPaused) return
+      isPaused = isPauseRequested
+      api.interaction(isPauseRequested)
     }
     const handlePointerEnter = () => {
-      hovered = true
+      isHovered = true
       publish()
     }
     const handlePointerLeave = () => {
-      hovered = false
+      isHovered = false
       publish()
     }
     const handleFocusIn = () => {
-      focused = true
+      isFocused = true
       publish()
     }
     const handleFocusOut = (event: FocusEvent) => {
       if (event.relatedTarget instanceof Node && regionElement.contains(event.relatedTarget)) return
-      focused = false
+      isFocused = false
       publish()
     }
 
@@ -51,8 +51,8 @@ export function useToastOverlayPause(
     regionElement.addEventListener('focusin', handleFocusIn)
     regionElement.addEventListener('focusout', handleFocusOut)
     return () => {
-      hovered = false
-      focused = false
+      isHovered = false
+      isFocused = false
       publish()
       regionElement.removeEventListener('pointerenter', handlePointerEnter)
       regionElement.removeEventListener('pointerleave', handlePointerLeave)

@@ -52,7 +52,10 @@ function PdfViewerDocument(props: PdfViewerDocumentProps) {
   const selectionMenuRef = useRef<HTMLDivElement | null>(null)
   const [isThumbnailRailOpen, setIsThumbnailRailOpen] = useState(false)
   // Stable so memo(PdfToolbar) bails out when only the viewer state changes.
-  const toggleThumbnailRail = useCallback(() => setIsThumbnailRailOpen((open) => !open), [])
+  const toggleThumbnailRail = useCallback(
+    () => setIsThumbnailRailOpen((isPreviousThumbnailRailOpen) => !isPreviousThumbnailRailOpen),
+    []
+  )
 
   const { menu: activeSelectionMenu, closeMenu: closeSelectionMenu } = selectionMenu
 

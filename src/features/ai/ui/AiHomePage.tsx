@@ -356,7 +356,9 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                   variant="ghost"
                   size="sm"
                   aria-expanded={shouldShowAllPlatforms}
-                  onClick={() => setShouldShowAllPlatforms((current) => !current)}
+                  onClick={() =>
+                    setShouldShowAllPlatforms((isShowingAllPlatforms) => !isShowingAllPlatforms)
+                  }
                 >
                   {shouldShowAllPlatforms
                     ? t('ai_home.hide_all_platforms')

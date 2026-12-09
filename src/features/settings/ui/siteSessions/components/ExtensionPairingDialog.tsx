@@ -30,8 +30,14 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
   const titleId = useId()
   const { data: pairingCode, isLoading } = useNativeMessagingPairingCodeQuery(open)
   const { data: extensionInfo } = useNativeMessagingStatusQuery()
-  const { installed, installFailed, isInstalling, isPathCopied, copyPath, install } =
-    useExtensionInstall()
+  const {
+    installed,
+    installFailed: hasInstallFailed,
+    isInstalling,
+    isPathCopied,
+    copyPath,
+    install
+  } = useExtensionInstall()
   const { copy, isCopied } = useClipboard()
 
   const handleCopy = useCallback(() => {
@@ -41,10 +47,11 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
 
   const isConnected = extensionInfo?.status === 'connected'
   const isPaired = extensionInfo?.paired === true
-  const { installStatusKey, installedPaired, installedLoaded } = extensionInstallView(
-    installed,
-    extensionInfo
-  )
+  const {
+    installStatusKey,
+    installedPaired: hasInstalledPaired,
+    installedLoaded: hasInstalledLoaded
+  } = extensionInstallView(installed, extensionInfo)
 
   return (
     <Dialog isOpen={open} onClose={onClose} size="md" ariaLabelledBy={titleId}>
@@ -73,14 +80,14 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
           {installed && installStatusKey && (
             <div
               className={`flex flex-col gap-2 rounded-lg border p-2.5 ${
-                installedPaired
+                hasInstalledPaired
                   ? 'border-emerald-500/20 bg-emerald-500/[0.04]'
                   : 'border-amber-500/25 bg-amber-500/[0.04]'
               }`}
             >
               <span
                 className={`text-ql-11 font-semibold ${
-                  installedPaired ? 'text-emerald-400' : 'text-amber-400'
+                  hasInstalledPaired ? 'text-emerald-400' : 'text-amber-400'
                 }`}
               >
                 {t('ws_extension_install_ready')} · v{installed.version}
@@ -108,7 +115,7 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
                 </Button>
               </div>
               <p className="text-ql-11 text-muted leading-relaxed">{t(installStatusKey)}</p>
-              {installed.refreshed && installedLoaded && (
+              {installed.refreshed && hasInstalledLoaded && (
                 <p className="text-ql-11 leading-relaxed text-amber-400">
                   {t('ws_extension_install_reload_hint')}
                 </p>
@@ -116,7 +123,7 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
             </div>
           )}
 
-          {installFailed && (
+          {hasInstallFailed && (
             <p role="alert" className="text-ql-11 text-danger">
               {t('ws_extension_install_error')}
             </p>

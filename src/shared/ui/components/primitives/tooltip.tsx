@@ -202,7 +202,7 @@ interface TooltipProps {
   defaultOpen?: boolean
   delayDuration?: number
   open?: boolean
-  onOpenChange?: (open: boolean) => void
+  onOpenChange?: (isOpen: boolean) => void
 }
 
 function isTriggerElement(node: React.ReactNode): node is React.ReactElement<TooltipTriggerProps> {
@@ -238,12 +238,12 @@ function Tooltip({
   const providerDelay = React.use(TooltipDelayContext)
   const isControlled = isOpenProp !== undefined
   const [isUncontrolledOpen, setIsUncontrolledOpen] = React.useState(isDefaultOpen ?? false)
-  const rawOpen = isControlled ? isOpenProp : isUncontrolledOpen
-  const isOpen = !isDisabled && rawOpen
+  const isRawOpen = isControlled ? isOpenProp : isUncontrolledOpen
+  const isOpen = !isDisabled && isRawOpen
 
   const setOpen = React.useCallback(
-    (next: boolean) => {
-      const isEffectivelyOpen = !isDisabled && next
+    (isNextOpen: boolean) => {
+      const isEffectivelyOpen = !isDisabled && isNextOpen
       if (!isControlled) setIsUncontrolledOpen(isEffectivelyOpen)
       onOpenChange?.(isEffectivelyOpen)
     },
@@ -253,8 +253,8 @@ function Tooltip({
   // Reset the stored state, not just the derived one: a tooltip that was open
   // when its trigger got disabled must not pop back up on re-enable.
   React.useEffect(() => {
-    if (isDisabled && rawOpen) setOpen(false)
-  }, [isDisabled, rawOpen, setOpen])
+    if (isDisabled && isRawOpen) setOpen(false)
+  }, [isDisabled, isRawOpen, setOpen])
 
   React.useEffect(() => {
     if (!isOpen) return

@@ -66,11 +66,11 @@ const EMPTY_REASONS: Record<SelectorRepairKind, SelectorRepairReason> = {
  */
 function isStagedMatched(
   staged: SelectorRepairCandidate | null,
-  recovered: boolean | undefined,
+  isRecovered: boolean | undefined,
   matchedSelector: string | null | undefined
 ): boolean {
   return Boolean(
-    recovered === true &&
+    isRecovered === true &&
     staged &&
     matchedSelector &&
     (staged.selector === matchedSelector ||

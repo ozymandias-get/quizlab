@@ -156,7 +156,7 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
     return { kind: 'busy', feedback: 'idle', errorCode: null, isResendSafe: true }
   }
 
-  const success = raw.success === true
+  const isSuccess = raw.success === true
   const submitOutcome = readStringProp(result, 'submitOutcome')
   const stage = readStage(result)
   const rawStage = readStringProp(result, 'stage')
@@ -192,7 +192,7 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
   // kapatmasını engeller. Gönderim kanıtıyla (`observed`, `input_only`,
   // `delivery_unconfirmed`, bilinmeyen değer) çelişiyorsa güvenli taraf seçilir.
   if (stage === 'not_started') {
-    if (success) {
+    if (isSuccess) {
       return {
         kind: 'incomplete',
         feedback: 'incomplete',
@@ -244,7 +244,7 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
   // Doğrulanmış bir submit sonucu `success:false` ile birlikte gelemez.
   // Çelişkili sonuçta mükerrer gönderim riski "tekrar dene" kolaylığından
   // daha ağır basar.
-  if (!success && isVerifiedSubmitOutcome(submitOutcome)) {
+  if (!isSuccess && isVerifiedSubmitOutcome(submitOutcome)) {
     return {
       kind: 'incomplete',
       feedback: 'incomplete',
@@ -278,7 +278,7 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
     if (stage && stage !== 'not_started') {
       return { kind: 'incomplete', feedback: 'incomplete', errorCode, isResendSafe: false }
     }
-    if (success) {
+    if (isSuccess) {
       return { kind: 'incomplete', feedback: 'incomplete', errorCode, isResendSafe: false }
     }
     // Taslak her hata halinde korunur; kısmi uygulama içermeyen hatalar
@@ -286,7 +286,7 @@ export function resolveSendOutcome(result: unknown): SendOutcome {
     return { kind: 'failed', feedback: 'error', errorCode, isResendSafe: true }
   }
 
-  if (!success) {
+  if (!isSuccess) {
     // Hatasız bir başarısız sonuç iki ayrı durum olabilir.
     //
     // **Aşama bildiren üretici.** `stage` mutasyonun varlığını bildirir, `error`

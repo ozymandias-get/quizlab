@@ -91,12 +91,12 @@ export function createAiContentController(
   const eventListeners = new Map<AiViewEventKind, Set<(event: never) => void>>()
   const readyListeners = new Set<(isReady: boolean) => void>()
 
-  function setReady(next: boolean): void {
-    if (isReady === next) return
-    isReady = next
+  function setReady(isNextReady: boolean): void {
+    if (isReady === isNextReady) return
+    isReady = isNextReady
     for (const listener of readyListeners) {
       try {
-        listener(next)
+        listener(isNextReady)
       } catch (error) {
         reportSuppressedError('aiContent.readyListener', { cause: error })
       }

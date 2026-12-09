@@ -183,8 +183,8 @@ export function useManagedContentView({
    */
   useEffect(() => {
     if (!isEnabled) return
-    return controller.subscribeReady?.((ready) => {
-      if (ready) republishRef.current()
+    return controller.subscribeReady?.((isReady) => {
+      if (isReady) republishRef.current()
     })
   }, [controller, isEnabled])
 

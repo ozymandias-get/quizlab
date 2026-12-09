@@ -156,14 +156,14 @@ export function useAiTabs({
       ? defaultAiModel
       : allAiIds[0] || defaultAiId
 
-    let tabsChanged = false
+    let hasTabsChanged = false
     const normalizedTabs = currentTabs.map((tab) => {
       if (validIds.has(tab.modelId)) return tab
-      tabsChanged = true
+      hasTabsChanged = true
       return { ...tab, modelId: fallbackModelId }
     })
 
-    if (!tabsChanged) return
+    if (!hasTabsChanged) return
 
     setTabs(normalizedTabs)
 

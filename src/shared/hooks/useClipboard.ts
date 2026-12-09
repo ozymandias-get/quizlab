@@ -39,8 +39,8 @@ export function useClipboard(timeoutMs: number = COPY_FEEDBACK_MS): UseClipboard
 
   const copy = useCallback(
     async (text: string): Promise<boolean> => {
-      const copied = await writeClipboardText(text)
-      if (copied) {
+      const isCopySuccessful = await writeClipboardText(text)
+      if (isCopySuccessful) {
         markCopied()
         return true
       }

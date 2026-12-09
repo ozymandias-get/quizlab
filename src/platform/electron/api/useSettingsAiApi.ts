@@ -83,11 +83,11 @@ export function useClearAiModelData() {
 
   return useElectronMutation<boolean, ClearAiModelDataInput>(
     async (api, input) => {
-      const result = await api.clearAiModelData(input)
-      if (!result) {
+      const isCleared = await api.clearAiModelData(input)
+      if (!isCleared) {
         throw new Error(t('toast_ai_model_data_clear_failed'))
       }
-      return result
+      return isCleared
     },
     {
       errorMessage: t('toast_ai_model_data_clear_failed'),

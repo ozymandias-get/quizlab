@@ -153,8 +153,8 @@ function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelec
       if (!beginAction()) return
       try {
         let isSource = profile.id === latestSelection.current
-        let confirmed = await confirmRemoval(isSource)
-        if (!confirmed) return
+        let hasConfirmedRemoval = await confirmRemoval(isSource)
+        if (!hasConfirmedRemoval) return
 
         // The source can change while the dialog is open (another window, the
         // extension itself). The wipe a removal performs depends on it, so the
@@ -167,8 +167,8 @@ function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelec
         const isNowSource = latest.id === latestSelection.current
         if (isNowSource !== isSource) {
           isSource = isNowSource
-          confirmed = await confirmRemoval(isSource)
-          if (!confirmed) return
+          hasConfirmedRemoval = await confirmRemoval(isSource)
+          if (!hasConfirmedRemoval) return
         }
 
         const result = await removeMutation.mutateAsync({ profileId: profile.id })

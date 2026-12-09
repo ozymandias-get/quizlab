@@ -290,11 +290,11 @@ export function usePdfSelectionMenu({
     const snapshot = menuRef.current
     if (!snapshot || feedback === 'working') return
     // Taslağa Ekle hiçbir koşulda gönderim tetiklemez; global autoSend'e dokunmaz.
-    const accepted = queueTextForAi(snapshot.text, {
+    const isAccepted = queueTextForAi(snapshot.text, {
       source: snapshot.source
     })
     clearFeedbackTimer()
-    if (!accepted) {
+    if (!isAccepted) {
       // Kısa bildirim, sonra menü eylemleriyle kalıcı olarak açık kalır.
       setFeedback('error')
       feedbackTimerRef.current = setTimeout(() => {

@@ -63,8 +63,8 @@ export const PENDING_SETTINGS_SYNC_KEY = 'quizlab_settings_pending_sync_v1'
  */
 export const SETTINGS_REMOVED_VALUE = '\u0000__quizlab_setting_removed__'
 
-let installed = false
-let suppressForwarding = false
+let isInstalled = false
+let isSuppressingForwarding = false
 const settingsSyncFailureNotified = new Set<string>()
 /** The newest mirror request per setting, for discarding late answers. */
 const latestSyncRequest = new Map<string, number>()
@@ -155,9 +155,9 @@ export async function syncSettingToMain(key: string, value: string): Promise<voi
   markPendingSetting(key, value)
 
   try {
-    const saved = await api.saveAppSetting(key, value)
+    const isSaved = await api.saveAppSetting(key, value)
     const isLatest = latestSyncRequest.get(key) === requestId
-    if (saved === false) {
+    if (isSaved === false) {
       Logger.warn(`settingsSync: The main process refused to save "${key}".`)
       if (isLatest) {
         latestSyncRequest.delete(key)
@@ -200,8 +200,8 @@ async function retryPendingSettingsSync(): Promise<void> {
  * Returns an uninstall function (used by tests).
  */
 export function installSettingsSync(): () => void {
-  if (installed || typeof window === 'undefined') return () => {}
-  installed = true
+  if (isInstalled || typeof window === 'undefined') return () => {}
+  isInstalled = true
 
   const storageProto = Object.getPrototypeOf(window.localStorage) as Storage
   const originalSetItem = storageProto.setItem
@@ -210,7 +210,7 @@ export function installSettingsSync(): () => void {
   const patchedSetItem = function (this: Storage, key: string, value: string) {
     const isLocalStorage = this === window.localStorage
     originalSetItem.call(this, key, value)
-    if (isLocalStorage && !suppressForwarding && isSyncableSettingKey(key)) {
+    if (isLocalStorage && !isSuppressingForwarding && isSyncableSettingKey(key)) {
       void syncSettingToMain(key, value)
     }
   }
@@ -220,7 +220,7 @@ export function installSettingsSync(): () => void {
     originalRemoveItem.call(this, key)
     // A deletion is a user-visible state change too. Without this mirror the
     // main store keeps the old value and hydration restores it on restart.
-    if (isLocalStorage && !suppressForwarding && isSyncableSettingKey(key)) {
+    if (isLocalStorage && !isSuppressingForwarding && isSyncableSettingKey(key)) {
       void syncSettingToMain(key, SETTINGS_REMOVED_VALUE)
     }
   }
@@ -272,7 +272,7 @@ export function installSettingsSync(): () => void {
     })
     window.removeEventListener('storage', handleExternalStorage)
     window.removeEventListener('local-storage', handleLocalSyncEvent as EventListener)
-    installed = false
+    isInstalled = false
   }
 }
 
@@ -298,7 +298,7 @@ export async function hydrateSettingsFromMain(): Promise<void> {
   const pending = readPendingSettings()
   const stored = settings ?? {}
 
-  suppressForwarding = true
+  isSuppressingForwarding = true
   try {
     for (const [key, value] of Object.entries(stored)) {
       if (!isSyncableSettingKey(key)) continue
@@ -318,7 +318,7 @@ export async function hydrateSettingsFromMain(): Promise<void> {
   } catch (error) {
     Logger.warn('settingsSync: Failed to hydrate localStorage:', error)
   } finally {
-    suppressForwarding = false
+    isSuppressingForwarding = false
   }
 
   await retryPendingSettingsSync()

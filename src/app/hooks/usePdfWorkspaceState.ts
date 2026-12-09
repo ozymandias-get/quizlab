@@ -59,17 +59,17 @@ export function usePdfWorkspaceState({
           if (!registerResult) return false
         }
 
-        const nameMatch =
+        const hasNameMatch =
           result.name.toLowerCase().includes(target.name.toLowerCase().replace('.pdf', '')) ||
           target.name.toLowerCase().includes(result.name.toLowerCase().replace('.pdf', ''))
 
-        if (!nameMatch) {
-          const confirm = window.confirm(
+        if (!hasNameMatch) {
+          const isConfirmed = window.confirm(
             t('relink_file_mismatch')
               .replace('{original}', target.name)
               .replace('{new}', result.name)
           )
-          if (!confirm) return false
+          if (!isConfirmed) return false
         }
 
         upsertLastReadingInfo({

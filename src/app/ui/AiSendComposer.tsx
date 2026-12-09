@@ -106,8 +106,8 @@ function AiSendComposer({
   const focusNoteOnOpenRef = useRef(false)
 
   const finishClose = useCallback(
-    (restoreFocus: boolean) => {
-      restoreFocusOnCloseRef.current = restoreFocus
+    (shouldRestoreFocus: boolean) => {
+      restoreFocusOnCloseRef.current = shouldRestoreFocus
       focusNoteOnOpenRef.current = false
       setIsOpen(false)
       setStoredOpen(false)
@@ -116,16 +116,16 @@ function AiSendComposer({
   )
 
   const requestOpen = useCallback(
-    (focusNote: boolean) => {
+    (shouldFocusNote: boolean) => {
       setIsOpen(true)
       setStoredOpen(true)
-      focusNoteOnOpenRef.current = focusNote
+      focusNoteOnOpenRef.current = shouldFocusNote
     },
     [setStoredOpen]
   )
 
   // Odak, DOM güncellemesinden sonra taşınır: açılan panelde not alanı, kapanan
-  // panelde hap. Fareyle dışarı tıklama odağı çalmaz (`restoreFocus=false`).
+  // panelde hap. Fareyle dışarı tıklama odağı çalmaz (`shouldRestoreFocus=false`).
   useEffect(() => {
     if (isOpen) {
       if (!focusNoteOnOpenRef.current) return
@@ -146,8 +146,8 @@ function AiSendComposer({
    * da aynı yolu izler (aşağıdaki efekt).
    */
   const handleClose = useCallback(
-    (restoreFocus = true) => {
-      finishClose(restoreFocus)
+    (shouldRestoreFocus = true) => {
+      finishClose(shouldRestoreFocus)
     },
     [finishClose]
   )
@@ -181,16 +181,16 @@ function AiSendComposer({
     noteText,
     effectiveAutoSend: isAutoSend,
     setIsExpanded: (v) => {
-      const next = typeof v === 'function' ? (v as (p: boolean) => boolean)(isOpen) : v
+      const isNextExpanded = typeof v === 'function' ? (v as (p: boolean) => boolean)(isOpen) : v
       // Gönderim sırasında dock otomatik kapanmaz: ilerleme ve hata görünür
       // kalmalı, yükseklik zıplamamalı. Yalnızca açık talebini uygula.
-      if (next === false) return
+      if (isNextExpanded === false) return
       // Hata sonrası yeniden açma, bekleyen kapanış animasyonunu iptal eder.
       requestOpen(false)
     },
-    setStoredExpanded: (v) => {
-      if (v === false) return
-      setStoredOpen(v)
+    setStoredExpanded: (isExpanded) => {
+      if (isExpanded === false) return
+      setStoredOpen(isExpanded)
     },
     // Gönderim başarıyla çıktığında ek not temizlenir ve taslak kapanır; seçili
     // hızlı işlem bir tercih olarak kalır. Hata/belirsizlikte not ve panel

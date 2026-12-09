@@ -70,12 +70,12 @@ export function getRegisteredStrategies(): ReadonlyArray<SiteStrategy> {
 
 /**
  * Test ortamlarında state'i temizlemek için. Hem kayıtlı stratejileri hem
- * de "builtinsRegistered" bayrağını sıfırlar; böylece sonraki
+ * de "haveBuiltinsBeenRegistered" bayrağını sıfırlar; böylece sonraki
  * `listApplicableStrategies` çağrısı built-in'leri yeniden kurar.
  */
 export function __resetSiteStrategiesForTests(): void {
   registeredStrategies.length = 0
-  builtinsRegistered = false
+  haveBuiltinsBeenRegistered = false
 }
 
 /**
@@ -435,10 +435,10 @@ function tryGenericByKind(kind: SiteStrategyKind): SiteStrategyCandidate | null 
   return kind === 'input' ? tryGenericInputFallback() : tryGenericButtonFallback()
 }
 
-let builtinsRegistered = false
+let haveBuiltinsBeenRegistered = false
 function ensureBuiltinsRegistered(): void {
-  if (builtinsRegistered) return
-  builtinsRegistered = true
+  if (haveBuiltinsBeenRegistered) return
+  haveBuiltinsBeenRegistered = true
 
   for (const [id, hostPatterns] of [
     ['builtin:claude', ['claude.ai']],
