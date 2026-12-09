@@ -19,7 +19,7 @@ import { NativeViewerHarness, createFakeDocument, serveFakeDocument } from './na
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
+import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -38,7 +38,6 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
 
 let frames: FakeAnimationFrames
 
-const flushFrames = () => frames.flush()
 const waitFor = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForFrames(check, timeoutMs)
 

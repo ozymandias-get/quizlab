@@ -9,19 +9,14 @@
  * (so only the PDF.js boundary is fake) and asserts the observable consequence:
  * the controller's own `scale` does not move on those keys.
  */
-import {
-  type FakeDocument,
-  NativeViewerHarness,
-  createFakeDocument,
-  serveFakeDocument
-} from './nativeViewerHarness'
+import { NativeViewerHarness, createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render } from '@testing-library/react'
 import type { NativePdfController } from '@features/pdf/native/useNativePdfController'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
+import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -61,7 +56,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForFrames(check, timeoutMs)
 

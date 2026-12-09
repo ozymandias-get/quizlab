@@ -64,10 +64,7 @@ export function createFakeWebContentsViewClass(options: {
     viewId: string,
     webContents: FakeWebContents
   ) => void
-}): {
-  FakeWebContentsView: typeof FakeWebContentsView
-  resetWebContentsIds: () => void
-} {
+}) {
   const { control, viewIdMode, closeMode, recordConstruct, onConstruct } = options
   let nextWebContentsId = 1
 

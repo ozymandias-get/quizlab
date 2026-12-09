@@ -17,7 +17,7 @@ import type { PdfViewerDocumentProps } from '@features/pdf/hooks/usePdfViewerSta
 import { TooltipProvider } from '@shared/ui/components/primitives'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
+import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
 import { createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
 
 const mocks = vi.hoisted(() => ({

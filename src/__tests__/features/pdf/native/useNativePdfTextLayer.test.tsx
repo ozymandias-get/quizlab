@@ -19,7 +19,6 @@
  */
 import {
   type FakeDocument,
-  type FakeLoadingTask,
   NativeViewerHarness,
   createFakeDocument,
   serveFakeDocument

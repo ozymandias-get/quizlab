@@ -14,12 +14,7 @@
  * the whole chain — `initialPage` into the controller, into the page state, into
  * the page box — is what is covered.
  */
-import {
-  type FakeDocument,
-  NativeViewerHarness,
-  createFakeDocument,
-  serveFakeDocument
-} from './nativeViewerHarness'
+import { NativeViewerHarness, createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
 

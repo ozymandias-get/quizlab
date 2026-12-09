@@ -22,9 +22,6 @@ import {
   mockCopyImageToClipboard,
   mockRestoreClipboard,
   mockGenerateAutoSendScript,
-  mockGenerateClickSendScript,
-  mockGenerateFocusScript,
-  mockGenerateWaitForSubmitReadyScript,
   mockScriptDiagnostics,
   mockContent,
   mockContentRef

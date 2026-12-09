@@ -23,12 +23,7 @@
  * hook without a viewer harness. Only the native-specific cases above belong in this
  * file.
  */
-import {
-  type FakeDocument,
-  NativeViewerHarness,
-  createFakeDocument,
-  serveFakeDocument
-} from './nativeViewerHarness'
+import { NativeViewerHarness, createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
 
 import { extractSelectedText } from '@features/pdf/text/extractSelectedText'
 

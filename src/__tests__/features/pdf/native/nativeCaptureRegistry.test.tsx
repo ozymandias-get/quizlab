@@ -67,7 +67,6 @@ afterEach(() => {
   clearActivePdfDocument()
 })
 
-const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForFrames(check, timeoutMs)
 

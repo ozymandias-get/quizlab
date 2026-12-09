@@ -13,7 +13,7 @@ vi.mock('../../../core/logger.js', () => ({
 
 let createdViews: Array<Record<string, unknown>> = []
 
-import { createFakeWebContentsViewClass } from './fakeWebContentsView'
+import { createFakeWebContentsViewClass, type FakeWebContents } from './fakeWebContentsView'
 
 const { FakeWebContentsView, resetWebContentsIds } = createFakeWebContentsViewClass({
   control: {},
@@ -164,7 +164,7 @@ describe('AiWebContentsViewManager - creation', () => {
     await reset()
     await manager.attachAiView({ viewId: 'tab-muted', source: CHATGPT })
 
-    const view = addChildView.mock.calls[0][0] as FakeWebContentsView
+    const view = addChildView.mock.calls[0][0] as InstanceType<typeof FakeWebContentsView>
     expect(view.webContents.setAudioMuted).toHaveBeenCalledWith(true)
   })
 

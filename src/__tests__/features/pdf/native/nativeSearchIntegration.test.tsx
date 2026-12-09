@@ -57,7 +57,6 @@ vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 let frames: FakeAnimationFrames
 
-const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForFrames(check, timeoutMs)
 

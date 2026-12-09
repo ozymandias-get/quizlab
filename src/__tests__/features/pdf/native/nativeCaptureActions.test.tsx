@@ -144,8 +144,6 @@ function stubCanvasBackend(): void {
 
 let frames: FakeAnimationFrames
 
-const flushFrames = () => frames.flush()
-const drainFrames = () => frames.drain()
 const waitFor = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForDrained(check, timeoutMs)
 

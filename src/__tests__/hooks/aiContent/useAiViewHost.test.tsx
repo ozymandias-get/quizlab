@@ -111,7 +111,7 @@ function createRoundedHost(
 }
 
 /** Mounts the hook on `host` and returns the border radius it publishes. */
-function publishRadius(host: HTMLElement): number {
+function publishRadius(host: HTMLDivElement): number {
   const { result } = renderHook(() => useAiViewHost(defaultOptions))
   act(() => {
     result.current.setHostElement(host)

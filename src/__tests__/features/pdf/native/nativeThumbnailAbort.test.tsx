@@ -15,7 +15,7 @@ import {
   type FakeDocument
 } from './nativeViewerHarness'
 
-import { act, render } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { useNativePdfController } from '@features/pdf/native/useNativePdfController'
