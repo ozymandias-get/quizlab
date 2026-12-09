@@ -103,6 +103,14 @@ function getHandler(channel: string) {
   return ipcHandle.mock.calls.find(([registeredChannel]) => registeredChannel === channel)?.[1]
 }
 
+/** Registers the handlers with the trusted-sender gate preset for the test. */
+async function registerHandlers(trusted = true) {
+  requireTrustedIpcSender.mockReturnValue(trusted)
+  const { registerScreenshotHandlers } =
+    await import('../../../features/screenshot/screenshotHandlers.js')
+  registerScreenshotHandlers()
+}
+
 describe('screenshotHandlers', () => {
   beforeEach(() => {
     vi.resetModules()
@@ -117,10 +125,7 @@ describe('screenshotHandlers', () => {
   })
 
   it('returns null/false for untrusted senders', async () => {
-    requireTrustedIpcSender.mockReturnValue(false)
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers(false)
 
     const captureHandler = getHandler(APP_CONFIG.IPC_CHANNELS.CAPTURE_SCREEN)
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
@@ -136,11 +141,8 @@ describe('screenshotHandlers', () => {
   })
 
   it('copies image when data URL is valid and image is non-empty', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     createFromDataURL.mockReturnValue(fakeImage())
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     const result = await copyHandler?.({ sender: {} }, 'data:image/png;base64,abc')
@@ -151,11 +153,8 @@ describe('screenshotHandlers', () => {
   })
 
   it('rejects copy with non-image data URL prefix', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     await expect(copyHandler?.({ sender: {} }, 'data:text/html;base64,abc')).resolves.toEqual({
@@ -177,12 +176,9 @@ describe('screenshotHandlers', () => {
   })
 
   it('rejects copy when image parses to an empty native image', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     createFromDataURL.mockReturnValue({ isEmpty: () => true })
     createFromBuffer.mockReturnValue({ isEmpty: () => true })
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     await expect(copyHandler?.({ sender: {} }, 'data:image/png;base64,abc')).resolves.toEqual({
@@ -194,12 +190,9 @@ describe('screenshotHandlers', () => {
   })
 
   it('falls back to createFromBuffer when createFromDataURL produces an empty image', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     createFromDataURL.mockReturnValue({ isEmpty: () => true })
     createFromBuffer.mockReturnValue(fakeImage('buffer-bytes'))
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     const result = await copyHandler?.({ sender: {} }, 'data:image/png;base64,YWJj')
@@ -211,13 +204,10 @@ describe('screenshotHandlers', () => {
   })
 
   it('retries the clipboard write on a transient failure', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     createFromDataURL.mockReturnValue(fakeImage())
     write.mockRejectedValueOnce(new Error('Clipboard locked'))
 
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     const result = await copyHandler?.({ sender: {} }, 'data:image/png;base64,YWJj')
@@ -227,11 +217,8 @@ describe('screenshotHandlers', () => {
   })
 
   it('rejects copy when data URL exceeds the size limit', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     const oversized = 'data:image/png;base64,' + 'A'.repeat(50 * 1024 * 1024)
@@ -246,12 +233,9 @@ describe('screenshotHandlers', () => {
   })
 
   it('restores the previous clipboard text after an image copy', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'previous user text' })])
     createFromDataURL.mockReturnValue(fakeImage())
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -270,7 +254,6 @@ describe('screenshotHandlers', () => {
   })
 
   it('restores a previous image instead of text when the clipboard held an image', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     read.mockResolvedValue([
       fakeItem(['image/png', 'text/plain'], {
         'image/png': 'previous image',
@@ -278,9 +261,7 @@ describe('screenshotHandlers', () => {
       })
     ])
     createFromDataURL.mockReturnValue(fakeImage())
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -293,7 +274,6 @@ describe('screenshotHandlers', () => {
   })
 
   it('restores HTML when the clipboard held rich text', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     read.mockResolvedValue([
       fakeItem(['text/plain', 'text/html'], {
         'text/plain': 'rich text',
@@ -301,9 +281,7 @@ describe('screenshotHandlers', () => {
       })
     ])
     createFromDataURL.mockReturnValue(fakeImage())
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -319,14 +297,11 @@ describe('screenshotHandlers', () => {
     // the stack forever. That pinned a NativeImage of the user's real clipboard
     // and, once the stack filled, left later sends overwriting the clipboard
     // with no way to restore it.
-    requireTrustedIpcSender.mockReturnValue(true)
     read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'previous user text' })])
     createFromDataURL.mockReturnValue(fakeImage())
     write.mockRejectedValue(new Error('clipboard locked'))
 
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -397,12 +372,9 @@ describe('screenshotHandlers', () => {
     }
 
     it('takes a single snapshot for a multi-image send and restores it once', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -427,12 +399,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('defers the write until the last scope unwinds (concurrent sends keep their clipboard image)', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -462,7 +431,6 @@ describe('screenshotHandlers', () => {
     })
 
     it('does not write an image when the clipboard carries an unsupported format', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       read.mockResolvedValue([
         fakeItem(['text/plain', 'text/uri-list'], {
           'text/plain': 'C:\\file.txt',
@@ -470,9 +438,7 @@ describe('screenshotHandlers', () => {
         })
       ])
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
 
@@ -484,12 +450,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('refuses a new scope after the user changed the clipboard during borrow', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const clipboard = useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -518,12 +481,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('refuses a new scope when a failed copy left a stale snapshot and the user changed the clipboard', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const clipboard = useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -546,12 +506,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('lets a new scope join after a failed copy when the clipboard is unchanged', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const clipboard = useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -575,12 +532,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('keeps text the user copied during a send instead of restoring the old snapshot', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -597,12 +551,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('does not write an image when the initial snapshot cannot be read', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       read.mockRejectedValue(new Error('clipboard unavailable'))
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
 
@@ -614,7 +565,6 @@ describe('screenshotHandlers', () => {
     })
 
     it('does not write an image when a clipboard flavour cannot be read', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       read.mockResolvedValue([
         {
           types: ['text/plain'],
@@ -622,9 +572,7 @@ describe('screenshotHandlers', () => {
         }
       ])
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
 
@@ -636,12 +584,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('does not restore over our image when new text landed beside it', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const clipboard = useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -658,12 +603,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('refuses the next image when the user changes the clipboard mid-send', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const clipboard = useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -682,12 +624,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('keeps a new image the user copied during a send', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -702,12 +641,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('keeps a clipboard the user cleared during a send', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -721,12 +657,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('restores a genuinely empty clipboard by clearing it', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       read.mockResolvedValue([])
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -738,14 +671,11 @@ describe('screenshotHandlers', () => {
     })
 
     it('distinguishes an unreadable clipboard from an empty one', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       read
         .mockResolvedValueOnce([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
         .mockRejectedValueOnce(new Error('clipboard unavailable'))
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -759,12 +689,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('reports a failed restore without pretending the clipboard was written', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })])
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -778,12 +705,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('restores the original when the last remaining scope never wrote an image', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const clipboard = useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -808,12 +732,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('does not consume the send snapshot when a later copy fails', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const clipboard = useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -840,12 +761,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('rejects unknown or malformed scopes without touching the clipboard', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       createFromDataURL.mockReturnValue(fakeImage())
       const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -872,12 +790,9 @@ describe('screenshotHandlers', () => {
     })
 
     it('returns the ledger to its baseline so later sends capture fresh state', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const clipboard = useStatefulClipboard()
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -913,13 +828,10 @@ describe('screenshotHandlers', () => {
     })
 
     it("serializes reservations and uses the first send's snapshot for a second scope", async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       useStatefulClipboard('previous user text')
       createFromDataURL.mockReturnValue(fakeImage())
 
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -956,7 +868,6 @@ describe('screenshotHandlers', () => {
       expect(await writtenText('text/plain', 2)).toBe('previous user text')
     })
     it('waits for an in-flight restore before reserving the next scope', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       let state: ClipboardItemLike[] = [
         fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })
       ]
@@ -979,9 +890,7 @@ describe('screenshotHandlers', () => {
         state = readable
       })
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -1019,7 +928,6 @@ describe('screenshotHandlers', () => {
     })
 
     it('keeps another app write out of the reservation-to-write gap', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const original = [fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })]
       let state = original
       const readGate = deferred<ClipboardItemLike[]>()
@@ -1034,9 +942,7 @@ describe('screenshotHandlers', () => {
         state = readable
       })
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
 
@@ -1056,7 +962,6 @@ describe('screenshotHandlers', () => {
     })
 
     it('does not update borrow state until the image is actually written', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const original = [fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })]
       let state = original
       const writeGate = deferred<void>()
@@ -1074,9 +979,7 @@ describe('screenshotHandlers', () => {
         state = readable
       })
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
       const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -1099,7 +1002,6 @@ describe('screenshotHandlers', () => {
     })
 
     it('checks ownership before a write retry', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       let state = [fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })]
       let writes = 0
       read.mockImplementation(async () => state)
@@ -1110,9 +1012,7 @@ describe('screenshotHandlers', () => {
         throw new Error('clipboard locked')
       })
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
 
@@ -1126,7 +1026,6 @@ describe('screenshotHandlers', () => {
     })
 
     it('queues a second scope behind an in-flight image write', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
       const original = [fakeItem(['text/plain'], { 'text/plain': 'orijinal metin' })]
       let state = original
       const writeGate = deferred<void>()
@@ -1145,9 +1044,7 @@ describe('screenshotHandlers', () => {
         state = readable
       })
       createFromDataURL.mockReturnValue(fakeImage())
-      const { registerScreenshotHandlers } =
-        await import('../../../features/screenshot/screenshotHandlers.js')
-      registerScreenshotHandlers()
+      await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
 
@@ -1168,7 +1065,6 @@ describe('screenshotHandlers', () => {
   })
 
   it('does not let a copy issued during an in-flight restore clobber the clipboard', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     read.mockResolvedValue([fakeItem(['text/plain'], { 'text/plain': 'previous user text' })])
     createFromDataURL.mockReturnValue(fakeImage())
 
@@ -1184,9 +1080,7 @@ describe('screenshotHandlers', () => {
           })
       )
 
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
     const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
@@ -1215,12 +1109,9 @@ describe('screenshotHandlers', () => {
   })
 
   it('captures the whole page when sender is trusted and window exists', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     const capturePage = vi.fn().mockResolvedValue({ toPNG: () => Buffer.from('page') })
     fromWebContents.mockReturnValue({ isDestroyed: () => false, webContents: { capturePage } })
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const captureHandler = getHandler(APP_CONFIG.IPC_CHANNELS.CAPTURE_SCREEN)
     const result = await captureHandler?.({ sender: {} })
@@ -1230,11 +1121,8 @@ describe('screenshotHandlers', () => {
   })
 
   it('returns null when window is missing or destroyed', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     fromWebContents.mockReturnValue(null)
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const captureHandler = getHandler(APP_CONFIG.IPC_CHANNELS.CAPTURE_SCREEN)
     expect(await captureHandler?.({ sender: {} })).toEqual({
@@ -1244,13 +1132,10 @@ describe('screenshotHandlers', () => {
   })
 
   it('returns null and rejects oversized rect dimensions', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     const capturePage = vi.fn()
     fromWebContents.mockReturnValue({ isDestroyed: () => false, webContents: { capturePage } })
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const captureHandler = getHandler(APP_CONFIG.IPC_CHANNELS.CAPTURE_SCREEN)
     expect(
@@ -1282,12 +1167,9 @@ describe('screenshotHandlers', () => {
   })
 
   it('captures a valid rect', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
     const capturePage = vi.fn().mockResolvedValue({ toPNG: () => Buffer.from('region') })
     fromWebContents.mockReturnValue({ isDestroyed: () => false, webContents: { capturePage } })
-    const { registerScreenshotHandlers } =
-      await import('../../../features/screenshot/screenshotHandlers.js')
-    registerScreenshotHandlers()
+    await registerHandlers()
 
     const captureHandler = getHandler(APP_CONFIG.IPC_CHANNELS.CAPTURE_SCREEN)
     const rect = { x: 0, y: 0, width: 800, height: 600 }
