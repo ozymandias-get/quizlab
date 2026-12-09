@@ -114,6 +114,19 @@ function isProfileTempWrite(filePath: unknown): boolean {
   return value.includes('bridge-profiles.json') && value.endsWith('.tmp')
 }
 
+/** Routes the release bridge's three read files in one mock implementation. */
+function mockBridgeReadFile(secretFileContent: string, profileError?: Error): void {
+  mockFsReadFile.mockImplementation(async (filePath: string) => {
+    const value = String(filePath)
+    if (value.endsWith('bridge-environment.json')) {
+      return JSON.stringify({ environment: 'prod' })
+    }
+    if (value.endsWith('bridge-secret.json')) return secretFileContent
+    if (value.endsWith('bridge-profiles.json') && profileError) throw profileError
+    throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
+  })
+}
+
 describe('NativeMessagingManager', () => {
   let manager: typeof import('../../../features/native-messaging/nativeMessagingManager.js').nativeMessagingManager
 
@@ -223,15 +236,7 @@ describe('NativeMessagingManager', () => {
 
     it('reuses a persisted secret', async () => {
       const persisted = 'a'.repeat(64)
-      mockFsReadFile.mockImplementation(async (filePath: string) => {
-        if (String(filePath).endsWith('bridge-environment.json')) {
-          return JSON.stringify({ environment: 'prod' })
-        }
-        if (String(filePath).endsWith('bridge-secret.json')) {
-          return JSON.stringify({ secret: persisted })
-        }
-        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
-      })
+      mockBridgeReadFile(JSON.stringify({ secret: persisted }))
 
       await manager.initialize()
 
@@ -245,19 +250,10 @@ describe('NativeMessagingManager', () => {
     })
 
     it('does not overwrite a profile file it could not read', async () => {
-      mockFsReadFile.mockImplementation(async (filePath: string) => {
-        const value = String(filePath)
-        if (value.endsWith('bridge-environment.json')) {
-          return JSON.stringify({ environment: 'prod' })
-        }
-        if (value.endsWith('bridge-secret.json')) {
-          return JSON.stringify({ secret: 'a'.repeat(64) })
-        }
-        if (value.endsWith('bridge-profiles.json')) {
-          throw Object.assign(new Error('the file is locked'), { code: 'EACCES' })
-        }
-        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
-      })
+      mockBridgeReadFile(
+        JSON.stringify({ secret: 'a'.repeat(64) }),
+        Object.assign(new Error('the file is locked'), { code: 'EACCES' })
+      )
 
       await manager.initialize()
       manager.markExtensionSeen('profile-a-1234', 'Ana Chrome')
@@ -271,14 +267,7 @@ describe('NativeMessagingManager', () => {
     })
 
     it('does not regenerate a corrupt pairing secret', async () => {
-      mockFsReadFile.mockImplementation(async (filePath: string) => {
-        const value = String(filePath)
-        if (value.endsWith('bridge-environment.json')) {
-          return JSON.stringify({ environment: 'prod' })
-        }
-        if (value.endsWith('bridge-secret.json')) return 'not a secret'
-        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
-      })
+      mockBridgeReadFile('not a secret')
 
       await manager.initialize()
 

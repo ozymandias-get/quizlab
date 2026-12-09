@@ -11,6 +11,8 @@ import { siteStrategyRuntime } from '@electron/features/automation/automationScr
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { guestStubPreamble } from './guestTestHelpers'
+
 interface HarnessOptions {
   /** Milliseconds the (stubbed) semantic scan is assumed to take. */
   semanticCostMs?: number
@@ -186,25 +188,7 @@ describe('trySemanticFallback button scoping', () => {
    * önceliklendirmesinden anlaşılır.
    */
   const buildHarness = () => `() => {
-    const uniqueStrings = (arr) => Array.from(new Set((arr || []).filter(Boolean)));
-    const uniqueElements = (arr) => Array.from(new Set(arr));
-    const now = () => Date.now();
-    const roundMs = (v) => Math.round(v);
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const CONFIDENCE_THRESHOLD_MEDIUM = 40;
-    const CONFIDENCE_THRESHOLD_HIGH = 70;
-    const getSearchRoots = () => [document];
-    const getAutomationCache = () => ({ elements: {}, pageUrl: location.href });
-    const isReadyForInteraction = (el) => !!el && el.isConnected;
-    const computeConfidenceScore = () => ({ score: 50, level: 'medium' });
-    const findUniqueSelectorMatch = () => ({ element: null, matchedSelector: null, strategy: 'none' });
-    const findElementByFingerprint = () => null;
-    const cacheElement = () => {};
-    const getCachedElement = () => null;
-    const invalidateCacheEntry = () => {};
-    const tryChatGptComposerFallback = () => null;
-    const tryGeminiComposerFallback = () => null;
-    const tryGeminiButtonFallback = () => null;
+    ${guestStubPreamble({ score: 50, level: 'medium', medium: 40, high: 70, uniqueElements: true })}
     ${selectorRepairRuntime}
     ${siteStrategyRuntime}
     ${selectorEngine}

@@ -475,32 +475,22 @@ describe('local-pdf:// protocol handler', () => {
   })
 
   describe('invalid range (416)', () => {
-    it('returns 416 with bytes */N for out-of-bounds start', async () => {
-      await loadAndRegister()
-      const streamUrl = await registerTestPdf('/test/file.pdf', { size: 1000 })
-
-      const response = await getProtocolHandler()(
-        makeRequest(streamUrl, { range: 'bytes=2000-3000' })
-      )
-
-      expect(response.status).toBe(416)
-      expect(response.headers.get('content-range')).toBe('bytes */1000')
-      expect(createReadStreamMock).not.toHaveBeenCalled()
-    })
-
-    it('closes the file descriptor when the range is invalid', async () => {
+    // Every unparseable/out-of-bounds range: 416 with bytes */N, no stream,
+    // and the opened descriptor closed (repeated invalid ranges must not leak).
+    it.each([
+      ['out-of-bounds start', 'bytes=2000-3000'],
+      ['reversed range (start > end)', 'bytes=500-100'],
+      ['malformed range header', 'chunks=0-99']
+    ])('returns 416 for %s and closes the descriptor', async (_label, range) => {
       await loadAndRegister()
       const streamUrl = await registerTestPdf('/test/file.pdf', { size: 1000 })
       closeFdMock.mockClear()
 
-      const response = await getProtocolHandler()(
-        makeRequest(streamUrl, { range: 'bytes=2000-3000' })
-      )
+      const response = await getProtocolHandler()(makeRequest(streamUrl, { range }))
 
       expect(response.status).toBe(416)
+      expect(response.headers.get('content-range')).toBe('bytes */1000')
       expect(createReadStreamMock).not.toHaveBeenCalled()
-      // No stream was created, so the handler must close the descriptor it
-      // opened; repeated invalid ranges must not leak descriptors.
       expect(closeFdMock).toHaveBeenCalledTimes(1)
     })
 
@@ -514,27 +504,6 @@ describe('local-pdf:// protocol handler', () => {
       expect(response.status).toBe(206)
       expect(createReadStreamMock).toHaveBeenCalledTimes(1)
       expect(closeFdMock).not.toHaveBeenCalled()
-    })
-
-    it('returns 416 for reversed range (start > end)', async () => {
-      await loadAndRegister()
-      const streamUrl = await registerTestPdf('/test/file.pdf', { size: 1000 })
-
-      const response = await getProtocolHandler()(
-        makeRequest(streamUrl, { range: 'bytes=500-100' })
-      )
-
-      expect(response.status).toBe(416)
-      expect(createReadStreamMock).not.toHaveBeenCalled()
-    })
-
-    it('returns 416 for malformed range header', async () => {
-      await loadAndRegister()
-      const streamUrl = await registerTestPdf('/test/file.pdf')
-
-      const response = await getProtocolHandler()(makeRequest(streamUrl, { range: 'chunks=0-99' }))
-
-      expect(response.status).toBe(416)
     })
 
     it('returns 206 for suffix-only range (bytes=-N) with the trailing N bytes', async () => {
