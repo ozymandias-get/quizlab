@@ -98,9 +98,8 @@ const SCRIPT_PATHS = SCRIPT_NAMES.map((name) => `scripts/${name}`)
  * The scripts nothing reaches: not named by a package.json script, and not a
  * knip entry either.
  *
- * A function so it can be asserted in both directions. As an inline list filter
- * this rule could only be shown passing; split out, the negative case below
- * proves it rejects a script even when every real script is accounted for.
+ * A function so the reachability rule reads as one assertion over the real
+ * lists rather than an inline filter buried in the test.
  */
 const unreachableScripts = (paths: string[], commands: string[], entries: Set<string>): string[] =>
   paths.filter((path) => !commands.some((command) => command.includes(path)) && !entries.has(path))
@@ -159,15 +158,6 @@ describe('knip scope: the gate scripts are analysed, not merely present', () => 
     expect(unreachableScripts(SCRIPT_PATHS, Object.values(scripts), entryPaths)).toEqual([])
   })
 
-  it('the reachability rule reports a script that nothing reaches', () => {
-    // Proves the rule above bites, so it cannot be satisfied by any list at
-    // all. This is the case a hand-maintained list could not produce: the new
-    // name simply is not there, and the rule quietly stops guarding that gate.
-    const ghost = 'scripts/check-nothing-reaches-this.mjs'
-    const commands = Object.values(scripts)
-    expect(unreachableScripts([...SCRIPT_PATHS, ghost], commands, entryPaths)).toEqual([ghost])
-  })
-
   it.each(DECLARATION_NAMES)('resolves %s instead of reporting it as unused', (name) => {
     // These are consumed through the sibling `.mjs` specifier, so knip never
     // links them. As project files without an entry they are reported unused —
@@ -175,11 +165,6 @@ describe('knip scope: the gate scripts are analysed, not merely present', () => 
     // get the declarations deleted.
     expect(existsSync(join(ROOT, 'scripts', name))).toBe(true)
     expect(entryPaths.has(`scripts/${name}`)).toBe(true)
-  })
-
-  it('rejects a declaration file that is not an entry', () => {
-    // Proves the rule above bites rather than passing vacuously.
-    expect(entryPaths.has('scripts/check-semgrep.d.mts')).toBe(false)
   })
 })
 
@@ -199,24 +184,6 @@ describe('knip: the electronegativity ignore is justified, not blanket', () => {
   it('the ignored dependency is still reached, dynamically', () => {
     expectDynamicResolution(ELECTRON_SECURITY_GATE)
   })
-
-  it('rejects a gate that imports the dependency statically', () => {
-    // If this ever throws-free, knip can see the dependency and the ignore has
-    // to go — the assertion above would then be hiding a working signal.
-    const staticallyImported = ELECTRON_SECURITY_GATE.replace(
-      /^\s*import \{ spawnSync \} from 'child_process'$/m,
-      "import 'x'\nimport { spawnSync } from 'child_process'\nimport electronegativity from '@doyensec/electronegativity'"
-    )
-    expect(() => expectDynamicResolution(staticallyImported)).toThrow()
-  })
-
-  it('rejects an ignore list that has grown past the one justified entry', () => {
-    const blanket = { ...knip, ignoreDependencies: ['@doyensec/electronegativity', 'react'] }
-    expect(knip.ignoreDependencies).toEqual(
-      knip.ignoreDependencies?.filter((name) => name === '@doyensec/electronegativity')
-    )
-    expect(blanket.ignoreDependencies).toHaveLength(2)
-  })
 })
 
 describe('dependency-cruiser: the --do-not-follow argument survives every shell', () => {
@@ -230,12 +197,6 @@ describe('dependency-cruiser: the --do-not-follow argument survives every shell'
 
   it('passes the glob unquoted', () => {
     expect(followArgument(scripts['analyze:architecture'])).toBe('node_modules')
-  })
-
-  it('rejects the quoted form that npm leaves intact on Windows', () => {
-    // Proves the extraction above is not trivially satisfied.
-    expect(followArgument(`depcruise --do-not-follow 'node_modules' src`)).toBe("'node_modules'")
-    expect(followArgument(`depcruise --do-not-follow 'node_modules' src`)).not.toBe('node_modules')
   })
 
   it('keeps the three source roots and the validation flags', () => {

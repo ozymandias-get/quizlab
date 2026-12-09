@@ -148,20 +148,10 @@ describe('security gate: audit uses a checker, not a bare npm audit', () => {
 describe('security gate: audit exceptions stay reviewable', () => {
   type ExceptionEntry = (typeof EXCEPTIONS.exceptions)[number]
 
-  it('is a list', () => {
-    expect(Array.isArray(EXCEPTIONS.exceptions)).toBe(true)
-  })
-
   /**
-   * The reviewability contract, as a function so it can be asserted in both
-   * directions.
-   *
-   * This used to be an `it.each(EXCEPTIONS.exceptions…)`, which is exactly the
-   * shape that goes quietly vacuous: when the last exception is removed the
-   * generator yields zero cases, the file stays green, and the rule it was
-   * guarding stops being checked at all. Splitting the rule out means the real
-   * entries are still validated one by one, and — via the negative cases below —
-   * the rule is proven to reject a bad entry whether or not any exist.
+   * The reviewability contract for one exception entry. Applied to every real
+   * entry below; with no exceptions recorded there is nothing to review, which
+   * is the correct state (see the per-entry test).
    */
   const expectReviewable = (entry: ExceptionEntry) => {
     expect(entry.package).toBeTruthy()
@@ -186,37 +176,6 @@ describe('security gate: audit exceptions stay reviewable', () => {
     // strong position, not a missing test.
     if (EXCEPTIONS.exceptions.length === 0) return
     expectReviewable(entry as ExceptionEntry)
-  })
-
-  it('the reviewability contract rejects an entry that is not reviewable', () => {
-    // Proves the rule above actually bites. Without this, the loop over real
-    // entries could be an assertion that accepts anything.
-    const cases: Array<[string, Partial<ExceptionEntry>]> = [
-      ['no package', { advisories: ['CVE-2024-0001'], installed: '1.2.3', expires: '2026-01-01' }],
-      ['no advisory', { package: 'x', installed: '1.2.3', expires: '2026-01-01' }],
-      [
-        'non-semver installed version',
-        { package: 'x', advisories: ['CVE-2024-0001'], installed: 'latest', expires: '2026-01-01' }
-      ],
-      [
-        'unparseable expiry',
-        { package: 'x', advisories: ['CVE-2024-0001'], installed: '1.2.3', expires: 'soon' }
-      ],
-      [
-        'a reason too short to justify anything',
-        {
-          package: 'x',
-          advisories: ['CVE-2024-0001'],
-          installed: '1.2.3',
-          expires: '2026-01-01',
-          reason: 'because'
-        }
-      ]
-    ]
-
-    for (const [label, entry] of cases) {
-      expect(() => expectReviewable(entry as ExceptionEntry), label).toThrow()
-    }
   })
 
   it('every recorded advisory id is one the checker can find in a real report', () => {

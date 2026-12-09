@@ -228,6 +228,20 @@ describe('classifyRepairEligibility', () => {
     )
     expect(classifyRepairEligibility({ ...buttonBase, strategy: 'semantic' }).eligible).toBe(true)
   })
+
+  it('gates an eligible siteStrategy input recovery like other recoveries', () => {
+    expect(classifyRepairEligibility({ ...ELIGIBLE_BASE, strategy: 'siteStrategy' })).toEqual({
+      eligible: true,
+      reason: 'eligible'
+    })
+  })
+
+  it('refuses to promote a siteStrategy button recovery', () => {
+    const buttonBase = { ...ELIGIBLE_BASE, kind: 'button' as const }
+    expect(classifyRepairEligibility({ ...buttonBase, strategy: 'siteStrategy' }).eligible).toBe(
+      false
+    )
+  })
 })
 
 describe('candidate identity', () => {
