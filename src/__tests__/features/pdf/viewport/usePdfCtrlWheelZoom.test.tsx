@@ -77,23 +77,18 @@ describe('usePdfCtrlWheelZoom', () => {
   })
 
   describe('registration', () => {
-    it('registers the listener in the capture phase and as non-passive', () => {
+    it('registers the listener in the capture phase and removes it with the same options', () => {
       const addSpy = vi.spyOn(harness.el, 'addEventListener')
-
-      mount(harness.ref, zoomTo)
-
-      const call = addSpy.mock.calls.find(([type]) => type === 'wheel')
-      expect(call?.[2]).toEqual({ passive: false, capture: true })
-    })
-
-    it('removes the listener with the same options on unmount', () => {
       const removeSpy = vi.spyOn(harness.el, 'removeEventListener')
       const { unmount } = mount(harness.ref, zoomTo)
 
+      const addCall = addSpy.mock.calls.find(([type]) => type === 'wheel')
+      expect(addCall?.[2]).toEqual({ passive: false, capture: true })
+
       unmount()
 
-      const call = removeSpy.mock.calls.find(([type]) => type === 'wheel')
-      expect(call?.[2]).toEqual({ passive: false, capture: true })
+      const removeCall = removeSpy.mock.calls.find(([type]) => type === 'wheel')
+      expect(removeCall?.[2]).toEqual({ passive: false, capture: true })
     })
 
     it('does not register anything while disabled', () => {
@@ -322,7 +317,7 @@ describe('usePdfCtrlWheelZoom', () => {
       }
     })
 
-    it('measures the throttle window with the current scale each time', () => {
+    it('bases each throttled step on the mounted scale, not an accumulated one', () => {
       vi.useFakeTimers()
       try {
         mount(harness.ref, zoomTo, { scaleFactor: 1 })

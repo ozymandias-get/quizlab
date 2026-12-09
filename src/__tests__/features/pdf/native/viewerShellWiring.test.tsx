@@ -147,7 +147,7 @@ afterEach(() => {
 })
 
 describe('PdfViewerDocument renderer wiring', () => {
-  it('passes the very same functions the controller exposes', () => {
+  it('passes the controller functions by identity and distinct refs per surface', () => {
     renderDocument()
 
     // Identity against the controller, not merely "is a function". The controller
@@ -163,10 +163,6 @@ describe('PdfViewerDocument renderer wiring', () => {
     expect(toolbar.onNextPage).toBe(controller.goToNextPage)
     expect(toolbar.currentPage).toBe(controller.currentPage)
     expect(toolbar.totalPages).toBe(controller.totalPages)
-  })
-
-  it('hands the viewer a distinct ref for each surface it mounts into', () => {
-    renderDocument()
 
     // The canvas, the text layer, the annotation layer and the search overlay are four
     // separate mount points owned by the shell, because they only exist while the native
@@ -207,20 +203,12 @@ describe('PdfViewerDocument renderer wiring', () => {
     expect(screen.queryByTestId('pdf-pan-mode-badge')).not.toBeInTheDocument()
   })
 
-  it('mounts one toolbar, one viewer and one container', () => {
-    renderDocument()
-
-    // The renderer switch lives in `PdfViewerDocument`, so exactly one of each can
-    // ever exist. `native-viewer` being present is also the positive statement that
-    // the native viewer is what the shell renders.
-    expect(screen.getByTestId('native-viewer')).toBeInTheDocument()
-    expect(screen.getAllByTestId('pdf-toolbar')).toHaveLength(1)
-    expect(document.querySelectorAll('.pdf-viewer-container')).toHaveLength(1)
-  })
-
   it('keeps the toolbar out of the viewer area the page is centered inside', () => {
     renderDocument()
 
+    // The renderer switch lives in `PdfViewerDocument`, so exactly one
+    // container can ever exist.
+    expect(document.querySelectorAll('.pdf-viewer-container')).toHaveLength(1)
     const viewerArea = document.querySelector('.pdf-viewer-container')
     const toolbar = screen.getByTestId('pdf-toolbar')
 

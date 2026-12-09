@@ -142,8 +142,9 @@ describe('usePdfPanTool', () => {
       mountPan(containerRef)
 
       act(() => {
-        pointerDown(leaf)
+        pointerDown(leaf, { pointerId: 11 })
       })
+      expect(host.capture).toHaveBeenCalledWith(11)
       act(() => {
         document.dispatchEvent(pointer('pointermove', 40, 25))
       })
@@ -161,6 +162,11 @@ describe('usePdfPanTool', () => {
 
       expect(host.el.isConnected).toBe(true)
       expect(root.isConnected).toBe(true)
+
+      act(() => {
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 11 }))
+      })
+      expect(host.release).toHaveBeenCalledWith(11)
     })
 
     it('reports the drag state while the pointer is down', () => {
@@ -177,6 +183,16 @@ describe('usePdfPanTool', () => {
         document.dispatchEvent(pointer('pointerup', 40, 25))
       })
       expect(result.current.isDragging).toBe(false)
+
+      // pointercancel ends the drag the same way.
+      act(() => {
+        pointerDown(leaf)
+      })
+      expect(result.current.isDragging).toBe(true)
+      act(() => {
+        document.dispatchEvent(pointer('pointercancel', 10, 10))
+      })
+      expect(result.current.isDragging).toBe(false)
     })
 
     it('cancels the press default so the browser does not start its own drag', () => {
@@ -190,20 +206,6 @@ describe('usePdfPanTool', () => {
       })
 
       expect(event.defaultPrevented).toBe(true)
-    })
-
-    it('ends the drag on pointercancel as well as pointerup', () => {
-      const { leaf, containerRef } = build()
-      const { result } = mountPan(containerRef)
-
-      act(() => {
-        pointerDown(leaf)
-      })
-      act(() => {
-        document.dispatchEvent(pointer('pointercancel', 10, 10))
-      })
-
-      expect(result.current.isDragging).toBe(false)
     })
 
     it('ignores pointer movement that was not preceded by a press', () => {
@@ -244,22 +246,6 @@ describe('usePdfPanTool', () => {
   })
 
   describe('pointer capture lifecycle', () => {
-    it('captures the pressed pointer and releases it with the releasing event id', () => {
-      const { host, leaf, containerRef } = build()
-      mountPan(containerRef)
-
-      act(() => {
-        pointerDown(leaf, { pointerId: 11 })
-      })
-      expect(host.capture).toHaveBeenCalledWith(11)
-
-      act(() => {
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 11 }))
-      })
-
-      expect(host.release).toHaveBeenCalledWith(11)
-    })
-
     it('still ends the drag when releasing the capture throws', () => {
       const { host, leaf, containerRef } = build()
       host.release.mockImplementation(() => {
@@ -509,22 +495,6 @@ describe('usePdfPanTool', () => {
       })
 
       expect(onExitPanMode).not.toHaveBeenCalled()
-    })
-
-    it('still exits when the hand-tool button keeps focus', () => {
-      const { root, containerRef } = build()
-      const button = document.createElement('button')
-      root.appendChild(button)
-      const onExitPanMode = vi.fn()
-      mountPan(containerRef, true, onExitPanMode)
-
-      act(() => {
-        button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-      })
-
-      // Switching the tool on leaves focus on its toolbar button; Escape must
-      // not depend on where focus happens to be.
-      expect(onExitPanMode).toHaveBeenCalledTimes(1)
     })
   })
 

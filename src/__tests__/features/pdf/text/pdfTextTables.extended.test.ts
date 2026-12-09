@@ -138,12 +138,16 @@ describe('pdf tables — Adjuvan Analjezikler (real geometry)', () => {
 })
 
 describe('pdf tables — long cells and table shape', () => {
-  it('keeps a cell longer than 45 characters as a table cell', () => {
+  it('keeps a cell longer than 100 characters as a table cell', () => {
+    const longCell =
+      'Bu hücre yüz karakterden uzun olmasına rağmen tablo hücresi olarak kalmalı ve satır ilişkisi korunmalıdır.'
+    expect(longCell.length).toBeGreaterThan(100)
+
     const text = page([
       run('Bulgu', 50, 100, 80),
       run('Açıklama', 220, 100, 240),
       run('Ateş', 50, 120, 80),
-      run('Kırk beş karakterden uzun bir açıklama hücresi burada', 220, 120, 240),
+      run(longCell, 220, 120, 240),
       run('Nabız', 50, 140, 80),
       run('Kısa açıklama', 220, 140, 120),
       run('Solunum', 50, 160, 80),
@@ -153,30 +157,10 @@ describe('pdf tables — long cells and table shape', () => {
     expect(text).toBe(
       '| Bulgu | Açıklama |\n' +
         '| --- | --- |\n' +
-        '| Ateş | Kırk beş karakterden uzun bir açıklama hücresi burada |\n' +
+        `| Ateş | ${longCell} |\n` +
         '| Nabız | Kısa açıklama |\n' +
         '| Solunum | Bir başka açıklama |'
     )
-  })
-
-  it('keeps a cell longer than 100 characters as a table cell', () => {
-    const longCell =
-      'Bu hücre yüz karakterden uzun olmasına rağmen tablo hücresi olarak kalmalı ve satır ilişkisi korunmalıdır.'
-    expect(longCell.length).toBeGreaterThan(100)
-
-    const text = page([
-      run('İlaç', 50, 100, 80),
-      run('Yan etki', 220, 100, 240),
-      run('Gabapentin', 50, 120, 80),
-      run(longCell, 220, 120, 240),
-      run('Amitriptilin', 50, 140, 80),
-      run('Antikolinerjik etkiler', 220, 140, 160),
-      run('Klonidin', 50, 160, 80),
-      run('Sedasyon', 220, 160, 120)
-    ])
-
-    expect(text).toContain(`| Gabapentin | ${longCell} |`)
-    expect(text).toContain('| --- | --- |')
   })
 
   it('keeps a header with a larger, bolder font attached to its data rows', () => {
