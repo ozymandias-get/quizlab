@@ -21,7 +21,7 @@ describe('resolveSendOutcome — cancellation', () => {
     // "mutasyon yok" sayılamaz.
     const outcome = resolveSendOutcome({ success: false, error: 'cancelled' })
 
-    expect(outcome.resendSafe).toBe(false)
+    expect(outcome.isResendSafe).toBe(false)
     expect(outcome.kind).toBe('incomplete')
     expect(outcome.errorCode).toBe('cancelled')
   })
@@ -33,7 +33,7 @@ describe('resolveSendOutcome — cancellation', () => {
       stage: 'not_started'
     })
 
-    expect(outcome.resendSafe).toBe(true)
+    expect(outcome.isResendSafe).toBe(true)
     expect(outcome.kind).toBe('failed')
     expect(outcome.errorCode).toBe('cancelled_before_send')
   })
@@ -48,7 +48,7 @@ describe('resolveSendOutcome — stage, not error text, decides retry', () => {
     })
 
     expect(outcome.kind).toBe('failed')
-    expect(outcome.resendSafe).toBe(true)
+    expect(outcome.isResendSafe).toBe(true)
   })
 
   it('never resends the same code when an earlier image already landed', () => {
@@ -60,14 +60,14 @@ describe('resolveSendOutcome — stage, not error text, decides retry', () => {
     })
 
     expect(outcome.kind).toBe('incomplete')
-    expect(outcome.resendSafe).toBe(false)
+    expect(outcome.isResendSafe).toBe(false)
   })
 
   it('keeps autosend_failed_draft_saved incomplete', () => {
     const outcome = resolveSendOutcome({ success: false, error: 'autosend_failed_draft_saved' })
 
     expect(outcome.kind).toBe('incomplete')
-    expect(outcome.resendSafe).toBe(false)
+    expect(outcome.isResendSafe).toBe(false)
   })
 
   it('never resends a fully written target that failed only at submit', () => {
@@ -81,7 +81,7 @@ describe('resolveSendOutcome — stage, not error text, decides retry', () => {
     })
 
     expect(outcome.kind).toBe('incomplete')
-    expect(outcome.resendSafe).toBe(false)
+    expect(outcome.isResendSafe).toBe(false)
   })
 
   it('keeps a fully-reverted rollback safely retryable', () => {
@@ -94,7 +94,7 @@ describe('resolveSendOutcome — stage, not error text, decides retry', () => {
     })
 
     expect(outcome.kind).toBe('failed')
-    expect(outcome.resendSafe).toBe(true)
+    expect(outcome.isResendSafe).toBe(true)
   })
 
   it('treats a busy rejection as not-an-error and leaves state untouched', () => {
@@ -111,7 +111,7 @@ describe('resolveSendOutcome — stage, not error text, decides retry', () => {
     const outcome = resolveSendOutcome({ success: false, error: 'webview_not_ready' })
 
     expect(outcome.kind).toBe('failed')
-    expect(outcome.resendSafe).toBe(true)
+    expect(outcome.isResendSafe).toBe(true)
   })
 })
 
@@ -139,7 +139,7 @@ describe('resolveSendOutcome — success shapes', () => {
 
       expect(outcome.kind).toBe('incomplete')
       // Kanıt yok → "mutasyon yok" denemez; en kötü ihtimal mükerrer mesaj.
-      expect(outcome.resendSafe).toBe(false)
+      expect(outcome.isResendSafe).toBe(false)
       expect(outcome.feedback).toBe('incomplete')
       expect(outcome.errorCode).toBe('unknown_error')
     }
@@ -152,7 +152,7 @@ describe('resolveSendOutcome — success shapes', () => {
       kind: 'incomplete',
       feedback: 'incomplete',
       errorCode: 'unknown_error',
-      resendSafe: false
+      isResendSafe: false
     })
   })
 })
@@ -172,12 +172,12 @@ describe('resolveSendOutcome — a stage still decides retry without an error co
     ['applied', 'incomplete', false, 'incomplete'],
     ['uncertain', 'incomplete', false, 'incomplete']
   ] as const)(
-    'reads stage %s without an error code as %s (resendSafe=%s, feedback=%s)',
+    'reads stage %s without an error code as %s (isResendSafe=%s, feedback=%s)',
     (stage, expectedKind, expectedResendSafe, expectedFeedback) => {
       const outcome = resolveSendOutcome({ success: false, stage })
 
       expect(outcome.kind).toBe(expectedKind)
-      expect(outcome.resendSafe).toBe(expectedResendSafe)
+      expect(outcome.isResendSafe).toBe(expectedResendSafe)
       // Kullanıcı "nerede durduğunu" bilmeli: hazırlandı, gönderilmedi.
       expect(outcome.feedback).toBe(expectedFeedback)
     }
@@ -207,7 +207,7 @@ describe('resolveSendOutcome - submit delivery confirmation', () => {
       submitOutcome: 'delivery_unconfirmed'
     })
 
-    expect(outcome.resendSafe).toBe(false)
+    expect(outcome.isResendSafe).toBe(false)
   })
 
   it('keeps silent success for an observed submit', () => {
@@ -219,7 +219,7 @@ describe('resolveSendOutcome - submit delivery confirmation', () => {
 
     expect(outcome.kind).toBe('delivered')
     expect(outcome.feedback).toBe('idle')
-    expect(outcome.resendSafe).toBe(true)
+    expect(outcome.isResendSafe).toBe(true)
   })
 
   it.each([
@@ -233,7 +233,7 @@ describe('resolveSendOutcome - submit delivery confirmation', () => {
 
     expect(outcome.feedback).toBe('incomplete')
     expect(outcome.errorCode).toBe(expectedErrorCode)
-    expect(outcome.resendSafe).toBe(false)
+    expect(outcome.isResendSafe).toBe(false)
   })
 
   it('reads input_only as staged even when mode is missing', () => {
@@ -241,6 +241,6 @@ describe('resolveSendOutcome - submit delivery confirmation', () => {
 
     expect(outcome.kind).toBe('staged')
     expect(outcome.feedback).toBe('idle')
-    expect(outcome.resendSafe).toBe(true)
+    expect(outcome.isResendSafe).toBe(true)
   })
 })

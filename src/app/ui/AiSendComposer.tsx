@@ -226,7 +226,7 @@ function AiSendComposer({
     if (!isOpen) return
 
     const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Element | null
+      const target = event.target instanceof Element ? event.target : null
       if (!target || dockRef.current?.contains(target)) return
       if (target.closest(PORTAL_SURFACE_SELECTOR)) return
       // Açık bir modal (ör. temizleme onayı) kendi katmanını yönetir. Dock'un

@@ -135,13 +135,13 @@ export class SiteSessionService {
   /** The list of the sites, read from the state and from the sessions. */
   private async buildList(): Promise<SiteSessionListResult> {
     const [targets, state] = await Promise.all([this.deps.loadTargets(), this.deps.config.read()])
-    const extensionConnected = this.deps.isExtensionConnected()
-    const extensionVersionOk = this.deps.isExtensionVersionOk()
+    const hasExtensionConnected = this.deps.isExtensionConnected()
+    const hasExtensionVersionOk = this.deps.isExtensionVersionOk()
 
     const views = await Promise.all(
       targets.map(async (target) => {
         const targetState = state.targets[target.siteId]
-        const enabled = targetState?.enabled === true
+        const isEnabled = targetState?.enabled === true
         const lastResult = targetState?.lastResult ?? null
         const importedAt = targetState?.importedAt ?? null
         const lastError = targetState?.lastError ?? null
@@ -150,18 +150,22 @@ export class SiteSessionService {
           this.deps.resolveSession
         )
         const status = deriveSiteSessionStatus({
-          enabled,
-          extensionConnected,
-          extensionVersionOk,
+          enabled: isEnabled,
+          extensionConnected: hasExtensionConnected,
+          extensionVersionOk: hasExtensionVersionOk,
           lastResult,
           hasLocalCookieData,
           authMode: getSiteSessionAuthMode(target.siteId)
         })
-        return toSiteSessionView(target, enabled, status, importedAt, lastError)
+        return toSiteSessionView(target, isEnabled, status, importedAt, lastError)
       })
     )
 
-    return { views, extensionConnected, extensionVersionOk }
+    return {
+      views,
+      extensionConnected: hasExtensionConnected,
+      extensionVersionOk: hasExtensionVersionOk
+    }
   }
 
   /**
@@ -435,7 +439,7 @@ export class SiteSessionService {
     const clearedSiteIds: string[] = []
     const failedSiteIds: string[] = []
     const failedWipes: Record<string, NonNullable<SiteSessionActionResult['partial']>> = {}
-    let readFailed = false
+    let hasReadFailed = false
     try {
       const [targets, state] = await Promise.all([this.deps.loadTargets(), this.deps.config.read()])
       for (const target of targets) {
@@ -459,9 +463,9 @@ export class SiteSessionService {
       Logger.warn('[SiteSession] The imported sessions could not be cleared:', error)
       // The target list itself could not be read: nothing is known to be
       // cleared, so the caller must not claim any site is safe.
-      readFailed = true
+      hasReadFailed = true
     }
-    return { clearedSiteIds, failedSiteIds, failedWipes, readFailed }
+    return { clearedSiteIds, failedSiteIds, failedWipes, readFailed: hasReadFailed }
   }
 
   /** The site with this id, or null when the app does not know it. */

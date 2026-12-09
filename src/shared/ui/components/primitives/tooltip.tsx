@@ -237,8 +237,8 @@ function Tooltip({
 }: TooltipProps) {
   const providerDelay = React.use(TooltipDelayContext)
   const isControlled = openProp !== undefined
-  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false)
-  const rawOpen = isControlled ? openProp : uncontrolledOpen
+  const [isUncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen ?? false)
+  const rawOpen = isControlled ? openProp : isUncontrolledOpen
   const isOpen = !disabled && rawOpen
 
   const setOpen = React.useCallback(

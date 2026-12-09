@@ -37,16 +37,16 @@ function resolveRow(config: AiSelectorConfig | null, kind: SelectorRepairKind): 
 
   const lastRepair = config?.lastRepair
   const lastSelector = kind === 'input' ? lastRepair?.inputSelector : lastRepair?.buttonSelector
-  const repaired = Boolean(lastSelector) && primary === lastSelector
+  const isRepaired = Boolean(lastSelector) && primary === lastSelector
   const staged = config?.repair?.[kind] ?? null
 
   return {
     kind,
     labelKey: kind === 'input' ? 'input_label' : 'button_label',
     hasLocator,
-    repaired,
-    confidenceLevel: repaired ? (staged?.confidenceLevel ?? 'high') : null,
-    repairedAt: repaired ? (lastRepair?.repairedAt ?? null) : null,
+    repaired: isRepaired,
+    confidenceLevel: isRepaired ? (staged?.confidenceLevel ?? 'high') : null,
+    repairedAt: isRepaired ? (lastRepair?.repairedAt ?? null) : null,
     awaitingPromotion: Boolean(staged)
   }
 }

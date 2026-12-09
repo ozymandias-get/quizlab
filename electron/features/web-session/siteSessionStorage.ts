@@ -383,8 +383,8 @@ export async function importSiteSessionStorage(
         ? Math.max(0, Math.min(entries.length, Number(result.written)))
         : 0
     const hasChanged = isReadable ? result.changed === true : written > 0
-    const rolledBack = isReadable && result.rolledBack === true
-    const rollbackFailed = isReadable && result.rollbackFailed === true
+    const isRolledBack = isReadable && result.rolledBack === true
+    const hasRollbackFailed = isReadable && result.rollbackFailed === true
     const scriptError = isReadable && typeof result.error === 'string' ? result.error : undefined
     // The isolated script owns this code; anything else is treated as the
     // generic write failure so a page cannot invent a code of its own.
@@ -392,7 +392,7 @@ export async function importSiteSessionStorage(
     const isWriteConfirmed = written === entries.length && safeScriptError === undefined
     // A rollback that the script verified is a clean failure. Anything that
     // changed the store without a verified rollback is uncertain.
-    const uncertain = !isReadable || (hasChanged && !rolledBack && !isWriteConfirmed)
+    const isUncertain = !isReadable || (hasChanged && !isRolledBack && !isWriteConfirmed)
 
     let hasFlushFailed = false
     try {
@@ -413,15 +413,15 @@ export async function importSiteSessionStorage(
     return {
       written,
       failed: Math.max(0, entries.length - written),
-      ...(rolledBack ? { rolledBack } : {}),
-      ...(rollbackFailed ? { rollbackFailed } : {}),
-      ...(uncertain ? { uncertain } : {}),
+      ...(isRolledBack ? { rolledBack: isRolledBack } : {}),
+      ...(hasRollbackFailed ? { rollbackFailed: hasRollbackFailed } : {}),
+      ...(isUncertain ? { uncertain: isUncertain } : {}),
       ...(!isWriteConfirmed ? { error: safeScriptError ?? 'write_failed' } : {})
     }
   } catch (error) {
     const code = safeErrorCode(error)
     Logger.warn(`[SiteSessionStorage] The storage of "${origin}" could not be written (${code}).`)
-    const uncertain =
+    const isUncertain =
       hasWriteStarted &&
       (code === 'write_timeout' ||
         code === 'renderer_gone' ||
@@ -430,7 +430,7 @@ export async function importSiteSessionStorage(
     return {
       written: 0,
       failed: entries.length,
-      ...(uncertain ? { uncertain: true } : {}),
+      ...(isUncertain ? { uncertain: true } : {}),
       error: code
     }
   } finally {

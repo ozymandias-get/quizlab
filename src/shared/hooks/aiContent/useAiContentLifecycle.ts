@@ -175,10 +175,10 @@ export function useAiContentLifecycle({
           hasInitiallyLoadedRef.current = false
           setHasLoadedOnce(false)
         }
-        const loading = event.isLoading
+        const isEventLoading = event.isLoading
         // Once the view has settled the splash must not come back for a later
         // navigation — same rule as `did-start-loading`.
-        if (!(loading && hasInitiallyLoadedRef.current)) setIsLoading(loading)
+        if (!(isEventLoading && hasInitiallyLoadedRef.current)) setIsLoading(isEventLoading)
         reportUrl(event.currentUrl)
 
         // The recorded failure is the *last attempt's*, so it survives until a new

@@ -75,10 +75,10 @@ export function useTabStripReorder({ onReorder }: UseTabStripReorderOptions) {
     const tabId = tabEl.getAttribute(TAB_DRAG_ID_ATTR) ?? ''
     if (!tabId || tabId === active) return
     const rect = tabEl.getBoundingClientRect()
-    const placeAfter = event.clientX > rect.left + rect.width / 2
+    const isPlaceAfter = event.clientX > rect.left + rect.width / 2
     const current = dropTargetRef.current
-    if (current?.tabId === tabId && current.placeAfter === placeAfter) return
-    const next = { tabId, placeAfter }
+    if (current?.tabId === tabId && current.placeAfter === isPlaceAfter) return
+    const next = { tabId, placeAfter: isPlaceAfter }
     dropTargetRef.current = next
     setDropTarget(next)
   }, [])

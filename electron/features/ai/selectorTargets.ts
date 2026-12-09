@@ -255,7 +255,7 @@ export function findSelectorSiteMatch(
   const hasStorageConflict = sites.some(
     (other) => other.siteId !== best.site.siteId && other.hostname === best.site.hostname
   )
-  const ambiguous =
+  const isAmbiguous =
     hasStorageConflict ||
     ranked.some(
       (entry) =>
@@ -264,7 +264,7 @@ export function findSelectorSiteMatch(
         entry.pathLength === best.pathLength &&
         entry.site.siteId !== best.site.siteId
     )
-  return { site: best.site, ambiguous }
+  return { site: best.site, ambiguous: isAmbiguous }
 }
 
 /** The site a hostname belongs to, or null when the match is absent/ambiguous. */

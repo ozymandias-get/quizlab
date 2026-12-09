@@ -99,9 +99,9 @@ function isLastResult(value: unknown): value is SiteSessionTargetState['lastResu
 }
 
 /** A target that was never touched: off, never imported, no error. */
-function createTargetState(enabled: boolean): SiteSessionTargetState {
+function createTargetState(isEnabled: boolean): SiteSessionTargetState {
   return {
-    enabled,
+    enabled: isEnabled,
     importedAt: null,
     lastResult: null,
     lastError: null,
@@ -321,7 +321,7 @@ export class SiteSessionConfig {
    * @throws when the state could not be written. A switch that was not
    *   persisted must not be reported to the user as done.
    */
-  async setEnabled(siteId: string, enabled: boolean): Promise<SiteSessionConfigFile> {
+  async setEnabled(siteId: string, isEnabled: boolean): Promise<SiteSessionConfigFile> {
     const state = await this.loadState()
     if (PROHIBITED_KEYS.has(siteId)) {
       // A prohibited id never reaches the file; the read path drops it too.
@@ -334,14 +334,18 @@ export class SiteSessionConfig {
       return {
         ...currentState,
         configVersion:
-          existing.enabled === enabled
+          existing.enabled === isEnabled
             ? currentState.configVersion
             : currentState.configVersion + 1,
         targets: {
           ...currentState.targets,
           // Switching the site on is the user's explicit answer to a
           // quarantine: the import may run again.
-          [siteId]: { ...existing, enabled, ...(enabled ? { quarantined: false } : {}) }
+          [siteId]: {
+            ...existing,
+            enabled: isEnabled,
+            ...(isEnabled ? { quarantined: false } : {})
+          }
         }
       }
     })

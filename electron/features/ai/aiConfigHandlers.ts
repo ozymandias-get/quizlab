@@ -89,7 +89,7 @@ function filterStaleRepairPatch(
     const incomingRepairObj =
       incoming.repair && typeof incoming.repair === 'object' ? incoming.repair : null
     const nextRepair: NonNullable<AiSelectorConfig['repair']> = {}
-    let repairModified = false
+    let hasRepairBeenModified = false
     const baseTs = intent?.baseTimestamp ?? 0
 
     for (const field of ['input', 'button'] as const) {
@@ -99,10 +99,10 @@ function filterStaleRepairPatch(
 
       if (!candidate) {
         if (!existingCandidate) continue
-        const promotedThisField =
+        const isThisFieldPromoted =
           fieldIntent === 'promote' ||
           Boolean(incoming.lastRepair?.[`${field}Selector` as 'inputSelector' | 'buttonSelector'])
-        if (promotedThisField && !staleFields.has(field)) {
+        if (isThisFieldPromoted && !staleFields.has(field)) {
           // Promotion intentionally clears the staged candidate.
           continue
         }
@@ -111,25 +111,25 @@ function filterStaleRepairPatch(
           // updated after this repair read its base snapshot. Do not use the
           // site-wide `existingTs` here, or an unrelated field update would
           // block a valid clear.
-          const newerOnDisk = baseTs > 0 && existingCandidate.lastSeenAt > baseTs
-          if (newerOnDisk) {
+          const isNewerOnDisk = baseTs > 0 && existingCandidate.lastSeenAt > baseTs
+          if (isNewerOnDisk) {
             nextRepair[field] = existingCandidate
-            repairModified = true
+            hasRepairBeenModified = true
           }
           continue
         }
         // Untouched field (or null snapshot from a concurrent operation on the
         // other locator): preserve existing unless this was an explicit full
         // `{ repair: null }` reset with no intent and no other fields.
-        const explicitFullReset =
+        const isExplicitFullReset =
           incomingRepairObj === null &&
           !intent &&
           !incoming.lastRepair &&
           incoming.input === undefined &&
           incoming.button === undefined
-        if (!explicitFullReset) {
+        if (!isExplicitFullReset) {
           nextRepair[field] = existingCandidate
-          repairModified = true
+          hasRepairBeenModified = true
         }
         continue
       }
@@ -140,32 +140,42 @@ function filterStaleRepairPatch(
         if (existingCandidate) {
           nextRepair[field] = existingCandidate
         }
-        repairModified = true
+        hasRepairBeenModified = true
         continue
       }
 
-      const baseMoved =
+      const hasBaseMoved =
         candidate.baseSelector !== undefined &&
         candidate.baseSelector !== (existing?.[field] ?? null)
-      const startedBeforeLatestWrite =
+      const hasStartedBeforeLatestWrite =
         existingTs > 0 &&
         (candidate.lastSeenAt < existingTs ||
           (candidate.baseSelector === undefined && candidate.firstSeenAt < existingTs) ||
           (baseTs > 0 && existingTs > baseTs)) &&
         !existingCandidate
-      const counterRegressed =
+      const hasCounterRegressed =
         Boolean(existingCandidate) && candidate.lastSeenAt < (existingCandidate?.lastSeenAt ?? 0)
-      if (baseMoved || startedBeforeLatestWrite || counterRegressed || staleFields.has(field)) {
-        repairModified = true
-        if (baseMoved || startedBeforeLatestWrite) staleFields.add(field)
-        if (counterRegressed && existingCandidate && !baseMoved && !startedBeforeLatestWrite) {
+      if (
+        hasBaseMoved ||
+        hasStartedBeforeLatestWrite ||
+        hasCounterRegressed ||
+        staleFields.has(field)
+      ) {
+        hasRepairBeenModified = true
+        if (hasBaseMoved || hasStartedBeforeLatestWrite) staleFields.add(field)
+        if (
+          hasCounterRegressed &&
+          existingCandidate &&
+          !hasBaseMoved &&
+          !hasStartedBeforeLatestWrite
+        ) {
           nextRepair[field] = existingCandidate
         }
         continue
       }
       nextRepair[field] = candidate
     }
-    if (repairModified || incomingRepairObj === null) {
+    if (hasRepairBeenModified || incomingRepairObj === null) {
       cleaned.repair = nextRepair.input || nextRepair.button ? nextRepair : null
     }
   }
@@ -273,8 +283,8 @@ export async function saveAiConfigPatch(
   if (!normalizedHostname || !sanitizedConfig) return false
 
   const manager = getAiConfigManager()
-  let rejectedStale = false
-  const written = await manager.update((currentMap) => {
+  let isRejectedStale = false
+  const hasBeenWritten = await manager.update((currentMap) => {
     const migrated = currentMap as AiConfigMap
     const exact = migrated[normalizedHostname]
     const existing = exact ?? resolveConfigForHostname(migrated, normalizedHostname) ?? undefined
@@ -288,7 +298,7 @@ export async function saveAiConfigPatch(
           ? ((existing as AiSelectorConfig & { timestamp: number }).timestamp as number)
           : 0
       if (currentTimestamp !== options.expectedTimestamp) {
-        rejectedStale = true
+        isRejectedStale = true
         return migrated
       }
     }
@@ -296,7 +306,7 @@ export async function saveAiConfigPatch(
       options?.expectedSignature !== undefined &&
       locatorSnapshotSignature(existing) !== options.expectedSignature
     ) {
-      rejectedStale = true
+      isRejectedStale = true
       return migrated
     }
 
@@ -310,17 +320,17 @@ export async function saveAiConfigPatch(
       // A picked pair normally clears old staged repair state. An automatic pair
       // is itself written as staged candidates, so its explicit `repair` block is
       // the state to persist, not something to erase.
-      const keepExplicitRepair =
+      const shouldKeepExplicitRepair =
         options.pickedField === 'pair' && sanitizedConfig.repair !== undefined
       effectivePatch = {
         ...sanitizedConfig,
         ...(syncedWaitFor ? { waitFor: syncedWaitFor } : {}),
-        ...(keepExplicitRepair ? { health: healthPatch.health } : healthPatch)
+        ...(shouldKeepExplicitRepair ? { health: healthPatch.health } : healthPatch)
       }
     } else {
       const filtered = filterStaleRepairPatch(existing, sanitizedConfig, repairIntent)
       if (!filtered) {
-        rejectedStale = true
+        isRejectedStale = true
         return migrated
       }
       effectivePatch = filtered
@@ -331,11 +341,11 @@ export async function saveAiConfigPatch(
     // inherit the platform default. A later settings save or a one-field manual
     // pick must not materialize that group as null just because its patch does
     // not mention it. An explicit null in the patch still clears the group.
-    const inheritedAbsentInput =
+    const hasInheritedAbsentInput =
       existing?.version === CONFIG_VERSION &&
       !hasLocatorGroup(existing, 'input') &&
       !hasLocatorGroup(sanitizedConfig, 'input')
-    const inheritedAbsentButton =
+    const hasInheritedAbsentButton =
       existing?.version === CONFIG_VERSION &&
       !hasLocatorGroup(existing, 'button') &&
       !hasLocatorGroup(sanitizedConfig, 'button')
@@ -350,8 +360,8 @@ export async function saveAiConfigPatch(
         options?.preserveAbsentLocators === true ||
         (options?.pickedField === undefined &&
           (sanitizedConfig.repair !== undefined || sanitizedConfig.lastRepair !== undefined)) ||
-        inheritedAbsentInput ||
-        inheritedAbsentButton
+        hasInheritedAbsentInput ||
+        hasInheritedAbsentButton
     })
 
     if (options?.preserveAbsentLocators) {
@@ -359,11 +369,11 @@ export async function saveAiConfigPatch(
       // `finalizeStoredConfig` already keeps absent groups absent; this is a
       // defensive second guard for callers that pass an explicit patch shape.
       // An explicit null is a user clear and must stay a null.
-      const inputAbsent =
+      const isInputAbsent =
         !Object.prototype.hasOwnProperty.call(merged, 'input') &&
         !Object.prototype.hasOwnProperty.call(merged, 'inputCandidates') &&
         !Object.prototype.hasOwnProperty.call(merged, 'inputFingerprint')
-      if (inputAbsent) {
+      if (isInputAbsent) {
         delete writable.input
         delete writable.inputCandidates
         delete writable.inputFingerprint
@@ -373,11 +383,11 @@ export async function saveAiConfigPatch(
           delete writable.waitFor
         }
       }
-      const buttonAbsent =
+      const isButtonAbsent =
         !Object.prototype.hasOwnProperty.call(merged, 'button') &&
         !Object.prototype.hasOwnProperty.call(merged, 'buttonCandidates') &&
         !Object.prototype.hasOwnProperty.call(merged, 'buttonFingerprint')
-      if (buttonAbsent) {
+      if (isButtonAbsent) {
         delete writable.button
         delete writable.buttonCandidates
         delete writable.buttonFingerprint
@@ -389,7 +399,7 @@ export async function saveAiConfigPatch(
       [normalizedHostname]: nextConfig
     } satisfies AiConfigMap
   })
-  return written && !rejectedStale
+  return hasBeenWritten && !isRejectedStale
 }
 
 export function registerAiConfigHandlers() {

@@ -421,7 +421,7 @@ export async function executeImageSendPipeline(
       }
     })
     if (!submitReadyStep.success) {
-      const pasteIgnoredPage = isPasteIgnoredByPage(submitReadyStep.scriptResult)
+      const isPasteIgnoredPage = isPasteIgnoredByPage(submitReadyStep.scriptResult)
       reportSubmitReadyFailure({
         step: submitReadyStep,
         platformId: currentAI,
@@ -429,10 +429,10 @@ export async function executeImageSendPipeline(
         minimumReadyWaitMs,
         submitReadyTimeoutMs,
         clipboardRestored: !clipboard.pending,
-        pasteIgnoredPage,
+        pasteIgnoredPage: isPasteIgnoredPage,
         diagnostics
       })
-      if (pasteIgnoredPage) {
+      if (isPasteIgnoredPage) {
         return fail('paste_not_applied')
       }
       return finish(submitReadyStep.error)

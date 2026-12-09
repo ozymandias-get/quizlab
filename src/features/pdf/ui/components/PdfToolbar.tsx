@@ -82,8 +82,8 @@ function PdfToolbar({
   const documentId = pdfDocumentId(pdfFile)
   const storeSearchOpen = usePdfSearchStore((s) => s.isOpen)
   const storeSearchKeyword = usePdfSearchStore((s) => s.keyword)
-  const caseSensitive = usePdfSearchStore((s) => s.caseSensitive)
-  const wholeWord = usePdfSearchStore((s) => s.wholeWord)
+  const isCaseSensitive = usePdfSearchStore((s) => s.caseSensitive)
+  const isWholeWord = usePdfSearchStore((s) => s.wholeWord)
   const toggleCaseSensitive = usePdfSearchStore((s) => s.toggleCaseSensitive)
   const toggleWholeWord = usePdfSearchStore((s) => s.toggleWholeWord)
   const searchOwnerId = usePdfSearchStore((s) => s.ownerId)
@@ -98,7 +98,7 @@ function PdfToolbar({
   const searchKeyword = canMirrorSearch ? storeSearchKeyword : ''
   const searchKeywordRef = useRef(searchKeyword)
   searchKeywordRef.current = searchKeyword
-  const searchOptionsRef = useRef({ caseSensitive, wholeWord })
+  const searchOptionsRef = useRef({ caseSensitive: isCaseSensitive, wholeWord: isWholeWord })
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const cancelPendingSearchHighlight = useCallback(() => {
     if (!searchDebounceRef.current) return
@@ -148,34 +148,34 @@ function PdfToolbar({
       cancelPendingSearchHighlight()
       searchDebounceRef.current = setTimeout(() => {
         if (keyword.trim()) {
-          highlight(keyword, { caseSensitive, wholeWord })
+          highlight(keyword, { caseSensitive: isCaseSensitive, wholeWord: isWholeWord })
         } else {
           clearHighlights()
         }
       }, 300)
     },
-    [caseSensitive, clearHighlights, highlight, wholeWord, cancelPendingSearchHighlight]
+    [isCaseSensitive, clearHighlights, highlight, isWholeWord, cancelPendingSearchHighlight]
   )
 
   const handleSearch = useCallback(() => {
     const keyword = searchKeywordRef.current
     cancelPendingSearchHighlight()
     if (keyword.trim()) {
-      highlight(keyword, { caseSensitive, wholeWord })
+      highlight(keyword, { caseSensitive: isCaseSensitive, wholeWord: isWholeWord })
     }
-  }, [caseSensitive, highlight, wholeWord, cancelPendingSearchHighlight])
+  }, [isCaseSensitive, highlight, isWholeWord, cancelPendingSearchHighlight])
 
   // Toggling Aa / whole-word has to re-measure immediately; waiting for the
   // next keystroke made the button look broken.
   useEffect(() => {
     const previous = searchOptionsRef.current
-    if (previous.caseSensitive === caseSensitive && previous.wholeWord === wholeWord) return
-    searchOptionsRef.current = { caseSensitive, wholeWord }
+    if (previous.caseSensitive === isCaseSensitive && previous.wholeWord === isWholeWord) return
+    searchOptionsRef.current = { caseSensitive: isCaseSensitive, wholeWord: isWholeWord }
     const currentKeyword = searchKeywordRef.current
     if (!currentKeyword.trim()) return
     cancelPendingSearchHighlight()
-    highlight(currentKeyword, { caseSensitive, wholeWord })
-  }, [caseSensitive, wholeWord, highlight, cancelPendingSearchHighlight])
+    highlight(currentKeyword, { caseSensitive: isCaseSensitive, wholeWord: isWholeWord })
+  }, [isCaseSensitive, isWholeWord, highlight, cancelPendingSearchHighlight])
 
   const handleClearSearch = useCallback(() => {
     cancelPendingSearchHighlight()
@@ -323,8 +323,8 @@ function PdfToolbar({
           onClear={handleClearSearch}
           matchCount={matchCount}
           fileName={pdfFile?.name}
-          caseSensitive={caseSensitive}
-          wholeWord={wholeWord}
+          caseSensitive={isCaseSensitive}
+          wholeWord={isWholeWord}
           onToggleCaseSensitive={toggleCaseSensitive}
           onToggleWholeWord={toggleWholeWord}
         />

@@ -203,7 +203,7 @@ export function useComposerSendAction({
           return
         }
 
-        setIsResendSafe(outcome.resendSafe)
+        setIsResendSafe(outcome.isResendSafe)
 
         if (outcome.feedback === 'incomplete') {
           // İş kısmen uygulandı. Otomatik tekrar YAPILMAZ: kullanıcı bilgilendirilir

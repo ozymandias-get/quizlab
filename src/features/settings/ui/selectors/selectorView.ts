@@ -63,7 +63,7 @@ export function resolveSelectorView({
     null
   const submitMode = normalizeSubmitMode(selectorConfig?.submitMode) || 'mixed'
   const canTestOnCurrentTab = Boolean(hasSelectors && hasContent && currentAI === aiKey)
-  const existingTab = tabs.some((tab) => tab.modelId === aiKey)
+  const hasExistingTab = tabs.some((tab) => tab.modelId === aiKey)
   // A stored result belongs to the config it was produced for. A newer config
   // must not sit next to an old "Test successful" panel.
   const currentValidation = isValidationCurrent(validation ?? { status: 'idle' }, selectorConfig)
@@ -79,7 +79,7 @@ export function resolveSelectorView({
     savedHost,
     submitMode,
     canTestOnCurrentTab,
-    existingTab,
+    existingTab: hasExistingTab,
     validation: currentValidation
   }
 }

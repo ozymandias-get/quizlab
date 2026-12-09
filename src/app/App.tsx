@@ -12,9 +12,7 @@ const ScreenshotTool = lazy(() =>
 )
 const CaptureChoiceMenu = lazy(() => import('@app/ui/CaptureChoiceMenu'))
 const AiSendComposer = lazy(() => import('@app/ui/AiSendComposer'))
-const AiDraftLayer = lazy(() =>
-  import('@app/ui/AiDraftLayer').then((m) => ({ default: m.AiDraftLayer }))
-)
+const AiDraftLayer = lazy(() => import('@app/ui/AiDraftLayer'))
 const LanguageSelectionDialog = lazy(() =>
   import('@features/onboarding').then((m) => ({
     default: m.LanguageSelectionDialog

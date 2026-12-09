@@ -318,7 +318,7 @@ function headerEvidence(rows: LogicalRow[], options: DetectTablesOptions): Heade
   const dataRows = rows.slice(1)
   const headerCells = header?.cells ?? []
 
-  const labels =
+  const hasHeaderLabels =
     headerCells.length > 0 &&
     headerCells.every((cell) => cell.length > 0 && !/^\d+(?:[.,]\d+)?$/.test(cell))
 
@@ -327,7 +327,7 @@ function headerEvidence(rows: LogicalRow[], options: DetectTablesOptions): Heade
   // rows, so it has no strongly shorter column and often one longer column.
   let hasShorterColumn = false
   let hasLongerColumn = false
-  if (labels) {
+  if (hasHeaderLabels) {
     for (const [index, cell] of headerCells.entries()) {
       const values = dataRows.map((row) => row.cells[index]).filter(Boolean)
       if (values.length < 2) continue
@@ -337,11 +337,12 @@ function headerEvidence(rows: LogicalRow[], options: DetectTablesOptions): Heade
       if (cell.length > dataMedian) hasLongerColumn = true
     }
   }
-  const isShorterThanBody = labels && hasShorterColumn && !hasLongerColumn
+  const isShorterThanBody = hasHeaderLabels && hasShorterColumn && !hasLongerColumn
 
   const headerFont = median(header?.fontSizes ?? [])
   const dataFont = median(dataRows.flatMap((row) => row.fontSizes))
-  const style = headerFont > 0 && dataFont > 0 && headerFont >= dataFont * HEADER_STYLE_RATIO
+  const hasHeaderStyle =
+    headerFont > 0 && dataFont > 0 && headerFont >= dataFont * HEADER_STYLE_RATIO
 
   const dataTops = dataRows.map((row) => row.top)
   const dataGaps = dataTops
@@ -350,7 +351,7 @@ function headerEvidence(rows: LogicalRow[], options: DetectTablesOptions): Heade
     .filter((gap) => gap > 0)
   const dataGap = median(dataGaps)
   const headerGap = dataTops.length > 0 ? dataTops[0] - header.top : 0
-  const separator = dataGap > 0 && headerGap > dataGap * HEADER_SEPARATOR_RATIO
+  const hasHeaderSeparator = dataGap > 0 && headerGap > dataGap * HEADER_SEPARATOR_RATIO
 
   // Header labels often do not share the body's text widths; an out-of-range
   // header cell keeps a headerless first data row from being promoted.
@@ -373,11 +374,21 @@ function headerEvidence(rows: LogicalRow[], options: DetectTablesOptions): Heade
     return values.length >= 2 && values.every(numericLike)
   })
 
-  const trusted = options.requireExplicitHeader
-    ? labels && (style || separator)
-    : labels && (style || separator || isShorterThanBody || hasWidthOutlier || hasValueContrast)
+  const isHeaderTrusted = options.requireExplicitHeader
+    ? hasHeaderLabels && (hasHeaderStyle || hasHeaderSeparator)
+    : hasHeaderLabels &&
+      (hasHeaderStyle ||
+        hasHeaderSeparator ||
+        isShorterThanBody ||
+        hasWidthOutlier ||
+        hasValueContrast)
 
-  return { labels, trusted, separator, style }
+  return {
+    labels: hasHeaderLabels,
+    trusted: isHeaderTrusted,
+    separator: hasHeaderSeparator,
+    style: hasHeaderStyle
+  }
 }
 
 function columnWidthSpread(rows: LogicalRow[], skeleton: ColumnSkeleton): number {
@@ -458,7 +469,7 @@ function buildTableFromRun(
   const header = rows[0].cells
   const dataRows = rows.slice(1).map((row) => row.cells)
   const isComplete = rows.every((row) => row.cells.every((cell) => cell.length > 0))
-  const confident =
+  const isConfident =
     evidence.trusted &&
     header.every((cell) => cell.length > 0 && !/^\d+(?:[.,]\d+)?$/.test(cell)) &&
     dataRows.length > 0 &&
@@ -468,7 +479,7 @@ function buildTableFromRun(
     kind: 'table',
     header,
     rows: dataRows,
-    confident,
+    confident: isConfident,
     headerTrusted: evidence.trusted,
     fontSize: median(lines.flatMap((line) => line.fragments.map((fragment) => fragment.fontSize)))
   }

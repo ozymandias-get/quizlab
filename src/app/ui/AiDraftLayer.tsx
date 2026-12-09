@@ -63,7 +63,7 @@ function isSlotVisible(slot: HTMLElement | null): slot is HTMLElement {
  * `display: contents` kabın kendisi yerleşim üretmediği için PDF yuvasındaki
  * konumlanma eskisiyle aynı kalır.
  */
-export function AiDraftLayer({
+function AiDraftLayer({
   hasContent,
   children
 }: {
@@ -132,3 +132,5 @@ export function AiDraftLayer({
 
   return createPortal(children(target.placement), container)
 }
+
+export default AiDraftLayer

@@ -1,4 +1,4 @@
-import { AiDraftLayer } from '@app/ui/AiDraftLayer'
+import AiDraftLayer from '@app/ui/AiDraftLayer'
 import { AI_DRAFT_DRIVE_SLOT_ID, AI_DRAFT_SLOT_ID } from '@features/pdf'
 import { registerDomSlot, unregisterDomSlot } from '@shared/lib/domSlot'
 

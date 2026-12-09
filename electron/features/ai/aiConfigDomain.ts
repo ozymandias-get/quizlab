@@ -80,16 +80,20 @@ export function finalizeStoredConfig(
   // An absent field means "inherit the platform default". An explicit null means
   // the user/config cleared it. Keeping that distinction is what stops a partial
   // automatic discovery from shadowing a working default locator on every read.
-  const preserveAbsent = options.preserveAbsentLocators === true
-  const inputHasData = hasOwn('input') || hasOwn('inputCandidates') || hasOwn('inputFingerprint')
-  const buttonHasData =
+  const shouldPreserveAbsentLocators = options.preserveAbsentLocators === true
+  const hasInputData = hasOwn('input') || hasOwn('inputCandidates') || hasOwn('inputFingerprint')
+  const hasButtonData =
     hasOwn('button') || hasOwn('buttonCandidates') || hasOwn('buttonFingerprint')
-  const inputData = preserveAbsent ? inputHasData : true
-  const buttonData = preserveAbsent ? buttonHasData : true
-  const input = inputData ? (config.input ?? inputCandidates?.[0] ?? null) : null
-  const button = buttonData ? (config.button ?? buttonCandidates?.[0] ?? null) : null
-  const waitForData = preserveAbsent ? inputData || hasOwn('waitFor') : true
-  const waitFor = waitForData ? (config.waitFor ?? input ?? inputCandidates?.[0] ?? null) : null
+  const isInputDataKnown = shouldPreserveAbsentLocators ? hasInputData : true
+  const isButtonDataKnown = shouldPreserveAbsentLocators ? hasButtonData : true
+  const input = isInputDataKnown ? (config.input ?? inputCandidates?.[0] ?? null) : null
+  const button = isButtonDataKnown ? (config.button ?? buttonCandidates?.[0] ?? null) : null
+  const isWaitForDataKnown = shouldPreserveAbsentLocators
+    ? isInputDataKnown || hasOwn('waitFor')
+    : true
+  const waitFor = isWaitForDataKnown
+    ? (config.waitFor ?? input ?? inputCandidates?.[0] ?? null)
+    : null
   const submitMode = normalizeSubmitMode(config.submitMode) || 'mixed'
   const inputFingerprint = config.inputFingerprint ?? null
   const buttonFingerprint = config.buttonFingerprint ?? null
@@ -112,18 +116,18 @@ export function finalizeStoredConfig(
   })
   // An enter-only platform never needs a button; its absence is not a broken
   // selector. mixed/click still require both locators when they are present.
-  const requiresButton = submitMode !== 'enter_key'
-  const unknownInput = !inputData
-  const unknownButton = !buttonData
-  if ((!unknownInput && !hasInput) || (requiresButton && !unknownButton && !hasButton)) {
+  const isButtonRequired = submitMode !== 'enter_key'
+  const isInputUnknown = !isInputDataKnown
+  const isButtonUnknown = !isButtonDataKnown
+  if ((!isInputUnknown && !hasInput) || (isButtonRequired && !isButtonUnknown && !hasButton)) {
     health = 'needs_repick'
   }
 
   return {
     version: CONFIG_VERSION,
-    ...(inputData ? { input, inputCandidates, inputFingerprint } : {}),
-    ...(buttonData ? { button, buttonCandidates, buttonFingerprint } : {}),
-    ...(waitForData ? { waitFor } : {}),
+    ...(isInputDataKnown ? { input, inputCandidates, inputFingerprint } : {}),
+    ...(isButtonDataKnown ? { button, buttonCandidates, buttonFingerprint } : {}),
+    ...(isWaitForDataKnown ? { waitFor } : {}),
     submitMode,
     sourceUrl: config.sourceUrl ?? null,
     sourceHostname,
@@ -169,13 +173,13 @@ export function mergeConfig(
 }
 
 export function migrateConfigMap(map: AiConfigMap): { data: AiConfigMap; changed: boolean } {
-  let changed = false
+  let hasChanged = false
   const next: AiConfigMap = {}
 
   for (const [hostname, rawConfig] of Object.entries(map)) {
     const normalizedHostname = normalizeHostname(hostname)
     if (!normalizedHostname) {
-      changed = true
+      hasChanged = true
       continue
     }
 
@@ -194,7 +198,7 @@ export function migrateConfigMap(map: AiConfigMap): { data: AiConfigMap; changed
           timestamp: typeof rawConfig?.timestamp === 'number' ? rawConfig.timestamp : Date.now()
         }
       )
-      changed = true
+      hasChanged = true
       continue
     }
 
@@ -210,11 +214,11 @@ export function migrateConfigMap(map: AiConfigMap): { data: AiConfigMap; changed
 
     next[normalizedHostname] = migrated
     if (normalizedHostname !== hostname || JSON.stringify(migrated) !== JSON.stringify(rawConfig)) {
-      changed = true
+      hasChanged = true
     }
   }
 
-  return { data: next, changed }
+  return { data: next, changed: hasChanged }
 }
 
 /**
@@ -246,10 +250,10 @@ export async function readMigratedConfigMap(
   // land between the read above and this write, and `write(migrated.data)`
   // would replace that newer config with the pre-write snapshot. The updater
   // re-migrates whatever the queue hands it.
-  const written = await manager.update((current) =>
+  const hasBeenWritten = await manager.update((current) =>
     current === raw ? migrated.data : migrateConfigMap(current).data
   )
-  if (!written) {
+  if (!hasBeenWritten) {
     return migrated.data
   }
   const persisted = await manager.read()
@@ -312,11 +316,13 @@ export function locatorHealthPatch(
   const other: 'input' | 'button' = field === 'input' ? 'button' : 'input'
   let health: NonNullable<AiSelectorConfig['health']> = 'ready'
   if (existing?.health === 'needs_repick') {
-    const attributedToThisPick = Boolean(previousRepair?.[field])
-    const otherStillBroken = Boolean(previousRepair?.[other])
-    const wasMissingThisField = !existing?.[field]
+    const isAttributedToThisPick = Boolean(previousRepair?.[field])
+    const isOtherStillBroken = Boolean(previousRepair?.[other])
+    const isThisFieldMissing = !existing?.[field]
     health =
-      otherStillBroken || (!attributedToThisPick && !wasMissingThisField) ? 'needs_repick' : 'ready'
+      isOtherStillBroken || (!isAttributedToThisPick && !isThisFieldMissing)
+        ? 'needs_repick'
+        : 'ready'
   }
 
   return { health, repair: nextRepair }

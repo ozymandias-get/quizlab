@@ -182,6 +182,10 @@ export function useAiViewHost({
     [hostToken, measure, viewId]
   )
 
+  // Internal scheduler, not a resize handler: every movement source (both
+  // observers, the scroll/motion handlers, `republish` and the frame callback's
+  // own re-arm below) funnels through here to coalesce into one frame, and
+  // `window` `resize` is only one of those triggers — hence no `handle*` name.
   const schedule = useCallback(() => {
     if (!isHostOwnerRef.current && reassertFramesRef.current <= 0) return
     if (frameRef.current !== null) return

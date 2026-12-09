@@ -34,10 +34,10 @@ export function useTabOverflowMenu(isOpen: boolean) {
     const desired = Math.min(menu.scrollHeight || 224, 224)
     const spaceBelow = window.innerHeight - rect.bottom - margin
     const spaceAbove = rect.top - margin
-    const openUp = spaceBelow < desired && spaceAbove > spaceBelow
+    const shouldOpenUp = spaceBelow < desired && spaceAbove > spaceBelow
 
-    setMenuPlacement(openUp ? 'top' : 'bottom')
-    setMenuMaxHeight(Math.max(96, Math.min(224, openUp ? spaceAbove : spaceBelow)))
+    setMenuPlacement(shouldOpenUp ? 'top' : 'bottom')
+    setMenuMaxHeight(Math.max(96, Math.min(224, shouldOpenUp ? spaceAbove : spaceBelow)))
   }, [isOpen])
 
   useEffect(() => {

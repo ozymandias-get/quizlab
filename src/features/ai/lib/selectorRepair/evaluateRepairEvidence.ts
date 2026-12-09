@@ -374,7 +374,7 @@ export function evaluateSelectorRepairEvidence(
   }
   const patch: AiSelectorConfig = {}
   let shouldPersist = false
-  let promoted = false
+  let isPromoted = false
   let shouldRepick = false
   // A staged counter only reaches disk when it actually moved (a fresh
   // observation) or when a previously staged candidate was dropped. A healthy
@@ -418,7 +418,7 @@ export function evaluateSelectorRepairEvidence(
       continue
     }
     if (promotion.promoted) {
-      promoted = true
+      isPromoted = true
       repairIntent[kind] = 'promote'
       shouldPersist = true
       hasRepairStateChanged = true
@@ -455,5 +455,5 @@ export function evaluateSelectorRepairEvidence(
     return null
   }
 
-  return { patch, shouldPersist, reasons, promoted }
+  return { patch, shouldPersist, reasons, promoted: isPromoted }
 }

@@ -262,19 +262,20 @@ export function compareDescriptorToFingerprint(
     isRealTextEntryDescriptor(descriptor, actualTag)
   ) {
     const sharedClasses = countSharedClassTokens(descriptor.classTokens, fingerprint.classTokens)
-    const bothTextbox =
+    const hasTextboxRoleOnBothSides =
       presentString(descriptor.role)?.toLowerCase() === 'textbox' &&
       presentString(fingerprint.role)?.toLowerCase() === 'textbox'
-    const bothEditable = fingerprint.contentEditable === true && descriptor.contentEditable === true
-    const bothHavePromptLabel =
+    const isEditableOnBothSides =
+      fingerprint.contentEditable === true && descriptor.contentEditable === true
+    const hasPromptLabelOnBothSides =
       (Boolean(presentString(descriptor.placeholder)) &&
         Boolean(presentString(fingerprint.placeholder))) ||
       (Boolean(presentString(descriptor.ariaLabel)) &&
         Boolean(presentString(fingerprint.ariaLabel)))
     if (
-      (bothEditable && (bothTextbox || sharedClasses > 0)) ||
+      (isEditableOnBothSides && (hasTextboxRoleOnBothSides || sharedClasses > 0)) ||
       (actualTag.toLowerCase() === 'textarea' &&
-        (sharedClasses > 0 || bothTextbox || bothHavePromptLabel))
+        (sharedClasses > 0 || hasTextboxRoleOnBothSides || hasPromptLabelOnBothSides))
     ) {
       distinctiveSemanticMatches += 1
     }

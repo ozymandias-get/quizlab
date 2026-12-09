@@ -293,7 +293,7 @@ describe('executeImageSendPipeline — partial application is never auto-resenda
     // birleşiminden okunur.
     const outcome = asOutcome(result)
     expect(outcome.kind).toBe('incomplete')
-    expect(outcome.resendSafe).toBe(false)
+    expect(outcome.isResendSafe).toBe(false)
   })
 
   it('reports partial when the webview closes after the second image', async () => {

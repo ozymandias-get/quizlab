@@ -456,7 +456,7 @@ function ensureEntry(): ToastOverlayEntry | null {
 export function syncToastOverlayState(rawState: unknown): boolean {
   const state = parseToastOverlayState(rawState)
   if (!state) return false
-  const wasEmpty = !latestState || latestState.toasts.length === 0
+  const hasBeenEmpty = !latestState || latestState.toasts.length === 0
   latestState = state
 
   if (state.toasts.length === 0) {
@@ -484,7 +484,7 @@ export function syncToastOverlayState(rawState: unknown): boolean {
 
   const current = ensureEntry()
   if (!current) return false
-  if (wasEmpty) {
+  if (hasBeenEmpty) {
     // Start from the small default while the new card enters. The mirror
     // reports the settled height on its next frame and the view resizes to the
     // stack; starting from a stale (possibly tiny) height clipped the card.

@@ -43,7 +43,7 @@ export function getElementInfo(el: PickerElement): PickerElementInfo {
   const tag = el.tagName.toLowerCase()
   const role = el.getAttribute('role')
   const type = el.getAttribute('type')
-  const contentEditable = isElementContentEditable(el)
+  const isContentEditable = isElementContentEditable(el)
 
   if (inferSendLikeControl(el)) {
     return {
@@ -120,7 +120,7 @@ export function getElementInfo(el: PickerElement): PickerElementInfo {
     labelKey = 'picker_el_button'
     confidence = 'high'
     hintKey = 'picker_hint_button_send'
-  } else if (role === 'textbox' || contentEditable) {
+  } else if (role === 'textbox' || isContentEditable) {
     category = 'input'
     labelEN = 'Message Input Area'
     labelKey = 'picker_el_msg_area'
@@ -558,7 +558,7 @@ export function buildFingerprintIdentityFields(fields: {
     tag,
     role,
     type,
-    contentEditable,
+    contentEditable: isContentEditable,
     includeText,
     text,
     name,
@@ -572,7 +572,7 @@ export function buildFingerprintIdentityFields(fields: {
     tag,
     ...(role ? { role } : {}),
     ...(type ? { type } : {}),
-    ...(contentEditable ? { contentEditable: true } : {}),
+    ...(isContentEditable ? { contentEditable: true } : {}),
     ...(includeText ? { text: text ?? null } : {}),
     ...(name ? { name } : {}),
     ...(placeholder ? { placeholder } : {}),
@@ -596,7 +596,7 @@ export function generateLocatorBundle(
   const type = el.getAttribute('type')
   const placeholder = el.getAttribute('placeholder')
   const ariaLabel = el.getAttribute('aria-label')
-  const contentEditable = isElementContentEditable(el)
+  const isContentEditable = isElementContentEditable(el)
   const safeId = getSafeId(el)
   const dataTestId = el.getAttribute('data-testid')
   const classTokens = getSafeClassTokens(el)
@@ -605,7 +605,7 @@ export function generateLocatorBundle(
       tag,
       role,
       type,
-      contentEditable,
+      contentEditable: isContentEditable,
       includeText: kind === 'button',
       text: kind === 'button' ? getVisibleText(el) : null,
       name: primaryAttribute?.attribute === 'name' ? primaryAttribute.value : undefined,

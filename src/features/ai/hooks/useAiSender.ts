@@ -141,12 +141,12 @@ export function useAiSender(
     (text: string, options: AiSendOptions = {}): Promise<SendTextResult> => {
       const scheduledContent = contentRef.current
       const requestStartedAt = nowMs()
-      const effectiveAutoSend = resolveAutoSend(autoSend, options)
+      const shouldAutoSend = resolveAutoSend(autoSend, options)
       const diagnostics = createSendDiagnostics({
         pipeline: 'text',
         currentAI,
         activeTabId,
-        autoSend: effectiveAutoSend
+        autoSend: shouldAutoSend
       })
 
       if (!scheduledContent || !text.trim()) {
@@ -175,7 +175,7 @@ export function useAiSender(
             activePromptText,
             promptText: options.promptText,
             text,
-            effectiveAutoSend,
+            effectiveAutoSend: shouldAutoSend,
             requestStartedAt,
             diagnostics,
             canUseContent,
@@ -211,12 +211,12 @@ export function useAiSender(
     ): Promise<SendImageResult> => {
       const scheduledContent = contentRef.current
       const requestStartedAt = nowMs()
-      const effectiveAutoSend = resolveAutoSend(autoSend, options)
+      const shouldAutoSend = resolveAutoSend(autoSend, options)
       const diagnostics = createSendDiagnostics({
         pipeline: 'image',
         currentAI,
         activeTabId,
-        autoSend: effectiveAutoSend
+        autoSend: shouldAutoSend
       })
 
       if (!scheduledContent || isInvalidInput) {
@@ -242,7 +242,7 @@ export function useAiSender(
             promptText: options.promptText,
             appendPromptAfterPaste: options.appendPromptAfterPaste,
             imageDataUrls,
-            effectiveAutoSend,
+            effectiveAutoSend: shouldAutoSend,
             requestStartedAt,
             diagnostics,
             canUseContent,

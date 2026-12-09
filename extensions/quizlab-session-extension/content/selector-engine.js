@@ -240,7 +240,7 @@ var QuizlabSelectorEngine = (function () {
   const tag = el.tagName.toLowerCase();
   const role = el.getAttribute("role");
   const type = el.getAttribute("type");
-  const contentEditable = isElementContentEditable(el);
+  const isContentEditable = isElementContentEditable(el);
   if (inferSendLikeControl(el)) {
     return {
       category: "button",
@@ -307,7 +307,7 @@ var QuizlabSelectorEngine = (function () {
     labelKey = "picker_el_button";
     confidence = "high";
     hintKey = "picker_hint_button_send";
-  } else if (role === "textbox" || contentEditable) {
+  } else if (role === "textbox" || isContentEditable) {
     category = "input";
     labelEN = "Message Input Area";
     labelKey = "picker_el_msg_area";
@@ -361,7 +361,7 @@ var QuizlabSelectorEngine = (function () {
     tag,
     role,
     type,
-    contentEditable,
+    contentEditable: isContentEditable,
     includeText,
     text,
     name,
@@ -375,7 +375,7 @@ var QuizlabSelectorEngine = (function () {
     tag,
     ...role ? { role } : {},
     ...type ? { type } : {},
-    ...contentEditable ? { contentEditable: true } : {},
+    ...isContentEditable ? { contentEditable: true } : {},
     ...includeText ? { text: text ?? null } : {},
     ...name ? { name } : {},
     ...placeholder ? { placeholder } : {},
@@ -394,7 +394,7 @@ var QuizlabSelectorEngine = (function () {
   const type = el.getAttribute("type");
   const placeholder = el.getAttribute("placeholder");
   const ariaLabel = el.getAttribute("aria-label");
-  const contentEditable = isElementContentEditable(el);
+  const isContentEditable = isElementContentEditable(el);
   const safeId = getSafeId(el);
   const dataTestId = el.getAttribute("data-testid");
   const classTokens = getSafeClassTokens(el);
@@ -403,7 +403,7 @@ var QuizlabSelectorEngine = (function () {
       tag,
       role,
       type,
-      contentEditable,
+      contentEditable: isContentEditable,
       includeText: kind === "button",
       text: kind === "button" ? getVisibleText(el) : null,
       name: primaryAttribute?.attribute === "name" ? primaryAttribute.value : void 0,

@@ -121,13 +121,13 @@ export async function wipeSiteSession(
   // the auth cache of the partition. Without this the next visit would still
   // be signed in — but the API has no origin scope, so a shared partition is
   // left untouched by the caller.
-  let authCacheCleared: boolean | null = null
+  let isAuthCacheCleared: boolean | null = null
   if (options.clearAuthCache !== false) {
     try {
       await targetSession.clearAuthCache()
-      authCacheCleared = true
+      isAuthCacheCleared = true
     } catch (error) {
-      authCacheCleared = false
+      isAuthCacheCleared = false
       Logger.warn('[SiteSessionWipe] The auth cache could not be cleared:', error)
     }
   }
@@ -141,11 +141,11 @@ export async function wipeSiteSession(
   // after the wipe loads them back while the app reported the site as cleared.
   // The importer flushes the cookie store for the same reason; the eraser and
   // the writer have to agree on what "saved" means.
-  let flushFailed = false
+  let hasFlushFailed = false
   try {
     await targetSession.flushStorageData()
   } catch (error) {
-    flushFailed = true
+    hasFlushFailed = true
     Logger.warn('[SiteSessionWipe] Storage could not be flushed:', error)
   }
   // The two flushes are independent: a storage failure must not leave the
@@ -153,27 +153,28 @@ export async function wipeSiteSession(
   try {
     await targetSession.cookies.flushStore()
   } catch (error) {
-    flushFailed = true
+    hasFlushFailed = true
     Logger.warn('[SiteSessionWipe] The cookie store could not be flushed:', error)
   }
 
-  const cookiesCleared = !hasCookieReadFailed && failuresByDomain.size === 0
-  const storageCleared = !hasStorageFailed
+  const hasCookiesBeenCleared = !hasCookieReadFailed && failuresByDomain.size === 0
+  const isStorageCleared = !hasStorageFailed
   const result: SiteSessionWipeResult = {
-    ok: cookiesCleared && storageCleared && authCacheCleared !== false && !flushFailed,
-    cookiesCleared,
-    storageCleared,
-    authCacheCleared,
-    flushFailed
+    ok:
+      hasCookiesBeenCleared && isStorageCleared && isAuthCacheCleared !== false && !hasFlushFailed,
+    cookiesCleared: hasCookiesBeenCleared,
+    storageCleared: isStorageCleared,
+    authCacheCleared: isAuthCacheCleared,
+    flushFailed: hasFlushFailed
   }
 
   if (!result.ok) {
     Logger.warn(
       `[SiteSessionWipe] The wipe of "${target.siteId}" was incomplete: ` +
-        `cookies=${cookiesCleared ? 'cleared' : 'failed'}, ` +
-        `storage=${storageCleared ? 'cleared' : 'failed'}, ` +
-        `auth=${authCacheCleared === null ? 'skipped' : authCacheCleared ? 'cleared' : 'failed'}, ` +
-        `flush=${flushFailed ? 'failed' : 'ok'}.`
+        `cookies=${hasCookiesBeenCleared ? 'cleared' : 'failed'}, ` +
+        `storage=${isStorageCleared ? 'cleared' : 'failed'}, ` +
+        `auth=${isAuthCacheCleared === null ? 'skipped' : isAuthCacheCleared ? 'cleared' : 'failed'}, ` +
+        `flush=${hasFlushFailed ? 'failed' : 'ok'}.`
     )
   }
 

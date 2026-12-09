@@ -208,7 +208,7 @@ export async function buildSiteSessionTargets(): Promise<SiteSessionTargetRow[]>
  */
 export function toSiteSessionView(
   target: SiteSessionTargetRow,
-  enabled: boolean,
+  isEnabled: boolean,
   status: SiteSessionStatusCode,
   importedAt: string | null,
   lastError: string | null
@@ -219,7 +219,7 @@ export function toSiteSessionView(
     hostname: target.hostname,
     kind: target.kind,
     memberAppIds: [...target.memberAppIds],
-    enabled,
+    enabled: isEnabled,
     status,
     importedAt,
     lastError

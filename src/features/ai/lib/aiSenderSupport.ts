@@ -345,9 +345,9 @@ function getMissingLocators(config: AiConfig): {
 } {
   const submitMode = normalizeSubmitMode(config.submitMode) || 'mixed'
   const repair = config.repair ?? null
-  const needsInput = !config.input && !repair?.input?.selector
-  const needsButton = submitMode !== 'enter_key' && !config.button && !repair?.button?.selector
-  return { submitMode, needsInput, needsButton }
+  const isInputMissing = !config.input && !repair?.input?.selector
+  const isButtonMissing = submitMode !== 'enter_key' && !config.button && !repair?.button?.selector
+  return { submitMode, needsInput: isInputMissing, needsButton: isButtonMissing }
 }
 
 function configNeedsDiscovery(config: AiConfig): boolean {

@@ -402,9 +402,9 @@ async function handleSiteSessionPacket(
   // session context. The keys are filtered against the target's allowlist
   // again here: the packet parser bounds the data, but the site decides which
   // keys are its own.
-  let storageFailed = false
-  let storageRollbackFailed = false
-  let storageUncertain = false
+  let hasStorageFailed = false
+  let hasStorageRollbackFailed = false
+  let isStorageUncertain = false
   let storageWritten = 0
   const storageEntries = packet.storage?.local ?? []
   const isStorageEligible =
@@ -421,7 +421,7 @@ async function handleSiteSessionPacket(
       )
     }
     if (allowed.length === 0) {
-      storageFailed = true
+      hasStorageFailed = true
     } else {
       const storageResult = await importSiteSessionStorage(
         target.partition,
@@ -429,9 +429,9 @@ async function handleSiteSessionPacket(
         allowed
       )
       storageWritten = storageResult.written
-      storageFailed = storageResult.failed > 0 || storageResult.error !== undefined
-      storageRollbackFailed = storageResult.rollbackFailed === true
-      storageUncertain = storageResult.uncertain === true
+      hasStorageFailed = storageResult.failed > 0 || storageResult.error !== undefined
+      hasStorageRollbackFailed = storageResult.rollbackFailed === true
+      isStorageUncertain = storageResult.uncertain === true
     }
   }
 
@@ -453,9 +453,9 @@ async function handleSiteSessionPacket(
   let error = 'import_failed'
   if (rollbackFailed) error = 'session_restore_failed'
   else if (flushFailed) error = 'flush_failed'
-  else if (storageRollbackFailed) error = 'storage_restore_failed'
-  else if (storageUncertain) error = 'storage_result_unknown'
-  else if (storageFailed) error = 'storage_import_failed'
+  else if (hasStorageRollbackFailed) error = 'storage_restore_failed'
+  else if (isStorageUncertain) error = 'storage_result_unknown'
+  else if (hasStorageFailed) error = 'storage_import_failed'
 
   if (rollbackFailed) {
     await quarantineSiteAfterFailedRollback(config, target, targets, targetSession, error)
@@ -465,7 +465,7 @@ async function handleSiteSessionPacket(
       config,
       target.siteId,
       importSucceeded ? 'imported' : 'failed',
-      importSucceeded && !storageFailed && !storageUncertain && !storageRollbackFailed
+      importSucceeded && !hasStorageFailed && !isStorageUncertain && !hasStorageRollbackFailed
         ? undefined
         : error
     )
@@ -483,9 +483,9 @@ async function handleSiteSessionPacket(
     ...(storageEntries.length > 0
       ? {
           storageWritten,
-          storageFailed,
-          storageUncertain,
-          storageRollbackFailed
+          storageFailed: hasStorageFailed,
+          storageUncertain: isStorageUncertain,
+          storageRollbackFailed: hasStorageRollbackFailed
         }
       : {})
   }

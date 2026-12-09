@@ -138,7 +138,7 @@ function FocusOverlay({
       if (event.key !== 'Escape' || event.defaultPrevented) return
       // A dialog, menu or popover owns Escape while it is open.
       if (isDialogOpen) return
-      const target = event.target as HTMLElement | null
+      const target = event.target instanceof Element ? event.target : null
       if (target && typeof target.closest === 'function') {
         const nestedLayer = target.closest(
           '[data-slot="menu-surface"], [role="menu"], [role="listbox"], [role="dialog"]'

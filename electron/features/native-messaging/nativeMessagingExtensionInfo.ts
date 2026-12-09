@@ -102,7 +102,7 @@ export function buildExtensionInfo(
   const selected = selectedProfileState(view)
   const status = deriveStatus(view, now)
   const isLegacyActive = isLegacyConnected(view, now)
-  const paired = selected?.connected
+  const isPaired = selected?.connected
     ? selected.paired
     : isLegacyActive
       ? view.paired
@@ -123,7 +123,7 @@ export function buildExtensionInfo(
 
   return {
     status,
-    paired,
+    paired: isPaired,
     environment: view.environment,
     error: status === 'error' ? 'Bridge server not running' : undefined,
     waitingSince: view.waitingSince,

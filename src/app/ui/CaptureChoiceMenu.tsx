@@ -271,7 +271,7 @@ function CaptureChoiceMenu() {
       if (event.key === 'Escape') dismiss()
     }
     const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null
+      const target = event.target instanceof Node ? event.target : null
       // Kendi yüzeyimiz üzerinden kontrol: `data-testid` sorgusu iki menü
       // (metin seçim menüsü + bu menü) aynı anda açıkken yanlış yüzeyi
       // bulur ve birinin tıklaması diğerini tüketirdi.

@@ -110,7 +110,9 @@ function useMenuKeyboardNavigation(
           const items = getItems()
           if (items.length === 0) return
 
-          const currentIndex = items.indexOf(document.activeElement as HTMLElement)
+          const activeElement = document.activeElement
+          const currentIndex =
+            activeElement instanceof HTMLElement ? items.indexOf(activeElement) : -1
 
           let nextIndex = currentIndex
           switch (event.key) {

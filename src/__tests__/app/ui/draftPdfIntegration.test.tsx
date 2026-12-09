@@ -3,7 +3,7 @@ import type { AiDraftItem } from '@app/providers/ai/types'
 
 import AiSendComposer from '@app/ui/AiSendComposer'
 import { AI_DRAFT_SLOT_ID, PdfDraftSlot } from '@features/pdf'
-import { AiDraftLayer } from '@app/ui/AiDraftLayer'
+import AiDraftLayer from '@app/ui/AiDraftLayer'
 import { registerDomSlot, unregisterDomSlot } from '@shared/lib/domSlot'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
