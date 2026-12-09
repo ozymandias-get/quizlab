@@ -310,7 +310,7 @@ function patternsForCookie(cookie: FakeCookie, hostPermissions: readonly string[
  * Chrome records the cookie queries and the fake bridge records the requests,
  * which lets the test pin the behaviour the app depends on.
  */
-function sendPick(harness: Harness, started: { sessionId: unknown }, selector: string) {
+function sendPick(harness: Harness, started: Record<string, unknown>, selector: string) {
   return harness.messageFromTab(
     {
       type: 'selector_pick_result',
