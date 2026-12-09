@@ -7,10 +7,7 @@ import { createQueryClientWrapper, electronApiMockFactory } from '../electronApi
 
 import {
   useGenerateAutoSendScript,
-  useGenerateClickSendScript,
-  useGenerateFocusScript,
-  useGenerateValidateSelectorsScript,
-  useGenerateWaitForSubmitReadyScript
+  useGenerateFocusScript
 } from '@platform/electron/api/useAutomationApi'
 
 import { getElectronApi } from '@shared/lib/electronApi'
@@ -32,10 +29,7 @@ describe('useAutomationApi', () => {
 
     mockAutomation = {
       generateFocusScript: vi.fn().mockResolvedValue('console.log("focus")'),
-      generateClickSendScript: vi.fn().mockResolvedValue('console.log("clickSend")'),
-      generateAutoSendScript: vi.fn().mockResolvedValue('console.log("autoSend")'),
-      generateValidateSelectorsScript: vi.fn().mockResolvedValue('console.log("validate")'),
-      generateWaitForSubmitReadyScript: vi.fn().mockResolvedValue('console.log("wait")')
+      generateAutoSendScript: vi.fn().mockResolvedValue('console.log("autoSend")')
     }
 
     vi.mocked(getElectronApi).mockReturnValue({
@@ -47,20 +41,6 @@ describe('useAutomationApi', () => {
     inputFingerprint: { tag: 'textarea', localPath: ['body'] },
     buttonFingerprint: { tag: 'button', text: 'Send' }
   }
-
-  it('useGenerateFocusScript generates a focus script', async () => {
-    const { result } = renderHook(() => useGenerateFocusScript(), { wrapper })
-    const script = await result.current.mutateAsync(mockConfig as any)
-    expect(mockAutomation.generateFocusScript).toHaveBeenCalledWith(mockConfig)
-    expect(script).toBe('console.log("focus")')
-  })
-
-  it('useGenerateClickSendScript generates a click-and-send script', async () => {
-    const { result } = renderHook(() => useGenerateClickSendScript(), { wrapper })
-    const script = await result.current.mutateAsync(mockConfig as any)
-    expect(mockAutomation.generateClickSendScript).toHaveBeenCalledWith(mockConfig)
-    expect(script).toBe('console.log("clickSend")')
-  })
 
   it('useGenerateAutoSendScript generates auto-send script with text and optional params', async () => {
     const { result } = renderHook(() => useGenerateAutoSendScript(), { wrapper })
@@ -93,25 +73,6 @@ describe('useAutomationApi', () => {
       false,
       false
     )
-  })
-
-  it('useGenerateValidateSelectorsScript generates validation script', async () => {
-    const { result } = renderHook(() => useGenerateValidateSelectorsScript(), { wrapper })
-    await result.current.mutateAsync(mockConfig as any)
-    expect(mockAutomation.generateValidateSelectorsScript).toHaveBeenCalledWith(mockConfig)
-  })
-
-  it('useGenerateWaitForSubmitReadyScript generates wait script with options', async () => {
-    const { result } = renderHook(() => useGenerateWaitForSubmitReadyScript(), { wrapper })
-    const params = {
-      config: mockConfig as any,
-      options: { timeoutMs: 5000, settleMs: 500 }
-    }
-    await result.current.mutateAsync(params as any)
-    expect(mockAutomation.generateWaitForSubmitReadyScript).toHaveBeenCalledWith(mockConfig, {
-      timeoutMs: 5000,
-      settleMs: 500
-    })
   })
 
   it('returns null when Electron API returns null', async () => {

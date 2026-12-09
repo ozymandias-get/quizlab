@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 describe('webAiRegistry', () => {
   it('every entry has the required AiPlatform shape', () => {
+    const withUrl: Array<(typeof WEB_AI_REGISTRY)[string]> = []
     for (const [id, platform] of Object.entries(WEB_AI_REGISTRY)) {
       expect(platform.id).toBe(id)
       expect(platform.name).toBeTruthy()
@@ -16,7 +17,13 @@ describe('webAiRegistry', () => {
       expect(typeof platform.url).toBe('string')
       expect(platform.color).toMatch(/^#[\dA-Fa-f]{6}$/)
       expect(['enter_key', 'click', 'mixed']).toContain(platform.submitMode)
+      if (platform.url) {
+        withUrl.push(platform)
+        expect(new URL(platform.url).protocol).toBe('https:')
+      }
     }
+    expect(withUrl).toHaveLength(50)
+    expect(new Set(withUrl.map((p) => p.id)).size).toBe(50)
   })
 
   it('no two entries share the same name', () => {

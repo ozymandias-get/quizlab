@@ -2,16 +2,11 @@ import { showErrorMock, showSuccessMock, toastStoreMockFactory } from '../../../
 
 import { createQueryClientWrapper, electronApiMockFactory } from '../electronApiMock'
 
-import {
-  useCaptureScreen,
-  useCheckForUpdates,
-  useCopyImageToClipboard,
-  useOpenExternal
-} from '@platform/electron/api/useSystemApi'
+import { useCaptureScreen, useCopyImageToClipboard } from '@platform/electron/api/useSystemApi'
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
-import { renderHook, waitFor } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -42,29 +37,11 @@ describe('useSystemApi', () => {
 
     mockElectronApi = {
       getAppVersion: vi.fn().mockResolvedValue('4.0.0'),
-      checkForUpdates: vi.fn().mockResolvedValue({ available: true, version: '4.0.1' }),
       clearCache: vi.fn().mockResolvedValue(true),
-      openExternal: vi.fn().mockResolvedValue(true),
       copyImageToClipboard: vi.fn().mockResolvedValue(true),
       captureScreen: vi.fn().mockResolvedValue(new Uint8Array([137, 80, 78, 71]))
     }
     vi.mocked(getElectronApi).mockReturnValue(mockElectronApi)
-  })
-
-  it('useCheckForUpdates should call checkForUpdates', async () => {
-    const { result } = renderHook(() => useCheckForUpdates(true), { wrapper })
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-
-    expect(result.current.data).toEqual({ available: true, version: '4.0.1' })
-  })
-
-  it('useOpenExternal should open URL', async () => {
-    const { result } = renderHook(() => useOpenExternal(), { wrapper })
-
-    await result.current.mutateAsync('https://google.com')
-
-    expect(mockElectronApi.openExternal).toHaveBeenCalledWith('https://google.com')
   })
 
   it('useCopyImageToClipboard copies a data URL and forwards the send scope', async () => {

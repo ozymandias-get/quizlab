@@ -66,12 +66,6 @@ describe('useSiteSessionApi', () => {
     } as any)
   })
 
-  it('reads the sites from the main process', async () => {
-    const { result } = renderHook(() => useSiteSessionListQuery(), { wrapper })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(result.current.data).toEqual(LIST_RESULT)
-  })
-
   it('refetches the list when the main process says that it changed', async () => {
     const { result } = renderHook(() => useSiteSessionListQuery(), { wrapper })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))

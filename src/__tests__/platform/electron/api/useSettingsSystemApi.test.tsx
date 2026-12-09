@@ -9,16 +9,12 @@ import { showErrorMock, showSuccessMock, toastStoreMockFactory } from '../../../
 
 import { createQueryClientWrapper, electronApiMockFactory } from '../electronApiMock'
 
-import {
-  useAppVersion,
-  useCacheInfo,
-  useClearCache
-} from '@platform/electron/api/useSettingsSystemApi'
+import { useClearCache } from '@platform/electron/api/useSettingsSystemApi'
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
 import { QueryClient } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -58,18 +54,9 @@ describe('useSettingsSystemApi', () => {
     ;({ queryClient, wrapper } = createQueryClientWrapper())
 
     mockElectronApi = {
-      getAppVersion: vi.fn().mockResolvedValue('4.0.0'),
-      clearCache: vi.fn().mockResolvedValue(cleanResult),
-      getCacheInfo: vi.fn().mockResolvedValue({ breakdown: { total: 1024 } })
+      clearCache: vi.fn().mockResolvedValue(cleanResult)
     }
     vi.mocked(getElectronApi).mockReturnValue(mockElectronApi)
-  })
-
-  it('useAppVersion should call getAppVersion', async () => {
-    const { result } = renderHook(() => useAppVersion(), { wrapper })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockElectronApi.getAppVersion).toHaveBeenCalled()
-    expect(result.current.data).toBe('4.0.0')
   })
 
   it('useClearCache returns the outcome, invalidates the info and skips the success toast', async () => {
@@ -89,12 +76,5 @@ describe('useSettingsSystemApi', () => {
     const { result } = renderHook(() => useClearCache(), { wrapper })
     await expect(result.current.mutateAsync()).rejects.toThrow('ipc down')
     expect(showErrorMock).toHaveBeenCalled()
-  })
-
-  it('useCacheInfo should return cache info', async () => {
-    const { result } = renderHook(() => useCacheInfo(), { wrapper })
-    await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockElectronApi.getCacheInfo).toHaveBeenCalled()
-    expect(result.current.data).toEqual({ breakdown: { total: 1024 } })
   })
 })

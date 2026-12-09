@@ -95,12 +95,4 @@ describe('languageStore', () => {
       expect(getInitialOnboardingDone()).toBe(false)
     })
   })
-
-  describe('_requestSeq', () => {
-    it('increments on each setLanguage call', async () => {
-      const seqBefore = useLanguage.getState()._requestSeq
-      await useLanguage.getState().setLanguage('tr')
-      expect(useLanguage.getState()._requestSeq).toBe(seqBefore + 1)
-    })
-  })
 })

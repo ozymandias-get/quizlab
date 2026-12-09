@@ -83,11 +83,30 @@ describe('useNativeMessagingApi', () => {
     expect(mockNativeMessaging.installExtension).toHaveBeenCalledTimes(1)
   })
 
-  it('reports an error when the native messaging API is not available', async () => {
+  it.each([
+    [
+      'extension install',
+      () =>
+        renderHook(() => useInstallExtensionMutation(), { wrapper }).result.current.mutateAsync()
+    ],
+    [
+      'profile removal',
+      () =>
+        renderHook(() => useRemoveExtensionProfileMutation(), {
+          wrapper
+        }).result.current.mutateAsync({ profileId: 'profile-b-1234' })
+    ],
+    [
+      'profile rename',
+      () =>
+        renderHook(() => useRenameExtensionProfileMutation(), {
+          wrapper
+        }).result.current.mutateAsync({ profileId: 'profile-b-1234', name: 'Kişisel' })
+    ]
+  ])('reports an error when the %s API is not available', async (_label, run) => {
     vi.mocked(getElectronApi).mockReturnValue({} as any)
-    const { result } = renderHook(() => useInstallExtensionMutation(), { wrapper })
 
-    await expect(result.current.mutateAsync()).rejects.toThrow('Electron API not available')
+    await expect(run()).rejects.toThrow('Electron API not available')
   })
 
   it('forgets a Chrome profile through the main process', async () => {
@@ -101,15 +120,6 @@ describe('useNativeMessagingApi', () => {
     expect(mockNativeMessaging.removeProfile).toHaveBeenCalledWith('profile-b-1234')
   })
 
-  it('reports an error when the profile removal API is not available', async () => {
-    vi.mocked(getElectronApi).mockReturnValue({} as any)
-    const { result } = renderHook(() => useRemoveExtensionProfileMutation(), { wrapper })
-
-    await expect(result.current.mutateAsync({ profileId: 'profile-b-1234' })).rejects.toThrow(
-      'Electron API not available'
-    )
-  })
-
   it('renames a Chrome profile through the main process', async () => {
     vi.mocked(getElectronApi).mockReturnValue({ nativeMessaging: mockNativeMessaging } as any)
     const { result } = renderHook(() => useRenameExtensionProfileMutation(), { wrapper })
@@ -119,14 +129,5 @@ describe('useNativeMessagingApi', () => {
     })
 
     expect(mockNativeMessaging.renameProfile).toHaveBeenCalledWith('profile-b-1234', 'Kişisel')
-  })
-
-  it('reports an error when the profile rename API is not available', async () => {
-    vi.mocked(getElectronApi).mockReturnValue({} as any)
-    const { result } = renderHook(() => useRenameExtensionProfileMutation(), { wrapper })
-
-    await expect(
-      result.current.mutateAsync({ profileId: 'profile-b-1234', name: 'Kişisel' })
-    ).rejects.toThrow('Electron API not available')
   })
 })

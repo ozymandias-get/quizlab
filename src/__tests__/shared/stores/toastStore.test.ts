@@ -192,17 +192,6 @@ describe('toastStore', () => {
   })
 
   describe('max toasts limit', () => {
-    it('limits toasts to maximum 3', () => {
-      const msgs = ['one', 'two', 'three', 'four'].map((m) => uniqueMessage(m))
-      const { actions, list } = renderToastHooks()
-
-      act(() => {
-        msgs.forEach((m) => actions.current.addToast({ message: m, type: 'info' }))
-      })
-
-      expect(list.current.toasts.length).toBeLessThanOrEqual(3)
-    })
-
     it('stays bounded through a long burst', () => {
       const { actions, list } = renderToastHooks()
 

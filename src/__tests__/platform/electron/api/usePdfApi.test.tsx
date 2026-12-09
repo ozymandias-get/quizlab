@@ -1,14 +1,11 @@
-import { createQueryClientWrapper, electronApiMockFactory } from '../electronApiMock'
+import { electronApiMockFactory } from '../electronApiMock'
 
-import type { PdfSelection } from '@shared-core/types'
 import type { ElectronApi } from '@shared-core/types/ipcContract'
 
-import { useRegisterPdfPath, useSelectPdf } from '@platform/electron/api/usePdfApi'
+import { getDroppedFilePath } from '@platform/electron/api/usePdfApi'
 
 import { getElectronApi } from '@shared/lib/electronApi'
 
-import { renderHook } from '@testing-library/react'
-import React, { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
@@ -19,53 +16,45 @@ vi.mock('@shared/stores/toastStore', () => ({
   })
 }))
 
-describe('usePdfApi', () => {
-  let wrapper: React.FC<{ children: React.ReactNode }>
-  let mockElectronApi: Partial<ElectronApi>
+type DroppedFile = File & { path?: string }
 
-  const selectPdfResult: PdfSelection = {
-    name: 'document.pdf',
-    path: '/path/doc.pdf',
-    size: 1024,
-    streamUrl: 'local-pdf://pdf_test1'
-  }
-  const registerPdfResult: PdfSelection = {
-    name: 'dropped.pdf',
-    path: '/path/drop.pdf',
-    size: 2048,
-    streamUrl: 'local-pdf://pdf_test2'
-  }
+function droppedFile(legacyPath?: string): DroppedFile {
+  const file = new File(['pdf'], 'dropped.pdf', { type: 'application/pdf' }) as DroppedFile
+  if (legacyPath !== undefined) file.path = legacyPath
+  return file
+}
 
+describe('getDroppedFilePath', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
-    wrapper = createQueryClientWrapper().wrapper
-
-    mockElectronApi = {
-      selectPdf: vi.fn().mockResolvedValue(selectPdfResult),
-      registerPdfPath: vi.fn().mockResolvedValue(registerPdfResult)
-    }
-    vi.mocked(getElectronApi).mockReturnValue(mockElectronApi as ElectronApi)
   })
 
-  it('useSelectPdf should invoke selectPdf on Electron API', async () => {
-    const { result } = renderHook(() => useSelectPdf(), { wrapper })
+  it('prefers the bridge-resolved path over the legacy File.path', () => {
+    const getPathForFile = vi.fn(() => '/bridge/dropped.pdf')
+    vi.mocked(getElectronApi).mockReturnValue({ getPathForFile } as unknown as ElectronApi)
 
-    const selectionRes = await act(async () => {
-      return await result.current.mutateAsync({ filterName: '/some/dir' })
-    })
-
-    expect(mockElectronApi.selectPdf).toHaveBeenCalledWith({ filterName: '/some/dir' })
-    expect(selectionRes).toEqual(selectPdfResult)
+    const file = droppedFile('/legacy/dropped.pdf')
+    expect(getDroppedFilePath(file)).toBe('/bridge/dropped.pdf')
+    expect(getPathForFile).toHaveBeenCalledWith(file)
   })
 
-  it('useRegisterPdfPath should invoke registerPdfPath on Electron API', async () => {
-    const { result } = renderHook(() => useRegisterPdfPath(), { wrapper })
+  it('falls back to File.path when the bridge returns nothing', () => {
+    vi.mocked(getElectronApi).mockReturnValue({
+      getPathForFile: () => undefined
+    } as unknown as ElectronApi)
 
-    const registrationRes = await act(async () => {
-      return await result.current.mutateAsync('/path/dropped.pdf')
-    })
+    expect(getDroppedFilePath(droppedFile('/legacy/dropped.pdf'))).toBe('/legacy/dropped.pdf')
+  })
 
-    expect(mockElectronApi.registerPdfPath).toHaveBeenCalledWith('/path/dropped.pdf')
-    expect(registrationRes).toEqual(registerPdfResult)
+  it('falls back to File.path when the bridge has no getPathForFile', () => {
+    vi.mocked(getElectronApi).mockReturnValue({} as unknown as ElectronApi)
+
+    expect(getDroppedFilePath(droppedFile('/legacy/dropped.pdf'))).toBe('/legacy/dropped.pdf')
+  })
+
+  it('returns an empty string when neither bridge nor legacy path exists', () => {
+    vi.mocked(getElectronApi).mockReturnValue(undefined as unknown as ElectronApi)
+
+    expect(getDroppedFilePath(droppedFile())).toBe('')
   })
 })

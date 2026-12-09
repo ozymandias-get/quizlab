@@ -6,11 +6,7 @@
  * `deserialize` / `validate` arrows, so the listeners were torn down and
  * re-added on every render of every consumer.
  */
-import {
-  useLocalStorage,
-  useLocalStorageBoolean,
-  useLocalStorageString
-} from '@shared/hooks/useLocalStorage'
+import { useLocalStorage, useLocalStorageBoolean } from '@shared/hooks/useLocalStorage'
 
 import { act, render, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -75,18 +71,6 @@ describe('useLocalStorage listener lifecycle', () => {
     })
 
     expect(reader.current[0]).toBe('updated')
-  })
-
-  it('still honours validValues in the string variant', () => {
-    const localStorageKey = 'quizlab_test_valid'
-    // useLocalStorageString uses identity (de)serialisation: the raw string.
-    localStorage.setItem(localStorageKey, 'tr')
-
-    const { result } = renderHook(() =>
-      useLocalStorageString(localStorageKey, 'en', ['en', 'tr', 'de'])
-    )
-
-    expect(result.current[0]).toBe('tr')
   })
 
   it('removes its listeners on unmount', () => {

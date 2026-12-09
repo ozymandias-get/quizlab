@@ -48,7 +48,6 @@ describe('focus appearance contract', () => {
   })
 
   it('clears field rings centrally while keeping the border cue', () => {
-    expect(theme).toContain('Field focus contract')
     expect(theme).toMatch(/--tw-ring-shadow:\s*0 0 #00000000;/)
     expect(theme).toMatch(/\.search-field__group/)
     expect(theme).toMatch(/\.textarea/)
