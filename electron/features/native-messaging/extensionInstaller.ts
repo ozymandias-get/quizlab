@@ -3,7 +3,7 @@ import { promises as fs } from 'fs'
 import path from 'path'
 
 import type { QuizlabEnvironment } from '../../../shared/constants/extensionRelease.js'
-import type { NativeMessagingExtensionInstallResult } from '../../../shared/types/native-messaging.js'
+import type { NativeMessagingExtensionInstallResult } from '../../../shared/types/nativeMessaging.js'
 import { Logger } from '../../core/logger.js'
 import { type InspectedBundle, inspectExtensionBundle } from './extensionBundleInspector.js'
 import { errorMessage, ExtensionInstallError } from './extensionInstallError.js'

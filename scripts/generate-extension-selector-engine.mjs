@@ -60,20 +60,25 @@ async function loadBuilder() {
   return module.buildSelectorEngineSource()
 }
 
-const source = await loadBuilder()
+try {
+  const source = await loadBuilder()
 
-if (CHECK) {
-  const current = existsSync(TARGET) ? readFileSync(TARGET, 'utf8') : ''
-  if (current !== source) {
-    console.error(
-      `[selector-engine] ${path.relative(ROOT, TARGET)} is stale. ` +
-        'Run: node scripts/generate-extension-selector-engine.mjs'
-    )
-    process.exit(1)
+  if (CHECK) {
+    const current = existsSync(TARGET) ? readFileSync(TARGET, 'utf8') : ''
+    if (current !== source) {
+      console.error(
+        `[selector-engine] ${path.relative(ROOT, TARGET)} is stale. ` +
+          'Run: node scripts/generate-extension-selector-engine.mjs'
+      )
+      process.exit(1)
+    }
+    console.log('[selector-engine] the generated engine matches its source')
+  } else {
+    mkdirSync(path.dirname(TARGET), { recursive: true })
+    writeFileSync(TARGET, source, 'utf8')
+    console.log(`[selector-engine] wrote ${path.relative(ROOT, TARGET)} (${source.length} bytes)`)
   }
-  console.log('[selector-engine] the generated engine matches its source')
-} else {
-  mkdirSync(path.dirname(TARGET), { recursive: true })
-  writeFileSync(TARGET, source, 'utf8')
-  console.log(`[selector-engine] wrote ${path.relative(ROOT, TARGET)} (${source.length} bytes)`)
+} catch (error) {
+  console.error(`[selector-engine] ${error instanceof Error ? error.message : String(error)}`)
+  process.exit(1)
 }

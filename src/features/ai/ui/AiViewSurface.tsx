@@ -1,10 +1,9 @@
-import type { AiViewSurfaceState } from '@features/ai/hooks/useAiViewSurfaceState'
-
 import { useAiTabActions, useAiTabsSliceState } from '@app/providers/ai-context'
 import { useIsAnyAiViewOccluded } from '@shared/hooks'
 
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import type { AiViewSurfaceState } from '../hooks/useAiViewSurfaceState'
 import { createRecentAiWorkEntry, recordRecentAiWork } from '../lib/recentWork'
 import AiSession from './AiSession'
 import AiTabStrip from './AiTabStrip'

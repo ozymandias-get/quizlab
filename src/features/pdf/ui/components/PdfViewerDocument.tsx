@@ -136,7 +136,7 @@ function PdfViewerDocument(props: PdfViewerDocumentProps) {
     if (contextMenu && selectionMenu.menu) {
       selectionMenu.closeMenu()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: only contextMenu transitions close the selection menu
   }, [contextMenu])
 
   return (

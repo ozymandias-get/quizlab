@@ -1,5 +1,6 @@
-import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
 import { viteAliases } from './config/vite.aliases.mts'
 
 const TEST_FILES = '**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'

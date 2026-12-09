@@ -1,9 +1,3 @@
-import {
-  isPdfZoomAtMaxScale,
-  isPdfZoomAtMinScale,
-  PDF_ZOOM_PRESET_PERCENTS
-} from '@features/pdf/constants/pdfZoom'
-
 import { MenuItem, MenuSurface } from '@app/components/ui/menu'
 import { useMenuKeyboardNavigation } from '@app/components/ui/useMenuKeyboardNavigation'
 import { cn } from '@shared/lib/uiUtils'
@@ -22,6 +16,11 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import {
+  isPdfZoomAtMaxScale,
+  isPdfZoomAtMinScale,
+  PDF_ZOOM_PRESET_PERCENTS
+} from '../../constants/pdfZoom'
 import { useDismissLayer } from '../hooks/useDismissLayer'
 import type { CurrentScaleComponent, ZoomComponent } from './PdfZoomControls'
 

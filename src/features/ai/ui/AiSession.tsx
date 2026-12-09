@@ -1,8 +1,5 @@
 import type { AiContentController } from '@shared-core/types/aiContent'
 
-import { useAiLifecycleSettings } from '@features/ai/hooks/useAiLifecycleSettings'
-import type { AiTabUrlRequest } from '@features/ai/hooks/useAiViewSurfaceState'
-
 import { BlurFade } from '@app/components/ui/blur-fade'
 import { useToastActions } from '@app/providers'
 import type { Tab } from '@app/providers/ai-context'
@@ -24,6 +21,8 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useAiLifecycleSettings } from '../hooks/useAiLifecycleSettings'
+import type { AiTabUrlRequest } from '../hooks/useAiViewSurfaceState'
 import SleepPlaceholderView from './SleepPlaceholderView'
 import {
   useAiSessionEntryUrl,

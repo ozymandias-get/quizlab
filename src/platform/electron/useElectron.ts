@@ -92,13 +92,9 @@ export function useElectronMutation<TData = unknown, TVariables = void>(
       return mutationFn(api, variables)
     },
     ...options,
-    onError: (error, variables, context) => {
+    onError: (error, variables, context, mutationContext) => {
       if (options?.onError) {
-        ;(options.onError as (err: Error, variables: TVariables, context: unknown) => void)(
-          error,
-          variables,
-          context
-        )
+        options.onError(error, variables, context, mutationContext)
       }
       if (options?.showErrorToast !== false) {
         // SECURITY: Sanitise the error message before displaying it in a
@@ -107,7 +103,7 @@ export function useElectronMutation<TData = unknown, TVariables = void>(
         // directory name and system structure to any UI component rendering
         // the toast, including split-screen panels where another context
         // could observe the error.
-        const rawMessage = (error as Error).message
+        const rawMessage = error.message
         const sanitized = sanitizeErrorMessage(rawMessage)
         const friendlyMessage =
           options?.errorMessage ||

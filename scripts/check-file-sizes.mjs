@@ -16,11 +16,11 @@
  * Usage: node scripts/check-file-sizes.mjs
  */
 
-import { globSync, readFileSync } from 'fs'
-import { join, relative } from 'path'
-import { fileURLToPath } from 'url'
+import { globSync, readFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = join(fileURLToPath(import.meta.url), '..', '..')
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const GENERAL_LIMIT = 700
 const COMPONENT_HOOK_LIMIT = 650
 
@@ -40,16 +40,18 @@ const exclude = [
 ]
 
 let files = []
+let hasErrors = false
 for (const pattern of patterns) {
   try {
     const matches = globSync(pattern, { exclude })
     files = [...files, ...matches]
-  } catch (e) {
-    console.error(`Error with pattern ${pattern}:`, e.message)
+  } catch (error) {
+    // A pattern that fails to run scanned nothing; like the sibling gates, an
+    // unreadable scan must fail rather than read as clean.
+    console.error(`[file-sizes] error with pattern ${pattern}: ${error.message}`)
+    hasErrors = true
   }
 }
-
-let hasErrors = false
 
 for (const file of files) {
   const content = readFileSync(file, 'utf-8')
@@ -62,7 +64,7 @@ for (const file of files) {
   if (lines > limit) {
     const type = isHook ? 'hook' : isComponent ? 'component' : 'general'
     console.error(
-      `ERROR: ${filename} (${lines} lines) exceeds ${type} limit of ${limit} lines ` +
+      `[file-sizes] ${filename} (${lines} lines) exceeds ${type} limit of ${limit} lines ` +
         `by ${lines - limit} lines`
     )
     hasErrors = true
@@ -73,4 +75,4 @@ if (hasErrors) {
   process.exit(1)
 }
 
-console.log('All files within size limits.')
+console.log('[file-sizes] all files within size limits.')

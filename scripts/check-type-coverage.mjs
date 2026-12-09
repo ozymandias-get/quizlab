@@ -1,6 +1,6 @@
-import { execSync } from 'child_process'
-import { dirname, resolve } from 'path'
-import { fileURLToPath } from 'url'
+import { execSync } from 'node:child_process'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const THRESHOLDS = { app: 98.0, node: 98.0 }
@@ -35,10 +35,14 @@ for (const [project, threshold] of Object.entries(THRESHOLDS)) {
         console.log(`${msg} ${pct}% (OK)`)
       }
     } else {
-      console.warn(`${msg} Could not parse:\n${output}`)
+      // An unparseable report proves nothing about coverage, so it fails the
+      // gate instead of warning and passing — the same rule the sibling
+      // gates apply to unreadable reports.
+      console.error(`${msg} Could not parse:\n${output}`)
+      hasErrors = true
     }
-  } catch (e) {
-    console.error(`${msg} Error: ${e.message}`)
+  } catch (error) {
+    console.error(`${msg} Error: ${error.message}`)
     hasErrors = true
   }
 }

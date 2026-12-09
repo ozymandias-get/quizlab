@@ -22,22 +22,18 @@ export const sanitizeStoredTabs = (rawTabs: unknown, validModelIds: string[]): S
   return sanitized
 }
 
-export const areStoredTabsEqual = (a: StoredAiTab[], b: StoredAiTab[]) => {
+const areArraysEqual = <T>(a: T[], b: T[], isEqual: (a: T, b: T) => boolean): boolean => {
   if (a.length !== b.length) return false
 
   for (let index = 0; index < a.length; index += 1) {
-    if (a[index].id !== b[index].id || a[index].modelId !== b[index].modelId) return false
+    if (!isEqual(a[index], b[index])) return false
   }
 
   return true
 }
 
-export const areStringArraysEqual = (a: string[], b: string[]) => {
-  if (a.length !== b.length) return false
+export const areStoredTabsEqual = (a: StoredAiTab[], b: StoredAiTab[]): boolean =>
+  areArraysEqual(a, b, (aTab, bTab) => aTab.id === bTab.id && aTab.modelId === bTab.modelId)
 
-  for (let index = 0; index < a.length; index += 1) {
-    if (a[index] !== b[index]) return false
-  }
-
-  return true
-}
+export const areStringArraysEqual = (a: string[], b: string[]): boolean =>
+  areArraysEqual(a, b, (aItem, bItem) => aItem === bItem)

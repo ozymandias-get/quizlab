@@ -17,7 +17,7 @@ import type { TFunction } from 'i18next'
 import { Loader2, Trash2 } from 'lucide-react'
 import { memo } from 'react'
 
-export const CacheActionsSection = memo(function CacheActionsSection({
+function CacheActionsSection({
   isClearing,
   result,
   error,
@@ -91,4 +91,6 @@ export const CacheActionsSection = memo(function CacheActionsSection({
       ) : null}
     </div>
   )
-})
+}
+
+export default memo(CacheActionsSection)

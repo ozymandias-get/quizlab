@@ -19,12 +19,12 @@ export const toMapRecord = <T>(map: Map<string, T>): Record<string, T> => {
   return record
 }
 
-const trackObjectUrl = (objectUrl: string) => {
+const trackObjectUrl = (objectUrl: string): string => {
   objectUrls.add(objectUrl)
   return objectUrl
 }
 
-const revokeTrackedObjectUrls = () => {
+const revokeTrackedObjectUrls = (): void => {
   for (const objectUrl of objectUrls) {
     URL.revokeObjectURL(objectUrl)
   }
@@ -43,7 +43,7 @@ export const revokeObjectUrl = (objectUrl: string): void => {
   }
 }
 
-export const registerBeforeUnloadCleanup = () => {
+export const registerBeforeUnloadCleanup = (): void => {
   if (typeof window !== 'undefined' && !beforeUnloadListenerRegistered) {
     window.addEventListener('beforeunload', revokeTrackedObjectUrls, { once: true })
     beforeUnloadListenerRegistered = true

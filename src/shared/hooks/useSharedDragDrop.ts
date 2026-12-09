@@ -45,8 +45,8 @@ export function useSharedDragDrop(onFileReceived: (file: File) => void): DragDro
     e.preventDefault()
     e.stopPropagation()
 
-    const related = e.relatedTarget as Node | null
-    if (containerRef.current && related && containerRef.current.contains(related)) {
+    const related = e.relatedTarget
+    if (related instanceof Node && containerRef.current?.contains(related)) {
       return
     }
 

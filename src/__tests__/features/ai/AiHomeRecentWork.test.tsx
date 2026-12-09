@@ -4,7 +4,7 @@ import { createRecentAiWorkEntry, recordRecentAiWork } from '@features/ai/lib/re
 import AiHomePage from '@features/ai/ui/AiHomePage'
 import { formatLastUsed } from '@features/ai/ui/home/AiHomeRecentWork'
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
-import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
+import { WEB_AI_REGISTRY } from '@platform/electron/webAiRegistry'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

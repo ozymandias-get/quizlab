@@ -84,7 +84,7 @@ function LeftPanel({
   const { recentReadingInfo } = useReadingProgressPersistence()
 
   const { isDragOver, containerRef, dragHandlers } = useSharedDragDrop((file) => {
-    onPdfDrop(file as File)
+    onPdfDrop(file)
   })
 
   return (

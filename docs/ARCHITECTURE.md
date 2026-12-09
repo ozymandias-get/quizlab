@@ -583,7 +583,7 @@ on this runtime, and "fit" is a computed number, not a name.
 - Inputs, all landing on one coalesced `zoomTo` channel:
   `viewport/usePdfCtrlWheelZoom.ts` (capture phase, 40 ms throttle) and
   `viewport/usePdfResizeRefit.ts` (debounced refit).
-- Toolbar binding: `native/nativeZoomControls.tsx` adapts native scale state to
+- Toolbar binding: `native/useNativeZoomControls.tsx` adapts native scale state to
   the render-prop contract `PdfToolbar` already has, so the shared toolbar needs
   no native-specific branch.
 

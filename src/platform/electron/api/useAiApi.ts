@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useElectronMutation, useElectronQuery } from '../useElectron'
 
-const AI_REGISTRY_KEY = ['ai', 'registry']
+export const AI_REGISTRY_KEY = ['ai', 'registry']
 export const AI_CONFIG_KEY = (hostname?: string) =>
   hostname ? ['ai', 'config', hostname] : ['ai', 'config']
 
@@ -22,7 +22,7 @@ export const AI_CONFIG_KEY = (hostname?: string) =>
  * refreshed only one of them left the others serving the old selector, so the
  * three invalidations live in one place instead of being repeated per mutation.
  */
-export function invalidateAiConfigQueries(queryClient: QueryClient, hostname: string) {
+export function invalidateAiConfigQueries(queryClient: QueryClient, hostname: string): void {
   invalidateConfigCaches()
   queryClient.invalidateQueries({ queryKey: AI_CONFIG_KEY(hostname) })
   const canonical = canonicalizeHostname(hostname)

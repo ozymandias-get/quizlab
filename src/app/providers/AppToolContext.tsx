@@ -265,19 +265,19 @@ function AppToolProvider({ children }: { children: ReactNode }) {
 
 export default AppToolProvider
 
-export const useAppToolQueueState = () => {
+export const useAppToolQueueState = (): AppToolQueueState => {
   const context = useContext(AppToolQueueContext)
   if (!context) throw new Error('useAppToolQueueState must be used within AppToolProvider')
   return context
 }
 
-export const useAppToolScreenshotState = () => {
+export const useAppToolScreenshotState = (): AppToolScreenshotState => {
   const context = useContext(AppToolScreenshotContext)
   if (!context) throw new Error('useAppToolScreenshotState must be used within AppToolProvider')
   return context
 }
 
-export const useAppToolActions = () => {
+export const useAppToolActions = (): AppToolActionsType => {
   const context = useContext(AppToolActionsContext)
   if (!context) throw new Error('useAppToolActions must be used within AppToolProvider')
   return context

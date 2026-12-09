@@ -1,10 +1,9 @@
-import type { LastReadingInfo, PdfReadingProgressProps } from '@features/pdf/hooks/types'
-
 import { useToastActions } from '@app/providers'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { LastReadingInfo, PdfReadingProgressProps } from '../../../hooks/types'
 import { groupRecentItems, processRecentItems } from './pdfPlaceholderUtils'
 import type { RecentItemView, SortMode } from './types'
 

@@ -5,17 +5,20 @@ import { revokeObjectUrl } from '@platform/electron/browserApiUtils'
 import type { PdfTab } from '../hooks/types'
 import { isSamePdfPath } from '../lib/pdfPathIdentity'
 
-export const createViewerSessionKey = (): string =>
-  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+export function createViewerSessionKey(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
     : `vs_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
+}
 
-export const toPdfFile = (file: PdfFile): PdfFile => ({
-  name: file.name,
-  path: file.path,
-  streamUrl: file.streamUrl,
-  size: file.size
-})
+export function toPdfFile(file: PdfFile): PdfFile {
+  return {
+    name: file.name,
+    path: file.path,
+    streamUrl: file.streamUrl,
+    size: file.size
+  }
+}
 
 /**
  * Whether two registrations describe the same document.
@@ -23,7 +26,7 @@ export const toPdfFile = (file: PdfFile): PdfFile => ({
  * A re-registration of the same file gets a new stream URL; that is not a new
  * document and must not reset its viewer session (page, scroll, search).
  */
-export const isSamePdfDocument = (prev: PdfFile | null | undefined, next: PdfFile): boolean => {
+export function isSamePdfDocument(prev: PdfFile | null | undefined, next: PdfFile): boolean {
   if (!prev) return false
   return isSamePdfPath(prev.path, next.path) && (prev.size ?? null) === (next.size ?? null)
 }
@@ -47,7 +50,7 @@ export function revokePdfBlobUrlIfUnreferenced(
   if (!stillReferenced) revokeObjectUrl(streamUrl)
 }
 
-export const isSamePdfFull = (a: PdfFile | null | undefined, b: PdfFile): boolean => {
+export function isSamePdfFull(a: PdfFile | null | undefined, b: PdfFile): boolean {
   if (!a) return false
   return (
     (a.path ?? '') === (b.path ?? '') &&

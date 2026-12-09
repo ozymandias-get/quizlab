@@ -31,7 +31,7 @@ export function useUpdateNoticeToast({
   shouldShow,
   version,
   onDismiss
-}: UseUpdateNoticeToastInput) {
+}: UseUpdateNoticeToastInput): void {
   const { addToast, removeToast } = useToastActions()
   const currentRef = useRef<{ id: string; version: string } | null>(null)
 

@@ -16,8 +16,8 @@ import { Check, Library, Plus, WandSparkles, X, Zap } from 'lucide-react'
 import { type FormEvent, memo, type ReactNode, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { PromptItem } from './prompts/PromptItem'
-import { QuickPresetsSection } from './prompts/QuickPresetsSection'
+import PromptItem from './prompts/PromptItem'
+import QuickPresetsSection from './prompts/QuickPresetsSection'
 import SettingsAccordionHeader from './shared/SettingsAccordionHeader'
 
 interface PromptSectionHeaderProps {

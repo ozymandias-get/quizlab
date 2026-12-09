@@ -1,6 +1,8 @@
+import type { AiPlatform } from '@shared-core/types'
+
 import { GOOGLE_AI_WEB_SESSION_PARTITION } from '../../../../shared/constants/googleAiWebApps.js'
 
-export default {
+const gemini: AiPlatform = {
   id: 'gemini',
   name: 'Gemini',
   url: 'https://gemini.google.com/app',
@@ -20,4 +22,6 @@ export default {
     submitMode: 'mixed',
     domainRegex: '^https://(www\\.)?gemini\\.google\\.com(/.*)?$'
   }
-} as const
+}
+
+export default gemini

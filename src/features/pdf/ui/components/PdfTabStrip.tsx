@@ -1,5 +1,3 @@
-import type { PdfTab } from '@features/pdf/hooks/types'
-
 import { useAppearance } from '@app/providers'
 import { useTabStripReorder, useTabStripRoving } from '@shared/hooks'
 import { cn } from '@shared/lib/uiUtils'
@@ -18,6 +16,7 @@ import {
   useState
 } from 'react'
 
+import type { PdfTab } from '../../hooks/types'
 import { useDismissLayer } from '../hooks/useDismissLayer'
 import OverflowMenu from './OverflowMenu'
 import PdfTabItem from './PdfTabItem'

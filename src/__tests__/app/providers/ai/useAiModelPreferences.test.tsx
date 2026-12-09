@@ -1,5 +1,5 @@
 import { useAiModelPreferences } from '@app/providers/ai/useAiModelPreferences'
-import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
+import { WEB_AI_REGISTRY } from '@platform/electron/webAiRegistry'
 import type { AiRegistryResponse } from '@shared-core/types'
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { act, renderHook, waitFor } from '@testing-library/react'

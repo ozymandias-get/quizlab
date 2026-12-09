@@ -1,4 +1,4 @@
-import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
+import { WEB_AI_REGISTRY } from '@platform/electron/webAiRegistry'
 import { getAiIcon } from '@shared/ui/components/icons/AiIcon'
 import { render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'

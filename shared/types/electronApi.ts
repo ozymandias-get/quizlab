@@ -29,7 +29,7 @@ import type {
   NativeMessagingProfileRemovalResult,
   NativeMessagingProfileRenameResult,
   NativeMessagingProfileSelectionResult
-} from './native-messaging.js'
+} from './nativeMessaging.js'
 import type { PdfSelection, PdfSelectOptions, PdfStreamResult } from './pdf.js'
 import type { ShellIntegrationStatus } from './shellIntegration.js'
 import type { SiteSessionActionResult, SiteSessionListResult } from './siteSession.js'

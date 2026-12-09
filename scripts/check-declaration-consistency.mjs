@@ -41,10 +41,10 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const ROOT = join(fileURLToPath(import.meta.url), '..', '..')
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 /** The documents that state the floor in prose, so a reader can find it. */
 const DOC_FILES = ['README.md', 'README_TR.md', '.github/CONTRIBUTING.md']

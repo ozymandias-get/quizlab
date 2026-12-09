@@ -74,9 +74,9 @@ const pendingProgressSources = new Set<() => ReadingProgressUpdate | null>()
  * Registers the pending-page source of one viewer. The returned function
  * unregisters it; a viewer that unmounts must stop being asked.
  */
-export const registerPendingReadingProgressSource = (
+export function registerPendingReadingProgressSource(
   source: () => ReadingProgressUpdate | null
-): (() => void) => {
+): () => void {
   pendingProgressSources.add(source)
   return () => {
     pendingProgressSources.delete(source)
@@ -271,7 +271,7 @@ const getRecentReadingInfo = (): LastReadingInfo[] => {
  * session starts with an empty recent list and the first progress write persists
  * that one-entry list back over the real history.
  */
-export const resetReadingProgressStore = (): void => {
+export function resetReadingProgressStore(): void {
   clearDebounce()
   const items = readReadingHistory()
   syncRef(items)
@@ -305,7 +305,7 @@ const useReadingProgressStore = create<ReadingProgressStore>(() => {
  * `useReadingProgressPersistence` API. Subscribers get the shared state
  * and stable action references so existing callers don't need to change.
  */
-export const useReadingProgressPersistence = (): UseReadingProgressPersistenceReturn => {
+export function useReadingProgressPersistence(): UseReadingProgressPersistenceReturn {
   const recentReadingInfo = useReadingProgressStore((s) => s.recentReadingInfo)
 
   return {

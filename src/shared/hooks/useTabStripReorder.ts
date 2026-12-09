@@ -98,8 +98,8 @@ export function useTabStripReorder({ onReorder }: UseTabStripReorderOptions) {
   )
 
   const handleDragLeave = useCallback((event: DragEvent<HTMLElement>) => {
-    const related = event.relatedTarget as Node | null
-    if (related && event.currentTarget.contains(related)) return
+    const related = event.relatedTarget
+    if (related instanceof Node && event.currentTarget.contains(related)) return
     if (!dropTargetRef.current) return
     dropTargetRef.current = null
     setDropTarget(null)

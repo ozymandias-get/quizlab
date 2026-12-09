@@ -1,4 +1,6 @@
-export default {
+import type { AiPlatform } from '@shared-core/types'
+
+const deepseek: AiPlatform = {
   id: 'deepseek',
   name: 'DeepSeek',
   url: 'https://chat.deepseek.com',
@@ -16,4 +18,6 @@ export default {
     domainRegex: '^https://chat\\.deepseek\\.com(/.*)?$',
     imageWaitTime: 2000
   }
-} as const
+}
+
+export default deepseek

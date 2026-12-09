@@ -29,7 +29,7 @@ interface PromptItemProps {
   t: (key: string) => string
 }
 
-export const PromptItem = memo(function PromptItem({
+function PromptItem({
   prompt,
   isSelected,
   onSelect,
@@ -174,5 +174,6 @@ export const PromptItem = memo(function PromptItem({
       </div>
     </div>
   )
-})
-PromptItem.displayName = 'PromptItem'
+}
+
+export default memo(PromptItem)

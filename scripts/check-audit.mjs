@@ -21,12 +21,12 @@
  * Usage: node scripts/check-audit.mjs
  */
 
-import { execFileSync } from 'child_process'
-import { existsSync, readFileSync } from 'fs'
-import { join, resolve } from 'path'
-import { fileURLToPath } from 'url'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = join(fileURLToPath(import.meta.url), '..', '..')
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const EXCEPTIONS_FILE = join(ROOT, 'security', 'audit-exceptions.json')
 const BLOCKING_SEVERITIES = new Set(['high', 'critical'])
 const TODAY = new Date().toISOString().slice(0, 10)

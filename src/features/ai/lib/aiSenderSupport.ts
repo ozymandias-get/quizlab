@@ -88,7 +88,9 @@ const contentCancelFlags = new WeakMap<AiContentController, { cancelled: boolean
 const contentVersions = new WeakMap<AiContentController, number>()
 const contentRunningVersions = new WeakMap<AiContentController, number>()
 
-export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+export function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
 /**
  * Resolves the effective auto-send flag for a single send request. The global

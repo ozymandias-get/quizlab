@@ -11,9 +11,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { useElectronMutation, useElectronQuery } from '../useElectron'
-import { AI_CONFIG_KEY, invalidateAiConfigQueries } from './useAiApi'
-
-const AI_REGISTRY_KEY = ['ai', 'registry']
+import { AI_CONFIG_KEY, AI_REGISTRY_KEY, invalidateAiConfigQueries } from './useAiApi'
 
 export function useAiConfig(hostname?: string) {
   return useElectronQuery<AiSelectorConfig | Record<string, AiSelectorConfig> | null>({

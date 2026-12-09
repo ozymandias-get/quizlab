@@ -1,6 +1,12 @@
 import { execSync } from 'node:child_process'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const output = execSync('git ls-files', { encoding: 'utf8' })
+// Resolved from this script's location, not the caller's cwd, so the gate
+// always lists this repository's tracked files.
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+const output = execSync('git ls-files', { cwd: ROOT, encoding: 'utf8' })
 const tracked = output
   .split('\n')
   .map((line) => line.trim())

@@ -88,11 +88,7 @@ function useBaseStorage<T>({
   //
   // Uses QueryClientContext directly to avoid the "rules-of-hooks" violation that
   // `try { useQueryClient() }` would trigger.
-  const queryClientFromContext = useContext(
-    QueryClientContext as unknown as React.Context<
-      { invalidateQueries: (f: unknown) => void } | undefined
-    >
-  ) as { invalidateQueries: (f: unknown) => void } | undefined
+  const queryClientFromContext = useContext(QueryClientContext)
   const effectiveQueryClient = queryClientFromContext ?? null
 
   useEffect(() => {

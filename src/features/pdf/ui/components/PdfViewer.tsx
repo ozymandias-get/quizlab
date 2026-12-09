@@ -1,15 +1,14 @@
 import { GOOGLE_DRIVE_WEB_APP } from '@shared-core/constants/googleAiWebApps'
 import type { PdfFile } from '@shared-core/types'
 
-import type { LastReadingInfo, PdfTab } from '@features/pdf/hooks/types'
-import type { PdfReadingProgressProps } from '@features/pdf/types'
-
 import { useAppToolActions } from '@app/providers/AppToolContext'
 import { pdfDocumentId } from '@shared/lib/pdfDocumentIdentity'
 
 import { memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { LastReadingInfo, PdfTab } from '../../hooks/types'
+import type { PdfReadingProgressProps } from '../../types'
 import GoogleDrivePanel from './GoogleDrivePanel'
 import PdfPlaceholder from './PdfPlaceholder'
 import PdfViewerDocument from './PdfViewerDocument'

@@ -76,13 +76,12 @@
  * identity change and on unmount. Nothing is cached globally and nothing survives
  * a document change — this is a page-level lifetime, not a global store.
  */
-import type { NativePdfDocumentStatus } from '@features/pdf/native/useNativePdfDocument'
-import type { NativePdfEngineHandle } from '@features/pdf/native/useNativePdfEngine'
-
 import { type PDFPageProxy, TextLayer } from 'pdfjs-dist'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
 import { toNativePdfErrorMessage } from './nativePdfErrors'
+import type { NativePdfDocumentStatus } from './useNativePdfDocument'
+import type { NativePdfEngineHandle } from './useNativePdfEngine'
 
 /**
  * `pdfjs-dist` exports `TextLayer` but not the `TextContent` shape, so the type is

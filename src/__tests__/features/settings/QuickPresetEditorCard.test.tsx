@@ -1,6 +1,6 @@
 import { reactI18nextMockFactory } from '../../reactI18nextMock'
 
-import { QuickPresetEditorCard } from '@features/settings/ui/prompts/QuickPresetEditorCard'
+import QuickPresetEditorCard from '@features/settings/ui/prompts/QuickPresetEditorCard'
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { Sparkles } from 'lucide-react'

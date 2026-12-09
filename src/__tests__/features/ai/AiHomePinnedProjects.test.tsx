@@ -3,7 +3,7 @@ import { reactI18nextMockFactory } from '../../reactI18nextMock'
 import { createPinnedAiProject, savePinnedAiProject } from '@features/ai/lib/pinnedProjects'
 import AiHomePage from '@features/ai/ui/AiHomePage'
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
-import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
+import { WEB_AI_REGISTRY } from '@platform/electron/webAiRegistry'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

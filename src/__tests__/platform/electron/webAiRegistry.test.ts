@@ -1,9 +1,9 @@
 /**
- * Tests for src/platform/electron/web-ai-registry.ts
+ * Tests for src/platform/electron/webAiRegistry.ts
  *
  * Validates the static AI platform registry entries.
  */
-import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
+import { WEB_AI_REGISTRY } from '@platform/electron/webAiRegistry'
 
 import { describe, expect, it } from 'vitest'
 

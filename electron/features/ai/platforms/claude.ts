@@ -1,4 +1,6 @@
-export default {
+import type { AiPlatform } from '@shared-core/types'
+
+const claude: AiPlatform = {
   id: 'claude',
   name: 'Claude',
   url: 'https://claude.ai',
@@ -15,4 +17,6 @@ export default {
     submitMode: 'click',
     domainRegex: '^https://claude\\.ai(/.*)?$'
   }
-} as const
+}
+
+export default claude

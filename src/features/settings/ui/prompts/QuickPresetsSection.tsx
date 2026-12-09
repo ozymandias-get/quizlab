@@ -6,9 +6,9 @@ import { RotateCcw } from 'lucide-react'
 import { memo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { QuickPresetEditorCard } from './QuickPresetEditorCard'
+import QuickPresetEditorCard from './QuickPresetEditorCard'
 
-export const QuickPresetsSection = memo(function QuickPresetsSection() {
+function QuickPresetsSection() {
   const { t } = useTranslation()
   const { presets, hasAnyCustomized, updatePreset, resetPreset, resetAllPresets } =
     useQuickAiPresets()
@@ -59,4 +59,6 @@ export const QuickPresetsSection = memo(function QuickPresetsSection() {
       </div>
     </section>
   )
-})
+}
+
+export default memo(QuickPresetsSection)

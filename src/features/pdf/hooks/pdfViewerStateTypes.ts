@@ -1,12 +1,11 @@
 import type { PdfActionPoint, PdfFile } from '@shared-core/types'
 
-import type { PdfTab, ReadingProgressUpdate } from '@features/pdf/hooks/types'
-import type { NativePdfController } from '@features/pdf/native/useNativePdfController'
-
 import type { PdfSourceMeta } from '@app/providers/ai/pdfSource'
 import type { AiDraftImageItem } from '@app/providers/ai/types'
 
+import type { NativePdfController } from '../native/useNativePdfController'
 import type { MenuItem } from '../ui/components/ContextMenu'
+import type { PdfTab, ReadingProgressUpdate } from './types'
 
 type ScreenshotMeta = Pick<AiDraftImageItem, 'page' | 'captureKind'> & {
   source?: PdfSourceMeta | null

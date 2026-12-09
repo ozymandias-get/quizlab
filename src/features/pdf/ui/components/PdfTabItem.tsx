@@ -1,5 +1,3 @@
-import type { PdfTab } from '@features/pdf/hooks/types'
-
 import {
   IconButton,
   TabPill,
@@ -14,6 +12,7 @@ import { TAB_ACTIVE_CLASS, TAB_IDLE_CLASS } from '@shared/ui/tabStripChrome'
 import { X } from 'lucide-react'
 import { memo, useCallback } from 'react'
 
+import type { PdfTab } from '../../hooks/types'
 import type { PdfTabActions } from './pdfTabStripUtils'
 
 type PdfTabDropSide = 'before' | 'after'

@@ -28,11 +28,10 @@
  * Every `await` is followed by a `cancelled` check, so a load that settles after
  * teardown updates nothing.
  */
-import type { NativePdfEngineHandle } from '@features/pdf/native/useNativePdfEngine'
-
 import { useEffect, useState } from 'react'
 
 import { toNativePdfErrorMessage } from './nativePdfErrors'
+import type { NativePdfEngineHandle } from './useNativePdfEngine'
 
 /** `idle` = no document requested (flag off, or no URL); `ready` = a page can be fetched. */
 export type NativePdfDocumentStatus = 'idle' | 'loading' | 'ready' | 'error'

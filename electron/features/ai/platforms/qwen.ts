@@ -1,4 +1,6 @@
-export default {
+import type { AiPlatform } from '@shared-core/types'
+
+const qwen: AiPlatform = {
   id: 'qwen',
   name: 'Qwen',
   url: 'https://chat.qwen.ai',
@@ -15,4 +17,6 @@ export default {
     submitMode: 'click',
     domainRegex: '^https://chat\\.(qwenlm|qwen)\\.ai(/.*)?$'
   }
-} as const
+}
+
+export default qwen

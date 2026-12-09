@@ -1,5 +1,3 @@
-import type { PdfTab } from '@features/pdf/hooks/types'
-
 import { MenuSurface } from '@app/components/ui/menu'
 import { useNativeViewOcclusion, useTabOverflowMenu } from '@shared/hooks'
 import {
@@ -13,6 +11,7 @@ import {
 import { X } from 'lucide-react'
 import { memo, useCallback, useRef, useState } from 'react'
 
+import type { PdfTab } from '../../hooks/types'
 import { useDismissLayer } from '../hooks/useDismissLayer'
 import type { PdfTabActions } from './pdfTabStripUtils'
 

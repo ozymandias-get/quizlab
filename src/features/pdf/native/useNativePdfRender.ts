@@ -52,14 +52,13 @@
  * page's image; on a zoom it is the outgoing page at the old scale. Neither may
  * be sent to the AI under the new page's number.
  */
-import { isRenderCancelled } from '@features/pdf/engine'
-import { NATIVE_CANVAS_PAGE_ATTRIBUTE } from '@features/pdf/native/nativePdfDom'
-import type { NativePdfDocumentStatus } from '@features/pdf/native/useNativePdfDocument'
-import type { NativePdfEngineHandle } from '@features/pdf/native/useNativePdfEngine'
-
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
+import { isRenderCancelled } from '../engine'
+import { NATIVE_CANVAS_PAGE_ATTRIBUTE } from './nativePdfDom'
 import { toNativePdfErrorMessage } from './nativePdfErrors'
+import type { NativePdfDocumentStatus } from './useNativePdfDocument'
+import type { NativePdfEngineHandle } from './useNativePdfEngine'
 
 interface UseNativePdfRenderOptions {
   enabled: boolean

@@ -51,7 +51,7 @@ const favoriteStore = vi.hoisted(() => {
 
 vi.mock('@app/providers/ai-context', async () => {
   const React = await import('react')
-  const { WEB_AI_REGISTRY: registry } = await import('@platform/electron/web-ai-registry')
+  const { WEB_AI_REGISTRY: registry } = await import('@platform/electron/webAiRegistry')
 
   return {
     useAiModelsCatalog: () => {

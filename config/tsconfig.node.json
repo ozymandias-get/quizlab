@@ -12,6 +12,7 @@
     "strictNullChecks": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
     "tsBuildInfoFile": "../.cache/tsconfig.node.tsbuildinfo",
     "types": ["node"],
     // Node/Electron path aliases

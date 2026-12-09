@@ -1,5 +1,3 @@
-import type { LastReadingInfo, PdfReadingProgressProps } from '@features/pdf/hooks/types'
-
 import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
 import { Button } from '@shared/ui/components/primitives'
@@ -7,6 +5,7 @@ import { Button } from '@shared/ui/components/primitives'
 import { FileText, Upload } from 'lucide-react'
 import { memo, useCallback } from 'react'
 
+import type { LastReadingInfo, PdfReadingProgressProps } from '../../hooks/types'
 import PdfRecentControls from './pdfPlaceholder/PdfRecentControls'
 import PdfRecentList from './pdfPlaceholder/PdfRecentList'
 import { usePdfPlaceholderState } from './pdfPlaceholder/usePdfPlaceholderState'

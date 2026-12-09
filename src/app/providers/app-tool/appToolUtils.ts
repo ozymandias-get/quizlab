@@ -1,8 +1,8 @@
-export function buildPendingId(prefix: 'text' | 'image') {
+export function buildPendingId(prefix: 'text' | 'image'): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 }
 
-export function clearBrowserTextSelection() {
+export function clearBrowserTextSelection(): void {
   if (typeof window === 'undefined' || typeof window.getSelection !== 'function') {
     return
   }

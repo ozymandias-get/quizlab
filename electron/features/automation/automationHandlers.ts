@@ -109,7 +109,7 @@ export function registerAutomationHandlers() {
           : failure('internal_error', 'Script generation returned null')
       } catch (error) {
         Logger.error('[IPC] Automation script error:', error)
-        return failure('internal_error', (error as Error).message)
+        return failure('internal_error', error instanceof Error ? error.message : String(error))
       }
     },
     requireTrustedIpcSender,

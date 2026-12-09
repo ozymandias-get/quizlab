@@ -16,11 +16,7 @@ interface QuickPresetEditorCardProps {
   onReset: () => void
 }
 
-export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
-  preset,
-  onUpdate,
-  onReset
-}: QuickPresetEditorCardProps) {
+function QuickPresetEditorCard({ preset, onUpdate, onReset }: QuickPresetEditorCardProps) {
   const { t } = useTranslation()
   const [labelError, setLabelError] = useState('')
   const [isEditing, setIsEditing] = useState(false)
@@ -212,4 +208,6 @@ export const QuickPresetEditorCard = memo(function QuickPresetEditorCard({
       )}
     </div>
   )
-})
+}
+
+export default memo(QuickPresetEditorCard)

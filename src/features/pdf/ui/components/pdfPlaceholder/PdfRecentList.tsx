@@ -1,10 +1,9 @@
-import { usePdfTabStore } from '@features/pdf/store/usePdfTabStore'
-
 import { Button, EmptyState } from '@shared/ui/components/primitives'
 
 import { History, SearchX } from 'lucide-react'
 import { memo } from 'react'
 
+import { usePdfTabStore } from '../../../store/usePdfTabStore'
 import PdfRecentListItem from './PdfRecentListItem'
 import type { RecentItemCommonProps, RecentItemGroup } from './types'
 

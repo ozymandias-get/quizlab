@@ -1,6 +1,8 @@
+import type { AiPlatform } from '@shared-core/types'
+
 import { GOOGLE_AI_WEB_SESSION_PARTITION } from '../../../../shared/constants/googleAiWebApps.js'
 
-export default {
+const aistudio: AiPlatform = {
   id: 'aistudio',
   name: 'AI Studio',
   url: 'https://aistudio.google.com/welcome',
@@ -19,4 +21,6 @@ export default {
     submitMode: 'mixed',
     domainRegex: '^https://aistudio\\.google\\.com(/.*)?$'
   }
-} as const
+}
+
+export default aistudio

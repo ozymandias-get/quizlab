@@ -1,10 +1,11 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, statSync } from 'fs'
-import path from 'path'
-import { fileURLToPath } from 'url'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { defineConfig, type Plugin } from 'vite'
+
 import { viteAliases } from './config/vite.aliases.mts'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))

@@ -206,8 +206,7 @@ export function usePdfCaptureActions({
         // bağımsız olarak metin ve mikroskop fotoğraflarının kristal netliğinde çıkmasını sağlar.
         if (pdfUrlAtCaptureTime) {
           try {
-            const { renderPageToImageFallback } =
-              await import('@features/pdf/lib/renderPageToImage')
+            const { renderPageToImageFallback } = await import('../lib/renderPageToImage')
             const rendered = await renderPageToImageFallback(
               pdfUrlAtCaptureTime,
               pageAtCaptureTime,
@@ -293,8 +292,7 @@ export function usePdfCaptureActions({
           // fast navigation, large document, or hidden viewer).
           if (pdfUrlAtCaptureTime) {
             try {
-              const { renderPageToImageFallback } =
-                await import('@features/pdf/lib/renderPageToImage')
+              const { renderPageToImageFallback } = await import('../lib/renderPageToImage')
               const rendered = await renderPageToImageFallback(
                 pdfUrlAtCaptureTime,
                 pageAtCaptureTime,

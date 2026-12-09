@@ -44,12 +44,12 @@
  * Usage: node scripts/check-electron-security.mjs
  */
 
-import { spawnSync } from 'child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'fs'
-import { join, resolve } from 'path'
-import { fileURLToPath } from 'url'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = join(fileURLToPath(import.meta.url), '..', '..')
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const REPORT_DIR = join(ROOT, 'reports', 'electron-security')
 const REPORT_FILE = join(REPORT_DIR, 'analysis.csv')
 

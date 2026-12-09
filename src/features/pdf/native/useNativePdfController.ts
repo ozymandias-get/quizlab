@@ -70,43 +70,26 @@
  * the search bar is one component, and it only ever calls `highlight` /
  * `clearHighlights`, which this controller implements.
  */
-import type { ReadingProgressUpdate } from '@features/pdf/hooks/types'
-import { clampPdfPage } from '@features/pdf/native/nativePdfBounds'
-import { useNativePdfAnnotationLayer } from '@features/pdf/native/useNativePdfAnnotationLayer'
-import { useNativePdfCaptureDocument } from '@features/pdf/native/useNativePdfCaptureDocument'
-import {
-  type NativePdfDocumentStatus,
-  useNativePdfDocument
-} from '@features/pdf/native/useNativePdfDocument'
-import {
-  type NativePdfEngineHandle,
-  useNativePdfEngine
-} from '@features/pdf/native/useNativePdfEngine'
-import { useNativePdfPageState } from '@features/pdf/native/useNativePdfPageState'
-import { useNativePdfPageTransition } from '@features/pdf/native/useNativePdfPageTransition'
-import { useNativePdfRender } from '@features/pdf/native/useNativePdfRender'
-import { useNativePdfScaleState } from '@features/pdf/native/useNativePdfScaleState'
-import {
-  type NativePdfSearchHandle,
-  useNativePdfSearch
-} from '@features/pdf/native/useNativePdfSearch'
-import { useNativePdfTextLayer } from '@features/pdf/native/useNativePdfTextLayer'
-import {
-  type CurrentScaleComponent,
-  type ZoomComponent
-} from '@features/pdf/ui/components/PdfZoomControls'
-import { useFitScale, useLastNavigationTime } from '@features/pdf/ui/components/usePdfViewerLayout'
-import {
-  usePdfCtrlWheelZoom,
-  usePdfResizeRefit,
-  usePdfWheelNavigation
-} from '@features/pdf/ui/hooks'
-
 import { type RefObject, useCallback, useEffect, useMemo, useRef } from 'react'
 
+import type { ReadingProgressUpdate } from '../hooks/types'
+import { type CurrentScaleComponent, type ZoomComponent } from '../ui/components/PdfZoomControls'
+import { useFitScale, useLastNavigationTime } from '../ui/components/usePdfViewerLayout'
+import { usePdfCtrlWheelZoom, usePdfResizeRefit, usePdfWheelNavigation } from '../ui/hooks'
+import { clampPdfPage } from './nativePdfBounds'
 import { renderNativePdfPageThumbnail } from './nativePdfThumbnail'
-import { useNativeZoomControls } from './nativeZoomControls'
+import { useNativePdfAnnotationLayer } from './useNativePdfAnnotationLayer'
+import { useNativePdfCaptureDocument } from './useNativePdfCaptureDocument'
+import { type NativePdfDocumentStatus, useNativePdfDocument } from './useNativePdfDocument'
+import { type NativePdfEngineHandle, useNativePdfEngine } from './useNativePdfEngine'
 import { useNativePdfFlowWheel } from './useNativePdfFlowWheel'
+import { useNativePdfPageState } from './useNativePdfPageState'
+import { useNativePdfPageTransition } from './useNativePdfPageTransition'
+import { useNativePdfRender } from './useNativePdfRender'
+import { useNativePdfScaleState } from './useNativePdfScaleState'
+import { type NativePdfSearchHandle, useNativePdfSearch } from './useNativePdfSearch'
+import { useNativePdfTextLayer } from './useNativePdfTextLayer'
+import { useNativeZoomControls } from './useNativeZoomControls'
 
 /**
  * Fallback scale for `usePdfResizeRefit` when no fit scale is known yet.

@@ -16,7 +16,7 @@ import {
   selectPdfInBrowser,
   toMapRecord
 } from './browserApiUtils'
-import { WEB_AI_REGISTRY } from './web-ai-registry'
+import { WEB_AI_REGISTRY } from './webAiRegistry'
 
 const stubReturn =
   <T>(val: T) =>

@@ -1,5 +1,5 @@
 import type { AiPlatform } from '@shared-core/types'
-import { WEB_AI_REGISTRY } from '@platform/electron/web-ai-registry'
+import { WEB_AI_REGISTRY } from '@platform/electron/webAiRegistry'
 
 import AiModelList from '@features/settings/ui/models/AiModelList'
 import { TooltipProvider } from '@shared/ui/components/primitives'

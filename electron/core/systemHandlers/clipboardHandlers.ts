@@ -33,7 +33,7 @@ export function registerClipboardHandlers(): void {
           return success(false)
         }
 
-        const senderId = (event.sender as unknown as { id?: number })?.id ?? 0
+        const senderId = event.sender.id
         const now = Date.now()
         const last = lastClipboardWriteBySender.get(senderId)
         // Sadece aynı metin 500ms içinde tekrar kopyalanırsa throttle et;

@@ -348,7 +348,7 @@ export function usePdfSelectionMenu({
   // Yeni PDF sayfasına geçerken eski menü yanlış yerde kalmasın.
   useEffect(() => {
     if (menuRef.current) closeMenu()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: close on page change only; closeMenu must not retrigger
   }, [currentPage])
 
   // Zoom/ölçek değişimi metin katmanını yeniden kurar; seçim geometrisi
@@ -356,7 +356,7 @@ export function usePdfSelectionMenu({
   useEffect(() => {
     if (zoomToken === undefined) return
     if (menuRef.current) closeMenu()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: close on zoom-token change only; closeMenu must not retrigger
   }, [zoomToken])
 
   // Pan etkinleştiğinde (el aracı veya Space) metin seçimi kapanır. Önceden
@@ -372,7 +372,7 @@ export function usePdfSelectionMenu({
   const docKey = pdfFile ? `${pdfFile.path}::${pdfFile.streamUrl}::${pdfFile.name}` : 'none'
   useEffect(() => {
     if (menuRef.current) closeMenu()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: close on document change only; closeMenu must not retrigger
   }, [docKey])
 
   return useMemo(

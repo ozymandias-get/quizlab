@@ -29,7 +29,7 @@ import type {
   NativeMessagingProfileRemovalResult,
   NativeMessagingProfileRenameResult,
   NativeMessagingProfileSelectionResult
-} from '../../../shared/types/native-messaging.js'
+} from '../../../shared/types/nativeMessaging.js'
 import type {
   SiteSessionActionResult,
   SiteSessionListResult

@@ -1,4 +1,4 @@
-import type { NativeMessagingProfileSelectionResult } from '@shared-core/types/native-messaging'
+import type { NativeMessagingProfileSelectionResult } from '@shared-core/types/nativeMessaging'
 import type {
   SiteSessionActionResult,
   SiteSessionListResult,

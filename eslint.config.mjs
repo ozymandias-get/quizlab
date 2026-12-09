@@ -135,8 +135,15 @@ export default [
   },
   prettierConfig,
   {
-    files: ['**/*.{js,mjs,cjs,ts,tsx}'],
-    ignores: ['**/*.config.mjs', '**/*.config.ts', '**/*.config.cjs', '**/*.config.js'],
+    files: ['**/*.{js,mjs,cjs,mts,cts,ts,tsx}'],
+    ignores: [
+      '**/*.config.mjs',
+      '**/*.config.mts',
+      '**/*.config.ts',
+      '**/*.config.cjs',
+      '**/*.config.cts',
+      '**/*.config.js'
+    ],
     languageOptions: {
       parser: tsParser,
       ecmaVersion: 2023,
@@ -215,7 +222,14 @@ export default [
     }
   },
   {
-    files: ['**/*.config.mjs', '**/*.config.ts', '**/*.config.cjs', '**/*.config.js'],
+    files: [
+      '**/*.config.mjs',
+      '**/*.config.mts',
+      '**/*.config.ts',
+      '**/*.config.cjs',
+      '**/*.config.cts',
+      '**/*.config.js'
+    ],
     languageOptions: {
       parser: tsParser,
       ecmaVersion: 2023,

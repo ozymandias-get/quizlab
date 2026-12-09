@@ -51,7 +51,7 @@ export type {
   NativeMessagingExtensionProfile,
   NativeMessagingProfileRemovalResult,
   NativeMessagingProfileRenameResult
-} from './native-messaging.js'
+} from './nativeMessaging.js'
 export type {
   PdfActionPoint,
   PdfFile,

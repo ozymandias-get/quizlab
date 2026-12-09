@@ -23,18 +23,18 @@
  * The exclusion pattern looks unusual next to the globstar spellings, and it
  * is deliberately the one that works. Every test file in this repository lives
  * under a __tests__ directory, and a test asserts that, so the pattern cannot
- * silently start missing tests. *
+ * silently start missing tests.
  * `--error` is what makes this blocking; without it semgrep prints findings
  * and still exits 0.
  *
  * Usage: node scripts/check-semgrep.mjs
  */
 
-import { spawnSync } from 'child_process'
-import { join, resolve } from 'path'
-import { fileURLToPath } from 'url'
+import { spawnSync } from 'node:child_process'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = join(fileURLToPath(import.meta.url), '..', '..')
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const SOURCES = ['src/', 'electron/', 'shared/']
 

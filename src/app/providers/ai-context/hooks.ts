@@ -5,6 +5,7 @@ import { useContext, useMemo } from 'react'
 import type {
   AiContentHostActions,
   AiContentPresenceState,
+  AiContentState,
   AiMessagingActions,
   AiModelActions,
   AiModelsCatalogSliceState,
@@ -131,9 +132,11 @@ export const useAiMessagingActions = (): AiMessagingActions => {
   return context
 }
 
-export const useAiContent = () => {
+export const useAiContent = (): AiContentState => {
   const context = useContext(AiContentContext)
-  if (!context) throw new Error('useAiContent must be used within AiProvider')
+  if (!context) {
+    throw new Error('useAiContent must be used within AiProvider')
+  }
   return context
 }
 

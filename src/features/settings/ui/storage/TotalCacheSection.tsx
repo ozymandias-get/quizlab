@@ -17,7 +17,7 @@ import { memo } from 'react'
 
 import { formatTimeAgo } from './storageUtils'
 
-export const TotalCacheSection = memo(function TotalCacheSection({
+function TotalCacheSection({
   totalBytes,
   isLoading,
   isError,
@@ -70,4 +70,6 @@ export const TotalCacheSection = memo(function TotalCacheSection({
       )}
     </div>
   )
-})
+}
+
+export default memo(TotalCacheSection)

@@ -71,9 +71,6 @@
  * so a lost annotation layer costs links and annotation chrome, not the document. That
  * is the same trade `textLayerError` makes, and the error is still observable.
  */
-import type { NativePdfDocumentStatus } from '@features/pdf/native/useNativePdfDocument'
-import type { NativePdfEngineHandle } from '@features/pdf/native/useNativePdfEngine'
-
 import { AnnotationLayer } from 'pdfjs-dist'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
@@ -83,6 +80,8 @@ import {
   type NativePdfLinkService,
   openNativeExternalPdfLink
 } from './nativePdfLinkService'
+import type { NativePdfDocumentStatus } from './useNativePdfDocument'
+import type { NativePdfEngineHandle } from './useNativePdfEngine'
 
 interface UseNativePdfAnnotationLayerOptions {
   enabled: boolean

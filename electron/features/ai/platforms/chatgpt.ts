@@ -1,4 +1,6 @@
-export default {
+import type { AiPlatform } from '@shared-core/types'
+
+const chatgpt: AiPlatform = {
   id: 'chatgpt',
   name: 'ChatGPT',
   url: 'https://chatgpt.com',
@@ -15,4 +17,6 @@ export default {
     submitMode: 'mixed',
     domainRegex: '^https://(chat\\.)?chatgpt\\.com(/.*)?$'
   }
-} as const
+}
+
+export default chatgpt

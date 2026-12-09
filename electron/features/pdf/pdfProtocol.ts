@@ -458,7 +458,7 @@ export function registerPdfProtocolHandlers() {
         })
       } catch (err) {
         Logger.error('[PDFProtocol] Selection error:', err)
-        return failure('internal_error', (err as Error).message)
+        return failure('internal_error', err instanceof Error ? err.message : String(err))
       }
     },
     requireTrustedIpcSender,
@@ -491,7 +491,7 @@ export function registerPdfProtocolHandlers() {
         }
       } catch (err) {
         Logger.error('[PDFProtocol] Resolve Error:', err)
-        return failure('internal_error', (err as Error).message)
+        return failure('internal_error', err instanceof Error ? err.message : String(err))
       }
       return failure('invalid_input', 'Not a PDF file')
     },
@@ -526,7 +526,7 @@ export function registerPdfProtocolHandlers() {
         })
       } catch (err) {
         Logger.error('[PDFProtocol] Register error:', err)
-        return failure('internal_error', (err as Error).message)
+        return failure('internal_error', err instanceof Error ? err.message : String(err))
       }
     },
     requireTrustedIpcSender,
@@ -534,21 +534,14 @@ export function registerPdfProtocolHandlers() {
   )
 }
 
-export function startPdfCleanupInterval() {
+export function startPdfCleanupInterval(): void {
   if (!cleanupInterval) {
     cleanupInterval = setInterval(runCleanup, CLEANUP_INTERVAL_MS)
-    if (
-      cleanupInterval &&
-      typeof cleanupInterval === 'object' &&
-      'unref' in cleanupInterval &&
-      typeof (cleanupInterval as unknown as { unref: () => void }).unref === 'function'
-    ) {
-      ;(cleanupInterval as unknown as { unref: () => void }).unref()
-    }
+    cleanupInterval.unref()
   }
 }
 
-export function stopPdfCleanupInterval() {
+export function stopPdfCleanupInterval(): void {
   if (cleanupInterval) {
     clearInterval(cleanupInterval)
     cleanupInterval = null

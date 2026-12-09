@@ -5,7 +5,7 @@
  * toolbar unchanged: no toolbar rewrite, no second set of buttons, and a
  * percentage readout that tracks the effective scale.
  */
-import { useNativeZoomControls } from '@features/pdf/native/nativeZoomControls'
+import { useNativeZoomControls } from '@features/pdf/native/useNativeZoomControls'
 import type {
   CurrentScaleComponent,
   ZoomComponent

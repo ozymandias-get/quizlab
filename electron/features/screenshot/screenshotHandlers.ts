@@ -91,7 +91,7 @@ export function registerScreenshotHandlers() {
         }
       } catch (error) {
         Logger.error('[Screenshot] Capture failed:', error)
-        return failure('internal_error', (error as Error).message)
+        return failure('internal_error', error instanceof Error ? error.message : String(error))
       }
     },
     requireTrustedIpcSender,

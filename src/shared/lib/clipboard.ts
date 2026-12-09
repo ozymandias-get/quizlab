@@ -9,11 +9,7 @@
  */
 export async function writeClipboardText(text: string): Promise<boolean> {
   if (typeof window !== 'undefined') {
-    const electronCopy = (
-      window as unknown as {
-        electronAPI?: { copyTextToClipboard?: (t: string) => Promise<boolean> }
-      }
-    )?.electronAPI?.copyTextToClipboard
+    const electronCopy = window.electronAPI?.copyTextToClipboard
     if (typeof electronCopy === 'function') {
       try {
         if (await electronCopy(text)) return true
