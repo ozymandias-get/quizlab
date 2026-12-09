@@ -1,3 +1,9 @@
+import {
+  showErrorMock as mockShowError,
+  showSuccessMock as mockShowSuccess,
+  showWarningMock as mockShowWarning,
+  toastStoreMockFactory
+} from '../../../toastStoreMock'
 import { reactI18nextMockFactory } from '../../../reactI18nextMock'
 
 import type { SiteSessionView } from '@shared-core/types/siteSession'
@@ -42,9 +48,6 @@ const mockQuery = vi.hoisted(() => ({
 
 const mockSetEnabled = vi.fn()
 const mockClear = vi.fn()
-const mockShowError = vi.fn()
-const mockShowSuccess = vi.fn()
-const mockShowWarning = vi.fn()
 const mockConfirm = vi.fn()
 
 vi.mock('@platform/electron/api/useSiteSessionApi', () => ({
@@ -65,13 +68,7 @@ vi.mock('@platform/electron/api/useSiteSessionApi', () => ({
   })
 }))
 
-vi.mock('@shared/stores/toastStore', () => ({
-  useToastActions: () => ({
-    showError: mockShowError,
-    showSuccess: mockShowSuccess,
-    showWarning: mockShowWarning
-  })
-}))
+vi.mock('@shared/stores/toastStore', () => toastStoreMockFactory())
 
 vi.mock('@shared/hooks', () => ({
   useConfirmDialog: () => ({

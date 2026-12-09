@@ -1,7 +1,7 @@
 import ToastItem from '@app/components/Toast/ToastItem'
 
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-i18next', () => {
   const t = (key: string, params?: any) => key + (params ? JSON.stringify(params) : '')
@@ -12,6 +12,10 @@ vi.mock('react-i18next', () => {
 
 describe('ToastItem', () => {
   const mockOnRemove = vi.fn()
+
+  beforeEach(() => {
+    mockOnRemove.mockClear()
+  })
   const mockToast = {
     id: '123',
     type: 'success' as const,
@@ -61,40 +65,28 @@ describe('ToastItem', () => {
   })
 
   describe('message rendering', () => {
-    it('keeps the sentence punctuation that follows a URL', () => {
-      render(
-        <ToastItem
-          toast={{ ...mockToast, message: 'Open https://example.com/a. Then retry.' }}
-          onRemove={mockOnRemove}
-        />
-      )
+    // Sentence punctuation stays outside the highlighted URL/path, and the
+    // full message text is preserved verbatim around it.
+    it.each([
+      ['Open https://example.com/a. Then retry.', 'https://example.com/a', true],
+      [
+        'See https://en.wikipedia.org/wiki/Foo_(bar).',
+        'https://en.wikipedia.org/wiki/Foo_(bar)',
+        true
+      ],
+      [String.raw`Failed at C:\Users\me\notes.txt.`, String.raw`C:\Users\me\notes.txt`, false]
+    ])(
+      'highlights %s without swallowing the trailing punctuation',
+      (message, highlighted, asLink) => {
+        render(<ToastItem toast={{ ...mockToast, message }} onRemove={mockOnRemove} />)
 
-      expect(screen.getByRole('link')).toHaveTextContent('https://example.com/a')
-      expect(messageOf().textContent).toBe('Open https://example.com/a. Then retry.')
-    })
-
-    it('keeps a closing bracket that belongs to the URL', () => {
-      render(
-        <ToastItem
-          toast={{ ...mockToast, message: 'See https://en.wikipedia.org/wiki/Foo_(bar).' }}
-          onRemove={mockOnRemove}
-        />
-      )
-
-      expect(screen.getByRole('link')).toHaveTextContent('https://en.wikipedia.org/wiki/Foo_(bar)')
-      expect(messageOf().textContent).toBe('See https://en.wikipedia.org/wiki/Foo_(bar).')
-    })
-
-    it('keeps file-path punctuation outside the selectable path', () => {
-      render(
-        <ToastItem
-          toast={{ ...mockToast, message: String.raw`Failed at C:\Users\me\notes.txt.` }}
-          onRemove={mockOnRemove}
-        />
-      )
-
-      expect(screen.getByText(String.raw`C:\Users\me\notes.txt`)).toBeInTheDocument()
-      expect(messageOf().textContent).toBe(String.raw`Failed at C:\Users\me\notes.txt.`)
-    })
+        if (asLink) {
+          expect(screen.getByRole('link')).toHaveTextContent(highlighted)
+        } else {
+          expect(screen.getByText(highlighted)).toBeInTheDocument()
+        }
+        expect(messageOf().textContent).toBe(message)
+      }
+    )
   })
 })

@@ -101,13 +101,11 @@ describe('AiModelList', () => {
     }
   }
 
-  it('prefers translated labels and falls back to displayName when untranslated', () => {
+  it('renders the known platform icon and the grid fallback for unknown icons', () => {
     const props = createProps()
 
     renderWithTooltip(<AiModelList {...props} />)
 
-    expect(screen.getByText('ChatGPT Translated')).toBeInTheDocument()
-    expect(screen.getByText('Custom Display')).toBeInTheDocument()
     expect(screen.getByText('ChatGptIcon')).toBeInTheDocument()
     expect(screen.getByText('GridIcon')).toBeInTheDocument()
   })

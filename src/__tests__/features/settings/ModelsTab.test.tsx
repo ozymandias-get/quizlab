@@ -140,27 +140,16 @@ vi.mock('@features/settings/ui/models/AddAiModelForm', () => ({
 vi.mock('@features/settings/ui/models/ChromeIntegrationSection', () => ({ default: () => null }))
 vi.mock('@features/settings/ui/models/GoogleSharedSessionSection', () => ({ default: () => null }))
 
+// The Chrome/Google sections are mocked to null above, so only the fields
+// ModelsTab itself consumes are stubbed here.
 const sessionStub = vi.hoisted(() => ({
-  t: (key: string) => key,
   views: [],
   queryState: 'ready' as const,
   isBusy: false,
-  canClearAll: false,
-  clearProgress: null,
-  failedClearSites: [],
-  onClearAll: vi.fn(),
-  onRetryFailedClear: vi.fn(),
-  confirmProps: { isOpen: false, onConfirm: vi.fn(), onCancel: vi.fn(), title: '' },
-  riskItems: [],
-  mitigationItems: [],
-  pairingOpen: false,
-  openPairing: vi.fn(),
-  closePairing: vi.fn(),
   onToggle: vi.fn()
 }))
 
 const selectorStub = vi.hoisted(() => ({
-  t: (key: string) => key,
   tabs: [],
   currentAI: null,
   hasContent: false,

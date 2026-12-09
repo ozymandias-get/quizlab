@@ -1,3 +1,9 @@
+import {
+  showErrorMock as showError,
+  showSuccessMock as showSuccess,
+  showWarningMock as showWarning,
+  toastStoreMockFactory
+} from '../../../toastStoreMock'
 import { reactI18nextMockFactory } from '../../../reactI18nextMock'
 
 import type { NativeMessagingExtensionProfile } from '@shared-core/types'
@@ -56,9 +62,6 @@ const renameExtensionProfile = vi.fn(async (): Promise<Record<string, unknown>> 
 const confirm = vi.fn(
   async (_options: { title?: string; description?: string }): Promise<boolean> => true
 )
-const showError = vi.fn()
-const showSuccess = vi.fn()
-const showWarning = vi.fn()
 const selectionState = vi.hoisted(() => ({ selectedProfileId: 'profile-a-1234' as string | null }))
 
 vi.mock('@platform/electron/api/useSiteSessionApi', () => ({
@@ -82,9 +85,7 @@ vi.mock('@platform/electron/api/useNativeMessagingApi', () => ({
   })
 }))
 
-vi.mock('@shared/stores/toastStore', () => ({
-  useToastActions: () => ({ showError, showSuccess, showWarning })
-}))
+vi.mock('@shared/stores/toastStore', () => toastStoreMockFactory())
 
 vi.mock('@shared/hooks/useConfirmDialog', () => ({
   useConfirmDialog: () => ({

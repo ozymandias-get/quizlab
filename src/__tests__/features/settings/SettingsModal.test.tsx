@@ -4,7 +4,6 @@ import { setSettingsDirty } from '@features/settings/ui/modal/settingsDirtyGuard
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const tMock = (key: string) => key
 vi.mock('@app/providers', () => ({
   useAppearance: (selector: any) => selector({})
 }))
@@ -33,11 +32,8 @@ vi.mock('@features/settings/ui/modal/useSettingsModalState', () => {
     useSettingsModalState: ({ onClose: _onClose }: any) => ({
       activeTab: 'prompts',
       setActiveTab: vi.fn(),
-      settings: {},
       sidebarScrollRef: { current: null },
-      sidebarSections: [{ id: 'workspace', label: 'Workspace', tabs: [promptsTab] }],
-      t: tMock,
-      tabDefs: [promptsTab]
+      sidebarSections: [{ id: 'workspace', label: 'Workspace', tabs: [promptsTab] }]
     })
   }
 })

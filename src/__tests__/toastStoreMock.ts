@@ -2,13 +2,18 @@ import { vi } from 'vitest'
 
 /**
  * Shared `vi.mock('@shared/stores/toastStore', …)` factory for suites that
- * only need to observe `showSuccess` / `showError` calls.
+ * only need to observe `showSuccess` / `showError` / `showWarning` calls.
  *
- * The two spies live here (module level) so suites drive the same
+ * The spies live here (module level) so suites drive the same
  * instances the factory hands out:
  *
  * ```ts
- * import { showErrorMock, showSuccessMock, toastStoreMockFactory } from '../toastStoreMock'
+ * import {
+ *   showErrorMock,
+ *   showSuccessMock,
+ *   showWarningMock,
+ *   toastStoreMockFactory
+ * } from '../toastStoreMock'
  *
  * vi.mock('@shared/stores/toastStore', () => toastStoreMockFactory())
  * ```
@@ -23,9 +28,14 @@ import { vi } from 'vitest'
  */
 export const showSuccessMock = vi.fn()
 export const showErrorMock = vi.fn()
+export const showWarningMock = vi.fn()
 
 export function toastStoreMockFactory() {
   return {
-    useToastActions: () => ({ showSuccess: showSuccessMock, showError: showErrorMock })
+    useToastActions: () => ({
+      showSuccess: showSuccessMock,
+      showError: showErrorMock,
+      showWarning: showWarningMock
+    })
   }
 }
