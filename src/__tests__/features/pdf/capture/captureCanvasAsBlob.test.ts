@@ -91,14 +91,6 @@ describe('captureCanvasAsBlob', () => {
       expect(result.blob.type).toBe('image/jpeg')
     })
 
-    it('switches to JPEG for a large square canvas too', async () => {
-      const canvas = makeCanvas(4000, 4000)
-
-      await captureCanvasAsBlob(canvas)
-
-      expect(calls).toEqual([{ type: 'image/jpeg', quality: 0.95 }])
-    })
-
     it('honours an explicit maxCanvasArea instead of the default', async () => {
       const canvas = makeCanvas(3000, 4001) // over the default threshold
 

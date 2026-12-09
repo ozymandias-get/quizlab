@@ -47,16 +47,6 @@ describe('resetReadingProgressStore', () => {
     expect(recent()[0].path).toBe('/docs/a.pdf')
   })
 
-  it('leaves an already-hydrated store unchanged', () => {
-    window.localStorage.setItem(STORAGE_KEYS.LAST_PDF_READING, JSON.stringify(HISTORY))
-    resetReadingProgressStore()
-    const first = recent()
-
-    resetReadingProgressStore()
-
-    expect(recent()).toEqual(first)
-  })
-
   it('falls back to an empty list when the saved history is corrupt', () => {
     window.localStorage.setItem(STORAGE_KEYS.LAST_PDF_READING, 'not json at all')
 

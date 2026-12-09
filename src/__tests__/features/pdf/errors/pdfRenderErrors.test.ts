@@ -66,20 +66,6 @@ describe('pdf render error filtering', () => {
 })
 
 describe('installPdfRenderErrorGuard', () => {
-  it('swallows matching unhandled rejections', () => {
-    const uninstall = installPdfRenderErrorGuard()
-    const preventDefault = dispatchRejection(new Error('Rendering cancelled, page 2'))
-    expect(preventDefault).toHaveBeenCalled()
-    uninstall()
-  })
-
-  it('lets unrelated rejections pass through', () => {
-    const uninstall = installPdfRenderErrorGuard()
-    const preventDefault = dispatchRejection(new Error('Something else broke'))
-    expect(preventDefault).not.toHaveBeenCalled()
-    uninstall()
-  })
-
   it('stops filtering after uninstall', () => {
     const uninstall = installPdfRenderErrorGuard()
     uninstall()

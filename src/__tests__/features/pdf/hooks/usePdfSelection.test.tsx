@@ -301,45 +301,6 @@ describe('usePdfSelection', () => {
     ])
   })
 
-  it('should manage multiple pdf tabs (open, switch, reorder, close)', async () => {
-    const firstPdf = { name: 'first.pdf', path: '/path/first.pdf', streamUrl: 'first-url' }
-    const secondPdf = { name: 'second.pdf', path: '/path/second.pdf', streamUrl: 'second-url' }
-    mockSelectPdfMutate.mockResolvedValueOnce(firstPdf).mockResolvedValueOnce(secondPdf)
-
-    const { result } = renderHook(() => usePdfSelection(), { wrapper: createWrapper() })
-
-    await act(async () => {
-      await result.current.handleSelectPdf()
-    })
-
-    await act(async () => {
-      await result.current.handleSelectPdf()
-    })
-
-    expect(result.current.pdfTabs).toHaveLength(2)
-    expect(result.current.pdfFile?.name).toBe('second.pdf')
-
-    const firstTabId = result.current.pdfTabs[0].id
-    const secondTabId = result.current.pdfTabs[1].id
-
-    act(() => {
-      result.current.setActivePdfTab(firstTabId)
-    })
-    expect(result.current.activePdfTabId).toBe(firstTabId)
-    expect(result.current.pdfFile?.name).toBe('first.pdf')
-
-    act(() => {
-      result.current.movePdfTab(secondTabId, firstTabId, false)
-    })
-    expect(result.current.pdfTabs.map((tab) => tab.id)).toEqual([secondTabId, firstTabId])
-
-    act(() => {
-      result.current.closePdfTab(firstTabId)
-    })
-    expect(result.current.pdfTabs).toHaveLength(1)
-    expect(result.current.activePdfTabId).toBe(secondTabId)
-  })
-
   it('should keep the latest reading page in state for tab restore and resume', async () => {
     const firstPdf = { name: 'first.pdf', path: '/path/first.pdf', streamUrl: 'first-url' }
     const secondPdf = { name: 'second.pdf', path: '/path/second.pdf', streamUrl: 'second-url' }

@@ -7,23 +7,6 @@ describe('usePdfSearchStore', () => {
     resetPdfSearchStore()
   })
 
-  it('toggles the search bar open state', () => {
-    expect(usePdfSearchStore.getState().isOpen).toBe(false)
-
-    usePdfSearchStore.getState().open()
-    expect(usePdfSearchStore.getState().isOpen).toBe(true)
-
-    usePdfSearchStore.getState().close()
-    expect(usePdfSearchStore.getState().isOpen).toBe(false)
-  })
-
-  it('resets to closed', () => {
-    usePdfSearchStore.getState().open()
-    resetPdfSearchStore()
-
-    expect(usePdfSearchStore.getState().isOpen).toBe(false)
-  })
-
   it('scopes the query to the document that typed it', () => {
     usePdfSearchStore.getState().open('doc-a')
     usePdfSearchStore.getState().setKeyword('lupus', 'doc-a')
@@ -39,6 +22,14 @@ describe('usePdfSearchStore', () => {
     expect(usePdfSearchStore.getState()).toMatchObject({
       keyword: 'entropy',
       ownerId: 'doc-b'
+    })
+
+    // A full reset returns every field to its initial state.
+    resetPdfSearchStore()
+    expect(usePdfSearchStore.getState()).toMatchObject({
+      isOpen: false,
+      keyword: '',
+      ownerId: null
     })
   })
 

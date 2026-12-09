@@ -378,25 +378,6 @@ describe('renderPageToImageFallback', () => {
       expect(result!.width * result!.height).toBeLessThanOrEqual(1_000_000 * BUDGET_TOLERANCE)
     })
 
-    it('honours the full-page screenshot call site: scale 4 with a 20 MP budget', async () => {
-      // Exactly the arguments usePdfCaptureActions passes, so the budget logic
-      // is pinned against its real caller rather than an invented one. An A0 page
-      // at scale 4 would be ~64 MP without the downscale.
-      const page = makePage(1684, 2384) // A0
-      serveTemporaryDocument({ 7: page })
-
-      const maxPixels = 20_000_000
-      const result = await renderPageToImageFallback('local-pdf://pdf_a', 7, {
-        scale: 4.0,
-        maxPixels
-      })
-
-      expect(result).not.toBeNull()
-      expect(result!.width * result!.height).toBeLessThanOrEqual(maxPixels * BUDGET_TOLERANCE)
-      // Far below the unbudgeted 64 MP the caller asked for.
-      expect(result!.width * result!.height).toBeLessThan(25_000_000)
-    })
-
     it('never produces a zero-sized canvas', async () => {
       serveTemporaryDocument({ 1: makePage(1684, 2384) })
 

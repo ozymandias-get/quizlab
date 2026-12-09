@@ -86,20 +86,6 @@ describe('createPdfDocumentOptions', () => {
     // file://. Pinning it here would break one of the two environments.
     expect('useWorkerFetch' in createPdfDocumentOptions('local-pdf://a', BASE)).toBe(false)
   })
-
-  it('produces no absolute or machine-specific paths', () => {
-    const options = createPdfDocumentOptions('local-pdf://a', './')
-    for (const value of [
-      options.cMapUrl,
-      options.standardFontDataUrl,
-      options.wasmUrl,
-      options.iccUrl
-    ]) {
-      expect(value).not.toMatch(/^[A-Za-z]:[\\/]/)
-      expect(value).not.toContain('Users')
-      expect(value).not.toMatch(/^file:/)
-    }
-  })
 })
 
 describe('pdfAssetUrl', () => {

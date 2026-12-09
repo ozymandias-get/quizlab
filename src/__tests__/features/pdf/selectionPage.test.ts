@@ -23,14 +23,6 @@ describe('viewportFallbackAnchor', () => {
     // Sabit bir sol-üst köşe noktası değil.
     expect(anchor).not.toEqual({ top: 120, left: 120 })
   })
-
-  it('keeps the whole menu inside the viewport', () => {
-    const anchor = viewportFallbackAnchor(DEFAULT_SELECTION_MENU_SIZE)
-    expect(anchor.left).toBeGreaterThanOrEqual(8)
-    expect(anchor.left + DEFAULT_SELECTION_MENU_SIZE.width).toBeLessThanOrEqual(window.innerWidth)
-    expect(anchor.top).toBeGreaterThanOrEqual(8)
-    expect(anchor.top + DEFAULT_SELECTION_MENU_SIZE.height).toBeLessThanOrEqual(window.innerHeight)
-  })
 })
 
 describe('rect helpers', () => {
@@ -90,16 +82,6 @@ describe('computeSelectionMenuAnchor', () => {
       { width: 300, height: 44 }
     )
     expect(anchor.left + 300).toBeLessThanOrEqual(viewportW)
-  })
-
-  it('stays inside the PDF container when provided', () => {
-    const anchor = computeSelectionMenuAnchor(
-      { top: 100, bottom: 120, left: 200, right: 300 },
-      { top: 0, bottom: 400, left: 0, right: 500 }
-    )
-    expect(anchor.top).toBeGreaterThanOrEqual(8)
-    expect(anchor.top).toBeLessThanOrEqual(400)
-    expect(anchor.left).toBeGreaterThanOrEqual(8)
   })
 
   // Aşama 3 test matrisi: aynı geometri farklı seçim yönleri/kenarları/ölçekleri

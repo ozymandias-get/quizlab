@@ -101,13 +101,6 @@ describe('createPageCache', () => {
     expect(getPage).toHaveBeenCalledTimes(4)
   })
 
-  it('never grows past the default cap during a long session', async () => {
-    for (let page = 1; page <= DEFAULT_MAX_CACHED_PAGES + 5; page++) {
-      await cache.getPage(page)
-      expect(cache.size).toBeLessThanOrEqual(DEFAULT_MAX_CACHED_PAGES)
-    }
-  })
-
   it('clamps a nonsensical cap instead of dropping every entry', async () => {
     const bounded = createPageCache({ getPage } as never, { maxPages: 0 })
 

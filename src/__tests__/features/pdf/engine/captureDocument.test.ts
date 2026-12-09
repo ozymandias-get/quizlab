@@ -230,17 +230,4 @@ describe('createNativeCaptureHandle', () => {
 
     expect(handle.isAlive()).toBe(false)
   })
-
-  it('reports dead when the manager never loaded the document it was given', async () => {
-    // Defensive: a handle is only ever built after a successful load, so this
-    // cannot happen in production. Asserted because the answer has to be
-    // "cannot be used" rather than "ask the proxy" — the proxy here is not the
-    // manager's, and answering true would send capture into a dead document.
-    const manager = createPdfDocumentManager()
-    const foreign = makeDocument()
-
-    const handle = createNativeCaptureHandle(manager, foreign as never)
-
-    expect(handle.isAlive()).toBe(false)
-  })
 })

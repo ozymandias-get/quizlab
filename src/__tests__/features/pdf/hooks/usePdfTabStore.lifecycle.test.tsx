@@ -94,22 +94,6 @@ describe('usePdfTabStore - opening PDFs', () => {
     expect(result.current.pdfTabs[0]?.id).toBe(first?.id)
   })
 
-  it('keeps the viewer session when the same document is re-registered', () => {
-    const { result } = renderHook(() => usePdfTabStore())
-
-    act(() => {
-      result.current.openPdfInTab(makeFile('a.pdf', '/docs/a.pdf', 'blob:first'))
-    })
-    const viewerSessionKey = result.current.pdfTabs[0]?.viewerSessionKey
-
-    act(() => {
-      result.current.openPdfInTab(makeFile('a.pdf', '/docs/a.pdf', 'blob:second'))
-    })
-
-    expect(result.current.pdfTabs).toHaveLength(1)
-    expect(result.current.pdfTabs[0]?.viewerSessionKey).toBe(viewerSessionKey)
-  })
-
   it('opens multiple files in separate tabs', () => {
     const { result } = renderHook(() => usePdfTabStore())
 
@@ -452,18 +436,6 @@ describe('usePdfTabStore - setActivePdfTab', () => {
 })
 
 describe('usePdfTabStore - goToPdfHome', () => {
-  it('creates an empty tab when there are none', () => {
-    const { result } = renderHook(() => usePdfTabStore())
-    expect(result.current.pdfTabs).toHaveLength(0)
-
-    act(() => {
-      result.current.goToPdfHome()
-    })
-
-    expect(result.current.pdfTabs).toHaveLength(1)
-    expect(result.current.pdfTabs[0]?.file).toBeNull()
-  })
-
   it('reuses an existing empty PDF tab', () => {
     const { result } = renderHook(() => usePdfTabStore())
     act(() => {

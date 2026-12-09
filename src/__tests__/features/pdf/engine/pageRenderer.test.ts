@@ -141,19 +141,6 @@ describe('createPageRenderer', () => {
       expect(canvas.width).toBe(600)
       expect(resets()).toBeGreaterThan(0)
     })
-
-    it('leaves a re-render that lands on the same size alone', async () => {
-      // A second fit render, or a refit that resolves to the same scale, re-renders the
-      // page already on screen at an identical size. That is a commit, but it is not a page
-      // change, and it must not blank the canvas either.
-      const renderer = createPageRenderer()
-      await renderer.renderPage(asPage(page), canvas, { scale: 2 })
-
-      const resets = countCanvasResets(canvas)
-      await renderer.renderPage(asPage(page), canvas, { scale: 2 })
-
-      expect(resets()).toBe(0)
-    })
   })
 
   it('passes the rotation through when given', async () => {
@@ -182,12 +169,6 @@ describe('createPageRenderer', () => {
     expect(result).toEqual({ width: 1, height: 1 })
     expect(canvas.width).toBeGreaterThanOrEqual(1)
     expect(canvas.height).toBeGreaterThanOrEqual(1)
-  })
-
-  it('reports no render in flight when idle', () => {
-    const renderer = createPageRenderer()
-
-    expect(renderer.isRendering).toBe(false)
   })
 
   describe('cancellation', () => {

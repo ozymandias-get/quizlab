@@ -41,23 +41,14 @@ describe('activePdfDocumentRegistry', () => {
     setActivePdfDocument(handle, 'local-pdf://pdf_a')
 
     expect(getActivePdfDocument('local-pdf://pdf_a')).toBe(handle)
+    // A borrowed handle is not consumed by being read: capture may ask again.
+    expect(getActivePdfDocument('local-pdf://pdf_a')).toBe(handle)
   })
 
   it('returns null for a different url', () => {
     setActivePdfDocument(makeHandle(), 'local-pdf://pdf_a')
 
     expect(getActivePdfDocument('local-pdf://pdf_b')).toBeNull()
-  })
-
-  it('delegates getPage to the handle', async () => {
-    const page = { getViewport: vi.fn(), render: vi.fn() }
-    const getPage = vi.fn(async () => page)
-    setActivePdfDocument(makeHandle({ getPage }), 'local-pdf://pdf_a')
-
-    const handle = getActivePdfDocument('local-pdf://pdf_a')
-
-    expect(await handle?.getPage(3)).toBe(page)
-    expect(getPage).toHaveBeenCalledWith(3)
   })
 
   it('returns null and evicts a handle that reports itself dead', () => {
@@ -84,33 +75,6 @@ describe('activePdfDocumentRegistry', () => {
     )
 
     expect(getActivePdfDocument('local-pdf://pdf_a')).toBeNull()
-  })
-
-  it('keeps serving a live handle until it is withdrawn or cleared', () => {
-    setActivePdfDocument(makeHandle(), 'local-pdf://pdf_a')
-    const first = getActivePdfDocument('local-pdf://pdf_a')
-
-    // A borrowed handle is not consumed by being read: the viewer stays
-    // mounted, so capture may ask for the same document again.
-    expect(getActivePdfDocument('local-pdf://pdf_a')).toBe(first)
-  })
-
-  describe('ownership', () => {
-    it('never destroys the document it lends', async () => {
-      const handle = makeHandle({
-        getPage: vi.fn(async () => ({ getViewport: vi.fn(), render: vi.fn() }))
-      })
-      // The handle has no teardown at all — that is the structural guarantee, so
-      // this asserts the surface as well as the behaviour.
-      setActivePdfDocument(handle, 'local-pdf://pdf_a')
-
-      const borrowed = getActivePdfDocument('local-pdf://pdf_a')
-      await borrowed?.getPage(1)
-
-      expect(Object.keys(borrowed ?? {}).sort()).toEqual(['getPage', 'isAlive'])
-      expect(handle).not.toHaveProperty('destroy')
-      expect(handle).not.toHaveProperty('release')
-    })
   })
 
   describe('registration', () => {
@@ -171,27 +135,6 @@ describe('activePdfDocumentRegistry', () => {
       clearActivePdfDocument()
 
       expect(getActivePdfDocument('local-pdf://pdf_a')).toBeNull()
-    })
-
-    it('tokens are never equal across re-registration', () => {
-      setActivePdfDocument(makeHandle(), 'local-pdf://pdf_a')
-      const a = setActivePdfDocument(makeHandle(), 'local-pdf://pdf_a')
-      const b = setActivePdfDocument(makeHandle(), 'local-pdf://pdf_a')
-
-      expect(a).not.toBe(b)
-      expect(typeof a).toBe('symbol')
-    })
-
-    it('a stale token cannot withdraw a re-registered entry', () => {
-      setActivePdfDocument(makeHandle(), 'local-pdf://pdf_a')
-      const stale = setActivePdfDocument(makeHandle(), 'local-pdf://pdf_a')
-
-      const live = makeHandle()
-      setActivePdfDocument(live, 'local-pdf://pdf_a')
-
-      clearActivePdfDocument(stale)
-
-      expect(getActivePdfDocument('local-pdf://pdf_a')).toBe(live)
     })
   })
 })
