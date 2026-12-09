@@ -33,8 +33,7 @@ function createContent(): AiContentController {
  * Scripts run in generation order; the harness below makes the focus script
  * succeed and the submit_ready script fail with a diagnostic payload.
  */
-function baseParams(overrides: Record<string, unknown> = {}) {
-  const content = createContent()
+function baseParams(content: AiContentController, overrides: Record<string, unknown> = {}) {
   const diagnostics = { currentAI: 'claude', timings: {} } as AiSendDiagnostics
   return {
     contentRef: { current: content } as never,
@@ -74,10 +73,7 @@ describe('submit-ready failure logging', () => {
 
   it('logs the blocker when the submit target is never interactive', async () => {
     const content = createContent()
-    const params = baseParams({
-      content,
-      contentRef: { current: content },
-      scheduledContent: content,
+    const params = baseParams(content, {
       generateWaitForSubmitReadyScript: vi.fn().mockResolvedValue('return true;')
     })
     // The focus script succeeds, the submit-ready script reports the timeout.
@@ -123,10 +119,7 @@ describe('submit-ready failure logging', () => {
       .mockResolvedValueOnce({ success: true })
       .mockResolvedValue({ success: false, action: 'submit_ready', error: 'submit_not_ready' })
 
-    const params = baseParams({
-      content,
-      contentRef: { current: content },
-      scheduledContent: content,
+    const params = baseParams(content, {
       generateWaitForSubmitReadyScript: vi.fn().mockResolvedValue('return true;')
     })
 
@@ -153,10 +146,7 @@ describe('submit-ready failure logging', () => {
       mutationCount: 0
     }) as never
 
-    const params = baseParams({
-      content,
-      contentRef: { current: content },
-      scheduledContent: content,
+    const params = baseParams(content, {
       generateWaitForSubmitReadyScript: vi.fn().mockResolvedValue('return true;')
     })
 
@@ -177,10 +167,7 @@ describe('submit-ready failure logging', () => {
       mutationCount: 180
     }) as never
 
-    const params = baseParams({
-      content,
-      contentRef: { current: content },
-      scheduledContent: content,
+    const params = baseParams(content, {
       generateWaitForSubmitReadyScript: vi.fn().mockResolvedValue('return true;')
     })
 
@@ -201,10 +188,7 @@ describe('submit-ready failure logging', () => {
       mutationCount: 0
     }) as never
 
-    const params = baseParams({
-      content,
-      contentRef: { current: content },
-      scheduledContent: content,
+    const params = baseParams(content, {
       generateWaitForSubmitReadyScript: vi.fn().mockResolvedValue('return true;')
     })
 

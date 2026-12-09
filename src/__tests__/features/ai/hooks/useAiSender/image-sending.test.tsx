@@ -49,6 +49,29 @@ function queueExecuteResults(...results: Array<Record<string, unknown>>) {
   for (const result of results) mockContent.executeJavaScript.mockResolvedValueOnce(result)
 }
 
+/** The five-step result queue of a successful image send. */
+function queueSuccessfulImageResults() {
+  queueExecuteResults(
+    focusStepResult(),
+    focusStepResult(),
+    {
+      success: true,
+      action: 'input_only',
+      diagnostics: { ...mockScriptDiagnostics, kind: 'auto_send', submitMs: 0 }
+    },
+    {
+      success: true,
+      action: 'submit_ready',
+      diagnostics: { ...mockScriptDiagnostics, kind: 'submit_ready', setInputMs: 0 }
+    },
+    {
+      success: true,
+      mode: 'click',
+      diagnostics: { ...mockScriptDiagnostics, kind: 'click_send', setInputMs: 0 }
+    }
+  )
+}
+
 /** The generator/clipboard stubs a full successful image send needs. */
 function mockImageGenerators() {
   mockCopyImageToClipboard.mockResolvedValue(true)
@@ -72,25 +95,7 @@ describe('useAiSender - image sending', () => {
     const imageDataUrl = 'data:image/png;base64,xxxx'
     mockImageGenerators()
     mockState.mockUsePrompts.mockReturnValue({ activePromptText: 'Describe this' })
-    queueExecuteResults(
-      focusStepResult(),
-      focusStepResult(),
-      {
-        success: true,
-        action: 'input_only',
-        diagnostics: { ...mockScriptDiagnostics, kind: 'auto_send', submitMs: 0 }
-      },
-      {
-        success: true,
-        action: 'submit_ready',
-        diagnostics: { ...mockScriptDiagnostics, kind: 'submit_ready', setInputMs: 0 }
-      },
-      {
-        success: true,
-        mode: 'click',
-        diagnostics: { ...mockScriptDiagnostics, kind: 'click_send', setInputMs: 0 }
-      }
-    )
+    queueSuccessfulImageResults()
 
     const { result } = renderSender(true)
 
@@ -131,25 +136,7 @@ describe('useAiSender - image sending', () => {
     const imageDataUrl = 'data:image/png;base64,xxxx'
     mockImageGenerators()
     mockState.mockUsePrompts.mockReturnValue({ activePromptText: null })
-    queueExecuteResults(
-      focusStepResult(),
-      focusStepResult(),
-      {
-        success: true,
-        action: 'input_only',
-        diagnostics: { ...mockScriptDiagnostics, kind: 'auto_send', submitMs: 0 }
-      },
-      {
-        success: true,
-        action: 'submit_ready',
-        diagnostics: { ...mockScriptDiagnostics, kind: 'submit_ready', setInputMs: 0 }
-      },
-      {
-        success: true,
-        mode: 'click',
-        diagnostics: { ...mockScriptDiagnostics, kind: 'click_send', setInputMs: 0 }
-      }
-    )
+    queueSuccessfulImageResults()
 
     const { result } = renderSender()
 
