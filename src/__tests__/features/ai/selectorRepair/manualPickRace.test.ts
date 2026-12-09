@@ -17,6 +17,7 @@
 import {
   createRepairStore,
   createSendDiagnostics,
+  loggerMockFactory,
   mockGetElectronApi,
   recoveredButtonDiagnostics,
   recoveredInputDiagnostics,
@@ -35,9 +36,7 @@ import { reportSelectorRepair } from '@features/ai/lib/selectorRepair/reportSele
 
 vi.mock('@shared/lib/electronApi', () => repairElectronApiMockFactory())
 
-vi.mock('@shared/lib/logger', () => ({
-  Logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() }
-}))
+vi.mock('@shared/lib/logger', () => loggerMockFactory())
 
 const OLD_INPUT = '#gone'
 const REPAIR_SELECTOR = 'textarea[data-testid="ask"]'

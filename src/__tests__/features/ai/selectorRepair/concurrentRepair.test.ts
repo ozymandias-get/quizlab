@@ -14,6 +14,7 @@
 import {
   createRepairStore,
   createSendDiagnostics,
+  loggerMockFactory,
   mockGetElectronApi,
   recoveredInputDiagnostics,
   repairElectronApiMockFactory,
@@ -30,9 +31,7 @@ import { getSelectorRepairQueueSize } from '@features/ai/lib/selectorRepair/repa
 
 vi.mock('@shared/lib/electronApi', () => repairElectronApiMockFactory())
 
-vi.mock('@shared/lib/logger', () => ({
-  Logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() }
-}))
+vi.mock('@shared/lib/logger', () => loggerMockFactory())
 
 const STALE_CONFIG: AiSelectorConfig = {
   version: 2,

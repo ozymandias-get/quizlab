@@ -46,6 +46,11 @@ export function repairElectronApiMockFactory() {
   return { getElectronApi: () => mockGetElectronApi() }
 }
 
+/** The silent logger stub every selectorRepair suite registers. */
+export function loggerMockFactory() {
+  return { Logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }
+}
+
 export interface RepairStore {
   getAiConfig: (hostname?: string) => Promise<AiSelectorConfig | null>
   saveAiConfig: (hostname: string, config: AiSelectorConfig) => Promise<boolean>

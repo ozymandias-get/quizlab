@@ -10,6 +10,7 @@
  */
 import {
   createSendDiagnostics,
+  loggerMockFactory,
   mockGetElectronApi,
   recoveredInputDiagnostics,
   repairElectronApiMockFactory,
@@ -25,13 +26,7 @@ const { mockSaveAiConfig } = vi.hoisted(() => ({ mockSaveAiConfig: vi.fn() }))
 
 vi.mock('@shared/lib/electronApi', () => repairElectronApiMockFactory())
 
-vi.mock('@shared/lib/logger', () => ({
-  Logger: {
-    error: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn()
-  }
-}))
+vi.mock('@shared/lib/logger', () => loggerMockFactory())
 
 import { applySelectorRepair } from '@features/ai/lib/selectorRepair/applySelectorRepair'
 import { reportSelectorRepair } from '@features/ai/lib/selectorRepair/reportSelectorRepair'

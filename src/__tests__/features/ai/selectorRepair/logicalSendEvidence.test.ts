@@ -24,6 +24,7 @@ import { aggregateLogicalSendEvidence } from '@features/ai/lib/selectorRepair/lo
 import {
   createSendDiagnostics,
   healthyInputDiagnostics,
+  loggerMockFactory,
   recoveredButtonDiagnostics,
   recoveredInputDiagnostics,
   scriptDiagnostics
@@ -33,9 +34,7 @@ vi.mock('@shared/lib/electronApi', () => ({
   getElectronApi: () => null
 }))
 
-vi.mock('@shared/lib/logger', () => ({
-  Logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() }
-}))
+vi.mock('@shared/lib/logger', () => loggerMockFactory())
 
 const STALE_CONFIG = {
   version: 2 as const,

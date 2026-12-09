@@ -2,14 +2,6 @@ import { vi } from 'vitest'
 
 import { mockState } from './mockState'
 
-vi.mock('@shared/lib/logger', () => ({
-  Logger: mockState.mockLogger
-}))
-
-vi.mock('@features/ai/hooks/usePrompts', () => ({
-  usePrompts: mockState.mockUsePrompts
-}))
-
 import { useAiSender } from '@features/ai/hooks/useAiSender'
 
 import { act, renderHook } from '@testing-library/react'

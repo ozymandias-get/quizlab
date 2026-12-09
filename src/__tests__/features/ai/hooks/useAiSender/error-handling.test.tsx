@@ -1,15 +1,6 @@
 import { vi } from 'vitest'
 
-import { mockState } from './mockState'
-
-vi.mock('@shared/lib/logger', () => ({
-  Logger: mockState.mockLogger,
-  reportSuppressedError: vi.fn()
-}))
-
-vi.mock('@features/ai/hooks/usePrompts', () => ({
-  usePrompts: mockState.mockUsePrompts
-}))
+import './mockState'
 
 import { useAiSender } from '@features/ai/hooks/useAiSender'
 

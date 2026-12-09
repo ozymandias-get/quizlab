@@ -167,29 +167,21 @@ describe('resolveSendOutcome — a stage still decides retry without an error co
   // Hata kodu olmadığı için önceki akış bu sonucu güvenli tekrar sayar ve
   // "Tekrar dene" ikinci bir kopya bırakır.
   it.each([
-    ['not_started', 'failed', true],
-    ['partial', 'incomplete', false],
-    ['applied', 'incomplete', false],
-    ['uncertain', 'incomplete', false]
+    ['not_started', 'failed', true, 'error'],
+    ['partial', 'incomplete', false, 'incomplete'],
+    ['applied', 'incomplete', false, 'incomplete'],
+    ['uncertain', 'incomplete', false, 'incomplete']
   ] as const)(
-    'reads stage %s without an error code as %s (resendSafe=%s)',
-    (stage, expectedKind, expectedResendSafe) => {
+    'reads stage %s without an error code as %s (resendSafe=%s, feedback=%s)',
+    (stage, expectedKind, expectedResendSafe, expectedFeedback) => {
       const outcome = resolveSendOutcome({ success: false, stage })
 
       expect(outcome.kind).toBe(expectedKind)
       expect(outcome.resendSafe).toBe(expectedResendSafe)
+      // Kullanıcı "nerede durduğunu" bilmeli: hazırlandı, gönderilmedi.
+      expect(outcome.feedback).toBe(expectedFeedback)
     }
   )
-
-  it('never auto-resends a target that was already fully written', () => {
-    // Görevin işaret ettiği girdi: içerik hedefe uygulanmış, teslim edilmemiş.
-    const outcome = resolveSendOutcome({ success: false, stage: 'applied' })
-
-    expect(outcome.resendSafe).toBe(false)
-    expect(outcome.kind).toBe('incomplete')
-    // Kullanıcı "nerede durduğunu" bilmeli: hazırlandı, gönderilmedi.
-    expect(outcome.feedback).toBe('incomplete')
-  })
 })
 
 describe('resolveSendOutcome - submit delivery confirmation', () => {
