@@ -22,36 +22,14 @@ describe('getPlatform', () => {
     }
   })
 
-  it('returns darwin on Mac', () => {
-    Object.defineProperty(navigator, 'platform', {
-      value: 'MacIntel',
-      configurable: true
-    })
-    expect(getPlatform()).toBe('darwin')
-  })
-
-  it('returns win32 on Windows', () => {
-    Object.defineProperty(navigator, 'platform', {
-      value: 'Win32',
-      configurable: true
-    })
-    expect(getPlatform()).toBe('win32')
-  })
-
-  it('returns linux on Linux', () => {
-    Object.defineProperty(navigator, 'platform', {
-      value: 'Linux x86_64',
-      configurable: true
-    })
-    expect(getPlatform()).toBe('linux')
-  })
-
-  it('returns web for unknown platforms', () => {
-    Object.defineProperty(navigator, 'platform', {
-      value: 'Unknown',
-      configurable: true
-    })
-    expect(getPlatform()).toBe('web')
+  it.each([
+    ['MacIntel', 'darwin'],
+    ['Win32', 'win32'],
+    ['Linux x86_64', 'linux'],
+    ['Unknown', 'web']
+  ])('maps navigator.platform %s to %s', (platform, expected) => {
+    Object.defineProperty(navigator, 'platform', { value: platform, configurable: true })
+    expect(getPlatform()).toBe(expected)
   })
 })
 

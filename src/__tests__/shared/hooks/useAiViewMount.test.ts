@@ -7,6 +7,21 @@ import { useAiSurfaceMount } from '@shared/hooks/useAiViewMount'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+/** Runs `run` with the idle-callback globals stubbed, then restores them. */
+function withIdleStubs(stubs: { ric?: unknown; cic?: unknown }, run: () => void): void {
+  const w = window as any
+  const originalRic = w.requestIdleCallback
+  const originalCic = w.cancelIdleCallback
+  if ('ric' in stubs) w.requestIdleCallback = stubs.ric
+  if ('cic' in stubs) w.cancelIdleCallback = stubs.cic
+  try {
+    run()
+  } finally {
+    w.requestIdleCallback = originalRic
+    w.cancelIdleCallback = originalCic
+  }
+}
+
 describe('useAiSurfaceMount', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -17,10 +32,7 @@ describe('useAiSurfaceMount', () => {
   })
 
   it('mounts after 120ms when requestIdleCallback is unavailable', () => {
-    const original = (window as any).requestIdleCallback
-    ;(window as any).requestIdleCallback = undefined
-
-    try {
+    withIdleStubs({ ric: undefined }, () => {
       const { result } = renderHook(() => useAiSurfaceMount())
       expect(result.current).toBe(false)
 
@@ -29,16 +41,11 @@ describe('useAiSurfaceMount', () => {
       })
 
       expect(result.current).toBe(true)
-    } finally {
-      ;(window as any).requestIdleCallback = original
-    }
+    })
   })
 
   it('does not mount if unmounted before the timer fires', () => {
-    const original = (window as any).requestIdleCallback
-    ;(window as any).requestIdleCallback = undefined
-
-    try {
+    withIdleStubs({ ric: undefined }, () => {
       const { result, unmount } = renderHook(() => useAiSurfaceMount())
 
       // Unmount before the timer fires
@@ -51,43 +58,28 @@ describe('useAiSurfaceMount', () => {
 
       // State should not have been updated (last state is false)
       expect(result.current).toBe(false)
-    } finally {
-      ;(window as any).requestIdleCallback = original
-    }
+    })
   })
 
   it('passes a 300ms timeout to requestIdleCallback', () => {
     const idleCallback = vi.fn()
-    const original = (window as any).requestIdleCallback
-    ;(window as any).requestIdleCallback = idleCallback
-
-    try {
+    withIdleStubs({ ric: idleCallback }, () => {
       renderHook(() => useAiSurfaceMount())
       expect(idleCallback).toHaveBeenCalledWith(
         expect.any(Function),
         expect.objectContaining({ timeout: 300 })
       )
-    } finally {
-      ;(window as any).requestIdleCallback = original
-    }
+    })
   })
 
   it('cancels requestIdleCallback on unmount', () => {
     const cancelIdleCallback = vi.fn()
     let idleId = 42
     const idleCallback = vi.fn(() => idleId)
-    const originalRic = (window as any).requestIdleCallback
-    const originalCic = (window as any).cancelIdleCallback
-    ;(window as any).requestIdleCallback = idleCallback
-    ;(window as any).cancelIdleCallback = cancelIdleCallback
-
-    try {
+    withIdleStubs({ ric: idleCallback, cic: cancelIdleCallback }, () => {
       const { unmount } = renderHook(() => useAiSurfaceMount())
       unmount()
       expect(cancelIdleCallback).toHaveBeenCalledWith(idleId)
-    } finally {
-      ;(window as any).requestIdleCallback = originalRic
-      ;(window as any).cancelIdleCallback = originalCic
-    }
+    })
   })
 })

@@ -21,27 +21,15 @@ describe('ensureErrorMessage', () => {
     expect(ensureErrorMessage('')).toBe('')
   })
 
-  it('returns JSON string for plain objects', () => {
-    expect(ensureErrorMessage({ code: 500, msg: 'server' })).toBe(
-      JSON.stringify({ code: 500, msg: 'server' })
-    )
-  })
-
-  it('returns JSON string for arrays', () => {
-    expect(ensureErrorMessage([1, 2, 3])).toBe(JSON.stringify([1, 2, 3]))
-  })
-
-  it('returns JSON string for numbers', () => {
-    expect(ensureErrorMessage(42)).toBe('42')
-  })
-
-  it('returns JSON string for null', () => {
-    expect(ensureErrorMessage(null)).toBe('null')
-  })
-
-  it('returns JSON string for booleans', () => {
-    expect(ensureErrorMessage(true)).toBe('true')
-    expect(ensureErrorMessage(false)).toBe('false')
+  it.each([
+    ['plain objects', { code: 500, msg: 'server' }, '{"code":500,"msg":"server"}'],
+    ['arrays', [1, 2, 3], '[1,2,3]'],
+    ['numbers', 42, '42'],
+    ['null', null, 'null'],
+    ['true', true, 'true'],
+    ['false', false, 'false']
+  ])('returns JSON string for %s', (_label, input, expected) => {
+    expect(ensureErrorMessage(input)).toBe(expected)
   })
 
   it('returns the default message for circular references (cannot be JSON-serialized)', () => {
@@ -155,7 +143,7 @@ describe('Logger - Electron forwarding', () => {
 })
 
 describe('Logger - createIssueLogReport', () => {
-  it('returns a markdown-formatted report', () => {
+  it('returns a markdown-formatted report with all sections', () => {
     const report = createIssueLogReport({
       appVersion: '1.2.3',
       language: 'en'
@@ -164,32 +152,11 @@ describe('Logger - createIssueLogReport', () => {
     expect(report).toContain('# Quizlab Reader Error Report')
     expect(report).toContain('App Version: 1.2.3')
     expect(report).toContain('Language: en')
-  })
-
-  it('includes a fenced "Recent Logs" section', () => {
-    const report = createIssueLogReport({
-      appVersion: '0.1.0',
-      language: 'tr'
-    })
     expect(report).toContain('## Recent Logs')
     expect(report).toContain('```text')
     // Match the logs block — must end with a code fence
     expect(report.trim().endsWith('```')).toBe(true)
-  })
-
-  it('includes a user agent line (or "unknown" in node)', () => {
-    const report = createIssueLogReport({
-      appVersion: '0.1.0',
-      language: 'en'
-    })
     expect(report).toMatch(/User Agent: .+/)
-  })
-
-  it('includes reproduction steps placeholder', () => {
-    const report = createIssueLogReport({
-      appVersion: '0.1.0',
-      language: 'en'
-    })
     expect(report).toContain('## Reproduction Steps')
     expect(report).toContain('1.')
   })

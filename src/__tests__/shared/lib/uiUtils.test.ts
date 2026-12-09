@@ -37,35 +37,22 @@ describe('cn (className utility)', () => {
 })
 
 describe('isValidHexColor', () => {
-  it('accepts 3-digit hex', () => {
-    expect(isValidHexColor('#abc')).toBe(true)
-    expect(isValidHexColor('#FFF')).toBe(true)
-  })
-
-  it('accepts 6-digit hex', () => {
-    expect(isValidHexColor('#abcdef')).toBe(true)
-    expect(isValidHexColor('#FFFFFF')).toBe(true)
-  })
-
-  it('rejects colors without #', () => {
-    expect(isValidHexColor('abcdef')).toBe(false)
-  })
-
-  it('rejects invalid lengths', () => {
-    expect(isValidHexColor('#abcd')).toBe(false)
-    expect(isValidHexColor('#abcde')).toBe(false)
-    expect(isValidHexColor('#abcdefg')).toBe(false)
-    expect(isValidHexColor('#')).toBe(false)
-  })
-
-  it('rejects non-hex characters', () => {
-    expect(isValidHexColor('#xyzxyz')).toBe(false)
-    expect(isValidHexColor('#abcdeg')).toBe(false)
-  })
-
-  it('is case-insensitive', () => {
-    expect(isValidHexColor('#aBcDeF')).toBe(true)
-    expect(isValidHexColor('#ABC')).toBe(true)
+  it.each([
+    ['#abc', true],
+    ['#FFF', true],
+    ['#abcdef', true],
+    ['#FFFFFF', true],
+    ['#aBcDeF', true],
+    ['#ABC', true],
+    ['abcdef', false],
+    ['#abcd', false],
+    ['#abcde', false],
+    ['#abcdefg', false],
+    ['#', false],
+    ['#xyzxyz', false],
+    ['#abcdeg', false]
+  ])('checks %s as %s', (input, expected) => {
+    expect(isValidHexColor(input)).toBe(expected)
   })
 })
 

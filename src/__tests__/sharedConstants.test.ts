@@ -26,27 +26,20 @@ describe('DEFAULT_PROMPTS - language pairing', () => {
     return DEFAULT_PROMPTS.filter((p) => p.id.endsWith(suffix)).map((p) => p.id)
   }
 
-  it('every _tr prompt has a matching _en prompt (parity)', () => {
-    const trIds = idsEndingWith('_tr')
-    expect(trIds.length).toBeGreaterThan(0)
-    for (const trId of trIds) {
-      const enId = trId.replace(/_tr$/, '_en')
-      expect(
-        DEFAULT_PROMPTS.some((p) => p.id === enId),
-        `Missing English counterpart for ${trId} (expected ${enId})`
-      ).toBe(true)
-    }
-  })
-
-  it('every _en prompt has a matching _tr prompt (parity reverse)', () => {
-    const enIds = idsEndingWith('_en')
-    expect(enIds.length).toBeGreaterThan(0)
-    for (const enId of enIds) {
-      const trId = enId.replace(/_en$/, '_tr')
-      expect(
-        DEFAULT_PROMPTS.some((p) => p.id === trId),
-        `Missing Turkish counterpart for ${enId} (expected ${trId})`
-      ).toBe(true)
+  it('language prompts pair up in both directions', () => {
+    for (const [from, to] of [
+      ['_tr', '_en'],
+      ['_en', '_tr']
+    ] as const) {
+      const ids = idsEndingWith(from)
+      expect(ids.length).toBeGreaterThan(0)
+      for (const id of ids) {
+        const counterpart = id.replace(new RegExp(`${from}$`), to)
+        expect(
+          DEFAULT_PROMPTS.some((p) => p.id === counterpart),
+          `Missing ${to} counterpart for ${id} (expected ${counterpart})`
+        ).toBe(true)
+      }
     }
   })
 
@@ -64,25 +57,15 @@ describe('DEFAULT_PROMPTS - content sanity', () => {
     expect(DEFAULT_PROMPTS[0].id).toBe('edu_explain_simple_tr')
   })
 
-  it('texts do not contain placeholder syntax that is never interpolated', () => {
+  it('texts carry no placeholder junk or stray whitespace', () => {
     // The app uses {variable} syntax for substitution; if a prompt has
     // unmatched braces it would render literally. Allow { } in natural
     // contexts (e.g. "1. {x}") but flag the suspicious double-brace.
     for (const p of DEFAULT_PROMPTS) {
       expect(p.text).not.toMatch(/{{/)
       expect(p.text).not.toMatch(/}}/)
-    }
-  })
-
-  it('texts do not include unresolved template tokens like {undefined}', () => {
-    for (const p of DEFAULT_PROMPTS) {
       expect(p.text).not.toContain('{undefined}')
       expect(p.text).not.toContain('{null}')
-    }
-  })
-
-  it('texts do not have leading/trailing whitespace', () => {
-    for (const p of DEFAULT_PROMPTS) {
       expect(p.text).toBe(p.text.trim())
     }
   })

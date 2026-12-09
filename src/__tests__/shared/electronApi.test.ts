@@ -32,10 +32,16 @@ describe('getElectronApi', () => {
 
   it.each([
     ['undefined', undefined],
-    ['null', null]
-  ])('returns null when window.electronAPI is %s', (_label, value) => {
+    ['null', null],
+    ['empty string', ''],
+    ['zero', 0]
+  ])('returns null and warns when window.electronAPI is %s', (_label, value) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     setElectronAPI(value)
+
     expect(getElectronApi()).toBeNull()
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('[electronApi]'))
+    warn.mockRestore()
   })
 })
 

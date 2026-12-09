@@ -67,45 +67,27 @@ describe('IPC_CHANNELS - required channels present', () => {
 })
 
 describe('GOOGLE_WEB_SESSION_APPS - registry invariants', () => {
-  it('is a non-empty array', () => {
+  it('has unique ids from the GoogleWebSessionAppId union, never YouTube', () => {
     expect(Array.isArray(GOOGLE_WEB_SESSION_APPS)).toBe(true)
     expect(GOOGLE_WEB_SESSION_APPS.length).toBeGreaterThan(0)
-  })
 
-  it('every entry has a non-empty id from the GoogleWebSessionAppId union', () => {
     const validIds = new Set(['gemini', 'aistudio', 'gdrive', 'notebooklm'])
-    for (const app of GOOGLE_WEB_SESSION_APPS) {
-      expect(typeof app.id).toBe('string')
-      expect(validIds.has(app.id)).toBe(true)
-    }
-  })
-
-  it('no longer contains YouTube', () => {
-    expect(GOOGLE_WEB_SESSION_APPS.map((app) => app.id)).not.toContain('youtube')
-  })
-
-  it('ids are unique', () => {
     const ids = GOOGLE_WEB_SESSION_APPS.map((a) => a.id)
+    for (const id of ids) {
+      expect(typeof id).toBe('string')
+      expect(validIds.has(id)).toBe(true)
+    }
     expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).not.toContain('youtube')
   })
 
-  it('every entry has non-empty display metadata', () => {
+  it('every entry has non-empty display metadata, an http(s) URL and a hex color', () => {
     for (const app of GOOGLE_WEB_SESSION_APPS) {
       expect(typeof app.name).toBe('string')
       expect(app.name.length).toBeGreaterThan(0)
       expect(typeof app.hostname).toBe('string')
       expect(app.hostname.length).toBeGreaterThan(0)
-    }
-  })
-
-  it('every URL starts with http:// or https://', () => {
-    for (const app of GOOGLE_WEB_SESSION_APPS) {
       expect(app.url).toMatch(/^https?:\/\//)
-    }
-  })
-
-  it('every color is a valid hex', () => {
-    for (const app of GOOGLE_WEB_SESSION_APPS) {
       expect(app.color).toMatch(/^#[\dA-Fa-f]{3,6}$/)
     }
   })
