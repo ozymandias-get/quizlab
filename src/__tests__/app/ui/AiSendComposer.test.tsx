@@ -38,6 +38,18 @@ function textItem(id: string, text: string) {
   return { id, type: 'text' as const, text }
 }
 
+/** An `onSend` stub whose promise the test resolves by hand via `release`. */
+function pendingSend() {
+  let release!: (v: unknown) => void
+  const onSend = vi.fn(
+    () =>
+      new Promise<unknown>((resolve) => {
+        release = resolve
+      })
+  )
+  return { onSend, release: (v: unknown) => release(v) }
+}
+
 /** Uygulamada `AppProviders` global bir TooltipProvider sağlar; testte de öyle. */
 const renderComposer = (ui: React.ReactElement) =>
   render(<TooltipProvider delayDuration={0}>{ui}</TooltipProvider>)
@@ -708,13 +720,7 @@ describe('AiSendComposer (compact draft)', () => {
     })
 
     it('disables the prompt selectors while a send is in flight', async () => {
-      let release!: (v: unknown) => void
-      const onSend = vi.fn(
-        () =>
-          new Promise<unknown>((resolve) => {
-            release = resolve
-          })
-      )
+      const { onSend, release } = pendingSend()
       openPanel(onSend)
 
       act(() => {
@@ -822,13 +828,7 @@ describe('AiSendComposer (compact draft)', () => {
 
     it('does not start a send from an open clear confirmation', async () => {
       const onClearAll = vi.fn()
-      let release!: (v: unknown) => void
-      const onSend = vi.fn(
-        () =>
-          new Promise<unknown>((resolve) => {
-            release = resolve
-          })
-      )
+      const { onSend, release } = pendingSend()
       renderComposer(
         <AiSendComposer
           items={[textItem('t1', 'hello')]}
@@ -872,13 +872,7 @@ describe('AiSendComposer (compact draft)', () => {
     })
 
     it('does not start a second send from two rapid clicks', async () => {
-      let release!: (v: unknown) => void
-      const onSend = vi.fn(
-        () =>
-          new Promise<unknown>((resolve) => {
-            release = resolve
-          })
-      )
+      const { onSend, release } = pendingSend()
       openPanel(onSend)
 
       act(() => {
@@ -893,13 +887,7 @@ describe('AiSendComposer (compact draft)', () => {
     })
 
     it('disables the collapsed send while a send is in flight', async () => {
-      let release!: (v: unknown) => void
-      const onSend = vi.fn(
-        () =>
-          new Promise<unknown>((resolve) => {
-            release = resolve
-          })
-      )
+      const { onSend, release } = pendingSend()
       renderComposer(
         <AiSendComposer
           items={[textItem('t1', 'hello')]}
@@ -923,13 +911,7 @@ describe('AiSendComposer (compact draft)', () => {
     })
 
     it('starts only one send from two rapid clicks on the collapsed pill', async () => {
-      let release!: (v: unknown) => void
-      const onSend = vi.fn(
-        () =>
-          new Promise<unknown>((resolve) => {
-            release = resolve
-          })
-      )
+      const { onSend, release } = pendingSend()
       renderComposer(
         <AiSendComposer
           items={[textItem('t1', 'hello')]}
@@ -1077,13 +1059,7 @@ describe('AiSendComposer (compact draft)', () => {
     })
 
     it('disables the auto-send switch while a send is in flight', async () => {
-      let release!: (v: unknown) => void
-      const onSend = vi.fn(
-        () =>
-          new Promise<unknown>((resolve) => {
-            release = resolve
-          })
-      )
+      const { onSend, release } = pendingSend()
       renderComposer(
         <AiSendComposer
           items={[textItem('t1', 'hello')]}
@@ -1106,13 +1082,7 @@ describe('AiSendComposer (compact draft)', () => {
     })
 
     it('disables draft removal and clear-all while a send is in flight', async () => {
-      let release!: (v: unknown) => void
-      const onSend = vi.fn(
-        () =>
-          new Promise<unknown>((resolve) => {
-            release = resolve
-          })
-      )
+      const { onSend, release } = pendingSend()
       const onRemoveItem = vi.fn()
       renderComposer(
         <AiSendComposer
