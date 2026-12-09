@@ -28,7 +28,7 @@ import { FakeTextLayer } from './nativeTextLayerDouble'
 import { act, render, screen } from '@testing-library/react'
 import type { NativePdfController } from '@features/pdf/native/useNativePdfController'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { settle, waitForFramesWith } from './frameTestUtils'
+import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -48,49 +48,22 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
 /** Fit scale for a 400×600 page in an 800×1000 container: min(2, 1.666…) → 1.67. */
 const FIT_SCALE = 1.67
 
-let frameCallbacks: FrameRequestCallback[]
-let cancelRaf: ReturnType<typeof vi.fn>
+let frames: FakeAnimationFrames
 
-/**
- * A stubbed rAF queue. The coalesced zoom channel only commits on a frame, so the
- * tests drive frames explicitly instead of waiting for wall-clock ones.
- */
 beforeEach(() => {
   vi.clearAllMocks()
   FakeTextLayer.reset()
   FakeAnnotationLayer.reset()
-  frameCallbacks = []
-  cancelRaf = vi.fn()
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', cancelRaf)
+  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function flushFrames(): void {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
-}
-
+const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => frameCallbacks.length > 0, flushFrames, timeoutMs)
-
-/** Let every already-queued microtask (and React update) settle. */
-/**
- * Wait for a condition, draining queued animation frames along the way.
- *
- * The rAF stub means frames only run when the test says so, and the coalesced
- * zoom channel (plus the resize refit) commits on a frame. A plain `waitFor`
- * would therefore wait forever for a value that only a frame can produce, so this
- * polls `check` and fires any pending frames between attempts.
- */
+  frames.waitForFrames(check, timeoutMs)
 interface Served {
   task: FakeLoadingTask
 }
@@ -360,7 +333,7 @@ describe('NativePdfViewer — document lifecycle', () => {
 
     // Queue a zoom that must never commit, then tear everything down.
     act(() => control.current?.zoomTo(2))
-    expect(cancelRaf).not.toHaveBeenCalled()
+    expect(frames.cancelRaf).not.toHaveBeenCalled()
     const scaleAtUnmount = control.current?.scale
 
     unmount()
@@ -369,12 +342,12 @@ describe('NativePdfViewer — document lifecycle', () => {
     // in-flight render is cancelled, and the pending animation frame is dropped.
     expect(served.task.destroy).toHaveBeenCalled()
     expect(document.page(1).tasks[0]?.cancelled()).toBe(true)
-    expect(cancelRaf).toHaveBeenCalled()
+    expect(frames.cancelRaf).toHaveBeenCalled()
     expect(container.querySelector('canvas')).toBe(null)
 
     // Even if a stale frame callback were invoked by something else, the queued
     // zoom is gone and nothing can commit it.
-    const staleFrames = frameCallbacks.splice(0)
+    const staleFrames = frames.callbacks.splice(0)
     for (const cb of staleFrames) cb(0)
     expect(control.current?.scale).toBe(scaleAtUnmount)
   })

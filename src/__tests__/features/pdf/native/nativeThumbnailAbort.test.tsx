@@ -10,6 +10,7 @@
  */
 import {
   NativeViewerHarness,
+  createDeferred,
   createFakeDocument,
   serveFakeDocument,
   type FakeDocument
@@ -64,19 +65,11 @@ function serveDocument(document: FakeDocument): void {
   serveFakeDocument(mocks.getDocument, document)
 }
 
-function deferred<T>() {
-  let resolve: (value: T) => void = () => undefined
-  const promise = new Promise<T>((res) => {
-    resolve = res
-  })
-  return { promise, resolve }
-}
-
 describe('thumbnail render cancellation', () => {
   it('does not start a render when the page arrives after the abort', async () => {
     const pdfDocument = createFakeDocument({ numPages: 12 })
     const realGetPage = pdfDocument.getPage
-    const gatedPage = deferred<ReturnType<typeof pdfDocument.page>>()
+    const gatedPage = createDeferred<ReturnType<typeof pdfDocument.page>>()
     pdfDocument.getPage = (pageNumber) =>
       pageNumber === 5 ? gatedPage.promise : realGetPage(pageNumber)
     serveDocument(pdfDocument)

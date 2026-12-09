@@ -11,28 +11,23 @@ import { useNativeCoalescedScale } from '@features/pdf/native/useNativeCoalesced
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
+
 describe('useNativeCoalescedScale', () => {
-  let rafCallbacks: FrameRequestCallback[]
-  let cancelRaf: ReturnType<typeof vi.fn>
+  let frames: FakeAnimationFrames
 
   beforeEach(() => {
-    rafCallbacks = []
-    cancelRaf = vi.fn()
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      rafCallbacks.push(cb)
-      return rafCallbacks.length
-    })
-    vi.stubGlobal('cancelAnimationFrame', cancelRaf)
+    // Array mode is load-bearing here: cancel is a no-op in this suite's
+    // stub, so a stale frame callback still runs on flush after unmount and
+    // the production guard — not the queue — is what stops it committing.
+    frames = installFakeAnimationFrames()
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  function flushRaf(): void {
-    const callbacks = rafCallbacks.splice(0)
-    for (const cb of callbacks) cb(0)
-  }
+  const flushRaf = () => frames.flush({ act: false })
 
   it('commits only the latest of several same-frame zoom requests', () => {
     const applyScale = vi.fn()
@@ -44,7 +39,7 @@ describe('useNativeCoalescedScale', () => {
       result.current(1.5)
     })
 
-    expect(rafCallbacks).toHaveLength(1)
+    expect(frames.pendingCount()).toBe(1)
     expect(applyScale).not.toHaveBeenCalled()
 
     act(() => flushRaf())
@@ -63,7 +58,7 @@ describe('useNativeCoalescedScale', () => {
       result.current(2)
     })
 
-    expect(rafCallbacks).toHaveLength(1)
+    expect(frames.pendingCount()).toBe(1)
     act(() => flushRaf())
 
     expect(applyScale).toHaveBeenCalledTimes(2)
@@ -96,7 +91,7 @@ describe('useNativeCoalescedScale', () => {
     })
     unmount()
 
-    expect(cancelRaf).toHaveBeenCalledTimes(1)
+    expect(frames.cancelRaf).toHaveBeenCalledTimes(1)
 
     // Even if a stale frame callback is invoked, the pending value is gone.
     act(() => flushRaf())

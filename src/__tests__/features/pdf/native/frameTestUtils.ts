@@ -20,8 +20,10 @@ export interface FakeAnimationFrames {
   /** The cancelAnimationFrame stub (a no-op in array mode, as in the suites'
    * inline stubs; removes the pending frame in map mode). */
   cancelRaf: ReturnType<typeof vi.fn>
-  /** Runs every queued callback inside `act`, clearing the queue first. */
-  flush: () => void
+  /** Runs every queued callback inside `act` (unless `act: false`), clearing
+   * the queue first. Act-less suites are already inside an `act` at the
+   * flush site, so wrapping again would change batching. */
+  flush: (options?: { act?: boolean }) => void
   pendingCount: () => number
   waitForFrames: (check: () => void, timeoutMs?: number) => Promise<void>
   /** Runs frames until the viewer stops producing them, so fit scale commits. */
@@ -60,17 +62,21 @@ export function installFakeAnimationFrames(
   })
   vi.stubGlobal('cancelAnimationFrame', cancelRaf)
   const pendingCount = (): number => pending?.size ?? callbacks.length
-  const flush = (): void => {
+  const flush = (options?: { act?: boolean }): void => {
+    const run = (fn: () => void): void => {
+      if (options?.act === false) fn()
+      else act(fn)
+    }
     if (pending) {
       const frames = [...pending.entries()]
       pending.clear()
-      act(() => {
+      run(() => {
         for (const [, cb] of frames) cb(0)
       })
       return
     }
     const queued = callbacks.splice(0)
-    act(() => {
+    run(() => {
       for (const cb of queued) cb(0)
     })
   }

@@ -18,6 +18,9 @@ import { act, renderHook } from '@testing-library/react'
 import type { RefObject } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { installFakeAnimationFrames, type FakeAnimationFrames } from '../native/frameTestUtils'
+import { makeRect } from '../rectTestUtils'
+
 const SELECTION_ACTIVE_CLASS = 'pdf-selection-active'
 
 /** Distinct page numbers keep the module-level page-layer cache from leaking. */
@@ -32,22 +35,6 @@ type FakeSelectionInit = {
   commonAncestor?: Node | null
   rect?: DOMRect
   clientRects?: DOMRect[]
-}
-
-function makeRect(partial: Partial<DOMRect>): DOMRect {
-  const rect = {
-    left: 0,
-    top: 0,
-    right: 0,
-    bottom: 0,
-    width: 0,
-    height: 0,
-    x: 0,
-    y: 0,
-    toJSON: () => ({})
-  }
-  Object.assign(rect, partial)
-  return rect as DOMRect
 }
 
 function makeSelection(init: FakeSelectionInit) {
@@ -96,15 +83,10 @@ function quickSelectionOn(node: Node) {
   })
 }
 
-let pendingFrames: Map<number, FrameRequestCallback>
-let nextFrameId: number
-let cancelFrame: ReturnType<typeof vi.fn>
+let frames: FakeAnimationFrames
 
-function flushFrames(): void {
-  const frames = [...pendingFrames.entries()]
-  pendingFrames.clear()
-  for (const [, cb] of frames) cb(0)
-}
+/** Act-less flush: call sites already wrap it in `act` themselves. */
+const flushFrames = () => frames.flush({ act: false })
 
 /**
  * A mounted native page: the page box, its text layer, and one run per word.
@@ -185,17 +167,7 @@ describe('usePdfTextActions', () => {
   beforeEach(() => {
     nextPage = 100
     vi.clearAllMocks()
-    pendingFrames = new Map()
-    nextFrameId = 1
-    cancelFrame = vi.fn((id: number) => {
-      pendingFrames.delete(id)
-    })
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      const id = nextFrameId++
-      pendingFrames.set(id, cb)
-      return id
-    })
-    vi.stubGlobal('cancelAnimationFrame', cancelFrame)
+    frames = installFakeAnimationFrames({ queue: 'map' })
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 })
   })
@@ -493,7 +465,7 @@ describe('usePdfTextActions', () => {
 
       expect(harness.onTextSelection).toHaveBeenCalledWith('', null)
       // A bail-out must not queue a frame: there is nothing to compute.
-      expect(pendingFrames.size).toBe(0)
+      expect(frames.pendingCount()).toBe(0)
     })
   })
 
@@ -518,7 +490,7 @@ describe('usePdfTextActions', () => {
       // Unlike an out-of-container selection, a detached anchor is skipped
       // silently: the previous state is left untouched.
       expect(harness.onTextSelection).not.toHaveBeenCalled()
-      expect(pendingFrames.size).toBe(0)
+      expect(frames.pendingCount()).toBe(0)
     })
 
     it('leaves the previous pill untouched for an emptied selection on a detached anchor', async () => {
@@ -589,7 +561,7 @@ describe('usePdfTextActions', () => {
       })
 
       // Nothing is scheduled and nothing is cleared while the lock is held.
-      expect(pendingFrames.size).toBe(0)
+      expect(frames.pendingCount()).toBe(0)
       expect(harness.onTextSelection).not.toHaveBeenCalled()
     })
 
@@ -610,7 +582,7 @@ describe('usePdfTextActions', () => {
           )
           document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
         })
-        expect(pendingFrames.size).toBe(0)
+        expect(frames.pendingCount()).toBe(0)
 
         act(() => {
           vi.advanceTimersByTime(1)
@@ -679,8 +651,8 @@ describe('usePdfTextActions', () => {
       })
 
       // Only the most recent frame survives.
-      expect(pendingFrames.size).toBe(1)
-      expect(cancelFrame).toHaveBeenCalledTimes(1)
+      expect(frames.pendingCount()).toBe(1)
+      expect(frames.cancelRaf).toHaveBeenCalledTimes(1)
 
       act(flushFrames)
       expect(harness.onTextSelection).toHaveBeenCalledTimes(1)
@@ -698,13 +670,13 @@ describe('usePdfTextActions', () => {
         )
         document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
       })
-      expect(pendingFrames.size).toBe(1)
+      expect(frames.pendingCount()).toBe(1)
 
       harness.unmount()
 
       // The scheduled frame was cancelled, so flushing the queue is a no-op.
-      expect(cancelFrame).toHaveBeenCalled()
-      expect(pendingFrames.size).toBe(0)
+      expect(frames.cancelRaf).toHaveBeenCalled()
+      expect(frames.pendingCount()).toBe(0)
       act(flushFrames)
       expect(harness.onTextSelection).not.toHaveBeenCalled()
     })
