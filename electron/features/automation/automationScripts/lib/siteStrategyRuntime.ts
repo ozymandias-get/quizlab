@@ -271,10 +271,10 @@ export const siteStrategyRuntime = `    const __DICTATION_ATTRIBUTES = ['data-st
             __SITE_STRATEGIES.push(strategy);
         }
     };
-    let __builtinsRegistered = false;
+    let __isBuiltinsRegistered = false;
     const __ensureBuiltinSiteStrategiesRegistered = () => {
-        if (__builtinsRegistered) return;
-        __builtinsRegistered = true;
+        if (__isBuiltinsRegistered) return;
+        __isBuiltinsRegistered = true;
         const specs = [
             ['builtin:claude', ['claude.ai']],
             ['builtin:deepseek', ['deepseek.com']],

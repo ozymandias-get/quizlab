@@ -20,7 +20,7 @@ const SettingsNavItem = memo(function SettingsNavItem({
   tabId,
   isActive,
   onSelect,
-  compact = false
+  compact: isCompact = false
 }: SettingsNavItemProps) {
   const item = (
     <Button
@@ -30,7 +30,7 @@ const SettingsNavItem = memo(function SettingsNavItem({
       onClick={() => onSelect(tabId)}
       className={cn(
         'group motion-normal ease-standard relative h-auto min-h-9 w-full justify-start rounded-lg border border-transparent py-2 text-left',
-        compact ? 'justify-center px-0' : 'gap-2.5 px-3',
+        isCompact ? 'justify-center px-0' : 'gap-2.5 px-3',
         isActive
           ? 'bg-default text-foreground'
           : 'text-muted hover:bg-surface-secondary hover:text-foreground'
@@ -61,7 +61,7 @@ const SettingsNavItem = memo(function SettingsNavItem({
       </div>
       <span
         className={
-          compact
+          isCompact
             ? 'sr-only'
             : `motion-normal tracking-ql-label text-ql-12 min-w-0 truncate transition-colors ${
                 isActive

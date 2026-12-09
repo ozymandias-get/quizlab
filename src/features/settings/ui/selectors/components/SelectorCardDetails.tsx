@@ -23,7 +23,7 @@ interface SelectorCardDetailsProps {
 
 const SelectorCardDetails = memo(function SelectorCardDetails({
   savedHost,
-  existingTab,
+  existingTab: hasExistingTab,
   selectorHealth,
   canTestOnCurrentTab,
   submitMode,
@@ -55,7 +55,7 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
           >
             {savedHost || t('selectors_host_unavailable')}
           </span>
-          {existingTab && (
+          {hasExistingTab && (
             <span className="text-ql-10 text-muted border-border bg-default shrink-0 rounded-full border px-2 py-0.5 font-medium">
               {t('selectors_tab_ready')}
             </span>

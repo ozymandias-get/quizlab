@@ -248,9 +248,9 @@ export const interactionHelpers = `    const queryElement = (lookup, kind, diagn
         if (!element) return '';
         try {
             if (typeof element.value === 'string') return element.value;
-            const contentEditable = element.isContentEditable
+            const isContentEditable = element.isContentEditable
                 || element.getAttribute('contenteditable') === 'true';
-            if (contentEditable) {
+            if (isContentEditable) {
                 if (typeof element.innerText === 'string' && element.innerText.trim()) {
                     return element.innerText;
                 }

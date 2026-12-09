@@ -51,7 +51,7 @@ const ChromeIntegrationSection = memo(function ChromeIntegrationSection({
   confirmProps,
   riskItems,
   mitigationItems,
-  pairingOpen,
+  pairingOpen: isPairingOpen,
   openPairing,
   closePairing
 }: ChromeIntegrationSectionProps) {
@@ -141,7 +141,7 @@ const ChromeIntegrationSection = memo(function ChromeIntegrationSection({
         </Accordion.Item>
       </Accordion>
 
-      <ExtensionPairingDialog open={pairingOpen} onClose={closePairing} />
+      <ExtensionPairingDialog open={isPairingOpen} onClose={closePairing} />
       <ConfirmDialog {...confirmProps} />
     </SettingsSection>
   )

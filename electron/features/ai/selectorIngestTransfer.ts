@@ -122,9 +122,9 @@ function parseBehavioralMetadata(
   ] as const
   const parsed: Record<string, boolean> = {}
   for (const field of fields) {
-    const value = booleanField(field)
-    if (value === null) return null
-    parsed[field] = value
+    const parsedValue = booleanField(field)
+    if (parsedValue === null) return null
+    parsed[field] = parsedValue
   }
   const independentSignals = raw.independentSignals
   if (!isDiscoveryScore(independentSignals, 0, 100)) return null

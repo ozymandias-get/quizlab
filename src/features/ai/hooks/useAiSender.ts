@@ -58,7 +58,7 @@ function failFast<T extends SendTextResult | SendImageResult>(
 export function useAiSender(
   contentRef: RefObject<AiContentController | null>,
   currentAI: string,
-  autoSend: boolean,
+  isAutoSend: boolean,
   aiRegistry: SenderRegistry | null,
   activeTabId?: string
 ): UseAiSenderReturn {
@@ -141,7 +141,7 @@ export function useAiSender(
     (text: string, options: AiSendOptions = {}): Promise<SendTextResult> => {
       const scheduledContent = contentRef.current
       const requestStartedAt = nowMs()
-      const shouldAutoSend = resolveAutoSend(autoSend, options)
+      const shouldAutoSend = resolveAutoSend(isAutoSend, options)
       const diagnostics = createSendDiagnostics({
         pipeline: 'text',
         currentAI,
@@ -188,7 +188,7 @@ export function useAiSender(
       activePromptText,
       activeTabId,
       aiRegistry,
-      autoSend,
+      isAutoSend,
       canUseContent,
       currentAI,
       executeQueued,
@@ -211,7 +211,7 @@ export function useAiSender(
     ): Promise<SendImageResult> => {
       const scheduledContent = contentRef.current
       const requestStartedAt = nowMs()
-      const shouldAutoSend = resolveAutoSend(autoSend, options)
+      const shouldAutoSend = resolveAutoSend(isAutoSend, options)
       const diagnostics = createSendDiagnostics({
         pipeline: 'image',
         currentAI,
@@ -259,7 +259,7 @@ export function useAiSender(
       activePromptText,
       activeTabId,
       aiRegistry,
-      autoSend,
+      isAutoSend,
       canUseContent,
       copyImageToClipboard,
       currentAI,

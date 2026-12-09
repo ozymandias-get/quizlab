@@ -57,7 +57,7 @@
  *
  * ## Supersede, don't race
  *
- * The effect depends on `(enabled, engine, status, container, documentKey,
+ * The effect depends on `(isEnabled, engine, status, container, documentKey,
  * currentPage, scale)`. Any change, or unmount, destroys the live layer and empties
  * the container. Every DOM-touching call is guarded by `isCancelled` **before** it
  * happens — never after — because the layer div outlives the effect: a late append
@@ -160,7 +160,7 @@ const ANNOTATION_LAYER_MANAGERS: Omit<
 }
 
 export function useNativePdfAnnotationLayer({
-  enabled,
+  enabled: isEnabled,
   engine,
   status,
   annotationLayerRef,
@@ -182,7 +182,7 @@ export function useNativePdfAnnotationLayer({
   // destination from moving the page after the layer it was rendered into is gone.
   useEffect(() => {
     const container = annotationLayerRef.current
-    if (!enabled || status !== 'ready' || !container) return
+    if (!isEnabled || status !== 'ready' || !container) return
 
     const engineInstance = engine()
     if (!engineInstance) return
@@ -250,7 +250,7 @@ export function useNativePdfAnnotationLayer({
       linkService = null
       container.replaceChildren()
     }
-  }, [enabled, engine, status, annotationLayerRef, documentKey, currentPage, scale])
+  }, [isEnabled, engine, status, annotationLayerRef, documentKey, currentPage, scale])
 
   return { annotationLayerError }
 }

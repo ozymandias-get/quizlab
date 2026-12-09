@@ -258,7 +258,7 @@ export function createNativePdfLinkService({
   return {
     externalLinkEnabled: true,
 
-    addLinkAttributes(link, url, newWindow = false) {
+    addLinkAttributes(link, url, isNewWindow = false) {
       if (isDisposed) {
         interceptAnchorActivation(link, () => {})
         return
@@ -277,7 +277,7 @@ export function createNativePdfLinkService({
       link.href = href
       link.title = href
       // PDF.js's own target choice: no target unless the document asked for a new one.
-      link.target = newWindow ? '_blank' : ''
+      link.target = isNewWindow ? '_blank' : ''
       link.rel = DEFAULT_LINK_REL
       interceptAnchorActivation(link, () => {
         openExternal(href)

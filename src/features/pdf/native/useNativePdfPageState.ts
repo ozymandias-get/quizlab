@@ -55,7 +55,7 @@ interface NativePdfPageHandle {
 }
 
 export function useNativePdfPageState({
-  enabled,
+  enabled: isEnabled,
   pdfUrl,
   reloadKey,
   totalPages,
@@ -78,11 +78,11 @@ export function useNativePdfPageState({
   // so a resume page saved against a shorter revision of the file cannot push
   // the viewer past the end before `numPages` is known and clamped below.
   useEffect(() => {
-    if (!enabled) return
+    if (!isEnabled) return
     if (consumedIdentityRef.current === identity) return
     consumedIdentityRef.current = identity
     setCurrentPage(clampPdfPage(initialPage ?? 1, totalPages))
-  }, [enabled, identity, initialPage, totalPages])
+  }, [isEnabled, identity, initialPage, totalPages])
 
   // Clamp against the page count as soon as it is known: the resume page may
   // exceed it, and a document switch can shrink the document under the viewer.
@@ -102,7 +102,7 @@ export function useNativePdfPageState({
   const pendingReportRef = useRef<{ path: string; page: number } | null>(null)
 
   useEffect(() => {
-    if (!enabled || !pdfPath) return
+    if (!isEnabled || !pdfPath) return
     const report = { path: pdfPath, page: currentPage }
     pendingReportRef.current = report
     const timer = setTimeout(() => {
@@ -114,7 +114,7 @@ export function useNativePdfPageState({
       })
     }, PROGRESS_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [enabled, pdfPath, currentPage])
+  }, [isEnabled, pdfPath, currentPage])
 
   /**
    * Delivers the report that is still waiting, if any.
@@ -155,13 +155,13 @@ export function useNativePdfPageState({
   )
 
   useEffect(() => {
-    if (!enabled || !pdfPath || totalPages <= 0) return
+    if (!isEnabled || !pdfPath || totalPages <= 0) return
     onReadingProgressChangeRef.current?.({
       path: pdfPath,
       totalPages,
       lastOpenedAt: Date.now()
     })
-  }, [enabled, pdfPath, totalPages])
+  }, [isEnabled, pdfPath, totalPages])
 
   const goToPreviousPage = useCallback(() => {
     setCurrentPage((page) => clampPdfPage(page - 1, totalPagesRef.current))

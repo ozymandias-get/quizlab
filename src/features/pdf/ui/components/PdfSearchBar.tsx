@@ -39,8 +39,8 @@ function PdfSearchBar({
   onClear,
   matchCount = 0,
   fileName,
-  caseSensitive = false,
-  wholeWord = false,
+  caseSensitive: isCaseSensitive = false,
+  wholeWord: isWholeWord = false,
   onToggleCaseSensitive,
   onToggleWholeWord
 }: PdfSearchBarProps) {
@@ -160,7 +160,7 @@ function PdfSearchBar({
 
                 {onToggleCaseSensitive && (
                   <ToggleButton
-                    isSelected={caseSensitive}
+                    isSelected={isCaseSensitive}
                     onChange={() => onToggleCaseSensitive()}
                     variant="ghost"
                     size="sm"
@@ -172,7 +172,7 @@ function PdfSearchBar({
                 )}
                 {onToggleWholeWord && (
                   <ToggleButton
-                    isSelected={wholeWord}
+                    isSelected={isWholeWord}
                     onChange={() => onToggleWholeWord()}
                     variant="ghost"
                     size="sm"

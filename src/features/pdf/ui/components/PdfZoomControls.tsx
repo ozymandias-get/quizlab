@@ -47,7 +47,7 @@ interface PdfZoomControlsProps {
 
 /** One zoom button, disabled at its limit with the limit as its tooltip. */
 function ZoomLimitButton({
-  atLimit,
+  atLimit: isAtLimit,
   onClick,
   Icon,
   label,
@@ -59,18 +59,18 @@ function ZoomLimitButton({
   label: string
   limitLabel: string
 }) {
-  const text = atLimit ? limitLabel : label
+  const text = isAtLimit ? limitLabel : label
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <IconButton
           variant="ghost"
           size="compact"
-          onClick={atLimit ? undefined : onClick}
-          aria-disabled={atLimit || undefined}
+          onClick={isAtLimit ? undefined : onClick}
+          aria-disabled={isAtLimit || undefined}
           className={cn(
             'text-muted',
-            atLimit && 'cursor-not-allowed opacity-30 hover:bg-transparent'
+            isAtLimit && 'cursor-not-allowed opacity-30 hover:bg-transparent'
           )}
           aria-label={text}
         >

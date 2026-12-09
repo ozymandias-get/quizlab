@@ -69,7 +69,7 @@ interface UseNativePdfDocumentResult {
 }
 
 export function useNativePdfDocument({
-  enabled,
+  enabled: isEnabled,
   engine,
   pdfUrl,
   reloadKey
@@ -82,7 +82,7 @@ export function useNativePdfDocument({
   const [loadedIdentity, setLoadedIdentity] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!enabled || !pdfUrl) {
+    if (!isEnabled || !pdfUrl) {
       setStatus('idle')
       setTotalPages(0)
       setPageDimensions(null)
@@ -135,13 +135,13 @@ export function useNativePdfDocument({
     }
     // `reloadKey` is the reload signal: it is what makes the same URL start a
     // new document lifecycle even though nothing else in the closure changed.
-  }, [enabled, engine, pdfUrl, reloadKey, identity])
+  }, [isEnabled, engine, pdfUrl, reloadKey, identity])
 
   // Hide the outgoing document's metadata during the identity-changing render,
   // before effects consume the new resume page and initial fit exactly once.
   if (loadedIdentity !== identity) {
     return {
-      status: enabled && pdfUrl ? 'loading' : 'idle',
+      status: isEnabled && pdfUrl ? 'loading' : 'idle',
       totalPages: 0,
       pageDimensions: null,
       loadError: null

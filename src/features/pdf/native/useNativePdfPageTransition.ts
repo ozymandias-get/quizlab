@@ -130,8 +130,8 @@ interface NativePdfPageTransitionHandle {
 }
 
 export function useNativePdfPageTransition({
-  enabled,
-  ready,
+  enabled: isEnabled,
+  ready: isReady,
   documentKey,
   currentPage,
   totalPages,
@@ -155,7 +155,7 @@ export function useNativePdfPageTransition({
     // No ready document means no page on screen and no baseline, so there is nothing a
     // page change could be compared against. A load, a reload and a document switch all
     // pass through here, and none of them is a turn.
-    if (!enabled || !ready) {
+    if (!isEnabled || !isReady) {
       documentKeyRef.current = null
       committedPageRef.current = null
       seenPageRef.current = null
@@ -185,7 +185,7 @@ export function useNativePdfPageTransition({
 
     // Overwrites rather than queues, so a burst of turns collapses into the newest one.
     pendingDirectionRef.current = deriveNativePdfPageTransitionDirection(previousPage, currentPage)
-  }, [currentPage, documentKey, enabled, ready])
+  }, [currentPage, documentKey, isEnabled, isReady])
 
   const onRenderCommitted = useCallback(
     (pageNumber: number) => {

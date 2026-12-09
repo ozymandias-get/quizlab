@@ -55,11 +55,11 @@ interface PdfToolbarCompactMenuProps {
  * keyboard behaviour live together so the parent toolbar is only a layout.
  */
 function PdfToolbarCompactMenu({
-  thumbnailRailOpen,
+  thumbnailRailOpen: isThumbnailRailOpen,
   onToggleThumbnailRail,
-  wheelPageTurnEnabled,
+  wheelPageTurnEnabled: isWheelPageTurnEnabled,
   onToggleWheelPageTurn,
-  panMode,
+  panMode: isPanMode,
   onTogglePanMode,
   onReload,
   isNarrowToolbar,
@@ -160,7 +160,7 @@ function PdfToolbarCompactMenu({
           {onToggleThumbnailRail && (
             <MenuItem
               icon={<PanelLeft />}
-              aria-pressed={thumbnailRailOpen}
+              aria-pressed={isThumbnailRailOpen}
               onClick={() => {
                 onToggleThumbnailRail()
                 close(true)
@@ -171,19 +171,19 @@ function PdfToolbarCompactMenu({
           )}
           {onToggleWheelPageTurn && (
             <MenuItem
-              icon={wheelPageTurnEnabled ? <Square /> : <Rows3 />}
-              aria-pressed={wheelPageTurnEnabled}
+              icon={isWheelPageTurnEnabled ? <Square /> : <Rows3 />}
+              aria-pressed={isWheelPageTurnEnabled}
               onClick={() => {
                 onToggleWheelPageTurn()
                 close(true)
               }}
             >
-              {wheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}
+              {isWheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}
             </MenuItem>
           )}
           <MenuItem
             icon={<Hand />}
-            aria-pressed={panMode}
+            aria-pressed={isPanMode}
             onClick={() => {
               onTogglePanMode()
               close(true)

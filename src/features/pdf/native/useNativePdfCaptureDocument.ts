@@ -21,7 +21,7 @@
  *
  * Registration is tied to **document identity and readiness**, not to mount:
  *
- *  - `(enabled, pdfUrl, reloadKey, status)` — `status === 'ready'` is the only
+ *  - `(isEnabled, pdfUrl, reloadKey, status)` — `status === 'ready'` is the only
  *    state in which the manager is known to hold the document for `pdfUrl`
  *  - a reload changes `reloadKey`, so the old entry is withdrawn before the new
  *    document exists; even if it were not withdrawn, the old handle's `isAlive()`
@@ -62,7 +62,7 @@ interface UseNativePdfCaptureDocumentOptions {
 }
 
 export function useNativePdfCaptureDocument({
-  enabled,
+  enabled: isEnabled,
   engine,
   status,
   pdfUrl,
@@ -71,7 +71,7 @@ export function useNativePdfCaptureDocument({
   const tokenRef = useRef<ActivePdfDocumentToken | null>(null)
 
   useEffect(() => {
-    if (!enabled || status !== 'ready' || !pdfUrl) return
+    if (!isEnabled || status !== 'ready' || !pdfUrl) return
 
     const engineInstance = engine()
     if (!engineInstance) return
@@ -93,5 +93,5 @@ export function useNativePdfCaptureDocument({
       tokenRef.current = null
       clearActivePdfDocument(token)
     }
-  }, [enabled, engine, status, pdfUrl, reloadKey])
+  }, [isEnabled, engine, status, pdfUrl, reloadKey])
 }

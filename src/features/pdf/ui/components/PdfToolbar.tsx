@@ -59,7 +59,7 @@ interface PdfToolbarProps extends PdfPageNavigationProps {
  */
 function PdfToolbar({
   pdfFile,
-  panMode,
+  panMode: isPanMode,
   onTogglePanMode,
   currentPage,
   totalPages,
@@ -73,9 +73,9 @@ function PdfToolbar({
   ZoomOut,
   CurrentScale,
   onReload,
-  thumbnailRailOpen = false,
+  thumbnailRailOpen: isThumbnailRailOpen = false,
   onToggleThumbnailRail,
-  wheelPageTurnEnabled = true,
+  wheelPageTurnEnabled: isWheelPageTurnEnabled = true,
   onToggleWheelPageTurn
 }: PdfToolbarProps) {
   const { t } = useTranslation()
@@ -232,8 +232,8 @@ function PdfToolbar({
               <ToggleButton
                 isIconOnly
                 size="sm"
-                variant={thumbnailRailOpen ? 'default' : 'ghost'}
-                isSelected={thumbnailRailOpen}
+                variant={isThumbnailRailOpen ? 'default' : 'ghost'}
+                isSelected={isThumbnailRailOpen}
                 onChange={() => onToggleThumbnailRail()}
                 aria-label={t('pdf_thumbnails')}
                 className={PDF_TOOLBAR_TOGGLE_CLASS}
@@ -244,18 +244,18 @@ function PdfToolbar({
             </WithTooltip>
           )}
           {onToggleWheelPageTurn && (
-            <WithTooltip label={wheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}>
+            <WithTooltip label={isWheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}>
               <ToggleButton
                 isIconOnly
                 size="sm"
                 variant="ghost"
-                isSelected={wheelPageTurnEnabled}
+                isSelected={isWheelPageTurnEnabled}
                 onChange={() => onToggleWheelPageTurn()}
-                aria-label={wheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}
+                aria-label={isWheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}
                 className={PDF_TOOLBAR_TOGGLE_CLASS}
                 data-testid="pdf-wheel-mode-toggle"
               >
-                {wheelPageTurnEnabled ? (
+                {isWheelPageTurnEnabled ? (
                   <Square className="size-3.5" aria-hidden="true" />
                 ) : (
                   <Rows3 className="size-3.5" aria-hidden="true" />
@@ -267,8 +267,8 @@ function PdfToolbar({
             <ToggleButton
               isIconOnly
               size="sm"
-              variant={panMode ? 'default' : 'ghost'}
-              isSelected={panMode}
+              variant={isPanMode ? 'default' : 'ghost'}
+              isSelected={isPanMode}
               onChange={() => onTogglePanMode()}
               aria-label={t('pdf_pan_mode')}
               className={PDF_TOOLBAR_TOGGLE_CLASS}
@@ -297,11 +297,11 @@ function PdfToolbar({
         {/* Narrow viewers keep the secondary tools in a menu instead of
             dropping them: page navigation, zoom and search remain inline. */}
         <PdfToolbarCompactMenu
-          thumbnailRailOpen={thumbnailRailOpen}
+          thumbnailRailOpen={isThumbnailRailOpen}
           onToggleThumbnailRail={onToggleThumbnailRail}
-          wheelPageTurnEnabled={wheelPageTurnEnabled}
+          wheelPageTurnEnabled={isWheelPageTurnEnabled}
           onToggleWheelPageTurn={onToggleWheelPageTurn}
-          panMode={panMode}
+          panMode={isPanMode}
           onTogglePanMode={onTogglePanMode}
           onReload={onReload}
           isNarrowToolbar={isNarrowToolbar}

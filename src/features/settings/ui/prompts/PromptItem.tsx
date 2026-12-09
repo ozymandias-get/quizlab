@@ -35,7 +35,7 @@ function PromptItem({
   onSelect,
   onDelete,
   onPin,
-  draggable = false,
+  draggable: isDraggable = false,
   onDragStart,
   onDragOver,
   onDragLeave,
@@ -54,19 +54,19 @@ function PromptItem({
     // Move up/down buttons remain the keyboard and assistive paths.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
-      draggable={draggable}
+      draggable={isDraggable}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       onDragEnd={onDragEnd}
-      aria-roledescription={draggable ? 'sortable' : undefined}
+      aria-roledescription={isDraggable ? 'sortable' : undefined}
       className={cn(
         'group motion-normal ease-standard relative flex w-full items-start rounded-lg border transition-colors',
         isSelected
           ? 'border-accent/35 bg-default-soft'
           : 'border-border hover:bg-surface-secondary bg-transparent',
-        draggable && 'cursor-grab active:cursor-grabbing',
+        isDraggable && 'cursor-grab active:cursor-grabbing',
         isDragging && 'opacity-45',
         isDragOver && 'ring-accent/60 ring-2'
       )}
@@ -84,7 +84,7 @@ function PromptItem({
           onMoveUp || onMoveDown ? 'pr-28' : 'pr-16'
         )}
       >
-        {draggable && (
+        {isDraggable && (
           <GripVertical
             aria-hidden
             className="text-muted/50 group-hover:text-muted m-0 mt-0.5 -ml-1 h-4 w-4 shrink-0 cursor-grab active:cursor-grabbing"

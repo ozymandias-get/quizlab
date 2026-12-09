@@ -80,7 +80,7 @@ let latestState: ToastOverlayState | null = null
 let hideTimer: ReturnType<typeof setTimeout> | null = null
 let lastFocusedSurface: FocusedSurface = { kind: 'main' }
 /** Last readiness value sent to the main renderer, to avoid repeat IPC. */
-let lastReadyNotice: boolean | null = null
+let lastSentReadyValue: boolean | null = null
 
 function overlayUrl(): string {
   const url = new URL(DEV_SERVER_URL)
@@ -212,8 +212,8 @@ function publishState(): void {
 }
 
 function notifyReady(isReady: boolean): void {
-  if (lastReadyNotice === isReady) return
-  lastReadyNotice = isReady
+  if (lastSentReadyValue === isReady) return
+  lastSentReadyValue = isReady
   sendToRenderer(IPC_CHANNELS.TOAST_OVERLAY_READY, isReady)
 }
 
@@ -592,7 +592,7 @@ export function resetToastOverlayForRendererReload(): void {
   // The overlay renderer survives a main-renderer reload, so its own readiness
   // is still valid. Only the newly loaded main renderer has to be told again;
   // clearing the dedupe lets the next sync repeat the true value.
-  lastReadyNotice = null
+  lastSentReadyValue = null
   sendToRenderer(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, false)
   publishState()
   if (entry) scheduleHide()
@@ -602,5 +602,5 @@ export function disposeToastOverlay(): void {
   destroyEntry(false)
   latestState = null
   lastFocusedSurface = { kind: 'main' }
-  lastReadyNotice = null
+  lastSentReadyValue = null
 }

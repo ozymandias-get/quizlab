@@ -40,7 +40,7 @@ interface AiTabStripProps {
 }
 
 function AiTabStrip({
-  showHome,
+  showHome: isShowingHome,
   onShowHome,
   onHideHome,
   getTabUrl,
@@ -151,7 +151,7 @@ function AiTabStrip({
         {...rowDragHandlers}
       >
         <TabStripHomeButton
-          isActive={showHome}
+          isActive={isShowingHome}
           size="compact"
           tooltip={t('ai_home.home')}
           onClick={onShowHome}
@@ -159,7 +159,7 @@ function AiTabStrip({
 
         <AiTabStripIconButton
           icon={RefreshCw}
-          disabled={Boolean(showHome) || tabs.length === 0 || !hasActiveContent}
+          disabled={Boolean(isShowingHome) || tabs.length === 0 || !hasActiveContent}
           title={t('ai_home.refresh_page')}
           onClick={reloadActiveContent}
         />

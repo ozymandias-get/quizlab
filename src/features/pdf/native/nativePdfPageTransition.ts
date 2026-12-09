@@ -164,9 +164,9 @@ export function nativePdfPageTransitionKeyframes(
 export function playNativePdfPageTransition(
   page: HTMLElement,
   direction: NativePdfPageTransitionDirection,
-  reducedMotion: boolean
+  isReducedMotion: boolean
 ): Animation | null {
-  if (reducedMotion) return null
+  if (isReducedMotion) return null
   if (typeof page.animate !== 'function') return null
   return page.animate(nativePdfPageTransitionKeyframes(direction), {
     duration: NATIVE_PAGE_TRANSITION_DURATION_MS,

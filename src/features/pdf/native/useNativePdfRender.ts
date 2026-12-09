@@ -89,7 +89,7 @@ interface NativePdfRenderHandle {
 }
 
 export function useNativePdfRender({
-  enabled,
+  enabled: isEnabled,
   engine,
   status,
   canvasRef,
@@ -118,7 +118,7 @@ export function useNativePdfRender({
       return
     }
     const canvas = canvasRef.current
-    if (!enabled || !canvas) return
+    if (!isEnabled || !canvas) return
 
     const engineInstance = engine()
     if (!engineInstance) return
@@ -171,7 +171,7 @@ export function useNativePdfRender({
       isCancelled = true
       engineInstance.renderer.cancel()
     }
-  }, [enabled, engine, status, canvasRef, currentPage, scale])
+  }, [isEnabled, engine, status, canvasRef, currentPage, scale])
 
   return {
     renderError:

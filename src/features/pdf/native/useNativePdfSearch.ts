@@ -132,12 +132,12 @@ interface UseNativePdfSearchOptions {
 }
 
 export function useNativePdfSearch({
-  enabled,
+  enabled: isEnabled,
   searchLayerRef,
   documentKey,
   currentPage,
   scale,
-  textLayerReady
+  textLayerReady: isTextLayerReady
 }: UseNativePdfSearchOptions): NativePdfSearchHandle {
   const [keyword, setKeyword] = useState('')
   const [isCaseSensitive, setIsCaseSensitive] = useState(false)
@@ -172,11 +172,11 @@ export function useNativePdfSearch({
       setSearchError(null)
       if (shouldResetMatchCount) setMatchCount(0)
     }
-    if (!enabled || !keyword.trim()) {
+    if (!isEnabled || !keyword.trim()) {
       clearSearchOverlay(true)
       return
     }
-    if (!textLayerReady) {
+    if (!isTextLayerReady) {
       clearSearchOverlay(false)
       return
     }
@@ -217,12 +217,12 @@ export function useNativePdfSearch({
     // that invalidate geometry without changing the layer's DOM identity, and a zoom has
     // to empty the overlay immediately rather than wait for the next keyword.
   }, [
-    enabled,
+    isEnabled,
     searchLayerRef,
     documentKey,
     currentPage,
     scale,
-    textLayerReady,
+    isTextLayerReady,
     keyword,
     isCaseSensitive,
     isWholeWord

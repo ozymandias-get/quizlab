@@ -34,7 +34,7 @@ interface UseNativePdfFlowWheelOptions {
 }
 
 export function useNativePdfFlowWheel({
-  enabled,
+  enabled: isEnabled,
   isReady,
   isPanMode,
   isWheelPageTurnEnabled,
@@ -45,7 +45,7 @@ export function useNativePdfFlowWheel({
   goToPreviousPage
 }: UseNativePdfFlowWheelOptions): void {
   useEffect(() => {
-    if (!enabled || !isReady || isPanMode || isWheelPageTurnEnabled) return
+    if (!isEnabled || !isReady || isPanMode || isWheelPageTurnEnabled) return
     const root = containerRef.current
     if (!root) return
     let lastTurn = 0
@@ -76,7 +76,7 @@ export function useNativePdfFlowWheel({
   }, [
     containerRef,
     currentPage,
-    enabled,
+    isEnabled,
     goToNextPage,
     goToPreviousPage,
     isPanMode,

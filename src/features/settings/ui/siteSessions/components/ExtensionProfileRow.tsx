@@ -86,8 +86,8 @@ function ExtensionProfileRow({
   profile,
   index,
   t,
-  selected,
-  renaming,
+  selected: isSelected,
+  renaming: isRenaming,
   renameValue,
   actionPending: isProfileActionPending,
   onRenameValueChange,
@@ -103,7 +103,7 @@ function ExtensionProfileRow({
     <div
       role="listitem"
       className={`border-border flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ${
-        selected ? 'bg-surface-secondary border-accent/30' : 'bg-transparent'
+        isSelected ? 'bg-surface-secondary border-accent/30' : 'bg-transparent'
       }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -114,7 +114,7 @@ function ExtensionProfileRow({
         <Laptop className="text-muted h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            {renaming ? (
+            {isRenaming ? (
               <Input
                 size="sm"
                 value={renameValue}
@@ -133,7 +133,7 @@ function ExtensionProfileRow({
                 {displayName}
               </span>
             )}
-            {selected && (
+            {isSelected && (
               <span className="bg-default text-accent border-accent/20 text-ql-10 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold">
                 <Check className="h-3 w-3" />
                 {t('ws_profile_selected')}
@@ -145,7 +145,7 @@ function ExtensionProfileRow({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        {renaming ? (
+        {isRenaming ? (
           <>
             <Button
               type="button"
@@ -209,14 +209,14 @@ function ExtensionProfileRow({
             </Button>
             <Button
               type="button"
-              variant={selected ? 'outline' : 'secondary'}
+              variant={isSelected ? 'outline' : 'secondary'}
               size="xs"
               onClick={() => onSelect(profile.id)}
-              disabled={selected || isProfileActionPending}
+              disabled={isSelected || isProfileActionPending}
               className="shrink-0"
             >
               <span className="text-ql-11 font-semibold">
-                {selected ? t('ws_profile_selected') : t('ws_profile_select_btn')}
+                {isSelected ? t('ws_profile_selected') : t('ws_profile_select_btn')}
               </span>
             </Button>
           </>

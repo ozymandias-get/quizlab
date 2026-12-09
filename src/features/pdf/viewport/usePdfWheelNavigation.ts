@@ -18,7 +18,7 @@ export function usePdfWheelNavigation(
   containerRef: RefObject<HTMLElement | null>,
   goToNextPage: () => void,
   goToPreviousPage: () => void,
-  enabled: boolean
+  isEnabled: boolean
 ) {
   const goToNextRef = useRef(goToNextPage)
   const goToPrevRef = useRef(goToPreviousPage)
@@ -31,7 +31,7 @@ export function usePdfWheelNavigation(
   goToPrevRef.current = goToPreviousPage
 
   useEffect(() => {
-    if (!enabled) return
+    if (!isEnabled) return
     const el = containerRef.current
     if (!el) return
 
@@ -96,5 +96,5 @@ export function usePdfWheelNavigation(
       lastAcceptedDirectionRef.current = null
       lastAcceptedAtRef.current = 0
     }
-  }, [containerRef, enabled])
+  }, [containerRef, isEnabled])
 }

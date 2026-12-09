@@ -19,21 +19,21 @@ export function usePdfCtrlWheelZoom(
   containerRef: RefObject<HTMLElement | null>,
   zoomTo: ZoomTo,
   scaleFactor: number,
-  enabled: boolean,
-  panMode: boolean
+  isEnabled: boolean,
+  isPanMode: boolean
 ) {
   const zoomToRef = useRef(zoomTo)
   const scaleRef = useRef(scaleFactor)
-  const panModeRef = useRef(panMode)
+  const panModeRef = useRef(isPanMode)
   const lastZoomTimeRef = useRef(0)
   const pendingWheelDeltaRef = useRef(0)
   const trailingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   zoomToRef.current = zoomTo
   scaleRef.current = scaleFactor
-  panModeRef.current = panMode
+  panModeRef.current = isPanMode
 
   useEffect(() => {
-    if (!enabled) return
+    if (!isEnabled) return
     const el = containerRef.current
     if (!el) return
 
@@ -93,5 +93,5 @@ export function usePdfCtrlWheelZoom(
       }
       pendingWheelDeltaRef.current = 0
     }
-  }, [containerRef, enabled])
+  }, [containerRef, isEnabled])
 }

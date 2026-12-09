@@ -51,11 +51,11 @@ export function useDismissLayer({
   getContainer,
   onDismiss,
   eventType = 'mousedown',
-  capture = false,
+  capture: shouldCapture = false,
   onEscape,
-  dismissOnScroll = false,
-  dismissOnResize = false,
-  dismissWhenContainerMissing = false
+  dismissOnScroll: shouldDismissOnScroll = false,
+  dismissOnResize: shouldDismissOnResize = false,
+  dismissWhenContainerMissing: shouldDismissWhenContainerMissing = false
 }: UseDismissLayerOptions): void {
   const getContainerRef = useRef(getContainer)
   getContainerRef.current = getContainer
@@ -72,16 +72,16 @@ export function useDismissLayer({
     const handleOutsidePress = (event: MouseEvent) => {
       const container = getContainerRef.current()
       if (container && container.contains(event.target as Node)) return
-      if (!container && !dismissWhenContainerMissing) return
+      if (!container && !shouldDismissWhenContainerMissing) return
       onDismissRef.current()
     }
-    document.addEventListener(eventType, handleOutsidePress, capture)
+    document.addEventListener(eventType, handleOutsidePress, shouldCapture)
 
     const handleScroll = () => onDismissRef.current()
-    if (dismissOnScroll) window.addEventListener('scroll', handleScroll, true)
+    if (shouldDismissOnScroll) window.addEventListener('scroll', handleScroll, true)
 
     const handleResize = () => onDismissRef.current()
-    if (dismissOnResize) window.addEventListener('resize', handleResize)
+    if (shouldDismissOnResize) window.addEventListener('resize', handleResize)
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
@@ -91,18 +91,18 @@ export function useDismissLayer({
     if (isEscapeEnabled) window.addEventListener('keydown', handleKeyDown, true)
 
     return () => {
-      document.removeEventListener(eventType, handleOutsidePress, capture)
-      if (dismissOnScroll) window.removeEventListener('scroll', handleScroll, true)
-      if (dismissOnResize) window.removeEventListener('resize', handleResize)
+      document.removeEventListener(eventType, handleOutsidePress, shouldCapture)
+      if (shouldDismissOnScroll) window.removeEventListener('scroll', handleScroll, true)
+      if (shouldDismissOnResize) window.removeEventListener('resize', handleResize)
       if (isEscapeEnabled) window.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [
     isOpen,
     eventType,
-    capture,
+    shouldCapture,
     isEscapeEnabled,
-    dismissOnScroll,
-    dismissOnResize,
-    dismissWhenContainerMissing
+    shouldDismissOnScroll,
+    shouldDismissOnResize,
+    shouldDismissWhenContainerMissing
   ])
 }

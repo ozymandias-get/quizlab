@@ -49,7 +49,7 @@
  *
  * ## Supersede, don't race
  *
- * The effect depends on `(enabled, engine, status, container, documentKey,
+ * The effect depends on `(isEnabled, engine, status, container, documentKey,
  * currentPage)`. Any change, or unmount, cancels the live layer and empties the
  * container. `TextLayer#cancel()` rejects the in-flight `render()` with an
  * `AbortException` — recognised and dropped, never surfaced. Because every
@@ -136,7 +136,7 @@ interface CachedTextContent {
 }
 
 export function useNativePdfTextLayer({
-  enabled,
+  enabled: isEnabled,
   engine,
   status,
   textLayerRef,
@@ -169,7 +169,7 @@ export function useNativePdfTextLayer({
 
   useEffect(() => {
     const container = textLayerRef.current
-    if (!enabled || status !== 'ready' || !container) return
+    if (!isEnabled || status !== 'ready' || !container) return
 
     const engineInstance = engine()
     if (!engineInstance) return
@@ -252,7 +252,7 @@ export function useNativePdfTextLayer({
       container.replaceChildren()
       setIsTextLayerReady(false)
     }
-  }, [enabled, engine, status, textLayerRef, documentKey, currentPage])
+  }, [isEnabled, engine, status, textLayerRef, documentKey, currentPage])
 
   /**
    * Zoom: update the live layer instead of rebuilding it.

@@ -41,9 +41,9 @@ const MAX_MAIN_FRAME_URL_CACHE_SIZE = 32
 
 export function isAllowedMainFrameUrl(rawUrl: string) {
   const cacheKey = `${isDev ? '1' : '0'}:${rawUrl}`
-  const cached = mainFrameUrlCache.get(cacheKey)
-  if (cached !== undefined) {
-    return cached
+  const cachedVerdict = mainFrameUrlCache.get(cacheKey)
+  if (cachedVerdict !== undefined) {
+    return cachedVerdict
   }
 
   let isAllowed = false

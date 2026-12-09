@@ -197,11 +197,11 @@ export const usePdfTabStore = create<PdfTabStore>((set, get) => ({
     }
   },
 
-  movePdfTab: (tabId, targetId, placeAfter) => {
+  movePdfTab: (tabId, targetId, shouldPlaceAfter) => {
     const currentTabs = get().pdfTabs
     // The shared helper keeps drag order in the tab strip and in the AI tab
     // strip on the same rule.
-    const nextTabs = moveItemWithinList(currentTabs, tabId, targetId, placeAfter)
+    const nextTabs = moveItemWithinList(currentTabs, tabId, targetId, shouldPlaceAfter)
     // No-op moves keep the array reference, so subscribers (FocusPdfBody ->
     // App -> MainWorkspace -> LeftPanel -> PdfTabStrip -> OverflowMenu) are not
     // re-rendered for a drop that changed nothing.

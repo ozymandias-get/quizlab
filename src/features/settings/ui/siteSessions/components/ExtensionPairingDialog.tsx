@@ -25,10 +25,10 @@ interface ExtensionPairingDialogProps {
  * path and puts that path on the clipboard. The user loads it once from
  * `chrome://extensions` and pastes the pairing code below.
  */
-function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) {
+function ExtensionPairingDialog({ open: isOpen, onClose }: ExtensionPairingDialogProps) {
   const { t } = useTranslation()
   const titleId = useId()
-  const { data: pairingCode, isLoading } = useNativeMessagingPairingCodeQuery(open)
+  const { data: pairingCode, isLoading } = useNativeMessagingPairingCodeQuery(isOpen)
   const { data: extensionInfo } = useNativeMessagingStatusQuery()
   const {
     installed,
@@ -54,7 +54,7 @@ function ExtensionPairingDialog({ open, onClose }: ExtensionPairingDialogProps) 
   } = extensionInstallView(installed, extensionInfo)
 
   return (
-    <Dialog isOpen={open} onClose={onClose} size="md" ariaLabelledBy={titleId}>
+    <Dialog isOpen={isOpen} onClose={onClose} size="md" ariaLabelledBy={titleId}>
       <div className="flex flex-col gap-4 p-6 text-left">
         <h3 id={titleId} className="text-ql-16 text-foreground font-semibold">
           {t('ws_extension_pairing_title')}

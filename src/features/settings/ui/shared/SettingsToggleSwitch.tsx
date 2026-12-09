@@ -19,9 +19,9 @@ interface SettingsToggleSwitchProps {
 }
 
 function SettingsToggleSwitch({
-  checked,
+  checked: isChecked,
   onChange,
-  disabled = false,
+  disabled: isDisabled = false,
   size = 'md',
   className,
   id,
@@ -33,11 +33,11 @@ function SettingsToggleSwitch({
       id={id}
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedBy}
-      checked={checked}
+      checked={isChecked}
       onCheckedChange={onChange}
-      disabled={disabled}
+      disabled={isDisabled}
       size={size === 'sm' ? 'sm' : 'default'}
-      className={cn(disabled ? 'cursor-not-allowed' : 'cursor-pointer', className)}
+      className={cn(isDisabled ? 'cursor-not-allowed' : 'cursor-pointer', className)}
     />
   )
 }

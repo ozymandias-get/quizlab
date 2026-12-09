@@ -36,10 +36,10 @@ function idHash(value: string): string {
  */
 function SiteSessionCard({
   view,
-  disabled,
+  disabled: isDisabled,
   onToggle,
   isClearing = false,
-  embedded = false,
+  embedded: isEmbedded = false,
   t
 }: SiteSessionCardProps) {
   const idBase = `site-session-${idHash(view.siteId)}`
@@ -67,7 +67,7 @@ function SiteSessionCard({
   return (
     <div
       className={
-        embedded
+        isEmbedded
           ? 'flex flex-col gap-2.5'
           : 'border-border bg-surface flex flex-col gap-2.5 rounded-xl border p-4'
       }
@@ -124,7 +124,7 @@ function SiteSessionCard({
             aria-label={switchLabel}
             checked={view.enabled}
             onChange={() => onToggle(view.siteId)}
-            disabled={disabled}
+            disabled={isDisabled}
             className="shrink-0"
           />
         </div>

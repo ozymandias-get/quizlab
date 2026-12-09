@@ -28,18 +28,18 @@ const DEFAULT_FALLBACK_SCALE = 1
 export function usePdfResizeRefit(
   containerRef: RefObject<HTMLElement | null>,
   zoomTo: ZoomTo,
-  enabled: boolean,
+  isEnabled: boolean,
   isPanelResizing: boolean,
   fitScale?: number | null,
   lastNavigationTimeRef?: { readonly current: number },
   fallbackScale: number = DEFAULT_FALLBACK_SCALE
 ) {
   const zoomToRef = useRef(zoomTo)
-  const enabledRef = useRef(enabled)
+  const enabledRef = useRef(isEnabled)
   const isPanelResizingRef = useRef(isPanelResizing)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const previousPanelResizingRef = useRef(isPanelResizing)
-  const previousEnabledRef = useRef(enabled)
+  const previousEnabledRef = useRef(isEnabled)
   const resizeObserverCooldownRef = useRef(false)
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const fitScaleRef = useRef(fitScale ?? null)
@@ -47,7 +47,7 @@ export function usePdfResizeRefit(
   const scheduleRefitRef = useRef<() => void>(() => {})
 
   zoomToRef.current = zoomTo
-  enabledRef.current = enabled
+  enabledRef.current = isEnabled
   isPanelResizingRef.current = isPanelResizing
   fitScaleRef.current = fitScale ?? null
   fallbackScaleRef.current = fallbackScale
@@ -118,7 +118,7 @@ export function usePdfResizeRefit(
   scheduleRefitRef.current = scheduleRefit
 
   useEffect(() => {
-    if (!enabled) {
+    if (!isEnabled) {
       clearPendingRefit()
       previousPanelResizingRef.current = isPanelResizing
       previousEnabledRef.current = false
@@ -157,10 +157,10 @@ export function usePdfResizeRefit(
         resizeObserverCooldownRef.current = false
       }, RESIZE_OBSERVER_COOLDOWN_MS)
     }
-  }, [clearPendingRefit, enabled, isPanelResizing, scheduleRefit])
+  }, [clearPendingRefit, isEnabled, isPanelResizing, scheduleRefit])
 
   useEffect(() => {
-    if (!enabled) {
+    if (!isEnabled) {
       return
     }
 
@@ -188,5 +188,5 @@ export function usePdfResizeRefit(
       resizeObserver.disconnect()
       clearPendingRefit()
     }
-  }, [clearPendingRefit, containerRef, enabled, scheduleRefit, navigationLockRemainingMs])
+  }, [clearPendingRefit, containerRef, isEnabled, scheduleRefit, navigationLockRemainingMs])
 }

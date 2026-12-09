@@ -58,7 +58,7 @@ interface NativePdfScaleHandle {
 }
 
 export function useNativePdfScaleState({
-  enabled,
+  enabled: isEnabled,
   pdfUrl,
   reloadKey,
   fitScale
@@ -83,12 +83,12 @@ export function useNativePdfScaleState({
   const appliedFitIdentityRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!enabled) return
+    if (!isEnabled) return
     if (fitScale === null) return
     if (appliedFitIdentityRef.current === identity) return
     appliedFitIdentityRef.current = identity
     zoomTo(fitScale)
-  }, [enabled, identity, fitScale, zoomTo])
+  }, [isEnabled, identity, fitScale, zoomTo])
 
   const zoomIn = useCallback(() => {
     zoomTo(clampPdfScale(scaleRef.current + PDF_ZOOM_STEP))

@@ -11,14 +11,14 @@ interface SettingsAddToggleButtonProps {
 }
 
 function SettingsAddToggleButton({
-  expanded,
+  expanded: isExpanded,
   addLabel,
   cancelLabel,
   onToggle
 }: SettingsAddToggleButtonProps) {
   return (
     <Button type="button" onClick={onToggle} variant="outline" size="sm" className="gap-1.5">
-      {expanded ? (
+      {isExpanded ? (
         <>
           <X className="h-3.5 w-3.5" />
           <span>{cancelLabel}</span>

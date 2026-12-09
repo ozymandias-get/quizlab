@@ -58,7 +58,7 @@ function PdfSelectionMenu({
   top,
   left,
   feedback = 'idle',
-  disabled,
+  disabled: isDisabled,
   isScrolling = false,
   previewSrc,
   previewLabel,
@@ -66,7 +66,7 @@ function PdfSelectionMenu({
   onAddToDraft
 }: PdfSelectionMenuProps) {
   const { t } = useTranslation()
-  const isBusy = feedback === 'working' || disabled
+  const isBusy = feedback === 'working' || isDisabled
   const surfaceRef = useRef<HTMLDivElement>(null)
   const nudgeRef = useRef<{ x: number; y: number } | null>(null)
   const [nudge, setNudge] = useState<{ x: number; y: number } | null>(null)

@@ -18,7 +18,11 @@ interface ExtensionStatusCardProps {
   embedded?: boolean
 }
 
-function ExtensionStatusCard({ t, onShowPairing, embedded = false }: ExtensionStatusCardProps) {
+function ExtensionStatusCard({
+  t,
+  onShowPairing,
+  embedded: isEmbedded = false
+}: ExtensionStatusCardProps) {
   // Polling + connect/disconnect invalidation live in the platform hook (STD-014).
   const { data: extensionInfo } = useNativeMessagingStatusQuery()
   const {
@@ -204,7 +208,7 @@ function ExtensionStatusCard({ t, onShowPairing, embedded = false }: ExtensionSt
     </>
   )
 
-  if (embedded) return content
+  if (isEmbedded) return content
 
   return (
     <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_extension_title')}>

@@ -29,7 +29,7 @@ export function usePdfTextActions({
   onTextSelection,
   onTextExtracted,
   onNoTextFound,
-  textSelectionEnabled = true
+  textSelectionEnabled: isTextSelectionEnabled = true
 }: UsePdfTextActionsOptions) {
   const onTextSelectionRef = useRef(onTextSelection)
   const onTextExtractedRef = useRef(onTextExtracted)
@@ -39,14 +39,14 @@ export function usePdfTextActions({
   /**
    * Read inside event handlers instead of in the effect dependency list.
    *
-   * `textSelectionEnabled` flips whenever the pointer enters the bottom bar or a
+   * `isTextSelectionEnabled` flips whenever the pointer enters the bottom bar or a
    * panel drag starts. Re-running the effect for that tore down and re-bound six
    * document/window listeners (plus a capture scroll listener) twice per hover,
    * while the handlers themselves are identical. The listeners now stay bound
    * and each handler gates on the current flag.
    */
-  const textSelectionEnabledRef = useRef(textSelectionEnabled)
-  textSelectionEnabledRef.current = textSelectionEnabled
+  const textSelectionEnabledRef = useRef(isTextSelectionEnabled)
+  textSelectionEnabledRef.current = isTextSelectionEnabled
 
   onTextSelectionRef.current = onTextSelection
   onTextExtractedRef.current = onTextExtracted

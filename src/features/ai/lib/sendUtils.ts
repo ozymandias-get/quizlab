@@ -15,11 +15,11 @@
  * override a setting the user deliberately turned off.
  */
 export function resolveAutoSend(
-  defaultAutoSend: boolean,
+  isDefaultAutoSend: boolean,
   options?: { autoSend?: boolean }
 ): boolean {
   if (options && options.autoSend !== undefined) return options.autoSend
-  return defaultAutoSend
+  return isDefaultAutoSend
 }
 
 /**

@@ -40,7 +40,10 @@ const REMOVAL_ERRORS = new Set(['unknown_profile', 'write_failed', 'wipe_failed'
  * explicit re-pair brings it back under the next unused number. The
  * confirmation says so.
  */
-function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelectorProps) {
+function ExtensionProfileSelector({
+  t,
+  embedded: isEmbedded = false
+}: ExtensionProfileSelectorProps) {
   const { data } = useNativeMessagingStatusQuery()
   const selectMutation = useSelectExtensionProfileMutation()
   const removeMutation = useRemoveExtensionProfileMutation()
@@ -250,7 +253,7 @@ function ExtensionProfileSelector({ t, embedded = false }: ExtensionProfileSelec
     </>
   )
 
-  if (embedded) return content
+  if (isEmbedded) return content
 
   return (
     <SettingsSection icon={<SettingsIcon className="h-4 w-4" />} title={t('ws_profile_title')}>

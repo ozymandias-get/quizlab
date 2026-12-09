@@ -168,16 +168,16 @@ function useBaseStorage<T>({
   return [storedValue, setValue]
 }
 
-function serializeBoolean(val: boolean): string {
-  return val.toString()
+function serializeBoolean(isBooleanValue: boolean): string {
+  return isBooleanValue.toString()
 }
 
 function deserializeBoolean(raw: string): boolean | typeof INVALID_STORED_VALUE {
   return raw === 'true' ? true : raw === 'false' ? false : INVALID_STORED_VALUE
 }
 
-function validateBoolean(val: boolean): boolean {
-  return typeof val === 'boolean'
+function validateBoolean(isBooleanValue: boolean): boolean {
+  return typeof isBooleanValue === 'boolean'
 }
 
 export function useLocalStorage<T>(key: string, initialValue: T): [T, SetValue<T>] {

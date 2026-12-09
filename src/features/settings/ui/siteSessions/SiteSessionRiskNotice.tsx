@@ -39,7 +39,7 @@ function SiteSessionRiskNotice({
   t,
   riskItems,
   mitigationItems,
-  embedded = false
+  embedded: isEmbedded = false
 }: SiteSessionRiskNoticeProps) {
   const content = (
     <>
@@ -96,7 +96,7 @@ function SiteSessionRiskNotice({
     </>
   )
 
-  if (embedded) return content
+  if (isEmbedded) return content
 
   return (
     <SettingsSection

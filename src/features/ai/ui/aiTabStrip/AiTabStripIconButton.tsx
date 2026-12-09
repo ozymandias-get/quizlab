@@ -10,7 +10,7 @@ interface AiTabStripIconButtonProps {
 }
 
 const AiTabStripIconButton = memo(function AiTabStripIconButton({
-  disabled,
+  disabled: isDisabled,
   icon,
   title,
   onClick
@@ -19,7 +19,7 @@ const AiTabStripIconButton = memo(function AiTabStripIconButton({
     <div className="flex shrink-0">
       <ToolbarButton
         icon={icon}
-        disabled={disabled}
+        disabled={isDisabled}
         size="compact"
         tooltip={title}
         tooltipSide="top"

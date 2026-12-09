@@ -53,7 +53,7 @@ interface NativePdfEngine {
  */
 export type NativePdfEngineHandle = () => NativePdfEngine | null
 
-export function useNativePdfEngine(enabled: boolean): NativePdfEngineHandle {
+export function useNativePdfEngine(isEnabled: boolean): NativePdfEngineHandle {
   const engineRef = useRef<NativePdfEngine | null>(null)
 
   // Stable for the component's life: downstream effects depend on this
@@ -61,7 +61,7 @@ export function useNativePdfEngine(enabled: boolean): NativePdfEngineHandle {
   const get = useCallback(() => engineRef.current, [])
 
   useEffect(() => {
-    if (!enabled) return
+    if (!isEnabled) return
 
     const engine: NativePdfEngine = {
       manager: createPdfDocumentManager(),
@@ -77,7 +77,7 @@ export function useNativePdfEngine(enabled: boolean): NativePdfEngineHandle {
       engine.renderer.cancel()
       engine.manager.destroy()
     }
-  }, [enabled])
+  }, [isEnabled])
 
   return get
 }
