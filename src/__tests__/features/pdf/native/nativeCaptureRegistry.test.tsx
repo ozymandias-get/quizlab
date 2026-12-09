@@ -35,7 +35,7 @@ import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { settle, waitForFramesWith } from './frameTestUtils'
+import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -52,19 +52,14 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
   return createPdfWorkerMock(mocks)
 })
 
-let frameCallbacks: FrameRequestCallback[]
+let frames: FakeAnimationFrames
 
 beforeEach(() => {
   vi.clearAllMocks()
   clearActivePdfDocument()
   FakeTextLayer.reset()
   FakeAnnotationLayer.reset()
-  frameCallbacks = []
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {
@@ -72,15 +67,9 @@ afterEach(() => {
   clearActivePdfDocument()
 })
 
-function flushFrames(): void {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
-}
-
+const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => frameCallbacks.length > 0, flushFrames, timeoutMs)
+  frames.waitForFrames(check, timeoutMs)
 
 interface Served {
   tasks: FakeLoadingTask[]

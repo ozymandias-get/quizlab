@@ -38,7 +38,7 @@ import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { useNativePdfController } from '@features/pdf/native/useNativePdfController'
-import { settle, waitForFramesWith } from './frameTestUtils'
+import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -64,7 +64,7 @@ interface PresentedTurn {
 }
 
 let turns: PresentedTurn[]
-let frameCallbacks: FrameRequestCallback[]
+let frames: FakeAnimationFrames
 let originalAnimate: Element['animate'] | undefined
 
 /**
@@ -96,12 +96,7 @@ beforeEach(() => {
   FakeTextLayer.reset()
   FakeAnnotationLayer.reset()
   turns = []
-  frameCallbacks = []
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  frames = installFakeAnimationFrames()
   setPrefersReducedMotion(false)
 
   // One `cancel` per presented turn, so "the previous turn was dropped" is assertable
@@ -127,15 +122,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function flushFrames(): void {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
-}
-
+const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => frameCallbacks.length > 0, flushFrames, timeoutMs)
+  frames.waitForFrames(check, timeoutMs)
 
 /** Serve a document the moment the viewer asks for one. */
 function serveDocument(document: FakeDocument): void {

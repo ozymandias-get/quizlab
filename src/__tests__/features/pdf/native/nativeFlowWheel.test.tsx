@@ -13,7 +13,12 @@ import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { settle, waitForFramesWith } from './frameTestUtils'
+import {
+  installFakeAnimationFrames,
+  settle,
+  waitForFramesWith,
+  type FakeAnimationFrames
+} from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -30,18 +35,13 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
   return createPdfWorkerMock(mocks)
 })
 
-let frameCallbacks: FrameRequestCallback[]
+let frames: FakeAnimationFrames
 
 beforeEach(() => {
   vi.clearAllMocks()
   FakeTextLayer.reset()
   FakeAnnotationLayer.reset()
-  frameCallbacks = []
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {
@@ -50,15 +50,12 @@ afterEach(() => {
 
 /** Drain the queued frames, then let the state updates they caused settle. */
 async function drainFrames(): Promise<void> {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
+  frames.flush()
   await settle()
 }
 
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => frameCallbacks.length > 0, drainFrames, timeoutMs)
+  waitForFramesWith(check, () => frames.pendingCount() > 0, drainFrames, timeoutMs)
 
 function serveDocument(numPages: number): void {
   const document = createFakeDocument({ numPages })

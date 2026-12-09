@@ -19,7 +19,7 @@ import { NativeViewerHarness, createFakeDocument, createLoadingTask } from './na
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { settle } from './frameTestUtils'
+import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -36,36 +36,11 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
   return createPdfWorkerMock(mocks)
 })
 
-let frameCallbacks: FrameRequestCallback[]
+let frames: FakeAnimationFrames
 
-function flushFrames(): void {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
-}
-
-async function waitFor(check: () => void, timeoutMs = 2000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  let lastError: unknown
-  for (;;) {
-    await settle()
-    if (frameCallbacks.length > 0) {
-      flushFrames()
-      continue
-    }
-    try {
-      check()
-      return
-    } catch (error) {
-      lastError = error
-    }
-    if (Date.now() > deadline) throw lastError
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    })
-  }
-}
+const flushFrames = () => frames.flush()
+const waitFor = (check: () => void, timeoutMs = 2000): Promise<void> =>
+  frames.waitForFrames(check, timeoutMs)
 
 function serveDocument(document: ReturnType<typeof createFakeDocument>): void {
   mocks.getDocument.mockImplementation(() => {
@@ -149,12 +124,7 @@ function stampGeometry(container: HTMLElement, boxes: DOMRect[]): void {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  frameCallbacks = []
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {

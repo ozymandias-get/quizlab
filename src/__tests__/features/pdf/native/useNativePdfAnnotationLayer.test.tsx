@@ -32,7 +32,7 @@ import { FakeTextLayer } from './nativeTextLayerDouble'
 
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { settle, waitForFramesWith } from './frameTestUtils'
+import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -60,7 +60,7 @@ vi.mock('@shared/lib/electronApi', () => ({
   getElectronApi: () => ({ platform: 'win32', openExternal: mocks.openExternal })
 }))
 
-let frameCallbacks: FrameRequestCallback[]
+let frames: FakeAnimationFrames
 
 /** `AnnotationType.LINK` from `build/pdf.mjs`. */
 const LINK = 2
@@ -78,27 +78,16 @@ beforeEach(() => {
   vi.clearAllMocks()
   FakeTextLayer.reset()
   FakeAnnotationLayer.reset()
-  frameCallbacks = []
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function flushFrames(): void {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
-}
-
+const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => frameCallbacks.length > 0, flushFrames, timeoutMs)
+  frames.waitForFrames(check, timeoutMs)
 
 function serveDocument(document: FakeDocument) {
   const served: { task: FakeLoadingTask } = { task: undefined as unknown as FakeLoadingTask }

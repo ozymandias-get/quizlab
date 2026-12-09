@@ -27,6 +27,8 @@ import { act, render, waitFor } from '@testing-library/react'
 import type { NativePdfController } from '@features/pdf/native/useNativePdfController'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
+
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
   initializeNativePdfWorker: vi.fn()
@@ -42,30 +44,20 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
   return createPdfWorkerMock(mocks)
 })
 
-let frameCallbacks: FrameRequestCallback[]
+let frames: FakeAnimationFrames
 
 beforeEach(() => {
   vi.clearAllMocks()
   FakeTextLayer.reset()
   FakeAnnotationLayer.reset()
-  frameCallbacks = []
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function flushFrames(): void {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
-}
+const flushFrames = () => frames.flush()
 
 function serve(numPages: number): FakeDocument {
   const document = createFakeDocument({ numPages })
@@ -110,10 +102,8 @@ async function mount(props: {
   })
   // The fit scale lands a frame after the first render; drain it so the scale is
   // settled before any test asserts on it.
-  await act(async () => {
-    await Promise.resolve()
-  })
-  if (frameCallbacks.length > 0) flushFrames()
+  await settle()
+  if (frames.pendingCount() > 0) flushFrames()
 
   const current = () => controller as unknown as NativePdfController
   const renderedPage = () =>
@@ -139,10 +129,8 @@ async function mount(props: {
 
 /** The page the viewer is showing, after letting effects and renders settle. */
 async function shownPage(view: Mounted): Promise<number> {
-  await act(async () => {
-    await Promise.resolve()
-  })
-  if (frameCallbacks.length > 0) flushFrames()
+  await settle()
+  if (frames.pendingCount() > 0) flushFrames()
   await waitFor(() => {
     expect(view.renderedPage()).toBe(view.controller().currentPage)
   })

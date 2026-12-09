@@ -1,4 +1,5 @@
 import { act } from '@testing-library/react'
+import { vi } from 'vitest'
 
 /**
  * Frame helpers for the native PDF tests.
@@ -9,6 +10,48 @@ import { act } from '@testing-library/react'
  * frame can produce. The polling loop lives here once; each suite keeps its own
  * frame bookkeeping and passes the two predicates it needs.
  */
+
+export interface FakeAnimationFrames {
+  /** Queued callbacks, in schedule order. Suites that inspect or drain stale
+   * frames by hand read/splice this array directly. */
+  callbacks: FrameRequestCallback[]
+  /** The cancelAnimationFrame stub (a no-op, as in the suites' inline stubs). */
+  cancelRaf: ReturnType<typeof vi.fn>
+  /** Runs every queued callback inside `act`, clearing the queue first. */
+  flush: () => void
+  pendingCount: () => number
+  waitForFrames: (check: () => void, timeoutMs?: number) => Promise<void>
+}
+
+/**
+ * Installs the array-queue requestAnimationFrame stub several suites share:
+ * callbacks queue until `flush()` runs them, and cancel is a no-op (a
+ * cancelled callback still runs on flush — production guards, not the queue,
+ * are what keep stale frames inert in those suites).
+ */
+export function installFakeAnimationFrames(): FakeAnimationFrames {
+  const callbacks: FrameRequestCallback[] = []
+  const cancelRaf = vi.fn()
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    callbacks.push(cb)
+    return callbacks.length
+  })
+  vi.stubGlobal('cancelAnimationFrame', cancelRaf)
+  const flush = (): void => {
+    const pending = callbacks.splice(0)
+    act(() => {
+      for (const cb of pending) cb(0)
+    })
+  }
+  return {
+    callbacks,
+    cancelRaf,
+    flush,
+    pendingCount: () => callbacks.length,
+    waitForFrames: (check, timeoutMs = 2000) =>
+      waitForFramesWith(check, () => callbacks.length > 0, flush, timeoutMs)
+  }
+}
 
 /** Let every already-queued microtask (and React update) settle. */
 export async function settle(): Promise<void> {

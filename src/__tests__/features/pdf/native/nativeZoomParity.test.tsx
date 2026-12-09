@@ -21,7 +21,7 @@ import { FakeTextLayer } from './nativeTextLayerDouble'
 import { act, render } from '@testing-library/react'
 import type { NativePdfController } from '@features/pdf/native/useNativePdfController'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { settle, waitForFramesWith } from './frameTestUtils'
+import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -48,33 +48,22 @@ vi.mock('@shared/lib/electronApi', () => ({
 /** Fit scale for a 400×600 page in an 800×1000 container: min(2, 1.666…) → 1.67. */
 const FIT_SCALE = 1.67
 
-let frameCallbacks: FrameRequestCallback[]
+let frames: FakeAnimationFrames
 
 beforeEach(() => {
   vi.clearAllMocks()
   FakeTextLayer.reset()
   FakeAnnotationLayer.reset()
-  frameCallbacks = []
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function flushFrames(): void {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
-}
-
+const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => frameCallbacks.length > 0, flushFrames, timeoutMs)
+  frames.waitForFrames(check, timeoutMs)
 
 function serveDocument(document: FakeDocument): void {
   mocks.getDocument.mockImplementation(() => {
@@ -120,7 +109,7 @@ async function actAndCommit(action: () => void) {
     await Promise.resolve()
   })
   await waitForFrames(() => {
-    expect(frameCallbacks.length).toBe(0)
+    expect(frames.pendingCount()).toBe(0)
   })
 }
 

@@ -50,6 +50,8 @@ import { FakeTextLayer } from './nativeTextLayerDouble'
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
+
 import type { useNativePdfController } from '@features/pdf/native/useNativePdfController'
 
 const mocks = vi.hoisted(() => ({
@@ -67,30 +69,20 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
   return createPdfWorkerMock(mocks)
 })
 
-let frameCallbacks: FrameRequestCallback[]
+let frames: FakeAnimationFrames
 
 beforeEach(() => {
   vi.clearAllMocks()
   FakeTextLayer.reset()
   FakeAnnotationLayer.reset()
-  frameCallbacks = []
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function flushFrames(): void {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
-}
+const flushFrames = () => frames.flush()
 
 /**
  * Wait until every layer of one page is mounted, draining the rAF queue on the way.
@@ -111,24 +103,12 @@ async function mountRenderedPage(
 
   const { container } = render(<NativeViewerHarness onController={onController} />)
 
-  const deadline = Date.now() + 2000
-  for (;;) {
-    await act(async () => {
-      await Promise.resolve()
-      await Promise.resolve()
-    })
-    if (frameCallbacks.length > 0) {
-      flushFrames()
-      continue
-    }
+  await frames.waitForFrames(() => {
     const page = container.querySelector<HTMLElement>('[data-native-pdf-page]')
     const search = container.querySelector('[data-native-pdf-search-layer]')
-    if (page && search) return container
-    if (Date.now() > deadline) throw new Error('the native page never mounted')
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    })
-  }
+    if (!page || !search) throw new Error('the native page never mounted')
+  })
+  return container
 }
 
 function classListOf(element: Element | null): string[] {

@@ -14,7 +14,12 @@ import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { useNativePdfController } from '@features/pdf/native/useNativePdfController'
-import { settle, waitForFramesWith } from './frameTestUtils'
+import {
+  installFakeAnimationFrames,
+  settle,
+  waitForFramesWith,
+  type FakeAnimationFrames
+} from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -31,16 +36,11 @@ vi.mock('@features/pdf/engine/pdfWorker', async () => {
   return createPdfWorkerMock(mocks)
 })
 
-let frameCallbacks: FrameRequestCallback[]
+let frames: FakeAnimationFrames
 
 beforeEach(() => {
   vi.clearAllMocks()
-  frameCallbacks = []
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frameCallbacks.push(cb)
-    return frameCallbacks.length
-  })
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  frames = installFakeAnimationFrames()
 })
 
 afterEach(() => {
@@ -48,15 +48,12 @@ afterEach(() => {
 })
 
 async function drainFrames(): Promise<void> {
-  const callbacks = frameCallbacks.splice(0)
-  act(() => {
-    for (const cb of callbacks) cb(0)
-  })
+  frames.flush()
   await settle()
 }
 
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => frameCallbacks.length > 0, drainFrames, timeoutMs)
+  waitForFramesWith(check, () => frames.pendingCount() > 0, drainFrames, timeoutMs)
 
 function serveDocument(document: FakeDocument): void {
   mocks.getDocument.mockImplementation(() => ({
