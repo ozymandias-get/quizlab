@@ -32,6 +32,26 @@ import { setupUseAiSenderMocks } from './sharedTestSetup'
 
 const originalElectronAPI = window.electronAPI
 
+/** The focus-step result every image send starts with. */
+const focusStepResult = () => ({
+  success: true,
+  diagnostics: { ...mockScriptDiagnostics, kind: 'focus', button: undefined, submitMs: 0 }
+})
+
+/** Queues the executeJavaScript results a send consumes, in order. */
+function queueExecuteResults(...results: Array<Record<string, unknown>>) {
+  for (const result of results) mockContent.executeJavaScript.mockResolvedValueOnce(result)
+}
+
+/** The generator/clipboard stubs a full successful image send needs. */
+function mockImageGenerators() {
+  mockCopyImageToClipboard.mockResolvedValue(true)
+  mockGenerateFocusScript.mockResolvedValue('focus()')
+  mockGenerateAutoSendScript.mockResolvedValue('send()')
+  mockGenerateWaitForSubmitReadyScript.mockResolvedValue('waitReady()')
+  mockGenerateClickSendScript.mockResolvedValue('click()')
+}
+
 describe('useAiSender - image sending', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -44,36 +64,27 @@ describe('useAiSender - image sending', () => {
 
   it('sends image successfully and captures script diagnostics', async () => {
     const imageDataUrl = 'data:image/png;base64,xxxx'
-    mockCopyImageToClipboard.mockResolvedValue(true)
-    mockGenerateFocusScript.mockResolvedValue('focus()')
-    mockGenerateAutoSendScript.mockResolvedValue('send()')
-    mockGenerateWaitForSubmitReadyScript.mockResolvedValue('waitReady()')
-    mockGenerateClickSendScript.mockResolvedValue('click()')
+    mockImageGenerators()
     mockState.mockUsePrompts.mockReturnValue({ activePromptText: 'Describe this' })
-    mockContent.executeJavaScript
-      .mockResolvedValueOnce({
-        success: true,
-        diagnostics: { ...mockScriptDiagnostics, kind: 'focus', button: undefined, submitMs: 0 }
-      })
-      .mockResolvedValueOnce({
-        success: true,
-        diagnostics: { ...mockScriptDiagnostics, kind: 'focus', button: undefined, submitMs: 0 }
-      })
-      .mockResolvedValueOnce({
+    queueExecuteResults(
+      focusStepResult(),
+      focusStepResult(),
+      {
         success: true,
         action: 'input_only',
         diagnostics: { ...mockScriptDiagnostics, kind: 'auto_send', submitMs: 0 }
-      })
-      .mockResolvedValueOnce({
+      },
+      {
         success: true,
         action: 'submit_ready',
         diagnostics: { ...mockScriptDiagnostics, kind: 'submit_ready', setInputMs: 0 }
-      })
-      .mockResolvedValueOnce({
+      },
+      {
         success: true,
         mode: 'click',
         diagnostics: { ...mockScriptDiagnostics, kind: 'click_send', setInputMs: 0 }
-      })
+      }
+    )
 
     const { result } = renderHook(
       () =>
@@ -124,36 +135,27 @@ describe('useAiSender - image sending', () => {
 
   it('per-send autoSend: true clicks through even when the global preference is off', async () => {
     const imageDataUrl = 'data:image/png;base64,xxxx'
-    mockCopyImageToClipboard.mockResolvedValue(true)
-    mockGenerateFocusScript.mockResolvedValue('focus()')
-    mockGenerateAutoSendScript.mockResolvedValue('send()')
-    mockGenerateWaitForSubmitReadyScript.mockResolvedValue('waitReady()')
-    mockGenerateClickSendScript.mockResolvedValue('click()')
+    mockImageGenerators()
     mockState.mockUsePrompts.mockReturnValue({ activePromptText: null })
-    mockContent.executeJavaScript
-      .mockResolvedValueOnce({
-        success: true,
-        diagnostics: { ...mockScriptDiagnostics, kind: 'focus', button: undefined, submitMs: 0 }
-      })
-      .mockResolvedValueOnce({
-        success: true,
-        diagnostics: { ...mockScriptDiagnostics, kind: 'focus', button: undefined, submitMs: 0 }
-      })
-      .mockResolvedValueOnce({
+    queueExecuteResults(
+      focusStepResult(),
+      focusStepResult(),
+      {
         success: true,
         action: 'input_only',
         diagnostics: { ...mockScriptDiagnostics, kind: 'auto_send', submitMs: 0 }
-      })
-      .mockResolvedValueOnce({
+      },
+      {
         success: true,
         action: 'submit_ready',
         diagnostics: { ...mockScriptDiagnostics, kind: 'submit_ready', setInputMs: 0 }
-      })
-      .mockResolvedValueOnce({
+      },
+      {
         success: true,
         mode: 'click',
         diagnostics: { ...mockScriptDiagnostics, kind: 'click_send', setInputMs: 0 }
-      })
+      }
+    )
 
     const { result } = renderHook(
       () =>
@@ -187,15 +189,7 @@ describe('useAiSender - image sending', () => {
     mockCopyImageToClipboard.mockResolvedValue(true)
     mockGenerateFocusScript.mockResolvedValue('focus()')
     mockGenerateAutoSendScript.mockResolvedValue('send()')
-    mockContent.executeJavaScript
-      .mockResolvedValueOnce({
-        success: true,
-        diagnostics: { ...mockScriptDiagnostics, kind: 'focus', button: undefined, submitMs: 0 }
-      })
-      .mockResolvedValueOnce({
-        success: true,
-        diagnostics: mockScriptDiagnostics
-      })
+    queueExecuteResults(focusStepResult(), { success: true, diagnostics: mockScriptDiagnostics })
 
     const { result } = renderHook(
       () =>
@@ -231,24 +225,11 @@ describe('useAiSender - image sending', () => {
     mockCopyImageToClipboard.mockResolvedValue(true)
     mockGenerateFocusScript.mockResolvedValue('focus()')
     mockGenerateAutoSendScript.mockResolvedValue('send()')
-    mockContent.executeJavaScript
-      .mockResolvedValueOnce({
-        success: true,
-        diagnostics: { ...mockScriptDiagnostics, kind: 'focus', button: undefined, submitMs: 0 }
-      })
-      .mockResolvedValueOnce({
-        success: true,
-        diagnostics: { ...mockScriptDiagnostics, kind: 'focus', button: undefined, submitMs: 0 }
-      })
-      .mockResolvedValueOnce({
-        success: true,
-        diagnostics: { ...mockScriptDiagnostics, kind: 'focus', button: undefined, submitMs: 0 }
-      })
-      .mockResolvedValueOnce({
-        success: true,
-        action: 'input_only',
-        diagnostics: { ...mockScriptDiagnostics, kind: 'auto_send', submitMs: 0 }
-      })
+    queueExecuteResults(focusStepResult(), focusStepResult(), focusStepResult(), {
+      success: true,
+      action: 'input_only',
+      diagnostics: { ...mockScriptDiagnostics, kind: 'auto_send', submitMs: 0 }
+    })
 
     const { result } = renderHook(
       () =>
