@@ -24,7 +24,7 @@ describe('createPageCache', () => {
     cache = createPageCache({ getPage } as never)
   })
 
-  it('calls through to the document once per page', async () => {
+  it('loads each page only once and returns the same page on repeated requests', async () => {
     const first = await cache.getPage(3)
     const second = await cache.getPage(3)
 

@@ -102,9 +102,9 @@ export const siteStrategyRuntime = `    const __DICTATION_ATTRIBUTES = ['data-st
      * Composer girdisinin bulunduğu kabuk. 2026-10-17 canlı chatgpt.com ölçümü:
      * eski tek satırlık kural butonsuz bir sarmalayıcıya çözülüyordu, bu yüzden
      * data-composer-* kancaları öne alındı ve buton aramasında kapsam doğrulaması
-     * eklendi. requireControls yalnız gönder DÜĞMESİ aranırken doğrudur.
+     * eklendi. shouldRequireControls yalnız gönder DÜĞMESİ aranırken doğrudur.
      */
-    const __findComposerContainer = (requireControls) => {
+    const __findComposerContainer = (shouldRequireControls) => {
         let input = null;
         try {
             input = document.querySelector(__COMPOSER_INPUT_SELECTOR);
@@ -120,7 +120,7 @@ export const siteStrategyRuntime = `    const __DICTATION_ATTRIBUTES = ['data-st
                     container = null;
                 }
                 if (!container) continue;
-                if (requireControls && !__containsClickableControl(container)) continue;
+                if (shouldRequireControls && !__containsClickableControl(container)) continue;
                 return container;
             }
         }
@@ -132,7 +132,7 @@ export const siteStrategyRuntime = `    const __DICTATION_ATTRIBUTES = ['data-st
                 container = null;
             }
             if (!container) continue;
-            if (requireControls && !__containsClickableControl(container)) continue;
+            if (shouldRequireControls && !__containsClickableControl(container)) continue;
             return container;
         }
         return null;
@@ -304,14 +304,14 @@ export const siteStrategyRuntime = `    const __DICTATION_ATTRIBUTES = ['data-st
         for (let i = 0; i < __SITE_STRATEGIES.length; i++) {
             const strategy = __SITE_STRATEGIES[i];
             const patterns = (strategy.match && strategy.match.hostPatterns) || [];
-            let allMatch = true;
+            let hasAllMatched = true;
             for (let j = 0; j < patterns.length; j++) {
                 if (lower.indexOf(String(patterns[j]).toLowerCase()) < 0) {
-                    allMatch = false;
+                    hasAllMatched = false;
                     break;
                 }
             }
-            if (allMatch) matches.push(strategy);
+            if (hasAllMatched) matches.push(strategy);
         }
         matches.sort(function (a, b) {
             return ((b.match && b.match.priority) || 0) - ((a.match && a.match.priority) || 0);

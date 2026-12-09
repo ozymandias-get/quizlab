@@ -60,7 +60,7 @@ afterEach(() => {
 })
 
 describe('page transition direction', () => {
-  it('calls a higher page number forward and a lower one backward', () => {
+  it('treats a higher page number as forward and a lower one as backward', () => {
     expect(deriveNativePdfPageTransitionDirection(26, 27)).toBe('forward')
     expect(deriveNativePdfPageTransitionDirection(27, 26)).toBe('backward')
   })

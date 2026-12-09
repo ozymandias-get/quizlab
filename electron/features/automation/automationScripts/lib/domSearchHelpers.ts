@@ -91,13 +91,13 @@ export const domSearchHelpers =
             const style = window.getComputedStyle(el);
             const rect = el.getBoundingClientRect();
             const area = rect.width * rect.height;
-            const visible = rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
+            const isVisible = rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
             const role = (el.getAttribute && el.getAttribute('role')) || '';
             const preferBoost = role === 'textbox' ? 2 : 1;
-            return { el, area, visible, preferBoost };
+            return { el, area, visible: isVisible, preferBoost };
         });
-        const visible = scored.filter((s) => s.visible);
-        const pool = visible.length > 0 ? visible : scored;
+        const visibleCandidates = scored.filter((s) => s.visible);
+        const pool = visibleCandidates.length > 0 ? visibleCandidates : scored;
         pool.sort((a, b) => {
             if (b.preferBoost !== a.preferBoost) return b.preferBoost - a.preferBoost;
             return b.area - a.area;

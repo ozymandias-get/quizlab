@@ -88,19 +88,19 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                 const expectedTag = String((fp && fp.tag) || '').toLowerCase();
                 const expectedRole = String((fp && fp.role) || '').toLowerCase();
                 const expectedAria = String((fp && fp.ariaLabel) || '');
-                const expectedEditable = Boolean(fp && fp.contentEditable === true);
+                const shouldBeEditable = Boolean(fp && fp.contentEditable === true);
                 const accept = (element) => {
                     if (!element || !element.isConnected) return null;
                     const tag = (element.tagName || '').toLowerCase();
                     if (element.disabled === true || element.readOnly === true) return null;
                     if (element.getAttribute('aria-disabled') === 'true') return null;
                     try { if (element.closest('[inert]')) return null; } catch (_) { return null; }
-                    const editable = element.isContentEditable === true
+                    const isEditable = element.isContentEditable === true
                         || element.getAttribute('contenteditable') === 'true';
-                    const isEntry = tag === 'textarea' || tag === 'input' || editable;
+                    const isEntry = tag === 'textarea' || tag === 'input' || isEditable;
                     if (!isEntry) return null;
                     if (expectedTag && tag !== expectedTag) return null;
-                    if (expectedEditable && !editable) return null;
+                    if (shouldBeEditable && !isEditable) return null;
                     if (expectedRole) {
                         const role = (element.getAttribute('role') || '').toLowerCase();
                         if (role && role !== expectedRole) return null;
@@ -115,8 +115,8 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                 for (const selector of selectors) {
                     try {
                         const match = findUniqueSelectorMatch(selector, config.input.fingerprint);
-                        const accepted = accept(match && match.element);
-                        if (accepted) return accepted;
+                        const acceptedElement = accept(match && match.element);
+                        if (acceptedElement) return acceptedElement;
                     } catch (_) {}
                 }
                 return null;
@@ -185,11 +185,11 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             const beforeSnapshot = discoverySnapshotRegion(composerRegion);
             const prevActive = document.activeElement;
             let mutationCount = 0;
-            let externalEdit = false;
-            let userInterference = false;
-            let navigated = false;
-            let userSendAttempt = false;
-            let ownWrite = false;
+            let hasExternalEdit = false;
+            let hasUserInterference = false;
+            let hasNavigated = false;
+            let hasUserSendAttempt = false;
+            let isOwnWrite = false;
 
             const sentinelKeyOf = (element) => {
                 if (!element) return null;
@@ -225,20 +225,20 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             } catch (_) {}
 
             const onExternalEdit = (event) => {
-                if (ownWrite) return;
+                if (isOwnWrite) return;
                 try {
                     const target = event.target;
                     const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
                     if (path.includes(composerEl) || (target && composerEl.contains(target))) {
-                        externalEdit = true;
+                        hasExternalEdit = true;
                     }
                 } catch (_) {}
             };
             const onUserInteraction = (event) => {
-                if (ownWrite) return;
+                if (isOwnWrite) return;
                 try {
                     const target = event.target;
-                    if (target === composerEl || composerEl.contains(target)) userInterference = true;
+                    if (target === composerEl || composerEl.contains(target)) hasUserInterference = true;
                 } catch (_) {}
             };
             // The probe text is in the user's composer for the whole window. A
@@ -249,46 +249,46 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             // controls in its region are affected, and only while the probe owns
             // the character.
             const guardSubmitKey = (event) => {
-                if (ownWrite) return;
+                if (isOwnWrite) return;
                 if (event.key !== 'Enter' || event.isComposing) return;
                 // Shift+Enter is a newline. Ctrl/Meta+Enter are send shortcuts on
                 // several sites, so they are cancelled too while the probe owns
                 // the composer.
                 if (event.shiftKey || event.altKey) return;
-                let inside = false;
+                let isInsideComposer = false;
                 try {
                     const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
-                    inside = path.includes(composerEl) || (event.target && composerEl.contains(event.target));
+                    isInsideComposer = path.includes(composerEl) || (event.target && composerEl.contains(event.target));
                 } catch (_) {}
-                if (!inside) return;
-                userSendAttempt = true;
-                userInterference = true;
+                if (!isInsideComposer) return;
+                hasUserSendAttempt = true;
+                hasUserInterference = true;
                 event.preventDefault();
                 event.stopPropagation();
             };
             const guardSendClick = (event) => {
-                if (ownWrite) return;
+                if (isOwnWrite) return;
                 const control = probeControlFromEvent(event);
                 if (!control) return;
                 if (!probeEventInsideRegion(event, composerRegion)) return;
                 if (!isProbeSendControl(control, composerRegion, true)) return;
-                userSendAttempt = true;
-                userInterference = true;
+                hasUserSendAttempt = true;
+                hasUserInterference = true;
                 event.preventDefault();
                 event.stopPropagation();
             };
             const guardFormSubmit = (event) => {
-                if (ownWrite) return;
+                if (isOwnWrite) return;
                 const form = event.target;
-                let submitsComposer = false;
+                let isSubmittingComposer = false;
                 try {
-                    submitsComposer = Boolean(
+                    isSubmittingComposer = Boolean(
                         form && typeof form.contains === 'function' && form.contains(composerEl)
                     );
                 } catch (_) {}
-                if (!submitsComposer) return;
-                userSendAttempt = true;
-                userInterference = true;
+                if (!isSubmittingComposer) return;
+                hasUserSendAttempt = true;
+                hasUserInterference = true;
                 event.preventDefault();
                 event.stopPropagation();
             };
@@ -306,20 +306,20 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             let during = null;
             let afterSnapshot = beforeSnapshot;
             try {
-                ownWrite = true;
+                isOwnWrite = true;
                 writeProbeText(composerEl, probeText, true);
-                ownWrite = false;
+                isOwnWrite = false;
                 if (!composerEl.isConnected) throw new Error('composer_detached');
 
                 const deadline = Date.now() + probeWindowMs;
                 while (Date.now() < deadline) {
-                    if (externalEdit || userInterference) break;
+                    if (hasExternalEdit || hasUserInterference) break;
                     if (String(location.href || '') !== startHref) {
-                        navigated = true;
+                        hasNavigated = true;
                         break;
                     }
                     if (typeof isAborted === 'function' && isAborted()) {
-                        navigated = true;
+                        hasNavigated = true;
                         break;
                     }
                     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -348,7 +348,7 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                 try {
                     if (!composerEl.isConnected) {
                         cleanup = 'element_replaced';
-                    } else if (externalEdit) {
+                    } else if (hasExternalEdit) {
                         // The user edited while the probe was running. Ownership of
                         // the probe character can no longer be proven: the edit may
                         // have deleted it, replaced the whole text or typed the same
@@ -361,16 +361,16 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                     ) {
                         cleanup = 'content_changed';
                     } else {
-                        ownWrite = true;
+                        isOwnWrite = true;
                         writeProbeText(composerEl, '', false);
-                        ownWrite = false;
+                        isOwnWrite = false;
                         const cleared =
                             normalizeComposerText(composerEl) === '' &&
                             !hasMeaningfulComposerContent(composerEl);
                         cleanup = cleared
-                            ? userInterference
+                            ? hasUserInterference
                                 ? 'cleared_after_interaction'
-                                : navigated
+                                : hasNavigated
                                     ? 'navigated_cleared'
                                     : 'cleared'
                             : 'failed';
@@ -394,13 +394,13 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             const captured = during && during.result ? during.result : null;
             // Tie the differential change to the control that was actually
             // chosen, not merely to "some control appeared".
-            let selectedControlAppeared = false;
+            let hasSelectedControlAppeared = false;
             if (captured && captured.button && during && during.buttonElement) {
                 const key = sentinelKeyOf(during.buttonElement);
                 if (key) {
                     const beforeRecord = beforeSnapshot.find((record) => discoverySnapshotKey(record) === key);
                     const afterRecord = afterSnapshot.find((record) => discoverySnapshotKey(record) === key);
-                    selectedControlAppeared = Boolean(
+                    hasSelectedControlAppeared = Boolean(
                         afterRecord &&
                         (!beforeRecord || (beforeRecord.disabled === true && afterRecord.disabled === false))
                     );
@@ -408,10 +408,10 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             }
             const safe =
                 cleanup === 'cleared' &&
-                !navigated &&
-                !userSendAttempt &&
-                !userInterference &&
-                selectedControlAppeared;
+                !hasNavigated &&
+                !hasUserSendAttempt &&
+                !hasUserInterference &&
+                hasSelectedControlAppeared;
             const stat = captured || {
                 stage: 'differential',
                 href: String(location.href || ''),
@@ -432,12 +432,12 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             }
             stat.stage = 'differential';
             stat.href = String(location.href || '');
-            stat.cancelled = navigated || userInterference;
+            stat.cancelled = hasNavigated || hasUserInterference;
             stat.differential = {
                 phase: 'probe_ran',
-                skipReason: navigated
+                skipReason: hasNavigated
                     ? 'navigated'
-                    : userInterference
+                    : hasUserInterference
                         ? 'user_interacting'
                         : cleanup === 'cleared'
                             ? null
@@ -448,8 +448,8 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                 enabledControls: diff.enabledControls,
                 disabledControls: diff.disabledControls,
                 cleanedUp: cleanup === 'cleared',
-                navigated: navigated,
-                selectedControlAppeared: selectedControlAppeared
+                navigated: hasNavigated,
+                selectedControlAppeared: hasSelectedControlAppeared
             };
             stat.probeCleanup = cleanup;
             return stat;

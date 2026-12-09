@@ -61,7 +61,7 @@ describe('LanguageSelectionDialog', () => {
     expect(screen.getByRole('button', { name: /continue/i })).toBeEnabled()
   })
 
-  it('calls setLanguage and completeOnboarding on continue', async () => {
+  it('saves the selected language and completes onboarding on continue', async () => {
     render(<LanguageSelectionDialog />)
     fireEvent.click(screen.getByText('Türkçe'))
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))

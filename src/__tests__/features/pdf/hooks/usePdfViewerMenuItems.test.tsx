@@ -121,7 +121,7 @@ describe('usePdfViewerMenuItems', () => {
     expect(handleFullPageScreenshot).toHaveBeenCalledWith({ x: 420, y: 260 })
   })
 
-  it('calls both actions with no point when nothing was right-clicked', () => {
+  it('forwards no point to either AI action when nothing was right-clicked', () => {
     const { result } = setup()
 
     result.current.menuItems[0].onClick()

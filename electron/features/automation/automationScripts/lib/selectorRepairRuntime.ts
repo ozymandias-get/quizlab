@@ -282,14 +282,14 @@ export const selectorRepairRuntime =
 
         const buttonLookup = config && config.button;
         const matchedSelector = result.matchedSelector;
-        const stagedButtonMatch = Boolean(
+        const isStagedButtonMatch = Boolean(
             buttonLookup &&
             matchedSelector &&
             (matchedSelector === buttonLookup.repairSelector ||
                 (Array.isArray(buttonLookup.repairSelectors) &&
                     buttonLookup.repairSelectors.indexOf(matchedSelector) >= 0))
         );
-        const buttonLookupFingerprint = stagedButtonMatch && buttonLookup.repairFingerprint
+        const buttonLookupFingerprint = isStagedButtonMatch && buttonLookup.repairFingerprint
             ? buttonLookup.repairFingerprint
             : (buttonLookup && buttonLookup.fingerprint);
 

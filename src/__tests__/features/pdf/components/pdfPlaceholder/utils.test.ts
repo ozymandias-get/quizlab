@@ -69,26 +69,26 @@ const makeItem = (name: string, lastOpenedAt?: number, originalIndex = 0): Recen
 })
 
 describe('processRecentItems', () => {
-  it('should return all items when search query is empty', () => {
+  it('returns all items when search query is empty', () => {
     const items = [makeItem('A'), makeItem('B')]
     const result = processRecentItems(items, '', 'recent', 'en')
     expect(result.length).toBe(2)
   })
 
-  it('should filter items by search query', () => {
+  it('filters items by search query', () => {
     const items = [makeItem('Math'), makeItem('Science'), makeItem('History')]
     const result = processRecentItems(items, 'math', 'recent', 'en')
     expect(result.length).toBe(1)
     expect(result[0].name).toBe('Math')
   })
 
-  it('should be case-insensitive for search', () => {
+  it('is case-insensitive for search', () => {
     const items = [makeItem('MathBook')]
     const result = processRecentItems(items, 'MATHBOOK', 'recent', 'en')
     expect(result.length).toBe(1)
   })
 
-  it('should sort by name when sortMode is name', () => {
+  it('sorts by name when sortMode is name', () => {
     const items = [makeItem('Charlie'), makeItem('Alpha'), makeItem('Bravo')]
     const result = processRecentItems(items, '', 'name', 'en')
     expect(result[0].name).toBe('Alpha')
@@ -96,7 +96,7 @@ describe('processRecentItems', () => {
     expect(result[2].name).toBe('Charlie')
   })
 
-  it('should sort by most recent first when sortMode is recent', () => {
+  it('sorts by most recent first when sortMode is recent', () => {
     const items = [makeItem('Old', 1000, 0), makeItem('New', 5000, 1), makeItem('Mid', 3000, 2)]
     const result = processRecentItems(items, '', 'recent', 'en')
     expect(result[0].name).toBe('New')
@@ -104,7 +104,7 @@ describe('processRecentItems', () => {
     expect(result[2].name).toBe('Old')
   })
 
-  it('should fall back to originalIndex when timestamps are equal', () => {
+  it('falls back to originalIndex when timestamps are equal', () => {
     const items = [makeItem('B', 1000, 1), makeItem('A', 1000, 0)]
     const result = processRecentItems(items, '', 'recent', 'en')
     expect(result[0].name).toBe('A')
@@ -122,7 +122,7 @@ describe('groupRecentItems', () => {
     vi.useRealTimers()
   })
 
-  it('should return single "all" group when no items have timestamps', () => {
+  it('returns single "all" group when no items have timestamps', () => {
     const items = [makeItem('A', 0), makeItem('B', 0)]
     const result = groupRecentItems(items)
     expect(result.length).toBe(1)

@@ -9,8 +9,8 @@ export const interactionHelpers = `    const queryElement = (lookup, kind, diagn
         return result;
     };
 
-    const waitForElement = async (lookup, kind, diagnostics, config, timeout = 10000, mustBeInteractive = false, stableBlockedExitMs = 0) => {
-        return resolveWithFallback(lookup, kind, diagnostics, config, timeout, mustBeInteractive, stableBlockedExitMs);
+    const waitForElement = async (lookup, kind, diagnostics, config, timeout = 10000, shouldBeInteractive = false, stableBlockedExitMs = 0) => {
+        return resolveWithFallback(lookup, kind, diagnostics, config, timeout, shouldBeInteractive, stableBlockedExitMs);
     };
 
     /**

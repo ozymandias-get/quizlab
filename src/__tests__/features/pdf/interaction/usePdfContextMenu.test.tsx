@@ -29,7 +29,7 @@ describe('usePdfContextMenu', () => {
     expect(result.current.contextMenu).toEqual({ x: 120, y: 80 })
   })
 
-  it('clears position via setContextMenu and detaches the listener on unmount', () => {
+  it('clears position and detaches the listener on unmount', () => {
     const el = document.createElement('div')
     document.body.appendChild(el)
     const { result, unmount } = renderHook(() => usePdfContextMenu({ current: el }))

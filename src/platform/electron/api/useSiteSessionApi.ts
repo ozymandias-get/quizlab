@@ -91,7 +91,7 @@ export function useSetSiteSessionEnabledMutation() {
   const queryClient = useQueryClient()
 
   return useElectronMutation<SiteSessionActionResult, { siteId: string; enabled: boolean }>(
-    (api, { siteId, enabled }) => api.siteSession.setEnabled(siteId, enabled),
+    (api, { siteId, enabled: isEnabled }) => api.siteSession.setEnabled(siteId, isEnabled),
     {
       onSuccess: () => {
         void queryClient.invalidateQueries({ queryKey: SITE_SESSION_LIST_KEY })

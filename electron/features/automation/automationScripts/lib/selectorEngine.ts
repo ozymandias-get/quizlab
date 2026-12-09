@@ -258,11 +258,11 @@ ${resolveWithFallbackRuntime}
             const sharedClasses = Array.isArray(fingerprint.classTokens)
                 ? fingerprint.classTokens.some((token) => element.classList && element.classList.contains(token))
                 : false;
-            const bothTextbox =
+            const hasTextboxRoleOnBothSides =
                 normalize(attr('role')) === 'textbox' && normalize(fingerprint.role) === 'textbox';
-            const bothEditable = fingerprint.contentEditable === true && isEditable;
+            const isEditableOnBothSides = fingerprint.contentEditable === true && isEditable;
             if (
-                (bothEditable && bothTextbox && sharedClasses) ||
+                (isEditableOnBothSides && hasTextboxRoleOnBothSides && sharedClasses) ||
                 (actualTag === 'textarea' && sharedClasses)
             ) {
                 semanticMatches += 1;
@@ -320,7 +320,7 @@ ${resolveWithFallbackRuntime}
         // Staged selectors are bounded; a manual pick can sort after a
         // high-priority primary, so it still has to be visited.
         const pendingStaged = new Set(stagedSelectors);
-        let primaryLocked = false;
+        let isPrimaryLocked = false;
 
         let best = null;
         let bestPriority = -1;
@@ -328,16 +328,16 @@ ${resolveWithFallbackRuntime}
 
         for (const selector of selectors) {
             // Primary locked and every staged selector seen: nothing can change.
-            if (primaryLocked && pendingStaged.size === 0) break;
+            if (isPrimaryLocked && pendingStaged.size === 0) break;
 
-            const staged = isStagedSelector(selector);
-            const primary = !staged || isPrimarySelector(selector);
-            if (staged) pendingStaged.delete(selector);
+            const isStaged = isStagedSelector(selector);
+            const shouldUsePrimaryPath = !isStaged || isPrimarySelector(selector);
+            if (isStaged) pendingStaged.delete(selector);
 
-            if (primary && !primaryLocked) {
+            if (shouldUsePrimaryPath && !isPrimaryLocked) {
                 const matched = findUniqueSelectorMatch(selector, primaryFingerprint);
                 if (matched.element) {
-                    let accepted = true;
+                    let isAccepted = true;
                     if (primaryFingerprint) {
                         const primaryVerdict = __stagedFingerprintVerdict(
                             matched.element,
@@ -348,24 +348,24 @@ ${resolveWithFallbackRuntime}
                         // resolves to an element with a contradictory stable
                         // identity is no longer healthy; let a staged candidate
                         // (or the normal fallback pipeline) take over.
-                        if (primaryVerdict === 'strong_conflict') accepted = false;
+                        if (primaryVerdict === 'strong_conflict') isAccepted = false;
                     }
-                    if (accepted) {
+                    if (isAccepted) {
                         const p = __selectorPriority(selector);
                         if (!best || p > bestPriority) {
                             best = Object.assign({ priority: p, selector: selector }, matched);
                             bestPriority = p;
                         }
                         if (p >= __SELECTOR_PRIORITY.id) {
-                            primaryLocked = true;
+                            isPrimaryLocked = true;
                             // A shared selector still needs its staged pass.
-                            if (pendingStaged.size === 0 && !staged) break;
+                            if (pendingStaged.size === 0 && !isStaged) break;
                         }
                     }
                 }
             }
 
-            if (staged && stagedFingerprint) {
+            if (isStaged && stagedFingerprint) {
                 const matched = findUniqueSelectorMatch(selector, stagedFingerprint);
                 if (!matched.element) continue;
                 const verdict = __stagedFingerprintVerdict(
@@ -422,8 +422,8 @@ ${resolveWithFallbackRuntime}
         }
 
         if (chosenStaged) {
-            let useStaged = !best;
-            if (!useStaged && lookup && lookup.repairManual === true) {
+            let shouldUseStaged = !best;
+            if (!shouldUseStaged && lookup && lookup.repairManual === true) {
                 // An explicit manual pick may be preferred, but only when it has
                 // at least as much identity evidence as the primary. Automatic
                 // staged candidates never take this path.
@@ -431,11 +431,11 @@ ${resolveWithFallbackRuntime}
                     best.selector === savedPrimary && primaryFingerprint
                         ? __stagedFingerprintVerdict(best.element, primaryFingerprint, kind)
                         : 'insufficient';
-                useStaged =
+                shouldUseStaged =
                     chosenStaged.verdict === 'strong_match' ||
                     primaryVerdict !== 'strong_match';
             }
-            if (useStaged) {
+            if (shouldUseStaged) {
                 best = {
                     element: chosenStaged.element,
                     matchedSelector: chosenStaged.matchedSelector,
@@ -503,14 +503,14 @@ ${resolveWithFallbackRuntime}
                       kind
                   )
                 : null;
-        const fingerprintRejected = Boolean(
+        const isFingerprintRejected = Boolean(
             fingerprintMatch &&
             fingerprintMatch.element &&
             (usesStagedFingerprint
                 ? !__stagedVerdictAccepted(fingerprintVerdict)
                 : fingerprintVerdict === 'strong_conflict')
         );
-        if (fingerprintMatch && fingerprintMatch.element && !fingerprintRejected) {
+        if (fingerprintMatch && fingerprintMatch.element && !isFingerprintRejected) {
             diagnostics.strategy = 'fingerprint';
             diagnostics.matchedSelector = fingerprintMatch.matchedSelector;
             const fingerprintEvidence = __annotateSelectorResolution(

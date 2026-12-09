@@ -38,14 +38,14 @@ export const cachingHelpers = `    const CACHE_TTL_MS = 86400000;
      */
     const getCacheEntryFingerprint = (lookup, matchedSelector, repairEvidence) => {
         if (!repairEvidence) return lookup && lookup.fingerprint;
-        const staged = Boolean(
+        const isStaged = Boolean(
             lookup &&
             matchedSelector &&
             (matchedSelector === lookup.repairSelector ||
                 (Array.isArray(lookup.repairSelectors) &&
                     lookup.repairSelectors.indexOf(matchedSelector) >= 0))
         );
-        return staged && lookup.repairFingerprint
+        return isStaged && lookup.repairFingerprint
             ? lookup.repairFingerprint
             : (lookup && lookup.fingerprint);
     };
@@ -151,14 +151,14 @@ export const cachingHelpers = `    const CACHE_TTL_MS = 86400000;
     const isCacheFunctionallyValid = (element, matchedSelector, fingerprint) => {
         try {
             if (matchedSelector && typeof matchedSelector === 'string' && element.matches) {
-                let matches = false;
+                let hasMatchedSelector = false;
                 try {
-                    matches = element.matches(matchedSelector);
+                    hasMatchedSelector = element.matches(matchedSelector);
                 } catch (_) {
                     // Not real CSS (fingerprint:…, semantic:auto, …): skip.
-                    matches = true;
+                    hasMatchedSelector = true;
                 }
-                if (!matches) return false;
+                if (!hasMatchedSelector) return false;
             }
         } catch (_) {
             return true;
@@ -267,8 +267,8 @@ export const cachingHelpers = `    const CACHE_TTL_MS = 86400000;
                 } catch (_) {
                     recheckRoots = [document];
                 }
-                let recheckFound = false;
-                let recheckAmbiguous = false;
+                let isFoundOnRecheck = false;
+                let isRecheckAmbiguous = false;
                 for (const root of recheckRoots) {
                     const recheck = root.querySelectorAll(entry.matchedSelector);
                     if (recheck.length > 1) {
@@ -276,15 +276,15 @@ export const cachingHelpers = `    const CACHE_TTL_MS = 86400000;
                         // several elements (twin composer mounted, list
                         // re-rendered). Keeping the warm entry would pin the
                         // old twin while the resolver would fail safe.
-                        recheckAmbiguous = true;
+                        isRecheckAmbiguous = true;
                         break;
                     }
                     if (recheck.length > 0 && recheck[0] === element) {
-                        recheckFound = true;
+                        isFoundOnRecheck = true;
                         break;
                     }
                 }
-                if (recheckAmbiguous || !recheckFound) {
+                if (isRecheckAmbiguous || !isFoundOnRecheck) {
                     invalidateCacheEntry(kind, lookup, diagnostics);
                     return null;
                 }

@@ -124,9 +124,9 @@ export const composerProbeWriteHelpers = `
             const isProbeSendControl = (control, region, forceContained) => {
                 if (!control || !region || !isProbeControlUsable(control)) return false;
                 if (!forceContained) {
-                    let contained = false;
-                    try { contained = region === control || region.contains(control); } catch (_) {}
-                    if (!contained) return false;
+                    let isContained = false;
+                    try { isContained = region === control || region.contains(control); } catch (_) {}
+                    if (!isContained) return false;
                 }
                 const signal = readProbeControlSignal(control);
                 if (probeBlockedControlPattern.test(signal)) return false;
@@ -197,24 +197,24 @@ export const composerProbeWriteHelpers = `
                 const expectedTag = String(inputCfg.fingerprint?.tag || '').toLowerCase();
                 const expectedRole = String(inputCfg.fingerprint?.role || '').toLowerCase();
                 const expectedAria = String(inputCfg.fingerprint?.ariaLabel || '');
-                const expectedEditable = inputCfg.fingerprint?.contentEditable === true;
+                const shouldBeEditable = inputCfg.fingerprint?.contentEditable === true;
                 const accept = (element) => {
                     if (!element || !element.isConnected) return null;
                     const tag = (element.tagName || '').toLowerCase();
                     if (element.disabled === true || element.readOnly === true) return null;
                     if (element.getAttribute('aria-disabled') === 'true') return null;
                     try { if (element.closest('[inert]')) return null; } catch (_) { return null; }
-                    const editable =
+                    const isEditable =
                         element.isContentEditable === true ||
                         element.getAttribute('contenteditable') === 'true';
-                    const isEntry = tag === 'textarea' || tag === 'input' || editable;
+                    const isEntry = tag === 'textarea' || tag === 'input' || isEditable;
                     if (!isEntry) return null;
                     // Writing into the wrong editor is worse than not probing. A
                     // second empty editor on the page must not be mistaken for the
                     // verified composer, so every identity trait the pick carried
                     // has to agree when both sides expose it.
                     if (expectedTag && tag !== expectedTag) return null;
-                    if (expectedEditable && !editable) return null;
+                    if (shouldBeEditable && !isEditable) return null;
                     if (expectedRole) {
                         const role = (element.getAttribute('role') || '').toLowerCase();
                         if (role && role !== expectedRole) return null;
@@ -229,8 +229,8 @@ export const composerProbeWriteHelpers = `
                 for (const sel of inputSelectors) {
                     try {
                         const match = findUniqueSelectorMatch(sel, inputCfg.fingerprint);
-                        const accepted = accept(match && match.element);
-                        if (accepted) return accepted;
+                        const acceptedElement = accept(match && match.element);
+                        if (acceptedElement) return acceptedElement;
                     } catch (_) {}
                 }
                 // Fingerprint recovery is a fallback for a config without usable
@@ -238,8 +238,8 @@ export const composerProbeWriteHelpers = `
                 if (inputSelectors.length === 0 && inputCfg.fingerprint) {
                     try {
                         const fpMatch = findElementByFingerprint(inputCfg.fingerprint);
-                        const accepted = accept(fpMatch && fpMatch.element);
-                        if (accepted) return accepted;
+                        const acceptedElement = accept(fpMatch && fpMatch.element);
+                        if (acceptedElement) return acceptedElement;
                     } catch (_) {}
                 }
                 return null;
@@ -288,17 +288,17 @@ export const composerProbeWriteHelpers = `
                         sel.addRange(range);
                     }
                 } catch (_) {}
-                let applied = false;
+                let isApplied = false;
                 if (typeof document.execCommand === 'function') {
                     try {
-                        applied = text
+                        isApplied = text
                             ? Boolean(document.execCommand('insertText', false, text))
                             : Boolean(document.execCommand('delete', false, null));
                     } catch (_) {
-                        applied = false;
+                        isApplied = false;
                     }
                 }
-                if (!applied || (text === '' && readComposerText(element).replace(/[\\s\\n\\r\\u200b]/g, '').length > 0)) {
+                if (!isApplied || (text === '' && readComposerText(element).replace(/[\\s\\n\\r\\u200b]/g, '').length > 0)) {
                     try {
                         element.textContent = text;
                         element.dispatchEvent(new InputEvent('input', {

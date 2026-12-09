@@ -73,7 +73,7 @@ describe('usePdfSelection', () => {
     removeItemSpy.mockRestore()
   })
 
-  it('should select PDF successfully', async () => {
+  it('selects PDF successfully', async () => {
     const mockPdfFile = { name: 'test.pdf', path: '/path/to/test.pdf' }
     mockSelectPdfMutate.mockResolvedValue(mockPdfFile)
 
@@ -93,7 +93,7 @@ describe('usePdfSelection', () => {
     )
   })
 
-  it('should handle PDF selection failure', async () => {
+  it('handles PDF selection failure', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     mockSelectPdfMutate.mockRejectedValue(new Error('Selection cancelled'))
@@ -144,7 +144,7 @@ describe('usePdfSelection', () => {
     errorSpy.mockRestore()
   })
 
-  it('should handle PDF drop successfully', async () => {
+  it('handles PDF drop successfully', async () => {
     const mockFile = { name: 'dropped.pdf', type: 'application/pdf', path: '/dropped/path.pdf' }
     const mockResult = { name: 'dropped.pdf', path: '/dropped/path.pdf' }
     mockRegisterPdfPathMutate.mockResolvedValue(mockResult)
@@ -163,7 +163,7 @@ describe('usePdfSelection', () => {
     expect(mockShowSuccess).not.toHaveBeenCalled()
   })
 
-  it('should reject invalid file types on drop', async () => {
+  it('rejects invalid file types on drop', async () => {
     const mockFile = { name: 'image.png', type: 'image/png', path: '/image.png' }
     const { result } = renderHook(() => usePdfSelection(), { wrapper: createWrapper() })
 
@@ -175,7 +175,7 @@ describe('usePdfSelection', () => {
     expect(mockRegisterPdfPathMutate).not.toHaveBeenCalled()
   })
 
-  it('should resume last PDF from localStorage', async () => {
+  it('resumes last PDF from localStorage', async () => {
     const storedData = JSON.stringify([
       { name: 'resumed.pdf', path: '/resume/path.pdf', page: 5, totalPages: 10 }
     ])
@@ -223,7 +223,7 @@ describe('usePdfSelection', () => {
     })
   })
 
-  it('should handle resume failure (invalid path)', async () => {
+  it('handles resume failure (invalid path)', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const storedData = JSON.stringify([
@@ -250,7 +250,7 @@ describe('usePdfSelection', () => {
     errorSpy.mockRestore()
   })
 
-  it('should retrieve last reading info', async () => {
+  it('retrieves last reading info', async () => {
     const data = { name: 'info.pdf', path: '/info.pdf', page: 10, totalPages: 20 }
     window.localStorage.setItem(STORAGE_KEYS.LAST_PDF_READING, JSON.stringify(data))
     resetReadingProgressStore()
@@ -261,7 +261,7 @@ describe('usePdfSelection', () => {
     expect(info).toEqual(data)
   })
 
-  it('should keep and order recent reading entries', async () => {
+  it('keeps and orders recent reading entries', async () => {
     const files = [
       { name: 'one.pdf', path: '/pdf/one.pdf', streamUrl: 'one-url' },
       { name: 'two.pdf', path: '/pdf/two.pdf', streamUrl: 'two-url' },
@@ -294,7 +294,7 @@ describe('usePdfSelection', () => {
     ])
   })
 
-  it('should keep the latest reading page in state for tab restore and resume', async () => {
+  it('keeps the latest reading page in state for tab restore and resume', async () => {
     const firstPdf = { name: 'first.pdf', path: '/path/first.pdf', streamUrl: 'first-url' }
     const secondPdf = { name: 'second.pdf', path: '/path/second.pdf', streamUrl: 'second-url' }
     mockSelectPdfMutate.mockResolvedValueOnce(firstPdf).mockResolvedValueOnce(secondPdf)
@@ -347,7 +347,7 @@ describe('usePdfSelection', () => {
     )
   })
 
-  it('should not lose entries added via upsertLastReadingInfo when debounced progress is flushed', async () => {
+  it('does not lose entries added via upsertLastReadingInfo when debounced progress is flushed', async () => {
     window.localStorage.setItem(
       STORAGE_KEYS.LAST_PDF_READING,
       JSON.stringify([

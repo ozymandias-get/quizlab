@@ -60,20 +60,20 @@ export const eventDrivenWaitRuntime = `    /**
         // şey eklememiş olduğunun en güçlü göstergesidir. Site butonu
         // kısa bir süre açıp kapatıyorsa (bilinen "stale" salınımı)
         // everReady true döner ve farklı bir açıklama gerekir.
-        let everReady = false;
+        let hasEverBeenReady = false;
         // İlk hazır-olma anı: sabit settle gecikmesinin ne kadarı gerçek
         // hazırlık ihtiyacı, ne kadarı emniyet payı — ölçülebilir hale gelir.
         // Uygulama akışını değiştirmez; yalnızca zaman damgası tutar.
         let firstReadyAtMs = null;
         let observer = null;
         let wakeResolve = null;
-        let mutationPending = false;
+        let isMutationPending = false;
 
         const createObserver = (target) => {
             const obs = new MutationObserver(() => {
                 lastMutationAt = now();
                 mutationCount += 1;
-                mutationPending = true;
+                isMutationPending = true;
                 if (wakeResolve) {
                     const resolve = wakeResolve;
                     wakeResolve = null;
@@ -104,8 +104,8 @@ export const eventDrivenWaitRuntime = `    /**
             const waitedMs = now() - start;
             const sinceLastMutation = now() - lastMutationAt;
             const candidate = check();
-            if (candidate && !everReady) {
-                everReady = true;
+            if (candidate && !hasEverBeenReady) {
+                hasEverBeenReady = true;
                 firstReadyAtMs = waitedMs;
             }
             if (candidate && waitedMs >= (minimumWaitMs || 0) && sinceLastMutation >= (settleMs || 0)) {
@@ -134,8 +134,8 @@ export const eventDrivenWaitRuntime = `    /**
 
                 // Mutasyon geldiyse (observer callback'i promise'i çözdü veya
                 // promise kurulmadan önce geldi) hemen yeniden kontrol et.
-                if (mutationPending) {
-                    mutationPending = false;
+                if (isMutationPending) {
+                    isMutationPending = false;
                     continue;
                 }
 
@@ -169,7 +169,7 @@ export const eventDrivenWaitRuntime = `    /**
             totalMs: roundMs(now() - start),
             iterations,
             mutationCount,
-            everReady,
+            everReady: hasEverBeenReady,
             firstReadyAtMs: firstReadyAtMs === null ? null : roundMs(firstReadyAtMs),
             sinceLastMutationMs: roundMs(now() - lastMutationAt)
         };

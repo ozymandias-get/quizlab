@@ -11,14 +11,14 @@ const generateValidateSelectorsScript = (config: AutomationConfig): string => {
         try {
             const inputResult = await waitForElement(config.input, 'input', diagnostics.input, config, 2000, false);
             const buttonResult = await waitForElement(config.button, 'button', diagnostics.button, config, 2000, true);
-            const inputFound = Boolean(inputResult.element);
-            const buttonFound = Boolean(buttonResult.element);
-            const error = !inputFound
+            const isInputFound = Boolean(inputResult.element);
+            const isButtonFound = Boolean(buttonResult.element);
+            const error = !isInputFound
                 ? resolveLookupError(config.input, 'input_not_found', config.health)
-                : (!buttonFound ? resolveLookupError(config.button, 'button_not_found', config.health) : null);
+                : (!isButtonFound ? resolveLookupError(config.button, 'button_not_found', config.health) : null);
 
             return {
-                success: inputFound && buttonFound,
+                success: isInputFound && isButtonFound,
                 action: 'validate',
                 mode: config.submitMode,
                 diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, error),

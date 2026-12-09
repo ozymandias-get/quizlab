@@ -26,8 +26,8 @@ export function useGenerateAutoSendScript() {
       append?: boolean
     }
   >(
-    (api, { config, text, submit, append }) =>
-      api.automation.generateAutoSendScript(config, text, submit, append === true),
+    (api, { config, text, submit: isSubmit, append: shouldAppend }) =>
+      api.automation.generateAutoSendScript(config, text, isSubmit, shouldAppend === true),
     { showErrorToast: false }
   )
 }

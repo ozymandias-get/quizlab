@@ -146,21 +146,21 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
             let attempts = [];
             let probeState = 'empty_probe_no_button';
             let cleanup = 'not_started';
-            let ownWrite = false;
-            let externalEdit = false;
-            let userSendAttempt = false;
+            let isOwnWrite = false;
+            let hasExternalEdit = false;
+            let hasUserSendAttempt = false;
 
             // Any input the probe did not perform itself is a user edit (typing,
             // paste, wrapping, IME composition, drag/drop). Tracking it means a
             // user who types the same character as the probe — or only presses
             // Enter, which content comparison cannot see — is never overwritten.
             const onExternalEdit = (event) => {
-                if (ownWrite) return;
+                if (isOwnWrite) return;
                 try {
                     const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
                     const target = event.target;
                     if (path.includes(composerEl) || (target && composerEl.contains(target))) {
-                        externalEdit = true;
+                        hasExternalEdit = true;
                     }
                 } catch (_) {}
             };
@@ -172,44 +172,44 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
             // submit it. Cancel only the submit actions aimed at this composer
             // for the duration of the probe, then abandon the observation.
             const guardSubmitKey = (event) => {
-                if (ownWrite) return;
+                if (isOwnWrite) return;
                 if (event.key !== 'Enter' || event.isComposing) return;
                 // Shift+Enter inserts a newline; Ctrl/Meta+Enter are send
                 // shortcuts on several sites, so both variants are cancelled
                 // while the probe owns the composer.
                 if (event.shiftKey || event.altKey) return;
-                let inside = false;
+                let isInsideComposer = false;
                 try {
                     const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
-                    inside = path.includes(composerEl) || (event.target && composerEl.contains(event.target));
+                    isInsideComposer = path.includes(composerEl) || (event.target && composerEl.contains(event.target));
                 } catch (_) {}
-                if (!inside) return;
-                userSendAttempt = true;
+                if (!isInsideComposer) return;
+                hasUserSendAttempt = true;
                 event.preventDefault();
                 event.stopPropagation();
             };
             const guardSendClick = (event) => {
-                if (ownWrite) return;
+                if (isOwnWrite) return;
                 const region = composerEl.closest('form') || composerEl.parentElement || composerEl;
                 const control = probeControlFromEvent(event);
                 if (!control) return;
                 if (!probeEventInsideRegion(event, region)) return;
                 if (!isProbeSendControl(control, region, true)) return;
-                userSendAttempt = true;
+                hasUserSendAttempt = true;
                 event.preventDefault();
                 event.stopPropagation();
             };
             const guardFormSubmit = (event) => {
-                if (ownWrite) return;
+                if (isOwnWrite) return;
                 const form = event.target;
-                let submitsComposer = false;
+                let isSubmittingComposer = false;
                 try {
-                    submitsComposer = Boolean(
+                    isSubmittingComposer = Boolean(
                         form && typeof form.contains === 'function' && form.contains(composerEl)
                     );
                 } catch (_) {}
-                if (!submitsComposer) return;
-                userSendAttempt = true;
+                if (!isSubmittingComposer) return;
+                hasUserSendAttempt = true;
                 event.preventDefault();
                 event.stopPropagation();
             };
@@ -218,9 +218,9 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
             document.addEventListener('submit', guardFormSubmit, true);
 
             try {
-                ownWrite = true;
+                isOwnWrite = true;
                 writeProbeText(composerEl, probeText, true);
-                ownWrite = false;
+                isOwnWrite = false;
                 if (!composerEl.isConnected) {
                     throw new Error('composer_detached');
                 }
@@ -230,14 +230,14 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                 while (Date.now() < probeDeadline) {
                     // A user edit or a navigation makes the rest of the window
                     // pointless: stop waiting and let the cleanup rules decide.
-                    if (externalEdit || userSendAttempt) break;
+                    if (hasExternalEdit || hasUserSendAttempt) break;
                     if (String(location.href || '') !== startHref) break;
                     await new Promise((resolve) => setTimeout(resolve, 100));
                 }
                 // The *final* DOM state decides. A button that was found earlier
                 // and disappeared again must not be verified from a stale snapshot.
                 attempts = collect();
-                if (userSendAttempt) attempts = [];
+                if (hasUserSendAttempt) attempts = [];
                 probeState = attempts.length > 0 ? 'empty_probed' : 'empty_probe_no_button';
             } catch (_) {
                 attempts = [];
@@ -255,7 +255,7 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                 try {
                     if (!composerEl.isConnected) {
                         cleanup = 'element_replaced';
-                    } else if (externalEdit) {
+                    } else if (hasExternalEdit) {
                         // Never delete user content after an edit: the probe no
                         // longer has provable ownership of any character.
                         cleanup = 'left_external_edit';
@@ -265,14 +265,14 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                     ) {
                         cleanup = 'content_changed';
                     } else {
-                        ownWrite = true;
+                        isOwnWrite = true;
                         writeProbeText(composerEl, '', false);
-                        ownWrite = false;
+                        isOwnWrite = false;
                         const cleared =
                             normalizeComposerText(composerEl) === '' &&
                             !hasMeaningfulComposerContent(composerEl);
                         cleanup = cleared
-                            ? userSendAttempt
+                            ? hasUserSendAttempt
                                 ? 'cleared_after_interaction'
                                 : 'cleared'
                             : 'failed';

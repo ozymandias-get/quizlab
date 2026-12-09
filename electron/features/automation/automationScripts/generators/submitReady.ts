@@ -40,8 +40,8 @@ const generateWaitForSubmitReadyScript = (
   return `
     ${createScriptPreamble('submit_ready', serialized, true)}
         try {
-            const buttonConfigured = config.submitMode !== 'enter_key' && hasLookup(config.button);
-            if (buttonConfigured && diagnostics.button) {
+            const isButtonConfigured = config.submitMode !== 'enter_key' && hasLookup(config.button);
+            if (isButtonConfigured && diagnostics.button) {
                 diagnostics.button.interactiveRequired = true;
             } else {
                 diagnostics.input.interactiveRequired = true;
@@ -62,13 +62,13 @@ const generateWaitForSubmitReadyScript = (
                 };
             }
 
-            const buttonResult = buttonConfigured
+            const buttonResult = isButtonConfigured
                 ? await waitForElement(config.button, 'button', diagnostics.button, config, ${elementLookupTimeoutMs}, false)
                 : { element: null };
             diagnostics.elementLookupMs = roundMs(now() - lookupStartedAt);
             const buttonElement = buttonResult.element;
 
-            if (buttonConfigured && !buttonElement) {
+            if (isButtonConfigured && !buttonElement) {
                 const error = resolveLookupError(config.button, 'button_not_found', config.health);
                 return {
                     success: false,
@@ -89,10 +89,10 @@ const generateWaitForSubmitReadyScript = (
                 settleMs: ${settleMs},
                 minimumWaitMs: ${minimumWaitMs},
                 check: () => {
-                    const targetLookup = buttonConfigured ? config.button : config.input;
-                    const targetKind = buttonConfigured ? 'button' : 'input';
+                    const targetLookup = isButtonConfigured ? config.button : config.input;
+                    const targetKind = isButtonConfigured ? 'button' : 'input';
                     const targetResult = findElement(targetLookup, targetKind,
-                        buttonConfigured ? diagnostics.button : diagnostics.input, config);
+                        isButtonConfigured ? diagnostics.button : diagnostics.input, config);
                     const targetElement = targetResult.element;
                     return (targetElement && isReadyForInteraction(targetElement))
                         ? { targetElement, targetResult }
@@ -112,13 +112,13 @@ const generateWaitForSubmitReadyScript = (
             }
 
             // Timeout — son durumu raporla
-            const targetLookup = buttonConfigured ? config.button : config.input;
-            const targetKind = buttonConfigured ? 'button' : 'input';
-            const targetDiagnostics = buttonConfigured ? diagnostics.button : diagnostics.input;
+            const targetLookup = isButtonConfigured ? config.button : config.input;
+            const targetKind = isButtonConfigured ? 'button' : 'input';
+            const targetDiagnostics = isButtonConfigured ? diagnostics.button : diagnostics.input;
             const targetResult = findElement(targetLookup, targetKind, targetDiagnostics, config);
             const error = targetResult.element
                 ? 'submit_not_ready'
-                : resolveLookupError(targetLookup, buttonConfigured ? 'button_not_found' : 'input_not_found', config.health);
+                : resolveLookupError(targetLookup, isButtonConfigured ? 'button_not_found' : 'input_not_found', config.health);
 
             // Neden hazır olmadı? Sadece "submit_not_ready" demek, butonun
             // disabled mı yoksa görünmez mi olduğunu ayırt etmeye yetmiyor.
@@ -133,7 +133,7 @@ const generateWaitForSubmitReadyScript = (
                 mode: config.submitMode,
                 error,
                 notReadyReason,
-                notReadyTarget: buttonConfigured ? 'button' : 'input',
+                notReadyTarget: isButtonConfigured ? 'button' : 'input',
                 waitedMs: result.totalMs,
                 budgetMs: ${timeoutMs},
                 minimumWaitMs: ${minimumWaitMs},

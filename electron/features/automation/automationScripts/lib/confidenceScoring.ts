@@ -23,13 +23,13 @@ export const confidenceScoring = `    const CONFIDENCE_THRESHOLD_HIGH = 70;
         // candidates share the same selector or semantic pattern.
         const lookup = kind === 'input' ? config.input : config.button;
         const matchedSelector = candidate && candidate.matchedSelector;
-        const stagedMatch = Boolean(
+        const isStagedMatch = Boolean(
             lookup &&
             matchedSelector &&
             (matchedSelector === lookup.repairSelector ||
                 (Array.isArray(lookup.repairSelectors) && lookup.repairSelectors.indexOf(matchedSelector) >= 0))
         );
-        const fingerprint = stagedMatch && lookup.repairFingerprint
+        const fingerprint = isStagedMatch && lookup.repairFingerprint
             ? lookup.repairFingerprint
             : (lookup && lookup.fingerprint);
         if (fingerprint && el) {
