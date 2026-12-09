@@ -165,8 +165,8 @@ describe('runtime helpers (guest-page template strings)', () => {
       return { wait: __eventDrivenWait }
     }`
 
-    it('returns null when timeout elapses before check() passes', async () => {
-      const helpers = (window.eval(harness) as () => unknown)() as {
+    const getHelpers = () =>
+      (window.eval(harness) as () => unknown)() as {
         wait: (params: {
           root: Element
           check: () => boolean
@@ -175,6 +175,9 @@ describe('runtime helpers (guest-page template strings)', () => {
           minimumWaitMs: number
         }) => Promise<{ result: unknown; totalMs: number }>
       }
+
+    it('returns null when timeout elapses before check() passes', async () => {
+      const helpers = getHelpers()
       const start = Date.now()
       const result = await helpers.wait({
         root: document.body,
@@ -190,15 +193,7 @@ describe('runtime helpers (guest-page template strings)', () => {
     })
 
     it('wakes up on DOM mutation instead of busy-polling', async () => {
-      const helpers = (window.eval(harness) as () => unknown)() as {
-        wait: (params: {
-          root: Element
-          check: () => boolean
-          timeoutMs: number
-          settleMs: number
-          minimumWaitMs: number
-        }) => Promise<{ result: unknown; totalMs: number }>
-      }
+      const helpers = getHelpers()
       document.body.innerHTML = '<div id="probe"></div>'
 
       const probe = document.getElementById('probe')!
@@ -230,15 +225,7 @@ describe('runtime helpers (guest-page template strings)', () => {
     })
 
     it('respects minimumWaitMs - check cannot pass before then', async () => {
-      const helpers = (window.eval(harness) as () => unknown)() as {
-        wait: (params: {
-          root: Element
-          check: () => boolean
-          timeoutMs: number
-          settleMs: number
-          minimumWaitMs: number
-        }) => Promise<{ result: unknown; totalMs: number }>
-      }
+      const helpers = getHelpers()
       const start = Date.now()
       const result = await helpers.wait({
         root: document.body,
@@ -253,15 +240,7 @@ describe('runtime helpers (guest-page template strings)', () => {
     })
 
     it('respects settleMs - result waits for stable DOM', async () => {
-      const helpers = (window.eval(harness) as () => unknown)() as {
-        wait: (params: {
-          root: Element
-          check: () => boolean
-          timeoutMs: number
-          settleMs: number
-          minimumWaitMs: number
-        }) => Promise<{ result: unknown; totalMs: number }>
-      }
+      const helpers = getHelpers()
       document.body.innerHTML = '<div id="container"></div>'
       const container = document.getElementById('container')!
 

@@ -13,6 +13,17 @@ vi.mock('electron', () => ({
 }))
 
 describe('window/rendererLoader', () => {
+  async function loadProdModule() {
+    vi.doMock('../../../app/window/environment', () => ({
+      isDev: false,
+      DEV_SERVER_URL: 'http://localhost:5173',
+      DEV_SERVER_TIMEOUT_MS: 30000,
+      DEV_SERVER_POLL_MS: 500,
+      shouldOpenDevToolsOnStart: false
+    }))
+    return import('../../../app/window/rendererLoader.js')
+  }
+
   beforeEach(() => {
     vi.resetModules()
     showErrorBox.mockReset()
@@ -42,14 +53,7 @@ describe('window/rendererLoader', () => {
   })
 
   it('shows an error box when production index is missing', async () => {
-    vi.doMock('../../../app/window/environment', () => ({
-      isDev: false,
-      DEV_SERVER_URL: 'http://localhost:5173',
-      DEV_SERVER_TIMEOUT_MS: 30000,
-      DEV_SERVER_POLL_MS: 500,
-      shouldOpenDevToolsOnStart: false
-    }))
-    const module = await import('../../../app/window/rendererLoader.js')
+    const module = await loadProdModule()
     const window = {
       loadURL: vi.fn(),
       loadFile: vi.fn().mockRejectedValue(new Error('missing')),
@@ -75,14 +79,7 @@ describe('window/rendererLoader', () => {
     // window.webContents.session is the shared defaultSession, and
     // createWindow() runs again on macOS 'activate'. Registering per call added
     // another full header rewrite for every response.
-    vi.doMock('../../../app/window/environment', () => ({
-      isDev: false,
-      DEV_SERVER_URL: 'http://localhost:5173',
-      DEV_SERVER_TIMEOUT_MS: 30000,
-      DEV_SERVER_POLL_MS: 500,
-      shouldOpenDevToolsOnStart: false
-    }))
-    const module = await import('../../../app/window/rendererLoader.js')
+    const module = await loadProdModule()
 
     const onHeadersReceived = vi.fn()
     const sharedSession = { webRequest: { onHeadersReceived } }
@@ -102,14 +99,7 @@ describe('window/rendererLoader', () => {
   })
 
   it('installs the CSP rewrite separately for distinct sessions', async () => {
-    vi.doMock('../../../app/window/environment', () => ({
-      isDev: false,
-      DEV_SERVER_URL: 'http://localhost:5173',
-      DEV_SERVER_TIMEOUT_MS: 30000,
-      DEV_SERVER_POLL_MS: 500,
-      shouldOpenDevToolsOnStart: false
-    }))
-    const module = await import('../../../app/window/rendererLoader.js')
+    const module = await loadProdModule()
 
     const onHeadersA = vi.fn()
     const onHeadersB = vi.fn()

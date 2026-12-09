@@ -100,6 +100,13 @@ function packetBody(valueLength: number): string {
   })
 }
 
+/** The canonical short-valued packet body the signature tests post. */
+const OK_BODY = JSON.stringify({
+  targetId: 'chatgpt',
+  status: 'ok',
+  cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
+})
+
 /** A request as the HTTP server hands it to the handler. */
 function createRequestDouble(signature: string) {
   return Object.assign(new EventEmitter(), {
@@ -452,11 +459,7 @@ describe('the bridge of the site session', () => {
   })
 
   it('never registers a profile for an unsigned request', async () => {
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     const response = await post(body, 'a'.repeat(64))
 
@@ -470,11 +473,7 @@ describe('the bridge of the site session', () => {
   })
 
   it('registers the profile only after a valid signature', async () => {
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     const response = await post(body)
 
@@ -498,11 +497,7 @@ describe('the bridge of the site session', () => {
   })
 
   it('refuses a valid packet from a Chrome profile the user did not select', async () => {
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     const response = await postAs('other-profile-1234', body)
 
@@ -515,11 +510,7 @@ describe('the bridge of the site session', () => {
   })
 
   it('still imports a packet that fits', async () => {
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     const response = await post(body)
 
@@ -538,11 +529,7 @@ describe('the bridge of the site session', () => {
       rollbackFailed: false,
       retryable: true
     })
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     const response = await post(body)
 
@@ -571,11 +558,7 @@ describe('the bridge of the site session', () => {
       rollbackFailed: true,
       retryable: false
     })
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     const response = await post(body)
 
@@ -598,11 +581,7 @@ describe('the bridge of the site session', () => {
     const ownServer = http.createServer(createBridgeRequestHandler(manager))
     await new Promise<void>((resolve) => ownServer.listen(0, '127.0.0.1', resolve))
     const ownPort = (ownServer.address() as AddressInfo).port
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     try {
       const responsePromise = fetch(`http://127.0.0.1:${ownPort}${COOKIE_PATH}`, {
@@ -742,11 +721,7 @@ describe('the bridge of the site session', () => {
 
   it('refuses a packet while the source is being switched', async () => {
     manager.isSelectionChanging = () => true
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     const response = await post(body)
 
@@ -771,11 +746,7 @@ describe('the bridge of the site session', () => {
     // answer to "whose session is this?", and importing it could mix two
     // Chrome profiles in one session.
     manager.getSelectedProfileId = () => null
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     const response = await post(body)
 
@@ -788,11 +759,7 @@ describe('the bridge of the site session', () => {
   })
 
   it('reports a source change under the packet as retryable', async () => {
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
     acceptPacket.mockResolvedValueOnce({ accepted: false, reason: 'source_changed' })
 
     const response = await post(body)
@@ -805,11 +772,7 @@ describe('the bridge of the site session', () => {
   })
 
   it('marks a stale round as retryable and a disabled site as final', async () => {
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     acceptPacket.mockResolvedValueOnce({ accepted: false, reason: 'stale_round' })
     const stale = await post(body)
@@ -842,11 +805,7 @@ describe('the bridge of the site session', () => {
 
   it('refuses a signed cookie packet of a revoked profile', async () => {
     manager.isProfileRevoked = () => true
-    const body = JSON.stringify({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com' }]
-    })
+    const body = OK_BODY
 
     const response = await post(body)
 
