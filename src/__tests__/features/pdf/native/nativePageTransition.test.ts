@@ -37,6 +37,8 @@ import { prefersReducedMotion } from '@features/pdf/native/nativePdfReducedMotio
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { installAnimateRecorder } from './animateTestUtils'
+
 interface AnimateCall {
   element: Element
   keyframes: Keyframe[]
@@ -44,40 +46,15 @@ interface AnimateCall {
 }
 
 let animateCalls: AnimateCall[]
-let cancel: ReturnType<typeof vi.fn>
-let originalAnimate: Element['animate'] | undefined
-
-/**
- * Install a recorder in place of the Web Animations API.
- *
- * jsdom does not implement `Element.animate`, which is the same situation
- * `playNativePdfPageTransition` treats as "no presentation", so this stands in for the
- * browser without pretending to interpolate anything.
- */
-function installAnimateRecorder(): void {
-  animateCalls = []
-  cancel = vi.fn()
-  originalAnimate = Element.prototype.animate
-  Element.prototype.animate = function animate(
-    this: Element,
-    keyframes: Keyframe[],
-    options?: KeyframeAnimationOptions | number
-  ) {
-    animateCalls.push({ element: this, keyframes, options })
-    return { cancel, finished: Promise.resolve(this) } as unknown as Animation
-  } as Element['animate']
-}
+let restoreAnimate: () => void
 
 beforeEach(() => {
-  installAnimateRecorder()
+  animateCalls = []
+  restoreAnimate = installAnimateRecorder((call) => animateCalls.push(call))
 })
 
 afterEach(() => {
-  if (originalAnimate) {
-    Element.prototype.animate = originalAnimate
-  } else {
-    delete (Element.prototype as { animate?: Element['animate'] }).animate
-  }
+  restoreAnimate()
   vi.unstubAllGlobals()
 })
 

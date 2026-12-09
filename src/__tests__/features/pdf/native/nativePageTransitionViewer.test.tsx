@@ -39,6 +39,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { useNativePdfController } from '@features/pdf/native/useNativePdfController'
 import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
+import { installAnimateRecorder } from './animateTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -65,7 +66,7 @@ interface PresentedTurn {
 
 let turns: PresentedTurn[]
 let frames: FakeAnimationFrames
-let originalAnimate: Element['animate'] | undefined
+let restoreAnimate: () => void
 
 /**
  * State the reduced-motion preference for every test in the file.
@@ -99,26 +100,11 @@ beforeEach(() => {
   frames = installFakeAnimationFrames()
   setPrefersReducedMotion(false)
 
-  // One `cancel` per presented turn, so "the previous turn was dropped" is assertable
-  // without attributing a shared mock's call count to the wrong animation.
-  originalAnimate = Element.prototype.animate
-  Element.prototype.animate = function animate(
-    this: Element,
-    keyframes: Keyframe[],
-    options?: KeyframeAnimationOptions | number
-  ) {
-    const cancel = vi.fn()
-    turns.push({ element: this, keyframes, options, cancel })
-    return { cancel, finished: Promise.resolve(this) } as unknown as Animation
-  } as Element['animate']
+  restoreAnimate = installAnimateRecorder((turn) => turns.push(turn))
 })
 
 afterEach(() => {
-  if (originalAnimate) {
-    Element.prototype.animate = originalAnimate
-  } else {
-    delete (Element.prototype as { animate?: Element['animate'] }).animate
-  }
+  restoreAnimate()
   vi.unstubAllGlobals()
 })
 
