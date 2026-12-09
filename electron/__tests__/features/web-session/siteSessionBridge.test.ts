@@ -141,42 +141,12 @@ import {
 } from '../../../features/web-session/siteSessionBridge.js'
 import { setSiteSessionListReader } from '../../../features/web-session/siteSessionBroadcast.js'
 
-function stateWith(enabled: boolean, configVersion = 3) {
+function stateWith(enabled: boolean, targetId = 'chatgpt', configVersion = 3) {
   return {
     version: 1,
     configVersion,
     targets: {
-      chatgpt: {
-        enabled,
-        importedAt: null,
-        lastResult: null,
-        lastError: null
-      }
-    }
-  }
-}
-
-function stateWithDeepseek(enabled: boolean) {
-  return {
-    version: 1,
-    configVersion: 3,
-    targets: {
-      deepseek: {
-        enabled,
-        importedAt: null,
-        lastResult: null,
-        lastError: null
-      }
-    }
-  }
-}
-
-function stateWithGoogle(enabled: boolean) {
-  return {
-    version: 1,
-    configVersion: 3,
-    targets: {
-      google: {
+      [targetId]: {
         enabled,
         importedAt: null,
         lastResult: null,
@@ -408,7 +378,7 @@ describe('site session bridge', () => {
     // identity is new, so a Google view that rendered the signed-out page has
     // to be reloaded once to pick up the imported session.
     activeTargets.list = [GOOGLE_TARGET]
-    read.mockResolvedValue(stateWithGoogle(true))
+    read.mockResolvedValue(stateWith(true, 'google'))
     await acceptSiteSessionPacket({
       targetId: 'google',
       status: 'ok',
@@ -421,7 +391,7 @@ describe('site session bridge', () => {
     // Google rotates __Secure-1PSIDTS and the *CC tokens during a session. A
     // reload per rotation would throw the page away while the user is in it.
     activeTargets.list = [GOOGLE_TARGET]
-    read.mockResolvedValue(stateWithGoogle(true))
+    read.mockResolvedValue(stateWith(true, 'google'))
     get.mockResolvedValue([
       {
         name: 'SID',
@@ -521,7 +491,7 @@ describe('site session bridge', () => {
 
   it('writes the allowlisted storage after the cookies of the site', async () => {
     activeTargets.list = [DEEPSEEK_TARGET]
-    read.mockResolvedValue(stateWithDeepseek(true))
+    read.mockResolvedValue(stateWith(true, 'deepseek'))
 
     const outcome = await acceptSiteSessionPacket({
       targetId: 'deepseek',
@@ -554,7 +524,7 @@ describe('site session bridge', () => {
 
   it('imports storage even when the browser holds no cookies', async () => {
     activeTargets.list = [DEEPSEEK_TARGET]
-    read.mockResolvedValue(stateWithDeepseek(true))
+    read.mockResolvedValue(stateWith(true, 'deepseek'))
 
     const outcome = await acceptSiteSessionPacket({
       targetId: 'deepseek',
@@ -576,7 +546,7 @@ describe('site session bridge', () => {
 
   it('reports an uncertain storage outcome distinctly', async () => {
     activeTargets.list = [DEEPSEEK_TARGET]
-    read.mockResolvedValue(stateWithDeepseek(true))
+    read.mockResolvedValue(stateWith(true, 'deepseek'))
     importSiteSessionStorage.mockResolvedValueOnce({
       written: 0,
       failed: 1,
@@ -603,7 +573,7 @@ describe('site session bridge', () => {
 
   it('reports a failed storage rollback with its own reason code', async () => {
     activeTargets.list = [DEEPSEEK_TARGET]
-    read.mockResolvedValue(stateWithDeepseek(true))
+    read.mockResolvedValue(stateWith(true, 'deepseek'))
     importSiteSessionStorage.mockResolvedValueOnce({
       written: 0,
       failed: 1,
@@ -630,7 +600,7 @@ describe('site session bridge', () => {
 
   it('reports a storage write failure without hiding the cookie import', async () => {
     activeTargets.list = [DEEPSEEK_TARGET]
-    read.mockResolvedValue(stateWithDeepseek(true))
+    read.mockResolvedValue(stateWith(true, 'deepseek'))
     importSiteSessionStorage.mockResolvedValueOnce({
       written: 0,
       failed: 1,
@@ -946,7 +916,7 @@ describe('a round of packets', () => {
 
   it('refuses an old round when the catalogue changes without a version bump', async () => {
     let targets = [TARGET]
-    read.mockResolvedValue(stateWith(true, 3))
+    read.mockResolvedValue(stateWith(true, 'chatgpt', 3))
     const round = await openSiteSessionRound({
       config: { read, recordResult } as never,
       loadTargets: async () => targets,
@@ -997,7 +967,7 @@ describe('a round of packets', () => {
   })
 
   it('refuses a packet from a round opened before the configuration changed', async () => {
-    read.mockResolvedValue(stateWith(true, 3))
+    read.mockResolvedValue(stateWith(true, 'chatgpt', 3))
     const round = await openSiteSessionRound({
       config: { read, recordResult } as never,
       loadTargets: async () => [TARGET],
@@ -1005,7 +975,7 @@ describe('a round of packets', () => {
     })
 
     // The user changed a switch while the round was in flight.
-    read.mockResolvedValue(stateWith(true, 4))
+    read.mockResolvedValue(stateWith(true, 'chatgpt', 4))
 
     const outcome = await round.accept({
       targetId: 'chatgpt',
