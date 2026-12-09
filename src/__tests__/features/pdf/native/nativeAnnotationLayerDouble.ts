@@ -101,13 +101,10 @@ export class FakeAnnotationLayer {
   static calls: FakeAnnotationLayerCall[] = []
   /** Every construction, kept live so a test can inspect one. */
   static instances: FakeAnnotationLayer[] = []
-  /** Whether `render()` resolves on a microtask; turn it off to hold a render open. */
-  static autoResolve = true
 
   static reset(): void {
     FakeAnnotationLayer.calls = []
     FakeAnnotationLayer.instances = []
-    FakeAnnotationLayer.autoResolve = true
   }
 
   private destroyed = false
@@ -167,11 +164,9 @@ export class FakeAnnotationLayer {
     this.call.div.replaceChildren()
     this.call.div.append(fragment)
 
-    if (FakeAnnotationLayer.autoResolve) {
-      queueMicrotask(() => {
-        if (!this.destroyed) this.deferred.resolve()
-      })
-    }
+    queueMicrotask(() => {
+      if (!this.destroyed) this.deferred.resolve()
+    })
     await this.deferred.promise
   }
 

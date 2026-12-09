@@ -85,19 +85,12 @@ function serveDocument(document: FakeDocument): void {
 }
 
 /** Mount the real controller and wait until it is showing the page at fit scale. */
-async function mountReady(options: { enabled?: boolean } = {}) {
+async function mountReady() {
   let controller: NativePdfController | null = null
   const document = createFakeDocument({ numPages: 12 })
   serveDocument(document)
 
-  const view = render(
-    <NativeViewerHarness enabled={options.enabled ?? true} onController={(c) => (controller = c)} />
-  )
-
-  if (options.enabled === false) {
-    await settle()
-    return { view, current: () => controller as unknown as NativePdfController }
-  }
+  const view = render(<NativeViewerHarness onController={(c) => (controller = c)} />)
 
   await waitForFrames(() => {
     const c = controller as unknown as NativePdfController

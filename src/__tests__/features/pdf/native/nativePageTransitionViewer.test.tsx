@@ -168,8 +168,6 @@ interface MountOptions {
   pdfUrl?: string
   reloadKey?: number
   initialPage?: number
-  /** Wait for the fit scale's second render too. On by default. */
-  waitForFit?: boolean
 }
 
 async function mountViewer(options: MountOptions = {}): Promise<MountedViewer> {
@@ -198,14 +196,12 @@ async function mountViewer(options: MountOptions = {}): Promise<MountedViewer> {
   const view = render(element({}))
   await waitForFrames(() => expect(view.container.querySelector('canvas')).toBeTruthy())
 
-  if (options.waitForFit ?? true) {
-    // A 400×600 page in the harness's 800×1000 container fits at 1.67, so the scale
-    // moving off 1 is proof that the placeholder render and the fit render are both done.
-    // Several tests count renders, and a fit render landing mid-count would blur them.
-    await waitForFrames(() => expect(control.current?.scale).toBeGreaterThan(1))
-    flushFrames()
-    await settle()
-  }
+  // A 400×600 page in the harness's 800×1000 container fits at 1.67, so the scale
+  // moving off 1 is proof that the placeholder render and the fit render are both done.
+  // Several tests count renders, and a fit render landing mid-count would blur them.
+  await waitForFrames(() => expect(control.current?.scale).toBeGreaterThan(1))
+  flushFrames()
+  await settle()
 
   return {
     document,

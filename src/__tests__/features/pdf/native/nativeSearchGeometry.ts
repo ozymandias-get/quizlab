@@ -44,12 +44,8 @@ interface StubRect {
 export interface NativeSearchGeometryOptions {
   /** Client coordinates of the page box's top-left corner. Default `0, 0`. */
   pageOrigin?: { left: number; top: number }
-  /** Page box size in CSS pixels at scale 1. Default `400 × 600`. */
-  pageSize?: { width: number; height: number }
   /** Runs per visual row before the next row starts. Default `4`. */
   runsPerRow?: number
-  /** The current scale. Tests move it to stand in for a zoom. */
-  scale?: number
   /** Overrides the per-range geometry, for the multiple-rectangles case. */
   rangeRects?: (range: Range, box: StubRect | null) => StubRect[]
 }
@@ -59,8 +55,6 @@ export interface NativeSearchGeometryHandle {
   attachPageBox(pageBox: HTMLElement, scale?: number): void
   /** Move and resize every run box. The page box follows, since it is the same scale. */
   setScale(scale: number): void
-  /** The page rect currently in effect, in client coordinates. */
-  pageRect(): StubRect
   /** Remove the `Range` stub. Call from `afterEach`. */
   restore(): void
 }
@@ -83,9 +77,9 @@ export function installNativeSearchGeometry(
   options: NativeSearchGeometryOptions = {}
 ): NativeSearchGeometryHandle {
   const origin = options.pageOrigin ?? { left: 0, top: 0 }
-  const size = options.pageSize ?? { width: 400, height: 600 }
+  const size = { width: 400, height: 600 }
   const runsPerRow = options.runsPerRow ?? 4
-  let scale = options.scale ?? 1
+  let scale = 1
   let pageBox: HTMLElement | null = null
 
   const pageRect = (): StubRect => ({
@@ -159,7 +153,6 @@ export function installNativeSearchGeometry(
       // same zoom, which is what a real viewport change does.
       if (pageBox) this.attachPageBox(pageBox, nextScale)
     },
-    pageRect,
     restore() {
       if (descriptor) Object.defineProperty(Range.prototype, 'getClientRects', descriptor)
       else delete (Range.prototype as { getClientRects?: unknown }).getClientRects

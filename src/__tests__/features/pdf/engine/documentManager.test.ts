@@ -27,14 +27,11 @@ vi.mock('@features/pdf/engine/pdfWorker', () => ({
   initializeNativePdfWorker: mocks.initializeNativePdfWorker
 }))
 
-/** A PDFDocumentProxy stand-in that records its own teardown. */
+/** A PDFDocumentProxy stand-in. Teardown goes through the loading task. */
 function makeDocument(numPages = 3) {
   return {
     numPages,
-    destroyed: false,
-    getPage: vi.fn(async (pageNumber: number) => ({ pageNumber })),
-    cleanup: vi.fn(),
-    destroy: vi.fn()
+    getPage: vi.fn(async (pageNumber: number) => ({ pageNumber }))
   }
 }
 

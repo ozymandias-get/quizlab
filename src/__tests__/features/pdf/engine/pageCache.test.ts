@@ -12,7 +12,7 @@ import type { PDFPageProxy } from 'pdfjs-dist'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 function makePage(pageNumber: number) {
-  return { pageNumber, cleanup: vi.fn() } as unknown as PDFPageProxy
+  return { pageNumber } as unknown as PDFPageProxy
 }
 
 describe('createPageCache', () => {
