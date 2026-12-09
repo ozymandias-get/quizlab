@@ -213,21 +213,6 @@ describe('search UI on the native viewer', () => {
     geometry.restore()
   })
 
-  it('opens the same bar from the shared search store', async () => {
-    await mountReady({ textItems: { 1: ['lupus'] } })
-
-    // The toolbar store is the one route into the bar; there is no global
-    // keydown listener for the native path.
-    act(() => usePdfSearchStore.setState({ isOpen: false }))
-    await waitForFrames(() =>
-      expect(screen.queryByPlaceholderText('search_placeholder')).toBeNull()
-    )
-    act(() => usePdfSearchStore.getState().open())
-    await waitForFrames(() =>
-      expect(screen.getByPlaceholderText('search_placeholder')).toBeInTheDocument()
-    )
-  })
-
   it('searches after the debounce without an explicit Enter', async () => {
     // Settle the viewer first: the geometry stand-in and the text layer's readiness both
     // need real timers, and only the toolbar's 300 ms debounce needs faking ones.

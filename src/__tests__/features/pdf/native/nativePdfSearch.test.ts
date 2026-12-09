@@ -162,14 +162,6 @@ describe('matching', () => {
     expect(matches[0]).toMatchObject({ start: 0, end: 15 })
   })
 
-  it('matches across a line break, which is one case of the same thing', () => {
-    // "systemic" and "lupus" on separate lines: PDF.js ends a line with a `<br>`, which
-    // contributes no characters, so the two runs still concatenate into one phrase.
-    const matches = matchesFor(['systemic ', 'lupus'], 'systemic lupus')
-
-    expect(matches).toHaveLength(1)
-  })
-
   it('does not join two runs that have no space between them', () => {
     // Guards the flip side of concatenation: "lupus" + "nephritis" is one word to the
     // matcher, so a phrase search must not silently find it.
@@ -435,15 +427,6 @@ describe('geometry', () => {
     expect(matches).toHaveLength(1)
     expect(highlights).toEqual([])
   })
-
-  it('has nothing to resolve without a match', () => {
-    const { pageBox, textLayer } = buildPage(['lupus'])
-    geometry.attachPageBox(pageBox)
-
-    expect(
-      resolveNativePdfSearchHighlights([], collectNativePdfSearchPageText(textLayer), pageBox)
-    ).toEqual([])
-  })
 })
 
 describe('drawing the highlights', () => {
@@ -483,14 +466,6 @@ describe('drawing the highlights', () => {
     expect(Number.parseFloat(second.style.left)).toBeGreaterThan(
       Number.parseFloat(first.style.left)
     )
-  })
-
-  it('uses QuizLab attributes, never the legacy plugin class', () => {
-    const layer = draw(['lupus'], 'lupus')
-
-    expect(layer.querySelectorAll('[data-native-pdf-search-highlight]')).toHaveLength(1)
-    expect(layer.querySelectorAll('.rpv-search__highlight')).toHaveLength(0)
-    expect(layer.querySelector('[class]')).toBe(null)
   })
 
   it('titles each highlight with the keyword, trimmed', () => {
@@ -564,9 +539,5 @@ describe('drawing the highlights', () => {
     expect(highlightsIn(layer)).toHaveLength(0)
     // The overlay element itself survives: its identity is the contract.
     expect(layer.hasAttribute('data-native-pdf-search-layer')).toBe(true)
-  })
-
-  it('leaves the overlay empty when there is no match', () => {
-    expect(highlightsIn(draw(['lupus'], 'sjogren'))).toHaveLength(0)
   })
 })

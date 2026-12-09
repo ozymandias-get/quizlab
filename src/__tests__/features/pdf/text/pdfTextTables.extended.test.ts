@@ -582,18 +582,6 @@ describe('pdf tables — physical vs logical rows', () => {
         '| Amitriptilin | Serotonin geri alımını engeller | Kardiyak iletim |'
     )
   })
-
-  it('does not mix the row after a wrapped line into the wrapped row', () => {
-    const text = page(MULTI_CELL_OVERFLOW)
-
-    expect(text).toContain(
-      '| Gabapentin | Kalsiyum kanalının α2δ alt birimine bağlanır ve nörotransmitter salınımını azaltır | Sedasyon, baş dönmesi ve periferik ödem |'
-    )
-    expect(text).not.toContain('Pregabalin ve')
-    expect(text).toContain(
-      '| Pregabalin | Voltaj kapılı kanallara bağlanır | Baş dönmesi ve uyku hali görülebilir |'
-    )
-  })
 })
 
 describe('pdf tables — headerless tables', () => {

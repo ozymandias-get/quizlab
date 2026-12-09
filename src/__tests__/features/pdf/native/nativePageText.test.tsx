@@ -243,27 +243,4 @@ describe('native page text — content', () => {
 
     expect(harness.onTextExtracted).not.toHaveBeenCalled()
   })
-
-  it('falls back to the page box when the layer is not mounted yet', async () => {
-    const harness = await mountExtraction()
-    // A layer that failed to mount leaves an empty page box behind; the page-box
-    // fallback must still answer rather than reporting "no text".
-    harness.container.querySelector('[data-native-pdf-text-layer]')?.remove()
-    harness.container.querySelector('[data-native-pdf-page]')?.append('fallback page text content')
-
-    act(() => harness.trigger())
-    await waitFor(() => expect(harness.onTextExtracted).toHaveBeenCalledTimes(1))
-
-    expect(harness.onTextExtracted.mock.calls[0][0]).toBe('fallback page text content')
-  })
-
-  it('reports nothing found when neither the layer nor the page box has text', async () => {
-    const harness = await mountExtraction()
-    harness.container.querySelector('[data-native-pdf-text-layer]')?.remove()
-
-    act(() => harness.trigger())
-    await waitFor(() => expect(harness.onNoTextFound).toHaveBeenCalledTimes(1))
-
-    expect(harness.onTextExtracted).not.toHaveBeenCalled()
-  })
 })

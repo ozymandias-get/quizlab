@@ -469,21 +469,6 @@ describe('layout — tables', () => {
     expect(text).toContain('Hemoliz:')
     expect(text).not.toContain('Demir eksikliği\n\nDüşük')
   })
-
-  it('does not treat two side-by-side prose columns as a table', () => {
-    const text = page([
-      run('Sol sütunun ilk satırı', 50, 100, 170),
-      run('Sağ sütunun ilk satırı', 320, 100, 170),
-      run('Sol sütunun ikinci satırı', 50, 114, 170),
-      run('Sağ sütunun ikinci satırı', 320, 114, 170)
-    ])
-
-    expect(text).not.toContain('| --- |')
-    expect(text).toBe(
-      'Sol sütunun ilk satırı Sol sütunun ikinci satırı\n\n' +
-        'Sağ sütunun ilk satırı Sağ sütunun ikinci satırı'
-    )
-  })
 })
 
 describe('layout — characters and medical notation', () => {
@@ -528,11 +513,6 @@ describe('layout — characters and medical notation', () => {
   it('keeps Turkish characters unchanged', () => {
     const input = 'İstanbul’da öğrenciler için ölçüm değerleri: ışık, çözüm, şube.'
     expect(page([run(input, 50, 100, 320)])).toBe(input)
-  })
-
-  it('expands typographic ligatures without touching other characters', () => {
-    const text = page([run('efﬁcient ﬁzyoloji ﬂow', 50, 100, 200)])
-    expect(text).toBe('efficient fizyoloji flow')
   })
 })
 

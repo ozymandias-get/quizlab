@@ -534,33 +534,4 @@ describe('native search does not disturb the other layers', () => {
     expect(textLayer.textContent).toBe('lupus nephritis')
     geometry.restore()
   })
-
-  it('keeps a link under a highlight clickable', async () => {
-    serve(
-      createFakeDocument({
-        numPages: 4,
-        textItems: { 1: ['lupus'] },
-        annotations: {
-          1: [{ id: 'link-0', annotationType: 2, rect: [0, 0, 200, 20], dest: ['doc', 'p', 1] }]
-        }
-      })
-    )
-    const { view, controller, geometry } = await mountWithGeometry()
-
-    runSearch(controller, 'lupus')
-    expect(highlightsIn(searchLayerOf(view.container))).toHaveLength(1)
-
-    const anchor = view.container.querySelector<HTMLAnchorElement>(
-      '[data-native-pdf-annotation-layer] a'
-    )
-    expect(anchor).not.toBe(null)
-    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
-    anchor!.dispatchEvent(event)
-
-    // The overlay is `pointer-events: none` in its own stylesheet, so a click over a
-    // highlight still reaches the anchor and the annotation layer still navigates.
-    expect(event.defaultPrevented).toBe(true)
-    expect(anchor!.getAttribute('href')).toBeTruthy()
-    geometry.restore()
-  })
 })

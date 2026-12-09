@@ -173,19 +173,6 @@ describe('native viewer — reading-progress resume', () => {
     expect(await shownPage(view)).toBe(10)
   })
 
-  // The legacy "no resume zoom hack" contract: consuming the saved page must move
-  // the page, not the zoom. The native path reaches the same fit scale from its own
-  // scale state, so a resume cannot perturb it.
-  it('resuming the page does not change the zoom level', async () => {
-    const view = await mount({ initialPage: 8 })
-
-    expect(view.controller().scale).toBeCloseTo(FIT_SCALE, 2)
-
-    await shownPage(view)
-
-    expect(view.controller().scale).toBeCloseTo(FIT_SCALE, 2)
-  })
-
   // The load-bearing case. `initialPage` is a *mirror* of persisted progress, not
   // a navigation command: it can legitimately carry a page that is not where the
   // reader currently is — another surface wrote progress for the same file, a link

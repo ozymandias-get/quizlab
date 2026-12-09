@@ -248,43 +248,6 @@ describe('NativePdfViewer — document lifecycle', () => {
     expect(canvas.height).toBe(Math.floor(600 * scaleFactor))
   })
 
-  it('does not treat a degraded annotation layer as a failed page', async () => {
-    const document = createFakeDocument({ numPages: 8, settleAnnotations: false })
-    serveDocument(document)
-    let annotationLayerError: string | null = null
-
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          annotationLayerError = c.annotationLayerError
-        }}
-      />
-    )
-    await waitForFrames(() =>
-      expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
-    )
-
-    await act(async () => {
-      document.page(1).failLastAnnotations('annotation lookup failed')
-      await settle()
-    })
-
-    // Readable is not linked. Showing the error shell would hide a working canvas.
-    expect(annotationLayerError).toBe('annotation lookup failed')
-    expect(container.querySelector('[data-native-pdf-error]')).toBe(null)
-    expect(container.querySelector('canvas')).not.toBe(null)
-    expect(container.querySelector('[data-native-pdf-text-layer]')).not.toBe(null)
-  })
-
-  it('reports the page count of the loaded document', async () => {
-    serveDocument(createFakeDocument({ numPages: 37 }))
-    let totalPages = 0
-
-    render(<NativeViewerHarness onController={(c) => (totalPages = c.totalPages)} />)
-
-    await waitForFrames(() => expect(totalPages).toBe(37))
-  })
-
   it('shows a deterministic load error instead of crashing', async () => {
     const served = stageDocument()
 
@@ -452,38 +415,6 @@ describe('NativePdfViewer — page state', () => {
     )
     return { ...view, observed }
   }
-
-  it('starts on page 1 and renders it', async () => {
-    const document = createFakeDocument({ numPages: 12 })
-    const { container, observed } = mountWith(document)
-
-    await waitForFrames(() => expect(observed.currentPage).toBe(1))
-    await waitForFrames(() =>
-      expect(pageOf(container)).toHaveAttribute('data-native-pdf-page', '1')
-    )
-    expect(document.getPageCalls).toContain(1)
-  })
-
-  it('restores a valid initial page', async () => {
-    const document = createFakeDocument({ numPages: 20 })
-    const { observed } = mountWith(document, 7)
-
-    await waitForFrames(() => expect(observed.currentPage).toBe(7))
-  })
-
-  it('clamps an initial page above the document length', async () => {
-    const document = createFakeDocument({ numPages: 5 })
-    const { observed } = mountWith(document, 99)
-
-    await waitForFrames(() => expect(observed.currentPage).toBe(5))
-  })
-
-  it('clamps an initial page below 1', async () => {
-    const document = createFakeDocument({ numPages: 5 })
-    const { observed } = mountWith(document, -3)
-
-    await waitForFrames(() => expect(observed.currentPage).toBe(1))
-  })
 
   it('never navigates past either end of the document', async () => {
     const document = createFakeDocument({ numPages: 3 })

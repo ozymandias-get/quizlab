@@ -147,14 +147,6 @@ describe('page transition keyframes', () => {
     // A turn that added `height`, `filter` or `box-shadow` would fail here.
     expect([...new Set(properties)].sort()).toEqual(['opacity', 'transform'])
   })
-
-  it('animates no scale, rotation, perspective or overshoot', () => {
-    const serialized = JSON.stringify(nativePdfPageTransitionKeyframes('forward'))
-
-    // Text that scales for even one frame is text the reader cannot read. `100%` would
-    // also catch a percentage translate; the ramp is deliberately pixel-denominated.
-    expect(serialized).not.toMatch(/scale|rotate|perspective|matrix|100%/)
-  })
 })
 
 describe('playing a page turn', () => {

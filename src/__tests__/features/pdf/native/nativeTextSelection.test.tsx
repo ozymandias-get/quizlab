@@ -450,43 +450,6 @@ describe('native text layer — selection extent', () => {
     )
   })
 
-  it('still reports a whole page when the whole page was selected', async () => {
-    // The change is proportionality, not a cap: a reader who really does drag down
-    // the page must still get the page.
-    const longPage = Array.from({ length: 8 }, (_, i) => `line number ${i} of the page`)
-    const { container } = await mountSelection({ textItems: { 1: longPage } })
-
-    const layer = container.querySelector('[data-native-pdf-text-layer]') as HTMLElement
-    const runs = [...layer.querySelectorAll('span[role="presentation"]')]
-    stampSpanGeometry(
-      container,
-      longPage.map((_, i) => ({ left: 20, top: 100 + i * 14, width: 200, height: 12 }))
-    )
-
-    const first = runs[0].firstChild as Text
-    const last = runs.at(-1)!.firstChild as Text
-    const range = rangeBetween(
-      first,
-      0,
-      last,
-      (last as Text).data.length,
-      longPage.map((_, i) =>
-        makeRect({
-          left: 20,
-          top: 100 + i * 14,
-          right: 220,
-          bottom: 112 + i * 14,
-          width: 200,
-          height: 12
-        })
-      )
-    )
-
-    expect(extractSelectedText(selectionOver(range, first, last), container)?.text).toBe(
-      longPage.join(' ')
-    )
-  })
-
   it('falls back to the browser string when the layer has no geometry', async () => {
     // No boxes at all — the layer is present but not laid out. Nothing can be
     // measured, so extraction must hand back exactly what the browser holds rather

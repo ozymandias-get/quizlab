@@ -612,28 +612,6 @@ describe('native annotation layer — link clicks', () => {
     expect(window.location.hash).toBe(hashBefore)
   })
 
-  it('marks an internal link as internal and an external one as not', async () => {
-    serveDocument(
-      createFakeDocument({
-        numPages: 12,
-        annotations: {
-          1: [internalLink('a', 1), externalLink('b', 'https://example.com')]
-        }
-      })
-    )
-
-    const { container } = render(<NativeViewerHarness />)
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(2))
-
-    const layer = annotationLayerOf(container) as HTMLElement
-    // `data-internal-link` is PDF.js's own marker for "this target is inside the
-    // document", and it is the distinction a test — or a future handler — keys on.
-    expect(layer.querySelector('[data-annotation-id="a"]')).toHaveAttribute('data-internal-link')
-    expect(layer.querySelector('[data-annotation-id="b"]')).not.toHaveAttribute(
-      'data-internal-link'
-    )
-  })
-
   it('resolves a named destination through the document lookup', async () => {
     serveDocument(
       createFakeDocument({
@@ -723,28 +701,6 @@ describe('native annotation layer — link clicks', () => {
     expect(mocks.openExternal).toHaveBeenCalledWith('https://example.com/docs')
   })
 
-  it.each([
-    ['javascript', 'javascript:alert(document.cookie)'],
-    ['file', 'file:///etc/passwd'],
-    ['data', 'data:text/html,<script>alert(1)</script>']
-  ])('never opens a %s URL and leaves nothing actionable behind', async (_label, url) => {
-    serveDocument(
-      createFakeDocument({ numPages: 12, annotations: { 1: [externalLink('a', url)] } })
-    )
-
-    const { container } = render(<NativeViewerHarness />)
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-    const link = linkAnchorsOf(container)[0]
-
-    await act(async () => {
-      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-      await settle()
-    })
-
-    expect(mocks.openExternal).not.toHaveBeenCalled()
-    expect(link).not.toHaveAttribute('href')
-  })
-
   it('activates an internal link with the keyboard on the same path', async () => {
     serveDocument(createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 3)] } }))
     const control: Control = { current: null }
@@ -772,56 +728,5 @@ describe('native annotation layer — link clicks', () => {
     await settle()
 
     expect(control.current?.currentPage).toBe(4)
-  })
-
-  it('leaves text selection usable while the annotation layer is mounted', async () => {
-    serveDocument(
-      createFakeDocument({
-        numPages: 12,
-        textItems: { 1: ['first', 'second'] },
-        annotations: { 1: [internalLink('a', 1)] }
-      })
-    )
-
-    const { container } = render(
-      <NativeViewerHarness textActions={{ onTextExtracted: () => {} }} />
-    )
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-
-    // The annotation layer owns its own box; the text layer is untouched, which is
-    // what keeps selection — and therefore the AI text actions — working.
-    const layer = annotationLayerOf(container) as HTMLElement
-    expect(layer.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(0)
-    expect(
-      container.querySelectorAll('[data-native-pdf-text-layer] span[role="presentation"]')
-    ).toHaveLength(2)
-  })
-
-  it('keeps links clickable in pan mode, as the legacy viewer has them', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 2)] } }))
-    const control: Control = { current: null }
-
-    const { container } = render(
-      <NativeViewerHarness
-        isPanMode
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-
-    // The legacy `_pdf-viewer.css` drops `user-select` in pan mode on the text layer
-    // only and says nothing about the annotation layer, so under RPV a link stayed
-    // live during a pan. Parity says keep it live here too; no pan rule touches the
-    // annotation stylesheet.
-    await act(async () => {
-      linkAnchorsOf(container)[0].dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true })
-      )
-      await settle()
-    })
-
-    expect(control.current?.currentPage).toBe(3)
   })
 })

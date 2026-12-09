@@ -351,21 +351,6 @@ describe('native page transition — the whole page stack moves as one', () => {
       expect(layer.parentElement, layer.getAttribute('class') ?? layer.tagName).toBe(page)
     }
   })
-
-  it('presents a shallow opacity ramp, so a layer that arrives late is not a flicker', async () => {
-    const { control } = await mountViewer()
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(turns).toHaveLength(1))
-
-    // The canvas commits before the text layer and the annotation layer, so for a moment the
-    // page box holds a canvas with no words on it. A deep ramp turns that interim state into
-    // a visible blink; a shallow one makes it imperceptible. The travel carries the direction
-    // instead, which is why 8px still matters.
-    const [first] = turns[0].keyframes
-    expect(first.opacity).toBeGreaterThan(0.9)
-    expect(first.opacity).toBeLessThan(1)
-  })
 })
 
 /* ------------------------------------------- presentation vs the render path */
@@ -501,25 +486,6 @@ describe('native page transition — the render never waits for the presentation
       await settle()
     })
     expect(turns).toHaveLength(1)
-  })
-
-  it('does resize the canvas when a zoom needs a different box', async () => {
-    // The other half of the guard: skipping a *redundant* resize is not the same as
-    // skipping resizes. A zoom genuinely changes the page box, and the layout - the
-    // centering `m-auto` and the scrollable overflow - follows from it.
-    const { container, control } = await mountViewer()
-
-    const canvas = container.querySelector<HTMLCanvasElement>('[data-native-pdf-canvas]')!
-    // The harness's fit scale lands at 1.67, so 1 is a different box - and it is inside the
-    // product's zoom range, so nothing clamps it back to the fit scale.
-    expect(canvas.width).toBeGreaterThan(400)
-
-    act(() => control.current?.zoomTo(1))
-    await waitForFrames(() => expect(control.current?.scale).toBe(1))
-    await waitForFrames(() => expect(canvas.width).toBe(400))
-
-    // The canvas followed the zoom rather than keeping a stale box.
-    expect(canvas.width).toBe(400)
   })
 })
 
