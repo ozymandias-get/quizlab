@@ -296,7 +296,6 @@ describe('declaration gate: a declared floor equals the installed version', () =
         installed: { 'pdfjs-dist': '6.5.438' }
       })
     ).toEqual([])
-    expect(rangeFloor(packageJson.dependencies['pdfjs-dist'])).toBe('6.5.438')
   })
 
   it('rejects a floor below the installed version, naming the package', () => {

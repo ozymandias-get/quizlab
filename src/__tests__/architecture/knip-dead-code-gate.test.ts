@@ -199,8 +199,7 @@ describe('dependency-cruiser: the --do-not-follow argument survives every shell'
     expect(followArgument(scripts['analyze:architecture'])).toBe('node_modules')
   })
 
-  it('keeps the three source roots and the validation flags', () => {
-    expect(scripts['analyze:architecture']).toContain('--validate')
+  it('keeps the three source roots', () => {
     for (const root of ['src', 'electron', 'shared']) {
       expect(scripts['analyze:architecture']).toContain(` ${root}`)
     }

@@ -4,7 +4,7 @@
  * Covers the pairing code query, the live status query and the extension
  * install mutation.
  */
-import { createQueryClientWrapper } from '../electronApiMock'
+import { createQueryClientWrapper, electronApiMockFactory } from '../electronApiMock'
 
 import {
   useInstallExtensionMutation,
@@ -20,10 +20,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@shared/lib/electronApi', () => ({
-  getElectronApi: vi.fn(),
-  hasElectronApi: () => true
-}))
+vi.mock('@shared/lib/electronApi', () => electronApiMockFactory())
 
 describe('useNativeMessagingApi', () => {
   let wrapper: React.FC<{ children: React.ReactNode }>

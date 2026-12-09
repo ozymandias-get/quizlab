@@ -5,7 +5,7 @@
 import { useAiSurfaceMount } from '@shared/hooks/useAiViewMount'
 
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Runs `run` with the idle-callback globals stubbed, then restores them. */
 function withIdleStubs(stubs: { ric?: unknown; cic?: unknown }, run: () => void): void {
@@ -25,10 +25,6 @@ function withIdleStubs(stubs: { ric?: unknown; cic?: unknown }, run: () => void)
 describe('useAiSurfaceMount', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
   })
 
   it('mounts after 120ms when requestIdleCallback is unavailable', () => {

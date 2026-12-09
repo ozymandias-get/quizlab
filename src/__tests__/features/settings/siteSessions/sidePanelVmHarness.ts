@@ -14,7 +14,7 @@ import vm from 'node:vm'
  * those differ in ways the tests rely on (deferred responses, selector-state
  * routing, ambient globals the panel feature-detects).
  */
-export const SIDEPANEL_LIB_FILES: ReadonlyArray<readonly [string, string]> = [
+const SIDEPANEL_LIB_FILES: ReadonlyArray<readonly [string, string]> = [
   [
     readFileSync('extensions/quizlab-session-extension/lib/hostPatterns.js', 'utf8'),
     'extensions/quizlab-session-extension/lib/hostPatterns.js'

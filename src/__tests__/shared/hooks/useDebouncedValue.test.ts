@@ -6,7 +6,7 @@
 import { useDebouncedValue } from '@shared/hooks'
 
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** The recurring a→b rerender setup, at a given trailing-edge delay. */
 function renderDebounced(delayMs = 200) {
@@ -18,10 +18,6 @@ function renderDebounced(delayMs = 200) {
 describe('useDebouncedValue', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
   })
 
   it('returns the initial value synchronously', () => {
