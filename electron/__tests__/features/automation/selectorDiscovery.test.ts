@@ -11,6 +11,8 @@ import path from 'node:path'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { stubRect } from './guestTestHelpers'
+
 import {
   evaluateDiscoveryResult,
   isBehavioralEvidenceStrong,
@@ -22,13 +24,6 @@ const ENGINE_PATH = path.join(
   process.cwd(),
   'extensions/quizlab-session-extension/content/selector-engine.js'
 )
-
-interface FakeRect {
-  left: number
-  top: number
-  width: number
-  height: number
-}
 
 interface DiscoveryBundle {
   selector: string
@@ -80,21 +75,6 @@ function loadEngine(): SelectorEngine {
   return new Function(`${source}\n;return QuizlabSelectorEngine;`)() as SelectorEngine
 }
 
-function setRect(el: Element, rect: FakeRect): void {
-  el.getBoundingClientRect = () =>
-    ({
-      x: rect.left,
-      y: rect.top,
-      left: rect.left,
-      top: rect.top,
-      width: rect.width,
-      height: rect.height,
-      right: rect.left + rect.width,
-      bottom: rect.top + rect.height,
-      toJSON: () => ({})
-    }) as DOMRect
-}
-
 function stubViewport(height = 900): void {
   Object.defineProperty(window, 'innerHeight', { value: height, configurable: true })
 }
@@ -113,7 +93,7 @@ function buildComposer(
 ) {
   const shell = append(document.createElement('div'))
   if (options.attachComposerMarkers !== false) shell.setAttribute('data-composer-body', '')
-  setRect(shell, { left: 0, top: 700, width: 800, height: 120 })
+  stubRect(shell, 700, 0, 800, 120)
 
   const editor = document.createElement('div')
   editor.setAttribute('contenteditable', 'true')
@@ -124,18 +104,18 @@ function buildComposer(
   paragraph.textContent = options.value || ''
   editor.appendChild(paragraph)
   shell.appendChild(editor)
-  setRect(editor, { left: 20, top: 720, width: 600, height: 48 })
+  stubRect(editor, 720, 20, 600, 48)
 
   const dictation = document.createElement('button')
   dictation.setAttribute('data-start-dictation', '')
   dictation.setAttribute('aria-label', 'Dictate')
   shell.appendChild(dictation)
-  setRect(dictation, { left: 640, top: 725, width: 36, height: 36 })
+  stubRect(dictation, 725, 640, 36, 36)
 
   const attach = document.createElement('button')
   attach.setAttribute('aria-label', 'Attach file')
   shell.appendChild(attach)
-  setRect(attach, { left: 680, top: 725, width: 36, height: 36 })
+  stubRect(attach, 725, 680, 36, 36)
 
   const send = document.createElement('button')
   send.setAttribute('type', 'submit')
@@ -143,7 +123,7 @@ function buildComposer(
   send.setAttribute('data-testid', 'send-button')
   if (options.buttonHidden) send.style.display = 'none'
   shell.appendChild(send)
-  setRect(send, { left: 730, top: 722, width: 40, height: 40 })
+  stubRect(send, 722, 730, 40, 40)
 
   return { shell, editor, paragraph, send, dictation, attach }
 }
@@ -181,12 +161,12 @@ describe('automatic composer discovery (generated engine)', () => {
     search.setAttribute('placeholder', 'Search chats')
     search.setAttribute('aria-label', 'Search')
     header.appendChild(search)
-    setRect(search, { left: 20, top: 20, width: 320, height: 32 })
+    stubRect(search, 20, 20, 320, 32)
     const searchButton = document.createElement('button')
     searchButton.setAttribute('type', 'submit')
     searchButton.setAttribute('aria-label', 'Send search')
     header.appendChild(searchButton)
-    setRect(searchButton, { left: 350, top: 20, width: 32, height: 32 })
+    stubRect(searchButton, 20, 350, 32, 32)
 
     const discovered = engine.discoverComposerPair()
     expect(discovered.inputElement).toBeNull()
@@ -216,12 +196,12 @@ describe('automatic composer discovery (generated engine)', () => {
     const second = buildComposer()
     // Both composers are identical and equally visible: no candidate has a
     // score gap, so the engine must not return either one.
-    setRect(second.shell, { left: 0, top: 300, width: 800, height: 120 })
-    setRect(second.editor, { left: 20, top: 320, width: 600, height: 48 })
-    setRect(second.send, { left: 730, top: 322, width: 40, height: 40 })
-    setRect(first.shell, { left: 0, top: 700, width: 800, height: 120 })
-    setRect(first.editor, { left: 20, top: 720, width: 600, height: 48 })
-    setRect(first.send, { left: 730, top: 722, width: 40, height: 40 })
+    stubRect(second.shell, 300, 0, 800, 120)
+    stubRect(second.editor, 320, 20, 600, 48)
+    stubRect(second.send, 322, 730, 40, 40)
+    stubRect(first.shell, 700, 0, 800, 120)
+    stubRect(first.editor, 720, 20, 600, 48)
+    stubRect(first.send, 722, 730, 40, 40)
 
     const discovered = engine.discoverComposerPair()
     expect(discovered.inputElement).toBeNull()
@@ -240,8 +220,8 @@ describe('automatic composer discovery (generated engine)', () => {
     unrelatedSubmit.setAttribute('type', 'submit')
     unrelatedSubmit.textContent = 'Continue'
     unrelatedForm.appendChild(unrelatedSubmit)
-    setRect(unrelatedForm, { left: 0, top: 40, width: 300, height: 80 })
-    setRect(unrelatedSubmit, { left: 200, top: 60, width: 80, height: 28 })
+    stubRect(unrelatedForm, 40, 0, 300, 80)
+    stubRect(unrelatedSubmit, 60, 200, 80, 28)
 
     const discovered = engine.discoverComposerPair()
     expect(discovered.inputElement).toBe(editor)
@@ -254,17 +234,17 @@ describe('automatic composer discovery (generated engine)', () => {
     const engine = loadEngine()
     const shell = append(document.createElement('div'))
     shell.setAttribute('data-composer-body', '')
-    setRect(shell, { left: 0, top: 700, width: 800, height: 120 })
+    stubRect(shell, 700, 0, 800, 120)
     const field = document.createElement('textarea')
     field.setAttribute('placeholder', 'Message')
     field.setAttribute('readonly', '')
     shell.appendChild(field)
-    setRect(field, { left: 20, top: 720, width: 600, height: 48 })
+    stubRect(field, 720, 20, 600, 48)
     const send = document.createElement('button')
     send.setAttribute('type', 'submit')
     send.setAttribute('aria-label', 'Send message')
     shell.appendChild(send)
-    setRect(send, { left: 730, top: 722, width: 40, height: 40 })
+    stubRect(send, 722, 730, 40, 40)
 
     expect(engine.discoverComposerPair().inputElement).toBeNull()
 

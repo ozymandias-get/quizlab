@@ -14,6 +14,8 @@ import path from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { stubRect } from './guestTestHelpers'
+
 const EXTENSION_DIR = path.join(process.cwd(), 'extensions/quizlab-session-extension/content')
 const ENGINE_SOURCE = readFileSync(path.join(EXTENSION_DIR, 'selector-engine.js'), 'utf-8')
 const PICKER_DOM_SOURCE = readFileSync(path.join(EXTENSION_DIR, 'pickerDom.js'), 'utf-8')
@@ -607,9 +609,9 @@ describe('chrome magic selector content script', () => {
       secondShell.append(otherComposer, sendBtn)
       form.append(firstShell, secondShell)
       document.body.appendChild(form)
-      stubAutoRect(composer, 700, 20, 600, 48)
-      stubAutoRect(otherComposer, 800, 20, 600, 48)
-      stubAutoRect(sendBtn, 802, 650, 40, 40)
+      stubRect(composer, 700, 20, 600, 48)
+      stubRect(otherComposer, 800, 20, 600, 48)
+      stubRect(sendBtn, 802, 650, 40, 40)
 
       harness.init({ field: 'pair', mode: 'guided' })
       pointerDown(composer)
@@ -626,21 +628,6 @@ describe('chrome magic selector content script', () => {
     }
   })
 })
-
-function stubAutoRect(el: Element, top: number, left: number, width: number, height: number): void {
-  el.getBoundingClientRect = () =>
-    ({
-      x: left,
-      y: top,
-      left,
-      top,
-      width,
-      height,
-      right: left + width,
-      bottom: top + height,
-      toJSON: () => ({})
-    }) as DOMRect
-}
 
 describe('chrome magic selector automatic mode', () => {
   beforeEach(() => {
@@ -668,9 +655,9 @@ describe('chrome magic selector automatic mode', () => {
     send.setAttribute('data-testid', 'send-button')
     shell.appendChild(send)
     document.body.appendChild(shell)
-    stubAutoRect(shell, 700, 0, 800, 120)
-    stubAutoRect(editor, 720, 20, 600, 48)
-    stubAutoRect(send, 722, 730, 40, 40)
+    stubRect(shell, 700, 0, 800, 120)
+    stubRect(editor, 720, 20, 600, 48)
+    stubRect(send, 722, 730, 40, 40)
     return { editor, send }
   }
 

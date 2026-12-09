@@ -8,6 +8,8 @@ import {
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { stubRect } from './guestTestHelpers'
+
 function makeFakeProduce(label: string) {
   return (kind: 'input' | 'button') =>
     kind === 'input'
@@ -145,24 +147,9 @@ describe('siteStrategyRegistry', () => {
   describe('generic DOM-based fallback produce functions', () => {
     // JSDOM's getBoundingClientRect returns 0,0,0,0 by default. The produce
     // helpers check the rect, so we mock it on each test element.
-    function mockRect(el: Element, width: number, height: number) {
-      el.getBoundingClientRect = () =>
-        ({
-          x: 0,
-          y: 0,
-          top: 0,
-          left: 0,
-          bottom: height,
-          right: width,
-          width,
-          height,
-          toJSON: () => ({})
-        }) as DOMRect
-    }
-
     /** Same, for every element inside a subtree written via innerHTML. */
     function mockAllRects(root: ParentNode, width = 40, height = 40) {
-      root.querySelectorAll('*').forEach((el) => mockRect(el, width, height))
+      root.querySelectorAll('*').forEach((el) => stubRect(el, 0, 0, width, height))
     }
 
     /** The composer-scoped button lookup is exposed through builtin:* strategies. */
@@ -177,7 +164,7 @@ describe('siteStrategyRegistry', () => {
       const textarea = document.createElement('textarea')
       Object.defineProperty(textarea, 'offsetWidth', { configurable: true, value: 200 })
       Object.defineProperty(textarea, 'offsetHeight', { configurable: true, value: 40 })
-      mockRect(textarea, 200, 40)
+      stubRect(textarea, 0, 0, 200, 40)
       document.body.appendChild(textarea)
 
       const matches = findStrategiesForHostname('claude.ai')
@@ -199,7 +186,7 @@ describe('siteStrategyRegistry', () => {
       const tiny = document.createElement('textarea')
       Object.defineProperty(tiny, 'offsetWidth', { configurable: true, value: 10 })
       Object.defineProperty(tiny, 'offsetHeight', { configurable: true, value: 5 })
-      mockRect(tiny, 10, 5)
+      stubRect(tiny, 0, 0, 10, 5)
       document.body.appendChild(tiny)
 
       expect(claude.produce('input')).toBeNull()
@@ -212,7 +199,7 @@ describe('siteStrategyRegistry', () => {
       button.setAttribute('aria-label', 'Send message')
       Object.defineProperty(button, 'offsetWidth', { configurable: true, value: 40 })
       Object.defineProperty(button, 'offsetHeight', { configurable: true, value: 20 })
-      mockRect(button, 40, 20)
+      stubRect(button, 0, 0, 40, 20)
       document.body.appendChild(button)
 
       const matches = findStrategiesForHostname('claude.ai')
@@ -231,7 +218,7 @@ describe('siteStrategyRegistry', () => {
       const ta = document.createElement('textarea')
       Object.defineProperty(ta, 'offsetWidth', { configurable: true, value: 200 })
       Object.defineProperty(ta, 'offsetHeight', { configurable: true, value: 40 })
-      mockRect(ta, 200, 40)
+      stubRect(ta, 0, 0, 200, 40)
       document.body.appendChild(ta)
 
       const r1 = deepseek.produce('input')
