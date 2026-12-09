@@ -6,12 +6,9 @@
  * discovery source and the committed engine drift apart as well as when a rule
  * regresses.
  */
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
-
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { stubRect } from './guestTestHelpers'
+import { loadEngine, stubRect } from './guestTestHelpers'
 
 import {
   evaluateDiscoveryResult,
@@ -19,11 +16,6 @@ import {
   isDifferentialEvidenceUsable
 } from '../../../../shared/selectorDiscovery/index.js'
 import type { SelectorDiscoveryResult } from '../../../../shared/selectorDiscovery/index.js'
-
-const ENGINE_PATH = path.join(
-  process.cwd(),
-  'extensions/quizlab-session-extension/content/selector-engine.js'
-)
 
 interface DiscoveryBundle {
   selector: string
@@ -68,11 +60,6 @@ interface SelectorEngine {
   isComposerEmpty: (el: Element | null) => boolean
   learnedEvidence: (observation: Record<string, boolean>) => Record<string, unknown>
   discoveryThresholds: { inputMinScore: number; buttonMinScore: number; pairMinScore: number }
-}
-
-function loadEngine(): SelectorEngine {
-  const source = readFileSync(ENGINE_PATH, 'utf-8')
-  return new Function(`${source}\n;return QuizlabSelectorEngine;`)() as SelectorEngine
 }
 
 function stubViewport(height = 900): void {
@@ -136,7 +123,7 @@ describe('automatic composer discovery (generated engine)', () => {
 
   it('finds the composer root and the send control, not a paragraph or a mic', () => {
     stubViewport()
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const { editor, paragraph, send, dictation, attach } = buildComposer()
 
     const discovered = engine.discoverComposerPair()
@@ -154,7 +141,7 @@ describe('automatic composer discovery (generated engine)', () => {
 
   it('never mistakes a search box for the message composer', () => {
     stubViewport()
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const header = append(document.createElement('header'))
     const search = document.createElement('input')
     search.setAttribute('type', 'search')
@@ -176,7 +163,7 @@ describe('automatic composer discovery (generated engine)', () => {
 
   it('returns only the input while the empty composer hides the send button', () => {
     stubViewport()
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const { editor, send } = buildComposer({ buttonHidden: true })
 
     const discovered = engine.discoverComposerPair()
@@ -191,7 +178,7 @@ describe('automatic composer discovery (generated engine)', () => {
 
   it('rejects near-tied composer twins instead of guessing', () => {
     stubViewport()
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const first = buildComposer()
     const second = buildComposer()
     // Both composers are identical and equally visible: no candidate has a
@@ -210,7 +197,7 @@ describe('automatic composer discovery (generated engine)', () => {
 
   it('refuses to pair a composer with another form submit button', () => {
     stubViewport()
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const { editor, send, dictation, attach } = buildComposer({ buttonHidden: true })
     dictation.remove()
     attach.remove()
@@ -231,7 +218,7 @@ describe('automatic composer discovery (generated engine)', () => {
 
   it('rejects readonly, disabled and inert composers', () => {
     stubViewport()
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const shell = append(document.createElement('div'))
     shell.setAttribute('data-composer-body', '')
     stubRect(shell, 700, 0, 800, 120)
@@ -259,7 +246,7 @@ describe('automatic composer discovery (generated engine)', () => {
 
   it('snapshots only structural/commercial attributes and diffs send rendering', () => {
     stubViewport()
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const { shell, send } = buildComposer({ buttonHidden: true })
     const before = engine.snapshotDiscoveryRegion(shell)
     send.style.display = ''
@@ -273,7 +260,7 @@ describe('automatic composer discovery (generated engine)', () => {
 
   it('treats a composer draft as content and an empty editor as empty', () => {
     stubViewport()
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const empty = buildComposer().editor
     expect(engine.isComposerEmpty(empty)).toBe(true)
     const filled = buildComposer({ value: 'hello' }).editor
@@ -284,7 +271,7 @@ describe('automatic composer discovery (generated engine)', () => {
   })
 
   it('scores behavioral evidence without ever accepting message content', () => {
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const evidence = engine.learnedEvidence({
       composerFocused: true,
       composerEdited: true,

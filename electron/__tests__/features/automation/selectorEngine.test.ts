@@ -9,17 +9,11 @@
  *     a picked twin is never silently described by its twin's selector.
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
 import { buildSelectorEngineSource } from '../../../features/automation/selectorEngine/buildSelectorEngine.js'
-
-const ENGINE_PATH = path.join(
-  process.cwd(),
-  'extensions/quizlab-session-extension/content/selector-engine.js'
-)
+import { loadEngine } from './guestTestHelpers'
 
 interface LocatorBundle {
   primarySelector: string | null
@@ -31,14 +25,6 @@ interface SelectorEngine {
   generateLocatorBundle: (el: Element, kind: 'input' | 'button') => LocatorBundle | null
   getElementInfo: (el: Element) => { category: string; labelEN: string }
   normalizeTargetForKind: (kind: 'input' | 'button', el: Element, path?: EventTarget[]) => Element
-}
-
-/** Loads the generated classic script and returns its public surface. */
-function loadEngine(): SelectorEngine {
-  const source = readFileSync(ENGINE_PATH, 'utf-8')
-  // `var QuizlabSelectorEngine` is function-scoped inside the wrapper, which is
-  // exactly how the injected file exposes it to the next content script.
-  return new Function(`${source}\n;return QuizlabSelectorEngine;`)() as SelectorEngine
 }
 
 function append<T extends Element>(element: T): T {
@@ -68,7 +54,7 @@ describe('generated chrome selector engine', () => {
   })
 
   it('classifies the composer and the send button like the Electron picker', () => {
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const composer = append(document.createElement('div'))
     composer.setAttribute('role', 'textbox')
     composer.setAttribute('contenteditable', 'true')
@@ -80,7 +66,7 @@ describe('generated chrome selector engine', () => {
   })
 
   it('resolves a duplicate id to the picked element, not to its twin', () => {
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const first = append(document.createElement('input'))
     first.setAttribute('id', 'dup')
     first.setAttribute('type', 'text')
@@ -94,7 +80,7 @@ describe('generated chrome selector engine', () => {
   })
 
   it('keeps the picked composer among the verifiable candidates when a test id repeats', () => {
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const first = append(document.createElement('textarea'))
     first.setAttribute('data-testid', 'composer')
     const second = append(document.createElement('textarea'))
@@ -113,7 +99,7 @@ describe('generated chrome selector engine', () => {
   })
 
   it('keeps the fingerprint of the picked element when two composers exist', () => {
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const first = append(document.createElement('textarea'))
     first.setAttribute('placeholder', 'Ask anything')
     const second = append(document.createElement('textarea'))
@@ -125,7 +111,7 @@ describe('generated chrome selector engine', () => {
   })
 
   it('scopes uniqueness to the shadow root the element lives in', () => {
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const host = append(document.createElement('div'))
     const shadow = host.attachShadow({ mode: 'open' })
     // An unrelated light-DOM button with the same shape must not win.
@@ -140,7 +126,7 @@ describe('generated chrome selector engine', () => {
   })
 
   it('normalizes a role=textbox composer shell to the editable control inside it', () => {
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const composer = append(document.createElement('div'))
     composer.setAttribute('role', 'textbox')
     const editable = document.createElement('div')
@@ -156,7 +142,7 @@ describe('generated chrome selector engine', () => {
     // A normal click lands on the text, i.e. on the <p> ProseMirror keeps
     // inside the composer. Resolving that paragraph produced the selector "p"
     // in Chrome, which the app could not identify as the composer and refused.
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const composer = append(document.createElement('div'))
     composer.setAttribute('contenteditable', 'true')
     composer.setAttribute('role', 'textbox')
@@ -172,7 +158,7 @@ describe('generated chrome selector engine', () => {
   })
 
   it('does not promote an inner paragraph to a text entry control of its own', () => {
-    const engine = loadEngine()
+    const engine = loadEngine<SelectorEngine>()
     const composer = append(document.createElement('div'))
     composer.setAttribute('contenteditable', 'true')
     const paragraph = document.createElement('p')

@@ -1,10 +1,26 @@
 /**
  * Shared guest-DOM stubs for the automation generator suites.
  *
- * Only plain element factories live here — each suite's script-evaluation
- * harness (which globals the generated scripts see, how errors surface)
- * stays in its own file, because those surfaces deliberately differ.
+ * Only plain element factories and the generated-engine loader live here —
+ * each suite's script-evaluation harness (which globals the generated
+ * scripts see, how errors surface) stays in its own file, because those
+ * surfaces deliberately differ.
  */
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+
+const ENGINE_PATH = path.join(
+  process.cwd(),
+  'extensions/quizlab-session-extension/content/selector-engine.js'
+)
+
+/** Loads the generated classic script and returns its public surface. */
+export function loadEngine<T>(): T {
+  const source = readFileSync(ENGINE_PATH, 'utf-8')
+  // `var QuizlabSelectorEngine` is function-scoped inside the wrapper, which is
+  // exactly how the injected file exposes it to the next content script.
+  return new Function(`${source}\n;return QuizlabSelectorEngine;`)() as T
+}
 
 /** Stubs `getBoundingClientRect` with a fixed rect; jsdom reports zeros. */
 export function stubRect(
