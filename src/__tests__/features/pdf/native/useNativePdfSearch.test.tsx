@@ -33,7 +33,7 @@ import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { highlightsIn, installNativeSearchGeometry, searchLayerOf } from './nativeSearchGeometry'
-import { settle, waitForFramesWith } from './frameTestUtils'
+import { installFakeAnimationFrames, settle, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -54,18 +54,11 @@ type HarnessProps = ComponentProps<typeof NativeViewerHarness>
 
 /* ------------------------------------------------------------ rAF plumbing */
 
-let pendingFrames: Map<number, FrameRequestCallback>
+let frames: FakeAnimationFrames
 
-function flushFrames(): void {
-  const frames = [...pendingFrames.entries()]
-  pendingFrames.clear()
-  act(() => {
-    for (const [, cb] of frames) cb(0)
-  })
-}
-
+const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => pendingFrames.size > 0, flushFrames, timeoutMs)
+  frames.waitForFrames(check, timeoutMs)
 
 /* --------------------------------------------------------------- fixtures */
 
@@ -145,15 +138,7 @@ let matchMediaSpy: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
   vi.clearAllMocks()
-  pendingFrames = new Map()
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    const id = pendingFrames.size + 1
-    pendingFrames.set(id, callback)
-    return id
-  })
-  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
-    pendingFrames.delete(id)
-  })
+  frames = installFakeAnimationFrames({ queue: 'map' })
   matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
     (query: string) =>
       ({

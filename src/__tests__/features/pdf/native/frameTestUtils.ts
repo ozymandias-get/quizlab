@@ -12,44 +12,103 @@ import { vi } from 'vitest'
  */
 
 export interface FakeAnimationFrames {
-  /** Queued callbacks, in schedule order. Suites that inspect or drain stale
-   * frames by hand read/splice this array directly. */
+  /** Queued callbacks, in schedule order (array mode). Suites that inspect or
+   * drain stale frames by hand read/splice this array directly. */
   callbacks: FrameRequestCallback[]
-  /** The cancelAnimationFrame stub (a no-op, as in the suites' inline stubs). */
+  /** Pending frames by id (map mode only); ids are monotonic. */
+  pending?: Map<number, FrameRequestCallback>
+  /** The cancelAnimationFrame stub (a no-op in array mode, as in the suites'
+   * inline stubs; removes the pending frame in map mode). */
   cancelRaf: ReturnType<typeof vi.fn>
   /** Runs every queued callback inside `act`, clearing the queue first. */
   flush: () => void
   pendingCount: () => number
   waitForFrames: (check: () => void, timeoutMs?: number) => Promise<void>
+  /** Runs frames until the viewer stops producing them, so fit scale commits. */
+  drain: () => Promise<void>
+  /** Polls `check`, draining frames between attempts (see `drain`). */
+  waitForDrained: (check: () => void, timeoutMs?: number) => Promise<void>
 }
 
 /**
- * Installs the array-queue requestAnimationFrame stub several suites share:
- * callbacks queue until `flush()` runs them, and cancel is a no-op (a
- * cancelled callback still runs on flush — production guards, not the queue,
- * are what keep stale frames inert in those suites).
+ * Installs the requestAnimationFrame stub several suites share: callbacks
+ * queue until `flush()` runs them. Array mode (default) keeps the suites'
+ * no-op cancel — a cancelled callback still runs on flush, and production
+ * guards, not the queue, keep stale frames inert there. Map mode gives each
+ * frame a monotonic id and cancel removes it.
  */
-export function installFakeAnimationFrames(): FakeAnimationFrames {
+export function installFakeAnimationFrames(
+  options: { queue?: 'array' | 'map' } = {}
+): FakeAnimationFrames {
+  const useMap = options.queue === 'map'
   const callbacks: FrameRequestCallback[] = []
-  const cancelRaf = vi.fn()
+  const pending = useMap ? new Map<number, FrameRequestCallback>() : undefined
+  let nextId = 1
+  const cancelRaf = useMap
+    ? vi.fn((id: number) => {
+        pending?.delete(id)
+      })
+    : vi.fn()
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    if (pending) {
+      const id = nextId++
+      pending.set(id, cb)
+      return id
+    }
     callbacks.push(cb)
     return callbacks.length
   })
   vi.stubGlobal('cancelAnimationFrame', cancelRaf)
+  const pendingCount = (): number => pending?.size ?? callbacks.length
   const flush = (): void => {
-    const pending = callbacks.splice(0)
+    if (pending) {
+      const frames = [...pending.entries()]
+      pending.clear()
+      act(() => {
+        for (const [, cb] of frames) cb(0)
+      })
+      return
+    }
+    const queued = callbacks.splice(0)
     act(() => {
-      for (const cb of pending) cb(0)
+      for (const cb of queued) cb(0)
     })
+  }
+  const drain = async (): Promise<void> => {
+    for (let i = 0; i < 12; i++) {
+      await settle()
+      if (pendingCount() === 0) continue
+      flush()
+    }
+    await settle()
+  }
+  const waitForDrained = async (check: () => void, timeoutMs = 2000): Promise<void> => {
+    const deadline = Date.now() + timeoutMs
+    let lastError: unknown
+    for (;;) {
+      await drain()
+      try {
+        check()
+        return
+      } catch (error) {
+        lastError = error
+      }
+      if (Date.now() > deadline) throw lastError
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+      })
+    }
   }
   return {
     callbacks,
+    pending,
     cancelRaf,
     flush,
-    pendingCount: () => callbacks.length,
+    pendingCount,
     waitForFrames: (check, timeoutMs = 2000) =>
-      waitForFramesWith(check, () => callbacks.length > 0, flush, timeoutMs)
+      waitForFramesWith(check, () => pendingCount() > 0, flush, timeoutMs),
+    drain,
+    waitForDrained
   }
 }
 

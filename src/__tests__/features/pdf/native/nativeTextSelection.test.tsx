@@ -34,7 +34,7 @@ import { extractSelectedText } from '@features/pdf/text/extractSelectedText'
 
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { waitForFramesWith } from './frameTestUtils'
+import { installFakeAnimationFrames, type FakeAnimationFrames } from './frameTestUtils'
 
 const mocks = vi.hoisted(() => ({
   getDocument: vi.fn(),
@@ -55,20 +55,11 @@ const SELECTION_ACTIVE_CLASS = 'pdf-selection-active'
 
 /* ------------------------------------------------------------ rAF plumbing */
 
-let pendingFrames: Map<number, FrameRequestCallback>
-let nextFrameId: number
-let cancelRaf: ReturnType<typeof vi.fn>
+let frames: FakeAnimationFrames
 
-function flushFrames(): void {
-  const frames = [...pendingFrames.entries()]
-  pendingFrames.clear()
-  act(() => {
-    for (const [, cb] of frames) cb(0)
-  })
-}
-
+const flushFrames = () => frames.flush()
 const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
-  waitForFramesWith(check, () => pendingFrames.size > 0, flushFrames, timeoutMs)
+  frames.waitForFrames(check, timeoutMs)
 
 /* ------------------------------------------------------- selection doubles */
 
@@ -210,17 +201,7 @@ async function mountSelection(options: SelectionHarnessOptions = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  pendingFrames = new Map()
-  nextFrameId = 1
-  cancelRaf = vi.fn((id: number) => {
-    pendingFrames.delete(id)
-  })
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    const id = nextFrameId++
-    pendingFrames.set(id, cb)
-    return id
-  })
-  vi.stubGlobal('cancelAnimationFrame', cancelRaf)
+  frames = installFakeAnimationFrames({ queue: 'map' })
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 })
 })
