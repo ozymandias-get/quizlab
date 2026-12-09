@@ -723,25 +723,15 @@ describe('site session bridge', () => {
     expect(set).not.toHaveBeenCalled()
   })
 
-  it('refuses a site when only the durable marker survived a restart', async () => {
-    // The config says nothing (its write failed), but the marker file is what
-    // a restarted process reads before it accepts the first packet.
+  // The marker file is what a restarted process reads before it accepts the
+  // first packet: a surviving marker refuses, and an unreadable one fails
+  // closed — either way the packet is not accepted.
+  it.each([
+    ['present', 'survived a restart'],
+    ['unknown', 'cannot be read']
+  ] as const)('fails closed when the durable marker %s (%s)', async (marker) => {
     read.mockResolvedValue(stateWith(true))
-    readQuarantineMarker.mockResolvedValue('present')
-
-    const outcome = await acceptSiteSessionPacket({
-      targetId: 'chatgpt',
-      status: 'ok',
-      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com', secure: true }]
-    })
-
-    expect(outcome).toMatchObject({ accepted: false, reason: 'session_unverified' })
-    expect(set).not.toHaveBeenCalled()
-  })
-
-  it('fails closed when the marker cannot be read', async () => {
-    read.mockResolvedValue(stateWith(true))
-    readQuarantineMarker.mockResolvedValue('unknown')
+    readQuarantineMarker.mockResolvedValue(marker)
 
     const outcome = await acceptSiteSessionPacket({
       targetId: 'chatgpt',

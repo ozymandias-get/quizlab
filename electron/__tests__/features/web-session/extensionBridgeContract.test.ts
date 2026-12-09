@@ -803,10 +803,6 @@ describe('extension bridge contract', () => {
     expect(MANIFEST_HOST_PERMISSIONS).not.toContain('https://*.youtube.com/*')
   })
 
-  it('reports the protocol version it speaks', () => {
-    expect(workerSource).toContain('protocolVersion')
-  })
-
   it('speaks the same protocol as the app', () => {
     const declared = /const PROTOCOL_VERSION = (\d+)/.exec(source)
     expect(declared).not.toBeNull()

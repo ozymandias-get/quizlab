@@ -158,36 +158,19 @@ describe('single runtime: one PDF.js dependency', () => {
 /* ------------------------------------------------------------ import purity */
 
 describe('single runtime: no legacy import survives in production code', () => {
-  it('no production file imports @react-pdf-viewer', () => {
+  // One sweep per legacy trace. The web-viewer row guards `pdfjs-dist/web/`:
+  // PDF.js's own viewer wants the DOM and an event bus, and importing it would
+  // pull a second viewer in behind QuizLab's own page view. The class row
+  // guards `rpv-` emission: the native stylesheets match `data-native-pdf-*`
+  // only, so a deleted viewer's class would be markup nothing styles.
+  it.each([
+    ['an @react-pdf-viewer import', /(?:from\s+|import\(|require\()\s*['"]@react-pdf-viewer/],
+    ['a pdfjs-6 alias import', /['"]pdfjs-6(?:\/|['"])/],
+    ['a pdf.js web viewer import', /pdfjs-dist\/web\//],
+    ['an rpv-* class', /['"`]rpv-/]
+  ])('no production file carries %s', (_label, pattern) => {
     const offenders = pdfProductionFiles
-      .filter((file) => /(?:from\s+|import\(|require\()\s*['"]@react-pdf-viewer/.test(codeOf(file)))
-      .map((file) => relative(repoRoot, file))
-    expect(offenders).toEqual([])
-  })
-
-  it('no production file imports the pdfjs-6 alias', () => {
-    const offenders = pdfProductionFiles
-      .filter((file) => /['"]pdfjs-6(?:\/|['"])/.test(codeOf(file)))
-      .map((file) => relative(repoRoot, file))
-    expect(offenders).toEqual([])
-  })
-
-  it('no production file imports the pdf.js web viewer', () => {
-    // PDF.js's own `PDFView` / `PDFFindController` / `PDFLinkService` live in
-    // `pdfjs-dist/web/pdf_viewer.mjs`, which is the entire web viewer: it wants
-    // the DOM, an event bus, and its own page views. QuizLab supplies its own
-    // page view, so importing it would pull a second viewer in behind the one.
-    const offenders = pdfProductionFiles
-      .filter((file) => /pdfjs-dist\/web\//.test(codeOf(file)))
-      .map((file) => relative(repoRoot, file))
-    expect(offenders).toEqual([])
-  })
-
-  it('no production file emits an rpv-* class', () => {
-    // The native viewer's stylesheets match `data-native-pdf-*` only. A class from
-    // a deleted viewer in production code would be markup nothing styles.
-    const offenders = pdfProductionFiles
-      .filter((file) => /['"`]rpv-/.test(codeOf(file)))
+      .filter((file) => pattern.test(codeOf(file)))
       .map((file) => relative(repoRoot, file))
     expect(offenders).toEqual([])
   })
@@ -321,10 +304,7 @@ describe('single runtime: asset staging', () => {
         `${subdir} is empty in the installed pdfjs-dist`
       ).toBeGreaterThan(0)
     }
-  })
-
-  it('ships the wasm decoders that 3.x never had', () => {
-    const packageRoot = dirname(require.resolve('pdfjs-dist/package.json', { paths: [repoRoot] }))
+    // The wasm directory specifically ships the decoders 3.x never had.
     const wasm = readdirSync(join(packageRoot, 'wasm'))
     expect(wasm.some((file) => file.endsWith('.wasm'))).toBe(true)
   })
