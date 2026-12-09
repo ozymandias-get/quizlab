@@ -28,7 +28,7 @@ import {
   type FakeLoadingTask,
   NativeViewerHarness,
   createFakeDocument,
-  createLoadingTask
+  serveFakeDocument
 } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
@@ -85,14 +85,11 @@ interface Served {
 function serveDocuments(documents: FakeDocument[]): Served {
   const served: Served = { tasks: [], documents: [] }
   let index = 0
-  mocks.getDocument.mockImplementation(() => {
+  served.tasks = serveFakeDocument(mocks.getDocument, () => {
     const document = documents[Math.min(index, documents.length - 1)]
     index += 1
-    const task = createLoadingTask()
-    served.tasks.push(task)
     served.documents.push(document)
-    task.resolve(document)
-    return task
+    return document
   })
   return served
 }
@@ -107,14 +104,16 @@ function serveDocuments(documents: FakeDocument[]): Served {
 function stageDocuments(documents: FakeDocument[]): Served {
   const served: Served = { tasks: [], documents: [] }
   let index = 0
-  mocks.getDocument.mockImplementation(() => {
-    const document = documents[Math.min(index, documents.length - 1)]
-    index += 1
-    const task = createLoadingTask()
-    served.tasks.push(task)
-    served.documents.push(document)
-    return task
-  })
+  served.tasks = serveFakeDocument(
+    mocks.getDocument,
+    () => {
+      const document = documents[Math.min(index, documents.length - 1)]
+      index += 1
+      served.documents.push(document)
+      return document
+    },
+    { settle: 'manual' }
+  )
   return served
 }
 

@@ -8,7 +8,12 @@
  * and, because the task is cancelled and its promise never awaited, leaves
  * PDF.js' rejection to the global unhandled-rejection path.
  */
-import { NativeViewerHarness, createFakeDocument, type FakeDocument } from './nativeViewerHarness'
+import {
+  NativeViewerHarness,
+  createFakeDocument,
+  serveFakeDocument,
+  type FakeDocument
+} from './nativeViewerHarness'
 
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -56,11 +61,7 @@ const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
   waitForFramesWith(check, () => frames.pendingCount() > 0, drainFrames, timeoutMs)
 
 function serveDocument(document: FakeDocument): void {
-  mocks.getDocument.mockImplementation(() => ({
-    promise: Promise.resolve(document),
-    destroy: vi.fn(() => Promise.resolve()),
-    abort: vi.fn()
-  }))
+  serveFakeDocument(mocks.getDocument, document)
 }
 
 function deferred<T>() {

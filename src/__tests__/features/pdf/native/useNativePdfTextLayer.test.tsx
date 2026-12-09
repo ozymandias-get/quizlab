@@ -22,7 +22,7 @@ import {
   type FakeLoadingTask,
   NativeViewerHarness,
   createFakeDocument,
-  createLoadingTask
+  serveFakeDocument
 } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
@@ -64,24 +64,24 @@ const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForFrames(check, timeoutMs)
 
 function serveDocument(document: FakeDocument, options: { abortOnDestroy?: boolean } = {}) {
-  const served: { task: FakeLoadingTask } = { task: undefined as unknown as FakeLoadingTask }
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask(options)
-    served.task = task
-    task.resolve(document)
-    return task
-  })
-  return served
+  const tasks = serveFakeDocument(mocks.getDocument, document, options)
+  return {
+    get task() {
+      return tasks[0]
+    }
+  }
 }
 
 function stageDocument(options: { abortOnDestroy?: boolean } = {}) {
-  const served: { task: FakeLoadingTask } = { task: undefined as unknown as FakeLoadingTask }
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask(options)
-    served.task = task
-    return task
+  const tasks = serveFakeDocument(mocks.getDocument, createFakeDocument({ numPages: 1 }), {
+    settle: 'manual',
+    ...options
   })
-  return served
+  return {
+    get task() {
+      return tasks[0]
+    }
+  }
 }
 
 function textLayerOf(container: HTMLElement): HTMLElement | null {

@@ -43,7 +43,12 @@
  * §9.5/§9.6 in a test helper would only assert that the helper matches the spec the CSS
  * already follows, while drifting from it silently.
  */
-import { NativeViewerHarness, type FakeDocument, createFakeDocument } from './nativeViewerHarness'
+import {
+  NativeViewerHarness,
+  type FakeDocument,
+  createFakeDocument,
+  serveFakeDocument
+} from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
 
@@ -94,12 +99,7 @@ async function mountRenderedPage(
   onController?: (controller: ReturnType<typeof useNativePdfController>) => void
 ): Promise<HTMLElement> {
   const document: FakeDocument = createFakeDocument({ numPages: 4, width: 400, height: 600 })
-  mocks.getDocument.mockImplementation(() => ({
-    promise: Promise.resolve(document),
-    destroy: vi.fn(),
-    resolve: () => {},
-    reject: () => {}
-  }))
+  serveFakeDocument(mocks.getDocument, document)
 
   const { container } = render(<NativeViewerHarness onController={onController} />)
 

@@ -20,7 +20,7 @@ import {
   type FakeLoadingTask,
   NativeViewerHarness,
   createFakeDocument,
-  createLoadingTask
+  serveFakeDocument
 } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
@@ -97,25 +97,25 @@ interface Served {
 
 /** Serve one document, resolved as soon as the viewer asks for it. */
 function serveDocument(document: FakeDocument, options: { abortOnDestroy?: boolean } = {}): Served {
-  const served: Served = { task: undefined as unknown as FakeLoadingTask }
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask(options)
-    served.task = task
-    task.resolve(document)
-    return task
-  })
-  return served
+  const tasks = serveFakeDocument(mocks.getDocument, document, options)
+  return {
+    get task() {
+      return tasks[0] as FakeLoadingTask
+    }
+  }
 }
 
 /** Serve one document the test settles by hand. */
 function stageDocument(options: { abortOnDestroy?: boolean } = {}): Served {
-  const served: Served = { task: undefined as unknown as FakeLoadingTask }
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask(options)
-    served.task = task
-    return task
+  const tasks = serveFakeDocument(mocks.getDocument, createFakeDocument({ numPages: 1 }), {
+    settle: 'manual',
+    ...options
   })
-  return served
+  return {
+    get task() {
+      return tasks[0] as FakeLoadingTask
+    }
+  }
 }
 
 function canvasOf(container: HTMLElement): HTMLCanvasElement | null {

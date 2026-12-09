@@ -7,7 +7,7 @@
  * path: `deltaY === 0` is not "down", and treating it as "up" turns back a
  * page whenever the reader is at the top of a page.
  */
-import { NativeViewerHarness, createFakeDocument } from './nativeViewerHarness'
+import { NativeViewerHarness, createFakeDocument, serveFakeDocument } from './nativeViewerHarness'
 import { FakeAnnotationLayer } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
 
@@ -58,12 +58,7 @@ const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
   waitForFramesWith(check, () => frames.pendingCount() > 0, drainFrames, timeoutMs)
 
 function serveDocument(numPages: number): void {
-  const document = createFakeDocument({ numPages })
-  mocks.getDocument.mockImplementation(() => ({
-    promise: Promise.resolve(document),
-    destroy: vi.fn(() => Promise.resolve()),
-    abort: vi.fn()
-  }))
+  serveFakeDocument(mocks.getDocument, createFakeDocument({ numPages }))
 }
 
 interface Mounted {

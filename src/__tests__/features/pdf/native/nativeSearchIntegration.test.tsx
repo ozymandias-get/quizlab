@@ -15,7 +15,7 @@ import {
   type FakeDocument,
   NativeViewerHarness,
   createFakeDocument,
-  createLoadingTask
+  serveFakeDocument
 } from './nativeViewerHarness'
 
 import { usePdfSearchStore } from '@features/pdf/ui/hooks/usePdfSearchStore'
@@ -64,11 +64,7 @@ const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
 /* --------------------------------------------------------------- fixtures */
 
 function serve(document: FakeDocument): void {
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask({ abortOnDestroy: false })
-    queueMicrotask(() => task.resolve(document))
-    return task
-  })
+  serveFakeDocument(mocks.getDocument, document, { settle: 'microtask', abortOnDestroy: false })
 }
 
 /** Render-prop zoom stubs, shaped like the legacy plugin's. */

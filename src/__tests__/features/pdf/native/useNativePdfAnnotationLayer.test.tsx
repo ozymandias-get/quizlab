@@ -25,7 +25,7 @@ import {
   type FakeLoadingTask,
   NativeViewerHarness,
   createFakeDocument,
-  createLoadingTask
+  serveFakeDocument
 } from './nativeViewerHarness'
 import { FakeAnnotationLayer, type FakeAnnotation } from './nativeAnnotationLayerDouble'
 import { FakeTextLayer } from './nativeTextLayerDouble'
@@ -90,14 +90,12 @@ const waitForFrames = (check: () => void, timeoutMs = 2000): Promise<void> =>
   frames.waitForFrames(check, timeoutMs)
 
 function serveDocument(document: FakeDocument) {
-  const served: { task: FakeLoadingTask } = { task: undefined as unknown as FakeLoadingTask }
-  mocks.getDocument.mockImplementation(() => {
-    const task = createLoadingTask({ abortOnDestroy: false })
-    served.task = task
-    task.resolve(document)
-    return task
-  })
-  return served
+  const tasks = serveFakeDocument(mocks.getDocument, document, { abortOnDestroy: false })
+  return {
+    get task() {
+      return tasks[0]
+    }
+  }
 }
 
 function annotationLayerOf(container: HTMLElement): HTMLElement | null {
