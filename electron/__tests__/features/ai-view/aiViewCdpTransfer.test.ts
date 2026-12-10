@@ -129,10 +129,12 @@ function installEntry(options: {
   control: FakeDebuggerControl
   url?: string
   documentRevision?: number
+  viewId?: string
 }) {
+  const viewId = options.viewId ?? 'tab-1'
   const fakeDebugger = createFakeDebugger(options.control)
   const entry = {
-    viewId: 'tab-1',
+    viewId,
     generation: 7,
     documentRevision: options.documentRevision ?? 3,
     currentUrl: options.url ?? 'https://chatgpt.com/',
@@ -148,7 +150,7 @@ function installEntry(options: {
       debugger: fakeDebugger
     }
   } as unknown as ManagedAiView
-  views.set('tab-1', entry)
+  views.set(viewId, entry)
   return { entry, fakeDebugger }
 }
 
@@ -442,6 +444,31 @@ describe('applyTextViaCdp', () => {
 
     expect(result.status).toBe('uncertain')
   }, 15000)
+
+  it('returns uncertain when the first composer preparation read times out', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+    })
+    const baseImplementation = fakeDebugger.sendCommand.getMockImplementation()
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: Record<string, unknown>) => {
+        const expression = String(params?.expression ?? '')
+        if (method === 'Runtime.evaluate' && expression.includes('setSelectionRange')) {
+          throw new Error('cdp_command_timeout')
+        }
+        return baseImplementation?.(method, params)
+      }
+    )
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('session_unverified')
+    const methods = fakeDebugger.sendCommand.mock.calls.map(([method]) => method)
+    expect(methods).not.toContain('Input.insertText')
+  })
 
   it('returns uncertain and never inserts when the pre-insert focus read times out', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
@@ -775,6 +802,45 @@ describe('applyImageViaCdp', () => {
     expect(result.status).toBe('uncertain')
   }, 15000)
 
+  it('returns uncertain when the file input probe times out', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+    const baseImplementation = fakeDebugger.sendCommand.getMockImplementation()
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: Record<string, unknown>) => {
+        const expression = String(params?.expression ?? '')
+        if (method === 'Runtime.evaluate' && expression.includes('baselineAttachments')) {
+          throw new Error('cdp_command_timeout')
+        }
+        return baseImplementation?.(method, params)
+      }
+    )
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('session_unverified')
+  })
+
+  it('returns uncertain when the file input setup times out', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+    const baseImplementation = fakeDebugger.sendCommand.getMockImplementation()
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: Record<string, unknown>) => {
+        if (method === 'DOM.getDocument') throw new Error('cdp_command_timeout')
+        return baseImplementation?.(method, params)
+      }
+    )
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('session_unverified')
+  })
+
   it('does not accept a generic first-attachment growth as file evidence', async () => {
     const control: FakeDebuggerControl = {
       fieldText: '',
@@ -839,7 +905,7 @@ describe('debugger session ownership', () => {
 
   it('blocks new mutations after a timeout until its own session is isolated', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
-    const { entry, fakeDebugger } = installEntry({ control })
+    const { entry, fakeDebugger } = installEntry({ control, viewId: 'tab-isolation' })
     const session = acquireCdpDebugger(entry.webContents, entry.viewId)
     fakeDebugger.sendCommand.mockImplementation((method: string) =>
       method === 'Test.hang' ? new Promise(() => {}) : Promise.resolve({})
@@ -858,7 +924,7 @@ describe('debugger session ownership', () => {
 
   it('allows read verification but blocks DOM mutations once quarantined', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
-    const { entry, fakeDebugger } = installEntry({ control })
+    const { entry, fakeDebugger } = installEntry({ control, viewId: 'tab-isolation' })
     const session = acquireCdpDebugger(entry.webContents, entry.viewId)
     fakeDebugger.sendCommand.mockImplementation((method: string) =>
       method === 'Test.hang'
@@ -874,7 +940,7 @@ describe('debugger session ownership', () => {
 
   it('treats a Runtime.evaluate timeout as a quarantine event too', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
-    const { entry, fakeDebugger } = installEntry({ control })
+    const { entry, fakeDebugger } = installEntry({ control, viewId: 'tab-isolation' })
     const session = acquireCdpDebugger(entry.webContents, entry.viewId)
     fakeDebugger.sendCommand.mockImplementation((_method: string, params?: unknown) =>
       String((params as { expression?: string } | undefined)?.expression ?? '').includes('hang-me')
@@ -899,7 +965,7 @@ describe('debugger session ownership', () => {
 
   it('keeps the view unverified when an external session cannot be isolated', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
-    const { entry, fakeDebugger } = installEntry({ control })
+    const { entry, fakeDebugger } = installEntry({ control, viewId: 'tab-external' })
     fakeDebugger.attach()
     const session = acquireCdpDebugger(entry.webContents, entry.viewId)
     fakeDebugger.sendCommand.mockImplementation((method: string) =>

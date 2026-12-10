@@ -98,6 +98,14 @@ export function isCdpViewUnverified(viewId: string): boolean {
   return true
 }
 
+/**
+ * Sonuç `uncertain` olmalı mı? Hem doğrudan kapı reddi hem de bu işlem
+ * sırasında oluşan (ilk komut dahil) timeout karantinası aynı politikaya tabidir.
+ */
+export function isSessionUnverified(viewId: string, error?: unknown): boolean {
+  return error instanceof CdpSessionUnverifiedError || isCdpViewUnverified(viewId)
+}
+
 function markCdpViewUnverified(viewId: string): void {
   const entry = getManagedAiView(viewId)
   if (entry) unverifiedViews.set(viewId, documentTokenOf(entry))

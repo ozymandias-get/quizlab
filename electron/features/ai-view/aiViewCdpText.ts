@@ -4,11 +4,10 @@ import {
   acquireCdpDebugger,
   captureDocumentGuard,
   type CdpDebuggerSession,
-  CdpSessionUnverifiedError,
   cdpSleep,
   enqueueCdpForView,
-  isCdpViewUnverified,
-  isDocumentGuardCurrent
+  isDocumentGuardCurrent,
+  isSessionUnverified
 } from './aiViewCdpSession.js'
 
 /**
@@ -377,6 +376,10 @@ async function applyTextViaCdpUnlocked(
   }
 
   try {
+    // Önceki bir işlemden kalan çözümlenmemiş timeout: hiçbir mutasyon yok.
+    if (isSessionUnverified(request.viewId)) {
+      return { status: 'uncertain', reason: 'session_unverified' }
+    }
     if (!isDocumentGuardCurrent(guard) || session.wasDetached) {
       return { status: 'not_started', reason: 'document_changed' }
     }
@@ -388,7 +391,8 @@ async function applyTextViaCdpUnlocked(
         await session.evaluateMutating(prepareFieldExpression(appendMode, composerToken))
       )
     } catch (error) {
-      if (error instanceof CdpSessionUnverifiedError) {
+      // İlk komut timeout'u da karantina sayılır (instanceof'a güvenilmez).
+      if (isSessionUnverified(request.viewId, error)) {
         return { status: 'uncertain', reason: 'session_unverified' }
       }
       return { status: 'not_started', reason: 'composer_probe_failed' }
@@ -408,7 +412,7 @@ async function applyTextViaCdpUnlocked(
     // Ekleme anı kontrolü: odak başka öğedeyse insert hiç denenmez. Okuma
     // timeout'a uğradıysa oturum doğrulanamaz; fallback açılmaz.
     if (await evaluateFocusMoved(session, composerToken, composerNodeId)) {
-      if (request.viewId && isCdpViewUnverified(request.viewId)) {
+      if (isSessionUnverified(request.viewId)) {
         return { status: 'uncertain', reason: 'session_unverified' }
       }
       return { status: 'not_started', reason: 'focus_moved_before_insert' }
@@ -486,7 +490,7 @@ async function applyTextViaCdpUnlocked(
     }
     // Oturum doğrulanamaz durumdaysa (timeout) "applied" raporlanmaz: submit
     // ve fallback kararı bu görünümde güvenli değildir.
-    if (request.viewId && isCdpViewUnverified(request.viewId)) {
+    if (isSessionUnverified(request.viewId)) {
       return {
         status: 'uncertain',
         verifyResult: verdict?.state ?? null,

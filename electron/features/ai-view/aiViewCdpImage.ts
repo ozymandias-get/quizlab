@@ -10,11 +10,10 @@ import {
   acquireCdpDebugger,
   captureDocumentGuard,
   type CdpDebuggerSession,
-  CdpSessionUnverifiedError,
   cdpSleep,
   enqueueCdpForView,
-  isCdpViewUnverified,
-  isDocumentGuardCurrent
+  isDocumentGuardCurrent,
+  isSessionUnverified
 } from './aiViewCdpSession.js'
 import { CDP_COMPOSER_TAG_ATTRIBUTE } from './aiViewCdpText.js'
 import {
@@ -392,6 +391,10 @@ async function applyImageViaCdpUnlocked(
   let lease: RegisteredUpload | null = null
 
   try {
+    // Önceki bir işlemden kalan çözümlenmemiş timeout: hiçbir mutasyon yok.
+    if (isSessionUnverified(request.viewId)) {
+      return { status: 'uncertain', reason: 'session_unverified' }
+    }
     if (!isDocumentGuardCurrent(guard) || session.wasDetached) {
       return { status: 'not_started', reason: 'document_changed' }
     }
@@ -399,7 +402,8 @@ async function applyImageViaCdpUnlocked(
     try {
       await session.sendCommand('DOM.enable', {})
     } catch (error) {
-      if (error instanceof CdpSessionUnverifiedError) {
+      // İlk komut timeout'u da karantina sayılır (instanceof'a güvenilmez).
+      if (isSessionUnverified(request.viewId, error)) {
         return { status: 'uncertain', reason: 'session_unverified' }
       }
       return { status: 'not_started', reason: 'dom_enable_failed' }
@@ -429,7 +433,7 @@ async function applyImageViaCdpUnlocked(
         probeFileInputExpression(probeToken, composerToken, fileName)
       )) as FileInputProbe
     } catch (error) {
-      if (error instanceof CdpSessionUnverifiedError) {
+      if (isSessionUnverified(request.viewId, error)) {
         return { status: 'uncertain', reason: 'session_unverified' }
       }
       return { status: 'not_started', reason: 'file_input_probe_failed' }
@@ -462,6 +466,10 @@ async function applyImageViaCdpUnlocked(
       nodeId = selectorResult.nodeId
     } catch (error) {
       Logger.warn('[AiViewCdp] DOM node lookup failed:', error)
+      // Dosya girişi hazırlığı timeout'a uğradıysa fallback açılmaz.
+      if (isSessionUnverified(request.viewId, error)) {
+        return { status: 'uncertain', reason: 'session_unverified' }
+      }
       return { status: 'not_started', reason: 'file_input_setup_failed' }
     }
 
@@ -554,7 +562,7 @@ async function applyImageViaCdpUnlocked(
       } catch {
         // Okuma yarışı: bir sonraki turda yeniden denenir. Oturum
         // doğrulanamaz durumdaysa boşuna beklemeyiz.
-        if (isCdpViewUnverified(request.viewId)) break
+        if (isSessionUnverified(request.viewId)) break
       }
     }
 
@@ -577,7 +585,7 @@ async function applyImageViaCdpUnlocked(
     }
     // Oturum doğrulanamaz durumdaysa (timeout) "applied" raporlanmaz; submit
     // kararı bu görünümde güvenli değildir.
-    if (isCdpViewUnverified(request.viewId)) {
+    if (isSessionUnverified(request.viewId)) {
       return {
         status: 'uncertain',
         verifyResult: hasAttachmentEvidence ? 'attachment_verified' : 'unverified',
