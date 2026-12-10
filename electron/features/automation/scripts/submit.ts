@@ -122,7 +122,7 @@ export function buildPerformSubmitScript(options: BuildPerformSubmitScriptOption
   const inputRepairCredit = (
     indent: string
   ) => `${indent}if (diagnostics.input.operationSucceeded !== true) {
-${indent}    __finalizeSelectorRepair(diagnostics.input, 'input', success);
+${indent}    __finalizeSelectorRepair(diagnostics.input, 'input', hasSucceeded);
 ${indent}}`
 
   const inputLookup = options.includeInputLookupForEnter
@@ -136,7 +136,7 @@ ${indent}}`
                     diagnostics.submitMethod = 'enter_key';
 ${enterDispatch('inputElement')}                    const enterObserved = await __observeSubmitEffect(inputElement, null, beforeEnter);
                     diagnostics.submitObserved = enterObserved;
-                    success = enterObserved;
+                    hasSucceeded = enterObserved;
                     if (!enterObserved) {
                         // Mesaj editörden AYRILMADI: gönderim gerçekleşmedi.
                         // Editör hâlâ dolu olduğu için taslak kaybolmaz.
@@ -160,7 +160,7 @@ ${inputRepairCredit('                    ')}
                 diagnostics.submitMethod = 'enter_key';
 ${enterDispatch('inputElement')}                const enterObserved = await __observeSubmitEffect(inputElement, null, beforeEnter);
                 diagnostics.submitObserved = enterObserved;
-                success = enterObserved;
+                hasSucceeded = enterObserved;
                 if (!enterObserved) {
                     error = 'submit_unverified';
                     diagnostics.submitOutcome = 'delivery_unconfirmed';
@@ -179,7 +179,7 @@ ${inputRepairCredit('                ')}`
             const composerRoot = getComposerRoot(inputElement, buttonElement);
             let root = composerRoot;
             let conversationNodes = -1;
-            let streaming = false;
+            let isStreaming = false;
             try {
                 const CONVERSATION_NODES =
                     'article, [data-message-author-role], [data-message-id], [data-testid*="conversation-turn" i], [data-testid*="user-message" i], [class*="message" i], [class*="markdown" i]';
@@ -223,11 +223,11 @@ ${inputRepairCredit('                ')}`
                 }
 
                 conversationNodes = root.querySelectorAll(CONVERSATION_NODES).length;
-                streaming = Boolean(root.querySelector(
+                isStreaming = Boolean(root.querySelector(
                     'button[aria-label*="Stop" i], button[data-testid*="stop" i], button[aria-label*="Durdur" i], [data-testid*="stop-button" i]'
                 ));
             } catch (_) {}
-            return { textLength: text.length, conversationNodes, streaming };
+            return { textLength: text.length, conversationNodes, streaming: isStreaming };
         };
 
         // 2026-10-17 ölçüm düzeltmesi: 10×80ms = 800ms pencere, ChatGPT'de
@@ -299,7 +299,7 @@ ${inputRepairCredit('                ')}`
         const performSubmit = async (${options.includeInputLookupForEnter ? '' : 'inputElement'}) => {
             const start = now();
             const mode = config.submitMode;
-            let success = false;
+            let hasSucceeded = false;
             let error = null;
             let notReadyReason = null;
 
@@ -383,8 +383,8 @@ ${buildResolveSendButtonScript(buttonBudget)}
                         // raporlanırsa kullanıcı hiç gitmemiş bir mesaj için
                         // "gönderildi" görür.
                         diagnostics.submitObserved = await __observeSubmitEffect(submitInput, button, beforeClick);
-                        success = diagnostics.submitObserved === true;
-                        if (success) {
+                        hasSucceeded = diagnostics.submitObserved === true;
+                        if (hasSucceeded) {
                             diagnostics.submitOutcome = 'observed';
                             diagnostics.submitWrongControl = null;
                             // Gözlenen bir etki, butonun gerçek kullanımıdır:
@@ -438,13 +438,13 @@ ${buildResolveSendButtonScript(buttonBudget)}
                 }
             }
 
-            if (!success && !error && (mode === 'enter_key' || mode === 'mixed')) {
+            if (!hasSucceeded && !error && (mode === 'enter_key' || mode === 'mixed')) {
 ${inputLookup}
             }
 
             diagnostics.submitMs = roundMs(now() - start);
             return {
-                success,
+                success: hasSucceeded,
                 error,
                 notReadyReason
             };

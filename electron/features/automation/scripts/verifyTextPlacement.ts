@@ -42,26 +42,26 @@ export function buildTextVerificationScript(): string {
 
         const classifyPlacement = (actual, before, expectedNormalized, appendMode) => {
             const delta = actual.length - before.length;
-            const changed = actual !== before;
-            const fullPresent = actual.includes(expectedNormalized);
+            const hasChanged = actual !== before;
+            const isFullyPresent = actual.includes(expectedNormalized);
             if (appendMode) {
                 const beforeIndex = before ? actual.indexOf(before) : 0;
-                const appended = beforeIndex >= 0 && actual.slice(beforeIndex + before.length).includes(expectedNormalized);
-                if (appended) {
+                const hasAppended = beforeIndex >= 0 && actual.slice(beforeIndex + before.length).includes(expectedNormalized);
+                if (hasAppended) {
                     return { applied: true, state: 'verified', delta: delta };
                 }
-                if (!changed) {
-                    return { applied: false, state: fullPresent ? 'ambiguous' : 'unchanged', delta: delta };
+                if (!hasChanged) {
+                    return { applied: false, state: isFullyPresent ? 'ambiguous' : 'unchanged', delta: delta };
                 }
                 return { applied: false, state: 'partial', delta: delta };
             }
-            const previousGone = !before
+            const hasPreviousGone = !before
                 || !actual.includes(before)
                 || expectedNormalized.includes(before);
-            if (fullPresent && changed && previousGone) {
+            if (isFullyPresent && hasChanged && hasPreviousGone) {
                 return { applied: true, state: 'verified', delta: delta };
             }
-            if (!changed) {
+            if (!hasChanged) {
                 // Aynı metnin yeniden gönderimi: replace aynı içeriği yeniden
                 // yazar; alan TAM olarak beklenen metni taşıyorsa hedef durum
                 // sağlanmıştır (gönderilen metin yine birebir istenen metindir).
@@ -130,7 +130,7 @@ export function buildTextVerificationScript(): string {
             if (strict.applied) return strict;
             if (!containsFullContent(actual, expectedNormalized)) return strict;
             const delta = actual.length - before.length;
-            const changed = actual !== before;
+            const hasChanged = actual !== before;
             if (appendMode) {
                 const foldedActual = normalizeForEditorFold(actual);
                 const foldedBefore = normalizeForEditorFold(before);
@@ -146,11 +146,11 @@ export function buildTextVerificationScript(): string {
             // negatifi olmak ZORUNDADIR: artı hâli kullanmak "eski taslak hâlâ
             // duruyor" durumunu "eski taslak gitti" diye okur ve kirli içerik
             // doğrulanmış sayılır.
-            const previousGone = !before
+            const hasPreviousGone = !before
                 || !containsFullContent(actual, before)
                 || containsFullContent(expectedNormalized, before);
-            if (changed && previousGone) return { applied: true, state: 'verified', delta: delta };
-            if (!changed && actual === expectedNormalized) return { applied: true, state: 'verified', delta: delta };
+            if (hasChanged && hasPreviousGone) return { applied: true, state: 'verified', delta: delta };
+            if (!hasChanged && actual === expectedNormalized) return { applied: true, state: 'verified', delta: delta };
             return strict;
         };
 

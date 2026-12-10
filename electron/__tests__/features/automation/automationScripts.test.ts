@@ -465,7 +465,7 @@ describe('automationScripts', () => {
         rejectedControlRetryMs: 7
       })
 
-      expect(script).toContain('configured ? 400 : 120')
+      expect(script).toContain('isConfigured ? 400 : 120')
       expect(script).toContain('attempts = 3, intervalMs = 5')
       expect(script).toMatch(/true,\s*50\s*\);/)
       expect(script).toContain('await wait(7);')
@@ -480,7 +480,7 @@ describe('automationScripts', () => {
         observeAttempts: 0
       })
 
-      expect(script).toContain('configured ? 15000 : 1000')
+      expect(script).toContain('isConfigured ? 15000 : 1000')
       // 0 deneme "hiç gözlemleme" demek; üretim sözleşmesi en az 1 tur ister.
       expect(script).toContain('attempts = 1, intervalMs = 120')
     })

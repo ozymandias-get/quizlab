@@ -114,13 +114,13 @@ export function buildSetInputValueScript(): string {
                 for (let offset = 0; offset < chars.length; offset += LARGE_TEXT_CHUNK) {
                     if (typeof isAborted === 'function' && isAborted()) return false;
                     const chunk = chars.slice(offset, offset + LARGE_TEXT_CHUNK).join('');
-                    let ok = false;
+                    let hasInserted = false;
                     try {
-                        ok = Boolean(document.execCommand('insertText', false, chunk));
+                        hasInserted = Boolean(document.execCommand('insertText', false, chunk));
                     } catch (_) {
                         return false;
                     }
-                    if (!ok) return false;
+                    if (!hasInserted) return false;
                     await wait(0);
                 }
                 return true;
@@ -410,11 +410,11 @@ export function buildSetInputValueScript(): string {
                     range.selectNodeContents(element);
                     selection && selection.addRange && selection.addRange(range);
 
-                    const inserted = typeof document.execCommand === 'function'
+                    const hasInserted = typeof document.execCommand === 'function'
                         ? document.execCommand('insertText', false, value)
                         : false;
 
-                    if (inserted) {
+                    if (hasInserted) {
                         triggerLifecycleEvents(element);
                         finishInput('exec_command');
                         return;

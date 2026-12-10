@@ -177,9 +177,9 @@ export function buildResolveSendButtonScript(budget: ResolvedSubmitButtonBudget)
                     // TANIMSIZ: İKİ KADEME + AKTİVİTE KAPISI (aşağıda).
                     // Arama zinciri selector'dan bağımsız olduğu için yine de
                     // çalışır; yalnızca bekleme stratejisi değişir.
-                    const configured = hasLookup(config.button);
-                    const probeMs = configured ? ${budget.submitBudgetMs} : ${budget.unconfiguredButtonProbeMs};
-                    const budgetMs = configured ? ${budget.submitBudgetMs} : ${budget.unconfiguredButtonBudgetMs};
+                    const isConfigured = hasLookup(config.button);
+                    const probeMs = isConfigured ? ${budget.submitBudgetMs} : ${budget.unconfiguredButtonProbeMs};
+                    const budgetMs = isConfigured ? ${budget.submitBudgetMs} : ${budget.unconfiguredButtonBudgetMs};
                     const deadline = now() + budgetMs;
                     const gateClosedSentinel = '__submit_activity_gate_closed__';
                     let rejectedControl = null;
@@ -226,7 +226,7 @@ export function buildResolveSendButtonScript(budget: ResolvedSubmitButtonBudget)
                     // ── TANIMLI YOL: tek kademe, 15 saniye ─────────────────
                     // Ölçülen davranış: etkin buton ilk turda bulunur; sesli
                     // kontroller düşürülür ve gerçek düğme beklenir.
-                    if (configured) {
+                    if (isConfigured) {
                         while (true) {
                             const outcome = await __scanForSendButton(budgetMs);
                             if (outcome.state === 'found') {
