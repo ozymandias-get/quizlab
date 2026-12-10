@@ -73,6 +73,14 @@ describe('AI platform input selectors', () => {
     }
   )
 
+  it('deepseek stores its primary circular composer send button', () => {
+    const button = (deepseekPlatform.selectors as { button?: string | null } | undefined)?.button
+    expect(button).toBeTypeOf('string')
+    expect(button).toContain('ds-button--primary')
+    expect(button).toContain('ds-button--filled')
+    expect(button).toContain('ds-button--circle')
+  })
+
   it.each([
     ['gemini', geminiPlatform],
     ['aistudio', aistudioPlatform],

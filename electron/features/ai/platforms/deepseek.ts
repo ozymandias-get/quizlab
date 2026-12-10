@@ -9,7 +9,7 @@ const deepseek: AiPlatform = {
   color: '#4285f4',
   selectors: {
     input: null,
-    button: null,
+    button: 'div[role="button"].ds-button--primary.ds-button--filled.ds-button--circle',
     waitFor: null
   },
   meta: {
