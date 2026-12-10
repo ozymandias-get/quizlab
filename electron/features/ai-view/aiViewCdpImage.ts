@@ -10,6 +10,7 @@ import {
   acquireCdpDebugger,
   captureDocumentGuard,
   type CdpDebuggerSession,
+  CdpSessionUnverifiedError,
   cdpSleep,
   enqueueCdpForView,
   isDocumentGuardCurrent
@@ -396,7 +397,10 @@ async function applyImageViaCdpUnlocked(
 
     try {
       await session.sendCommand('DOM.enable', {})
-    } catch {
+    } catch (error) {
+      if (error instanceof CdpSessionUnverifiedError) {
+        return { status: 'uncertain', reason: 'session_unverified' }
+      }
       return { status: 'not_started', reason: 'dom_enable_failed' }
     }
 
@@ -422,7 +426,10 @@ async function applyImageViaCdpUnlocked(
       probe = (await session.evaluate(
         probeFileInputExpression(probeToken, composerToken, fileName)
       )) as FileInputProbe
-    } catch {
+    } catch (error) {
+      if (error instanceof CdpSessionUnverifiedError) {
+        return { status: 'uncertain', reason: 'session_unverified' }
+      }
       return { status: 'not_started', reason: 'file_input_probe_failed' }
     }
     if (!probe?.found) {
@@ -475,6 +482,7 @@ async function applyImageViaCdpUnlocked(
       return {
         status: 'uncertain',
         uploadToken: lease.token,
+        fileName,
         reason: 'set_files_command_failed'
       }
     }
@@ -549,6 +557,7 @@ async function applyImageViaCdpUnlocked(
       return {
         status: 'uncertain',
         uploadToken: lease.token,
+        fileName,
         reason: 'document_changed_during_transfer'
       }
     }
@@ -557,6 +566,7 @@ async function applyImageViaCdpUnlocked(
         status: 'uncertain',
         verifyResult: 'attachment_lost',
         uploadToken: lease.token,
+        fileName,
         reason: 'attachment_count_decreased'
       }
     }
@@ -564,13 +574,15 @@ async function applyImageViaCdpUnlocked(
       return {
         status: 'applied',
         verifyResult: 'attachment_verified',
-        uploadToken: lease.token
+        uploadToken: lease.token,
+        fileName
       }
     }
     return {
       status: 'uncertain',
       verifyResult: lastChangeCount > 0 ? 'change_without_attachment' : 'unverified',
       uploadToken: lease.token,
+      fileName,
       reason: 'upload_not_observed'
     }
   } finally {
@@ -582,7 +594,7 @@ async function applyImageViaCdpUnlocked(
     if (directory) {
       await rm(directory, { recursive: true, force: true }).catch(() => undefined)
     }
-    session.dispose()
+    await session.dispose()
   }
 }
 

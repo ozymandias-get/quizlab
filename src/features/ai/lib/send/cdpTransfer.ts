@@ -142,6 +142,52 @@ export async function isComposerContinuityIntact(
   }
 }
 
+/**
+ * Kabul edilmiş eklerin composer kapsamında hâlâ durduğunu doğrular.
+ * Her benzersiz dosya adı, etiketli düğümün bir atasının kapsamında
+ * (metin ya da öğe özniteliği) bulunmalıdır; eksikse yükleme
+ * tamamlanmamış ya da ek düşmüş sayılır.
+ */
+export async function hasAttachmentsPersisted(
+  content: AiContentController,
+  composerNodeId: string | null,
+  fileNames: string[]
+): Promise<boolean> {
+  if (!composerNodeId || fileNames.length === 0) return true
+  const script = `(() => {
+    const __quizlabAttachmentCheck = true;
+    void __quizlabAttachmentCheck;
+    const names = ${JSON.stringify(fileNames)};
+    const node = document.querySelector('[data-quizlab-cdp-node="' + ${JSON.stringify(composerNodeId)} + '"]');
+    if (!node) return false;
+    const hasNameInScope = (root, name) => {
+      try { if ((root.textContent || '').includes(name)) return true; } catch (_) {}
+      const elements = root.querySelectorAll('*');
+      let scanned = 0;
+      for (const el of elements) {
+        if (++scanned > 500) break;
+        const alt = el.getAttribute('alt') || '';
+        const title = el.getAttribute('title') || '';
+        let dataText = '';
+        try { dataText = Object.values(el.dataset || {}).join(' '); } catch (_) {}
+        if (alt.includes(name) || title.includes(name) || dataText.includes(name)) return true;
+      }
+      return false;
+    };
+    let scope = node;
+    for (let depth = 0; scope && depth < 8; depth++) {
+      if (names.every((name) => hasNameInScope(scope, name))) return true;
+      scope = scope.parentElement;
+    }
+    return false;
+  })()`
+  try {
+    return (await content.executeJavaScript(script)) === true
+  } catch {
+    return false
+  }
+}
+
 function uncertainOutcome(reason: string): CdpTransferOutcome {
   return { status: 'uncertain', reason }
 }

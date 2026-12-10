@@ -4,6 +4,7 @@ import {
   acquireCdpDebugger,
   captureDocumentGuard,
   type CdpDebuggerSession,
+  CdpSessionUnverifiedError,
   cdpSleep,
   enqueueCdpForView,
   isDocumentGuardCurrent
@@ -262,9 +263,13 @@ function payloadElsewhereExpression(
       tokenEl = document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]');
     }
     const activeNow = document.activeElement;
-    const candidates = document.querySelectorAll(
-      'textarea, input, [contenteditable="true"], [role="textbox"]'
-    );
+    const candidates = [];
+    const collect = (root) => {
+      root.querySelectorAll('textarea, input, [contenteditable="true"], [role="textbox"]')
+        .forEach((el) => { if (candidates.length < 500) candidates.push(el); });
+      root.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) collect(el.shadowRoot); });
+    };
+    collect(document);
     let scanned = 0;
     for (const el of candidates) {
       if (el === tokenEl) continue;
@@ -380,7 +385,10 @@ async function applyTextViaCdpUnlocked(
       before = toFieldSnapshot(
         await session.evaluate(prepareFieldExpression(appendMode, composerToken))
       )
-    } catch {
+    } catch (error) {
+      if (error instanceof CdpSessionUnverifiedError) {
+        return { status: 'uncertain', reason: 'session_unverified' }
+      }
       return { status: 'not_started', reason: 'composer_probe_failed' }
     }
     if (before.kind === 'other') {
@@ -541,6 +549,35 @@ async function applyTextViaCdpUnlocked(
           reason: 'delayed_verify_unavailable'
         }
       }
+      // Gecikme sonrası ikinci tarama: geç inen içerik başka alana gittiyse
+      // unchanged tek başına fallback kanıtı değildir.
+      let hasDelayedElsewhere = false
+      let hasDelayedScanFailed = false
+      try {
+        const scan = (await session.evaluate(
+          payloadElsewhereExpression(composerToken, composerNodeId, payload)
+        )) as { elsewhere?: unknown } | undefined
+        hasDelayedElsewhere = scan?.elsewhere === true
+        hasDelayedScanFailed = scan?.elsewhere !== false
+      } catch {
+        hasDelayedScanFailed = true
+      }
+      if (hasDelayedElsewhere) {
+        return {
+          status: 'uncertain',
+          verifyResult: 'unchanged',
+          verifyDelta: verdict.delta,
+          reason: 'insert_landed_elsewhere'
+        }
+      }
+      if (hasDelayedScanFailed) {
+        return {
+          status: 'uncertain',
+          verifyResult: 'unchanged',
+          verifyDelta: verdict.delta,
+          reason: 'elsewhere_scan_unavailable'
+        }
+      }
       // Alan hiç değişmedi: hedefe hiçbir şey uygulanmadı, fallback güvenlidir.
       return {
         status: 'not_started',
@@ -565,7 +602,7 @@ async function applyTextViaCdpUnlocked(
     }
   } finally {
     await cleanupComposerTag(session, composerToken)
-    session.dispose()
+    await session.dispose()
   }
 }
 

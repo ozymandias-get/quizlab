@@ -72,24 +72,24 @@ export function captureDocumentGuard(viewId: string, expectedUrl?: string): Docu
 }
 
 const operationTails = new Map<string, Promise<void>>()
-/** Zaman aşımına uğramış komutun geç tamamlanabileceği ana kadar karantina. */
-const quarantineUntilByView = new Map<string, number>()
-const TIMEOUT_QUARANTINE_MS = 1_000
+/**
+ * Zaman aşımı sonrası drenajı doğrulanamayan görünümler. Bu görünümlerde yeni
+ * mutasyon, aynı kanalda işaretçi komutu tamamlanmadan başlatılmaz.
+ */
+const unverifiedViews = new Set<string>()
+const DRAIN_TIMEOUT_MS = 3_000
 
-async function waitForQuarantine(viewId: string): Promise<void> {
-  const until = quarantineUntilByView.get(viewId) ?? 0
-  const remainingMs = until - Date.now()
-  if (remainingMs > 0) await cdpSleep(remainingMs)
+export class CdpSessionUnverifiedError extends Error {
+  constructor() {
+    super('cdp_session_unverified')
+    this.name = 'CdpSessionUnverifiedError'
+  }
 }
 
 /** Aynı görünüme gelen CDP işlemlerini serileştirir; oturum asla çakışmaz. */
 export function enqueueCdpForView<T>(viewId: string, run: () => Promise<T>): Promise<T> {
   const previous = operationTails.get(viewId) ?? Promise.resolve()
-  const runAfterQuarantine = async (): Promise<T> => {
-    await waitForQuarantine(viewId)
-    return run()
-  }
-  const settled = previous.then(runAfterQuarantine, runAfterQuarantine)
+  const settled = previous.then(run, run)
   const tail = settled.then(
     () => undefined,
     () => undefined
@@ -117,7 +117,7 @@ export interface CdpDebuggerSession {
     timeoutMs?: number
   ): Promise<unknown>
   evaluate(expression: string): Promise<unknown>
-  dispose: () => void
+  dispose: () => Promise<void>
 }
 
 /**
@@ -146,30 +146,53 @@ export function acquireCdpDebugger(webContents: WebContents, viewId?: string): C
     throw error
   }
 
+  let hasTimedOutCommand = false
+  let isDrainVerified = !(viewId && unverifiedViews.has(viewId))
+
+  const rawSend = (
+    method: string,
+    params: Record<string, unknown> | undefined,
+    timeoutMs: number
+  ): Promise<unknown> => {
+    let timer: NodeJS.Timeout | null = null
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('cdp_command_timeout')), timeoutMs)
+      timer.unref?.()
+    })
+    return Promise.race([webContentsDebugger.sendCommand(method, params), timeout]).finally(() => {
+      if (timer) clearTimeout(timer)
+    })
+  }
+
+  // Aynı kanalda işaretçi komutu: yanıtı, önceki gecikmiş komutun işlendiğini
+  // (ya da düştüğünü) kanıtlar; kanal sıralıdır.
+  const drainMarker = (): Promise<unknown> =>
+    rawSend('Runtime.evaluate', { expression: '1+1', returnByValue: true }, DRAIN_TIMEOUT_MS)
+
   const session: CdpDebuggerSession = {
     debugger: webContentsDebugger,
     attachedByUs,
     get wasDetached() {
       return wasDetached
     },
-    sendCommand: (method, params, timeoutMs = DEFAULT_COMMAND_TIMEOUT_MS) => {
-      let timer: NodeJS.Timeout | null = null
-      const timeout = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => {
-          // Zaman aşımı komutu iptal etmez; geç tamamlanma sonraki işlemi
-          // etkilemesin diye görünüm kısa süre karantinaya alınır.
-          if (viewId) {
-            quarantineUntilByView.set(viewId, Date.now() + TIMEOUT_QUARANTINE_MS)
-          }
-          reject(new Error('cdp_command_timeout'))
-        }, timeoutMs)
-        timer.unref?.()
-      })
-      return Promise.race([webContentsDebugger.sendCommand(method, params), timeout]).finally(
-        () => {
-          if (timer) clearTimeout(timer)
+    sendCommand: async (method, params, timeoutMs = DEFAULT_COMMAND_TIMEOUT_MS) => {
+      if (viewId && !isDrainVerified) {
+        try {
+          await drainMarker()
+        } catch {
+          throw new CdpSessionUnverifiedError()
         }
-      )
+        isDrainVerified = true
+        unverifiedViews.delete(viewId)
+      }
+      try {
+        return await rawSend(method, params, timeoutMs)
+      } catch (error) {
+        if (error instanceof Error && error.message === 'cdp_command_timeout') {
+          hasTimedOutCommand = true
+        }
+        throw error
+      }
     },
     evaluate: async (expression) => {
       const result = (await session.sendCommand(
@@ -180,9 +203,21 @@ export function acquireCdpDebugger(webContents: WebContents, viewId?: string): C
       if (result?.exceptionDetails) throw new Error('cdp_evaluate_failed')
       return result?.result?.value
     },
-    dispose: () => {
+    dispose: async () => {
       const wasDetachedDuringSession = wasDetached
       webContentsDebugger.removeListener('detach', onDetach)
+      // Zaman aşımı olmuşsa kapatmadan önce aynı kanalda drenaj doğrulanır;
+      // doğrulanamazsa görünüm zehirli işaretlenir ve sonraki mutasyonlar
+      // drenaj tamamlanmadan başlamaz.
+      if (hasTimedOutCommand && !wasDetachedDuringSession && webContentsDebugger.isAttached()) {
+        try {
+          await drainMarker()
+        } catch {
+          if (viewId) unverifiedViews.add(viewId)
+        }
+      } else if (hasTimedOutCommand && wasDetachedDuringSession && viewId) {
+        unverifiedViews.add(viewId)
+      }
       // Ara dönemde detach olduysa bağlı oturum artık bizimki olmayabilir
       // (harici yeniden bağlanma); eski işlem onu kapatmaz.
       if (attachedByUs && !wasDetachedDuringSession) {

@@ -21,6 +21,7 @@ import {
   canUseCdpText,
   clearComposerTag,
   createComposerToken,
+  hasAttachmentsPersisted,
   isComposerContinuityIntact,
   isTerminalCdpReason,
   isTerminalCdpResult,
@@ -179,13 +180,17 @@ export async function executeImageSendPipeline(
   /** Yok edilmiş webview dönüşü: iki kontrol noktasında da aynı sonuç ve o anki aşama. */
   const webviewDestroyedResult = (): SendImageResult => fail('webview_destroyed')
 
-  const failIfContinuityBroken = async (): Promise<SendImageResult | null> => {
+  const failIfComposerUnsafe = async (): Promise<SendImageResult | null> => {
     if (!hasUsedCdpImages) return null
-    if (await isComposerContinuityIntact(content, cdpComposerNodeId, resolved.currentUrl)) {
-      return null
+    if (!(await isComposerContinuityIntact(content, cdpComposerNodeId, resolved.currentUrl))) {
+      diagnostics.classification = await classifyAiSendError('composer_changed')
+      return fail('composer_changed')
     }
-    diagnostics.classification = await classifyAiSendError('composer_changed')
-    return fail('composer_changed')
+    if (!(await hasAttachmentsPersisted(content, cdpComposerNodeId, appliedFileNames))) {
+      diagnostics.classification = await classifyAiSendError('upload_incomplete')
+      return fail('upload_incomplete')
+    }
+    return null
   }
 
   const reportRepair = () => {
@@ -201,6 +206,7 @@ export async function executeImageSendPipeline(
   const clipboard = createClipboardRestore(diagnostics)
   /** CDP geçici dosya kiraları; gönderim bitince (başarı/iptal fark etmez) bırakılır. */
   const cdpUploadTokens: string[] = []
+  const appliedFileNames: string[] = []
   /** En az bir görsel CDP ile girdiyse bu gönderimde pano fallback'i kapanır. */
   let hasUsedCdpImages = false
   /** CDP kanıtlı uygulanmadıysa kalan görseller doğrudan pano yolunu kullanır. */
@@ -258,10 +264,8 @@ export async function executeImageSendPipeline(
       const imageDataUrl = imageDataUrls[i]
       if (!canUseContent(content, scheduledContent)) return webviewDestroyedResult()
 
-      // CDP yolu: görsel `DOM.setFileInputFiles` ile atanır, pano kullanılmaz.
-      // Kanıtlı uygulanmama (not_started/unsupported) yalnızca hiçbir görsel
-      // uygulanmadıysa pano yoluna düşürür; bir görsel bile girdiyse karışık
-      // yol mükerrer riski taşır ve gönderim partial/uncertain ile biter.
+      // CDP yolu panosuzdur; kanıtlı uygulanmama yalnız hiçbiri uygulanmadıysa
+      // pano yoluna düşürür, uygulanmış içerikte fallback yoktur.
       let hasCdpAppliedThisImage = false
       // Kimlik yalnızca odak betiğiyle bağlanır; öğe yenilenirse durulur.
       if (!isCdpImageUnsupported && cdpComposerToken && canUseCdpImage(content)) {
@@ -278,6 +282,9 @@ export async function executeImageSendPipeline(
           (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)
         )
         if (cdpResult?.uploadToken) cdpUploadTokens.push(cdpResult.uploadToken)
+        if (cdpResult?.status === 'applied' && cdpResult.fileName) {
+          appliedFileNames.push(cdpResult.fileName)
+        }
         if (cdpResult?.status === 'applied') {
           hasUsedCdpImages = true
           hasCdpAppliedThisImage = true
@@ -346,8 +353,7 @@ export async function executeImageSendPipeline(
           }
           if (!hasPasteSuccess) {
             if (!canUseContent(content, scheduledContent)) return webviewDestroyedResult()
-            // Native yapıştırma yanıtı beklenirken de iptal edilebilir; fallback de
-            // hedefe içerik yazar.
+            // Native yanıt beklenirken de iptal edilebilir; fallback de hedefe yazar.
             if (isContentCancelled(content)) return cancelledResult()
             const hasFallbackSucceeded = await safeContentPaste(content, { skipNative: true })
             if (hasFallbackSucceeded === null) {
@@ -398,8 +404,7 @@ export async function executeImageSendPipeline(
           }
         })
         if (!betweenPasteStep.success) {
-          // Yapıştırma sonrası alan hazır değil: kör bekleme yerine dur.
-          // Taslak korunur (caller), sessizce devam edilmez.
+          // Yapıştırma sonrası alan hazır değil: kör bekleme yerine durulur.
           return finish(betweenPasteStep.error)
         }
       }
@@ -439,9 +444,8 @@ export async function executeImageSendPipeline(
         resolved.aiConfig.appendPromptAfterPaste !== false &&
         shouldAppendPromptAfterPasteOption !== false
 
-      // Görseller CDP ile girdiyse prompt da aynı kanalla eklenir. Prompt
-      // kanıtlı uygulanmadıysa DOM prompt betiğine düşülür: görseller taslakta
-      // durur, prompt mükerrer yazılmaz. Partial/uncertain'da submit yapılmaz.
+      // Görseller CDP ile girdiyse prompt da aynı kanalla eklenir; kanıtlı
+      // uygulanmazsa DOM promptuna düşülür, partial/uncertain'da submit yok.
       let hasPromptAppliedViaCdp = false
       if (hasUsedCdpImages && canUseCdpText(content)) {
         if (isContentCancelled(content)) return cancelledResult()
@@ -494,7 +498,7 @@ export async function executeImageSendPipeline(
 
       if (hasUsedCdpImages && !hasPromptAppliedViaCdp) {
         if (isContentCancelled(content)) return cancelledResult()
-        const continuityFailure = await failIfContinuityBroken()
+        const continuityFailure = await failIfComposerUnsafe()
         if (continuityFailure) return continuityFailure
       }
 
@@ -548,7 +552,7 @@ export async function executeImageSendPipeline(
       )
     }
 
-    const submitContinuityFailure = await failIfContinuityBroken()
+    const submitContinuityFailure = await failIfComposerUnsafe()
     if (submitContinuityFailure) return submitContinuityFailure
     const submitReadyStep = await executePipelineStep<SendImageResult>({
       name: 'Submit_ready',
@@ -620,7 +624,7 @@ export async function executeImageSendPipeline(
       )
     }
 
-    const clickContinuityFailure = await failIfContinuityBroken()
+    const clickContinuityFailure = await failIfComposerUnsafe()
     if (clickContinuityFailure) return clickContinuityFailure
     const clickStep = await executePipelineStep<SendImageResult>({
       name: 'Click',
@@ -670,13 +674,9 @@ export async function executeImageSendPipeline(
       )
     )
   } finally {
-    // Restore'un kritik yolda gerçekten bloke ettiği süre ayrı ölçülür: settle
-    // ve IPC arka planda başlatıldığı için bu sayı genelde ~0'dır ve paralel
-    // kazancı (toplam restore süresi = clipboardRestoreMs) görünür kılar.
+    // Restore'un kritik yolda beklettiği süre ayrıca ölçülür.
     const restoreWaitStartedAt = nowMs()
-    // CDP-only gönderimde pano hiç ödünç alınmadı: restore çağrılmaz, kira
-    // bırakımı ise main process'teki yaşam döngüsü kurallarına bağlıdır.
-    // CDP hiç denenmediyse (odak hatası vb.) eski restore garantisi korunur.
+    // CDP-only'de pano ödünç alınmadı; CDP denenmediyse eski garanti korunur.
     if (hasBorrowedClipboard || !hasCdpTransferAttempted) {
       await clipboard.restore()
       diagnostics.timings.clipboardRestoreWaitMs = roundMs(nowMs() - restoreWaitStartedAt)
@@ -691,8 +691,7 @@ export async function executeImageSendPipeline(
     if (cdpComposerToken) {
       await clearComposerTag(content, cdpComposerToken, cdpComposerNodeId)
     }
-    // `attachDiagnostics` çıkış anında hesaplanan totalMs'i ez: `finally`
-    // (pano geri yükleme) pipeline'ın parçasıdır ve toplam süreye dahil olmalı.
+    // `finally` işleri toplam süreye dahildir.
     finalizeTotalMs(diagnostics, requestStartedAt)
   }
 }

@@ -53,6 +53,7 @@ function makeContent(
     focusNodeIds?: string[]
     previousComposerAlive?: boolean
     continuityOk?: boolean
+    attachmentsPresent?: boolean
   } = {}
 ) {
   const focusNodeIds = [...(options.focusNodeIds ?? [])]
@@ -66,6 +67,9 @@ function makeContent(
       async (script: string): Promise<ScriptResult | string | boolean | null> => {
         if (script.includes('__quizlabContinuityCheck')) {
           return options.continuityOk ?? true
+        }
+        if (script.includes('__quizlabAttachmentCheck')) {
+          return options.attachmentsPresent ?? true
         }
         if (script.startsWith('/*focus:')) {
           return {
@@ -490,6 +494,23 @@ describe('image pipeline CDP path', () => {
 
     expect(result).toMatchObject({ success: false, error: 'paste_failed', stage: 'partial' })
     expect(params.copyImageToClipboard).not.toHaveBeenCalled()
+  })
+
+  it('blocks submit when an accepted attachment disappears before submit', async () => {
+    const content = makeContent({ attachmentsPresent: false })
+    electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({
+      status: 'applied',
+      uploadToken: 'token-1',
+      fileName: 'quizlab-abc123.png'
+    })
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = imageParams(content, 1)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'upload_incomplete' })
+    const executedScripts = content.executeJavaScript.mock.calls.map(([script]) => script)
+    expect(executedScripts).not.toContain('/*click*/')
   })
 
   it('falls back to clipboard paste when CDP proves the first image never landed', async () => {

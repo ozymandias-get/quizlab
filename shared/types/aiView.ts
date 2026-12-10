@@ -252,6 +252,8 @@ export interface AiViewCdpTransferResult {
    * process kira süresini ve en geç TTL'i geçmeden dosyayı silmez.
    */
   uploadToken?: string
+  /** Bu aktarım için üretilen benzersiz geçici dosyanın adı (varsa). */
+  fileName?: string
   /** Metin içermeyen kısa makine kodu (örn. `composer_not_focused`). */
   reason?: string
 }
