@@ -57,8 +57,8 @@ const actionHandlers: {
 } = {
   generateFocusScript: (config) => generateFocusScript(config),
   generateClickSendScript: (config) => generateClickSendScript(config),
-  generateAutoSendScript: (config, text, submit, append) =>
-    generateAutoSendScript(config, text, submit, append === true),
+  generateAutoSendScript: (config, text, isSubmit, shouldAppend) =>
+    generateAutoSendScript(config, text, isSubmit, shouldAppend === true),
   generateValidateSelectorsScript: (config) => generateValidateSelectorsScript(config),
   generateWaitForSubmitReadyScript: (config, options) =>
     generateWaitForSubmitReadyScript(config, options)

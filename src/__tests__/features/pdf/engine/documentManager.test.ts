@@ -215,7 +215,7 @@ describe('createPdfDocumentManager', () => {
     })
   })
 
-  describe('reload', () => {
+  describe('when the document is reloaded', () => {
     it('re-loads the last requested source and destroys the task it replaced', async () => {
       const docA = makeDocument(1)
       const docB = makeDocument(2)
@@ -277,7 +277,7 @@ describe('createPdfDocumentManager', () => {
     })
   })
 
-  describe('destroy', () => {
+  describe('when the manager is destroyed', () => {
     it('destroys the active task, drops the document, and is idempotent', async () => {
       const task = resolvedTask(makeDocument())
       mocks.getDocument.mockReturnValue(task)

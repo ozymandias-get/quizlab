@@ -94,7 +94,7 @@ export const getBaseHelpers = (ambiguousSelectorBehavior: 'pick' | 'reject') => 
         return unique;
     };
 
-    const createSelectorDiagnostics = (selector, interactiveRequired = false) => ({
+    const createSelectorDiagnostics = (selector, shouldRequireInteractive = false) => ({
         requestedSelector: selector || null,
         matchedSelector: null,
         strategy: 'none',
@@ -102,7 +102,7 @@ export const getBaseHelpers = (ambiguousSelectorBehavior: 'pick' | 'reject') => 
         waitIterations: 0,
         cacheHits: 0,
         cacheInvalidations: 0,
-        interactiveRequired
+        interactiveRequired: shouldRequireInteractive
     });
 
     const createDiagnostics = (kind, options = {}) => ({

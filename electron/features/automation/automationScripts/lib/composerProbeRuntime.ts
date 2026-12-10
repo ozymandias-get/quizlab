@@ -121,9 +121,9 @@ export const composerProbeWriteHelpers = `
              * the composer region is treated as send-like. Blocklisted controls
              * (mic, attach, menu, stop, ...) never qualify.
              */
-            const isProbeSendControl = (control, region, forceContained) => {
+            const isProbeSendControl = (control, region, shouldForceContained) => {
                 if (!control || !region || !isProbeControlUsable(control)) return false;
-                if (!forceContained) {
+                if (!shouldForceContained) {
                     let isContained = false;
                     try { isContained = region === control || region.contains(control); } catch (_) {}
                     if (!isContained) return false;
@@ -255,12 +255,12 @@ export const composerProbeWriteHelpers = `
                 );
             };
 
-            const writeProbeText = (element, text, focus) => {
+            const writeProbeText = (element, text, shouldFocus) => {
                 const isEditable = Boolean(
                     element.isContentEditable || element.getAttribute('contenteditable') === 'true'
                 );
                 // Cleanup must never pull focus back into the composer.
-                if (focus !== false && typeof element.focus === 'function') element.focus();
+                if (shouldFocus !== false && typeof element.focus === 'function') element.focus();
                 if (!isEditable) {
                     const setter = resolveNativeValueSetter(element);
                     if (setter) setter.call(element, text);

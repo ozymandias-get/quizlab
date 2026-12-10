@@ -48,11 +48,11 @@ export const fallbackPipeline = `    /**
                     }
 
                     const confidence = computeConfidenceScore(candidate, kind, config);
-                    const rejected =
+                    const isRejected =
                         confidence.level === 'low' ||
                         (confidence.level === 'medium' && depth < 2);
 
-                    if (!rejected) {
+                    if (!isRejected) {
                         diagnostics.confidenceScore = confidence.score;
                         diagnostics.confidenceLevel = confidence.level;
                         resolved = {

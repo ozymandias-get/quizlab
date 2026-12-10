@@ -268,10 +268,10 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                         isOwnWrite = true;
                         writeProbeText(composerEl, '', false);
                         isOwnWrite = false;
-                        const cleared =
+                        const isCleared =
                             normalizeComposerText(composerEl) === '' &&
                             !hasMeaningfulComposerContent(composerEl);
-                        cleanup = cleared
+                        cleanup = isCleared
                             ? hasUserSendAttempt
                                 ? 'cleared_after_interaction'
                                 : 'cleared'
@@ -325,9 +325,9 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
             }
 
             const first = attempts[0] || null;
-            const found = attempts.length > 0;
+            const hasFoundMatch = attempts.length > 0;
             return {
-                success: found,
+                success: hasFoundMatch,
                 action: 'verify_locator',
                 field: '${input.field}',
                 href: String(location.href || ''),
@@ -339,7 +339,7 @@ const generateVerifyLocatorScript = (input: VerifyLocatorInput): string => {
                 diagnostics: finalizeDiagnostics(
                     diagnostics,
                     scriptStartedAt,
-                    found ? null : '${input.field}_not_found'
+                    hasFoundMatch ? null : '${input.field}_not_found'
                 )
             };
 `

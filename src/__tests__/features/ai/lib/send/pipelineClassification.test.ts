@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createSendContentMock, makePipelineParams } from './sharedTestHelpers'
 
 describe('pipeline error classification integration', () => {
-  describe('classifyAiSendError', () => {
+  describe('when an error is classified', () => {
     it('classifies arbitrary framework noise as unknown', async () => {
       const cls = await classifyAiSendError('Illegal invocation')
       expect(cls.category).toBe('unknown')
@@ -19,7 +19,7 @@ describe('pipeline error classification integration', () => {
     })
   })
 
-  describe('executePipelineStep attaches classification to diagnostics', () => {
+  describe('when a failed send step is classified', () => {
     it.each([
       [
         'input_not_found',

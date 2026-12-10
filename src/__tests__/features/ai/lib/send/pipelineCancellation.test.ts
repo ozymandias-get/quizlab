@@ -260,7 +260,7 @@ describe('per-content cancellation', () => {
     })
   })
 
-  describe('executePipelineStep respects cancellation', () => {
+  describe('when a send step is cancelled', () => {
     it('returns cancelled error before executing script when flag is set', async () => {
       const content = createSendContentMock({ success: true })
       cancelContentSends(content)

@@ -698,7 +698,7 @@ describe('usePdfCaptureActions fallback ladder', () => {
   // The area path never touches PDF.js: it hands the main process a screen
   // rectangle. It still has to carry the page the reader is on, or the crop is
   // filed against the wrong page.
-  describe('handleAreaScreenshot', () => {
+  describe('when an area screenshot is requested', () => {
     it('forwards the live page to the main process and offers nothing itself', () => {
       const { result } = renderHook(() =>
         usePdfCaptureActions({

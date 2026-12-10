@@ -23,7 +23,7 @@ describe('safeAiAccentColor', () => {
     ['an undefined value', undefined, DEFAULT_ACCENT],
     ['hex without the leading hash', 'ff0000', DEFAULT_ACCENT],
     ['a hex longer than 6 digits', '#1234567', DEFAULT_ACCENT]
-  ])('safeAiAccentColor on %s', (_case, input, expected) => {
+  ])('returns a safe accent color for %s', (_case, input, expected) => {
     expect(safeAiAccentColor(input)).toBe(expected)
   })
 })

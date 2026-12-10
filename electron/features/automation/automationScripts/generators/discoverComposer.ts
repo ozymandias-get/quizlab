@@ -364,10 +364,10 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                         isOwnWrite = true;
                         writeProbeText(composerEl, '', false);
                         isOwnWrite = false;
-                        const cleared =
+                        const isCleared =
                             normalizeComposerText(composerEl) === '' &&
                             !hasMeaningfulComposerContent(composerEl);
-                        cleanup = cleared
+                        cleanup = isCleared
                             ? hasUserInterference
                                 ? 'cleared_after_interaction'
                                 : hasNavigated
@@ -406,7 +406,7 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
                     );
                 }
             }
-            const safe =
+            const isSafe =
                 cleanup === 'cleared' &&
                 !hasNavigated &&
                 !hasUserSendAttempt &&
@@ -425,7 +425,7 @@ export function generateDiscoverComposerScript(input: DiscoverComposerInput = {}
             // Cleanup is the precondition for saving anything. Without a
             // confirmed clear the button observed during the probe may have
             // belonged to a state that no longer exists, so it is withheld.
-            if (!safe) {
+            if (!isSafe) {
                 stat.button = null;
                 stat.buttonEvidence = null;
                 stat.pairEvidence = null;

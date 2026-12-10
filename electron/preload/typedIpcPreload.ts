@@ -62,10 +62,10 @@ export async function unwrapIpcResult<T>(promise: Promise<IpcResult<T>>): Promis
 
 export function onEvent<C extends IpcEventChannel>(
   channel: C,
-  callback: (...args: IpcEventMap[C]['args']) => void
+  eventListener: (...args: IpcEventMap[C]['args']) => void
 ): () => void {
   const handleIpcInvoke = (_event: Electron.IpcRendererEvent, ...args: unknown[]) => {
-    callback(...(args as IpcEventMap[C]['args']))
+    eventListener(...(args as IpcEventMap[C]['args']))
   }
   ipcRenderer.on(channel, handleIpcInvoke)
   return () => ipcRenderer.removeListener(channel, handleIpcInvoke)

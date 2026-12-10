@@ -238,10 +238,10 @@ export const selectorRepairRuntime =
     const __annotateSelectorResolution = (diagnostics, kind, result, config) => {
         if (!diagnostics || !result || !result.element) return null;
         const strategy = String(result.strategy || 'none');
-        const recovered = __isRecoveryStrategy(strategy);
-        diagnostics.recovered = recovered;
+        const isRecovered = __isRecoveryStrategy(strategy);
+        diagnostics.recovered = isRecovered;
 
-        if (!recovered) {
+        if (!isRecovered) {
             diagnostics.repairEligible = false;
             diagnostics.repairReason = 'not_recovered';
             return null;
@@ -254,13 +254,13 @@ export const selectorRepairRuntime =
         );
 
         const stableSelector = __buildStableSelector(result.element, kind);
-        const interactive = isReadyForInteraction(result.element);
+        const isInteractive = isReadyForInteraction(result.element);
 
         // Bounded adjustment on top of the canonical score; see
         // REPAIR_SCORE_BONUS_* in shared/selectorRepair/ for the rationale.
         let bonus = 0;
         if (stableSelector) bonus += REPAIR_SCORE_BONUS_STABLE_SELECTOR;
-        if (interactive) bonus += REPAIR_SCORE_BONUS_INTERACTIVE;
+        if (isInteractive) bonus += REPAIR_SCORE_BONUS_INTERACTIVE;
         if (bonus > REPAIR_SCORE_BONUS_MAX) bonus = REPAIR_SCORE_BONUS_MAX;
 
         const confidence = {
@@ -277,8 +277,8 @@ export const selectorRepairRuntime =
             ? REPAIR_BUTTON_MIN_SELECTOR_PRIORITY
             : REPAIR_INPUT_MIN_SELECTOR_PRIORITY;
 
-        const unstable = __isGeneratedClassSelector(stableSelector);
-        diagnostics.unstableSelector = unstable;
+        const isUnstable = __isGeneratedClassSelector(stableSelector);
+        diagnostics.unstableSelector = isUnstable;
 
         const buttonLookup = config && config.button;
         const matchedSelector = result.matchedSelector;
@@ -299,7 +299,7 @@ export const selectorRepairRuntime =
         } else if (typeof result.scoreGap === 'number' && result.scoreGap < REPAIR_MIN_AUTO_REPAIR_SCORE_GAP) {
             diagnostics.ambiguous = true;
             reason = 'ambiguous_candidates';
-        } else if (unstable) {
+        } else if (isUnstable) {
             reason = 'unstable_selector';
         } else if (priority < requiredPriority) {
             reason = 'no_stable_selector';
@@ -329,9 +329,9 @@ export const selectorRepairRuntime =
      * input, a successful submit/click for the button. A validation run or a
      * bare element lookup is deliberately not enough.
      */
-    const __finalizeSelectorRepair = (diagnostics, kind, operationSucceeded) => {
+    const __finalizeSelectorRepair = (diagnostics, kind, isOperationSucceeded) => {
         if (!diagnostics) return null;
-        diagnostics.operationSucceeded = operationSucceeded === true;
+        diagnostics.operationSucceeded = isOperationSucceeded === true;
         if (diagnostics.operationSucceeded && diagnostics.recovered === true) {
             return {
                 strategy: diagnostics.strategy,

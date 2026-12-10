@@ -231,15 +231,15 @@ ${resolveWithFallbackRuntime}
                 fingerprint.text,
                 ...(Array.isArray(fingerprint.classTokens) ? fingerprint.classTokens : [])
             ];
-            const actualIsNonSend = __stagedHasSignal(
+            const hasNonSendSignal = __stagedHasSignal(
                 __STAGED_NON_SEND_CONTROL_PATTERN,
                 actualSignals
             );
-            const actualIsSend = __stagedHasSignal(__STAGED_SEND_LIKE_PATTERN, actualSignals);
-            if (actualIsNonSend && !actualIsSend) return 'strong_conflict';
+            const hasSendSignal = __stagedHasSignal(__STAGED_SEND_LIKE_PATTERN, actualSignals);
+            if (hasNonSendSignal && !hasSendSignal) return 'strong_conflict';
             if (
                 semanticMatches === 0 &&
-                actualIsSend &&
+                hasSendSignal &&
                 __stagedHasSignal(__STAGED_SEND_LIKE_PATTERN, expectedSignals)
             ) {
                 semanticMatches += 1;
@@ -255,15 +255,15 @@ ${resolveWithFallbackRuntime}
             semanticMatches === 0 &&
             semanticConflicts === 0
         ) {
-            const sharedClasses = Array.isArray(fingerprint.classTokens)
+            const hasSharedClasses = Array.isArray(fingerprint.classTokens)
                 ? fingerprint.classTokens.some((token) => element.classList && element.classList.contains(token))
                 : false;
             const hasTextboxRoleOnBothSides =
                 normalize(attr('role')) === 'textbox' && normalize(fingerprint.role) === 'textbox';
             const isEditableOnBothSides = fingerprint.contentEditable === true && isEditable;
             if (
-                (isEditableOnBothSides && hasTextboxRoleOnBothSides && sharedClasses) ||
-                (actualTag === 'textarea' && sharedClasses)
+                (isEditableOnBothSides && hasTextboxRoleOnBothSides && hasSharedClasses) ||
+                (actualTag === 'textarea' && hasSharedClasses)
             ) {
                 semanticMatches += 1;
             }

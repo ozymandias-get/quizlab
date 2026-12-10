@@ -77,7 +77,7 @@ describe('panHelpers', () => {
     })
   })
 
-  describe('getScrollableAncestor', () => {
+  describe('when looking up a scrollable ancestor in a container tree', () => {
     let root: HTMLElement
     let inner: HTMLElement
     let leaf: HTMLElement
@@ -139,7 +139,7 @@ describe('panHelpers', () => {
     })
   })
 
-  describe('getInnerContainerFallback', () => {
+  describe('when looking for the native page viewport fallback', () => {
     afterEach(() => {
       document.body.innerHTML = ''
     })

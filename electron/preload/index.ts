@@ -6,8 +6,8 @@ import { IPC_CHANNELS } from '../../shared/constants/ipcChannels.js'
 import { onEvent, typedInvoke, unwrapIpcResult } from './typedIpcPreload.js'
 
 const electronApi: ElectronApi = {
-  getAiRegistry: (forceRefresh?) =>
-    unwrapIpcResult(typedInvoke(IPC_CHANNELS.GET_AI_REGISTRY, forceRefresh)),
+  getAiRegistry: (shouldForceRefresh?) =>
+    unwrapIpcResult(typedInvoke(IPC_CHANNELS.GET_AI_REGISTRY, shouldForceRefresh)),
   automation: {
     generateFocusScript: (config) =>
       unwrapIpcResult(
@@ -17,15 +17,15 @@ const electronApi: ElectronApi = {
       unwrapIpcResult(
         typedInvoke(IPC_CHANNELS.GET_AUTOMATION_SCRIPTS, 'generateClickSendScript', config)
       ),
-    generateAutoSendScript: (config, text, submit, append) =>
+    generateAutoSendScript: (config, text, isSubmit, shouldAppend) =>
       unwrapIpcResult(
         typedInvoke(
           IPC_CHANNELS.GET_AUTOMATION_SCRIPTS,
           'generateAutoSendScript',
           config,
           text,
-          submit,
-          append === true
+          isSubmit,
+          shouldAppend === true
         )
       ),
     generateValidateSelectorsScript: (config) =>
@@ -55,8 +55,8 @@ const electronApi: ElectronApi = {
       return ''
     }
   },
-  onShellOpenPdf: (callback) =>
-    onEvent(IPC_CHANNELS.OPEN_PDF_FROM_SHELL, (filePath) => callback(filePath)),
+  onShellOpenPdf: (filePathCallback) =>
+    onEvent(IPC_CHANNELS.OPEN_PDF_FROM_SHELL, (filePath) => filePathCallback(filePath)),
   notifyShellPdfReady: () => ipcRenderer.send(IPC_CHANNELS.SHELL_PDF_READY),
   shellIntegration: {
     getStatus: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.SHELL_INTEGRATION_STATUS)),
@@ -87,7 +87,8 @@ const electronApi: ElectronApi = {
   getAiConfig: (hostname?) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.GET_AI_CONFIG, hostname)),
   deleteAiConfig: (hostname) =>
     unwrapIpcResult(typedInvoke(IPC_CHANNELS.DELETE_AI_CONFIG, hostname)),
-  onAiConfigChanged: (callback) => onEvent(IPC_CHANNELS.AI_CONFIG_CHANGED, callback),
+  onAiConfigChanged: (hostnameCallback) =>
+    onEvent(IPC_CHANNELS.AI_CONFIG_CHANGED, hostnameCallback),
   addCustomAi: (input) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.ADD_CUSTOM_AI, input)),
   deleteCustomAi: (id) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.DELETE_CUSTOM_AI, id)),
 
@@ -98,12 +99,12 @@ const electronApi: ElectronApi = {
 
   siteSession: {
     list: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.SITE_SESSION_LIST)),
-    setEnabled: (siteId, enabled) =>
-      unwrapIpcResult(typedInvoke(IPC_CHANNELS.SITE_SESSION_SET_ENABLED, siteId, enabled)),
+    setEnabled: (siteId, isEnabled) =>
+      unwrapIpcResult(typedInvoke(IPC_CHANNELS.SITE_SESSION_SET_ENABLED, siteId, isEnabled)),
     clear: (siteId) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.SITE_SESSION_CLEAR, siteId)),
     selectExtensionProfile: (profileId) =>
       unwrapIpcResult(typedInvoke(IPC_CHANNELS.SITE_SESSION_SELECT_EXTENSION_PROFILE, profileId)),
-    onChanged: (callback) => onEvent(IPC_CHANNELS.SITE_SESSION_CHANGED, callback)
+    onChanged: (resultCallback) => onEvent(IPC_CHANNELS.SITE_SESSION_CHANGED, resultCallback)
   },
 
   nativeMessaging: {
@@ -115,10 +116,14 @@ const electronApi: ElectronApi = {
       unwrapIpcResult(typedInvoke(IPC_CHANNELS.NATIVE_MESSAGING_REMOVE_PROFILE, profileId)),
     renameProfile: (profileId, name) =>
       unwrapIpcResult(typedInvoke(IPC_CHANNELS.NATIVE_MESSAGING_RENAME_PROFILE, profileId, name)),
-    onExtensionConnected: (callback) =>
-      onEvent(IPC_CHANNELS.NATIVE_MESSAGING_EXTENSION_CONNECTED, () => callback()),
-    onExtensionDisconnected: (callback) =>
-      onEvent(IPC_CHANNELS.NATIVE_MESSAGING_EXTENSION_DISCONNECTED, () => callback())
+    onExtensionConnected: (extensionConnectedCallback) =>
+      onEvent(IPC_CHANNELS.NATIVE_MESSAGING_EXTENSION_CONNECTED, () =>
+        extensionConnectedCallback()
+      ),
+    onExtensionDisconnected: (extensionDisconnectedCallback) =>
+      onEvent(IPC_CHANNELS.NATIVE_MESSAGING_EXTENSION_DISCONNECTED, () =>
+        extensionDisconnectedCallback()
+      )
   },
 
   aiView: {
@@ -142,7 +147,7 @@ const electronApi: ElectronApi = {
     // Geometry and visibility are fire-and-forget: a resize drag emits them at
     // animation-frame rate and must never queue behind an invoke round trip.
     syncHost: (request) => ipcRenderer.send(IPC_CHANNELS.AI_VIEW_SYNC_HOST, request),
-    onEvent: (callback) => onEvent(IPC_CHANNELS.AI_VIEW_EVENT, callback)
+    onEvent: (eventCallback) => onEvent(IPC_CHANNELS.AI_VIEW_EVENT, eventCallback)
   },
 
   toastOverlay: {
@@ -150,15 +155,17 @@ const electronApi: ElectronApi = {
     // The store stays in the main renderer; the overlay is a presentation mirror.
     sync: (state) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_SYNC, state),
     resize: (height) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_RESIZE, height),
-    interaction: (paused) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, paused),
+    interaction: (isPaused) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, isPaused),
     intent: (intent) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_INTENT, intent),
     requestState: () => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_REQUEST_STATE),
     notifyReady: () => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_READY, true),
-    onState: (callback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_STATE, callback),
-    onReady: (callback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_READY, callback),
-    onIntent: (callback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_INTENT, callback),
-    onInteraction: (callback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, callback),
-    onUnavailable: (callback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_UNAVAILABLE, callback)
+    onState: (stateCallback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_STATE, stateCallback),
+    onReady: (readyCallback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_READY, readyCallback),
+    onIntent: (intentCallback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_INTENT, intentCallback),
+    onInteraction: (interactionCallback) =>
+      onEvent(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, interactionCallback),
+    onUnavailable: (unavailableCallback) =>
+      onEvent(IPC_CHANNELS.TOAST_OVERLAY_UNAVAILABLE, unavailableCallback)
   },
 
   log: (level, message, timestamp) => {

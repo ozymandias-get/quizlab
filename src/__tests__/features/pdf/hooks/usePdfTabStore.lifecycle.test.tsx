@@ -170,7 +170,7 @@ describe('usePdfTabStore - opening PDFs', () => {
   // The viewer session key is what makes the PDF viewer remount when the reader
   // picks up a genuinely different document. Refreshing the file metadata must
   // not churn it, or every "open recent" would reset the reader's zoom and page.
-  describe('viewerSessionKey', () => {
+  describe('when a tab is reopened at the same path', () => {
     beforeEach(() => {
       randomUUID
         .mockReturnValueOnce('new-tab-id')

@@ -241,12 +241,12 @@ export const cachingHelpers = `    const CACHE_TTL_MS = 86400000;
         // Marker selectors (fingerprint:…, semantic:auto, …) are not CSS and
         // are skipped — they never invalidate on uncertainty.
         try {
-            const functional = isCacheFunctionallyValid(
+            const isFunctional = isCacheFunctionallyValid(
                 element,
                 entry.matchedSelector,
                 getCacheEntryFingerprint(lookup, entry.matchedSelector, entry.repairEvidence)
             );
-            if (!functional) {
+            if (!isFunctional) {
                 invalidateCacheEntry(kind, lookup, diagnostics);
                 return null;
             }

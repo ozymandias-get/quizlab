@@ -281,8 +281,8 @@ export async function importExternalCookies(
   let failed = outcomes.length - imported + refusedCount
 
   const incoming: IncomingCookieIdentity[] = []
-  for (const [index, outcome] of outcomes.entries()) {
-    if (!outcome) continue
+  for (const [index, hasBeenWritten] of outcomes.entries()) {
+    if (!hasBeenWritten) continue
     const write = writes[index]
     const host = domainHost(write.domain)
     incoming.push({

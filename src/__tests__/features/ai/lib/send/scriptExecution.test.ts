@@ -52,7 +52,7 @@ describe('scriptExecution', () => {
     expect(cloned?.input).not.toBe(input.input)
   })
 
-  describe('isContentDestroyedError', () => {
+  describe('when an error reports destroyed content', () => {
     it('detects Electron destroyed-content messages', () => {
       expect(isContentDestroyedError(new Error('Error: WebContents was destroyed'))).toBe(true)
       expect(isContentDestroyedError('Object has been destroyed')).toBe(true)
@@ -71,7 +71,7 @@ describe('scriptExecution', () => {
     })
   })
 
-  describe('executeContentScript', () => {
+  describe('when a content script runs', () => {
     const makeController = (executeJavaScript: () => Promise<unknown>): AiContentController =>
       ({
         executeJavaScript,
