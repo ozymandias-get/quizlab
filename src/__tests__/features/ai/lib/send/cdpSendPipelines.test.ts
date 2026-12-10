@@ -46,7 +46,7 @@ vi.mock('@shared/lib/electronApi', () => ({
 
 type ScriptResult = Record<string, unknown>
 
-function makeContent(options: { clickResult?: ScriptResult; tagResult?: string | null } = {}) {
+function makeContent(options: { clickResult?: ScriptResult; omitComposerToken?: boolean } = {}) {
   const surface = {
     viewId: 'tab-1',
     focus: vi.fn().mockResolvedValue(undefined),
@@ -54,8 +54,17 @@ function makeContent(options: { clickResult?: ScriptResult; tagResult?: string |
     isDestroyed: vi.fn(() => false),
     getURL: vi.fn(() => 'https://chatgpt.com/'),
     executeJavaScript: vi.fn(async (script: string): Promise<ScriptResult | string | null> => {
+      if (script.startsWith('/*focus:')) {
+        return {
+          success: true,
+          composerToken: options.omitComposerToken
+            ? null
+            : script.slice('/*focus:'.length).replace('*/', ''),
+          diagnostics: {}
+        }
+      }
       if (script.includes('data-quizlab-cdp-composer')) {
-        return options.tagResult === undefined ? 'qztoken123456' : options.tagResult
+        return 'qztoken123456'
       }
       if (script === '/*click*/') {
         return options.clickResult ?? { success: true, submitOutcome: 'observed', diagnostics: {} }
@@ -89,7 +98,7 @@ function textParams(content: AiContentController, autoSend: boolean) {
     diagnostics: { timings: {} } as never,
     canUseContent: () => true,
     generateAutoSendScript: vi.fn().mockResolvedValue('/*send*/'),
-    generateFocusScript: vi.fn().mockResolvedValue('/*focus*/'),
+    generateFocusScript: vi.fn(async (_config: unknown, token?: string) => `/*focus:${token}*/`),
     generateClickSendScript: vi.fn().mockResolvedValue('/*click*/')
   } as unknown as Parameters<typeof executeTextSendPipeline>[0] & {
     generateAutoSendScript: ReturnType<typeof vi.fn>
@@ -97,7 +106,7 @@ function textParams(content: AiContentController, autoSend: boolean) {
   }
 }
 
-function imageParams(content: AiContentController, imageCount: number) {
+function imageParams(content: AiContentController, imageCount: number, autoSend = true) {
   return {
     contentRef: { current: content },
     content,
@@ -112,13 +121,13 @@ function imageParams(content: AiContentController, imageCount: number) {
       { length: imageCount },
       (_, index) => `data:image/png;base64,AA${index}`
     ),
-    effectiveAutoSend: true,
+    effectiveAutoSend: autoSend,
     requestStartedAt: Date.now(),
     diagnostics: { timings: {} } as never,
     canUseContent: () => true,
     copyImageToClipboard: vi.fn().mockResolvedValue(true),
     generateAutoSendScript: vi.fn().mockResolvedValue('/*prompt*/'),
-    generateFocusScript: vi.fn().mockResolvedValue('/*focus*/'),
+    generateFocusScript: vi.fn(async (_config: unknown, token?: string) => `/*focus:${token}*/`),
     generateWaitForSubmitReadyScript: vi.fn().mockResolvedValue('/*ready*/'),
     generateClickSendScript: vi.fn().mockResolvedValue('/*click*/')
   } as unknown as Parameters<typeof executeImageSendPipeline>[0] & {
@@ -158,7 +167,7 @@ describe('text pipeline CDP path', () => {
       viewId: 'tab-1',
       text: 'Merhaba',
       append: true,
-      composerToken: 'qztoken123456'
+      composerToken: expect.stringMatching(/^qz[a-f0-9]+$/)
     })
     expect(params.generateAutoSendScript).not.toHaveBeenCalled()
     expect(result.diagnostics?.transferEngine).toBe('cdp')
@@ -237,8 +246,8 @@ describe('text pipeline CDP path', () => {
     expect(params.generateAutoSendScript).not.toHaveBeenCalled()
   })
 
-  it('skips CDP entirely when the composer cannot be tagged', async () => {
-    const content = makeContent({ tagResult: null })
+  it('skips CDP entirely when the focus script does not bind the token', async () => {
+    const content = makeContent({ omitComposerToken: true })
     electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
     const params = textParams(content, true)
 
@@ -264,7 +273,7 @@ describe('text pipeline CDP path', () => {
   it('does not call CDP at all when cancellation lands during the focus script', async () => {
     const content = makeContent()
     content.executeJavaScript.mockImplementation(async (script: string) => {
-      if (script === '/*focus*/') cancelContentSends(content)
+      if (script.startsWith('/*focus:')) cancelContentSends(content)
       return { success: true, submitOutcome: 'observed', diagnostics: {} }
     })
     electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
@@ -320,6 +329,32 @@ describe('image pipeline CDP path', () => {
       disposition: 'consumed'
     })
     expect(result.diagnostics?.transferEngine).toBe('cdp')
+  })
+
+  it('verifies upload readiness before reporting a staged CDP send', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({
+      status: 'applied',
+      uploadToken: 'token-1'
+    })
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = imageParams(content, 1, false)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result).toMatchObject({
+      success: true,
+      mode: 'paste_and_prompt',
+      submitOutcome: 'input_only',
+      stage: 'applied'
+    })
+    const executedScripts = content.executeJavaScript.mock.calls.map(([script]) => script)
+    expect(executedScripts).toContain('/*ready*/')
+    expect(executedScripts).not.toContain('/*click*/')
+    // Staged dönüşte tüketim kanıtı yok: kira consumed işaretlenmez.
+    expect(electronApiMocks.aiView.releaseCdpUpload).toHaveBeenCalledWith({
+      uploadToken: 'token-1'
+    })
   })
 
   it('falls back to clipboard paste when CDP proves the first image never landed', async () => {

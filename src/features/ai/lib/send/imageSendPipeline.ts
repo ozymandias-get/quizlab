@@ -20,8 +20,8 @@ import {
   canUseCdpImage,
   canUseCdpText,
   clearComposerTag,
-  releaseCdpUpload,
-  tagFocusedComposer
+  createComposerToken,
+  releaseCdpUpload
 } from './cdpTransfer'
 import {
   acquireClipboardLease,
@@ -57,7 +57,10 @@ interface ImageSendPipelineParams extends SendContextParams {
   canUseContent: (content: AiContentController, expected?: AiContentController | null) => boolean
   copyImageToClipboard: (imageDataUrl: string, scope?: string) => Promise<boolean>
   generateAutoSendScript: GenerateAutoSendScript
-  generateFocusScript: (config: ReturnType<typeof toAutomationConfig>) => Promise<string | null>
+  generateFocusScript: (
+    config: ReturnType<typeof toAutomationConfig>,
+    composerToken?: string
+  ) => Promise<string | null>
   generateWaitForSubmitReadyScript: (params: {
     config: ReturnType<typeof toAutomationConfig>
     options?: { timeoutMs?: number; settleMs?: number; minimumWaitMs?: number }
@@ -205,8 +208,9 @@ export async function executeImageSendPipeline(
   /** Odak betiğiyle çözülmüş composer'ın kimlik etiketi; CDP kapsamı bununla sınırlıdır. */
   let cdpComposerToken: string | null = null
   /**
-   * Submit-ready doğrulandıysa site dosyaları tüketmiştir; kira bırakımı
-   * `consumed` işaretlenir. Aksi halde muhafazakâr yaşam döngüsü korunur.
+   * Teslimat gözlemlendiğinde site dosyaları tüketmiştir; kira bırakımı
+   * `consumed` işaretlenir. Submit-ready tek başına yeterli değildir;
+   * aksi halde muhafazakâr yaşam döngüsü korunur.
    */
   let cdpUploadDisposition: 'consumed' | undefined
 
@@ -219,6 +223,10 @@ export async function executeImageSendPipeline(
       reportSuppressedError('imageSend.contentFocus', { cause: err })
     }
 
+    // Kimlik gönderim başına üretilir; odak betiği çözdüğü öğeyi aynı betik
+    // içinde etiketler ve doğrulamasını döndürür.
+    const initialComposerToken = createComposerToken()
+    let taggedInitialToken: string | null = null
     const focusStep = await executePipelineStep<SendImageResult>({
       name: 'Focus',
       content,
@@ -226,13 +234,17 @@ export async function executeImageSendPipeline(
       diagnostics,
       requestStartedAt,
       canUseContent,
-      generateScript: () => generateFocusScript(toAutomationConfig(resolved.aiConfig)),
+      generateScript: () =>
+        generateFocusScript(toAutomationConfig(resolved.aiConfig), initialComposerToken),
       onTiming: (ms) => (diagnostics.timings.focusScriptGenerationMs = ms),
       onExecuteTiming: (ms) => (diagnostics.timings.focusExecuteJavaScriptMs = ms),
-      onResult: (res) => (diagnostics.focusScript = cloneScriptDiagnostics(res?.diagnostics))
+      onResult: (res) => {
+        diagnostics.focusScript = cloneScriptDiagnostics(res?.diagnostics)
+        taggedInitialToken = res?.composerToken ?? null
+      }
     })
     if (!focusStep.success) return finish(focusStep.error)
-    cdpComposerToken = await tagFocusedComposer(content)
+    cdpComposerToken = taggedInitialToken === initialComposerToken ? initialComposerToken : null
 
     // Tüm görseller sırayla yapıştırılır — ara submit yok.
     const pasteStartedAt = nowMs()
@@ -245,14 +257,9 @@ export async function executeImageSendPipeline(
       // uygulanmadıysa pano yoluna düşürür; bir görsel bile girdiyse karışık
       // yol mükerrer riski taşır ve gönderim partial/uncertain ile biter.
       let hasCdpAppliedThisImage = false
-      // Kimlik gönderim başına bir kez (odak sonrası) bağlanır; döngü içinde
-      // yeniden etiketleme yapılmaz. Öğe yenilenirse main token'ı bulamaz ve
-      // işlem güvenli tarafta biter, başka composer'a geçilmez.
-      if (!isCdpImageUnsupported && !cdpComposerToken && canUseCdpImage(content)) {
-        if (isContentCancelled(content)) return cancelledResult()
-        cdpComposerToken = await tagFocusedComposer(content)
-        if (!cdpComposerToken) isCdpImageUnsupported = true
-      }
+      // Kimlik yalnızca odak betiğiyle bağlanır; döngü içinde yeniden
+      // etiketleme yapılmaz. Öğe yenilenirse main token'ı bulamaz ve işlem
+      // güvenli tarafta biter, başka composer'a geçilmez.
       if (!isCdpImageUnsupported && cdpComposerToken && canUseCdpImage(content)) {
         if (isContentCancelled(content)) return cancelledResult()
         hasCdpTransferAttempted = true
@@ -397,6 +404,8 @@ export async function executeImageSendPipeline(
 
     // Prompt yalnızca bir kez.
     if (effectivePromptText) {
+      const refocusComposerToken = createComposerToken()
+      let taggedRefocusToken: string | null = null
       const refocusStep = await executePipelineStep<SendImageResult>({
         name: 'Focus',
         content,
@@ -404,10 +413,14 @@ export async function executeImageSendPipeline(
         diagnostics,
         requestStartedAt,
         canUseContent,
-        generateScript: () => generateFocusScript(toAutomationConfig(resolved.aiConfig)),
+        generateScript: () =>
+          generateFocusScript(toAutomationConfig(resolved.aiConfig), refocusComposerToken),
         onTiming: (ms) => (diagnostics.timings.refocusScriptGenerationMs = ms),
         onExecuteTiming: (ms) => (diagnostics.timings.refocusExecuteJavaScriptMs = ms),
-        onResult: (res) => (diagnostics.refocusScript = cloneScriptDiagnostics(res?.diagnostics))
+        onResult: (res) => {
+          diagnostics.refocusScript = cloneScriptDiagnostics(res?.diagnostics)
+          taggedRefocusToken = res?.composerToken ?? null
+        }
       })
       if (!refocusStep.success) return finish(refocusStep.error)
 
@@ -424,7 +437,11 @@ export async function executeImageSendPipeline(
       let hasPromptAppliedViaCdp = false
       if (hasUsedCdpImages && canUseCdpText(content)) {
         if (isContentCancelled(content)) return cancelledResult()
-        const promptComposerToken = await tagFocusedComposer(content)
+        // Prompt kimliği refocus betiğinin çözümlemesine bağlıdır; eşleşme
+        // yoksa CDP prompt denenmez ve DOM prompt betiği çalışır.
+        const promptComposerToken =
+          taggedRefocusToken === refocusComposerToken ? refocusComposerToken : null
+        if (promptComposerToken) cdpComposerToken = promptComposerToken
         hasCdpTransferAttempted = true
         const promptCdpStartedAt = nowMs()
         const promptCdpResult = promptComposerToken
@@ -482,7 +499,7 @@ export async function executeImageSendPipeline(
       hasPromptApplied = true
       // Prompt da yazıldı: içerik hedefte tam olarak duruyor.
       stage = 'applied'
-      if (!shouldAutoSend) {
+      if (!shouldAutoSend && !hasUsedCdpImages) {
         reportRepair()
         return finish(
           attachDiagnostics(
@@ -492,7 +509,7 @@ export async function executeImageSendPipeline(
           )
         )
       }
-    } else if (!shouldAutoSend) {
+    } else if (!shouldAutoSend && !hasUsedCdpImages) {
       reportRepair()
       stage = 'applied'
       return finish(
@@ -504,8 +521,11 @@ export async function executeImageSendPipeline(
       )
     }
 
-    // Auto-send kapalıyken iki dal da yukarıda döndüğü için buraya yalnızca
-    // `shouldAutoSend === true` yoluyla ulaşılır; submit adımı koşulsuzdur.
+    // CDP ile gelen görsellerde staged (auto-send kapalı) dönüş de submit-ready
+    // doğrulamasından geçer: kabul ile yükleme tamamlanması ayrı kanıtlardır
+    // ve doğrulanmamış yükleme tam başarı sayılmaz. Legacy staged yol
+    // yukarıda aynen dönmüştür; buraya yalnızca auto-send ya da CDP staged
+    // ile ulaşılır.
     const submitReadyStep = await executePipelineStep<SendImageResult>({
       name: 'Submit_ready',
       content,
@@ -558,8 +578,23 @@ export async function executeImageSendPipeline(
       }
       return finish(submitReadyStep.error)
     }
-    // Yükleme hazır olduğu doğrulandı: site dosyaları tüketmiştir.
-    cdpUploadDisposition = 'consumed'
+
+    if (!shouldAutoSend) {
+      // CDP staged doğrulaması tamamlandı: içerik hazır, submit kullanıcıya ait.
+      reportRepair()
+      stage = 'applied'
+      return finish(
+        attachDiagnostics(
+          {
+            success: true,
+            mode: hasPromptApplied ? 'paste_and_prompt' : 'paste_only',
+            submitOutcome: 'input_only'
+          },
+          diagnostics,
+          requestStartedAt
+        )
+      )
+    }
 
     const clickStep = await executePipelineStep<SendImageResult>({
       name: 'Click',
@@ -589,6 +624,9 @@ export async function executeImageSendPipeline(
 
     reportRepair()
     const submitOutcome = resolveSubmitOutcome(clickStep.scriptResult)
+    // Submit-ready tek başına tüketim kanıtı değildir; dosyalar ancak teslimat
+    // gözlemlendiğinde tüketilmiş sayılır.
+    if (submitOutcome === 'observed') cdpUploadDisposition = 'consumed'
     stage = submitOutcome === 'delivery_unconfirmed' ? 'uncertain' : 'applied'
     return finish(
       attachDiagnostics(

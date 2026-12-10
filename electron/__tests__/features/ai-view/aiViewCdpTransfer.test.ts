@@ -65,8 +65,11 @@ interface FakeDebuggerControl {
   probeBaselineFilenamePresent?: boolean
   snapshotKind?: 'field' | 'other'
   focusCheckResult?: boolean
+  focusCheckResults?: boolean[]
   elsewhereResult?: boolean
   scanFails?: boolean
+  probeNewAttachments?: number
+  probeLostAttachments?: number
 }
 
 function createFakeDebugger(control: FakeDebuggerControl) {
@@ -182,7 +185,13 @@ function wireTextTransport(
       if (method === 'Runtime.evaluate') {
         const expression = String(params?.expression ?? '')
         if (expression.includes('__quizlabFocusCheck')) {
-          return { result: { value: { focused: control.focusCheckResult ?? true } } }
+          return {
+            result: {
+              value: {
+                focused: control.focusCheckResults?.shift() ?? control.focusCheckResult ?? true
+              }
+            }
+          }
         }
         if (expression.includes('__quizlabPayloadScan')) {
           if (control.scanFails) throw new Error('scan_failed')
@@ -380,6 +389,22 @@ describe('applyTextViaCdp', () => {
     expect(result.status).toBe('applied')
   })
 
+  it('does not open fallback when focus moved during an unchanged transfer', async () => {
+    const control: FakeDebuggerControl = { fieldText: '', focusCheckResults: [true, false] }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control)
+
+    const result = await applyTextViaCdp({
+      viewId: 'tab-1',
+      text: 'metin',
+      append: true,
+      composerToken: 'qztoken123456'
+    })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('focus_moved_during_transfer')
+  })
+
   it('rejects a malformed composer token at the contract boundary', () => {
     expect(
       parseCdpTextRequest({ viewId: 'tab-1', text: 'x', composerToken: 'bad token!' })
@@ -434,6 +459,8 @@ describe('applyImageViaCdp', () => {
                   change: control.probeChange ?? 0,
                   files: control.probeFiles ?? 0,
                   attachments: control.probeAttachments ?? 0,
+                  newAttachments: control.probeNewAttachments ?? control.probeAttachments ?? 0,
+                  lostAttachments: control.probeLostAttachments ?? 0,
                   filenamePresent: control.probeFilenamePresent ?? false,
                   mutations: 1
                 }

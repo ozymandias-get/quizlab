@@ -81,6 +81,7 @@ export function normalizeExecutionResult(value: unknown): AutomationExecutionRes
     mutationCount: candidate.mutationCount,
     sinceLastMutationMs: candidate.sinceLastMutationMs,
     checkIterations: candidate.checkIterations,
+    composerToken: typeof candidate.composerToken === 'string' ? candidate.composerToken : null,
     diagnostics: candidate.diagnostics
   }
 }

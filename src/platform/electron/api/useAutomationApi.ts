@@ -3,8 +3,8 @@ import type { AutomationConfig } from '@shared-core/types'
 import { useElectronMutation } from '../useElectron'
 
 export function useGenerateFocusScript() {
-  return useElectronMutation<string | null, AutomationConfig>(
-    (api, config) => api.automation.generateFocusScript(config),
+  return useElectronMutation<string | null, { config: AutomationConfig; composerToken?: string }>(
+    (api, { config, composerToken }) => api.automation.generateFocusScript(config, composerToken),
     { showErrorToast: false }
   )
 }

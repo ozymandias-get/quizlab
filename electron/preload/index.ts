@@ -9,9 +9,14 @@ const electronApi: ElectronApi = {
   getAiRegistry: (shouldForceRefresh?) =>
     unwrapIpcResult(typedInvoke(IPC_CHANNELS.GET_AI_REGISTRY, shouldForceRefresh)),
   automation: {
-    generateFocusScript: (config) =>
+    generateFocusScript: (config, composerToken) =>
       unwrapIpcResult(
-        typedInvoke(IPC_CHANNELS.GET_AUTOMATION_SCRIPTS, 'generateFocusScript', config)
+        typedInvoke(
+          IPC_CHANNELS.GET_AUTOMATION_SCRIPTS,
+          'generateFocusScript',
+          config,
+          composerToken
+        )
       ),
     generateClickSendScript: (config) =>
       unwrapIpcResult(

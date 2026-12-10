@@ -203,9 +203,14 @@ function probeFileInputExpression(
       filesAtChange: 0,
       mutations: 0,
       baselineAttachments,
+      // Kimlik tabanlı kanıt: başlangıç ek öğeleriyle aynı kapsam ve aynı
+      // öğe kimlikleri karşılaştırılır; genel sayı artışı tek başına yetmez.
+      baselineElements: [],
+      scopeRoot,
       handler: null,
       observer: null
     };
+    try { probe.baselineElements = Array.from(scopeRoot.querySelectorAll(attachmentSelector)); } catch (_) {}
     const handler = () => {
       probe.change += 1;
       try { probe.filesAtChange = probe.filesAtChange || chosen.files.length; } catch (_) {}
@@ -241,27 +246,42 @@ function probeStateExpression(
     const fileName = ${JSON.stringify(fileName)};
     const attachmentSelector = ${JSON.stringify(ATTACHMENT_SELECTOR)};
     const containers = ${JSON.stringify(COMPOSER_CONTAINER_SELECTORS)};
-    let scopeRoot = document.body || document;
+    // Aynı kapsam: probe kurulumunda kaydedilen kök kullanılır; başlangıç ve
+    // sonrası aynı composer kapsamıyla karşılaştırılır.
+    let scopeRoot = probe && probe.scopeRoot && probe.scopeRoot.isConnected
+      ? probe.scopeRoot
+      : document.body || document;
     try {
-      const composerEl = composerToken
-        ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + composerToken + '"]')
-        : null;
-      const anchor = el || composerEl || document.activeElement;
-      if (anchor) {
-        if (composerEl && el && composerEl !== el) {
-          // Ortak ata: hem dosya girisini hem composer'i iceren en yakin dugum.
-          let node = el;
-          for (let depth = 0; node && depth < 6; depth++) {
-            if (node.contains(composerEl)) { scopeRoot = node; break; }
-            node = node.parentElement;
+      if (!probe || !probe.scopeRoot || !probe.scopeRoot.isConnected) {
+        const composerEl = composerToken
+          ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + composerToken + '"]')
+          : null;
+        const anchor = el || composerEl || document.activeElement;
+        if (anchor) {
+          if (composerEl && el && composerEl !== el) {
+            let node = el;
+            for (let depth = 0; node && depth < 6; depth++) {
+              if (node.contains(composerEl)) { scopeRoot = node; break; }
+              node = node.parentElement;
+            }
+          } else {
+            scopeRoot = anchor.closest(containers) || anchor.parentElement || scopeRoot;
           }
-        } else {
-          scopeRoot = anchor.closest(containers) || anchor.parentElement || scopeRoot;
         }
       }
     } catch (_) {}
     let attachments = -1;
-    try { attachments = scopeRoot.querySelectorAll(attachmentSelector).length; } catch (_) {}
+    let newAttachments = 0;
+    let lostAttachments = 0;
+    try {
+      const current = Array.from(scopeRoot.querySelectorAll(attachmentSelector));
+      attachments = current.length;
+      const baseline = probe && Array.isArray(probe.baselineElements) ? probe.baselineElements : [];
+      newAttachments = current.filter((node) => !baseline.includes(node)).length;
+      lostAttachments = baseline.filter(
+        (node) => !node.isConnected || !scopeRoot.contains(node)
+      ).length;
+    } catch (_) {}
     let files = 0;
     if (el) { try { files = el.files ? el.files.length : 0; } catch (_) {} }
     let filenamePresent = false;
@@ -271,6 +291,8 @@ function probeStateExpression(
       change: probe ? probe.change : 0,
       files: Math.max(files, probe ? (probe.filesAtChange || 0) : 0),
       attachments,
+      newAttachments,
+      lostAttachments,
       filenamePresent,
       mutations: probe ? probe.mutations : 0
     };
@@ -446,17 +468,27 @@ async function applyImageViaCdpUnlocked(
               change?: number
               files?: number
               attachments?: number
+              newAttachments?: number
+              lostAttachments?: number
               filenamePresent?: boolean
             }
           | undefined
         lastChangeCount = state?.change ?? lastChangeCount
         if (state?.ready && typeof state.attachments === 'number') {
-          if (state.attachments < baselineAttachments) hasAttachmentLoss = true
-          const hasGrown = state.attachments > baselineAttachments
-          // Dosya adı kanıtı yalnızca başlangıçta yokken sonradan ortaya
-          // çıkarsa geçerlidir; aynı adlı eski ek sayılmaz.
+          if (
+            state.attachments < baselineAttachments ||
+            (typeof state.lostAttachments === 'number' && state.lostAttachments > 0)
+          ) {
+            hasAttachmentLoss = true
+          }
+          // Kimlik tabanlı kanıt: başlangıçta olmayan bir ek öğesi ortaya
+          // çıkmalı ya da benzersiz dosya adı sonradan görünmelidir.
+          const hasNewAttachment =
+            typeof state.newAttachments === 'number'
+              ? state.newAttachments > 0
+              : state.attachments > baselineAttachments
           const hasNewFilename = state.filenamePresent === true && !baselineFilenamePresent
-          if ((state.change ?? 0) > 0 && (hasGrown || hasNewFilename)) {
+          if ((state.change ?? 0) > 0 && (hasNewAttachment || hasNewFilename)) {
             hasAttachmentEvidence = true
             break
           }

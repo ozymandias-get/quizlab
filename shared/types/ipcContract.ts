@@ -408,7 +408,7 @@ export type AutomationScriptAction =
   | 'generateWaitForSubmitReadyScript'
 
 export type AutomationScriptArgsByAction = {
-  generateFocusScript: [config: AutomationConfig]
+  generateFocusScript: [config: AutomationConfig, composerToken?: string]
   generateClickSendScript: [config: AutomationConfig]
   generateAutoSendScript: [
     config: AutomationConfig,

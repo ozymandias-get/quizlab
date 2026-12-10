@@ -38,7 +38,10 @@ type ActionGuard<A extends AutomationScriptAction> = (
 const actionGuard: {
   [A in AutomationScriptAction]: ActionGuard<A>
 } = {
-  generateFocusScript: (args): args is [config: Record<string, unknown>] => isObject(args[0]),
+  generateFocusScript: (args): args is [config: Record<string, unknown>, composerToken?: string] =>
+    isObject(args[0]) &&
+    (args[1] === undefined ||
+      (typeof args[1] === 'string' && args[1].length <= 64 && /^[a-zA-Z0-9-]+$/.test(args[1]))),
   generateClickSendScript: (args): args is [config: Record<string, unknown>] => isObject(args[0]),
   generateAutoSendScript: (
     args
@@ -55,7 +58,10 @@ const actionGuard: {
 const actionHandlers: {
   [A in AutomationScriptAction]: (...args: AutomationScriptArgsByAction[A]) => string | null
 } = {
-  generateFocusScript: (config) => generateFocusScript(config),
+  generateFocusScript: (config, composerToken) =>
+    composerToken === undefined
+      ? generateFocusScript(config)
+      : generateFocusScript(config, composerToken),
   generateClickSendScript: (config) => generateClickSendScript(config),
   generateAutoSendScript: (config, text, isSubmit, shouldAppend) =>
     generateAutoSendScript(config, text, isSubmit, shouldAppend === true),

@@ -286,4 +286,10 @@ export interface AutomationExecutionResult {
   submitObserved?: boolean | null
   submitOutcome?: string | null
   diagnostics?: AutomationExecutionDiagnostics
+  /**
+   * Focus betiğinin çözdüğü composer öğesine bağladığı kimlik etiketi.
+   * CDP yolu yalnızca dönüş değeri gönderimde üretilen token ile eşleşirse
+   * hedef kimliği doğrulanmış sayar.
+   */
+  composerToken?: string | null
 }

@@ -9,7 +9,7 @@ import {
   mergePromptText
 } from '../aiSenderSupport'
 import { reportSelectorRepair } from '../selectorRepair/reportSelectorRepair'
-import { applyTextViaCdp, canUseCdpText, tagFocusedComposer } from './cdpTransfer'
+import { applyTextViaCdp, canUseCdpText, createComposerToken } from './cdpTransfer'
 import {
   executePipelineStep,
   type GenerateAutoSendScript,
@@ -71,7 +71,10 @@ interface TextSendPipelineParams extends SendContextParams {
    * CDP yolu için odak ve tıklama betikleri. İkisi de yoksa (eski çağrılar,
    * testler) pipeline doğrudan DOM yolunu kullanır.
    */
-  generateFocusScript?: (config: ReturnType<typeof toAutomationConfig>) => Promise<string | null>
+  generateFocusScript?: (
+    config: ReturnType<typeof toAutomationConfig>,
+    composerToken?: string
+  ) => Promise<string | null>
   generateClickSendScript?: (
     config: ReturnType<typeof toAutomationConfig>
   ) => Promise<string | null>
@@ -137,6 +140,10 @@ export async function executeTextSendPipeline(
     canUseContent(content, scheduledContent) &&
     canUseCdpText(content)
   ) {
+    // Kimlik gönderim başına üretilir ve odak betiğine taşınır; betik çözdüğü
+    // öğeyi aynı betik içinde etiketleyip sonucu doğrular.
+    const composerToken = createComposerToken()
+    let taggedComposerToken: string | null = null
     const focusStep = await executePipelineStep<SendTextResult>({
       name: 'Focus',
       content,
@@ -144,10 +151,13 @@ export async function executeTextSendPipeline(
       diagnostics,
       requestStartedAt,
       canUseContent,
-      generateScript: () => generateFocusScript(automationConfig),
+      generateScript: () => generateFocusScript(automationConfig, composerToken),
       onTiming: (ms) => (diagnostics.timings.focusScriptGenerationMs = ms),
       onExecuteTiming: (ms) => (diagnostics.timings.focusExecuteJavaScriptMs = ms),
-      onResult: (res) => (diagnostics.focusScript = cloneScriptDiagnostics(res?.diagnostics))
+      onResult: (res) => {
+        diagnostics.focusScript = cloneScriptDiagnostics(res?.diagnostics)
+        taggedComposerToken = res?.composerToken ?? null
+      }
     })
 
     if (focusStep.success && canUseContent(content, scheduledContent)) {
@@ -164,12 +174,12 @@ export async function executeTextSendPipeline(
           stage: 'not_started'
         }
       }
-      // Odak betiğinin çözdüğü öğeyi etiketle: CDP yalnızca bu kimliği
-      // hedefler. Etiket düşemezse CDP hiç denenmez (DOM yolu güvenlidir).
-      const composerToken = await tagFocusedComposer(content)
+      // Betik çözümlediği öğeyi bizim kimliğimizle etiketleyip doğrulamadıysa
+      // CDP hiç denenmez (DOM yolu güvenlidir).
+      const verifiedComposerToken = taggedComposerToken === composerToken ? composerToken : null
       const cdpStartedAt = nowMs()
-      const cdpResult = composerToken
-        ? await applyTextViaCdp(content, finalText, true, composerToken)
+      const cdpResult = verifiedComposerToken
+        ? await applyTextViaCdp(content, finalText, true, verifiedComposerToken)
         : null
       diagnostics.timings.cdpTransferMs = roundMs(
         (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)

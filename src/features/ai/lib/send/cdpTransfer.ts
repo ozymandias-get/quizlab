@@ -8,10 +8,10 @@
  *   `uncertain` sayılır: içerik uygulanmış olabilir, otomatik fallback ve
  *   submit yasaktır. IPC hatasını `null`'a çevirmek mükerrer içerik üretirdi.
  *
- * Composer kimliği: Odak betiği Sihirli Seçici ile çözülmüş öğeyi odakladıktan
- * sonra bu istemci öğeye rastgele bir kimlik etiketi bırakır. CDP işlemi
- * yalnızca etiketli öğeyi hedefler; odak çalınırsa ya da öğe yenilenirse
- * main process `not_started` döner ve başka bir alana yazılmaz.
+ * Composer kimliği: Odak betiği, Sihirli Seçici ile çözdüğü öğeyi aynı betik
+ * içinde gönderime özgü kimlikle etiketler ve sonucu doğrular. CDP işlemi
+ * yalnızca etiketli öğeyi hedefler; öğe yenilenirse main process
+ * `not_started` döner ve başka bir alana yazılmaz.
  */
 import type { AiContentController } from '@shared-core/types/aiContent'
 import type { AiViewCdpTransferResult } from '@shared-core/types/aiView'
@@ -33,7 +33,12 @@ const COMPOSER_TAG_ATTRIBUTE = 'data-quizlab-cdp-composer'
 
 let composerTokenCounter = 0
 
-function nextComposerToken(): string {
+/**
+ * Gönderim başına benzersiz composer kimliği üretir. Kimlik, odak betiğine
+ * taşınır; betik çözdüğü öğeyi aynı betik içinde bu kimlikle etiketler ve
+ * sonucu doğrular. Ayrı bir `activeElement` okumasıyla hedef tahmin edilmez.
+ */
+export function createComposerToken(): string {
   composerTokenCounter = (composerTokenCounter + 1) % 1_000_000
   const randomPart =
     typeof globalThis.crypto?.randomUUID === 'function'
@@ -64,42 +69,6 @@ export function canUseCdpImage(content: AiContentController): boolean {
     content.viewId.length > 0 &&
     typeof cdpImageApi() === 'function'
   )
-}
-
-/**
- * Odak betiğinin **az önce** çözdüğü composer öğesini etiketler.
- *
- * Kimlik her çağrıda yenilenir ve gönderime bağlanır: önce sayfadaki tüm eski
- * etiketler temizlenir, sonra yalnızca o an odaklı (betikle çözülmüş) öğe
- * düzenlenebilir bir alan ise yeni etiketle işaretlenir. Eski etiketlenmiş
- * bir öğe asla yeniden kullanılmaz; SPA değişimi ya da DOM yenilenmesi varsa
- * odaklı öğe zaten yeni çözülmüş öğedir. Etiketleme başarısızsa `null`: CDP
- * yolu hiç denenmez ve eski yol güvenli kalır.
- */
-export async function tagFocusedComposer(content: AiContentController): Promise<string | null> {
-  const token = nextComposerToken()
-  const script = `(() => {
-    const attribute = ${JSON.stringify(COMPOSER_TAG_ATTRIBUTE)};
-    document.querySelectorAll('[' + attribute + ']').forEach((node) => {
-      node.removeAttribute(attribute);
-    });
-    const el = document.activeElement;
-    if (!el || el === document.body || !el.isConnected) return null;
-    const tag = el.tagName || '';
-    const isField = tag === 'TEXTAREA'
-      || (tag === 'INPUT' && /^(?:text|search|url|email)?$/i.test(el.getAttribute('type') || 'text'));
-    const isCE = el.isContentEditable === true || el.getAttribute('contenteditable') === 'true';
-    if (!isField && !isCE) return null;
-    el.setAttribute(attribute, ${JSON.stringify(token)});
-    return ${JSON.stringify(token)};
-  })()`
-  try {
-    const result = await content.executeJavaScript(script)
-    return typeof result === 'string' && result.length > 0 ? result : null
-  } catch (error) {
-    reportSuppressedError('cdpTransfer.tagComposer', { cause: error })
-    return null
-  }
 }
 
 /** Gönderim sonunda bu gönderime ait composer kimlik etiketini temizler. */

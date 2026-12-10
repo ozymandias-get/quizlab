@@ -94,7 +94,10 @@ export type SelectorDiscoveryOutcome = {
 export interface ElectronApi {
   getAiRegistry: (forceRefresh?: boolean) => Promise<AiRegistryResponse | null>
   automation: {
-    generateFocusScript: (config: AutomationConfig) => Promise<string | null>
+    generateFocusScript: (
+      config: AutomationConfig,
+      composerToken?: string
+    ) => Promise<string | null>
     generateClickSendScript: (config: AutomationConfig) => Promise<string | null>
     generateAutoSendScript: (
       config: AutomationConfig,

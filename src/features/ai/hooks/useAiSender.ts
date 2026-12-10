@@ -65,7 +65,14 @@ export function useAiSender(
   const { activePromptText } = usePrompts()
   const queryClient = useQueryClient()
   const { mutateAsync: generateAutoSendScript } = useGenerateAutoSendScript()
-  const { mutateAsync: generateFocusScript } = useGenerateFocusScript()
+  const { mutateAsync: generateFocusScriptMutation } = useGenerateFocusScript()
+  // Odak betiği kimlik etiketini aynı betik içinde bağlar; pipeline'lar
+  // (config, composerToken) imzası bekler.
+  const generateFocusScript = useCallback(
+    (config: Parameters<typeof generateFocusScriptMutation>[0]['config'], composerToken?: string) =>
+      generateFocusScriptMutation({ config, composerToken }),
+    [generateFocusScriptMutation]
+  )
   const { mutateAsync: generateClickSendScript } = useGenerateClickSendScript()
   const { mutateAsync: generateWaitForSubmitReadyScript } = useGenerateWaitForSubmitReadyScript()
   const { mutateAsync: copyImageToClipboardMutation } = useCopyImageToClipboard()

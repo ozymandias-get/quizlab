@@ -429,6 +429,24 @@ async function applyTextViaCdpUnlocked(
           reason: 'elsewhere_scan_unavailable'
         }
       }
+      // Aktarım sırasında odak taşındıysa yanlış hedef kesin dışlanamaz:
+      // taramanın kör noktaları (shadow DOM vb.) için fallback açılmaz.
+      let hasFocusMoved = false
+      try {
+        const focusState = (await session.evaluate(focusCheckExpression(composerToken))) as
+          { focused?: unknown } | undefined
+        hasFocusMoved = focusState?.focused !== true
+      } catch {
+        hasFocusMoved = true
+      }
+      if (hasFocusMoved) {
+        return {
+          status: 'uncertain',
+          verifyResult: 'unchanged',
+          verifyDelta: verdict.delta,
+          reason: 'focus_moved_during_transfer'
+        }
+      }
       // Alan hiç değişmedi: hedefe hiçbir şey uygulanmadı, fallback güvenlidir.
       return {
         status: 'not_started',
