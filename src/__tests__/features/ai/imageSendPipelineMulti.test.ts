@@ -115,444 +115,459 @@ beforeEach(() => {
   mocks.safeContentPaste.mockResolvedValue(true)
 })
 
-describe('executeImageSendPipeline — single-message contract', () => {
-  it('pastes every attachment, adds the prompt once, and clicks send once', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
+describe('executeImageSendPipeline', () => {
+  describe('single-message contract', () => {
+    it('pastes every attachment, adds the prompt once, and clicks send once', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
 
-    const result = await executeImageSendPipeline(params)
+      const result = await executeImageSendPipeline(params)
 
-    expect(result.success).toBe(true)
-    expect(result.mode).toBe('auto_click_with_prompt')
+      expect(result.success).toBe(true)
+      expect(result.mode).toBe('auto_click_with_prompt')
 
-    // Her görsel yapıştırıldı (kopya + paste), sırayla.
-    expect(params.copyImageToClipboard).toHaveBeenCalledTimes(3)
-    expect(content.paste).toHaveBeenCalledTimes(3)
+      // Her görsel yapıştırıldı (kopya + paste), sırayla.
+      expect(params.copyImageToClipboard).toHaveBeenCalledTimes(3)
+      expect(content.paste).toHaveBeenCalledTimes(3)
 
-    // Prompt ve tıklama betikleri BİRER kez üretildi.
-    expect(params.generateAutoSendScript).toHaveBeenCalledTimes(1)
-    expect(params.generateClickSendScript).toHaveBeenCalledTimes(1)
-    const promptCall = (params.generateAutoSendScript as ReturnType<typeof vi.fn>).mock.calls[0][0]
-    expect(promptCall.text).toBe('Özetle')
-    expect(promptCall.submit).toBe(false)
-  })
-
-  it('verifies readiness between images instead of waiting a fixed time', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-
-    await executeImageSendPipeline(params)
-
-    // 3 görsel → 2 ara hazır-olma doğrulaması (her yapıştırmadan sonra) +
-    // submit öncesi 1 doğrulama = 3.
-    const readyCalls = (params.generateWaitForSubmitReadyScript as ReturnType<typeof vi.fn>).mock
-      .calls
-    expect(readyCalls.length).toBeGreaterThanOrEqual(3)
-    // Her doğrulama gerçek bir eşik/timeout ile çağrılır (sabit uyku değil).
-    for (const [arg] of readyCalls) {
-      expect(typeof arg.options.timeoutMs).toBe('number')
-      expect(typeof arg.options.minimumWaitMs).toBe('number')
-    }
-  })
-
-  it('stages without submitting when auto-send is off', async () => {
-    const { content, scripts } = makeContent()
-    const params = { ...baseParams(content, scripts), effectiveAutoSend: false } as Parameters<
-      typeof executeImageSendPipeline
-    >[0]
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.success).toBe(true)
-    expect(['paste_and_prompt', 'paste_only']).toContain(result.mode)
-    // Submit için tıklama YAPILMAZ (hazırlandı, gönderilmedi).
-    expect(params.generateClickSendScript).not.toHaveBeenCalled()
-  })
-
-  it('keeps the clipboard restore path and never submits twice', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-
-    await executeImageSendPipeline(params)
-
-    const clickScripts = scripts.filter((s) => s === '/*click*/')
-    expect(clickScripts).toHaveLength(1)
-  })
-})
-
-/**
- * ## Kısmi uygulama → güvensiz otomatik retry
- *
- * `paste_failed` kodu tek başına "hiçbir şey olmadı" demek değildir: üçüncü
- * görselde döndüğünde ilk ikisi hedef kutunun içindedir. Bu dosya her senaryoda
- * pipeline'ın gerçekte ne kadar ilerlediğini `stage` ile doğru bildirdiğini
- * doğrular; `resolveSendOutcome`'a çeviri (ikinci kopyanın engellenmesi)
- * yalnızca aşamanın tek başına yetmediği "applied + hata" durumunda ayrıca
- * sınanır — gerisi saf outcome tablosunda kapsanır.
- */
-describe('executeImageSendPipeline — partial application is never auto-resendable', () => {
-  /** Pipeline sonucunu composer'ın gördüğü gönderim durumuna çevirir. */
-  const asOutcome = (result: Awaited<ReturnType<typeof executeImageSendPipeline>>) =>
-    resolveSendOutcome(result)
-
-  // Both paste paths fail after `landed` images made it in: the reported
-  // stage must reflect exactly how much landed (0 → not_started, else partial).
-  it.each([
-    ['first', 0],
-    ['second', 1],
-    ['third', 2]
-  ])('reports the landed stage when the %s image cannot be pasted', async (_label, landed) => {
-    const { content, mocks: contentMocks, scripts } = makeContent()
-    for (let i = 0; i < landed; i++) contentMocks.paste.mockResolvedValueOnce(true)
-    contentMocks.paste.mockResolvedValue(false)
-    mocks.safeContentPaste.mockResolvedValue(false)
-    const params = baseParams(content, scripts)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.success).toBe(false)
-    expect(result.error).toBe('paste_failed')
-    expect(result.stage).toBe(landed === 0 ? 'not_started' : 'partial')
-    expect(content.paste).toHaveBeenCalledTimes(landed + 1)
-  })
-
-  it('does not paste again when the native paste response is lost', async () => {
-    const { content, mocks: contentMocks, scripts } = makeContent()
-    contentMocks.paste.mockRejectedValueOnce(new Error('response lost'))
-    const result = await executeImageSendPipeline(baseParams(content, scripts))
-    expect(result).toMatchObject({ success: false, error: 'paste_not_applied', stage: 'uncertain' })
-    expect(mocks.safeContentPaste).not.toHaveBeenCalled()
-  })
-
-  it('treats an incomplete simulated paste as uncertain', async () => {
-    const { content, mocks: contentMocks, scripts } = makeContent()
-    contentMocks.paste.mockResolvedValueOnce(false)
-    mocks.safeContentPaste.mockResolvedValueOnce(null)
-    const result = await executeImageSendPipeline(baseParams(content, scripts))
-    expect(result).toMatchObject({ success: false, error: 'paste_not_applied', stage: 'uncertain' })
-  })
-
-  it('preserves the partial stage if preparing the next step rejects after a paste', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-    ;(params.generateWaitForSubmitReadyScript as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-      new Error('generator unavailable')
-    )
-    const result = await executeImageSendPipeline(params)
-    expect(result).toMatchObject({ success: false, stage: 'partial' })
-  })
-
-  it('reports partial when the clipboard dies after earlier images landed', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-    // İlk görsel kopyalanır, ikincinin kopyalanması başarısız olur.
-    ;(params.copyImageToClipboard as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce(true)
-      .mockResolvedValue(false)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.error).toBe('clipboard_failed')
-    expect(result.stage).toBe('partial')
-  })
-
-  it('reports partial when every image landed but the prompt script fails', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-    ;(params.generateAutoSendScript as ReturnType<typeof vi.fn>).mockResolvedValue(null)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(content.paste).toHaveBeenCalledTimes(3)
-    expect(result.stage).toBe('partial')
-  })
-
-  it('reports partial when images and prompt are ready but submit-ready fails', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-    // 3 görsel → 2 **ara** hazır-olma doğrulaması + submit öncesi 1 doğrulama.
-    // Senaryo "görseller yapıştırıldı, prompt yazıldı, ancak submit-ready
-    // başarısız" olduğu için ara doğrulamalar **geçmeli**, yalnızca sonuncu
-    // üretilememeli. Hepsi birden başarısız olsaydı pipeline ikinci görselden
-    // önce durur ve bu senaryo hiç ölçülmezdi.
-    ;(params.generateWaitForSubmitReadyScript as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce('/*ready*/')
-      .mockResolvedValueOnce('/*ready*/')
-      .mockResolvedValue(null)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(content.paste).toHaveBeenCalledTimes(3)
-    // Pipeline dürüst bir aşama bildirir: hedefe **her şey** yazıldı
-    // (3 görsel + prompt), yalnızca submit tıklaması yapılmadı.
-    expect(result.stage).toBe('applied')
-
-    // ...ama başarısız bir sonuçta `applied` "güvenle tekrar gönderilebilir"
-    // demek **değildir**: kutu dolu, aynı içeriği tekrar yollamak ikinci bir
-    // kopya bırakır. Karar aşamadan tek başına değil, hata + aşama
-    // birleşiminden okunur.
-    const outcome = asOutcome(result)
-    expect(outcome.kind).toBe('incomplete')
-    expect(outcome.isResendSafe).toBe(false)
-  })
-
-  it('reports partial when the webview closes after the second image', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-    let pasteCalls = 0
-    // İki yapıştırmadan sonra webview yok edilmiş gibi davran.
-    params.canUseContent = (() => {
-      pasteCalls += 1
-      return pasteCalls <= 3
-    }) as unknown as typeof params.canUseContent
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.error).toBe('webview_destroyed')
-    expect(result.stage).toBe('partial')
-  })
-
-  it('returns autosend_failed_draft_saved when click generation fails', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-    // Tıkla gönder betiği üretilemez → click adımı başarısız.
-    ;(params.generateClickSendScript as ReturnType<typeof vi.fn>).mockResolvedValue(null)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.error).toBe('autosend_failed_draft_saved')
-  })
-
-  it('reports an unconfirmed submission without claiming the draft is still present', async () => {
-    const { content, mocks: contentMocks, scripts } = makeContent()
-    contentMocks.executeJavaScript.mockImplementation(async (script: string) =>
-      script === '/*click*/'
-        ? { success: false, error: 'submit_unverified', submitOutcome: 'delivery_unconfirmed' }
-        : { success: true, action: 'submit_ready' }
-    )
-    const result = await executeImageSendPipeline(baseParams(content, scripts))
-    expect(result).toMatchObject({ success: false, error: 'submit_unverified', stage: 'uncertain' })
-  })
-
-  it('reports applied for a delivered send so the composer can confirm it', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.stage).toBe('applied')
-    expect(result.success).toBe(true)
-  })
-
-  it('reports applied for a staged send, never as delivered', async () => {
-    const { content, scripts } = makeContent()
-    const params = {
-      ...baseParams(content, scripts),
-      effectiveAutoSend: false
-    } as Parameters<typeof executeImageSendPipeline>[0]
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.stage).toBe('applied')
-  })
-
-  it('treats a non-data URL as not_started before anything is written', async () => {
-    const { content, scripts } = makeContent()
-    const params = {
-      ...baseParams(content, scripts),
-      imageDataUrls: ['data:image/png;base64,AAA', 'https://example.com/x.png']
-    } as Parameters<typeof executeImageSendPipeline>[0]
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.error).toBe('invalid_image_format')
-    expect(content.paste).not.toHaveBeenCalled()
-  })
-})
-
-/**
- * ## Pano geri yükleme yaşam döngüsü
- *
- * Görsel gönderimi kullanıcının panosunu ödünç alır ve **tam olarak bir kez**
- * geri vermek zorundadır. Geri yükleme ayrıca kritik yoldan çıkarılmıştır:
- * settle + IPC süresi prompt/submit adımlarını bekletmemelidir — aksi halde
- * her görsel gönderimine sabit ~700ms gecikme eklerdi.
- */
-describe('executeImageSendPipeline — clipboard restore lifecycle', () => {
-  it('restores the clipboard exactly once and off the prompt/submit critical path', async () => {
-    const { content, mocks: contentMocks, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-
-    let lastPasteAt = 0
-    contentMocks.paste.mockImplementation(async () => {
-      lastPasteAt = Date.now()
-      return true
+      // Prompt ve tıklama betikleri BİRER kez üretildi.
+      expect(params.generateAutoSendScript).toHaveBeenCalledTimes(1)
+      expect(params.generateClickSendScript).toHaveBeenCalledTimes(1)
+      const promptCall = (params.generateAutoSendScript as ReturnType<typeof vi.fn>).mock
+        .calls[0][0]
+      expect(promptCall.text).toBe('Özetle')
+      expect(promptCall.submit).toBe(false)
     })
 
-    const focusGeneratedAt: number[] = []
-    ;(params.generateFocusScript as ReturnType<typeof vi.fn>).mockImplementation(async () => {
-      focusGeneratedAt.push(Date.now())
-      return '/*focus*/'
-    })
+    it('verifies readiness between images instead of waiting a fixed time', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
 
-    const result = await executeImageSendPipeline(params)
+      await executeImageSendPipeline(params)
 
-    expect(result.success).toBe(true)
-    // Tam olarak bir kez geri yükleme: `void restore()` ile arka planda
-    // başlatılan iş, `finally`'de aynı memoize edilmiş promise üzerinden
-    // beklenir.
-    expect(electronApiMocks.restoreClipboard).toHaveBeenCalledTimes(1)
-    const timings = (params.diagnostics as unknown as { timings: Record<string, number> }).timings
-    expect(typeof timings.clipboardRestoreMs).toBe('number')
-
-    // Son yapıştırmadan sonraki refocus (prompt adımı), settle beklemesi
-    // bitmeden başlamış olmalı: kritik yolda 700ms'lik bekleme yok.
-    const refocusAt = focusGeneratedAt.find((ts) => ts >= lastPasteAt)
-    expect(refocusAt).toBeDefined()
-    expect((refocusAt as number) - lastPasteAt).toBeLessThan(700)
-  }, 20000)
-
-  it('restores the clipboard even when the tab dies right after the first paste', async () => {
-    const { content, mocks: contentMocks, scripts } = makeContent()
-    // İlk görsel yapıştırıldıktan sonra sekme ölür: ara hazırlık betiği
-    // webview_destroyed döner ve akış yarıda kesilir.
-    // Mock yüzeyi genişletilir: ara adımlar webview_destroyed döndürür.
-    ;(contentMocks.executeJavaScript as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({ success: true, action: 'focus', mode: 'mixed', diagnostics: {} })
-      .mockResolvedValue({
-        success: false,
-        action: 'submit_ready',
-        mode: 'mixed',
-        diagnostics: {},
-        error: 'webview_destroyed'
-      })
-    const params = baseParams(content, scripts)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.success).toBe(false)
-    // Yarım kalan gönderim bile panoyu geri vermek zorunda: `finally` çalışır
-    // ve restore TAM olarak kopyanın sahiplik kapsamıyla eşleşir.
-    expect(electronApiMocks.restoreClipboard).toHaveBeenCalledTimes(1)
-    const copyCalls = (params.copyImageToClipboard as ReturnType<typeof vi.fn>).mock.calls
-    expect(copyCalls.length).toBeGreaterThanOrEqual(1)
-    expect(electronApiMocks.restoreClipboard).toHaveBeenCalledWith(copyCalls[0][1])
-  }, 20000)
-
-  it('uses one ownership scope for every image copy and restores with that exact scope', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.success).toBe(true)
-    const copyCalls = (params.copyImageToClipboard as ReturnType<typeof vi.fn>).mock.calls
-    expect(copyCalls).toHaveLength(3)
-    // Üç görsel TEK sahiplik kapsamı paylaşır: ana süreç gönderim başına tek
-    // snapshot açar (eski davranışta N−1 yetim snapshot kalıyordu).
-    const scopes = new Set(copyCalls.map(([, scope]) => scope))
-    expect(scopes.size).toBe(1)
-    const [scope] = [...scopes]
-    expect(typeof scope).toBe('string')
-    expect(electronApiMocks.restoreClipboard).toHaveBeenCalledTimes(1)
-    expect(electronApiMocks.restoreClipboard).toHaveBeenCalledWith(scope)
-  }, 20000)
-
-  it('finalizes totalMs after the finally and records the real restore wait', async () => {
-    const { content, scripts } = makeContent()
-    // Prompt'suz yol: restore başladıktan sonra pipeline'da BAŞKA bekleme
-    // yoktur; `finally`'nin beklediği gerçek süre ölçülebilir olur.
-    const params = {
-      ...baseParams(content, scripts),
-      effectiveAutoSend: false,
-      promptText: undefined,
-      // Üretimde olduğu gibi performans tabanlı başlangıç: `totalMs`
-      // `nowMs() - requestStartedAt` olarak hesaplanır.
-      requestStartedAt: nowMs()
-    } as Parameters<typeof executeImageSendPipeline>[0]
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.success).toBe(true)
-    expect(result.mode).toBe('paste_only')
-    const timings = (params.diagnostics as unknown as { timings: Record<string, number> }).timings
-    // Paste adımları neredeyse anlık (mock); totalMs'in tamamına yakını
-    // `finally`'deki settle beklemesidir.
-    expect(timings.pasteMs ?? 0).toBeLessThan(RESTORE_SETTLE_FLOOR_MS)
-    expect(typeof timings.clipboardRestoreWaitMs).toBe('number')
-    expect(timings.clipboardRestoreWaitMs).toBeGreaterThanOrEqual(RESTORE_SETTLE_FLOOR_MS)
-    // `>= RESTORE_SETTLE_MS` DEĞİL: setTimeout tabanlı bekleme, `performance.now()`
-    // farkı olarak birebir kendi süresini garanti etmez (bkz. TIMER_TOLERANCE_MS).
-    // Değişmez olan sıralamadır: toplam süre restore beklemesini kapsar.
-    expect(timings.totalMs).toBeGreaterThanOrEqual(RESTORE_SETTLE_FLOOR_MS)
-    expect(timings.totalMs).toBeGreaterThanOrEqual(timings.clipboardRestoreWaitMs)
-    // Sonuç, `finally` sonrası hesaplanan AYNI diagnostics nesnesini taşır.
-    expect(result.diagnostics?.timings.totalMs).toBe(timings.totalMs)
-  }, 20000)
-
-  it('preserves submitOutcome from scriptExecution and marks stage as uncertain when delivery is unconfirmed', async () => {
-    const { content, mocks: contentMocks, scripts } = makeContent()
-    ;(contentMocks.executeJavaScript as ReturnType<typeof vi.fn>).mockImplementation(
-      async (script: string) => {
-        scripts.push(script)
-        if (script === '/*click*/') {
-          return {
-            success: true,
-            mode: 'click',
-            submitMethod: 'button_click',
-            submitObserved: false,
-            submitOutcome: 'delivery_unconfirmed',
-            diagnostics: {}
-          }
-        }
-        return { success: true, action: 'submit_ready', mode: 'mixed', diagnostics: {} }
+      // 3 görsel → 2 ara hazır-olma doğrulaması (her yapıştırmadan sonra) +
+      // submit öncesi 1 doğrulama = 3.
+      const readyCalls = (params.generateWaitForSubmitReadyScript as ReturnType<typeof vi.fn>).mock
+        .calls
+      expect(readyCalls.length).toBeGreaterThanOrEqual(3)
+      // Her doğrulama gerçek bir eşik/timeout ile çağrılır (sabit uyku değil).
+      for (const [arg] of readyCalls) {
+        expect(typeof arg.options.timeoutMs).toBe('number')
+        expect(typeof arg.options.minimumWaitMs).toBe('number')
       }
-    )
-    const params = baseParams(content, scripts)
-
-    const result = await executeImageSendPipeline(params)
-
-    expect(result.success).toBe(true)
-    expect(result.submitOutcome).toBe('delivery_unconfirmed')
-    expect(result.stage).toBe('uncertain')
-  }, 20000)
-})
-
-/**
- * ## İptal ile pano arasındaki yarış
- *
- * Pano yazımı asenkron: kullanıcı görsel kopyalanırken yeni bir gönderim
- * başlatırsa (ya da iptal ederse) eski isteğin görseli, yeni taslağa
- * yapıştırılmamalıdır. `canUseContent` yalnızca kimlik ve yok edilme
- * durumunu kontrol eder; iptal ayrı bir durumdur.
- */
-describe('executeImageSendPipeline — cancellation', () => {
-  it('does not paste an image copied before the request was cancelled', async () => {
-    const { content, scripts } = makeContent()
-    const params = baseParams(content, scripts)
-    let releaseCopy: (value: boolean) => void = () => undefined
-    const secondCopy = new Promise<boolean>((resolve) => {
-      releaseCopy = resolve
-    })
-    let copyCount = 0
-    params.copyImageToClipboard = vi.fn(async () => {
-      copyCount += 1
-      if (copyCount === 2) return secondCopy
-      return true
     })
 
-    const run = executeImageSendPipeline(params)
-    await vi.waitFor(() => expect(copyCount).toBe(2))
+    it('stages without submitting when auto-send is off', async () => {
+      const { content, scripts } = makeContent()
+      const params = { ...baseParams(content, scripts), effectiveAutoSend: false } as Parameters<
+        typeof executeImageSendPipeline
+      >[0]
 
-    cancelContentSends(content)
-    releaseCopy(true)
-    const result = await run
+      const result = await executeImageSendPipeline(params)
 
-    // İlk görsel hedefe girdi, ikincisi iptalden sonra yapıştırılmadı.
-    expect(params.copyImageToClipboard).toHaveBeenCalledTimes(2)
-    expect(content.paste).toHaveBeenCalledTimes(1)
-    expect(result.success).toBe(false)
-    expect(result.error).toBe('cancelled')
-    expect(result.stage).toBe('partial')
+      expect(result.success).toBe(true)
+      expect(['paste_and_prompt', 'paste_only']).toContain(result.mode)
+      // Submit için tıklama YAPILMAZ (hazırlandı, gönderilmedi).
+      expect(params.generateClickSendScript).not.toHaveBeenCalled()
+    })
+
+    it('keeps the clipboard restore path and never submits twice', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+
+      await executeImageSendPipeline(params)
+
+      const clickScripts = scripts.filter((s) => s === '/*click*/')
+      expect(clickScripts).toHaveLength(1)
+    })
+  })
+
+  /**
+   * ## Kısmi uygulama → güvensiz otomatik retry
+   *
+   * `paste_failed` kodu tek başına "hiçbir şey olmadı" demek değildir: üçüncü
+   * görselde döndüğünde ilk ikisi hedef kutunun içindedir. Bu dosya her senaryoda
+   * pipeline'ın gerçekte ne kadar ilerlediğini `stage` ile doğru bildirdiğini
+   * doğrular; `resolveSendOutcome`'a çeviri (ikinci kopyanın engellenmesi)
+   * yalnızca aşamanın tek başına yetmediği "applied + hata" durumunda ayrıca
+   * sınanır — gerisi saf outcome tablosunda kapsanır.
+   */
+  describe('partial application is never auto-resendable', () => {
+    /** Pipeline sonucunu composer'ın gördüğü gönderim durumuna çevirir. */
+    const asOutcome = (result: Awaited<ReturnType<typeof executeImageSendPipeline>>) =>
+      resolveSendOutcome(result)
+
+    // Both paste paths fail after `landed` images made it in: the reported
+    // stage must reflect exactly how much landed (0 → not_started, else partial).
+    it.each([
+      ['first', 0],
+      ['second', 1],
+      ['third', 2]
+    ])('reports the landed stage when the %s image cannot be pasted', async (_label, landed) => {
+      const { content, mocks: contentMocks, scripts } = makeContent()
+      for (let i = 0; i < landed; i++) contentMocks.paste.mockResolvedValueOnce(true)
+      contentMocks.paste.mockResolvedValue(false)
+      mocks.safeContentPaste.mockResolvedValue(false)
+      const params = baseParams(content, scripts)
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.success).toBe(false)
+      expect(result.error).toBe('paste_failed')
+      expect(result.stage).toBe(landed === 0 ? 'not_started' : 'partial')
+      expect(content.paste).toHaveBeenCalledTimes(landed + 1)
+    })
+
+    it('does not paste again when the native paste response is lost', async () => {
+      const { content, mocks: contentMocks, scripts } = makeContent()
+      contentMocks.paste.mockRejectedValueOnce(new Error('response lost'))
+      const result = await executeImageSendPipeline(baseParams(content, scripts))
+      expect(result).toMatchObject({
+        success: false,
+        error: 'paste_not_applied',
+        stage: 'uncertain'
+      })
+      expect(mocks.safeContentPaste).not.toHaveBeenCalled()
+    })
+
+    it('treats an incomplete simulated paste as uncertain', async () => {
+      const { content, mocks: contentMocks, scripts } = makeContent()
+      contentMocks.paste.mockResolvedValueOnce(false)
+      mocks.safeContentPaste.mockResolvedValueOnce(null)
+      const result = await executeImageSendPipeline(baseParams(content, scripts))
+      expect(result).toMatchObject({
+        success: false,
+        error: 'paste_not_applied',
+        stage: 'uncertain'
+      })
+    })
+
+    it('preserves the partial stage if preparing the next step rejects after a paste', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+      ;(params.generateWaitForSubmitReadyScript as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error('generator unavailable')
+      )
+      const result = await executeImageSendPipeline(params)
+      expect(result).toMatchObject({ success: false, stage: 'partial' })
+    })
+
+    it('reports partial when the clipboard dies after earlier images landed', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+      // İlk görsel kopyalanır, ikincinin kopyalanması başarısız olur.
+      ;(params.copyImageToClipboard as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValue(false)
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.error).toBe('clipboard_failed')
+      expect(result.stage).toBe('partial')
+    })
+
+    it('reports partial when every image landed but the prompt script fails', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+      ;(params.generateAutoSendScript as ReturnType<typeof vi.fn>).mockResolvedValue(null)
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(content.paste).toHaveBeenCalledTimes(3)
+      expect(result.stage).toBe('partial')
+    })
+
+    it('reports partial when images and prompt are ready but submit-ready fails', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+      // 3 görsel → 2 **ara** hazır-olma doğrulaması + submit öncesi 1 doğrulama.
+      // Senaryo "görseller yapıştırıldı, prompt yazıldı, ancak submit-ready
+      // başarısız" olduğu için ara doğrulamalar **geçmeli**, yalnızca sonuncu
+      // üretilememeli. Hepsi birden başarısız olsaydı pipeline ikinci görselden
+      // önce durur ve bu senaryo hiç ölçülmezdi.
+      ;(params.generateWaitForSubmitReadyScript as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce('/*ready*/')
+        .mockResolvedValueOnce('/*ready*/')
+        .mockResolvedValue(null)
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(content.paste).toHaveBeenCalledTimes(3)
+      // Pipeline dürüst bir aşama bildirir: hedefe **her şey** yazıldı
+      // (3 görsel + prompt), yalnızca submit tıklaması yapılmadı.
+      expect(result.stage).toBe('applied')
+
+      // ...ama başarısız bir sonuçta `applied` "güvenle tekrar gönderilebilir"
+      // demek **değildir**: kutu dolu, aynı içeriği tekrar yollamak ikinci bir
+      // kopya bırakır. Karar aşamadan tek başına değil, hata + aşama
+      // birleşiminden okunur.
+      const outcome = asOutcome(result)
+      expect(outcome.kind).toBe('incomplete')
+      expect(outcome.isResendSafe).toBe(false)
+    })
+
+    it('reports partial when the webview closes after the second image', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+      let pasteCalls = 0
+      // İki yapıştırmadan sonra webview yok edilmiş gibi davran.
+      params.canUseContent = (() => {
+        pasteCalls += 1
+        return pasteCalls <= 3
+      }) as unknown as typeof params.canUseContent
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.error).toBe('webview_destroyed')
+      expect(result.stage).toBe('partial')
+    })
+
+    it('returns autosend_failed_draft_saved when click generation fails', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+      // Tıkla gönder betiği üretilemez → click adımı başarısız.
+      ;(params.generateClickSendScript as ReturnType<typeof vi.fn>).mockResolvedValue(null)
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.error).toBe('autosend_failed_draft_saved')
+    })
+
+    it('reports an unconfirmed submission without claiming the draft is still present', async () => {
+      const { content, mocks: contentMocks, scripts } = makeContent()
+      contentMocks.executeJavaScript.mockImplementation(async (script: string) =>
+        script === '/*click*/'
+          ? { success: false, error: 'submit_unverified', submitOutcome: 'delivery_unconfirmed' }
+          : { success: true, action: 'submit_ready' }
+      )
+      const result = await executeImageSendPipeline(baseParams(content, scripts))
+      expect(result).toMatchObject({
+        success: false,
+        error: 'submit_unverified',
+        stage: 'uncertain'
+      })
+    })
+
+    it('reports applied for a delivered send so the composer can confirm it', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.stage).toBe('applied')
+      expect(result.success).toBe(true)
+    })
+
+    it('reports applied for a staged send, never as delivered', async () => {
+      const { content, scripts } = makeContent()
+      const params = {
+        ...baseParams(content, scripts),
+        effectiveAutoSend: false
+      } as Parameters<typeof executeImageSendPipeline>[0]
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.stage).toBe('applied')
+    })
+
+    it('treats a non-data URL as not_started before anything is written', async () => {
+      const { content, scripts } = makeContent()
+      const params = {
+        ...baseParams(content, scripts),
+        imageDataUrls: ['data:image/png;base64,AAA', 'https://example.com/x.png']
+      } as Parameters<typeof executeImageSendPipeline>[0]
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.error).toBe('invalid_image_format')
+      expect(content.paste).not.toHaveBeenCalled()
+    })
+  })
+
+  /**
+   * ## Pano geri yükleme yaşam döngüsü
+   *
+   * Görsel gönderimi kullanıcının panosunu ödünç alır ve **tam olarak bir kez**
+   * geri vermek zorundadır. Geri yükleme ayrıca kritik yoldan çıkarılmıştır:
+   * settle + IPC süresi prompt/submit adımlarını bekletmemelidir — aksi halde
+   * her görsel gönderimine sabit ~700ms gecikme eklerdi.
+   */
+  describe('clipboard restore lifecycle', () => {
+    it('restores the clipboard exactly once and off the prompt/submit critical path', async () => {
+      const { content, mocks: contentMocks, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+
+      let lastPasteAt = 0
+      contentMocks.paste.mockImplementation(async () => {
+        lastPasteAt = Date.now()
+        return true
+      })
+
+      const focusGeneratedAt: number[] = []
+      ;(params.generateFocusScript as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+        focusGeneratedAt.push(Date.now())
+        return '/*focus*/'
+      })
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.success).toBe(true)
+      // Tam olarak bir kez geri yükleme: `void restore()` ile arka planda
+      // başlatılan iş, `finally`'de aynı memoize edilmiş promise üzerinden
+      // beklenir.
+      expect(electronApiMocks.restoreClipboard).toHaveBeenCalledTimes(1)
+      const timings = (params.diagnostics as unknown as { timings: Record<string, number> }).timings
+      expect(typeof timings.clipboardRestoreMs).toBe('number')
+
+      // Son yapıştırmadan sonraki refocus (prompt adımı), settle beklemesi
+      // bitmeden başlamış olmalı: kritik yolda 700ms'lik bekleme yok.
+      const refocusAt = focusGeneratedAt.find((ts) => ts >= lastPasteAt)
+      expect(refocusAt).toBeDefined()
+      expect((refocusAt as number) - lastPasteAt).toBeLessThan(700)
+    }, 20000)
+
+    it('restores the clipboard even when the tab dies right after the first paste', async () => {
+      const { content, mocks: contentMocks, scripts } = makeContent()
+      // İlk görsel yapıştırıldıktan sonra sekme ölür: ara hazırlık betiği
+      // webview_destroyed döner ve akış yarıda kesilir.
+      // Mock yüzeyi genişletilir: ara adımlar webview_destroyed döndürür.
+      ;(contentMocks.executeJavaScript as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce({ success: true, action: 'focus', mode: 'mixed', diagnostics: {} })
+        .mockResolvedValue({
+          success: false,
+          action: 'submit_ready',
+          mode: 'mixed',
+          diagnostics: {},
+          error: 'webview_destroyed'
+        })
+      const params = baseParams(content, scripts)
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.success).toBe(false)
+      // Yarım kalan gönderim bile panoyu geri vermek zorunda: `finally` çalışır
+      // ve restore TAM olarak kopyanın sahiplik kapsamıyla eşleşir.
+      expect(electronApiMocks.restoreClipboard).toHaveBeenCalledTimes(1)
+      const copyCalls = (params.copyImageToClipboard as ReturnType<typeof vi.fn>).mock.calls
+      expect(copyCalls.length).toBeGreaterThanOrEqual(1)
+      expect(electronApiMocks.restoreClipboard).toHaveBeenCalledWith(copyCalls[0][1])
+    }, 20000)
+
+    it('uses one ownership scope for every image copy and restores with that exact scope', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.success).toBe(true)
+      const copyCalls = (params.copyImageToClipboard as ReturnType<typeof vi.fn>).mock.calls
+      expect(copyCalls).toHaveLength(3)
+      // Üç görsel TEK sahiplik kapsamı paylaşır: ana süreç gönderim başına tek
+      // snapshot açar (eski davranışta N−1 yetim snapshot kalıyordu).
+      const scopes = new Set(copyCalls.map(([, scope]) => scope))
+      expect(scopes.size).toBe(1)
+      const [scope] = [...scopes]
+      expect(typeof scope).toBe('string')
+      expect(electronApiMocks.restoreClipboard).toHaveBeenCalledTimes(1)
+      expect(electronApiMocks.restoreClipboard).toHaveBeenCalledWith(scope)
+    }, 20000)
+
+    it('finalizes totalMs after the finally and records the real restore wait', async () => {
+      const { content, scripts } = makeContent()
+      // Prompt'suz yol: restore başladıktan sonra pipeline'da BAŞKA bekleme
+      // yoktur; `finally`'nin beklediği gerçek süre ölçülebilir olur.
+      const params = {
+        ...baseParams(content, scripts),
+        effectiveAutoSend: false,
+        promptText: undefined,
+        // Üretimde olduğu gibi performans tabanlı başlangıç: `totalMs`
+        // `nowMs() - requestStartedAt` olarak hesaplanır.
+        requestStartedAt: nowMs()
+      } as Parameters<typeof executeImageSendPipeline>[0]
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.success).toBe(true)
+      expect(result.mode).toBe('paste_only')
+      const timings = (params.diagnostics as unknown as { timings: Record<string, number> }).timings
+      // Paste adımları neredeyse anlık (mock); totalMs'in tamamına yakını
+      // `finally`'deki settle beklemesidir.
+      expect(timings.pasteMs ?? 0).toBeLessThan(RESTORE_SETTLE_FLOOR_MS)
+      expect(typeof timings.clipboardRestoreWaitMs).toBe('number')
+      expect(timings.clipboardRestoreWaitMs).toBeGreaterThanOrEqual(RESTORE_SETTLE_FLOOR_MS)
+      // `>= RESTORE_SETTLE_MS` DEĞİL: setTimeout tabanlı bekleme, `performance.now()`
+      // farkı olarak birebir kendi süresini garanti etmez (bkz. TIMER_TOLERANCE_MS).
+      // Değişmez olan sıralamadır: toplam süre restore beklemesini kapsar.
+      expect(timings.totalMs).toBeGreaterThanOrEqual(RESTORE_SETTLE_FLOOR_MS)
+      expect(timings.totalMs).toBeGreaterThanOrEqual(timings.clipboardRestoreWaitMs)
+      // Sonuç, `finally` sonrası hesaplanan AYNI diagnostics nesnesini taşır.
+      expect(result.diagnostics?.timings.totalMs).toBe(timings.totalMs)
+    }, 20000)
+
+    it('preserves submitOutcome from scriptExecution and marks stage as uncertain when delivery is unconfirmed', async () => {
+      const { content, mocks: contentMocks, scripts } = makeContent()
+      ;(contentMocks.executeJavaScript as ReturnType<typeof vi.fn>).mockImplementation(
+        async (script: string) => {
+          scripts.push(script)
+          if (script === '/*click*/') {
+            return {
+              success: true,
+              mode: 'click',
+              submitMethod: 'button_click',
+              submitObserved: false,
+              submitOutcome: 'delivery_unconfirmed',
+              diagnostics: {}
+            }
+          }
+          return { success: true, action: 'submit_ready', mode: 'mixed', diagnostics: {} }
+        }
+      )
+      const params = baseParams(content, scripts)
+
+      const result = await executeImageSendPipeline(params)
+
+      expect(result.success).toBe(true)
+      expect(result.submitOutcome).toBe('delivery_unconfirmed')
+      expect(result.stage).toBe('uncertain')
+    }, 20000)
+  })
+
+  /**
+   * ## İptal ile pano arasındaki yarış
+   *
+   * Pano yazımı asenkron: kullanıcı görsel kopyalanırken yeni bir gönderim
+   * başlatırsa (ya da iptal ederse) eski isteğin görseli, yeni taslağa
+   * yapıştırılmamalıdır. `canUseContent` yalnızca kimlik ve yok edilme
+   * durumunu kontrol eder; iptal ayrı bir durumdur.
+   */
+  describe('cancellation', () => {
+    it('does not paste an image copied before the request was cancelled', async () => {
+      const { content, scripts } = makeContent()
+      const params = baseParams(content, scripts)
+      let releaseCopy: (value: boolean) => void = () => undefined
+      const secondCopy = new Promise<boolean>((resolve) => {
+        releaseCopy = resolve
+      })
+      let copyCount = 0
+      params.copyImageToClipboard = vi.fn(async () => {
+        copyCount += 1
+        if (copyCount === 2) return secondCopy
+        return true
+      })
+
+      const run = executeImageSendPipeline(params)
+      await vi.waitFor(() => expect(copyCount).toBe(2))
+
+      cancelContentSends(content)
+      releaseCopy(true)
+      const result = await run
+
+      // İlk görsel hedefe girdi, ikincisi iptalden sonra yapıştırılmadı.
+      expect(params.copyImageToClipboard).toHaveBeenCalledTimes(2)
+      expect(content.paste).toHaveBeenCalledTimes(1)
+      expect(result.success).toBe(false)
+      expect(result.error).toBe('cancelled')
+      expect(result.stage).toBe('partial')
+    })
   })
 })

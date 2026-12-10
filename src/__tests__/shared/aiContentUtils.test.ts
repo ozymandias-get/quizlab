@@ -73,7 +73,7 @@ describe('safeContentPaste', () => {
     expect(content.sendInputEvent).toHaveBeenCalledTimes(3)
   })
 
-  it('does not invoke native paste twice when the caller already tried it', async () => {
+  it('does not attempt native paste when the caller already tried it', async () => {
     const content = { paste: vi.fn(), sendInputEvent: vi.fn().mockResolvedValue(true) }
     expect(await safeContentPaste(asController(content), { skipNative: true })).toBe(true)
     expect(content.paste).not.toHaveBeenCalled()

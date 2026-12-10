@@ -167,7 +167,7 @@ describe('FocusOverlay', () => {
     })
   })
 
-  it('invokes onClose when the close button is clicked', () => {
+  it('requests close when the close button is clicked', () => {
     const onClose = vi.fn()
     render(
       <FocusOverlay
@@ -261,7 +261,7 @@ describe('FocusOverlay', () => {
     expect(lastSurfaceProps().isRevealInProgress).toBe(false)
   })
 
-  it('invokes onClose when Escape is pressed', () => {
+  it('requests close when Escape is pressed', () => {
     const onClose = vi.fn()
     render(
       <FocusOverlay
@@ -294,7 +294,7 @@ describe('FocusOverlay', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('does not invoke onClose on Escape when typing in an input', () => {
+  it('does not request close on Escape when typing in an input', () => {
     const onClose = vi.fn()
     render(
       <div>

@@ -30,7 +30,7 @@ describe('selectorEngine template behavior', () => {
     }
   }`
 
-  describe('__classifySelector', () => {
+  describe('when a selector is classified', () => {
     const getHelpers = () =>
       (window.eval(buildHarness()) as () => unknown)() as {
         classify: (sel: string) => string
@@ -69,7 +69,7 @@ describe('selectorEngine template behavior', () => {
     })
   })
 
-  describe('__sortSelectorsByPriority', () => {
+  describe('when selectors are sorted by priority', () => {
     const getHelpers = () =>
       (window.eval(buildHarness()) as () => unknown)() as {
         sort: (sels: string[]) => string[]

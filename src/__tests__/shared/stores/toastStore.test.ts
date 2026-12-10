@@ -29,7 +29,7 @@ function renderToastHooks() {
 }
 
 describe('toastStore', () => {
-  describe('addToast', () => {
+  describe('when a toast is added', () => {
     it('adds a toast and returns an id that the list holds', () => {
       const msg = uniqueMessage()
       const { actions, list } = renderToastHooks()
@@ -221,7 +221,7 @@ describe('toastStore', () => {
     })
   })
 
-  describe('removeToast', () => {
+  describe('when a toast is removed', () => {
     it('removes a toast by id', () => {
       const msg = uniqueMessage()
       const { actions, list } = renderToastHooks()
@@ -254,7 +254,7 @@ describe('toastStore', () => {
     })
   })
 
-  describe('clearAll', () => {
+  describe('when all toasts are cleared', () => {
     it('removes all toasts', () => {
       const { actions, list } = renderToastHooks()
 

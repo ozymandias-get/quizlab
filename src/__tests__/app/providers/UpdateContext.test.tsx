@@ -23,7 +23,7 @@ describe('UpdateContext', () => {
     } as any)
   })
 
-  it('should throw an error when useUpdate is used outside of UpdateProvider', () => {
+  it('throws an error when useUpdate is used outside UpdateProvider', () => {
     // Suppress console.error output for expected error boundary test
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -34,7 +34,7 @@ describe('UpdateContext', () => {
     consoleError.mockRestore()
   })
 
-  it('should start with isEnabled as false, then set to true after 5000ms delay', () => {
+  it('starts with isEnabled as false, then sets it to true after a 5000ms delay', () => {
     const TestComponent = () => {
       const { isCheckingUpdate } = useUpdate()
       return <div data-testid="checking">{String(isCheckingUpdate)}</div>
@@ -68,7 +68,7 @@ describe('UpdateContext', () => {
     expect(useCheckForUpdates).toHaveBeenLastCalledWith(true)
   })
 
-  it('should provide update states correctly', () => {
+  it('provides update states correctly', () => {
     vi.mocked(useCheckForUpdates).mockReturnValue({
       data: { available: true, version: '1.2.3' },
       isLoading: false,
@@ -98,7 +98,7 @@ describe('UpdateContext', () => {
     expect(getByTestId('fetched').textContent).toBe('true')
   })
 
-  it('should trigger manual updates search when checkForUpdates is called', async () => {
+  it('triggers a manual update search when checkForUpdates is called', async () => {
     mockRefetch.mockResolvedValue({
       data: { available: true, version: '2.0.0' }
     })

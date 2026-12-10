@@ -30,32 +30,32 @@ describe('normalizeHostname', () => {
 })
 
 describe('sanitizeConfig', () => {
-  it('should return null for non-object input', () => {
+  it('returns null for non-object input', () => {
     expect(sanitizeConfig(null)).toBeNull()
     expect(sanitizeConfig(undefined)).toBeNull()
     expect(sanitizeConfig('string')).toBeNull()
     expect(sanitizeConfig(42)).toBeNull()
   })
 
-  it('should return empty object for empty input (no fields to sanitize)', () => {
+  it('returns empty object for empty input (no fields to sanitize)', () => {
     expect(sanitizeConfig({})).toEqual({})
   })
 
-  it('should return null when input is defined but invalid', () => {
+  it('returns null when input is defined but invalid', () => {
     expect(sanitizeConfig({ input: 'a'.repeat(3000) })).toBeNull()
   })
 
-  it('should return null when button is defined but invalid', () => {
+  it('returns null when button is defined but invalid', () => {
     expect(sanitizeConfig({ button: 'a'.repeat(3000) })).toBeNull()
   })
 
-  it('should sanitize a minimal valid config with input and button', () => {
+  it('sanitizes a minimal valid config with input and button', () => {
     const result = sanitizeConfig({ input: '#myInput', button: '#myButton' })
     expect(result!.input).toBe('#myInput')
     expect(result!.button).toBe('#myButton')
   })
 
-  it('should set version when it matches CONFIG_VERSION', () => {
+  it('sets version when it matches CONFIG_VERSION', () => {
     const result = sanitizeConfig({
       version: CONFIG_VERSION,
       input: '#input',
@@ -64,7 +64,7 @@ describe('sanitizeConfig', () => {
     expect(result!.version).toBe(CONFIG_VERSION)
   })
 
-  it('should not set version when it does not match', () => {
+  it('does not set version when it does not match', () => {
     const result = sanitizeConfig({
       version: 999,
       input: '#input',
@@ -73,7 +73,7 @@ describe('sanitizeConfig', () => {
     expect(result!.version).toBeUndefined()
   })
 
-  it('should normalize submitMode', () => {
+  it('normalizes submitMode', () => {
     const result = sanitizeConfig({
       input: '#input',
       button: '#button',
@@ -82,7 +82,7 @@ describe('sanitizeConfig', () => {
     expect(result!.submitMode).toBe('click')
   })
 
-  it('should return null for invalid submitMode', () => {
+  it('returns null for invalid submitMode', () => {
     expect(
       sanitizeConfig({
         input: '#input',
@@ -92,7 +92,7 @@ describe('sanitizeConfig', () => {
     ).toBeNull()
   })
 
-  it('should sanitize inputCandidates array', () => {
+  it('sanitizes inputCandidates array', () => {
     const result = sanitizeConfig({
       input: '#input',
       button: '#button',
@@ -101,7 +101,7 @@ describe('sanitizeConfig', () => {
     expect(result!.inputCandidates).toEqual(['#a', '#b', '#c'])
   })
 
-  it('should deduplicate inputCandidates', () => {
+  it('deduplicates inputCandidates', () => {
     const result = sanitizeConfig({
       input: '#input',
       button: '#button',
@@ -110,7 +110,7 @@ describe('sanitizeConfig', () => {
     expect(result!.inputCandidates).toEqual(['#a', '#b'])
   })
 
-  it('should limit candidates to MAX_CANDIDATE_COUNT (12)', () => {
+  it('limits candidates to MAX_CANDIDATE_COUNT (12)', () => {
     const candidates = Array.from({ length: 20 }, (_, i) => `#c${i}`)
     const result = sanitizeConfig({
       input: '#input',
@@ -120,7 +120,7 @@ describe('sanitizeConfig', () => {
     expect(result!.inputCandidates!.length).toBe(12)
   })
 
-  it('should normalize health', () => {
+  it('normalizes health', () => {
     const result = sanitizeConfig({
       input: '#input',
       button: '#button',
@@ -129,7 +129,7 @@ describe('sanitizeConfig', () => {
     expect(result!.health).toBe('ready')
   })
 
-  it('should return null for invalid health', () => {
+  it('returns null for invalid health', () => {
     expect(
       sanitizeConfig({
         input: '#input',
@@ -139,7 +139,7 @@ describe('sanitizeConfig', () => {
     ).toBeNull()
   })
 
-  it('should sanitize sourceUrl', () => {
+  it('sanitizes sourceUrl', () => {
     const result = sanitizeConfig({
       input: '#input',
       button: '#button',
@@ -148,7 +148,7 @@ describe('sanitizeConfig', () => {
     expect(result!.sourceUrl).toBe('https://example.com/page')
   })
 
-  it('should return null for invalid sourceUrl', () => {
+  it('returns null for invalid sourceUrl', () => {
     expect(
       sanitizeConfig({
         input: '#input',
@@ -158,7 +158,7 @@ describe('sanitizeConfig', () => {
     ).toBeNull()
   })
 
-  it('should preserve null values for selectors', () => {
+  it('preserves null values for selectors', () => {
     const result = sanitizeConfig({
       input: null,
       button: null
@@ -167,7 +167,7 @@ describe('sanitizeConfig', () => {
     expect(result!.button).toBeNull()
   })
 
-  it('should strip extra whitespace from selectors', () => {
+  it('strips extra whitespace from selectors', () => {
     const result = sanitizeConfig({
       input: '  #myInput  ',
       button: '  #myButton  '

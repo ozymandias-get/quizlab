@@ -260,7 +260,8 @@ Main (electron/)
   typed ipcMain handlers; trusted-sender check on every contract handler
   (the screen-share picker uses isolated per-instance channels)
   feature modules: ai-view, ai, automation, native-messaging,
-                   pdf, screenshot, settings, shell-open, web-session
+                   pdf, screenshot, settings, shell-open, toast-overlay,
+                   web-session, window
   core: config store, CSP, logging, cache accounting, updater
          |
          +--> local-pdf:// protocol  -> local PDF files (allowlist, byte ranges)
@@ -306,13 +307,13 @@ electron/            Main process
   core/              Config store, logging, cache, updater, typed IPC
   features/          Feature handlers (ai, automation,
                      native-messaging, pdf, screenshot, settings, shell-open,
-                     web-session)
+                     toast-overlay, web-session, window)
   preload/           contextBridge surface
   __tests__/         Main-process tests
 shared/              Cross-process contracts: IPC channels, types, constants
 src/                 Renderer
   app/               Shell, providers, app effects, floating composer
-  features/          ai, automation, onboarding, pdf, screenshot, settings
+  features/          ai, onboarding, pdf, screenshot, settings
   platform/electron/ Adapters between the app and window.electronAPI
   shared/            Shared UI, hooks, i18n, styles, stores, lib
   __tests__/         Renderer tests

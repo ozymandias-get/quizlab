@@ -55,7 +55,7 @@ vi.mock('../../../src/shared/lib/logger.js', () => ({
   getTotalLogCount: () => totalLogged
 }))
 
-describe('diskLogger flushToDisk bookkeeping', () => {
+describe('diskLogger', () => {
   beforeEach(() => {
     vi.resetModules()
     logBuffer.length = 0

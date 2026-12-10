@@ -18,7 +18,7 @@ vi.mock('../../../features/ai/customPlatformStore.js', () => ({
 
 const { resolveAiViewTarget } = await import('../../../features/ai-view/aiViewTargets.js')
 
-describe('resolveAiViewTarget - Google apps', () => {
+describe('resolveAiViewTarget', () => {
   it('opens a Google app on the single shared partition with its plain registry url', async () => {
     const target = await resolveAiViewTarget({ kind: 'google-web-app', appId: 'gemini' })
     expect(target?.partition).toBe('persist:gemini_web_profile')

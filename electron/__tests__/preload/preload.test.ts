@@ -137,7 +137,7 @@ describe('preload electronAPI', () => {
     expect(removeListener).toHaveBeenCalledWith(IPC_CHANNELS.SITE_SESSION_CHANGED, handler)
   })
 
-  it('safeInvoke rejects payloads exceeding 512KB size limit', async () => {
+  it('rejects payloads exceeding the 512KB size limit', async () => {
     await import('../../preload/index.js')
     const api = exposeInMainWorld.mock.calls[0]?.[1] as Record<string, unknown>
     const automation = api.automation as Record<string, unknown>
@@ -151,7 +151,7 @@ describe('preload electronAPI', () => {
     expect(invoke).not.toHaveBeenCalled()
   })
 
-  it('safeInvoke allows payloads within size limit', async () => {
+  it('allows payloads within the size limit', async () => {
     invoke.mockResolvedValue({ ok: true, data: 'script-result' })
     await import('../../preload/index.js')
     const api = exposeInMainWorld.mock.calls[0]?.[1] as Record<string, unknown>

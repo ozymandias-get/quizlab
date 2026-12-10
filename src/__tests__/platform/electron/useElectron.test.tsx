@@ -35,7 +35,7 @@ describe('useElectron', () => {
   })
 
   describe('useElectronQuery', () => {
-    it('should successfully fetch query data from Electron API', async () => {
+    it('successfully fetches query data from the Electron API', async () => {
       const { result } = renderHook(
         () =>
           useElectronQuery({
@@ -53,7 +53,7 @@ describe('useElectron', () => {
   })
 
   describe('useElectronMutation', () => {
-    it('should successfully execute mutation using Electron API', async () => {
+    it('successfully executes a mutation using the Electron API', async () => {
       const { result } = renderHook(
         () =>
           useElectronMutation<string, { val: string }>((api: any, vars) => api.testMutation(vars), {
@@ -67,7 +67,7 @@ describe('useElectron', () => {
       expect(mutateRes).toBe('mutation-success')
     })
 
-    it('should invoke custom onError and show error toast on mutation failure', async () => {
+    it('invokes the custom onError and shows an error toast on mutation failure', async () => {
       const customOnError = vi.fn()
       mockElectronApi.testMutation.mockRejectedValue(new Error('IPC Connection Error'))
 

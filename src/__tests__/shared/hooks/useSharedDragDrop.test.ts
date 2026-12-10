@@ -50,7 +50,7 @@ function renderDragDrop(onFileReceived: (file: File) => void = vi.fn()) {
 }
 
 describe('useSharedDragDrop', () => {
-  describe('onDragEnter', () => {
+  describe('when a drag enters', () => {
     it('sets isDragOver=true when files are being dragged', () => {
       const { result } = renderDragDrop()
       act(() => {
@@ -67,7 +67,7 @@ describe('useSharedDragDrop', () => {
       expect(result.current.isDragOver).toBe(false)
     })
 
-    it('calls preventDefault and stopPropagation', () => {
+    it('prevents the default action and stops propagation', () => {
       const { result } = renderDragDrop()
       const event = fileDrag()
       act(() => {
@@ -78,7 +78,7 @@ describe('useSharedDragDrop', () => {
     })
   })
 
-  describe('onDragOver', () => {
+  describe('when dragging over the drop zone', () => {
     it('sets dropEffect to "copy" when files are being dragged', () => {
       const { result } = renderDragDrop()
       const event = fileDrag()
@@ -98,7 +98,7 @@ describe('useSharedDragDrop', () => {
     })
   })
 
-  describe('onDragLeave', () => {
+  describe('when a drag leaves', () => {
     it('clears isDragOver when counter reaches 0', () => {
       const { result } = renderDragDrop()
       act(() => {
@@ -124,8 +124,8 @@ describe('useSharedDragDrop', () => {
       expect(result.current.isDragOver).toBe(true)
     })
   })
-  describe('onDrop', () => {
-    it('calls onFileReceived with the dropped PDF file', () => {
+  describe('on drop', () => {
+    it('forwards the dropped PDF file to onFileReceived', () => {
       const { result, onFileReceived } = renderDragDrop()
       const file = makeFile('test.pdf', '/path/to/test.pdf')
       act(() => {
@@ -164,7 +164,7 @@ describe('useSharedDragDrop', () => {
     it.each([
       ['a non-PDF file', 'test.txt', '/path/to/test.txt'],
       ['an empty file list', null, null]
-    ])('does not call onFileReceived for %s', (_label, name, path) => {
+    ])('does not pass %s to onFileReceived', (_label, name, path) => {
       const { result, onFileReceived } = renderDragDrop()
       const files = name === null ? [] : [makeFile(name, path as string)]
       act(() => {

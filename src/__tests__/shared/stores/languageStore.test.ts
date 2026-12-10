@@ -45,7 +45,7 @@ describe('languageStore', () => {
     })
   })
 
-  describe('setLanguage', () => {
+  describe('when the language is changed', () => {
     it('changes language, persists it and notifies i18next', async () => {
       await useLanguage.getState().setLanguage('tr')
       expect(useLanguage.getState().language).toBe('tr')

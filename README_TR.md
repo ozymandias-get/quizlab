@@ -266,7 +266,8 @@ Main (electron/)
   tipli ipcMain handler'ları; sözleşmedeki her handler'da güvenilir gönderici kontrolü
   (ekran paylaşımı seçicisi örnek başına ayrı kanallar kullanır)
   özellik modülleri: ai-view, ai, automation, native-messaging,
-                     pdf, screenshot, settings, shell-open, web-session
+                     pdf, screenshot, settings, shell-open, toast-overlay,
+                     web-session, window
   core: yapılandırma deposu, CSP, günlükleme, önbellek, güncelleyici
          |
          +--> local-pdf:// protokolü -> yerel PDF dosyaları (izin listesi, bayt aralıkları)
@@ -313,13 +314,13 @@ electron/            Ana süreç
   core/              Yapılandırma deposu, günlükleme, önbellek, güncelleyici, tipli IPC
   features/          Özellik handler'ları (ai, automation,
                      native-messaging, pdf, screenshot, settings, shell-open,
-                     web-session)
+                     toast-overlay, web-session, window)
   preload/           contextBridge yüzeyi
   __tests__/         Ana süreç testleri
 shared/              Süreçler arası sözleşmeler: IPC kanalları, tipler, sabitler
 src/                 Renderer
   app/               Kabuk, sağlayıcılar, uygulama efektleri, yüzen gönderme bileşeni
-  features/          ai, automation, onboarding, pdf, screenshot, settings
+  features/          ai, onboarding, pdf, screenshot, settings
   platform/electron/ Uygulama ile window.electronAPI arasındaki adaptörler
   shared/            Paylaşılan arayüz, hook'lar, i18n, stiller, store'lar, lib
   __tests__/         Renderer testleri

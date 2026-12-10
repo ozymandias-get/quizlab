@@ -22,7 +22,7 @@ tab.
 | Component               | Lives in                        | Responsibility                                                                                                                |
 | ----------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Renderer shell          | `src/app/`                      | Composition root: `main.tsx` bootstrap, `App.tsx`, providers, effects, the floating send composer, focus overlay              |
-| Renderer features       | `src/features/`                 | `ai`, `automation`, `onboarding`, `pdf`, `screenshot`, `settings` — one barrel per feature                                    |
+| Renderer features       | `src/features/`                 | `ai`, `onboarding`, `pdf`, `screenshot`, `settings` — one barrel per feature                                                  |
 | Renderer shared layer   | `src/shared/`                   | UI primitives, hooks, i18n, styles, Zustand stores, TanStack Query keys, `logger`                                             |
 | Platform adapters       | `src/platform/electron/`        | The only renderer code that talks to `window.electronAPI`; browser fallback for `dev:web`                                     |
 | Cross-process contracts | `shared/`                       | IPC channel names, the invoke/event contract, shared domain types, selector-repair policy — no Electron, no DOM               |
@@ -230,7 +230,7 @@ Directory responsibilities:
   `typedIpcMain.ts`, `ipcSecurity.ts`, `systemHandlers/`.
 - `electron/features/` — one handler module per domain: `ai`, `ai-view`,
   `automation`, `native-messaging`, `pdf`, `screenshot`, `settings`, `shell-open`,
-  `web-session`. Each exports `register<Domain>Handlers()`; all of
+  `toast-overlay`, `web-session`, `window`. Each exports `register<Domain>Handlers()`; all of
   them are called from the single aggregator
   `electron/app/ipcHandlers.ts:17` (guarded against double registration).
 

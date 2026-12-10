@@ -347,7 +347,7 @@ describe('useComposerSendAction', () => {
    *    bilgilendirilir ve durumu kapatabilir (mükerrer mesaj koruması).
    */
   describe('retry contract', () => {
-    it('refuses handleSend itself after an incomplete outcome', async () => {
+    it('refuses further sends after an incomplete outcome', async () => {
       const onSend = vi
         .fn<(payload: Payload) => Promise<unknown>>()
         .mockResolvedValue({ success: false, error: 'autosend_failed_draft_saved' })

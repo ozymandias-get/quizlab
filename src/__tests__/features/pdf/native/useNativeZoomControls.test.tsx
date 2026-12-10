@@ -33,46 +33,46 @@ function capture(Component: ZoomComponent | CurrentScaleComponent): CapturedChil
   return captured
 }
 
-describe('useNativeZoomControls (control contract)', () => {
-  // The live hook is the only implementation left: the render-prop components it
-  // hands to the toolbar must keep the same contract the toolbar was built
-  // against — the effective scale, the zoom handlers and the advertised
-  // shortcut.
-  const renderControls = (props: { scale: number; zoomIn: () => void; zoomOut: () => void }) =>
-    renderHook(() => useNativeZoomControls(props)).result.current
+describe('useNativeZoomControls', () => {
+  describe('control contract', () => {
+    // The live hook is the only implementation left: the render-prop components it
+    // hands to the toolbar must keep the same contract the toolbar was built
+    // against — the effective scale, the zoom handlers and the advertised
+    // shortcut.
+    const renderControls = (props: { scale: number; zoomIn: () => void; zoomOut: () => void }) =>
+      renderHook(() => useNativeZoomControls(props)).result.current
 
-  it('reports the effective scale to the current-scale readout', () => {
-    const controls = renderControls({
-      scale: 1.67,
-      zoomIn: vi.fn(),
-      zoomOut: vi.fn()
+    it('reports the effective scale to the current-scale readout', () => {
+      const controls = renderControls({
+        scale: 1.67,
+        zoomIn: vi.fn(),
+        zoomOut: vi.fn()
+      })
+
+      expect(capture(controls.CurrentScale)).toEqual({ scale: 1.67 })
     })
 
-    expect(capture(controls.CurrentScale)).toEqual({ scale: 1.67 })
+    it('routes the zoom-out button to the native zoom-out action', () => {
+      const zoomOut = vi.fn()
+      const controls = renderControls({ scale: 1.2, zoomIn: vi.fn(), zoomOut })
+
+      const child = capture(controls.ZoomOut)
+
+      expect(child.onClick).toBe(zoomOut)
+      expect(child.scale).toBe(1.2)
+    })
+
+    it('routes the zoom-in button to the native zoom-in action', () => {
+      const zoomIn = vi.fn()
+      const controls = renderControls({ scale: 1.2, zoomIn, zoomOut: vi.fn() })
+
+      const child = capture(controls.ZoomIn)
+
+      expect(child.onClick).toBe(zoomIn)
+      expect(child.scale).toBe(1.2)
+    })
   })
 
-  it('routes the zoom-out button to the native zoom-out action', () => {
-    const zoomOut = vi.fn()
-    const controls = renderControls({ scale: 1.2, zoomIn: vi.fn(), zoomOut })
-
-    const child = capture(controls.ZoomOut)
-
-    expect(child.onClick).toBe(zoomOut)
-    expect(child.scale).toBe(1.2)
-  })
-
-  it('routes the zoom-in button to the native zoom-in action', () => {
-    const zoomIn = vi.fn()
-    const controls = renderControls({ scale: 1.2, zoomIn, zoomOut: vi.fn() })
-
-    const child = capture(controls.ZoomIn)
-
-    expect(child.onClick).toBe(zoomIn)
-    expect(child.scale).toBe(1.2)
-  })
-})
-
-describe('useNativeZoomControls', () => {
   it('keeps the components stable across an unrelated re-render', () => {
     const zoomIn = vi.fn<() => void>()
     const zoomOut = vi.fn<() => void>()

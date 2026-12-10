@@ -60,7 +60,7 @@ describe('clearBrowserTextSelection', () => {
     }
   })
 
-  it('calls removeAllRanges when there is an active selection', () => {
+  it('clears the selection when a range is active', () => {
     const originalGetSelection = window.getSelection
     ;(window as any).getSelection = () => ({
       rangeCount: 1,

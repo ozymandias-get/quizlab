@@ -9,7 +9,7 @@ import {
 import { describe, expect, it } from 'vitest'
 
 describe('finalizeStoredConfig', () => {
-  it('should fill missing input from inputCandidates', () => {
+  it('fills missing input from inputCandidates', () => {
     const result = finalizeStoredConfig(
       'example.com',
       {
@@ -23,7 +23,7 @@ describe('finalizeStoredConfig', () => {
     expect(result.input).toBe('#a')
   })
 
-  it('should fill missing button from buttonCandidates', () => {
+  it('fills missing button from buttonCandidates', () => {
     const result = finalizeStoredConfig(
       'example.com',
       {
@@ -36,7 +36,7 @@ describe('finalizeStoredConfig', () => {
     expect(result.button).toBe('#x')
   })
 
-  it('should default submitMode to mixed and stamp CONFIG_VERSION', () => {
+  it('defaults submitMode to mixed and stamps CONFIG_VERSION', () => {
     const result = finalizeStoredConfig(
       'example.com',
       {
@@ -49,7 +49,7 @@ describe('finalizeStoredConfig', () => {
     expect(result.version).toBe(CONFIG_VERSION)
   })
 
-  it('should preserve existing submitMode', () => {
+  it('preserves existing submitMode', () => {
     const result = finalizeStoredConfig(
       'example.com',
       {
@@ -65,12 +65,12 @@ describe('finalizeStoredConfig', () => {
   it.each([
     ['the input', { input: null, button: '#button' }],
     ['the button', { input: '#input', button: null }]
-  ])('should set health to needs_repick when %s is missing', (_label, config) => {
+  ])('sets health to needs_repick when %s is missing', (_label, config) => {
     const result = finalizeStoredConfig('example.com', config, { defaultHealth: 'ready' })
     expect(result.health).toBe('needs_repick')
   })
 
-  it('should include timestamp when provided', () => {
+  it('includes timestamp when provided', () => {
     const ts = 1234567890
     const result = finalizeStoredConfig(
       'example.com',
@@ -83,7 +83,7 @@ describe('finalizeStoredConfig', () => {
     expect(result.timestamp).toBe(ts)
   })
 
-  it('should not include timestamp when not provided', () => {
+  it('does not include timestamp when not provided', () => {
     const result = finalizeStoredConfig(
       'example.com',
       {
@@ -95,7 +95,7 @@ describe('finalizeStoredConfig', () => {
     expect(result.timestamp).toBeUndefined()
   })
 
-  it('should normalize sourceHostname from hostname', () => {
+  it('normalizes sourceHostname from hostname', () => {
     const result = finalizeStoredConfig(
       'EXAMPLE.COM',
       {
@@ -109,37 +109,37 @@ describe('finalizeStoredConfig', () => {
 })
 
 describe('mergeConfig', () => {
-  it('should merge incoming into existing', () => {
+  it('merges incoming into existing', () => {
     const result = mergeConfig({ input: '#old', button: '#old' }, { input: '#new' })
     expect(result.input).toBe('#new')
     expect(result.button).toBe('#old')
   })
 
-  it('should handle undefined existing', () => {
+  it('handles undefined existing', () => {
     const result = mergeConfig(undefined, { input: '#new', button: '#btn' })
     expect(result.input).toBe('#new')
     expect(result.button).toBe('#btn')
   })
 
-  it('should not overwrite with undefined values', () => {
+  it('does not overwrite with undefined values', () => {
     const result = mergeConfig({ input: '#keep' }, { input: undefined })
     expect(result.input).toBe('#keep')
   })
 
-  it('should overwrite with null values', () => {
+  it('overwrites with null values', () => {
     const result = mergeConfig({ input: '#keep' }, { input: null as any })
     expect(result.input).toBeNull()
   })
 })
 
 describe('migrateConfigMap', () => {
-  it('should return empty data and false changed for empty map', () => {
+  it('returns empty data and false changed for empty map', () => {
     const result = migrateConfigMap({})
     expect(result.data).toEqual({})
     expect(result.changed).toBe(false)
   })
 
-  it('should normalize hostnames and mark changed', () => {
+  it('normalizes hostnames and marks changed', () => {
     const result = migrateConfigMap({
       'EXAMPLE.COM': {
         input: '#input',
@@ -152,7 +152,7 @@ describe('migrateConfigMap', () => {
     expect(result.data['example.com']).toBeDefined()
   })
 
-  it('should drop invalid hostnames', () => {
+  it('drops invalid hostnames', () => {
     const result = migrateConfigMap({
       '///invalid': { input: '#i', button: '#b' }
     })
@@ -160,7 +160,7 @@ describe('migrateConfigMap', () => {
     expect(Object.keys(result.data)).toHaveLength(0)
   })
 
-  it('should create needs_repick config for invalid configs', () => {
+  it('creates needs_repick config for invalid configs', () => {
     const result = migrateConfigMap({
       'example.com': { invalid: true } as any
     })
@@ -174,7 +174,7 @@ describe('resolveConfigForHostname', () => {
     'gemini.google.com': { input: '#gemini', button: '#gbtn' } as any
   }
 
-  it('should return exact match', () => {
+  it('returns exact match', () => {
     const result = resolveConfigForHostname(configMap, 'gemini.google.com')
     expect(result!.input).toBe('#gemini')
   })
@@ -183,7 +183,7 @@ describe('resolveConfigForHostname', () => {
     ['an unknown hostname', 'unknown.com'],
     ['an undefined hostname', undefined],
     ['an empty hostname', '']
-  ])('should return null for %s', (_label, hostname) => {
+  ])('returns null for %s', (_label, hostname) => {
     expect(resolveConfigForHostname(configMap, hostname)).toBeNull()
   })
 

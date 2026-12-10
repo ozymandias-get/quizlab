@@ -66,7 +66,7 @@ describe('useSystemApi', () => {
     )
   })
 
-  it('useCaptureScreen should take a screenshot without a redundant success toast', async () => {
+  it('useCaptureScreen takes a screenshot without a redundant success toast', async () => {
     const { result } = renderHook(() => useCaptureScreen(), { wrapper })
 
     const dataUrl = await result.current.mutateAsync({ x: 0, y: 0, width: 100, height: 100 })
@@ -83,7 +83,7 @@ describe('useSystemApi', () => {
     expect(showSuccessMock).not.toHaveBeenCalled()
   })
 
-  it('useCaptureScreen should resolve null when capture returns null', async () => {
+  it('useCaptureScreen resolves to null when capture returns null', async () => {
     mockElectronApi.captureScreen.mockResolvedValueOnce(null)
     const { result } = renderHook(() => useCaptureScreen(), { wrapper })
 
@@ -93,7 +93,7 @@ describe('useSystemApi', () => {
     expect(showSuccessMock).not.toHaveBeenCalled()
   })
 
-  it('useCaptureScreen should forward undefined rect to capture the whole page', async () => {
+  it('useCaptureScreen forwards an undefined rect to capture the whole page', async () => {
     const { result } = renderHook(() => useCaptureScreen(), { wrapper })
 
     await result.current.mutateAsync(undefined)
