@@ -7,6 +7,7 @@ import {
   CdpSessionUnverifiedError,
   cdpSleep,
   enqueueCdpForView,
+  isCdpViewUnverified,
   isDocumentGuardCurrent
 } from './aiViewCdpSession.js'
 
@@ -382,8 +383,9 @@ async function applyTextViaCdpUnlocked(
 
     let before: FieldSnapshot
     try {
+      // Odak/seçim yazdığı için mutasyon sayılır; karantinada çalışmaz.
       before = toFieldSnapshot(
-        await session.evaluate(prepareFieldExpression(appendMode, composerToken))
+        await session.evaluateMutating(prepareFieldExpression(appendMode, composerToken))
       )
     } catch (error) {
       if (error instanceof CdpSessionUnverifiedError) {
@@ -403,8 +405,12 @@ async function applyTextViaCdpUnlocked(
 
     const composerNodeId = before.nodeId
 
-    // Ekleme anı kontrolü: odak başka öğedeyse insert hiç denenmez.
+    // Ekleme anı kontrolü: odak başka öğedeyse insert hiç denenmez. Okuma
+    // timeout'a uğradıysa oturum doğrulanamaz; fallback açılmaz.
     if (await evaluateFocusMoved(session, composerToken, composerNodeId)) {
+      if (request.viewId && isCdpViewUnverified(request.viewId)) {
+        return { status: 'uncertain', reason: 'session_unverified' }
+      }
       return { status: 'not_started', reason: 'focus_moved_before_insert' }
     }
 
@@ -476,6 +482,16 @@ async function applyTextViaCdpUnlocked(
         verifyResult: verdict?.state ?? null,
         verifyDelta: verdict?.delta ?? null,
         reason: 'insert_landed_elsewhere'
+      }
+    }
+    // Oturum doğrulanamaz durumdaysa (timeout) "applied" raporlanmaz: submit
+    // ve fallback kararı bu görünümde güvenli değildir.
+    if (request.viewId && isCdpViewUnverified(request.viewId)) {
+      return {
+        status: 'uncertain',
+        verifyResult: verdict?.state ?? null,
+        verifyDelta: verdict?.delta ?? null,
+        reason: 'session_unverified'
       }
     }
     if (verdict?.state === 'verified') {

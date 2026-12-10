@@ -382,7 +382,7 @@ describe('applyTextViaCdp', () => {
     expect(result.status).toBe('uncertain')
   })
 
-  it('still verifies a late landing after the insert command timed out', async () => {
+  it('reports uncertain for a timed-out insert even if content later appears', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
     const { fakeDebugger } = installEntry({ control })
     wireTextTransport(fakeDebugger, control, (text) => {
@@ -392,7 +392,8 @@ describe('applyTextViaCdp', () => {
 
     const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
 
-    expect(result.status).toBe('applied')
+    // Oturum doğrulanamaz: "applied" denmez, submit ve fallback açılmaz.
+    expect(result.status).toBe('uncertain')
   })
 
   it('does not open fallback when focus moved during an unchanged transfer', async () => {
@@ -441,6 +442,31 @@ describe('applyTextViaCdp', () => {
 
     expect(result.status).toBe('uncertain')
   }, 15000)
+
+  it('returns uncertain and never inserts when the pre-insert focus read times out', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+    })
+    const baseImplementation = fakeDebugger.sendCommand.getMockImplementation()
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: Record<string, unknown>) => {
+        const expression = String(params?.expression ?? '')
+        if (method === 'Runtime.evaluate' && expression.includes('__quizlabFocusCheck')) {
+          throw new Error('cdp_command_timeout')
+        }
+        return baseImplementation?.(method, params)
+      }
+    )
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('session_unverified')
+    const methods = fakeDebugger.sendCommand.mock.calls.map(([method]) => method)
+    expect(methods).not.toContain('Input.insertText')
+  })
 
   it('rejects a malformed composer token at the contract boundary', () => {
     expect(
@@ -828,6 +854,47 @@ describe('debugger session ownership', () => {
     const freshSession = acquireCdpDebugger(entry.webContents, entry.viewId)
     await expect(freshSession.sendCommand('Test.ping', {}, 100)).resolves.toEqual({})
     await freshSession.dispose()
+  }, 15000)
+
+  it('allows read verification but blocks DOM mutations once quarantined', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { entry, fakeDebugger } = installEntry({ control })
+    const session = acquireCdpDebugger(entry.webContents, entry.viewId)
+    fakeDebugger.sendCommand.mockImplementation((method: string) =>
+      method === 'Test.hang'
+        ? new Promise(() => {})
+        : Promise.resolve({ result: { value: { ok: true } } })
+    )
+
+    await expect(session.sendCommand('Test.hang', {}, 20)).rejects.toThrow('cdp_command_timeout')
+    await expect(session.evaluate('salt-okuma')).resolves.toEqual({ ok: true })
+    await expect(session.evaluateMutating('el.focus()')).rejects.toThrow('cdp_session_unverified')
+    await session.dispose()
+  }, 15000)
+
+  it('treats a Runtime.evaluate timeout as a quarantine event too', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { entry, fakeDebugger } = installEntry({ control })
+    const session = acquireCdpDebugger(entry.webContents, entry.viewId)
+    fakeDebugger.sendCommand.mockImplementation((_method: string, params?: unknown) =>
+      String((params as { expression?: string } | undefined)?.expression ?? '').includes('hang-me')
+        ? new Promise(() => {})
+        : Promise.resolve({ result: { value: true } })
+    )
+
+    vi.useFakeTimers()
+    try {
+      const pending = session.evaluate('hang-me')
+      const assertion = expect(pending).rejects.toThrow('cdp_command_timeout')
+      await vi.advanceTimersByTimeAsync(10_001)
+      await assertion
+    } finally {
+      vi.useRealTimers()
+    }
+    await expect(session.sendCommand('DOM.setFileInputFiles', {}, 20)).rejects.toThrow(
+      'cdp_session_unverified'
+    )
+    await session.dispose()
   }, 15000)
 
   it('keeps the view unverified when an external session cannot be isolated', async () => {

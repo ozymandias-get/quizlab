@@ -87,7 +87,7 @@ export class CdpSessionUnverifiedError extends Error {
 }
 
 /** Görünüm, aynı belgede çözümlenmemiş bir komut yüzünden kilitli mi? */
-function isCdpViewUnverified(viewId: string): boolean {
+export function isCdpViewUnverified(viewId: string): boolean {
   const token = unverifiedViews.get(viewId)
   if (!token) return false
   const entry = getManagedAiView(viewId)
@@ -137,7 +137,13 @@ export interface CdpDebuggerSession {
     params?: Record<string, unknown>,
     timeoutMs?: number
   ): Promise<unknown>
+  /** Salt okuma (durum sorgulama, doğrulama). Karantinada da çalışabilir. */
   evaluate(expression: string): Promise<unknown>
+  /**
+   * DOM'u değiştiren Runtime.evaluate (focus, selection, etiketleme, probe
+   * kurulumu). Karantinadaki görünümde çalışmaz.
+   */
+  evaluateMutating(expression: string): Promise<unknown>
   dispose: () => Promise<void>
 }
 
@@ -184,6 +190,31 @@ export function acquireCdpDebugger(webContents: WebContents, viewId?: string): C
     })
   }
 
+  const isTimeoutError = (error: unknown): boolean =>
+    error instanceof Error && error.message === 'cdp_command_timeout'
+
+  const trackTimeout = (error: unknown): void => {
+    if (!isTimeoutError(error)) return
+    hasTimedOutCommand = true
+    if (viewId) markCdpViewUnverified(viewId)
+  }
+
+  const runEvaluate = async (expression: string): Promise<unknown> => {
+    let result: { result?: { value?: unknown }; exceptionDetails?: unknown } | undefined
+    try {
+      result = (await rawSend(
+        'Runtime.evaluate',
+        { expression, returnByValue: true, awaitPromise: true },
+        EVALUATE_TIMEOUT_MS
+      )) as typeof result
+    } catch (error) {
+      trackTimeout(error)
+      throw error
+    }
+    if (result?.exceptionDetails) throw new Error('cdp_evaluate_failed')
+    return result?.result?.value
+  }
+
   const session: CdpDebuggerSession = {
     debugger: webContentsDebugger,
     attachedByUs,
@@ -199,23 +230,17 @@ export function acquireCdpDebugger(webContents: WebContents, viewId?: string): C
       try {
         return await rawSend(method, params, timeoutMs)
       } catch (error) {
-        if (error instanceof Error && error.message === 'cdp_command_timeout') {
-          hasTimedOutCommand = true
-          if (viewId) markCdpViewUnverified(viewId)
-        }
+        trackTimeout(error)
         throw error
       }
     },
-    evaluate: async (expression) => {
-      // Doğrulama okumaları mutasyon değildir; timeout sonrası da yapılabilir.
-      // (Yeni mutasyonlar sendCommand'daki doğrulanamaz kapısından geçer.)
-      const result = (await rawSend(
-        'Runtime.evaluate',
-        { expression, returnByValue: true, awaitPromise: true },
-        EVALUATE_TIMEOUT_MS
-      )) as { result?: { value?: unknown }; exceptionDetails?: unknown } | undefined
-      if (result?.exceptionDetails) throw new Error('cdp_evaluate_failed')
-      return result?.result?.value
+    // Salt okuma: karantinada da doğrulama için çalışır.
+    evaluate: runEvaluate,
+    evaluateMutating: async (expression) => {
+      if (viewId && isCdpViewUnverified(viewId)) {
+        throw new CdpSessionUnverifiedError()
+      }
+      return runEvaluate(expression)
     },
     dispose: async () => {
       // Dinleyici, sahiplik kararı verilene kadar açık kalır: dispose sırasında

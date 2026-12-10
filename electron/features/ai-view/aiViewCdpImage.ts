@@ -13,6 +13,7 @@ import {
   CdpSessionUnverifiedError,
   cdpSleep,
   enqueueCdpForView,
+  isCdpViewUnverified,
   isDocumentGuardCurrent
 } from './aiViewCdpSession.js'
 import { CDP_COMPOSER_TAG_ATTRIBUTE } from './aiViewCdpText.js'
@@ -423,7 +424,8 @@ async function applyImageViaCdpUnlocked(
 
     let probe: FileInputProbe = {}
     try {
-      probe = (await session.evaluate(
+      // Probe etiket + dinleyici yazar: mutasyon sayılır.
+      probe = (await session.evaluateMutating(
         probeFileInputExpression(probeToken, composerToken, fileName)
       )) as FileInputProbe
     } catch (error) {
@@ -511,7 +513,8 @@ async function applyImageViaCdpUnlocked(
         break
       }
       try {
-        const state = (await session.evaluate(
+        // Durum okuması yeniden oluşan girişi yeniden etiketleyebilir.
+        const state = (await session.evaluateMutating(
           probeStateExpression(probeToken, composerToken, fileName)
         )) as
           | {
@@ -549,7 +552,9 @@ async function applyImageViaCdpUnlocked(
           }
         }
       } catch {
-        // Okuma yarışı: bir sonraki turda yeniden denenir.
+        // Okuma yarışı: bir sonraki turda yeniden denenir. Oturum
+        // doğrulanamaz durumdaysa boşuna beklemeyiz.
+        if (isCdpViewUnverified(request.viewId)) break
       }
     }
 
@@ -568,6 +573,17 @@ async function applyImageViaCdpUnlocked(
         uploadToken: lease.token,
         fileName,
         reason: 'attachment_count_decreased'
+      }
+    }
+    // Oturum doğrulanamaz durumdaysa (timeout) "applied" raporlanmaz; submit
+    // kararı bu görünümde güvenli değildir.
+    if (isCdpViewUnverified(request.viewId)) {
+      return {
+        status: 'uncertain',
+        verifyResult: hasAttachmentEvidence ? 'attachment_verified' : 'unverified',
+        uploadToken: lease.token,
+        fileName,
+        reason: 'session_unverified'
       }
     }
     if (hasAttachmentEvidence) {
