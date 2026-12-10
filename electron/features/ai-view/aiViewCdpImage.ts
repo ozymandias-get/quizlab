@@ -207,6 +207,13 @@ function probeFileInputExpression(
       // öğe kimlikleri karşılaştırılır; genel sayı artışı tek başına yetmez.
       baselineElements: [],
       scopeRoot,
+      // Çerçeve kapsamı yeniden oluşturursa aynı derinlikten yeniden bulunur.
+      scopeDepthFromInput: (() => {
+        let depth = 0;
+        let node = chosen;
+        while (node && node !== scopeRoot && node.parentElement) { depth += 1; node = node.parentElement; }
+        return depth;
+      })(),
       handler: null,
       observer: null
     };
@@ -241,18 +248,22 @@ function probeStateExpression(
 ): string {
   return `(() => {
     const probe = window['__quizlabCdpProbe_${probeToken}'];
-    const el = document.querySelector('input[type="file"][data-quizlab-cdp-file="${probeToken}"]');
+    let el = document.querySelector('input[type="file"][data-quizlab-cdp-file="${probeToken}"]');
     const composerToken = ${composerToken ? JSON.stringify(composerToken) : 'null'};
     const fileName = ${JSON.stringify(fileName)};
     const attachmentSelector = ${JSON.stringify(ATTACHMENT_SELECTOR)};
     const containers = ${JSON.stringify(COMPOSER_CONTAINER_SELECTORS)};
-    // Aynı kapsam: probe kurulumunda kaydedilen kök kullanılır; başlangıç ve
-    // sonrası aynı composer kapsamıyla karşılaştırılır.
+    // Aynı kapsam: probe kurulumunda kaydedilen kök kullanılır; çerçeve
+    // yeniden oluşturduysa aynı derinlikten yeniden bulunur.
     let scopeRoot = probe && probe.scopeRoot && probe.scopeRoot.isConnected
       ? probe.scopeRoot
       : document.body || document;
     try {
-      if (!probe || !probe.scopeRoot || !probe.scopeRoot.isConnected) {
+      if (el && probe && typeof probe.scopeDepthFromInput === 'number' && !(probe.scopeRoot && probe.scopeRoot.isConnected)) {
+        let node = el;
+        for (let d = 0; d < probe.scopeDepthFromInput && node && node.parentElement; d++) node = node.parentElement;
+        if (node) scopeRoot = node;
+      } else if (!probe || !probe.scopeRoot || !probe.scopeRoot.isConnected) {
         const composerEl = composerToken
           ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + composerToken + '"]')
           : null;
@@ -270,10 +281,27 @@ function probeStateExpression(
         }
       }
     } catch (_) {}
+    // Çerçeve giriş öğesini de yenilediyse kapsam içindeki tek görsel
+    // kabul eden girişi yeniden etiketle (probe sayacı korunur).
+    if (!el && probe) {
+      try {
+        const acceptOk = (input) => {
+          const accept = (input.getAttribute('accept') || '').toLowerCase();
+          return !accept || accept.split(',').some((t) => t.trim() === 'image/*' || t.trim().startsWith('image/'));
+        };
+        const candidates = Array.from(scopeRoot.querySelectorAll('input[type="file"]'))
+          .filter((candidate) => !candidate.disabled && acceptOk(candidate));
+        if (candidates.length === 1) {
+          el = candidates[0];
+          el.setAttribute('data-quizlab-cdp-file', '${probeToken}');
+        }
+      } catch (_) {}
+    }
     let attachments = -1;
     let newAttachments = 0;
     let lostAttachments = 0;
     let fileLinkedNewAttachments = 0;
+    let newBlobAttachments = 0;
     try {
       const current = Array.from(scopeRoot.querySelectorAll(attachmentSelector));
       attachments = current.length;
@@ -290,6 +318,7 @@ function probeStateExpression(
       const fresh = current.filter((node) => !baseline.includes(node));
       newAttachments = fresh.length;
       fileLinkedNewAttachments = fresh.filter(isFileLinked).length;
+      newBlobAttachments = fresh.filter((node) => node.tagName === 'IMG').length;
       lostAttachments = baseline.filter(
         (node) => !node.isConnected || !scopeRoot.contains(node)
       ).length;
@@ -305,6 +334,7 @@ function probeStateExpression(
       attachments,
       newAttachments,
       fileLinkedNewAttachments,
+      newBlobAttachments,
       lostAttachments,
       filenamePresent,
       mutations: probe ? probe.mutations : 0
@@ -332,7 +362,7 @@ function cleanupProbeExpression(probeToken: string): string {
 })()`
 }
 
-const IMAGE_VERIFY_POLLS = 40
+const IMAGE_VERIFY_POLLS = 90
 const IMAGE_VERIFY_INTERVAL_MS = 100
 
 async function applyImageViaCdpUnlocked(
@@ -348,7 +378,7 @@ async function applyImageViaCdpUnlocked(
 
   let session: CdpDebuggerSession
   try {
-    session = acquireCdpDebugger(guard.entry.webContents)
+    session = acquireCdpDebugger(guard.entry.webContents, request.viewId)
   } catch (error) {
     Logger.warn('[AiViewCdp] debugger attach failed:', error)
     return { status: 'unsupported', reason: 'debugger_attach_failed' }
@@ -483,6 +513,7 @@ async function applyImageViaCdpUnlocked(
               attachments?: number
               newAttachments?: number
               fileLinkedNewAttachments?: number
+              newBlobAttachments?: number
               lostAttachments?: number
               filenamePresent?: boolean
             }
@@ -495,18 +526,15 @@ async function applyImageViaCdpUnlocked(
           ) {
             hasAttachmentLoss = true
           }
-          // Kimlik tabanlı kanıt: yeni ek öğesi bu dosyayla ilişkili olmalı
-          // (dosya adı referansı) ya da benzersiz dosya adı sonradan
-          // görünmelidir. Başlangıçta hiç ek yokken ortaya çıkan ilk ek de
-          // kanıt sayılır; mevcut ekler varken ilgisiz artış sayılmaz.
+          // Kimlik tabanlı kanıt: yeni ek bu dosyayla ilişkili olmalı
+          // (dosya adı referansı) ya da benzersiz dosya adı sonradan görünmeli.
           const hasFileLinkedNew = (state.fileLinkedNewAttachments ?? 0) > 0
-          const hasNewAttachment =
-            typeof state.newAttachments === 'number'
-              ? state.newAttachments > 0
-              : state.attachments > baselineAttachments
           const hasNewFilename = state.filenamePresent === true && !baselineFilenamePresent
-          const hasEvidenceKind =
-            hasFileLinkedNew || hasNewFilename || (hasNewAttachment && baselineAttachments === 0)
+          // İlk ekte dosya adı referansı taşımayan blob önizleme de kabul
+          // kanıtıdır; mevcut ekler varken genel artış sayılmaz.
+          const hasFirstBlobPreview =
+            baselineAttachments === 0 && (state.newBlobAttachments ?? 0) > 0
+          const hasEvidenceKind = hasFileLinkedNew || hasNewFilename || hasFirstBlobPreview
           if ((state.change ?? 0) > 0 && hasEvidenceKind) {
             hasAttachmentEvidence = true
             break

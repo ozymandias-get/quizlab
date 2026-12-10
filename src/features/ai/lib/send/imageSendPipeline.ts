@@ -285,6 +285,7 @@ export async function executeImageSendPipeline(
           stage = 'partial'
         } else if (cdpResult?.status === 'partial') {
           diagnostics.transferEngine = 'cdp'
+          stage = 'partial'
           return fail('paste_failed')
         } else if (cdpResult?.status === 'uncertain') {
           diagnostics.transferEngine = 'cdp'

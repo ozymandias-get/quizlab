@@ -481,6 +481,17 @@ describe('image pipeline CDP path', () => {
     expect(executedScripts).not.toContain('/*click*/')
   })
 
+  it('reports a first-image CDP partial as partial, never not_started', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({ status: 'partial' })
+    const params = imageParams(content, 1)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'paste_failed', stage: 'partial' })
+    expect(params.copyImageToClipboard).not.toHaveBeenCalled()
+  })
+
   it('falls back to clipboard paste when CDP proves the first image never landed', async () => {
     const content = makeContent()
     electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({

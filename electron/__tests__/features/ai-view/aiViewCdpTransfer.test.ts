@@ -45,6 +45,9 @@ const {
   sweepStaleCdpUploadDirectories
 } = await import('../../../features/ai-view/aiViewCdpUploads.js')
 const { parseCdpTextRequest } = await import('../../../features/ai-view/aiViewContract.js')
+const { acquireCdpDebugger, enqueueCdpForView } =
+  await import('../../../features/ai-view/aiViewCdpSession.js')
+import type { WebContents } from 'electron'
 type ManagedAiView = import('../../../features/ai-view/aiViewState.js').ManagedAiView
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -72,6 +75,7 @@ interface FakeDebuggerControl {
   probeLostAttachments?: number
   probeFileLinkedNewAttachments?: number
   probeBaselineAttachments?: number
+  probeNewBlobAttachments?: number
 }
 
 function createFakeDebugger(control: FakeDebuggerControl) {
@@ -424,6 +428,20 @@ describe('applyTextViaCdp', () => {
     expect(fakeDebugger.attach).not.toHaveBeenCalled()
   })
 
+  it('catches a delayed landing in the extended unchanged proof window', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      setTimeout(() => {
+        control.fieldText += text
+      }, 800)
+    })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'gec metin', append: true })
+
+    expect(result.status).toBe('applied')
+  }, 15000)
+
   it('rejects a malformed composer token at the contract boundary', () => {
     expect(
       parseCdpTextRequest({ viewId: 'tab-1', text: 'x', composerToken: 'bad token!' })
@@ -484,6 +502,7 @@ describe('applyImageViaCdp', () => {
                     control.probeNewAttachments ??
                     control.probeAttachments ??
                     0,
+                  newBlobAttachments: control.probeNewBlobAttachments ?? 0,
                   lostAttachments: control.probeLostAttachments ?? 0,
                   filenamePresent: control.probeFilenamePresent ?? false,
                   mutations: 1
@@ -730,6 +749,24 @@ describe('applyImageViaCdp', () => {
     expect(result.status).toBe('uncertain')
   }, 15000)
 
+  it('does not accept a generic first-attachment growth as file evidence', async () => {
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeChange: 1,
+      probeFiles: 1,
+      probeBaselineAttachments: 0,
+      probeAttachments: 1,
+      probeNewAttachments: 1,
+      probeFileLinkedNewAttachments: 0
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('uncertain')
+  }, 15000)
+
   it('rejects a mismatched image before touching the page', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
     const { fakeDebugger } = installEntry({ control })
@@ -742,6 +779,56 @@ describe('applyImageViaCdp', () => {
     expect(result.status).toBe('unsupported')
     expect(fakeDebugger.attach).not.toHaveBeenCalled()
   })
+})
+
+describe('debugger session ownership', () => {
+  function fakeWebContents(control: FakeDebuggerControl) {
+    const fakeDebugger = createFakeDebugger(control)
+    return {
+      fakeDebugger,
+      webContents: { debugger: fakeDebugger } as unknown as WebContents
+    }
+  }
+
+  it('detaches its own session on dispose', () => {
+    const { fakeDebugger, webContents } = fakeWebContents({ fieldText: '' })
+    const session = acquireCdpDebugger(webContents)
+
+    session.dispose()
+
+    expect(fakeDebugger.detach).toHaveBeenCalledTimes(1)
+  })
+
+  it('never closes a reattached external session from a stale cleanup', () => {
+    const { fakeDebugger, webContents } = fakeWebContents({ fieldText: '' })
+    const session = acquireCdpDebugger(webContents)
+    fakeDebugger.emit('detach', {}, 'target_closed')
+    fakeDebugger.attach()
+    fakeDebugger.detach.mockClear()
+
+    session.dispose()
+
+    expect(fakeDebugger.detach).not.toHaveBeenCalled()
+  })
+
+  it('quarantines the view briefly after a command timeout', async () => {
+    const { fakeDebugger, webContents } = fakeWebContents({ fieldText: '' })
+    const session = acquireCdpDebugger(webContents, 'tab-quarantine')
+    fakeDebugger.sendCommand.mockImplementation((method: string) =>
+      method === 'Test.hang' ? new Promise(() => {}) : Promise.resolve({})
+    )
+
+    await expect(session.sendCommand('Test.hang', {}, 20)).rejects.toThrow('cdp_command_timeout')
+    const rejectedAt = Date.now()
+    session.dispose()
+
+    let startedAt = 0
+    await enqueueCdpForView('tab-quarantine', async () => {
+      startedAt = Date.now()
+    })
+
+    expect(startedAt - rejectedAt).toBeGreaterThanOrEqual(900)
+  }, 15000)
 })
 
 describe('stale upload directory sweep', () => {

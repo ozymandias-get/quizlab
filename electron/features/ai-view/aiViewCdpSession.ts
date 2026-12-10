@@ -72,11 +72,24 @@ export function captureDocumentGuard(viewId: string, expectedUrl?: string): Docu
 }
 
 const operationTails = new Map<string, Promise<void>>()
+/** Zaman aşımına uğramış komutun geç tamamlanabileceği ana kadar karantina. */
+const quarantineUntilByView = new Map<string, number>()
+const TIMEOUT_QUARANTINE_MS = 1_000
+
+async function waitForQuarantine(viewId: string): Promise<void> {
+  const until = quarantineUntilByView.get(viewId) ?? 0
+  const remainingMs = until - Date.now()
+  if (remainingMs > 0) await cdpSleep(remainingMs)
+}
 
 /** Aynı görünüme gelen CDP işlemlerini serileştirir; oturum asla çakışmaz. */
 export function enqueueCdpForView<T>(viewId: string, run: () => Promise<T>): Promise<T> {
   const previous = operationTails.get(viewId) ?? Promise.resolve()
-  const settled = previous.then(run, run)
+  const runAfterQuarantine = async (): Promise<T> => {
+    await waitForQuarantine(viewId)
+    return run()
+  }
+  const settled = previous.then(runAfterQuarantine, runAfterQuarantine)
   const tail = settled.then(
     () => undefined,
     () => undefined
@@ -115,7 +128,7 @@ export interface CdpDebuggerSession {
  *
  * @throws attach hatası — dinleyici temizlenmiş olarak yeniden fırlatılır.
  */
-export function acquireCdpDebugger(webContents: WebContents): CdpDebuggerSession {
+export function acquireCdpDebugger(webContents: WebContents, viewId?: string): CdpDebuggerSession {
   const webContentsDebugger = webContents.debugger
   let wasDetached = false
   const onDetach = () => {
@@ -142,7 +155,14 @@ export function acquireCdpDebugger(webContents: WebContents): CdpDebuggerSession
     sendCommand: (method, params, timeoutMs = DEFAULT_COMMAND_TIMEOUT_MS) => {
       let timer: NodeJS.Timeout | null = null
       const timeout = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error('cdp_command_timeout')), timeoutMs)
+        timer = setTimeout(() => {
+          // Zaman aşımı komutu iptal etmez; geç tamamlanma sonraki işlemi
+          // etkilemesin diye görünüm kısa süre karantinaya alınır.
+          if (viewId) {
+            quarantineUntilByView.set(viewId, Date.now() + TIMEOUT_QUARANTINE_MS)
+          }
+          reject(new Error('cdp_command_timeout'))
+        }, timeoutMs)
         timer.unref?.()
       })
       return Promise.race([webContentsDebugger.sendCommand(method, params), timeout]).finally(
@@ -161,8 +181,11 @@ export function acquireCdpDebugger(webContents: WebContents): CdpDebuggerSession
       return result?.result?.value
     },
     dispose: () => {
+      const wasDetachedDuringSession = wasDetached
       webContentsDebugger.removeListener('detach', onDetach)
-      if (attachedByUs) {
+      // Ara dönemde detach olduysa bağlı oturum artık bizimki olmayabilir
+      // (harici yeniden bağlanma); eski işlem onu kapatmaz.
+      if (attachedByUs && !wasDetachedDuringSession) {
         try {
           if (webContentsDebugger.isAttached()) webContentsDebugger.detach()
         } catch (error) {

@@ -109,27 +109,41 @@ function relaxedPlacement(
 interface FieldSnapshot {
   kind: 'field' | 'editable' | 'other'
   variants: string[]
+  /** Kalıcı düğüm kimliği; okumalar aynı düğüme pinlenir (klon karışmaz). */
+  nodeId: string | null
 }
 
-function resolveFieldExpression(composerToken: string | undefined): string {
+function resolveFieldExpression(
+  composerToken: string | undefined,
+  composerNodeId?: string | null
+): string {
   const tokenLiteral = composerToken ? JSON.stringify(composerToken) : 'null'
+  const nodeLiteral = composerNodeId ? JSON.stringify(composerNodeId) : 'null'
   return `(() => {
     const token = ${tokenLiteral};
-    const el = token
-      ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]')
-      : document.activeElement;
-    if (!el || !el.isConnected || el === document.body) return { kind: 'other', variants: [] };
+    const expectedNodeId = ${nodeLiteral};
+    let el = null;
+    if (expectedNodeId) {
+      el = document.querySelector('[data-quizlab-cdp-node="' + expectedNodeId + '"]');
+      if (el && token && el.getAttribute('${CDP_COMPOSER_TAG_ATTRIBUTE}') !== token) el = null;
+    } else if (token) {
+      el = document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]');
+    } else {
+      el = document.activeElement;
+    }
+    if (!el || !el.isConnected || el === document.body) return { kind: 'other', variants: [], nodeId: null };
     const tag = el.tagName || '';
     const isField = tag === 'TEXTAREA'
       || (tag === 'INPUT' && /^(?:text|search|url|email)?$/i.test(el.getAttribute('type') || 'text'));
     const isCE = el.isContentEditable === true || el.getAttribute('contenteditable') === 'true';
-    if (!isField && !isCE) return { kind: 'other', variants: [] };
-    if (isField) return { kind: 'field', variants: [String(el.value || '')] };
+    if (!isField && !isCE) return { kind: 'other', variants: [], nodeId: null };
+    const nodeId = el.getAttribute('data-quizlab-cdp-node');
+    if (isField) return { kind: 'field', variants: [String(el.value || '')], nodeId };
     let inner = '';
     try { inner = typeof el.innerText === 'string' ? el.innerText : (el.textContent || ''); }
     catch (_) { inner = el.textContent || ''; }
     const text = el.textContent || '';
-    return { kind: 'editable', variants: inner && inner !== text ? [inner, text] : [text] };
+    return { kind: 'editable', variants: inner && inner !== text ? [inner, text] : [text], nodeId };
 })()`
 }
 
@@ -140,21 +154,22 @@ function prepareFieldExpression(appendMode: boolean, composerToken: string | und
     const el = token
       ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]')
       : document.activeElement;
-    if (!el || !el.isConnected || el === document.body) return { kind: 'other', variants: [] };
+    if (!el || !el.isConnected || el === document.body) return { kind: 'other', variants: [], nodeId: null };
     const tag = el.tagName || '';
     const isField = tag === 'TEXTAREA'
       || (tag === 'INPUT' && /^(?:text|search|url|email)?$/i.test(el.getAttribute('type') || 'text'));
     const isCE = el.isContentEditable === true || el.getAttribute('contenteditable') === 'true';
-    if (!isField && !isCE) return { kind: 'other', variants: [] };
+    if (!isField && !isCE) return { kind: 'other', variants: [], nodeId: null };
     try { el.focus(); } catch (_) {}
     const appendMode = ${appendMode ? 'true' : 'false'};
+    const nodeId = el.getAttribute('data-quizlab-cdp-node');
     if (isField) {
       const value = String(el.value || '');
       try {
         if (appendMode) el.setSelectionRange(value.length, value.length);
         else el.setSelectionRange(0, value.length);
       } catch (_) {}
-      return { kind: 'field', variants: [value] };
+      return { kind: 'field', variants: [value], nodeId };
     }
     let inner = '';
     try { inner = typeof el.innerText === 'string' ? el.innerText : (el.textContent || ''); }
@@ -167,7 +182,7 @@ function prepareFieldExpression(appendMode: boolean, composerToken: string | und
       if (appendMode) range.collapse(false);
       if (selection) { selection.removeAllRanges(); selection.addRange(range); }
     } catch (_) {}
-    return { kind: 'editable', variants: inner && inner !== text ? [inner, text] : [text] };
+    return { kind: 'editable', variants: inner && inner !== text ? [inner, text] : [text], nodeId };
 })()`
 }
 
@@ -177,25 +192,56 @@ function prepareFieldExpression(appendMode: boolean, composerToken: string | und
  * arasındaki pencere milisaniyeler mertebesindedir ve sonrasındaki yanlış
  * hedef taraması artığı kapatır.
  */
-function focusCheckExpression(composerToken: string | undefined): string {
+function focusCheckExpression(
+  composerToken: string | undefined,
+  composerNodeId?: string | null
+): string {
   const tokenLiteral = composerToken ? JSON.stringify(composerToken) : 'null'
+  const nodeLiteral = composerNodeId ? JSON.stringify(composerNodeId) : 'null'
   return `(() => {
     const __quizlabFocusCheck = true;
     void __quizlabFocusCheck;
     const token = ${tokenLiteral};
-    const el = token
-      ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]')
-      : document.activeElement;
+    const expectedNodeId = ${nodeLiteral};
+    let el = null;
+    if (expectedNodeId) {
+      el = document.querySelector('[data-quizlab-cdp-node="' + expectedNodeId + '"]');
+      if (el && token && el.getAttribute('${CDP_COMPOSER_TAG_ATTRIBUTE}') !== token) el = null;
+    } else if (token) {
+      el = document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]');
+    } else {
+      el = document.activeElement;
+    }
     return { focused: Boolean(el && el.isConnected && el === document.activeElement) };
 })()`
+}
+
+async function evaluateFocusMoved(
+  session: CdpDebuggerSession,
+  composerToken: string | undefined,
+  composerNodeId: string | null
+): Promise<boolean> {
+  try {
+    const focusState = (await session.evaluate(
+      focusCheckExpression(composerToken, composerNodeId)
+    )) as { focused?: unknown } | undefined
+    return focusState?.focused !== true
+  } catch {
+    return true
+  }
 }
 
 /**
  * Metnin yanlışlıkla başka bir alana yazılıp yazılmadığını tarar. Yalnızca
  * token'lı modda anlamlıdır; tokensuz modda aktif öğe hedef sayılır.
  */
-function payloadElsewhereExpression(composerToken: string | undefined, payload: string): string {
+function payloadElsewhereExpression(
+  composerToken: string | undefined,
+  composerNodeId: string | null,
+  payload: string
+): string {
   const tokenLiteral = composerToken ? JSON.stringify(composerToken) : 'null'
+  const nodeLiteral = composerNodeId ? JSON.stringify(composerNodeId) : 'null'
   return `(() => {
     const __quizlabPayloadScan = true;
     void __quizlabPayloadScan;
@@ -207,9 +253,14 @@ function payloadElsewhereExpression(composerToken: string | undefined, payload: 
     const needle = normalize(${JSON.stringify(payload)});
     if (!needle) return { elsewhere: false };
     const token = ${tokenLiteral};
-    const tokenEl = token
-      ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]')
-      : null;
+    const expectedNodeId = ${nodeLiteral};
+    let tokenEl = null;
+    if (expectedNodeId) {
+      tokenEl = document.querySelector('[data-quizlab-cdp-node="' + expectedNodeId + '"]');
+      if (tokenEl && token && tokenEl.getAttribute('${CDP_COMPOSER_TAG_ATTRIBUTE}') !== token) tokenEl = null;
+    } else if (token) {
+      tokenEl = document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]');
+    }
     const activeNow = document.activeElement;
     const candidates = document.querySelectorAll(
       'textarea, input, [contenteditable="true"], [role="textbox"]'
@@ -242,10 +293,44 @@ function toFieldSnapshot(value: unknown): FieldSnapshot {
       kind: snapshot.kind,
       variants: Array.isArray(snapshot.variants)
         ? snapshot.variants.filter((entry): entry is string => typeof entry === 'string')
-        : []
+        : [],
+      nodeId: typeof snapshot.nodeId === 'string' ? snapshot.nodeId : null
     }
   }
-  return { kind: 'other', variants: [] }
+  return { kind: 'other', variants: [], nodeId: null }
+}
+
+const PLACEMENT_STATE_RANK: Record<PlacementState, number> = {
+  unchanged: 0,
+  ambiguous: 1,
+  partial: 2,
+  verified: 3
+}
+
+function classifyFieldSnapshot(
+  current: FieldSnapshot,
+  before: FieldSnapshot,
+  text: string,
+  appendMode: boolean
+): PlacementVerdict | null {
+  if (current.kind === 'other') return null
+  const expectedNormalized = normalizeTextForCompare(text)
+  const beforePrimary = before.variants[0] ?? ''
+  let best: PlacementVerdict | null = null
+  for (let index = 0; index < current.variants.length; index++) {
+    const actualRaw = current.variants[index] ?? ''
+    const beforeRaw = before.variants[index] ?? beforePrimary
+    const actual = normalizeTextForCompare(actualRaw)
+    const beforeNormalized = normalizeTextForCompare(beforeRaw)
+    const strict = classifyPlacement(actual, beforeNormalized, expectedNormalized, appendMode)
+    const relaxed = relaxedPlacement(strict, actualRaw, beforeRaw, text, appendMode)
+    const candidate = relaxed.state === 'verified' ? relaxed : strict
+    if (candidate.state === 'verified') return candidate
+    if (!best || PLACEMENT_STATE_RANK[candidate.state] > PLACEMENT_STATE_RANK[best.state]) {
+      best = candidate
+    }
+  }
+  return best
 }
 
 async function cleanupComposerTag(
@@ -279,7 +364,7 @@ async function applyTextViaCdpUnlocked(
 
   let session: CdpDebuggerSession
   try {
-    session = acquireCdpDebugger(guard.entry.webContents)
+    session = acquireCdpDebugger(guard.entry.webContents, request.viewId)
   } catch (error) {
     Logger.warn('[AiViewCdp] debugger attach failed:', error)
     return { status: 'unsupported', reason: 'debugger_attach_failed' }
@@ -308,15 +393,11 @@ async function applyTextViaCdpUnlocked(
       return { status: 'not_started', reason: 'document_changed' }
     }
 
+    const composerNodeId = before.nodeId
+
     // Ekleme anı kontrolü: odak başka öğedeyse insert hiç denenmez.
-    try {
-      const focusState = (await session.evaluate(focusCheckExpression(composerToken))) as
-        { focused?: unknown } | undefined
-      if (focusState?.focused !== true) {
-        return { status: 'not_started', reason: 'focus_moved_before_insert' }
-      }
-    } catch {
-      return { status: 'not_started', reason: 'focus_check_failed' }
+    if (await evaluateFocusMoved(session, composerToken, composerNodeId)) {
+      return { status: 'not_started', reason: 'focus_moved_before_insert' }
     }
 
     const beforePrimary = before.variants[0] ?? ''
@@ -344,34 +425,13 @@ async function applyTextViaCdpUnlocked(
       }
       let current: FieldSnapshot
       try {
-        current = toFieldSnapshot(await session.evaluate(resolveFieldExpression(composerToken)))
+        current = toFieldSnapshot(
+          await session.evaluate(resolveFieldExpression(composerToken, composerNodeId))
+        )
       } catch {
         continue
       }
-      if (current.kind === 'other') continue
-      const expectedNormalized = normalizeTextForCompare(request.text)
-      let best: PlacementVerdict | null = null
-      const rank: Record<PlacementState, number> = {
-        unchanged: 0,
-        ambiguous: 1,
-        partial: 2,
-        verified: 3
-      }
-      for (let index = 0; index < current.variants.length; index++) {
-        const actualRaw = current.variants[index] ?? ''
-        const beforeRaw = before.variants[index] ?? beforePrimary
-        const actual = normalizeTextForCompare(actualRaw)
-        const beforeNormalized = normalizeTextForCompare(beforeRaw)
-        const strict = classifyPlacement(actual, beforeNormalized, expectedNormalized, appendMode)
-        const relaxed = relaxedPlacement(strict, actualRaw, beforeRaw, request.text, appendMode)
-        const candidate = relaxed.state === 'verified' ? relaxed : strict
-        if (candidate.state === 'verified') {
-          best = candidate
-          break
-        }
-        if (!best || rank[candidate.state] > rank[best.state]) best = candidate
-      }
-      verdict = best
+      verdict = classifyFieldSnapshot(current, before, request.text, appendMode)
       if (verdict?.state === 'verified') break
       if (verdict?.state === 'partial') {
         // Kısa teyit penceresi: editörün son durumu gecikebilir.
@@ -397,7 +457,7 @@ async function applyTextViaCdpUnlocked(
     if (hasInsertAttempted) {
       try {
         const scan = (await session.evaluate(
-          payloadElsewhereExpression(composerToken, payload)
+          payloadElsewhereExpression(composerToken, composerNodeId, payload)
         )) as { elsewhere?: unknown } | undefined
         if (scan?.elsewhere === true) hasElsewhere = true
         else if (scan?.elsewhere !== false) hasScanFailed = true
@@ -429,22 +489,56 @@ async function applyTextViaCdpUnlocked(
           reason: 'elsewhere_scan_unavailable'
         }
       }
-      // Aktarım sırasında odak taşındıysa yanlış hedef kesin dışlanamaz:
-      // taramanın kör noktaları (shadow DOM vb.) için fallback açılmaz.
-      let hasFocusMoved = false
-      try {
-        const focusState = (await session.evaluate(focusCheckExpression(composerToken))) as
-          { focused?: unknown } | undefined
-        hasFocusMoved = focusState?.focused !== true
-      } catch {
-        hasFocusMoved = true
-      }
-      if (hasFocusMoved) {
+      // Aktarım sırasında odak taşındıysa yanlış hedef kesin dışlanamaz.
+      if (await evaluateFocusMoved(session, composerToken, composerNodeId)) {
         return {
           status: 'uncertain',
           verifyResult: 'unchanged',
           verifyDelta: verdict.delta,
           reason: 'focus_moved_during_transfer'
+        }
+      }
+      // Gecikmeli uygulama kanıtı: editörün geç işlemesi için ek bekleme
+      // sonrası aynı düğüm yeniden okunur; o noktada bile değişmediyse
+      // fallback güvenlidir.
+      await cdpSleep(700)
+      if (!isDocumentGuardCurrent(guard) || session.wasDetached) {
+        return {
+          status: 'uncertain',
+          verifyResult: 'unchanged',
+          verifyDelta: verdict.delta,
+          reason: 'document_changed_during_transfer'
+        }
+      }
+      if (await evaluateFocusMoved(session, composerToken, composerNodeId)) {
+        return {
+          status: 'uncertain',
+          verifyResult: 'unchanged',
+          verifyDelta: verdict.delta,
+          reason: 'focus_moved_during_transfer'
+        }
+      }
+      let delayedVerdict: PlacementVerdict | null = null
+      try {
+        const current = toFieldSnapshot(
+          await session.evaluate(resolveFieldExpression(composerToken, composerNodeId))
+        )
+        delayedVerdict = classifyFieldSnapshot(current, before, request.text, appendMode)
+      } catch {
+        delayedVerdict = null
+      }
+      if (delayedVerdict?.state === 'verified') {
+        return { status: 'applied', verifyResult: 'verified', verifyDelta: delayedVerdict.delta }
+      }
+      if (delayedVerdict?.state === 'partial') {
+        return { status: 'partial', verifyResult: 'partial', verifyDelta: delayedVerdict.delta }
+      }
+      if (delayedVerdict?.state !== 'unchanged') {
+        return {
+          status: 'uncertain',
+          verifyResult: delayedVerdict?.state ?? null,
+          verifyDelta: delayedVerdict?.delta ?? null,
+          reason: 'delayed_verify_unavailable'
         }
       }
       // Alan hiç değişmedi: hedefe hiçbir şey uygulanmadı, fallback güvenlidir.
