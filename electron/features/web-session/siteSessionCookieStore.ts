@@ -126,7 +126,7 @@ export interface IncomingCookieIdentity {
  * namesake shares the host and an overlapping path, the removal is skipped:
  * deleting a freshly written cookie would be worse than leaving a stale one.
  */
-function removalConflictsWithIncoming(
+function doesRemovalConflictWithIncoming(
   existing: Electron.Cookie,
   host: string,
   incoming: readonly IncomingCookieIdentity[]
@@ -182,7 +182,7 @@ export async function removeStaleCookies(
 
     // Electron removes by URL and name, not by exact domain, path and scope.
     // A removal can therefore also delete a freshly imported namesake.
-    if (removalConflictsWithIncoming(existing, host, incoming)) {
+    if (doesRemovalConflictWithIncoming(existing, host, incoming)) {
       kept += 1
       Logger.warn(
         `[SiteSessionImporter] A stale cookie of "${host}" was kept because the removal API ` +
@@ -252,7 +252,10 @@ export async function rollbackMatchesSnapshot(
   }
 
   const sameSite = (value: unknown): string => String(value ?? 'unspecified').toLowerCase()
-  const expirationMatches = (expected: ExternalBrowserCookie, actual: Electron.Cookie): boolean => {
+  const doesExpirationMatch = (
+    expected: ExternalBrowserCookie,
+    actual: Electron.Cookie
+  ): boolean => {
     if (typeof expected.expires !== 'number' || !Number.isFinite(expected.expires)) {
       return typeof actual.expirationDate !== 'number'
     }
@@ -269,7 +272,7 @@ export async function rollbackMatchesSnapshot(
       !!actual.secure !== !!expected.secure ||
       !!actual.httpOnly !== !!expected.httpOnly ||
       sameSite(actual.sameSite) !== sameSite(expected.sameSite) ||
-      !expirationMatches(expected, actual)
+      !doesExpirationMatch(expected, actual)
     ) {
       return false
     }

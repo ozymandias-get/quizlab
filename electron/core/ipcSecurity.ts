@@ -35,7 +35,7 @@ function isTrustedMainWindowSender(sender: WebContents): boolean {
  * `IpcMainEvent` (from `ipcMain.on`) because both share the
  * `sender: WebContents` property that this function actually needs.
  */
-export function requireTrustedIpcSender(event: {
+export function hasTrustedIpcSender(event: {
   sender: WebContents
   senderFrame?: unknown
 }): boolean {

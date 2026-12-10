@@ -137,7 +137,7 @@ function hostnameOf(rawUrl: string | undefined): string | null {
 }
 
 /** Exact host, or a subdomain of it. Never a sibling/parent domain. */
-function hostMatches(host: string, trustedHost: string): boolean {
+function doesHostMatch(host: string, trustedHost: string): boolean {
   return host === trustedHost || host.endsWith(`.${trustedHost}`)
 }
 
@@ -216,7 +216,7 @@ export function isHostTrustedForPartition(partition: string, hostname: string): 
   const trusted = trustedHostsFor(partition)
   if (!trusted) return false
   const host = hostname.toLowerCase()
-  return [...trusted].some((trustedHost) => hostMatches(host, trustedHost))
+  return [...trusted].some((trustedHost) => doesHostMatch(host, trustedHost))
 }
 
 function trustedHostsFor(partition: string): ReadonlySet<string> | null {
@@ -333,7 +333,7 @@ export function evaluateWebPermission(request: WebPermissionRequest): WebPermiss
 
   let isOriginTrusted = false
   for (const trusted of trustedHosts) {
-    if (hostMatches(host, trusted)) {
+    if (doesHostMatch(host, trusted)) {
       isOriginTrusted = true
       break
     }

@@ -1,6 +1,6 @@
 import { failure, success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
-import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import { ExtensionInstallError, getBundledExtensionInstaller } from './extensionInstaller.js'
 import { nativeMessagingManager } from './nativeMessagingManager.js'
@@ -18,7 +18,7 @@ export function registerNativeMessagingHandlers(): void {
     async () => {
       return success(nativeMessagingManager.getExtensionInfo())
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -27,7 +27,7 @@ export function registerNativeMessagingHandlers(): void {
     async () => {
       return success({ code: nativeMessagingManager.getPairingCode() })
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -53,7 +53,7 @@ export function registerNativeMessagingHandlers(): void {
         throw error
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 }

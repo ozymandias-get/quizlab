@@ -50,7 +50,7 @@ vi.mock('../../../core/configManager', () => ({
 }))
 
 vi.mock('../../../core/ipcSecurity', () => ({
-  requireTrustedIpcSender: requireTrustedIpcSenderMock
+  hasTrustedIpcSender: requireTrustedIpcSenderMock
 }))
 
 vi.mock('fs', () => ({

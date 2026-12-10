@@ -53,7 +53,7 @@ import {
 import { generateDiscoverComposerScript } from '../automation/automationScripts/generators/discoverComposer.js'
 import {
   bundleOf,
-  locatorCovered,
+  isLocatorCovered,
   locatorKnownSelector,
   locatorPrimary,
   preservedLocatorOf,
@@ -319,10 +319,10 @@ async function runDiscovery(
       ? new Set(options.missingFields.filter((field) => field === 'input' || field === 'button'))
       : null
   const isInputTarget =
-    !locatorCovered(existing, 'input') && (!requestedMissing || requestedMissing.has('input'))
+    !isLocatorCovered(existing, 'input') && (!requestedMissing || requestedMissing.has('input'))
   const isButtonTarget =
     submitMode !== 'enter_key' &&
-    !locatorCovered(existing, 'button') &&
+    !isLocatorCovered(existing, 'button') &&
     (!requestedMissing || requestedMissing.has('button'))
   if (!isInputTarget && !isButtonTarget) {
     return { status: 'existing_ok', hostname }
@@ -463,8 +463,8 @@ async function runDiscovery(
 
   if (
     latest &&
-    locatorCovered(latest, 'input') &&
-    (submitMode === 'enter_key' || locatorCovered(latest, 'button'))
+    isLocatorCovered(latest, 'input') &&
+    (submitMode === 'enter_key' || isLocatorCovered(latest, 'button'))
   ) {
     return { status: 'existing_ok', hostname, verdict }
   }
@@ -579,7 +579,7 @@ async function runDiscovery(
     // snapshot. If a manual selection now covers the pair, that is the expected
     // outcome; anything else is a real save failure.
     const after = resolveConfigForHostname(await readAiConfigMap(), hostname) ?? null
-    if (after && locatorCovered(after, 'input') && locatorCovered(after, 'button')) {
+    if (after && isLocatorCovered(after, 'input') && isLocatorCovered(after, 'button')) {
       return { status: 'existing_ok', hostname, verdict }
     }
     return { status: 'save_failed', hostname, verdict }

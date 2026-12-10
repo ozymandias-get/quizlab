@@ -106,7 +106,7 @@ it is regressed:
 - Never commit secrets or credentials.
 - Keep `shared/` (`@shared-core/*`) platform-agnostic — no Electron, no DOM.
 - Keep Node.js APIs out of the renderer; go through the preload bridge.
-- Start every IPC handler with `requireTrustedIpcSender(event)` and validate
+- Start every IPC handler with `hasTrustedIpcSender(event)` and validate
   payloads.
 - Prefer `shared/constants/ipcChannels.ts` + `shared/types/ipcContract.ts` +
   `shared/types/electronApi.ts` as the single place a new channel is declared.

@@ -6,7 +6,7 @@ import { generateVerifyLocatorScript } from '../automation/automationScripts/gen
 import { sanitizeFingerprint } from './aiConfigFingerprint.js'
 import {
   fingerprintFromVerification,
-  matchedPairWithComposer,
+  hasMatchedPairWithComposer,
   verifyPick
 } from './selectorPickEvidence.js'
 
@@ -29,7 +29,7 @@ function locatorSelectors(
 }
 
 /** A field is covered by a primary selector or by a staged candidate. */
-export function locatorCovered(
+export function isLocatorCovered(
   config: AiSelectorConfig | null | undefined,
   field: 'input' | 'button'
 ): boolean {
@@ -183,7 +183,7 @@ export async function verifyInView(
   const verified = verifyPick(raw, field, effectiveBundle)
   if (!verified.ok) return verified
   if (!effectiveBundle.fingerprint) return { ok: false, reason: 'identity_insufficient' }
-  if (field === 'button' && composerInput && !matchedPairWithComposer(raw, verified.selector)) {
+  if (field === 'button' && composerInput && !hasMatchedPairWithComposer(raw, verified.selector)) {
     // The button resolved, but not against the composer that will actually be
     // used. A different composer's button is never a valid pair.
     return { ok: false, reason: 'pair_mismatch' }

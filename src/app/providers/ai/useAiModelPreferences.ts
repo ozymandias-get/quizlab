@@ -5,7 +5,7 @@ import { useLocalStorage, useLocalStorageBoolean, useLocalStorageString } from '
 
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
-import { areStringArraysEqual } from './tabUtils'
+import { isStringArraysEqual } from './tabUtils'
 import type { StoredAiTab } from './types'
 
 interface UseAiModelPreferencesParams {
@@ -59,7 +59,7 @@ export function useAiModelPreferences({
     const validFavorites = [...new Set(favoriteModels)].filter((id) =>
       Object.hasOwn(aiRegistry, id)
     )
-    if (!areStringArraysEqual(validFavorites, favoriteModels)) setFavoriteModels(validFavorites)
+    if (!isStringArraysEqual(validFavorites, favoriteModels)) setFavoriteModels(validFavorites)
   }, [isRegistryLoaded, aiRegistry, favoriteModels, setFavoriteModels])
   const [defaultAiModel, setDefaultAiModel] = useLocalStorageString(
     STORAGE_KEYS.DEFAULT_AI_MODEL,
@@ -103,7 +103,7 @@ export function useAiModelPreferences({
             ? defaultEnabled
             : [fallbackModelId]
 
-    if (!areStringArraysEqual(nextEnabled, currentEnabled)) {
+    if (!isStringArraysEqual(nextEnabled, currentEnabled)) {
       setEnabledModels(nextEnabled)
     }
 

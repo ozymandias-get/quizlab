@@ -4,7 +4,7 @@ import { APP_CONFIG } from '../../../app/constants.js'
 import { ExtensionInstallError } from '../../../features/native-messaging/extensionInstaller.js'
 
 const ipcHandle = vi.fn()
-const requireTrustedIpcSender = vi.fn()
+const hasTrustedIpcSender = vi.fn()
 const getExtensionInfo = vi.fn()
 const getPairingCode = vi.fn()
 const installExtension = vi.hoisted(() => vi.fn())
@@ -15,7 +15,7 @@ vi.mock('electron', () => ({
 }))
 
 vi.mock('../../../core/ipcSecurity', () => ({
-  requireTrustedIpcSender
+  hasTrustedIpcSender
 }))
 
 vi.mock('../../../features/native-messaging/nativeMessagingManager', () => ({
@@ -50,7 +50,7 @@ describe('registerNativeMessagingHandlers', () => {
     vi.resetModules()
     vi.clearAllMocks()
     ipcHandle.mockReset()
-    requireTrustedIpcSender.mockReset()
+    hasTrustedIpcSender.mockReset()
     getExtensionInfo.mockReset()
     getPairingCode.mockReset()
     installExtension.mockReset()
@@ -88,7 +88,7 @@ describe('registerNativeMessagingHandlers', () => {
 
   describe('NATIVE_MESSAGING_STATUS handler', () => {
     it('returns extension info when sender is trusted', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
+      hasTrustedIpcSender.mockReturnValue(true)
       getExtensionInfo.mockReturnValue({
         status: 'disconnected',
         paired: false,
@@ -116,7 +116,7 @@ describe('registerNativeMessagingHandlers', () => {
     })
 
     it('returns an error when sender is untrusted', async () => {
-      requireTrustedIpcSender.mockReturnValue(false)
+      hasTrustedIpcSender.mockReturnValue(false)
 
       const { registerNativeMessagingHandlers } =
         await import('../../../features/native-messaging/nativeMessagingHandlers.js')
@@ -148,7 +148,7 @@ describe('registerNativeMessagingHandlers', () => {
     }
 
     it('prepares the bundled extension when the sender is trusted', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
+      hasTrustedIpcSender.mockReturnValue(true)
       installExtension.mockResolvedValue(installed)
 
       const handler = await registerAndGet()
@@ -159,7 +159,7 @@ describe('registerNativeMessagingHandlers', () => {
     })
 
     it('refuses an untrusted sender without touching the disk', async () => {
-      requireTrustedIpcSender.mockReturnValue(false)
+      hasTrustedIpcSender.mockReturnValue(false)
 
       const handler = await registerAndGet()
       const result = await handler({ sender: { id: 404 }, type: 'invoke' })
@@ -172,7 +172,7 @@ describe('registerNativeMessagingHandlers', () => {
     })
 
     it('reports a missing bundle as not found', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
+      hasTrustedIpcSender.mockReturnValue(true)
       installExtension.mockRejectedValue(
         new ExtensionInstallError('not_found', 'The bundled extension is missing')
       )
@@ -187,7 +187,7 @@ describe('registerNativeMessagingHandlers', () => {
     })
 
     it('reports a broken bundle as an internal error', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
+      hasTrustedIpcSender.mockReturnValue(true)
       installExtension.mockRejectedValue(
         new ExtensionInstallError('invalid_manifest', 'The extension has no pinned key')
       )
@@ -201,7 +201,7 @@ describe('registerNativeMessagingHandlers', () => {
 
   describe('NATIVE_MESSAGING_PAIRING_CODE handler', () => {
     it('returns the pairing code when sender is trusted', async () => {
-      requireTrustedIpcSender.mockReturnValue(true)
+      hasTrustedIpcSender.mockReturnValue(true)
       getPairingCode.mockReturnValue('a'.repeat(64))
 
       const { registerNativeMessagingHandlers } =
@@ -216,7 +216,7 @@ describe('registerNativeMessagingHandlers', () => {
     })
 
     it('refuses and does not call the manager when the sender is untrusted', async () => {
-      requireTrustedIpcSender.mockReturnValue(false)
+      hasTrustedIpcSender.mockReturnValue(false)
 
       const { registerNativeMessagingHandlers } =
         await import('../../../features/native-messaging/nativeMessagingHandlers.js')

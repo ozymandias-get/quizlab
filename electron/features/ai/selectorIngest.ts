@@ -186,7 +186,7 @@ function locatorPrimary(config: AiSelectorConfig | undefined, field: SelectorFie
  * A mixed pair keeps the manual half's trust: only the automatically supplied
  * field carries discovery confidence or automatic origin.
  */
-function fieldIsAutomatic(
+function isAutomaticField(
   discovery: SelectorDiscoveryMetadata | undefined,
   field: SelectorField
 ): boolean {
@@ -204,7 +204,7 @@ function automaticConfidence(
   discovery: SelectorDiscoveryMetadata | undefined,
   field: SelectorField
 ): { confidenceScore: number; confidenceLevel: 'high' | 'medium' | 'low' } {
-  if (!fieldIsAutomatic(discovery, field) || !discovery) return MANUAL_STAGED_CONFIDENCE
+  if (!isAutomaticField(discovery, field) || !discovery) return MANUAL_STAGED_CONFIDENCE
   const score =
     field === 'button' ? (discovery.buttonConfidence ?? discovery.confidence) : discovery.confidence
   return discoveryRepairConfidence(score)
@@ -214,7 +214,7 @@ function stagedOrigin(
   discovery: SelectorDiscoveryMetadata | undefined,
   field: SelectorField
 ): StagedOrigin {
-  return fieldIsAutomatic(discovery, field) ? 'discovery' : 'manual'
+  return isAutomaticField(discovery, field) ? 'discovery' : 'manual'
 }
 
 /**
@@ -222,7 +222,7 @@ function stagedOrigin(
  * kept without a live DOM. The extension measured the evidence; the app only
  * decides whether that evidence is strong enough to stage.
  */
-function automaticEvidenceAccepted(discovery: SelectorDiscoveryMetadata | undefined): boolean {
+function isAutomaticEvidenceAccepted(discovery: SelectorDiscoveryMetadata | undefined): boolean {
   if (!discovery) return true
   const origin = discovery.origin ?? 'auto_pair'
   if (origin === 'auto_input') {
@@ -397,7 +397,7 @@ export function createSelectorIngest(deps: SelectorIngestDeps) {
     if (discovery?.probeCleanedUp === false) {
       return { status: 'invalid_payload', reason: 'discovery_probe_cleanup_failed' }
     }
-    if (discovery && !automaticEvidenceAccepted(discovery)) {
+    if (discovery && !isAutomaticEvidenceAccepted(discovery)) {
       return { status: 'invalid_payload', reason: 'discovery_confidence_insufficient' }
     }
     if (discovery) {

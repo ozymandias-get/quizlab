@@ -78,7 +78,7 @@ vi.mock('../../../../electron/features/ai/aiConfigHandlers.js', () => ({
 
 vi.mock('../../../../electron/features/ai/selectorTargets.js', () => ({
   buildSelectorSiteTargets,
-  hostBelongsToSelectorSite: (host: string, site: typeof SITE) =>
+  doesHostBelongToSelectorSite: (host: string, site: typeof SITE) =>
     site.hosts.some((allowed) => host === allowed || host.endsWith(`.${allowed}`)),
   findSelectorSiteMatch: (host: string, sites: Array<typeof SITE>, pathname?: string) => {
     if (pathname && /^\/(?:auth|login|signin|account|oauth)(?:\/|$)/i.test(pathname)) return null

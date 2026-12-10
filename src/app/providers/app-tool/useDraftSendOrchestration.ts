@@ -5,7 +5,7 @@ import { Logger } from '@shared/lib/logger'
 
 import { type Dispatch, type SetStateAction, useCallback, useRef } from 'react'
 
-import { planSingleMessageSend, supportsSingleMessageBulk } from '../ai/bulkSendPlan'
+import { canSupportSingleMessageBulk, planSingleMessageSend } from '../ai/bulkSendPlan'
 import type { AiDraftItem, AiSendResult } from '../ai/types'
 import { NO_SEND_RESULT } from '../ai/types'
 import { blobUrlToDataUrl } from './appToolUtils'
@@ -141,7 +141,7 @@ export function useDraftSendOrchestration({
       // Görsel(ler) var: tek mesaj + N ek + tek prompt + tek submit.
       // Sağlayıcı yetkisi gerçek uyumluluk modelinden sorulur; bilinmeyen
       // sağlayıcı asla destekleniyor sayılmaz.
-      if (!supportsSingleMessageBulk(providerId ?? '', plan.images.length) || !sendBulkToAI) {
+      if (!canSupportSingleMessageBulk(providerId ?? '', plan.images.length) || !sendBulkToAI) {
         // Sessiz bölme YAPILMAZ: taslak korunur, kullanıcıya açık bilgi verilir.
         // Onaylı alternatif, kullanıcı öğeleri tek tek çıkarmaya karar verdiğinde
         // tek görsel yoluyla (yukarıdaki metin yolu gibi) sunulur.

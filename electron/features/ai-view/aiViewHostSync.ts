@@ -1,5 +1,5 @@
 import { Logger } from '../../core/logger.js'
-import { boundsEqual, isUsableBounds, parseBounds } from './aiViewContract.js'
+import { areBoundsEqual, isUsableBounds, parseBounds } from './aiViewContract.js'
 import { getManagedAiView, type ManagedAiView, views } from './aiViewState.js'
 
 /**
@@ -121,7 +121,7 @@ export function syncAiViewHost(
     return true
   }
 
-  if (!boundsEqual(entry.bounds, bounds)) {
+  if (!areBoundsEqual(entry.bounds, bounds)) {
     entry.bounds = bounds
     entry.view.setBounds(bounds)
   }

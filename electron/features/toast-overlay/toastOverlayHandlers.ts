@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 
 import { IPC_CHANNELS } from '../../../shared/constants/ipcChannels.js'
 import { isAllowedMainFrameUrl } from '../../app/window/security.js'
-import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import {
   forwardToastOverlayIntent,
@@ -17,13 +17,13 @@ import {
 /**
  * The overlay is a second renderer, but not a second main renderer.
  *
- * `requireTrustedIpcSender` deliberately accepts only the main window's
+ * `hasTrustedIpcSender` deliberately accepts only the main window's
  * `webContents`; the overlay therefore needs its own identity check. Both the
  * object identity and the current page URL are verified, so a navigation to a
  * remote origin (even inside the overlay's own process) cannot keep using the
  * privileged channel.
  */
-function requireTrustedToastOverlaySender(event: {
+function hasTrustedToastOverlaySender(event: {
   sender: Electron.WebContents
   senderFrame?: Electron.WebFrameMain | null
 }): boolean {
@@ -50,32 +50,32 @@ export function registerToastOverlayHandlers(): void {
   isHandlersRegistered = true
 
   ipcMain.on(IPC_CHANNELS.TOAST_OVERLAY_SYNC, (event, state: unknown) => {
-    if (!requireTrustedIpcSender(event)) return
+    if (!hasTrustedIpcSender(event)) return
     syncToastOverlayState(state)
   })
 
   ipcMain.on(IPC_CHANNELS.TOAST_OVERLAY_RESIZE, (event, height: unknown) => {
-    if (!requireTrustedToastOverlaySender(event)) return
+    if (!hasTrustedToastOverlaySender(event)) return
     resizeToastOverlay(height)
   })
 
   ipcMain.on(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, (event, paused: unknown) => {
-    if (!requireTrustedToastOverlaySender(event)) return
+    if (!hasTrustedToastOverlaySender(event)) return
     forwardToastOverlayInteraction(paused === true)
   })
 
   ipcMain.on(IPC_CHANNELS.TOAST_OVERLAY_INTENT, (event, intent: unknown) => {
-    if (!requireTrustedToastOverlaySender(event)) return
+    if (!hasTrustedToastOverlaySender(event)) return
     forwardToastOverlayIntent(intent)
   })
 
   ipcMain.on(IPC_CHANNELS.TOAST_OVERLAY_REQUEST_STATE, (event) => {
-    if (!requireTrustedToastOverlaySender(event)) return
+    if (!hasTrustedToastOverlaySender(event)) return
     requestToastOverlayState()
   })
 
   ipcMain.on(IPC_CHANNELS.TOAST_OVERLAY_READY, (event, ready: unknown) => {
-    if (!requireTrustedToastOverlaySender(event)) return
+    if (!hasTrustedToastOverlaySender(event)) return
     if (ready === true) markToastOverlayReady()
   })
 }

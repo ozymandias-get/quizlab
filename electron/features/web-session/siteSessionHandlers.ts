@@ -15,7 +15,7 @@
  */
 import { failure, success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
-import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import { broadcastSiteSessionsChanged, setSiteSessionListReader } from './siteSessionBroadcast.js'
 import { siteSessionService } from './siteSessionService.js'
@@ -36,7 +36,7 @@ export function registerSiteSessionHandlers(): void {
   registerIpcHandler(
     IPC_CHANNELS.SITE_SESSION_LIST,
     async () => success(await siteSessionService.list()),
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -60,7 +60,7 @@ export function registerSiteSessionHandlers(): void {
       await broadcastSiteSessionsChanged()
       return success(result)
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success({ success: false, error: 'Unauthorized' })
   )
 
@@ -75,7 +75,7 @@ export function registerSiteSessionHandlers(): void {
       await broadcastSiteSessionsChanged()
       return success(result)
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success({ success: false, error: 'Unauthorized' })
   )
 
@@ -90,7 +90,7 @@ export function registerSiteSessionHandlers(): void {
       await broadcastSiteSessionsChanged()
       return success(result)
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success({ success: false, error: 'Unauthorized' })
   )
 
@@ -106,7 +106,7 @@ export function registerSiteSessionHandlers(): void {
       await broadcastSiteSessionsChanged()
       return success(result)
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -126,7 +126,7 @@ export function registerSiteSessionHandlers(): void {
       if (result.success) await broadcastSiteSessionsChanged()
       return success(result)
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 }

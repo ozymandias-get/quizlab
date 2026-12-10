@@ -167,7 +167,7 @@ const EXCLUDED_SELECTOR_PATHS =
   /^\/(?:auth|login|signin|sign-in|signup|sign-up|register|account|accounts|oauth|sso|session)(?:\/|$)/i
 
 /** Whether a page path belongs to a site entry. */
-function pathBelongsToSelectorSite(
+function doesPathBelongToSelectorSite(
   pathname: string | undefined,
   site: SelectorSiteTarget
 ): boolean {
@@ -184,7 +184,7 @@ function pathBelongsToSelectorSite(
  * This is the host-level question only; the full decision, including the page
  * path and ambiguity, is `findSelectorSiteMatch`.
  */
-export function hostBelongsToSelectorSite(hostname: string, site: SelectorSiteTarget): boolean {
+export function doesHostBelongToSelectorSite(hostname: string, site: SelectorSiteTarget): boolean {
   const normalized = hostname.trim().toLowerCase()
   if (!normalized) return false
   return site.hosts.some((allowed) => normalized === allowed || normalized.endsWith(`.${allowed}`))
@@ -217,7 +217,7 @@ export function findSelectorSiteMatch(
 
   const ranked: Ranked[] = []
   for (const site of sites) {
-    if (!pathBelongsToSelectorSite(pathname, site)) continue
+    if (!doesPathBelongToSelectorSite(pathname, site)) continue
     let tier = -1
     let hostLength = 0
     for (const allowed of site.hosts) {
@@ -362,13 +362,13 @@ export function hostStatusesOfSite(
   const candidates = new Set<string>([site.hostname])
   for (const host of Object.keys(configs)) {
     const normalized = host.trim().toLowerCase()
-    if (normalized && hostBelongsToSelectorSite(normalized, site)) {
+    if (normalized && doesHostBelongToSelectorSite(normalized, site)) {
       candidates.add(normalized)
     }
   }
   for (const host of extraHosts) {
     const normalized = host.trim().toLowerCase()
-    if (normalized && hostBelongsToSelectorSite(normalized, site)) {
+    if (normalized && doesHostBelongToSelectorSite(normalized, site)) {
       candidates.add(normalized)
     }
   }

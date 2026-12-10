@@ -3,7 +3,7 @@ import { app, net } from 'electron'
 import { failure, success } from '../../shared/lib/typedIpc.js'
 import type { UpdateCheckResult } from '../../shared/types/system.js'
 import { APP_CONFIG } from '../app/constants.js'
-import { requireTrustedIpcSender } from './ipcSecurity.js'
+import { hasTrustedIpcSender } from './ipcSecurity.js'
 import { Logger } from './logger.js'
 import { registerIpcHandler } from './typedIpcMain.js'
 
@@ -204,7 +204,7 @@ export function initUpdater() {
       const check = pendingCheck
       return success(await check)
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Unauthorized')
   )
 
@@ -213,7 +213,7 @@ export function initUpdater() {
     () => {
       return success(app.getVersion())
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 }

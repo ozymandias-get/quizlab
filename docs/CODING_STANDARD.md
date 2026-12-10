@@ -171,7 +171,7 @@ Bu kural `STORAGE_KEYS`, `IPC_CHANNELS`, `SCREENSHOT_TYPES`, `APP_CONFIG` gibi t
 - Her domain için tek handler dosyası: `electron/features/<x>/<x>Handlers.ts` (örn. `aiConfigHandlers.ts`, `screenshotHandlers.ts`).
 - `electron/app/ipcHandlers.ts` aggregator'ı tüm handler'ları tek noktada `ipcMain.handle(...)` ile bağlar. **Ek `ipcMain.handle/on` çağrıları doğrudan handler dosyalarında yapılmaz.**
 - Her handler'da:
-  1. `requireTrustedIpcSender(event)` ilk satır olarak (`electron/core/ipcSecurity.ts`). **Bu kural `ipcMain.handle` VE `ipcMain.on` handler'ları için geçerlidir.** `ipcMain.on` handler'larında `event` tipi `IpcMainInvokeEvent` değil `IpcMainEvent`'tir; ikisi de `.sender` alanını paylaştığı için `aiViewHandlers.ts` içindeki `AI_VIEW_SYNC_HOST` dinleyicisindeki gibi aynı çağrı kullanılabilir.
+  1. `hasTrustedIpcSender(event)` ilk satır olarak (`electron/core/ipcSecurity.ts`). **Bu kural `ipcMain.handle` VE `ipcMain.on` handler'ları için geçerlidir.** `ipcMain.on` handler'larında `event` tipi `IpcMainInvokeEvent` değil `IpcMainEvent`'tir; ikisi de `.sender` alanını paylaştığı için `aiViewHandlers.ts` içindeki `AI_VIEW_SYNC_HOST` dinleyicisindeki gibi aynı çağrı kullanılabilir.
   2. Payload doğrulaması: feature içi `sanitize*` fonksiyonları ve `unknown` üzerinden katı tip kontrolleri (`aiConfigSanitize.ts` örnek kalıbı; katı boolean için `value === true` kontrolünün aynısı).
   3. Hata: `Logger.error` + IPC tarafında `throw new Error('user_message_key')` veya `result` discriminated union.
   4. `Logger.error` kullanımı (henüz `console.error` kalan yerler için de hedef).
@@ -338,7 +338,7 @@ Alan özelinde mock'lar testin kendi yanında tutulur; örnekler için
 - Renderer hiçbir zaman `nodeIntegration`, `contextIsolation=false`, `webSecurity=false` ile yüklenmez (`electron/app/window/windows.ts`).
 - Uzak içerik yalnızca ana süreçte oluşturulan güvenli `WebContentsView` içinde çalışır; `webviewTag: false` korunur. Renderer `AiContentController` ve tipli IPC kullanır, bölüm veya WebContents kimliği seçmez.
 - Host unmount yalnızca detach eder; sekme kapanması, LRU çıkarma ve uyku destroy eder. Yeni generation ilk yükleme durumunu sıfırlar.
-- Her IPC handler `requireTrustedIpcSender(event)` ile başlar.
+- Her IPC handler `hasTrustedIpcSender(event)` ile başlar.
 - Kullanıcıdan gelen HTML/metin render edilmeden önce `sanitize*` veya `DOMPurify` benzeri geçitten geçirilir.
 - Dependency audit: `npm run check:audit` her PR'da temizdir. Kargo ağacı `npm ls --omit=dev` ile belirlenir; dev araçları (eslint, electron-builder, vite) gate'e girmez.
 - Kabul edilmiş **production advisory istisnası yoktur**; `security/audit-exceptions.json` boştur. Geçmişte tek istisna `pdfjs-dist` içindeki CVE-2024-4367 / GHSA-wgrm-67xf-hhpq idi ve PDF.js göçünde, kurulu sürüm etkilenen aralığın (`<=4.1.392`) dışına çıktığı için **silindi** (yeniden tarihlenmedi — istisnanın advisory'si artık raporlanmadığı için kendisi de gate'i kırar). Checker; advisory id, kurulu sürüm, son kullanma tarihi ve "artık raporlanmıyor" durumlarında ayrı ayrı başarısız olur, böylece istisna gerekçesiz yaşayamaz.
@@ -405,7 +405,7 @@ Proje kökünde `.vscode/settings.json` ve `.vscode/extensions.json` dosyaları 
 > "izin verilen" ama artık var olmayan bir muafiyet listelenmiş olur.
 
 > **Tarihsel göç notu.** Bu tabloda bir zamanlar
-> `src/features/pdf/ui/hooks/usePdfPlugins.ts:69` için "`@react-pdf-viewer`
+> `src/features/pdf/ui/hooks/usePdfPlugins.ts` için "`@react-pdf-viewer`
 > plugin factory'leri HER render'da koşulsuz çağrılmalıdır" istisnası vardı.
 > PDF.js göçinin son fazında (Phase 8B) o dosya `@react-pdf-viewer` ile birlikte
 > silindiği için istisna da kaldırıldı; §6'daki kural (mimari zorunluluğu

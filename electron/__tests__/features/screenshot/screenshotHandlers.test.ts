@@ -20,7 +20,7 @@ const write = vi.fn()
 const clear = vi.fn()
 const createFromDataURL = vi.fn()
 const createFromBuffer = vi.fn()
-const requireTrustedIpcSender = vi.fn()
+const hasTrustedIpcSender = vi.fn()
 
 vi.mock('electron', () => ({
   ipcMain: { handle: ipcHandle },
@@ -31,7 +31,7 @@ vi.mock('electron', () => ({
 }))
 
 vi.mock('../../../core/ipcSecurity', () => ({
-  requireTrustedIpcSender
+  hasTrustedIpcSender
 }))
 
 type FakeClipboardItemLike = InstanceType<typeof FakeClipboardItem>
@@ -93,7 +93,7 @@ function getHandler(channel: string) {
 
 /** Registers the handlers with the trusted-sender gate preset for the test. */
 async function registerHandlers(trusted = true) {
-  requireTrustedIpcSender.mockReturnValue(trusted)
+  hasTrustedIpcSender.mockReturnValue(trusted)
   const { registerScreenshotHandlers } =
     await import('../../../features/screenshot/screenshotHandlers.js')
   registerScreenshotHandlers()
@@ -109,7 +109,7 @@ describe('screenshotHandlers', () => {
     clear.mockReset()
     createFromDataURL.mockReset()
     createFromBuffer.mockReset().mockReturnValue({ isEmpty: () => true })
-    requireTrustedIpcSender.mockReset()
+    hasTrustedIpcSender.mockReset()
   })
 
   it('returns null/false for untrusted senders', async () => {

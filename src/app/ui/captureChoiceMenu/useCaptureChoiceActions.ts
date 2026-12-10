@@ -109,7 +109,7 @@ export function useCaptureChoiceActions({
      * son durumu verir. Araya giren B, A'dan farklı bir kimlik taşıdığı için
      * karşılaştırma A'yı geçersiz kılar — A'nın sonucu B'ye uygulanmaz.
      */
-    const stillPending = () => {
+    const isStillPending = () => {
       const current =
         pendingAreaRef.current?.id ??
         pendingFullPageRef.current?.id ??
@@ -141,7 +141,7 @@ export function useCaptureChoiceActions({
       // Kaynağın gönderim üzerindeki müsahadeti biter: ertelenmiş bir iptal
       // varsa burada ve şimdi yapılır (yoksa kaynak sızar).
       releaseCaptureSource(captureId)
-      const isOurs = stillPending()
+      const isOurs = isStillPending()
       if (result?.success) {
         if (isOurs) {
           // Kaynak artık gerekmiyor: yalnızca **hâlâ bizimki olan** yakalama
@@ -164,7 +164,7 @@ export function useCaptureChoiceActions({
     } catch {
       if (!isCurrentRun()) return
       releaseCaptureSource(captureId)
-      if (!stillPending()) return
+      if (!isStillPending()) return
       setHiddenCaptureId((hidden) => (hidden === captureId ? null : hidden))
       showFeedbackFor('error', 2400)
     } finally {

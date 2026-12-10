@@ -22,7 +22,7 @@ vi.mock('../../../features/ai/customPlatformStore.js', () => ({
 import {
   buildSelectorSiteTargets,
   findSelectorSiteMatch,
-  hostBelongsToSelectorSite,
+  doesHostBelongToSelectorSite,
   hostStatusesOfSite,
   matchSelectorSite,
   statusOfSite,
@@ -65,7 +65,7 @@ describe('selector site catalogue', () => {
     const sites = await buildSelectorSiteTargets()
     const gemini = sites.find((site) => site.siteId === 'gemini')
     expect(gemini?.hosts).not.toContain('google.com')
-    expect(hostBelongsToSelectorSite('mail.google.com', gemini as never)).toBe(false)
+    expect(doesHostBelongToSelectorSite('mail.google.com', gemini as never)).toBe(false)
     expect(matchSelectorSite('mail.google.com', sites)).toBeNull()
   })
 

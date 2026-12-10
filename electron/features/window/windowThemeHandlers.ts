@@ -3,7 +3,7 @@ import { BrowserWindow } from 'electron'
 import { failure, success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { applyWindowChromeTheme } from '../../app/window/windows.js'
-import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 
 /**
@@ -33,7 +33,7 @@ export function registerWindowThemeHandlers(): void {
       applyWindowChromeTheme(win, theme)
       return success(true)
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 }

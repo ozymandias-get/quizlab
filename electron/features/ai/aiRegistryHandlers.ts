@@ -12,7 +12,7 @@ import {
   unregisterCustomPlatformOrigin
 } from '../../app/window/permissionPolicy.js'
 import { setupAiSession } from '../../app/window/sessions.js'
-import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import {
@@ -217,7 +217,7 @@ export function registerAiRegistryHandlers() {
         return failure('internal_error', message)
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('invalid_input', 'Untrusted sender')
   )
 
@@ -285,7 +285,7 @@ export function registerAiRegistryHandlers() {
         endPlatformDeletion(id)
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success(false)
   )
 
@@ -323,7 +323,7 @@ export function registerAiRegistryHandlers() {
         return failure('not_found', 'Registry not available')
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 }

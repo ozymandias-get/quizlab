@@ -1,6 +1,6 @@
 import { failure, success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
-import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import {
   getShellIntegrationStatus,
@@ -22,7 +22,7 @@ export function registerShellOpenHandlers(): void {
     async () => {
       return success(await getShellIntegrationStatus())
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -32,7 +32,7 @@ export function registerShellOpenHandlers(): void {
       const label = getShellMenuLabel(typeof locale === 'string' ? locale : undefined)
       return success(await installShellIntegration(label))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -41,7 +41,7 @@ export function registerShellOpenHandlers(): void {
     async () => {
       return success(await removeShellIntegration())
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 }

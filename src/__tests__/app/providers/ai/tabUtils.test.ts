@@ -3,8 +3,8 @@
  * Critical for tab state correctness.
  */
 import {
-  areStoredTabsEqual,
-  areStringArraysEqual,
+  isStoredTabsEqual,
+  isStringArraysEqual,
   sanitizeStoredTabs
 } from '@app/providers/ai/tabUtils'
 
@@ -88,7 +88,7 @@ describe('sanitizeStoredTabs', () => {
   })
 })
 
-describe('areStoredTabsEqual', () => {
+describe('isStoredTabsEqual', () => {
   const tab = (over: Record<string, unknown> = {}) => ({ id: 'a', modelId: 'gpt', ...over })
 
   it.each([
@@ -104,11 +104,11 @@ describe('areStoredTabsEqual', () => {
     ['a different modelId', [tab()], [tab({ modelId: 'claude' })], false],
     ['a different order', [tab(), tab({ id: 'b' })], [tab({ id: 'b' }), tab()], false]
   ] as const)('compares %s', (_label, a, b, expected) => {
-    expect(areStoredTabsEqual(a as never, b as never)).toBe(expected)
+    expect(isStoredTabsEqual(a as never, b as never)).toBe(expected)
   })
 })
 
-describe('areStringArraysEqual', () => {
+describe('isStringArraysEqual', () => {
   // `as const` would freeze the rows into readonly tuples, which the helper's
   // `string[]` signature cannot take, so the row type is declared to match it:
   // the label stays a literal in the test title, the arrays stay mutable.
@@ -119,6 +119,6 @@ describe('areStringArraysEqual', () => {
     ['different order', ['a', 'b'], ['b', 'a'], false],
     ['different content', ['a'], ['b'], false]
   ])('compares %s', (_label, a, b, expected) => {
-    expect(areStringArraysEqual(a, b)).toBe(expected)
+    expect(isStringArraysEqual(a, b)).toBe(expected)
   })
 })

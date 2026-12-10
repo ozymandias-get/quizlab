@@ -284,7 +284,7 @@ export function compareDescriptorToFingerprint(
   return strongMatches > 0 || distinctiveSemanticMatches > 0 ? 'match' : 'insufficient'
 }
 
-export function sameDescriptorIdentity(
+export function hasSameDescriptorIdentity(
   left: VerificationDescriptor,
   right: VerificationDescriptor
 ): boolean {

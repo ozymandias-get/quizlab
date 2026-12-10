@@ -9,8 +9,8 @@ import {
   type SiteSessionRound
 } from '../web-session/siteSessionBridge.js'
 import {
+  doesSignatureMatch,
   markSignedProfileSeen,
-  matchesSignature,
   rejectRevokedProfile,
   type RequestProfile,
   sendJson
@@ -137,7 +137,7 @@ export function handleCookiePost(
   req.on('end', async () => {
     try {
       if (hasAnswered) return
-      if (!matchesSignature(digest.digest('hex'), signature)) {
+      if (!doesSignatureMatch(digest.digest('hex'), signature)) {
         Logger.warn('[NativeMessaging] Rejected cookie POST: invalid HMAC signature')
         sendJson(res, 401, { error: 'Invalid signature' })
         return

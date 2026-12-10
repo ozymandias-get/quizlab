@@ -9,7 +9,7 @@
 import { success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
-import { requireTrustedIpcSender } from '../ipcSecurity.js'
+import { hasTrustedIpcSender } from '../ipcSecurity.js'
 import { Logger } from '../logger.js'
 import { sanitizeClipboardText } from './clipboard.js'
 import { writeClipboardText } from './clipboardApi.js'
@@ -54,7 +54,7 @@ export function registerClipboardHandlers(): void {
         return success(false)
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success(false)
   )
 }

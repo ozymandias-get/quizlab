@@ -173,403 +173,405 @@ function enteredFrom(turn: PresentedTurn): string {
   return String(turn.keyframes[0]?.transform)
 }
 
-describe('native page transition — one turn, in its own direction', () => {
-  it('presents nothing when the document first opens', async () => {
-    const { container } = await mountViewer()
+describe('useNativePdfPageTransition', () => {
+  describe('one turn, in its own direction', () => {
+    it('presents nothing when the document first opens', async () => {
+      const { container } = await mountViewer()
 
-    // Opening a PDF is not a page turn. A first-load "you are now on page 1"
-    // presentation is exactly the noise this phase exists to remove.
-    await waitForFrames(() =>
-      expect(pageBoxOf(container)).toHaveAttribute('data-native-pdf-page', '1')
-    )
-    expect(turns).toHaveLength(0)
-  })
-
-  it('presents a forward turn for the next page', async () => {
-    const { container, control } = await mountViewer()
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(turns).toHaveLength(1))
-
-    // Forward enters from below, which is the way a downward wheel gesture turns.
-    expect(enteredFrom(turns[0])).toContain('translateY(8px)')
-    expect(pageBoxOf(container)).toHaveAttribute('data-native-pdf-page', '2')
-  })
-
-  it('presents a backward turn for the previous page', async () => {
-    const { control } = await mountViewer({ initialPage: 9 })
-
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(9))
-
-    act(() => control.current?.goToPreviousPage())
-    await waitForFrames(() => expect(turns).toHaveLength(1))
-
-    // The exact mirror of the forward turn, so the motion always agrees with the
-    // navigation the reader asked for.
-    expect(enteredFrom(turns[0])).toContain('translateY(-8px)')
-    expect(control.current?.currentPage).toBe(8)
-  })
-
-  it('presents one forward turn for a jump of any size', async () => {
-    // The shape an internal PDF link takes. Comparing page numbers is the whole rule, so
-    // a jump is one presentation rather than a twenty-seven-step sequence.
-    const { control } = await mountViewer({ numPages: 40, initialPage: 5 })
-
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(5))
-
-    act(() => control.current?.jumpToPage(32))
-    await waitForFrames(() => expect(turns).toHaveLength(1))
-
-    expect(enteredFrom(turns[0])).toContain('translateY(8px)')
-    expect(control.current?.currentPage).toBe(32)
-  })
-
-  it('presents nothing when the requested page is the page already shown', async () => {
-    const { control } = await mountViewer({ initialPage: 4 })
-
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(4))
-
-    act(() => control.current?.jumpToPage(4))
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(4))
-    await settle()
-
-    // Every navigation in this viewer is clamped, so "already there" is an ordinary
-    // request rather than an error, and it must not replay a turn.
-    expect(turns).toHaveLength(0)
-  })
-})
-
-/* ---------------------------------------------------------- what moves */
-
-describe('native page transition — the whole page stack moves as one', () => {
-  it('presents on the page box, never on the canvas alone', async () => {
-    const { container, control } = await mountViewer()
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(turns).toHaveLength(1))
-
-    // The canvas is the element a canvas-only animation would target, and it is the one
-    // element that must not be: it knows nothing about where the text runs, the link
-    // hitboxes or the search highlights are.
-    const page = pageBoxOf(container)
-    expect(turns[0].element).toBe(page)
-    expect(turns[0].element).not.toBe(container.querySelector('[data-native-pdf-canvas]'))
-  })
-
-  it('leaves the centering and scroll contract exactly as it was', async () => {
-    const { container, control } = await mountViewer()
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(turns).toHaveLength(1))
-
-    const scroll = container.querySelector('[data-native-pdf-scroll]')
-    const page = pageBoxOf(container)
-
-    // `m-auto` is what centers a short page and keeps a tall page's top edge scrollable.
-    // A transform cannot change it, and the transition must not have moved it onto the
-    // canvas or onto a new wrapper to make room for itself.
-    expect([...(page?.classList ?? [])]).toContain('m-auto')
-    expect(page?.parentElement).toBe(scroll)
-    expect(scroll?.children.length).toBe(1)
-    // And the timing it asked for is the project's own, not a private number.
-    expect(turns[0].options).toEqual({
-      duration: 150,
-      easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-      fill: 'none'
+      // Opening a PDF is not a page turn. A first-load "you are now on page 1"
+      // presentation is exactly the noise this phase exists to remove.
+      await waitForFrames(() =>
+        expect(pageBoxOf(container)).toHaveAttribute('data-native-pdf-page', '1')
+      )
+      expect(turns).toHaveLength(0)
     })
-  })
 
-  // One transform on one box is the whole synchronisation story: the canvas, the text
-  // runs, the link hitboxes and the highlight rectangles are all descendants of it, so
-  // they cannot drift apart no matter what order their own async renders complete in.
-  // Asserting the layer count here therefore also asserts that all four surfaces are
-  // still children of the page box.
-  it('moves every layer, not just the one that has finished painting', async () => {
-    const { container, control } = await mountViewer()
+    it('presents a forward turn for the next page', async () => {
+      const { container, control } = await mountViewer()
 
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(turns).toHaveLength(1))
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(turns).toHaveLength(1))
 
-    const page = pageBoxOf(container)
-    expect(turns[0].element).toBe(page)
-    const layers = page?.children ?? []
-    expect(layers).toHaveLength(4)
-    for (let index = 0; index < layers.length; index += 1) {
-      const layer = layers[index]
-      expect(layer.parentElement, layer.getAttribute('class') ?? layer.tagName).toBe(page)
-    }
-  })
-})
+      // Forward enters from below, which is the way a downward wheel gesture turns.
+      expect(enteredFrom(turns[0])).toContain('translateY(8px)')
+      expect(pageBoxOf(container)).toHaveAttribute('data-native-pdf-page', '2')
+    })
 
-/* ------------------------------------------- presentation vs the render path */
+    it('presents a backward turn for the previous page', async () => {
+      const { control } = await mountViewer({ initialPage: 9 })
 
-describe('native page transition — the render never waits for the presentation', () => {
-  it('starts the render immediately and presents only once it commits', async () => {
-    const { document, container, control } = await mountViewer({ settleRenders: false })
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(9))
 
-    // Nothing has been painted yet, so there is no baseline to turn from.
-    expect(turns).toHaveLength(0)
+      act(() => control.current?.goToPreviousPage())
+      await waitForFrames(() => expect(turns).toHaveLength(1))
 
-    await act(async () => {
-      document.page(1).settleLastRender()
+      // The exact mirror of the forward turn, so the motion always agrees with the
+      // navigation the reader asked for.
+      expect(enteredFrom(turns[0])).toContain('translateY(-8px)')
+      expect(control.current?.currentPage).toBe(8)
+    })
+
+    it('presents one forward turn for a jump of any size', async () => {
+      // The shape an internal PDF link takes. Comparing page numbers is the whole rule, so
+      // a jump is one presentation rather than a twenty-seven-step sequence.
+      const { control } = await mountViewer({ numPages: 40, initialPage: 5 })
+
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(5))
+
+      act(() => control.current?.jumpToPage(32))
+      await waitForFrames(() => expect(turns).toHaveLength(1))
+
+      expect(enteredFrom(turns[0])).toContain('translateY(8px)')
+      expect(control.current?.currentPage).toBe(32)
+    })
+
+    it('presents nothing when the requested page is the page already shown', async () => {
+      const { control } = await mountViewer({ initialPage: 4 })
+
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(4))
+
+      act(() => control.current?.jumpToPage(4))
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(4))
       await settle()
+
+      // Every navigation in this viewer is clamped, so "already there" is an ordinary
+      // request rather than an error, and it must not replay a turn.
+      expect(turns).toHaveLength(0)
     })
-    expect(turns).toHaveLength(0)
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(document.page(2).renderCalls.length).toBeGreaterThan(0))
-
-    // The new page's render has already been requested and no presentation exists yet,
-    // because the presentation waits for pixels rather than the other way round. Had the
-    // transition been awaited anywhere, this is the assertion that would fail.
-    expect(turns).toHaveLength(0)
-
-    await act(async () => {
-      document.page(2).settleLastRender()
-      await settle()
-    })
-
-    expect(turns).toHaveLength(1)
-    expect(pageBoxOf(container)).toHaveAttribute('data-native-pdf-page', '2')
   })
 
-  it('never presents a turn for a render that was already superseded', async () => {
-    const { document, control } = await mountViewer({ settleRenders: false })
+  /* ---------------------------------------------------------- what moves */
 
-    await act(async () => {
-      document.page(1).settleLastRender()
-      await settle()
+  describe('the whole page stack moves as one', () => {
+    it('presents on the page box, never on the canvas alone', async () => {
+      const { container, control } = await mountViewer()
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(turns).toHaveLength(1))
+
+      // The canvas is the element a canvas-only animation would target, and it is the one
+      // element that must not be: it knows nothing about where the text runs, the link
+      // hitboxes or the search highlights are.
+      const page = pageBoxOf(container)
+      expect(turns[0].element).toBe(page)
+      expect(turns[0].element).not.toBe(container.querySelector('[data-native-pdf-canvas]'))
     })
 
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(document.page(2).renderCalls.length).toBeGreaterThan(0))
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(document.page(3).renderCalls.length).toBeGreaterThan(0))
+    it('leaves the centering and scroll contract exactly as it was', async () => {
+      const { container, control } = await mountViewer()
 
-    // Page 2's render was abandoned mid-flight and is only now settling. It must not put
-    // a turn on screen for a page the reader has already turned past.
-    await act(async () => {
-      document.page(2).settleLastRender()
-      await settle()
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(turns).toHaveLength(1))
+
+      const scroll = container.querySelector('[data-native-pdf-scroll]')
+      const page = pageBoxOf(container)
+
+      // `m-auto` is what centers a short page and keeps a tall page's top edge scrollable.
+      // A transform cannot change it, and the transition must not have moved it onto the
+      // canvas or onto a new wrapper to make room for itself.
+      expect([...(page?.classList ?? [])]).toContain('m-auto')
+      expect(page?.parentElement).toBe(scroll)
+      expect(scroll?.children.length).toBe(1)
+      // And the timing it asked for is the project's own, not a private number.
+      expect(turns[0].options).toEqual({
+        duration: 150,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        fill: 'none'
+      })
     })
-    expect(turns).toHaveLength(0)
 
-    await act(async () => {
-      document.page(3).settleLastRender()
-      await settle()
-    })
-    expect(turns).toHaveLength(1)
-    expect(control.current?.currentPage).toBe(3)
-  })
+    // One transform on one box is the whole synchronisation story: the canvas, the text
+    // runs, the link hitboxes and the highlight rectangles are all descendants of it, so
+    // they cannot drift apart no matter what order their own async renders complete in.
+    // Asserting the layer count here therefore also asserts that all four surfaces are
+    // still children of the page box.
+    it('moves every layer, not just the one that has finished painting', async () => {
+      const { container, control } = await mountViewer()
 
-  it('does not replay a turn when a zoom re-renders the same page', async () => {
-    const { control } = await mountViewer()
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(turns).toHaveLength(1))
 
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(turns).toHaveLength(1))
-
-    // A zoom re-renders the page already on screen. That is a commit, and a commit that
-    // replayed the last turn would make zooming feel like a page turn that never happened.
-    act(() => control.current?.zoomTo(1.5))
-    flushFrames()
-    await waitForFrames(() => expect(control.current?.scale).toBe(1.5))
-
-    expect(turns).toHaveLength(1)
-  })
-
-  it('costs exactly one canvas render per turn and no extra page work', async () => {
-    const { document, control } = await mountViewer()
-
-    const outgoingRenders = document.page(1).renderCalls.length
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(turns).toHaveLength(1))
-
-    // One render of the new page, and no re-render of the page being replaced. A
-    // presentation that painted, or a snapshot of the outgoing canvas, would show up here
-    // as more than one render.
-    expect(document.page(2).renderCalls).toHaveLength(1)
-    expect(document.page(1).renderCalls).toHaveLength(outgoingRenders)
-    expect(document.renderCallsForAllPages).toHaveLength(outgoingRenders + 1)
-  })
-
-  it('does not blank the canvas between the navigation and the new page', async () => {
-    // The regression this pins is invisible to jsdom's pixels but not to jsdom's canvas:
-    // sizing the canvas resets its backing store, so an unguarded assignment emptied it at
-    // navigation time, before the new page had painted anything, and the gap was white
-    // because PDF.js fills the page background before it draws. Counting the assignments is
-    // how a jsdom test can see it.
-    const { document: pdf, container, control } = await mountViewer({ settleRenders: false })
-
-    const canvas = container.querySelector<HTMLCanvasElement>('[data-native-pdf-canvas]')!
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width')!
-    let resets = 0
-    Object.defineProperty(canvas, 'width', {
-      configurable: true,
-      get: () => descriptor.get!.call(canvas),
-      set: (value: number) => {
-        resets += 1
-        descriptor.set!.call(canvas, value)
+      const page = pageBoxOf(container)
+      expect(turns[0].element).toBe(page)
+      const layers = page?.children ?? []
+      expect(layers).toHaveLength(4)
+      for (let index = 0; index < layers.length; index += 1) {
+        const layer = layers[index]
+        expect(layer.parentElement, layer.getAttribute('class') ?? layer.tagName).toBe(page)
       }
     })
+  })
 
-    await act(async () => {
-      pdf.page(1).settleLastRender()
+  /* ------------------------------------------- presentation vs the render path */
+
+  describe('the render never waits for the presentation', () => {
+    it('starts the render immediately and presents only once it commits', async () => {
+      const { document, container, control } = await mountViewer({ settleRenders: false })
+
+      // Nothing has been painted yet, so there is no baseline to turn from.
+      expect(turns).toHaveLength(0)
+
+      await act(async () => {
+        document.page(1).settleLastRender()
+        await settle()
+      })
+      expect(turns).toHaveLength(0)
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(document.page(2).renderCalls.length).toBeGreaterThan(0))
+
+      // The new page's render has already been requested and no presentation exists yet,
+      // because the presentation waits for pixels rather than the other way round. Had the
+      // transition been awaited anywhere, this is the assertion that would fail.
+      expect(turns).toHaveLength(0)
+
+      await act(async () => {
+        document.page(2).settleLastRender()
+        await settle()
+      })
+
+      expect(turns).toHaveLength(1)
+      expect(pageBoxOf(container)).toHaveAttribute('data-native-pdf-page', '2')
+    })
+
+    it('never presents a turn for a render that was already superseded', async () => {
+      const { document, control } = await mountViewer({ settleRenders: false })
+
+      await act(async () => {
+        document.page(1).settleLastRender()
+        await settle()
+      })
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(document.page(2).renderCalls.length).toBeGreaterThan(0))
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(document.page(3).renderCalls.length).toBeGreaterThan(0))
+
+      // Page 2's render was abandoned mid-flight and is only now settling. It must not put
+      // a turn on screen for a page the reader has already turned past.
+      await act(async () => {
+        document.page(2).settleLastRender()
+        await settle()
+      })
+      expect(turns).toHaveLength(0)
+
+      await act(async () => {
+        document.page(3).settleLastRender()
+        await settle()
+      })
+      expect(turns).toHaveLength(1)
+      expect(control.current?.currentPage).toBe(3)
+    })
+
+    it('does not replay a turn when a zoom re-renders the same page', async () => {
+      const { control } = await mountViewer()
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(turns).toHaveLength(1))
+
+      // A zoom re-renders the page already on screen. That is a commit, and a commit that
+      // replayed the last turn would make zooming feel like a page turn that never happened.
+      act(() => control.current?.zoomTo(1.5))
+      flushFrames()
+      await waitForFrames(() => expect(control.current?.scale).toBe(1.5))
+
+      expect(turns).toHaveLength(1)
+    })
+
+    it('costs exactly one canvas render per turn and no extra page work', async () => {
+      const { document, control } = await mountViewer()
+
+      const outgoingRenders = document.page(1).renderCalls.length
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(turns).toHaveLength(1))
+
+      // One render of the new page, and no re-render of the page being replaced. A
+      // presentation that painted, or a snapshot of the outgoing canvas, would show up here
+      // as more than one render.
+      expect(document.page(2).renderCalls).toHaveLength(1)
+      expect(document.page(1).renderCalls).toHaveLength(outgoingRenders)
+      expect(document.renderCallsForAllPages).toHaveLength(outgoingRenders + 1)
+    })
+
+    it('does not blank the canvas between the navigation and the new page', async () => {
+      // The regression this pins is invisible to jsdom's pixels but not to jsdom's canvas:
+      // sizing the canvas resets its backing store, so an unguarded assignment emptied it at
+      // navigation time, before the new page had painted anything, and the gap was white
+      // because PDF.js fills the page background before it draws. Counting the assignments is
+      // how a jsdom test can see it.
+      const { document: pdf, container, control } = await mountViewer({ settleRenders: false })
+
+      const canvas = container.querySelector<HTMLCanvasElement>('[data-native-pdf-canvas]')!
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width')!
+      let resets = 0
+      Object.defineProperty(canvas, 'width', {
+        configurable: true,
+        get: () => descriptor.get!.call(canvas),
+        set: (value: number) => {
+          resets += 1
+          descriptor.set!.call(canvas, value)
+        }
+      })
+
+      await act(async () => {
+        pdf.page(1).settleLastRender()
+        await settle()
+      })
+
+      // The first page's own commit happens after the descriptor is installed;
+      // what matters here is the interval between page 1 and page 2.
+      resets = 0
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(pdf.page(2).renderCalls.length).toBeGreaterThan(0))
+
+      // The canvas was not emptied between the two renders. Same document, same scale, so
+      // the new page needs the same box and there was nothing to reset.
+      expect(resets).toBe(0)
+
+      await act(async () => {
+        pdf.page(2).settleLastRender()
+        await settle()
+      })
+      expect(turns).toHaveLength(1)
+    })
+  })
+
+  /* -------------------------------------------------------- rapid navigation */
+
+  describe('a burst of turns', () => {
+    it('presents one turn for the page that landed, not one per tick', async () => {
+      const { document, control } = await mountViewer({ numPages: 40, settleRenders: false })
+
+      await act(async () => {
+        document.page(1).settleLastRender()
+        await settle()
+      })
+
+      // Four turns, faster than any 150 ms presentation could finish.
+      act(() => {
+        control.current?.goToNextPage()
+        control.current?.goToNextPage()
+        control.current?.goToNextPage()
+        control.current?.goToNextPage()
+      })
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(5))
+      expect(turns).toHaveLength(0)
+
+      await act(async () => {
+        document.page(5).settleLastRender()
+        await settle()
+      })
+
+      // One presentation, one direction. The queue the reader would have felt if each tick
+      // had been awaited is exactly what this asserts is absent.
+      expect(turns).toHaveLength(1)
+      expect(enteredFrom(turns[0])).toContain('translateY(8px)')
+    })
+
+    it('supersedes the turn still on screen rather than stacking a second one', async () => {
+      const { control } = await mountViewer()
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(turns).toHaveLength(1))
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(turns).toHaveLength(2))
+
+      // The first presentation is dropped instead of being left to finish underneath the
+      // second. Two overlapping ramps are what reads as a stutter.
+      expect(turns[0].cancel).toHaveBeenCalledTimes(1)
+      expect(turns[1].cancel).not.toHaveBeenCalled()
+    })
+
+    it('drops the presentation still running when the viewer unmounts', async () => {
+      const { control, unmount } = await mountViewer()
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(turns).toHaveLength(1))
+
+      unmount()
+
+      // A presentation outliving its viewer would keep a composited layer alive on a
+      // detached node for the rest of the session.
+      expect(turns[0].cancel).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  /* ------------------------------------------------- lifecycle, not a turn */
+
+  describe('document lifecycle events are not turns', () => {
+    it('presents nothing for the resume page the document opens on', async () => {
+      const { control } = await mountViewer({ initialPage: 9 })
+
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(9))
+      expect(turns).toHaveLength(0)
+    })
+
+    it('presents nothing when the resume page is clamped to a shorter document', async () => {
+      // The load sequence's awkward case: the resume page is applied while the page count is
+      // still unknown, a render of that out-of-range page can commit, and the clamp then
+      // moves the viewer backwards through a file it never turned a page of.
+      const { control } = await mountViewer({ initialPage: 99 })
+
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(12))
+      expect(turns).toHaveLength(0)
+    })
+
+    it('presents nothing for a reload of the same file', async () => {
+      const { control, rerender } = await mountViewer()
+
+      act(() => control.current?.jumpToPage(5))
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(5))
+      const presentedBeforeReload = turns.length
+
+      // Same URL, new document generation, and with no resume page the fresh copy opens at
+      // page 1. Going 5 → 1 is the strongest version of the case: four pages backwards, and
+      // still a lifecycle change rather than a turn.
+      const reloaded = createFakeDocument({ numPages: 40 })
+      serveFakeDocument(mocks.getDocument, reloaded)
+      rerender({ reloadKey: 1 })
+
+      await waitForFrames(() => expect(reloaded.page(1).renderCalls.length).toBeGreaterThan(0))
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(1))
+
+      expect(turns).toHaveLength(presentedBeforeReload)
+    })
+
+    it('presents nothing when the document is switched for a different file', async () => {
+      const { control, rerender } = await mountViewer({ pdfUrl: 'local-pdf://a' })
+
+      act(() => control.current?.jumpToPage(5))
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(5))
+      const presentedBeforeSwitch = turns.length
+
+      const other = createFakeDocument({ numPages: 12 })
+      serveFakeDocument(mocks.getDocument, other)
+      rerender({ pdfUrl: 'local-pdf://b' })
+
+      await waitForFrames(() => expect(other.page(1).renderCalls.length).toBeGreaterThan(0))
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(1))
+
+      // Page 5 to page 1 across two documents is a document swap, not navigation, however
+      // far apart the page numbers are.
+      expect(turns).toHaveLength(presentedBeforeSwitch)
+    })
+  })
+
+  describe('reduced motion', () => {
+    it('navigates without presenting anything when the reader asked for reduced motion', async () => {
+      setPrefersReducedMotion(true)
+
+      const { control } = await mountViewer()
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() => expect(control.current?.currentPage).toBe(2))
       await settle()
+
+      // Navigation is the product feature and it is untouched: the page moved, and no
+      // presentation was created — not a zero-length one, none.
+      expect(turns).toHaveLength(0)
     })
-
-    // The first page's own commit happens after the descriptor is installed;
-    // what matters here is the interval between page 1 and page 2.
-    resets = 0
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(pdf.page(2).renderCalls.length).toBeGreaterThan(0))
-
-    // The canvas was not emptied between the two renders. Same document, same scale, so
-    // the new page needs the same box and there was nothing to reset.
-    expect(resets).toBe(0)
-
-    await act(async () => {
-      pdf.page(2).settleLastRender()
-      await settle()
-    })
-    expect(turns).toHaveLength(1)
-  })
-})
-
-/* -------------------------------------------------------- rapid navigation */
-
-describe('native page transition — a burst of turns', () => {
-  it('presents one turn for the page that landed, not one per tick', async () => {
-    const { document, control } = await mountViewer({ numPages: 40, settleRenders: false })
-
-    await act(async () => {
-      document.page(1).settleLastRender()
-      await settle()
-    })
-
-    // Four turns, faster than any 150 ms presentation could finish.
-    act(() => {
-      control.current?.goToNextPage()
-      control.current?.goToNextPage()
-      control.current?.goToNextPage()
-      control.current?.goToNextPage()
-    })
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(5))
-    expect(turns).toHaveLength(0)
-
-    await act(async () => {
-      document.page(5).settleLastRender()
-      await settle()
-    })
-
-    // One presentation, one direction. The queue the reader would have felt if each tick
-    // had been awaited is exactly what this asserts is absent.
-    expect(turns).toHaveLength(1)
-    expect(enteredFrom(turns[0])).toContain('translateY(8px)')
-  })
-
-  it('supersedes the turn still on screen rather than stacking a second one', async () => {
-    const { control } = await mountViewer()
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(turns).toHaveLength(1))
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(turns).toHaveLength(2))
-
-    // The first presentation is dropped instead of being left to finish underneath the
-    // second. Two overlapping ramps are what reads as a stutter.
-    expect(turns[0].cancel).toHaveBeenCalledTimes(1)
-    expect(turns[1].cancel).not.toHaveBeenCalled()
-  })
-
-  it('drops the presentation still running when the viewer unmounts', async () => {
-    const { control, unmount } = await mountViewer()
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(turns).toHaveLength(1))
-
-    unmount()
-
-    // A presentation outliving its viewer would keep a composited layer alive on a
-    // detached node for the rest of the session.
-    expect(turns[0].cancel).toHaveBeenCalledTimes(1)
-  })
-})
-
-/* ------------------------------------------------- lifecycle, not a turn */
-
-describe('native page transition — document lifecycle events are not turns', () => {
-  it('presents nothing for the resume page the document opens on', async () => {
-    const { control } = await mountViewer({ initialPage: 9 })
-
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(9))
-    expect(turns).toHaveLength(0)
-  })
-
-  it('presents nothing when the resume page is clamped to a shorter document', async () => {
-    // The load sequence's awkward case: the resume page is applied while the page count is
-    // still unknown, a render of that out-of-range page can commit, and the clamp then
-    // moves the viewer backwards through a file it never turned a page of.
-    const { control } = await mountViewer({ initialPage: 99 })
-
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(12))
-    expect(turns).toHaveLength(0)
-  })
-
-  it('presents nothing for a reload of the same file', async () => {
-    const { control, rerender } = await mountViewer()
-
-    act(() => control.current?.jumpToPage(5))
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(5))
-    const presentedBeforeReload = turns.length
-
-    // Same URL, new document generation, and with no resume page the fresh copy opens at
-    // page 1. Going 5 → 1 is the strongest version of the case: four pages backwards, and
-    // still a lifecycle change rather than a turn.
-    const reloaded = createFakeDocument({ numPages: 40 })
-    serveFakeDocument(mocks.getDocument, reloaded)
-    rerender({ reloadKey: 1 })
-
-    await waitForFrames(() => expect(reloaded.page(1).renderCalls.length).toBeGreaterThan(0))
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(1))
-
-    expect(turns).toHaveLength(presentedBeforeReload)
-  })
-
-  it('presents nothing when the document is switched for a different file', async () => {
-    const { control, rerender } = await mountViewer({ pdfUrl: 'local-pdf://a' })
-
-    act(() => control.current?.jumpToPage(5))
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(5))
-    const presentedBeforeSwitch = turns.length
-
-    const other = createFakeDocument({ numPages: 12 })
-    serveFakeDocument(mocks.getDocument, other)
-    rerender({ pdfUrl: 'local-pdf://b' })
-
-    await waitForFrames(() => expect(other.page(1).renderCalls.length).toBeGreaterThan(0))
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(1))
-
-    // Page 5 to page 1 across two documents is a document swap, not navigation, however
-    // far apart the page numbers are.
-    expect(turns).toHaveLength(presentedBeforeSwitch)
-  })
-})
-
-describe('native page transition — reduced motion', () => {
-  it('navigates without presenting anything when the reader asked for reduced motion', async () => {
-    setPrefersReducedMotion(true)
-
-    const { control } = await mountViewer()
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() => expect(control.current?.currentPage).toBe(2))
-    await settle()
-
-    // Navigation is the product feature and it is untouched: the page moved, and no
-    // presentation was created — not a zero-length one, none.
-    expect(turns).toHaveLength(0)
   })
 })

@@ -20,9 +20,9 @@ vi.mock('electron', () => ({
   BrowserWindow: { fromWebContents: () => null }
 }))
 
-const requireTrustedIpcSender = vi.hoisted(() => vi.fn((_event: unknown) => true))
+const hasTrustedIpcSender = vi.hoisted(() => vi.fn((_event: unknown) => true))
 vi.mock('../../../core/ipcSecurity.js', () => ({
-  requireTrustedIpcSender: (event: unknown) => requireTrustedIpcSender(event)
+  hasTrustedIpcSender: (event: unknown) => hasTrustedIpcSender(event)
 }))
 
 /**
@@ -174,7 +174,7 @@ const onMessage = (channel: string) => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  requireTrustedIpcSender.mockReturnValue(true)
+  hasTrustedIpcSender.mockReturnValue(true)
   ;(manager.attachAiView as ReturnType<typeof vi.fn>).mockResolvedValue({
     generation: 1,
     currentUrl: 'https://chatgpt.com/',
@@ -231,7 +231,7 @@ describe('ai view IPC - trusted sender boundary', () => {
   ]
 
   it('returns a failure envelope for an untrusted sender instead of acting', async () => {
-    requireTrustedIpcSender.mockReturnValue(false)
+    hasTrustedIpcSender.mockReturnValue(false)
 
     for (const channel of rejectingChannels) {
       const result = (await invoke(channel)(attackerEvent, {
@@ -253,7 +253,7 @@ describe('ai view IPC - trusted sender boundary', () => {
   })
 
   it('drops fire-and-forget geometry from an untrusted sender', () => {
-    requireTrustedIpcSender.mockReturnValue(false)
+    hasTrustedIpcSender.mockReturnValue(false)
 
     const boundsHandler = onMessage(CHANNELS.syncHost)
 
@@ -385,7 +385,7 @@ describe('ai view IPC - capability boundary', () => {
 describe('ai view IPC - shutdown', () => {
   it('detaches the event sink and closes every managed view', async () => {
     vi.clearAllMocks()
-    requireTrustedIpcSender.mockReturnValue(true)
+    hasTrustedIpcSender.mockReturnValue(true)
     await disposeAiViewHandlers()
     expect(manager.setAiViewEventSink).toHaveBeenLastCalledWith(null)
     expect(manager.destroyAllAiViews).toHaveBeenCalledTimes(1)

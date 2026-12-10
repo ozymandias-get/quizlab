@@ -105,7 +105,7 @@ export async function clipboardStillHoldsAppImage(): Promise<boolean> {
   if (!current.ok) return false
   if (current.data.text !== undefined || current.data.html !== undefined) return false
   return Boolean(
-    current.data.image && sameClipboardImage(lastAppClipboardImage, current.data.image)
+    current.data.image && hasSameClipboardImage(lastAppClipboardImage, current.data.image)
   )
 }
 
@@ -113,7 +113,7 @@ export async function clipboardStillHoldsAppImage(): Promise<boolean> {
 export async function clipboardStillMatches(snapshot: ClipboardSnapshot): Promise<boolean> {
   const current = await readClipboardSnapshotWithStatus()
   if (!current.ok) return false
-  return sameClipboardContent(snapshot, current.data)
+  return hasSameClipboardContent(snapshot, current.data)
 }
 
 /**
@@ -235,12 +235,12 @@ export async function resetClipboardSnapshots(): Promise<void> {
  * Aynıysa geri yazmak no-op'tur; farklıysa kullanıcı (veya başka bir uygulama)
  * panoyu değiştirmiştir.
  */
-function sameClipboardContent(a: ClipboardSnapshotData, b: ClipboardSnapshotData): boolean {
+function hasSameClipboardContent(a: ClipboardSnapshotData, b: ClipboardSnapshotData): boolean {
   const hasImageA = a.image !== undefined
   const hasImageB = b.image !== undefined
   if (hasImageA !== hasImageB) return false
   if (a.image && b.image) {
-    if (!sameClipboardImage(a.image, b.image)) return false
+    if (!hasSameClipboardImage(a.image, b.image)) return false
   }
   return (a.text ?? '') === (b.text ?? '') && (a.html ?? '') === (b.html ?? '')
 }
@@ -250,7 +250,7 @@ function hasClipboardContent(data: ClipboardSnapshotData): boolean {
 }
 
 /** İki görsel aynı mı? Önce baytlar, gerekirse çözülmüş pikseller. */
-function sameClipboardImage(
+function hasSameClipboardImage(
   a: { mimeType: string; bytes: Buffer },
   b: { mimeType: string; bytes: Buffer }
 ): boolean {
@@ -293,12 +293,12 @@ async function shouldRestoreSnapshot(entry: ClipboardSnapshot): Promise<boolean>
     // Pano boş: snapshot da boşsa yazmak no-op; doluysa kullanıcı temizledi.
     return !hasClipboardContent(entry)
   }
-  if (sameClipboardContent(entry, current.data)) return true
+  if (hasSameClipboardContent(entry, current.data)) return true
   if (current.data.image) {
     // Pano bizim yazdığımız görseli taşıyorsa geri yazılabilir; ancak yanına
     // yeni metin/HTML eklendiyse bu kullanıcının yeni içeriğidir, ezilmez.
     return (
-      sameClipboardImage(lastAppClipboardImage, current.data.image) &&
+      hasSameClipboardImage(lastAppClipboardImage, current.data.image) &&
       current.data.text === undefined &&
       current.data.html === undefined
     )

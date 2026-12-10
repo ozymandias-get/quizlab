@@ -2,7 +2,7 @@ import { BrowserWindow, nativeImage } from 'electron'
 
 import { failure, success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
-import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import {
   enqueueClipboardWrite,
@@ -94,7 +94,7 @@ export function registerScreenshotHandlers() {
         return failure('internal_error', error instanceof Error ? error.message : String(error))
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -219,7 +219,7 @@ export function registerScreenshotHandlers() {
         }
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success(false)
   )
 
@@ -235,7 +235,7 @@ export function registerScreenshotHandlers() {
       }
       return success(await restoreClipboard(scope))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success(false)
   )
 }

@@ -2,7 +2,7 @@ import { failure, success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { ConfigManager } from '../../core/configManager.js'
 import { getAppSettingsPath } from '../../core/coreHelpers.js'
-import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 
 /**
@@ -39,7 +39,7 @@ export function registerAppSettingsHandlers(): void {
   registerIpcHandler(
     IPC_CHANNELS.GET_APP_SETTINGS,
     async () => success(await getManager().read()),
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -54,7 +54,7 @@ export function registerAppSettingsHandlers(): void {
       }
       return success(await getManager().setItem(key, value))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success(false)
   )
 }

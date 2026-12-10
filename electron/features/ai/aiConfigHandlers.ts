@@ -4,7 +4,7 @@ import { failure, success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { ConfigManager } from '../../core/configManager.js'
 import { getAiConfigPath } from '../../core/coreHelpers.js'
-import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import { CONFIG_VERSION } from './aiConfigConstants.js'
 import type { AiConfigMap } from './aiConfigDomain.js'
@@ -412,7 +412,7 @@ export function registerAiConfigHandlers() {
     IPC_CHANNELS.SAVE_AI_CONFIG,
     async (_event, hostname: string, config: AiSelectorConfig) =>
       success(await saveAiConfigPatch(hostname, config)),
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success(false)
   )
 
@@ -425,7 +425,7 @@ export function registerAiConfigHandlers() {
       if (!resolved) return failure('not_found', 'Config not found')
       return success(resolved)
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -436,7 +436,7 @@ export function registerAiConfigHandlers() {
       if (!normalizedHostname) return success(false)
       return success(await getAiConfigManager().deleteItem(normalizedHostname))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success(false)
   )
 }

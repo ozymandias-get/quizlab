@@ -80,13 +80,13 @@ The same seven aliases are declared in four places and must stay in sync:
 | `@ui/*`          | `src/shared/ui/*` | same four files                                                                                               |
 | `@features/*`    | `src/features/*`  | same four files                                                                                               |
 | `@platform/*`    | `src/platform/*`  | same four files                                                                                               |
-| `@src/*`         | —                 | **forbidden**: `legacySrcAliasPattern`, `eslint.config.mjs:16`, applied at `eslint.config.mjs:135`            |
+| `@src/*`         | —                 | **forbidden**: `legacySrcAliasPattern`, `eslint.config.mjs:16`, applied at `eslint.config.mjs:175`            |
 
 > Write aliases in backticks (`` `@features/*` ``) so GitHub does not render
 > them as user mentions.
 
 Import sort order is part of the alias policy: `simple-import-sort/imports`
-(`eslint.config.mjs:138`) groups the file as side-effect → `node:` →
+(`eslint.config.mjs:178`) groups the file as side-effect → `node:` →
 `@shared-core` → `@electron`/`@platform` → `@features` → `@app`/`@ui`/`@shared`
 → packages → relatives. The group order is the layer order written as a
 linter rule.
@@ -241,7 +241,7 @@ Directory responsibilities:
 `features/ai-view/aiViewHandlers.ts:215`,
 `features/toast-overlay/toastOverlayHandlers.ts:52-77` (six), and the two
 per-picker-instance listeners in `app/displayMediaPicker.ts:190-191`)
-each verify the sender first. Three call `requireTrustedIpcSender(event)`;
+each verify the sender first. Three call `hasTrustedIpcSender(event)`;
 the remaining eight compare the sender against the expected window's own
 `webContents` directly — the main window (`app/index.ts:160`), the toast
 overlay (`requireTrustedToastOverlaySender`), or the picker window
@@ -252,7 +252,7 @@ for a window that is not the main window.
 
 | File                           | Loaded by                                                             | Exposes                                     |
 | ------------------------------ | --------------------------------------------------------------------- | ------------------------------------------- |
-| `index.ts`                     | `window/windows.ts:47` → `…/preload/index.js`                         | `window.electronAPI` (`:190`)               |
+| `index.ts`                     | `window/windows.ts:95` → `…/preload/index.js`                         | `window.electronAPI` (`:190`)               |
 | `displayMediaPickerPreload.ts` | `displayMediaPicker.ts:76` → `…/preload/displayMediaPickerPreload.js` | `window.displayMediaPicker` (`:26`)         |
 | `typedIpcPreload.ts`           | imported by `index.ts` — not a preload itself                         | `typedInvoke`, `onEvent`, `unwrapIpcResult` |
 
@@ -286,18 +286,18 @@ From there: `AppProviders` → `App` → `MainWorkspace` / `FocusOverlay`, with
 renderer (src/)                     preload (electron/preload/)        main (electron/)
 window.electronAPI  ─────────────►  typedInvoke(channel, ...args)  ──►  registerIpcHandler(channel, …)
   typed by ElectronApi                typed by IpcInvokeRequestMap       typed by IpcInvokeRequestMap
-  (shared/types/electronApi.ts)       (shared/types/ipcContract.ts)      requireTrustedIpcSender(event)
+  (shared/types/electronApi.ts)       (shared/types/ipcContract.ts)      hasTrustedIpcSender(event)
                                                                         → handler → IpcResult<T>
 
 main ──► webContents.send(channel, …) ──► onEvent(channel, cb) ──► renderer subscription
-        (IpcEventMap, shared/types/ipcContract.ts:376)
+        (IpcEventMap, shared/types/ipcContract.ts:323)
 ```
 
 ### C.5 Build outputs
 
 | Output                                                        | Produced by                                                                                                          |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `dist/index.html`, `dist/assets/*`                            | `vite build` — `root: './src'`, `outDir: '../dist'` (`vite.config.mts:116,120`)                                      |
+| `dist/index.html`, `dist/assets/*`                            | `vite build` — `root: './src'`, `outDir: '../dist'` (`vite.config.mts:162,166`)                                      |
 | `dist/pdfjs/{cmaps,standard_fonts,wasm,iccs}`                 | `pdfjsAssets()` `closeBundle` hook (`vite.config.mts:73`)                                                            |
 | `dist/electron/**`                                            | `tsc -b config/tsconfig.node.json` — `outDir: ../dist/electron`, `rootDir: '..'` (`config/tsconfig.node.json:27-28`) |
 | `dist/electron/electron/preload/index.js`                     | esbuild bundle over the tsc output (`package.json:42`)                                                               |
@@ -326,11 +326,11 @@ Adding a channel means touching three files together
 | File                                | Holds                                                                                             |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `shared/constants/ipcChannels.ts:1` | `IPC_CHANNELS` — every channel name (`as const`)                                                  |
-| `shared/types/ipcContract.ts:54`    | `IpcInvokeRequestMap` — args tuple → result type; `IpcEventMap` (`:376`) for `on`/`send` channels |
+| `shared/types/ipcContract.ts:54`    | `IpcInvokeRequestMap` — args tuple → result type; `IpcEventMap` (`:323`) for `on`/`send` channels |
 | `shared/types/electronApi.ts:79`    | `ElectronApi` — the surface `window.electronAPI` exposes                                          |
 
 Derived types: `IpcInvokeChannel` / `IpcEventChannel`
-(`ipcContract.ts:416-417`), `IpcResult<T>` (`shared/lib/typedIpc.ts:15`) — a
+(`ipcContract.ts:382-383`), `IpcResult<T>` (`shared/lib/typedIpc.ts:15`) — a
 `{ ok: true, data } | { ok: false, error }` discriminated union that every
 handler resolves with (never a rejected promise, because Electron's
 serialization of a rejected `ipcMain.handle` is lossy).
@@ -359,7 +359,7 @@ matches `ElectronApi`, and no extra channel is reachable.
 
 ### D.3 Main: sender validation and payload validation
 
-1. **Trusted sender.** `requireTrustedIpcSender` (`electron/core/ipcSecurity.ts:41`)
+1. **Trusted sender.** `hasTrustedIpcSender` (`electron/core/ipcSecurity.ts:38`)
    is passed to `registerIpcHandler` as the `trustedCheck` argument. It requires
    all of: the sender is the main window's `WebContents` (`:7`), the current
    URL passes `isAllowedMainFrameUrl` (`electron/app/window/security.ts:39`) so
@@ -378,7 +378,7 @@ matches `ElectronApi`, and no extra channel is reachable.
    `MAX_VIEW_BORDER_RADIUS`), scripts and input events before anything reaches
    `WebContents`.
 4. **Event channels.** All eleven `ipcMain.on` sites verify the sender themselves
-   (see C.1) - three through `requireTrustedIpcSender`, the rest by comparing
+   (see C.1) - three through `hasTrustedIpcSender`, the rest by comparing
    against the expected window's `webContents` (main window, toast overlay, or
    picker window). A fire-and-forget message gets no automatic protection from
    `registerIpcHandler`.
@@ -463,9 +463,9 @@ assigns `GlobalWorkerOptions.workerSrc` — the architecture test sweeps for a
 second writer and fails if one appears
 (`pdfjs-single-runtime.test.ts:227-236`).
 
-- The URL comes from the same dependency the engine uses:
-  `import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'`
-  (`pdfWorker.ts:33`), so engine and worker can never be different majors.
+- The URL is built from the same staged asset path the engine uses:
+  `nativeWorkerUrl` (`pdfWorker.ts:51`), via `pdfWorkerUrl()` in
+  `pdfDocumentOptions.ts`, so engine and worker can never be different majors.
 - `initializeNativePdfWorker()` (`:51`) is idempotent behind a `configured`
   flag; callers invoke it before every load, so the flag is what makes
   "assigned exactly once" observable to the test.
@@ -474,10 +474,10 @@ second writer and fails if one appears
 
 ### E.4 `getDocument` options
 
-`createPdfDocumentOptions()` (`engine/pdfDocumentOptions.ts:115`) is the one
+`createPdfDocumentOptions()` (`engine/pdfDocumentOptions.ts:150`) is the one
 builder for `getDocument` parameters anywhere in the app:
 
-- `enableScripting: false` (`:122`) — PDF JavaScript actions never run.
+- `enableScripting: false` (`:157`) — PDF JavaScript actions never run.
 - `isEvalSupported` does not exist in 6.x and is asserted absent everywhere
   (`pdfjs-single-runtime.test.ts:305`).
 - Asset URLs come from `pdfAssetUrl()` (`:103`) over the four declared
@@ -544,9 +544,9 @@ Capture never decodes a second copy of a document:
 3. When nothing is mounted, `lib/renderPageToImage.ts:73`
    (`renderPageToImageFallback`) loads a temporary document **through the
    engine's** `captureDocument.ts` adapter — it imports no `pdfjs-dist` of its
-   own, which is asserted at `pdfjs-single-runtime.test.ts:407-421`.
+   own, which is asserted at `pdfjs-single-runtime.test.ts:356-370`.
 4. Consumers: `capture/findPageCanvas.ts`, `capture/captureCanvasAsBlob.ts`,
-   `capture/usePdfCaptureActions.ts:65`, plus GPU cleanup in
+   `capture/usePdfCaptureActions.ts:116`, plus GPU cleanup in
    `capture/useCanvasGpuCleanup.ts`.
 
 ### E.9 Navigation
@@ -595,7 +595,7 @@ under `/pdfjs/` with a path-escape check; on build `closeBundle` copies them
 into `dist/pdfjs/`. `PDFJS_ASSET_SUBDIRS` is duplicated between
 `vite.config.mts:18` and `pdfDocumentOptions.ts:74` and pinned by
 `pdfjs-single-runtime.test.ts:327`. `pdfjs-dist` is forced into a single
-`vendor-pdf` chunk (`vite.config.mts:99` and `:148`).
+`vendor-pdf` chunk (`vite.config.mts:146`).
 
 ---
 
@@ -797,9 +797,9 @@ Ownership:
 | Runtime evidence + stable selector re-derivation     | `electron/features/automation/automationScripts/lib/selectorRepairRuntime.ts` (constants mirrored from the policy, parity-tested)               |
 | Stable CSS selector generation                       | `electron/features/automation/lib/dom/pickerDomRuntime.ts` — reused verbatim, never re-implemented                                              |
 | Sanitisation / persistence                           | `electron/features/ai/aiConfigSanitize.ts`, `aiConfigDomain.ts`                                                                                 |
-| Staging / promotion decisions                        | `src/features/ai/lib/selectorRepair/evaluateRepairEvidence.ts:254`                                                                              |
+| Staging / promotion decisions                        | `src/features/ai/lib/selectorRepair/evaluateRepairEvidence.ts:358`                                                                              |
 | Write + cache invalidation                           | `src/features/ai/lib/selectorRepair/applySelectorRepair.ts:44`                                                                                  |
-| Reporting + serialized queue                         | `src/features/ai/lib/selectorRepair/reportSelectorRepair.ts:125`, `repairQueue.ts`                                                              |
+| Reporting + serialized queue                         | `src/features/ai/lib/selectorRepair/reportSelectorRepair.ts:174`, `repairQueue.ts`                                                              |
 
 Rules that are easy to break and are therefore covered by tests
 (`src/__tests__/shared/selectorRepair.test.ts`,
@@ -995,7 +995,7 @@ Scripts, by what they gate (`package.json`):
 | `npm run lint`                 | ESLint with `--max-warnings=0` — architecture warnings are blocking here                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `npm run format:check`         | Prettier over the repo                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `npm test`                     | Vitest: two `test.projects` in `vitest.config.mts`. `renderer` runs `src/__tests__/` and DOM-dependent `electron/__tests__/` suites (ai-view, automation, settings and root-level tests) in jsdom; `main` runs 9 subtrees in Node (`app/`, `core/`, `features/pdf`, `features/screenshot`, `features/ai`, `features/web-session`, `features/native-messaging`, `features/shell-open`, `preload/`). An electron test added outside those subtrees runs under jsdom and must not assume Node globals or a missing `document` |
-| `npm run test:coverage`        | same suite plus per-scope coverage thresholds (`vitest.config.mts:50`)                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `npm run test:coverage`        | same suite plus per-scope coverage thresholds (`vitest.config.mts:86`)                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `npm run analyze:architecture` | dependency-cruiser, `--validate`, `--output-type err` (fails, does not merely report)                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `npm run analyze:duplicates`   | jscpd over `src electron shared`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `npm run analyze:knip`         | knip; no `--max-issues` tolerance, so any unused file/export/type/dependency fails                                                                                                                                                                                                                                                                                                                                                                                                                                         |

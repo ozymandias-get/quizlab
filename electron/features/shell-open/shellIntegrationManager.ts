@@ -138,7 +138,7 @@ function expandRegistryRoot(key: string): string {
 }
 
 /** Exact key-name match; avoids a sibling such as `QuizlabReaderLegacy`. */
-function listingContainsKey(stdout: string, key: string): boolean {
+function doesListingContainKey(stdout: string, key: string): boolean {
   const normalized = expandRegistryRoot(key)
   return stdout.split(/\r?\n/).some((line) => expandRegistryRoot(line.trim()) === normalized)
 }
@@ -163,7 +163,7 @@ export function createRegistryQuery(run: RegRunner) {
 
       try {
         const { stdout } = await run(['query', parent])
-        return listingContainsKey(stdout, current)
+        return doesListingContainKey(stdout, current)
           ? // The key exists but its values could not be read.
             { status: 'error', value: null }
           : // The whole branch is absent.
@@ -223,7 +223,7 @@ export function normalizeWindowsPath(filePath: string): string {
     .toLowerCase()
 }
 
-function sameExecutable(left: string, right: string): boolean {
+function isSameExecutable(left: string, right: string): boolean {
   return normalizeWindowsPath(left) === normalizeWindowsPath(right)
 }
 
@@ -286,7 +286,7 @@ export function createShellIntegrationManager(adapter: ShellIntegrationAdapter) 
     // checks that the existing entry still resolves to an executable, so
     // showing the status never implies the user's PROD entry is broken.
     const isExecutableOk = canModify
-      ? sameExecutable(parsed.executable, env.exePath) && adapter.exists(env.exePath)
+      ? isSameExecutable(parsed.executable, env.exePath) && adapter.exists(env.exePath)
       : adapter.exists(parsed.executable)
 
     if (!isExecutableOk || !label) {

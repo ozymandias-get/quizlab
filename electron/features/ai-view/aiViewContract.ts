@@ -125,7 +125,7 @@ export function isUsableBounds(bounds: AiViewBounds | null): bounds is AiViewBou
   return bounds !== null && bounds.width > 0 && bounds.height > 0
 }
 
-export function boundsEqual(a: AiViewBounds | null, b: AiViewBounds | null): boolean {
+export function areBoundsEqual(a: AiViewBounds | null, b: AiViewBounds | null): boolean {
   if (a === null || b === null) return a === b
   return (
     a.x === b.x &&

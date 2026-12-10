@@ -127,152 +127,412 @@ function mountHarness() {
   return { container: view.container, control }
 }
 
-describe('native annotation layer — mount and shape', () => {
-  it('mounts one annotation layer for the current page, inside the page box', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 0)] } }))
+describe('useNativePdfAnnotationLayer', () => {
+  describe('mount and shape', () => {
+    it('mounts one annotation layer for the current page, inside the page box', async () => {
+      serveDocument(
+        createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 0)] } })
+      )
 
-    const { container } = render(<NativeViewerHarness />)
+      const { container } = render(<NativeViewerHarness />)
 
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
+      await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
 
-    const layer = annotationLayerOf(container)
-    expect(container.querySelectorAll('[data-native-pdf-annotation-layer]')).toHaveLength(1)
-    // Exactly one of each layer kind lives in the page box.
-    expect(container.querySelectorAll('canvas')).toHaveLength(1)
-    expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
-    // Sibling of the canvas and the text layer inside one page box: the three share a
-    // positioning box and a viewport.
-    expect(pageOf(container)).toContainElement(layer as HTMLElement)
-    expect(pageOf(container)).toHaveAttribute('data-native-pdf-page', '1')
-  })
-
-  it('builds the layer from the same viewport scale the canvas was rendered at', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, width: 400, height: 600 }))
-
-    const { container } = render(<NativeViewerHarness containerSize={{ w: 800, h: 1000 }} />)
-
-    await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
-
-    const liveCall = FakeAnnotationLayer.calls.at(-1)
-    const liveRender = container.querySelector('canvas') as HTMLCanvasElement
-    // The text layer keeps its DOM across a zoom and updates its viewport, so the
-    // effective scale is the latest update, not the construction scale.
-    const textScale = FakeTextLayer.instances.at(-1)?.viewport.scale
-    // One scale for canvas, text layer and annotation layer. A link whose hitbox is
-    // computed from a different number would be off by the difference.
-    expect(liveCall?.scale).toBeCloseTo(1.67, 5)
-    expect(liveCall?.width).toBeCloseTo(liveRender.width, 5)
-    expect(liveCall?.height).toBeCloseTo(liveRender.height, 5)
-    expect(liveCall?.scale).toBeCloseTo(textScale as number, 5)
-  })
-
-  it('passes a rotated viewport through instead of assuming a 0° page', async () => {
-    serveDocument(createFakeDocument({ numPages: 4, width: 400, height: 600, rotation: 90 }))
-
-    const { container } = render(<NativeViewerHarness />)
-
-    await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
-    const call = FakeAnnotationLayer.calls.at(-1)
-
-    // A 90° page swaps the axes: an annotation box positioned against the unrotated
-    // box would miss the glyphs it belongs to, so the viewport has to come through
-    // whole — rotation included.
-    expect(call?.rotation).toBe(90)
-    expect(call?.width).toBeCloseTo((600 as number) * (call?.scale as number), 5)
-    expect(call?.height).toBeCloseTo((400 as number) * (call?.scale as number), 5)
-    expect(container.querySelector('canvas')?.width).toBe(Math.floor(call?.width as number))
-  })
-
-  it('asks for display intent only, with forms and scripting off', async () => {
-    const document = createFakeDocument({ numPages: 6, annotations: { 1: [internalLink('a', 0)] } })
-    serveDocument(document)
-
-    render(<NativeViewerHarness />)
-    await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
-
-    // `display` is what the canvas painted; print-only annotations are not this viewer's
-    // business and adding them would put geometry nothing asked for into the layer.
-    expect(document.page(1).getAnnotationsCalls.every((c) => c.intent === 'display')).toBe(true)
-
-    const call = FakeAnnotationLayer.calls.at(-1)
-    // A widget with a baked-in appearance stays the canvas's painting and cannot be
-    // edited; and a JavaScript annotation action is never bound.
-    expect(call?.renderForms).toBe(false)
-    expect(call?.enableScripting).toBe(false)
-    expect(call?.hasJSActions).toBe(false)
-  })
-
-  it('handles a document with no annotations at all', async () => {
-    serveDocument(createFakeDocument({ numPages: 9 }))
-
-    const { container, control } = mountHarness()
-
-    await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
-    await settle()
-
-    // An empty layer, no error, and the two other surfaces still working. The layer is
-    // asserted present explicitly: it carries no page number any more, and every other
-    // assertion here passes vacuously if the element were never mounted.
-    expect(annotationLayerOf(container)).not.toBe(null)
-    expect(linkAnchorsOf(container)).toHaveLength(0)
-    expect(control.current?.annotationLayerError).toBe(null)
-    expect(container.querySelector('[data-native-pdf-error]')).toBe(null)
-    expect(container.querySelector('[data-native-pdf-text-layer]')).not.toBe(null)
-    expect(container.querySelector('canvas')).not.toBe(null)
-  })
-})
-
-describe('native annotation layer — supersede and cleanup', () => {
-  it('replaces the layer on a page change and destroys the previous one', async () => {
-    serveDocument(
-      createFakeDocument({
-        numPages: 12,
-        annotations: { 1: [internalLink('a', 0)], 2: [internalLink('b', 0)] }
-      })
-    )
-    const { container, control } = mountHarness()
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-    const firstLayer = FakeAnnotationLayer.instances.at(-1)
-
-    act(() => control.current?.goToNextPage())
-
-    // The new page's layer is the signal that the page turn has been taken up. It is the
-    // rebuilt layer that matters, not a page number restated on the element: the layer is
-    // ref-addressed, so its page comes from React state and only its contents can say
-    // which page it is holding.
-    await waitForFrames(() => expect(FakeAnnotationLayer.instances.at(-1)).not.toBe(firstLayer))
-    expect(firstLayer?.isDestroyed()).toBe(true)
-    expect(FakeAnnotationLayer.instances.at(-1)).not.toBe(firstLayer)
-    // The superseded page's link is gone, not merely hidden: an invisible clickable
-    // link over the new page is worse than none.
-    expect(annotationLayerOf(container)?.querySelector('[data-annotation-id="a"]')).toBeNull()
-  })
-
-  it('rebuilds at the latest scale when a zoom burst supersedes itself', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 0)] } }))
-    const { control } = mountHarness()
-    await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
-    const stale = FakeAnnotationLayer.instances.at(-1)
-
-    act(() => {
-      control.current?.zoomTo(2)
-      control.current?.zoomTo(3)
-      control.current?.zoomTo(4)
+      const layer = annotationLayerOf(container)
+      expect(container.querySelectorAll('[data-native-pdf-annotation-layer]')).toHaveLength(1)
+      // Exactly one of each layer kind lives in the page box.
+      expect(container.querySelectorAll('canvas')).toHaveLength(1)
+      expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
+      // Sibling of the canvas and the text layer inside one page box: the three share a
+      // positioning box and a viewport.
+      expect(pageOf(container)).toContainElement(layer as HTMLElement)
+      expect(pageOf(container)).toHaveAttribute('data-native-pdf-page', '1')
     })
-    flushFrames()
 
-    await waitForFrames(() => expect(FakeAnnotationLayer.calls.at(-1)?.scale).toBe(4))
-    expect(stale?.isDestroyed()).toBe(true)
-    // Every hitbox belongs to the latest viewport; no stale layer survives.
-    expect(FakeAnnotationLayer.calls.every((call) => call.scale <= 4)).toBe(true)
-    expect(FakeAnnotationLayer.calls.at(-1)?.scale).toBe(4)
+    it('builds the layer from the same viewport scale the canvas was rendered at', async () => {
+      serveDocument(createFakeDocument({ numPages: 12, width: 400, height: 600 }))
+
+      const { container } = render(<NativeViewerHarness containerSize={{ w: 800, h: 1000 }} />)
+
+      await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
+
+      const liveCall = FakeAnnotationLayer.calls.at(-1)
+      const liveRender = container.querySelector('canvas') as HTMLCanvasElement
+      // The text layer keeps its DOM across a zoom and updates its viewport, so the
+      // effective scale is the latest update, not the construction scale.
+      const textScale = FakeTextLayer.instances.at(-1)?.viewport.scale
+      // One scale for canvas, text layer and annotation layer. A link whose hitbox is
+      // computed from a different number would be off by the difference.
+      expect(liveCall?.scale).toBeCloseTo(1.67, 5)
+      expect(liveCall?.width).toBeCloseTo(liveRender.width, 5)
+      expect(liveCall?.height).toBeCloseTo(liveRender.height, 5)
+      expect(liveCall?.scale).toBeCloseTo(textScale as number, 5)
+    })
+
+    it('passes a rotated viewport through instead of assuming a 0° page', async () => {
+      serveDocument(createFakeDocument({ numPages: 4, width: 400, height: 600, rotation: 90 }))
+
+      const { container } = render(<NativeViewerHarness />)
+
+      await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
+      const call = FakeAnnotationLayer.calls.at(-1)
+
+      // A 90° page swaps the axes: an annotation box positioned against the unrotated
+      // box would miss the glyphs it belongs to, so the viewport has to come through
+      // whole — rotation included.
+      expect(call?.rotation).toBe(90)
+      expect(call?.width).toBeCloseTo((600 as number) * (call?.scale as number), 5)
+      expect(call?.height).toBeCloseTo((400 as number) * (call?.scale as number), 5)
+      expect(container.querySelector('canvas')?.width).toBe(Math.floor(call?.width as number))
+    })
+
+    it('asks for display intent only, with forms and scripting off', async () => {
+      const document = createFakeDocument({
+        numPages: 6,
+        annotations: { 1: [internalLink('a', 0)] }
+      })
+      serveDocument(document)
+
+      render(<NativeViewerHarness />)
+      await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
+
+      // `display` is what the canvas painted; print-only annotations are not this viewer's
+      // business and adding them would put geometry nothing asked for into the layer.
+      expect(document.page(1).getAnnotationsCalls.every((c) => c.intent === 'display')).toBe(true)
+
+      const call = FakeAnnotationLayer.calls.at(-1)
+      // A widget with a baked-in appearance stays the canvas's painting and cannot be
+      // edited; and a JavaScript annotation action is never bound.
+      expect(call?.renderForms).toBe(false)
+      expect(call?.enableScripting).toBe(false)
+      expect(call?.hasJSActions).toBe(false)
+    })
+
+    it('handles a document with no annotations at all', async () => {
+      serveDocument(createFakeDocument({ numPages: 9 }))
+
+      const { container, control } = mountHarness()
+
+      await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
+      await settle()
+
+      // An empty layer, no error, and the two other surfaces still working. The layer is
+      // asserted present explicitly: it carries no page number any more, and every other
+      // assertion here passes vacuously if the element were never mounted.
+      expect(annotationLayerOf(container)).not.toBe(null)
+      expect(linkAnchorsOf(container)).toHaveLength(0)
+      expect(control.current?.annotationLayerError).toBe(null)
+      expect(container.querySelector('[data-native-pdf-error]')).toBe(null)
+      expect(container.querySelector('[data-native-pdf-text-layer]')).not.toBe(null)
+      expect(container.querySelector('canvas')).not.toBe(null)
+    })
   })
 
-  // A named destination needs a round-trip through the worker, and either a zoom or a
-  // reload can dispose the link service that click belonged to before the answer lands.
-  it.each(['zoom', 'reload'])(
-    'drops a destination that resolves after a %s superseded its layer',
-    async (action) => {
+  describe('supersede and cleanup', () => {
+    it('replaces the layer on a page change and destroys the previous one', async () => {
+      serveDocument(
+        createFakeDocument({
+          numPages: 12,
+          annotations: { 1: [internalLink('a', 0)], 2: [internalLink('b', 0)] }
+        })
+      )
+      const { container, control } = mountHarness()
+      await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
+      const firstLayer = FakeAnnotationLayer.instances.at(-1)
+
+      act(() => control.current?.goToNextPage())
+
+      // The new page's layer is the signal that the page turn has been taken up. It is the
+      // rebuilt layer that matters, not a page number restated on the element: the layer is
+      // ref-addressed, so its page comes from React state and only its contents can say
+      // which page it is holding.
+      await waitForFrames(() => expect(FakeAnnotationLayer.instances.at(-1)).not.toBe(firstLayer))
+      expect(firstLayer?.isDestroyed()).toBe(true)
+      expect(FakeAnnotationLayer.instances.at(-1)).not.toBe(firstLayer)
+      // The superseded page's link is gone, not merely hidden: an invisible clickable
+      // link over the new page is worse than none.
+      expect(annotationLayerOf(container)?.querySelector('[data-annotation-id="a"]')).toBeNull()
+    })
+
+    it('rebuilds at the latest scale when a zoom burst supersedes itself', async () => {
+      serveDocument(
+        createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 0)] } })
+      )
+      const { control } = mountHarness()
+      await waitForFrames(() => expect(FakeAnnotationLayer.calls.length).toBeGreaterThan(0))
+      const stale = FakeAnnotationLayer.instances.at(-1)
+
+      act(() => {
+        control.current?.zoomTo(2)
+        control.current?.zoomTo(3)
+        control.current?.zoomTo(4)
+      })
+      flushFrames()
+
+      await waitForFrames(() => expect(FakeAnnotationLayer.calls.at(-1)?.scale).toBe(4))
+      expect(stale?.isDestroyed()).toBe(true)
+      // Every hitbox belongs to the latest viewport; no stale layer survives.
+      expect(FakeAnnotationLayer.calls.every((call) => call.scale <= 4)).toBe(true)
+      expect(FakeAnnotationLayer.calls.at(-1)?.scale).toBe(4)
+    })
+
+    // A named destination needs a round-trip through the worker, and either a zoom or a
+    // reload can dispose the link service that click belonged to before the answer lands.
+    it.each(['zoom', 'reload'])(
+      'drops a destination that resolves after a %s superseded its layer',
+      async (action) => {
+        serveDocument(
+          createFakeDocument({
+            numPages: 12,
+            destinations: { chapterTwo: [2, { name: 'XYZ' }] },
+            annotations: { 1: [{ ...internalLink('a', 0), dest: 'chapterTwo' }] }
+          })
+        )
+        const control: Control = { current: null }
+
+        const { container, rerender } = render(
+          <NativeViewerHarness
+            reloadKey={0}
+            onController={(c) => {
+              control.current = c
+            }}
+          />
+        )
+        await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
+        const layersBefore = FakeAnnotationLayer.instances.length
+
+        // The click starts the lookup. For the zoom case the supersede happens in the same
+        // synchronous block and the frames are flushed while the stack is still open, so
+        // the dispose really does come first rather than after the promise resolved. For
+        // the reload case a whole new document is served in its place.
+        act(() => {
+          linkAnchorsOf(container)[0].dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true })
+          )
+          if (action === 'zoom') {
+            control.current?.zoomTo(2)
+          }
+        })
+
+        if (action === 'zoom') {
+          flushFrames()
+          await settle()
+        } else {
+          serveDocument(
+            createFakeDocument({ numPages: 3, annotations: { 1: [internalLink('z', 0)] } })
+          )
+          rerender(
+            <NativeViewerHarness
+              reloadKey={1}
+              onController={(c) => {
+                control.current = c
+              }}
+            />
+          )
+          await settle()
+        }
+
+        // A new layer exists and every layer from before it is destroyed, so the previous
+        // document's link service went with them — the in-flight destination cannot move
+        // the page the reader is on now.
+        expect(FakeAnnotationLayer.instances.length).toBeGreaterThan(layersBefore)
+        expect(
+          FakeAnnotationLayer.instances.slice(0, layersBefore).every((l) => l.isDestroyed())
+        ).toBe(true)
+        expect(control.current?.currentPage).toBe(1)
+        expect(control.current?.annotationLayerError).toBe(null)
+      }
+    )
+
+    it('clears the DOM and destroys the layer on unmount', async () => {
+      const document = createFakeDocument({
+        numPages: 6,
+        settleAnnotations: false,
+        annotations: { 1: [internalLink('a', 0)] }
+      })
+      serveDocument(document)
+
+      const { container, unmount } = render(<NativeViewerHarness />)
+      await waitForFrames(() =>
+        expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
+      )
+
+      const errors: unknown[] = []
+      const consoleError = vi.spyOn(console, 'error').mockImplementation((...args) => {
+        errors.push(args)
+      })
+
+      unmount()
+
+      expect(FakeAnnotationLayer.instances.every((layer) => layer.isDestroyed())).toBe(true)
+      expect(annotationLayerOf(container)).toBe(null)
+
+      // The pending lookup settles after teardown: nothing may publish or write after it.
+      await act(async () => {
+        document.page(1).settleAllAnnotations()
+        await settle()
+      })
+      expect(consoleError).not.toHaveBeenCalled()
+      expect(FakeAnnotationLayer.calls).toHaveLength(0)
+      consoleError.mockRestore()
+    })
+
+    it('degrades the layer without taking the page down when annotations fail', async () => {
+      const document = createFakeDocument({ numPages: 12, settleAnnotations: false })
+      serveDocument(document)
+      const { container, control } = mountHarness()
+      await waitForFrames(() =>
+        expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
+      )
+
+      await act(async () => {
+        document.page(1).failLastAnnotations('annotation lookup failed')
+        await settle()
+      })
+
+      expect(control.current?.annotationLayerError).toBe('annotation lookup failed')
+      // Readable is not the same as selectable and linked, so the canvas and the text
+      // layer stay up and the error shell stays down.
+      expect(container.querySelector('[data-native-pdf-error]')).toBe(null)
+      expect(container.querySelector('canvas')).not.toBe(null)
+      expect(container.querySelector('[data-native-pdf-text-layer]')).not.toBe(null)
+    })
+
+    it('does not report a superseded lookup as a failure', async () => {
+      const document = createFakeDocument({ numPages: 12, settleAnnotations: false })
+      serveDocument(document)
+      const { control } = mountHarness()
+      await waitForFrames(() =>
+        expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
+      )
+
+      // Move on, then let the abandoned page's lookup fail. That is not an error the
+      // reader should ever hear about.
+      act(() => control.current?.goToNextPage())
+      await act(async () => {
+        document.page(1).failLastAnnotations('too late')
+        await settle()
+      })
+      await settle()
+
+      expect(control.current?.annotationLayerError).toBe(null)
+    })
+  })
+
+  describe('races', () => {
+    it('never lets a superseded document write annotations into the new page', async () => {
+      const first = createFakeDocument({
+        numPages: 12,
+        settleAnnotations: false,
+        annotations: { 1: [externalLink('old', 'https://old.example.com')] }
+      })
+      const second = createFakeDocument({
+        numPages: 3,
+        settleAnnotations: false,
+        annotations: { 1: [internalLink('new', 0)] }
+      })
+
+      // PDF A really loads, and its annotation lookup is genuinely in flight when the
+      // reader switches to PDF B.
+      serveDocument(first)
+      const { container, rerender } = render(<NativeViewerHarness pdfUrl="local-pdf://a" />)
+      await waitForFrames(() => expect(first.page(1).getAnnotationsCalls.length).toBeGreaterThan(0))
+
+      serveDocument(second)
+      rerender(<NativeViewerHarness pdfUrl="local-pdf://b" />)
+      await waitForFrames(() =>
+        expect(second.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
+      )
+      const layersBeforeLateSettle = FakeAnnotationLayer.calls.length
+
+      // Document A's annotation lookup finishes long after it was superseded, and while
+      // document B's own lookup is still outstanding.
+      await act(async () => {
+        first.page(1).settleAllAnnotations()
+        await settle()
+      })
+
+      // The abandoned run must build nothing at all — not even into a container that is
+      // about to be reused for the next page.
+      expect(FakeAnnotationLayer.calls.length).toBe(layersBeforeLateSettle)
+      expect(annotationLayerOf(container)?.childElementCount).toBe(0)
+      expect(linkAnchorsOf(container)).toHaveLength(0)
+      expect(mocks.openExternal).not.toHaveBeenCalled()
+
+      second.page(1).settleLastAnnotations()
+      await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
+      expect(annotationLayerOf(container)?.querySelector('[data-annotation-id="old"]')).toBeNull()
+    })
+
+    it('keeps the new page authoritative when the previous page resolves late', async () => {
+      const document = createFakeDocument({
+        numPages: 12,
+        settleAnnotations: false,
+        annotations: { 1: [internalLink('pageOne', 0)], 2: [internalLink('pageTwo', 0)] }
+      })
+      serveDocument(document)
+      const { container, control } = mountHarness()
+      await waitForFrames(() =>
+        expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
+      )
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() =>
+        expect(document.page(2).getAnnotationsCalls.length).toBeGreaterThan(0)
+      )
+
+      await act(async () => {
+        document.page(1).settleAllAnnotations()
+        await settle()
+      })
+
+      // The window that matters: page 2's lookup has not landed yet, so this is the whole
+      // time a stale page-1 link would be sitting on top of page 2, waiting to be clicked.
+      // It has to be empty.
+      expect(annotationLayerOf(container)?.childElementCount).toBe(0)
+      expect(linkAnchorsOf(container)).toHaveLength(0)
+
+      document.page(2).settleLastAnnotations()
+
+      await waitForFrames(() =>
+        expect(
+          annotationLayerOf(container)?.querySelector('[data-annotation-id="pageTwo"]')
+        ).not.toBeNull()
+      )
+      expect(
+        annotationLayerOf(container)?.querySelector('[data-annotation-id="pageOne"]')
+      ).toBeNull()
+    })
+  })
+
+  describe('link clicks', () => {
+    it('navigates the page through the controller for an internal destination', async () => {
+      serveDocument(
+        createFakeDocument({
+          numPages: 12,
+          // A 0-based index of 6 is QuizLab's page 7.
+          annotations: { 1: [internalLink('a', 6)] }
+        })
+      )
+      const { container, control } = mountHarness()
+      await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
+
+      const hashBefore = window.location.hash
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+      await act(async () => {
+        linkAnchorsOf(container)[0].dispatchEvent(event)
+        await settle()
+      })
+
+      expect(control.current?.currentPage).toBe(7)
+      expect(mocks.openExternal).not.toHaveBeenCalled()
+      // PDF.js's `onclick` returns `false`, which is how the anchor's fragment is
+      // cancelled; the app's URL must be untouched.
+      expect(event.defaultPrevented).toBe(true)
+      expect(window.location.hash).toBe(hashBefore)
+    })
+
+    it('resolves a named destination through the document lookup', async () => {
       serveDocument(
         createFakeDocument({
           numPages: 12,
@@ -280,345 +540,100 @@ describe('native annotation layer — supersede and cleanup', () => {
           annotations: { 1: [{ ...internalLink('a', 0), dest: 'chapterTwo' }] }
         })
       )
-      const control: Control = { current: null }
+      const { container, control } = mountHarness()
+      await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
 
-      const { container, rerender } = render(
+      await act(async () => {
+        linkAnchorsOf(container)[0].dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true })
+        )
+        await settle()
+      })
+
+      expect(control.current?.currentPage).toBe(3)
+    })
+
+    it('leaves the reader where they are for a destination that does not resolve', async () => {
+      serveDocument(
+        createFakeDocument({
+          numPages: 12,
+          annotations: { 1: [{ ...internalLink('a', 0), dest: 'nowhere' }] }
+        })
+      )
+      const control: Control = { current: null }
+      const errors: unknown[] = []
+      const onUnhandled = (event: PromiseRejectionEvent) => {
+        errors.push(event.reason)
+        event.preventDefault()
+      }
+      window.addEventListener('unhandledrejection', onUnhandled)
+
+      const { container } = render(
         <NativeViewerHarness
-          reloadKey={0}
           onController={(c) => {
             control.current = c
           }}
         />
       )
       await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-      const layersBefore = FakeAnnotationLayer.instances.length
 
-      // The click starts the lookup. For the zoom case the supersede happens in the same
-      // synchronous block and the frames are flushed while the stack is still open, so
-      // the dispose really does come first rather than after the promise resolved. For
-      // the reload case a whole new document is served in its place.
-      act(() => {
+      await act(async () => {
         linkAnchorsOf(container)[0].dispatchEvent(
           new MouseEvent('click', { bubbles: true, cancelable: true })
         )
-        if (action === 'zoom') {
-          control.current?.zoomTo(2)
-        }
+        await settle()
       })
+      await settle()
 
-      if (action === 'zoom') {
-        flushFrames()
-        await settle()
-      } else {
-        serveDocument(
-          createFakeDocument({ numPages: 3, annotations: { 1: [internalLink('z', 0)] } })
-        )
-        rerender(
-          <NativeViewerHarness
-            reloadKey={1}
-            onController={(c) => {
-              control.current = c
-            }}
-          />
-        )
-        await settle()
-      }
-
-      // A new layer exists and every layer from before it is destroyed, so the previous
-      // document's link service went with them — the in-flight destination cannot move
-      // the page the reader is on now.
-      expect(FakeAnnotationLayer.instances.length).toBeGreaterThan(layersBefore)
-      expect(
-        FakeAnnotationLayer.instances.slice(0, layersBefore).every((l) => l.isDestroyed())
-      ).toBe(true)
+      // No crash, no unhandled rejection, and emphatically not a jump to page 1.
+      expect(errors).toEqual([])
       expect(control.current?.currentPage).toBe(1)
-      expect(control.current?.annotationLayerError).toBe(null)
-    }
-  )
-
-  it('clears the DOM and destroys the layer on unmount', async () => {
-    const document = createFakeDocument({
-      numPages: 6,
-      settleAnnotations: false,
-      annotations: { 1: [internalLink('a', 0)] }
-    })
-    serveDocument(document)
-
-    const { container, unmount } = render(<NativeViewerHarness />)
-    await waitForFrames(() =>
-      expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
-    )
-
-    const errors: unknown[] = []
-    const consoleError = vi.spyOn(console, 'error').mockImplementation((...args) => {
-      errors.push(args)
+      window.removeEventListener('unhandledrejection', onUnhandled)
     })
 
-    unmount()
-
-    expect(FakeAnnotationLayer.instances.every((layer) => layer.isDestroyed())).toBe(true)
-    expect(annotationLayerOf(container)).toBe(null)
-
-    // The pending lookup settles after teardown: nothing may publish or write after it.
-    await act(async () => {
-      document.page(1).settleAllAnnotations()
-      await settle()
-    })
-    expect(consoleError).not.toHaveBeenCalled()
-    expect(FakeAnnotationLayer.calls).toHaveLength(0)
-    consoleError.mockRestore()
-  })
-
-  it('degrades the layer without taking the page down when annotations fail', async () => {
-    const document = createFakeDocument({ numPages: 12, settleAnnotations: false })
-    serveDocument(document)
-    const { container, control } = mountHarness()
-    await waitForFrames(() =>
-      expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
-    )
-
-    await act(async () => {
-      document.page(1).failLastAnnotations('annotation lookup failed')
-      await settle()
-    })
-
-    expect(control.current?.annotationLayerError).toBe('annotation lookup failed')
-    // Readable is not the same as selectable and linked, so the canvas and the text
-    // layer stay up and the error shell stays down.
-    expect(container.querySelector('[data-native-pdf-error]')).toBe(null)
-    expect(container.querySelector('canvas')).not.toBe(null)
-    expect(container.querySelector('[data-native-pdf-text-layer]')).not.toBe(null)
-  })
-
-  it('does not report a superseded lookup as a failure', async () => {
-    const document = createFakeDocument({ numPages: 12, settleAnnotations: false })
-    serveDocument(document)
-    const { control } = mountHarness()
-    await waitForFrames(() =>
-      expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
-    )
-
-    // Move on, then let the abandoned page's lookup fail. That is not an error the
-    // reader should ever hear about.
-    act(() => control.current?.goToNextPage())
-    await act(async () => {
-      document.page(1).failLastAnnotations('too late')
-      await settle()
-    })
-    await settle()
-
-    expect(control.current?.annotationLayerError).toBe(null)
-  })
-})
-
-describe('native annotation layer — races', () => {
-  it('never lets a superseded document write annotations into the new page', async () => {
-    const first = createFakeDocument({
-      numPages: 12,
-      settleAnnotations: false,
-      annotations: { 1: [externalLink('old', 'https://old.example.com')] }
-    })
-    const second = createFakeDocument({
-      numPages: 3,
-      settleAnnotations: false,
-      annotations: { 1: [internalLink('new', 0)] }
-    })
-
-    // PDF A really loads, and its annotation lookup is genuinely in flight when the
-    // reader switches to PDF B.
-    serveDocument(first)
-    const { container, rerender } = render(<NativeViewerHarness pdfUrl="local-pdf://a" />)
-    await waitForFrames(() => expect(first.page(1).getAnnotationsCalls.length).toBeGreaterThan(0))
-
-    serveDocument(second)
-    rerender(<NativeViewerHarness pdfUrl="local-pdf://b" />)
-    await waitForFrames(() => expect(second.page(1).getAnnotationsCalls.length).toBeGreaterThan(0))
-    const layersBeforeLateSettle = FakeAnnotationLayer.calls.length
-
-    // Document A's annotation lookup finishes long after it was superseded, and while
-    // document B's own lookup is still outstanding.
-    await act(async () => {
-      first.page(1).settleAllAnnotations()
-      await settle()
-    })
-
-    // The abandoned run must build nothing at all — not even into a container that is
-    // about to be reused for the next page.
-    expect(FakeAnnotationLayer.calls.length).toBe(layersBeforeLateSettle)
-    expect(annotationLayerOf(container)?.childElementCount).toBe(0)
-    expect(linkAnchorsOf(container)).toHaveLength(0)
-    expect(mocks.openExternal).not.toHaveBeenCalled()
-
-    second.page(1).settleLastAnnotations()
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-    expect(annotationLayerOf(container)?.querySelector('[data-annotation-id="old"]')).toBeNull()
-  })
-
-  it('keeps the new page authoritative when the previous page resolves late', async () => {
-    const document = createFakeDocument({
-      numPages: 12,
-      settleAnnotations: false,
-      annotations: { 1: [internalLink('pageOne', 0)], 2: [internalLink('pageTwo', 0)] }
-    })
-    serveDocument(document)
-    const { container, control } = mountHarness()
-    await waitForFrames(() =>
-      expect(document.page(1).getAnnotationsCalls.length).toBeGreaterThan(0)
-    )
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() =>
-      expect(document.page(2).getAnnotationsCalls.length).toBeGreaterThan(0)
-    )
-
-    await act(async () => {
-      document.page(1).settleAllAnnotations()
-      await settle()
-    })
-
-    // The window that matters: page 2's lookup has not landed yet, so this is the whole
-    // time a stale page-1 link would be sitting on top of page 2, waiting to be clicked.
-    // It has to be empty.
-    expect(annotationLayerOf(container)?.childElementCount).toBe(0)
-    expect(linkAnchorsOf(container)).toHaveLength(0)
-
-    document.page(2).settleLastAnnotations()
-
-    await waitForFrames(() =>
-      expect(
-        annotationLayerOf(container)?.querySelector('[data-annotation-id="pageTwo"]')
-      ).not.toBeNull()
-    )
-    expect(annotationLayerOf(container)?.querySelector('[data-annotation-id="pageOne"]')).toBeNull()
-  })
-})
-
-describe('native annotation layer — link clicks', () => {
-  it('navigates the page through the controller for an internal destination', async () => {
-    serveDocument(
-      createFakeDocument({
-        numPages: 12,
-        // A 0-based index of 6 is QuizLab's page 7.
-        annotations: { 1: [internalLink('a', 6)] }
-      })
-    )
-    const { container, control } = mountHarness()
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-
-    const hashBefore = window.location.hash
-    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
-    await act(async () => {
-      linkAnchorsOf(container)[0].dispatchEvent(event)
-      await settle()
-    })
-
-    expect(control.current?.currentPage).toBe(7)
-    expect(mocks.openExternal).not.toHaveBeenCalled()
-    // PDF.js's `onclick` returns `false`, which is how the anchor's fragment is
-    // cancelled; the app's URL must be untouched.
-    expect(event.defaultPrevented).toBe(true)
-    expect(window.location.hash).toBe(hashBefore)
-  })
-
-  it('resolves a named destination through the document lookup', async () => {
-    serveDocument(
-      createFakeDocument({
-        numPages: 12,
-        destinations: { chapterTwo: [2, { name: 'XYZ' }] },
-        annotations: { 1: [{ ...internalLink('a', 0), dest: 'chapterTwo' }] }
-      })
-    )
-    const { container, control } = mountHarness()
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-
-    await act(async () => {
-      linkAnchorsOf(container)[0].dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true })
+    it('opens an external link once through the app pathway', async () => {
+      serveDocument(
+        createFakeDocument({
+          numPages: 12,
+          annotations: { 1: [externalLink('a', 'https://example.com/docs')] }
+        })
       )
-      await settle()
-    })
 
-    expect(control.current?.currentPage).toBe(3)
-  })
+      const { container } = render(<NativeViewerHarness />)
+      await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
 
-  it('leaves the reader where they are for a destination that does not resolve', async () => {
-    serveDocument(
-      createFakeDocument({
-        numPages: 12,
-        annotations: { 1: [{ ...internalLink('a', 0), dest: 'nowhere' }] }
+      await act(async () => {
+        linkAnchorsOf(container)[0].dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true })
+        )
+        await settle()
       })
-    )
-    const control: Control = { current: null }
-    const errors: unknown[] = []
-    const onUnhandled = (event: PromiseRejectionEvent) => {
-      errors.push(event.reason)
-      event.preventDefault()
-    }
-    window.addEventListener('unhandledrejection', onUnhandled)
 
-    const { container } = render(
-      <NativeViewerHarness
-        onController={(c) => {
-          control.current = c
-        }}
-      />
-    )
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-
-    await act(async () => {
-      linkAnchorsOf(container)[0].dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true })
-      )
-      await settle()
+      expect(mocks.openExternal).toHaveBeenCalledTimes(1)
+      expect(mocks.openExternal).toHaveBeenCalledWith('https://example.com/docs')
     })
-    await settle()
 
-    // No crash, no unhandled rejection, and emphatically not a jump to page 1.
-    expect(errors).toEqual([])
-    expect(control.current?.currentPage).toBe(1)
-    window.removeEventListener('unhandledrejection', onUnhandled)
-  })
+    it('activates an internal link with the keyboard on the same path', async () => {
+      serveDocument(
+        createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 3)] } })
+      )
+      const { container, control } = mountHarness()
+      await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
 
-  it('opens an external link once through the app pathway', async () => {
-    serveDocument(
-      createFakeDocument({
-        numPages: 12,
-        annotations: { 1: [externalLink('a', 'https://example.com/docs')] }
+      const link = linkAnchorsOf(container)[0]
+      // An `<a href>` is focusable, which is what the hash is for.
+      expect(link.hasAttribute('href')).toBe(true)
+      expect(link.tabIndex).toBe(0)
+
+      // Enter on a focused anchor dispatches a click, so there is exactly one
+      // navigation path to get right.
+      act(() => {
+        link.focus()
+        link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
       })
-    )
-
-    const { container } = render(<NativeViewerHarness />)
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-
-    await act(async () => {
-      linkAnchorsOf(container)[0].dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true })
-      )
       await settle()
+
+      expect(control.current?.currentPage).toBe(4)
     })
-
-    expect(mocks.openExternal).toHaveBeenCalledTimes(1)
-    expect(mocks.openExternal).toHaveBeenCalledWith('https://example.com/docs')
-  })
-
-  it('activates an internal link with the keyboard on the same path', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, annotations: { 1: [internalLink('a', 3)] } }))
-    const { container, control } = mountHarness()
-    await waitForFrames(() => expect(linkAnchorsOf(container)).toHaveLength(1))
-
-    const link = linkAnchorsOf(container)[0]
-    // An `<a href>` is focusable, which is what the hash is for.
-    expect(link.hasAttribute('href')).toBe(true)
-    expect(link.tabIndex).toBe(0)
-
-    // Enter on a focused anchor dispatches a click, so there is exactly one
-    // navigation path to get right.
-    act(() => {
-      link.focus()
-      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-    })
-    await settle()
-
-    expect(control.current?.currentPage).toBe(4)
   })
 })

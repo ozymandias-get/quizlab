@@ -24,8 +24,8 @@ describe('ipcSecurity', () => {
     const trustedSender = { id: 1, getURL: () => 'file:///app/index.html' }
     getMainWindow.mockReturnValue({ webContents: trustedSender })
 
-    const { requireTrustedIpcSender } = await import('../../core/ipcSecurity.js')
-    const result = requireTrustedIpcSender({ sender: trustedSender } as never)
+    const { hasTrustedIpcSender } = await import('../../core/ipcSecurity.js')
+    const result = hasTrustedIpcSender({ sender: trustedSender } as never)
 
     expect(result).toBe(true)
   })
@@ -37,8 +37,8 @@ describe('ipcSecurity', () => {
     }
     getMainWindow.mockReturnValue({ webContents: compromisedSender })
 
-    const { requireTrustedIpcSender } = await import('../../core/ipcSecurity.js')
-    const result = requireTrustedIpcSender({ sender: compromisedSender } as never)
+    const { hasTrustedIpcSender } = await import('../../core/ipcSecurity.js')
+    const result = hasTrustedIpcSender({ sender: compromisedSender } as never)
 
     expect(result).toBe(false)
   })
@@ -48,8 +48,8 @@ describe('ipcSecurity', () => {
       webContents: { id: 1, getURL: () => 'file:///app/index.html' }
     })
 
-    const { requireTrustedIpcSender } = await import('../../core/ipcSecurity.js')
-    const result = requireTrustedIpcSender({
+    const { hasTrustedIpcSender } = await import('../../core/ipcSecurity.js')
+    const result = hasTrustedIpcSender({
       sender: { id: 2, getURL: () => 'file:///app/index.html' }
     } as never)
 

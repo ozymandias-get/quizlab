@@ -4,7 +4,7 @@ import { APP_CONFIG } from '../../app/constants.js'
 
 const ipcHandle = vi.fn()
 const appGetVersion = vi.fn(() => '1.0.0')
-const requireTrustedIpcSender = vi.fn()
+const hasTrustedIpcSender = vi.fn()
 
 vi.mock('electron', () => ({
   ipcMain: { handle: ipcHandle },
@@ -13,7 +13,7 @@ vi.mock('electron', () => ({
 }))
 
 vi.mock('../../core/ipcSecurity', () => ({
-  requireTrustedIpcSender
+  hasTrustedIpcSender
 }))
 
 function getHandler(channel: string) {
@@ -25,11 +25,11 @@ describe('updater handlers', () => {
     vi.resetModules()
     ipcHandle.mockReset()
     appGetVersion.mockReturnValue('1.0.0')
-    requireTrustedIpcSender.mockReset()
+    hasTrustedIpcSender.mockReset()
   })
 
   it('shares an in-flight check instead of returning a premature negative result', async () => {
-    requireTrustedIpcSender.mockReturnValue(true)
+    hasTrustedIpcSender.mockReturnValue(true)
     let release!: (response: unknown) => void
     const fetchMock = vi.fn(
       () =>
@@ -75,7 +75,7 @@ describe('updater handlers', () => {
   })
 
   it('returns unauthorized for untrusted check/update channels', async () => {
-    requireTrustedIpcSender.mockReturnValue(false)
+    hasTrustedIpcSender.mockReturnValue(false)
     const { initUpdater } = await import('../../core/updater.js')
     initUpdater()
 

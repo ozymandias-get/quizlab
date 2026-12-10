@@ -110,131 +110,133 @@ function classListOf(element: Element | null): string[] {
   return [...(element?.classList ?? [])]
 }
 
-describe('native page layout — the scroll container', () => {
-  it('scrolls on the element that carries the scroll contract, not the page wrapper', async () => {
-    const container = await mountRenderedPage()
+describe('NativePdfViewer', () => {
+  describe('the scroll container', () => {
+    it('scrolls on the element that carries the scroll contract, not the page wrapper', async () => {
+      const container = await mountRenderedPage()
 
-    const scroll = container.querySelector<HTMLElement>('[data-native-pdf-scroll]')
-    const page = container.querySelector<HTMLElement>('[data-native-pdf-page]')
+      const scroll = container.querySelector<HTMLElement>('[data-native-pdf-scroll]')
+      const page = container.querySelector<HTMLElement>('[data-native-pdf-page]')
 
-    // The scroll container is the *parent* of the page wrapper, not the page wrapper
-    // itself. An auto margin only resolves into free space in the box that owns the
-    // scrolling, so this parent/child order is load-bearing rather than incidental.
-    expect(scroll).not.toBe(null)
-    expect(page?.parentElement).toBe(scroll)
-    expect(classListOf(scroll)).toContain('overflow-auto')
-  })
-
-  it('does not center the scroll container itself, which would strand an overflowing page', async () => {
-    const container = await mountRenderedPage()
-
-    const scroll = container.querySelector<HTMLElement>('[data-native-pdf-scroll]')
-    const classes = classListOf(scroll)
-
-    // `center` on the scroll container overflows equally in both directions when free
-    // space is negative, so the start-side overflow sits before the scroll origin and
-    // the top of a tall page cannot be reached by scrolling. `items-start` is the safe
-    // alignment; the free space is distributed by the page wrapper's auto margin instead.
-    expect(classes).not.toContain('items-center')
-    expect(classes).not.toContain('justify-center')
-    // `stretch` is the other trap: it would grow the page box to the container's
-    // height, leaving the auto margin no free space to absorb and inflating the box the
-    // text and search layers are `inset: 0` against.
-    expect(classes).not.toContain('items-stretch')
-    expect(classes).toContain('items-start')
-  })
-})
-
-describe('native page layout — the centering declaration', () => {
-  it('puts the auto margin on the page wrapper, which is where both invariants come from', async () => {
-    const container = await mountRenderedPage()
-
-    const page = container.querySelector<HTMLElement>('[data-native-pdf-page]')
-
-    // `m-auto` is the whole contract: it absorbs free space when there is some (short
-    // page centers) and is zeroed when there is not (tall page scrolls from its top).
-    expect(classListOf(page)).toContain('m-auto')
-  })
-
-  it('does not put the centering margin on the canvas', async () => {
-    const container = await mountRenderedPage()
-
-    const canvas = container.querySelector('[data-native-pdf-canvas]')
-
-    // The margin belongs to the wrapper. A canvas-level margin would move the pixels
-    // and leave the three overlays behind, which is precisely the desynchronisation the
-    // shared page box exists to prevent.
-    expect(classListOf(canvas)).not.toContain('m-auto')
-    expect(classListOf(canvas)).not.toContain('my-auto')
-    expect(classListOf(canvas)).not.toContain('mx-auto')
-  })
-})
-
-describe('native page layout — the layers move as one', () => {
-  it('keeps canvas, text layer, annotation layer and search overlay inside the centered box', async () => {
-    const container = await mountRenderedPage()
-
-    const page = container.querySelector<HTMLElement>('[data-native-pdf-page]')
-    const layers = [
-      '[data-native-pdf-canvas]',
-      '[data-native-pdf-text-layer]',
-      '[data-native-pdf-annotation-layer]',
-      '[data-native-pdf-search-layer]'
-    ]
-
-    // Whatever the browser does with `m-auto`, it does it to this one box. If a layer
-    // were a sibling of the page wrapper instead of a child, vertical centering would
-    // desynchronise the canvas from the text runs, the link hitboxes and the search
-    // highlights.
-    for (const selector of layers) {
-      const layer = page?.querySelector(selector)
-      expect(layer, selector).not.toBe(null)
-      expect(layer?.parentElement, selector).toBe(page)
-    }
-  })
-
-  it('leaves no overlay outside the page wrapper to be left behind by the centering', async () => {
-    const container = await mountRenderedPage()
-
-    const scroll = container.querySelector<HTMLElement>('[data-native-pdf-scroll]')
-    const page = container.querySelector<HTMLElement>('[data-native-pdf-page]')
-
-    // The scroll container holds the page box and nothing else, so the auto margin has
-    // exactly one box to distribute free space into.
-    expect(scroll?.children.length).toBe(1)
-    expect(scroll?.firstElementChild).toBe(page)
-  })
-})
-
-describe('native page layout — centering is not a state transition', () => {
-  it('brings the centering declaration back after a page swap', async () => {
-    // Centering is a declaration on the page wrapper, not something re-derived per
-    // render, so there is nothing to flicker and no intermediate state in which the
-    // page is neither centered nor scrollable. Zoom out and zoom past the viewport:
-    // both are the *same* declaration resolving differently. Only the page swap
-    // replaces the box, so it is the only case that can lose the contract.
-    const control: {
-      current: { zoomTo: (scale: number) => void; goToNextPage: () => void } | null
-    } = { current: null }
-
-    const container = await mountRenderedPage((c) => {
-      control.current = c
+      // The scroll container is the *parent* of the page wrapper, not the page wrapper
+      // itself. An auto margin only resolves into free space in the box that owns the
+      // scrolling, so this parent/child order is load-bearing rather than incidental.
+      expect(scroll).not.toBe(null)
+      expect(page?.parentElement).toBe(scroll)
+      expect(classListOf(scroll)).toContain('overflow-auto')
     })
 
-    const pageOf = () => container.querySelector<HTMLElement>('[data-native-pdf-page]')
+    it('does not center the scroll container itself, which would strand an overflowing page', async () => {
+      const container = await mountRenderedPage()
 
-    act(() => control.current?.zoomTo(0.5))
-    flushFrames()
-    expect(classListOf(pageOf())).toContain('m-auto')
+      const scroll = container.querySelector<HTMLElement>('[data-native-pdf-scroll]')
+      const classes = classListOf(scroll)
 
-    act(() => control.current?.zoomTo(4))
-    flushFrames()
-    expect(classListOf(pageOf())).toContain('m-auto')
+      // `center` on the scroll container overflows equally in both directions when free
+      // space is negative, so the start-side overflow sits before the scroll origin and
+      // the top of a tall page cannot be reached by scrolling. `items-start` is the safe
+      // alignment; the free space is distributed by the page wrapper's auto margin instead.
+      expect(classes).not.toContain('items-center')
+      expect(classes).not.toContain('justify-center')
+      // `stretch` is the other trap: it would grow the page box to the container's
+      // height, leaving the auto margin no free space to absorb and inflating the box the
+      // text and search layers are `inset: 0` against.
+      expect(classes).not.toContain('items-stretch')
+      expect(classes).toContain('items-start')
+    })
+  })
 
-    act(() => control.current?.goToNextPage())
-    flushFrames()
-    const nextPage = pageOf()
-    expect(nextPage).toHaveAttribute('data-native-pdf-page', '2')
-    expect(classListOf(nextPage)).toContain('m-auto')
+  describe('the centering declaration', () => {
+    it('puts the auto margin on the page wrapper, which is where both invariants come from', async () => {
+      const container = await mountRenderedPage()
+
+      const page = container.querySelector<HTMLElement>('[data-native-pdf-page]')
+
+      // `m-auto` is the whole contract: it absorbs free space when there is some (short
+      // page centers) and is zeroed when there is not (tall page scrolls from its top).
+      expect(classListOf(page)).toContain('m-auto')
+    })
+
+    it('does not put the centering margin on the canvas', async () => {
+      const container = await mountRenderedPage()
+
+      const canvas = container.querySelector('[data-native-pdf-canvas]')
+
+      // The margin belongs to the wrapper. A canvas-level margin would move the pixels
+      // and leave the three overlays behind, which is precisely the desynchronisation the
+      // shared page box exists to prevent.
+      expect(classListOf(canvas)).not.toContain('m-auto')
+      expect(classListOf(canvas)).not.toContain('my-auto')
+      expect(classListOf(canvas)).not.toContain('mx-auto')
+    })
+  })
+
+  describe('the layers move as one', () => {
+    it('keeps canvas, text layer, annotation layer and search overlay inside the centered box', async () => {
+      const container = await mountRenderedPage()
+
+      const page = container.querySelector<HTMLElement>('[data-native-pdf-page]')
+      const layers = [
+        '[data-native-pdf-canvas]',
+        '[data-native-pdf-text-layer]',
+        '[data-native-pdf-annotation-layer]',
+        '[data-native-pdf-search-layer]'
+      ]
+
+      // Whatever the browser does with `m-auto`, it does it to this one box. If a layer
+      // were a sibling of the page wrapper instead of a child, vertical centering would
+      // desynchronise the canvas from the text runs, the link hitboxes and the search
+      // highlights.
+      for (const selector of layers) {
+        const layer = page?.querySelector(selector)
+        expect(layer, selector).not.toBe(null)
+        expect(layer?.parentElement, selector).toBe(page)
+      }
+    })
+
+    it('leaves no overlay outside the page wrapper to be left behind by the centering', async () => {
+      const container = await mountRenderedPage()
+
+      const scroll = container.querySelector<HTMLElement>('[data-native-pdf-scroll]')
+      const page = container.querySelector<HTMLElement>('[data-native-pdf-page]')
+
+      // The scroll container holds the page box and nothing else, so the auto margin has
+      // exactly one box to distribute free space into.
+      expect(scroll?.children.length).toBe(1)
+      expect(scroll?.firstElementChild).toBe(page)
+    })
+  })
+
+  describe('centering is not a state transition', () => {
+    it('brings the centering declaration back after a page swap', async () => {
+      // Centering is a declaration on the page wrapper, not something re-derived per
+      // render, so there is nothing to flicker and no intermediate state in which the
+      // page is neither centered nor scrollable. Zoom out and zoom past the viewport:
+      // both are the *same* declaration resolving differently. Only the page swap
+      // replaces the box, so it is the only case that can lose the contract.
+      const control: {
+        current: { zoomTo: (scale: number) => void; goToNextPage: () => void } | null
+      } = { current: null }
+
+      const container = await mountRenderedPage((c) => {
+        control.current = c
+      })
+
+      const pageOf = () => container.querySelector<HTMLElement>('[data-native-pdf-page]')
+
+      act(() => control.current?.zoomTo(0.5))
+      flushFrames()
+      expect(classListOf(pageOf())).toContain('m-auto')
+
+      act(() => control.current?.zoomTo(4))
+      flushFrames()
+      expect(classListOf(pageOf())).toContain('m-auto')
+
+      act(() => control.current?.goToNextPage())
+      flushFrames()
+      const nextPage = pageOf()
+      expect(nextPage).toHaveAttribute('data-native-pdf-page', '2')
+      expect(classListOf(nextPage)).toContain('m-auto')
+    })
   })
 })

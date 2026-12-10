@@ -95,7 +95,7 @@ const MULTI_IMAGE_WEB_PROVIDERS = new Set([
   'perplexity'
 ])
 
-export function supportsSingleMessageBulk(providerId: string, imageCount: number): boolean {
+export function canSupportSingleMessageBulk(providerId: string, imageCount: number): boolean {
   // Tek görsel her zaman tek mesajdadır; yetenek sorusu doğmaz.
   if (imageCount <= 1) return true
   return MULTI_IMAGE_WEB_PROVIDERS.has(providerId)

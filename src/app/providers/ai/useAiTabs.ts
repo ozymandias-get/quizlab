@@ -2,7 +2,7 @@ import { moveItemWithinList } from '@shared/lib/reorderList'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { areStoredTabsEqual, sanitizeStoredTabs } from './tabUtils'
+import { isStoredTabsEqual, sanitizeStoredTabs } from './tabUtils'
 import type { SetStoredValue, StoredAiTab, Tab } from './types'
 
 interface UseAiTabsParams {
@@ -54,7 +54,7 @@ export function useAiTabs({
     }
 
     const sanitizedStored = sanitizeStoredTabs(storedTabs, allAiIds)
-    if (!areStoredTabsEqual(sanitizedStored, storedTabs)) {
+    if (!isStoredTabsEqual(sanitizedStored, storedTabs)) {
       setStoredTabs(sanitizedStored)
     }
 
@@ -83,7 +83,7 @@ export function useAiTabs({
   useEffect(() => {
     if (!hasInitializedTabsRef.current) return
     const nextStored: StoredAiTab[] = tabs.map(({ id, modelId }) => ({ id, modelId }))
-    setStoredTabs((current) => (areStoredTabsEqual(current, nextStored) ? current : nextStored))
+    setStoredTabs((current) => (isStoredTabsEqual(current, nextStored) ? current : nextStored))
   }, [tabs, setStoredTabs])
 
   const setActiveTab = useCallback(

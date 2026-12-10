@@ -11,7 +11,7 @@ import { ipcMain, shell } from 'electron'
 import { success } from '../../../shared/lib/typedIpc.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
-import { requireTrustedIpcSender } from '../ipcSecurity.js'
+import { hasTrustedIpcSender } from '../ipcSecurity.js'
 import { Logger, pushToLoggerBuffer } from '../logger.js'
 import { registerCacheHandlers } from './cacheHandlers.js'
 import { registerClipboardHandlers } from './clipboardHandlers.js'
@@ -46,7 +46,7 @@ export function registerSystemHandlers() {
         return success(false)
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success(false)
   )
 
@@ -54,7 +54,7 @@ export function registerSystemHandlers() {
 
   // Logger forwarding from renderer (trusted-sender only)
   ipcMain.on(IPC_CHANNELS.LOGGER_LOG, (event, payload: unknown) => {
-    if (!requireTrustedIpcSender(event)) return
+    if (!hasTrustedIpcSender(event)) return
     try {
       if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return
       const { level, message, timestamp } = payload as Record<string, unknown>

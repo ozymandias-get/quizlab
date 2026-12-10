@@ -235,11 +235,11 @@ function normalizeClearablePartition(input: unknown): string | null {
 
 function getRegisteredAiPartition(id: unknown): string | null {
   if (typeof id !== 'string' || id.length === 0 || id.length > 128) return null
-  const owns = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key)
-  if (owns(AI_REGISTRY, id)) {
+  const hasOwnKey = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key)
+  if (hasOwnKey(AI_REGISTRY, id)) {
     return normalizeClearablePartition(AI_REGISTRY[id]?.partition)
   }
-  if (owns(INACTIVE_PLATFORMS, id)) {
+  if (hasOwnKey(INACTIVE_PLATFORMS, id)) {
     return normalizeClearablePartition(INACTIVE_PLATFORMS[id]?.partition)
   }
   return null

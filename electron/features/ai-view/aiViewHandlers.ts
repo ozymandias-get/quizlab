@@ -5,7 +5,7 @@ import type { AiViewAttachRequest, AiViewEvent } from '../../../shared/types/aiV
 import type { AutomationElementFingerprint } from '../../../shared/types/automation.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { getMainWindow } from '../../app/windowManager.js'
-import { requireTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
 import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import { discoverSelectorsForHost } from '../ai/selectorAutoDiscovery.js'
@@ -75,7 +75,7 @@ export function registerAiViewHandlers(): void {
         return failure('not_found', message)
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -86,7 +86,7 @@ export function registerAiViewHandlers(): void {
       if (!parsed) return success(false)
       return success(detachAiViewHost(parsed.viewId, parsed.hostToken))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     DENIED
   )
 
@@ -99,7 +99,7 @@ export function registerAiViewHandlers(): void {
       // view that does not exist yet and orphan its WebContents.
       return success(await destroyAiView(parsed.viewId))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     DENIED
   )
 
@@ -110,7 +110,7 @@ export function registerAiViewHandlers(): void {
       if (!parsed) return success(false)
       return success(reloadAiView(parsed.viewId))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     DENIED
   )
 
@@ -122,7 +122,7 @@ export function registerAiViewHandlers(): void {
       const rawUrl = (request as { url?: unknown } | null)?.url
       return success(loadAiViewUrl(parsed.viewId, parseRestoredUrl(rawUrl)))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     DENIED
   )
 
@@ -134,7 +134,7 @@ export function registerAiViewHandlers(): void {
       if (!parsed || delta === null) return success(false)
       return success(navigateAiView(parsed.viewId, delta))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     DENIED
   )
 
@@ -145,7 +145,7 @@ export function registerAiViewHandlers(): void {
       if (!parsed) return success(null)
       return success(getAiViewUrl(parsed.viewId))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success(null)
   )
 
@@ -162,7 +162,7 @@ export function registerAiViewHandlers(): void {
         return failure('internal_error', message)
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 
@@ -174,7 +174,7 @@ export function registerAiViewHandlers(): void {
       if (!parsed || text === null) return success(false)
       return success(insertAiViewText(parsed.viewId, text))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     DENIED
   )
 
@@ -186,7 +186,7 @@ export function registerAiViewHandlers(): void {
       if (!parsed || !inputEvent) return success(false)
       return success(sendAiViewInputEvent(parsed.viewId, inputEvent))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     DENIED
   )
 
@@ -197,7 +197,7 @@ export function registerAiViewHandlers(): void {
       if (!parsed) return success(false)
       return success(pasteAiView(parsed.viewId))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     DENIED
   )
 
@@ -208,12 +208,12 @@ export function registerAiViewHandlers(): void {
       if (!parsed) return success(false)
       return success(focusAiView(parsed.viewId))
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     DENIED
   )
 
   ipcMain.on(IPC_CHANNELS.AI_VIEW_SYNC_HOST, (event, request: unknown) => {
-    if (!requireTrustedIpcSender(event)) return
+    if (!hasTrustedIpcSender(event)) return
     const parsed = parseHostSyncRequest(request)
     if (!parsed) return
     syncAiViewHost(parsed.viewId, parsed.hostToken, parsed.bounds, parsed.visible)
@@ -287,7 +287,7 @@ export function registerAiViewHandlers(): void {
         return failure('internal_error', 'discovery_failed')
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'Not authorized')
   )
 

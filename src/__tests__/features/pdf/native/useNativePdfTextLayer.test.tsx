@@ -111,265 +111,267 @@ function mountHarness() {
   return { container: view.container, control }
 }
 
-describe('native text layer — mount and shape', () => {
-  it('mounts one text layer for the current page, inside the page box', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['hello', 'world'] } }))
+describe('useNativePdfTextLayer', () => {
+  describe('mount and shape', () => {
+    it('mounts one text layer for the current page, inside the page box', async () => {
+      serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['hello', 'world'] } }))
 
-    const { container } = render(<NativeViewerHarness />)
+      const { container } = render(<NativeViewerHarness />)
 
-    await waitForFrames(() => expect(renderedText(container)).toBe('helloworld'))
+      await waitForFrames(() => expect(renderedText(container)).toBe('helloworld'))
 
-    const layer = textLayerOf(container)
-    expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
-    // The layer is a sibling of the canvas inside one page box, which is what
-    // makes canvas and text share a positioning box.
-    expect(pageOf(container)).toContainElement(layer as HTMLElement)
-    expect(layer).toHaveAttribute('data-native-pdf-text-page', '1')
-    expect(pageOf(container)).toHaveAttribute('data-native-pdf-page', '1')
-    // PDF.js's own text-run markup, not something re-derived.
-    expect(layer?.querySelectorAll('span[role="presentation"]')).toHaveLength(2)
-  })
-
-  it('builds the layer from the same viewport scale the canvas was rendered at', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, width: 400, height: 600 }))
-
-    const { container } = render(<NativeViewerHarness containerSize={{ w: 800, h: 1000 }} />)
-
-    await waitForFrames(() => expect(FakeTextLayer.calls.length).toBeGreaterThan(0))
-
-    const liveCall = FakeTextLayer.instances.at(-1)?.viewport
-    const liveRender = container.querySelector('canvas') as HTMLCanvasElement
-    // 400 × 1.67 and 600 × 1.67 — the identical viewport the canvas used.
-    expect(liveCall?.scale).toBeCloseTo(1.67, 5)
-    expect(liveCall?.width).toBeCloseTo(liveRender.width, 5)
-    expect(liveCall?.height).toBeCloseTo(liveRender.height, 5)
-  })
-
-  it('passes a rotated viewport through instead of assuming a 0° page', async () => {
-    serveDocument(createFakeDocument({ numPages: 4, width: 400, height: 600, rotation: 90 }))
-
-    const { container } = render(<NativeViewerHarness />)
-
-    await waitForFrames(() => expect(FakeTextLayer.calls.length).toBeGreaterThan(0))
-    const call = FakeTextLayer.instances.at(-1)?.viewport
-
-    // A 90° page swaps the axes: the layer must be laid out against the rotated
-    // box, or every selection highlight would sit off the glyphs.
-    expect(call?.rotation).toBe(90)
-    expect(call?.width).toBeCloseTo((600 as number) * (call?.scale as number), 5)
-    expect(call?.height).toBeCloseTo((400 as number) * (call?.scale as number), 5)
-    expect(container.querySelector('canvas')?.width).toBe(Math.floor(call?.width as number))
-  })
-
-  it('asks for the page text once and reuses it across zooms', async () => {
-    const document = createFakeDocument({ numPages: 12, textItems: { 1: ['cached'] } })
-    serveDocument(document)
-    const { control } = mountHarness()
-    await waitForFrames(() => expect(FakeTextLayer.calls.length).toBeGreaterThan(0))
-    const lookupsAfterFirstRender = document.page(1).getTextContentCalls.length
-    const layer = FakeTextLayer.instances.at(-1)
-
-    act(() => control.current?.zoomTo(2))
-    flushFrames()
-    await waitForFrames(() => expect(layer?.viewport.scale).toBe(2))
-    act(() => control.current?.zoomTo(3))
-    flushFrames()
-    await waitForFrames(() => expect(layer?.viewport.scale).toBe(3))
-
-    // One layer, zero rebuilds, one lookup: a zoom changes the scale, not the
-    // text and not the DOM.
-    expect(FakeTextLayer.calls).toHaveLength(1)
-    expect(layer?.isCancelled()).toBe(false)
-    expect(document.page(1).getTextContentCalls).toHaveLength(lookupsAfterFirstRender)
-  })
-})
-
-/* ------------------------------------------------------------- supersede */
-
-describe('native text layer — supersede and cleanup', () => {
-  it('replaces the layer on a page change and cancels the previous one', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['one'], 2: ['two'] } }))
-    const { container, control } = mountHarness()
-    await waitForFrames(() => expect(renderedText(container)).toBe('one'))
-    const firstLayer = FakeTextLayer.instances.at(-1)
-
-    act(() => control.current?.goToNextPage())
-
-    await waitForFrames(() => expect(renderedText(container)).toBe('two'))
-    expect(firstLayer?.isCancelled()).toBe(true)
-    expect(FakeTextLayer.instances.at(-1)).not.toBe(firstLayer)
-    expect(textLayerOf(container)).toHaveAttribute('data-native-pdf-text-page', '2')
-    // No second text layer or stale page box is left behind, and the
-    // superseded page's runs are gone, not merely hidden.
-    expect(container.querySelectorAll('[data-native-pdf-page]')).toHaveLength(1)
-    expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
-    expect(container.querySelectorAll('canvas')).toHaveLength(1)
-    expect(textLayerOf(container)?.textContent).not.toContain('one')
-  })
-
-  it('keeps one layer through a zoom burst and updates it to the latest scale', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['one'] } }))
-    const { control } = mountHarness()
-    await waitForFrames(() => expect(FakeTextLayer.calls.length).toBeGreaterThan(0))
-    const layer = FakeTextLayer.instances.at(-1)
-
-    act(() => {
-      control.current?.zoomTo(2)
-      control.current?.zoomTo(3)
-      control.current?.zoomTo(4)
-    })
-    flushFrames()
-
-    await waitForFrames(() => expect(layer?.viewport.scale).toBe(4))
-    // A zoom is a viewport update, not a teardown: the same layer, never cancelled.
-    expect(FakeTextLayer.calls).toHaveLength(1)
-    expect(layer?.isCancelled()).toBe(false)
-  })
-
-  it('cancels the in-flight layer and empties the DOM on unmount', async () => {
-    const document = createFakeDocument({ numPages: 6, settleTextContent: false })
-    serveDocument(document)
-
-    const { container, unmount } = render(<NativeViewerHarness />)
-    await waitForFrames(() =>
-      expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
-    )
-
-    const errors: unknown[] = []
-    const consoleError = vi.spyOn(console, 'error').mockImplementation((...args) => {
-      errors.push(args)
+      const layer = textLayerOf(container)
+      expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
+      // The layer is a sibling of the canvas inside one page box, which is what
+      // makes canvas and text share a positioning box.
+      expect(pageOf(container)).toContainElement(layer as HTMLElement)
+      expect(layer).toHaveAttribute('data-native-pdf-text-page', '1')
+      expect(pageOf(container)).toHaveAttribute('data-native-pdf-page', '1')
+      // PDF.js's own text-run markup, not something re-derived.
+      expect(layer?.querySelectorAll('span[role="presentation"]')).toHaveLength(2)
     })
 
-    unmount()
+    it('builds the layer from the same viewport scale the canvas was rendered at', async () => {
+      serveDocument(createFakeDocument({ numPages: 12, width: 400, height: 600 }))
 
-    expect(FakeTextLayer.instances.every((layer) => layer.isCancelled())).toBe(true)
-    expect(textLayerOf(container)).toBe(null)
+      const { container } = render(<NativeViewerHarness containerSize={{ w: 800, h: 1000 }} />)
 
-    // The pending lookup settles after teardown: nothing may publish afterwards.
-    await act(async () => {
-      document.page(1).settleLastTextContent()
+      await waitForFrames(() => expect(FakeTextLayer.calls.length).toBeGreaterThan(0))
+
+      const liveCall = FakeTextLayer.instances.at(-1)?.viewport
+      const liveRender = container.querySelector('canvas') as HTMLCanvasElement
+      // 400 × 1.67 and 600 × 1.67 — the identical viewport the canvas used.
+      expect(liveCall?.scale).toBeCloseTo(1.67, 5)
+      expect(liveCall?.width).toBeCloseTo(liveRender.width, 5)
+      expect(liveCall?.height).toBeCloseTo(liveRender.height, 5)
+    })
+
+    it('passes a rotated viewport through instead of assuming a 0° page', async () => {
+      serveDocument(createFakeDocument({ numPages: 4, width: 400, height: 600, rotation: 90 }))
+
+      const { container } = render(<NativeViewerHarness />)
+
+      await waitForFrames(() => expect(FakeTextLayer.calls.length).toBeGreaterThan(0))
+      const call = FakeTextLayer.instances.at(-1)?.viewport
+
+      // A 90° page swaps the axes: the layer must be laid out against the rotated
+      // box, or every selection highlight would sit off the glyphs.
+      expect(call?.rotation).toBe(90)
+      expect(call?.width).toBeCloseTo((600 as number) * (call?.scale as number), 5)
+      expect(call?.height).toBeCloseTo((400 as number) * (call?.scale as number), 5)
+      expect(container.querySelector('canvas')?.width).toBe(Math.floor(call?.width as number))
+    })
+
+    it('asks for the page text once and reuses it across zooms', async () => {
+      const document = createFakeDocument({ numPages: 12, textItems: { 1: ['cached'] } })
+      serveDocument(document)
+      const { control } = mountHarness()
+      await waitForFrames(() => expect(FakeTextLayer.calls.length).toBeGreaterThan(0))
+      const lookupsAfterFirstRender = document.page(1).getTextContentCalls.length
+      const layer = FakeTextLayer.instances.at(-1)
+
+      act(() => control.current?.zoomTo(2))
+      flushFrames()
+      await waitForFrames(() => expect(layer?.viewport.scale).toBe(2))
+      act(() => control.current?.zoomTo(3))
+      flushFrames()
+      await waitForFrames(() => expect(layer?.viewport.scale).toBe(3))
+
+      // One layer, zero rebuilds, one lookup: a zoom changes the scale, not the
+      // text and not the DOM.
+      expect(FakeTextLayer.calls).toHaveLength(1)
+      expect(layer?.isCancelled()).toBe(false)
+      expect(document.page(1).getTextContentCalls).toHaveLength(lookupsAfterFirstRender)
+    })
+  })
+
+  /* ------------------------------------------------------------- supersede */
+
+  describe('supersede and cleanup', () => {
+    it('replaces the layer on a page change and cancels the previous one', async () => {
+      serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['one'], 2: ['two'] } }))
+      const { container, control } = mountHarness()
+      await waitForFrames(() => expect(renderedText(container)).toBe('one'))
+      const firstLayer = FakeTextLayer.instances.at(-1)
+
+      act(() => control.current?.goToNextPage())
+
+      await waitForFrames(() => expect(renderedText(container)).toBe('two'))
+      expect(firstLayer?.isCancelled()).toBe(true)
+      expect(FakeTextLayer.instances.at(-1)).not.toBe(firstLayer)
+      expect(textLayerOf(container)).toHaveAttribute('data-native-pdf-text-page', '2')
+      // No second text layer or stale page box is left behind, and the
+      // superseded page's runs are gone, not merely hidden.
+      expect(container.querySelectorAll('[data-native-pdf-page]')).toHaveLength(1)
+      expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
+      expect(container.querySelectorAll('canvas')).toHaveLength(1)
+      expect(textLayerOf(container)?.textContent).not.toContain('one')
+    })
+
+    it('keeps one layer through a zoom burst and updates it to the latest scale', async () => {
+      serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['one'] } }))
+      const { control } = mountHarness()
+      await waitForFrames(() => expect(FakeTextLayer.calls.length).toBeGreaterThan(0))
+      const layer = FakeTextLayer.instances.at(-1)
+
+      act(() => {
+        control.current?.zoomTo(2)
+        control.current?.zoomTo(3)
+        control.current?.zoomTo(4)
+      })
+      flushFrames()
+
+      await waitForFrames(() => expect(layer?.viewport.scale).toBe(4))
+      // A zoom is a viewport update, not a teardown: the same layer, never cancelled.
+      expect(FakeTextLayer.calls).toHaveLength(1)
+      expect(layer?.isCancelled()).toBe(false)
+    })
+
+    it('cancels the in-flight layer and empties the DOM on unmount', async () => {
+      const document = createFakeDocument({ numPages: 6, settleTextContent: false })
+      serveDocument(document)
+
+      const { container, unmount } = render(<NativeViewerHarness />)
+      await waitForFrames(() =>
+        expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
+      )
+
+      const errors: unknown[] = []
+      const consoleError = vi.spyOn(console, 'error').mockImplementation((...args) => {
+        errors.push(args)
+      })
+
+      unmount()
+
+      expect(FakeTextLayer.instances.every((layer) => layer.isCancelled())).toBe(true)
+      expect(textLayerOf(container)).toBe(null)
+
+      // The pending lookup settles after teardown: nothing may publish afterwards.
+      await act(async () => {
+        document.page(1).settleLastTextContent()
+        await settle()
+      })
+      expect(consoleError).not.toHaveBeenCalled()
+      expect(FakeTextLayer.calls).toHaveLength(0)
+      consoleError.mockRestore()
+    })
+
+    it('reports a cancelled layer as normal rather than as an error', async () => {
+      serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['one'], 2: ['two'] } }))
+      // Hold the render open so the page change below supersedes an in-flight layer
+      // and PDF.js's own `cancel()` → `render()` rejection is what the hook has to drop.
+      FakeTextLayer.autoResolve = false
+      const { container, control } = mountHarness()
+      await waitForFrames(() => expect(FakeTextLayer.instances.length).toBeGreaterThan(0))
+      const held = FakeTextLayer.instances.at(-1)
+      expect(held?.isCancelled()).toBe(false)
+
+      act(() => control.current?.goToNextPage())
       await settle()
+
+      expect(held?.isCancelled()).toBe(true)
+      // A cancelled layer is not a failure: no error state, no console noise.
+      expect(control.current?.textLayerError).toBe(null)
+      expect(container.querySelector('[data-native-pdf-error]')).toBe(null)
     })
-    expect(consoleError).not.toHaveBeenCalled()
-    expect(FakeTextLayer.calls).toHaveLength(0)
-    consoleError.mockRestore()
+
+    it('surfaces a genuine text-layer failure instead of failing silently', async () => {
+      const document = createFakeDocument({ numPages: 12, settleTextContent: false })
+      serveDocument(document)
+      const { control } = mountHarness()
+      await waitForFrames(() =>
+        expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
+      )
+
+      await act(async () => {
+        document.page(1).failLastTextContent('text extraction failed')
+        await settle()
+      })
+
+      expect(control.current?.textLayerError).toBe('text extraction failed')
+    })
   })
 
-  it('reports a cancelled layer as normal rather than as an error', async () => {
-    serveDocument(createFakeDocument({ numPages: 12, textItems: { 1: ['one'], 2: ['two'] } }))
-    // Hold the render open so the page change below supersedes an in-flight layer
-    // and PDF.js's own `cancel()` → `render()` rejection is what the hook has to drop.
-    FakeTextLayer.autoResolve = false
-    const { container, control } = mountHarness()
-    await waitForFrames(() => expect(FakeTextLayer.instances.length).toBeGreaterThan(0))
-    const held = FakeTextLayer.instances.at(-1)
-    expect(held?.isCancelled()).toBe(false)
+  /* ------------------------------------------------------------------ races */
 
-    act(() => control.current?.goToNextPage())
-    await settle()
+  describe('races', () => {
+    it('never lets a superseded document write text into the new page', async () => {
+      const first = createFakeDocument({ numPages: 12, settleTextContent: false })
+      const second = createFakeDocument({ numPages: 3, textItems: { 1: ['second document'] } })
+      stageDocument({ abortOnDestroy: false })
 
-    expect(held?.isCancelled()).toBe(true)
-    // A cancelled layer is not a failure: no error state, no console noise.
-    expect(control.current?.textLayerError).toBe(null)
-    expect(container.querySelector('[data-native-pdf-error]')).toBe(null)
-  })
+      const { container, rerender } = render(<NativeViewerHarness pdfUrl="local-pdf://a" />)
 
-  it('surfaces a genuine text-layer failure instead of failing silently', async () => {
-    const document = createFakeDocument({ numPages: 12, settleTextContent: false })
-    serveDocument(document)
-    const { control } = mountHarness()
-    await waitForFrames(() =>
-      expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
-    )
+      serveDocument(second)
+      rerender(<NativeViewerHarness pdfUrl="local-pdf://b" />)
+      await waitForFrames(() => expect(renderedText(container)).toBe('second document'))
 
-    await act(async () => {
-      document.page(1).failLastTextContent('text extraction failed')
+      // The abandoned document's text lookup finishes long after it was superseded.
+      await act(async () => {
+        first.page(1).settleLastTextContent()
+        await settle()
+      })
+
+      expect(renderedText(container)).toBe('second document')
+      expect(textLayerOf(container)).toHaveAttribute('data-native-pdf-text-page', '1')
+    })
+
+    it('keeps the new page authoritative when the previous page settles late', async () => {
+      const document = createFakeDocument({
+        numPages: 12,
+        settleTextContent: false,
+        textItems: { 2: ['page two text'] }
+      })
+      serveDocument(document)
+      const { container, control } = mountHarness()
+      await waitForFrames(() =>
+        expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
+      )
+
+      act(() => control.current?.goToNextPage())
+      await waitForFrames(() =>
+        expect(document.page(2).getTextContentCalls.length).toBeGreaterThan(0)
+      )
+
+      // Page 1's lookup lands after the move and must not resurrect page 1's layer.
+      await act(async () => {
+        document.page(1).settleLastTextContent()
+        await settle()
+      })
+      document.page(2).settleLastTextContent()
+
+      await waitForFrames(() => expect(renderedText(container)).toBe('page two text'))
+      expect(textLayerOf(container)).toHaveAttribute('data-native-pdf-text-page', '2')
+    })
+
+    it('renders the page text once, not twice, when a zoom supersedes a pending lookup', async () => {
+      const document = createFakeDocument({
+        numPages: 12,
+        settleTextContent: false,
+        textItems: { 1: ['slow', 'page'] }
+      })
+      serveDocument(document)
+      const { container, control } = mountHarness()
+      await waitForFrames(() =>
+        expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
+      )
+
+      // Zoom before the lookup settles. The new effect reuses the *pending* lookup
+      // for the same page, so when it lands exactly one layer is built — at the new
+      // scale — and the runs are not appended twice.
+      act(() => control.current?.zoomTo(2))
+      flushFrames()
+      await act(async () => {
+        document.page(1).settleLastTextContent()
+        await settle()
+      })
       await settle()
+
+      expect(renderedText(container)).toBe('slowpage')
+      expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
+      expect(textLayerOf(container)?.querySelectorAll('span[role="presentation"]')).toHaveLength(2)
+      expect(FakeTextLayer.calls).toHaveLength(1)
+      expect(FakeTextLayer.calls[0].scale).toBe(2)
     })
-
-    expect(control.current?.textLayerError).toBe('text extraction failed')
-  })
-})
-
-/* ------------------------------------------------------------------ races */
-
-describe('native text layer — races', () => {
-  it('never lets a superseded document write text into the new page', async () => {
-    const first = createFakeDocument({ numPages: 12, settleTextContent: false })
-    const second = createFakeDocument({ numPages: 3, textItems: { 1: ['second document'] } })
-    stageDocument({ abortOnDestroy: false })
-
-    const { container, rerender } = render(<NativeViewerHarness pdfUrl="local-pdf://a" />)
-
-    serveDocument(second)
-    rerender(<NativeViewerHarness pdfUrl="local-pdf://b" />)
-    await waitForFrames(() => expect(renderedText(container)).toBe('second document'))
-
-    // The abandoned document's text lookup finishes long after it was superseded.
-    await act(async () => {
-      first.page(1).settleLastTextContent()
-      await settle()
-    })
-
-    expect(renderedText(container)).toBe('second document')
-    expect(textLayerOf(container)).toHaveAttribute('data-native-pdf-text-page', '1')
-  })
-
-  it('keeps the new page authoritative when the previous page settles late', async () => {
-    const document = createFakeDocument({
-      numPages: 12,
-      settleTextContent: false,
-      textItems: { 2: ['page two text'] }
-    })
-    serveDocument(document)
-    const { container, control } = mountHarness()
-    await waitForFrames(() =>
-      expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
-    )
-
-    act(() => control.current?.goToNextPage())
-    await waitForFrames(() =>
-      expect(document.page(2).getTextContentCalls.length).toBeGreaterThan(0)
-    )
-
-    // Page 1's lookup lands after the move and must not resurrect page 1's layer.
-    await act(async () => {
-      document.page(1).settleLastTextContent()
-      await settle()
-    })
-    document.page(2).settleLastTextContent()
-
-    await waitForFrames(() => expect(renderedText(container)).toBe('page two text'))
-    expect(textLayerOf(container)).toHaveAttribute('data-native-pdf-text-page', '2')
-  })
-
-  it('renders the page text once, not twice, when a zoom supersedes a pending lookup', async () => {
-    const document = createFakeDocument({
-      numPages: 12,
-      settleTextContent: false,
-      textItems: { 1: ['slow', 'page'] }
-    })
-    serveDocument(document)
-    const { container, control } = mountHarness()
-    await waitForFrames(() =>
-      expect(document.page(1).getTextContentCalls.length).toBeGreaterThan(0)
-    )
-
-    // Zoom before the lookup settles. The new effect reuses the *pending* lookup
-    // for the same page, so when it lands exactly one layer is built — at the new
-    // scale — and the runs are not appended twice.
-    act(() => control.current?.zoomTo(2))
-    flushFrames()
-    await act(async () => {
-      document.page(1).settleLastTextContent()
-      await settle()
-    })
-    await settle()
-
-    expect(renderedText(container)).toBe('slowpage')
-    expect(container.querySelectorAll('[data-native-pdf-text-layer]')).toHaveLength(1)
-    expect(textLayerOf(container)?.querySelectorAll('span[role="presentation"]')).toHaveLength(2)
-    expect(FakeTextLayer.calls).toHaveLength(1)
-    expect(FakeTextLayer.calls[0].scale).toBe(2)
   })
 })

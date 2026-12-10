@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  boundsEqual,
+  areBoundsEqual,
   isUsableBounds,
   isValidHostToken,
   isValidViewId,
@@ -166,27 +166,27 @@ describe('parseBounds', () => {
 
   it('compares rectangles structurally, radius included', () => {
     expect(
-      boundsEqual({ x: 1, y: 2, width: 3, height: 4 }, { x: 1, y: 2, width: 3, height: 4 })
+      areBoundsEqual({ x: 1, y: 2, width: 3, height: 4 }, { x: 1, y: 2, width: 3, height: 4 })
     ).toBe(true)
     expect(
-      boundsEqual({ x: 1, y: 2, width: 3, height: 4 }, { x: 1, y: 2, width: 3, height: 5 })
+      areBoundsEqual({ x: 1, y: 2, width: 3, height: 4 }, { x: 1, y: 2, width: 3, height: 5 })
     ).toBe(false)
     // An absent radius means square, so it must match an explicit zero.
     expect(
-      boundsEqual(
+      areBoundsEqual(
         { x: 1, y: 2, width: 3, height: 4 },
         { x: 1, y: 2, width: 3, height: 4, borderRadius: 0 }
       )
     ).toBe(true)
     // A radius change alone is a real change: the view must be re-clipped.
     expect(
-      boundsEqual(
+      areBoundsEqual(
         { x: 1, y: 2, width: 3, height: 4, borderRadius: 0 },
         { x: 1, y: 2, width: 3, height: 4, borderRadius: 16 }
       )
     ).toBe(false)
-    expect(boundsEqual(null, null)).toBe(true)
-    expect(boundsEqual(null, { x: 0, y: 0, width: 0, height: 0 })).toBe(false)
+    expect(areBoundsEqual(null, null)).toBe(true)
+    expect(areBoundsEqual(null, { x: 0, y: 0, width: 0, height: 0 })).toBe(false)
   })
 })
 

@@ -53,7 +53,7 @@ vi.mock('electron', () => ({
 }))
 
 vi.mock('../../../core/ipcSecurity.js', () => ({
-  requireTrustedIpcSender: () => true
+  hasTrustedIpcSender: () => true
 }))
 
 vi.mock('../../../features/ai/aiManager.js', () => ({

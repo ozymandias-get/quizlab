@@ -13,7 +13,7 @@ const stat = vi.fn()
 const open = vi.fn()
 const close = vi.fn()
 const readPdfHead = vi.fn()
-const requireTrustedIpcSender = vi.fn()
+const hasTrustedIpcSender = vi.fn()
 
 vi.mock('electron', () => ({
   protocol: {
@@ -43,7 +43,7 @@ vi.mock('../../../core/configManager', () => {
 })
 
 vi.mock('../../../core/ipcSecurity', () => ({
-  requireTrustedIpcSender
+  hasTrustedIpcSender
 }))
 
 vi.mock('fs', () => ({
@@ -87,7 +87,7 @@ describe('pdfProtocol handlers', () => {
       Buffer.from('%PDF-1.7').copy(buffer)
       return { bytesRead: 8 }
     })
-    requireTrustedIpcSender.mockReset().mockReturnValue(true)
+    hasTrustedIpcSender.mockReset().mockReturnValue(true)
   })
 
   it('blocks getPdfStreamUrl when file path is not allowlisted', async () => {
@@ -218,7 +218,7 @@ describe('pdfProtocol handlers', () => {
   // It drove the same rememberDialogDirectory branch from both files.
 
   it('returns null for untrusted IPC senders', async () => {
-    requireTrustedIpcSender.mockReturnValue(false)
+    hasTrustedIpcSender.mockReturnValue(false)
     const { registerPdfProtocolHandlers } = await import('../../../features/pdf/pdfProtocol.js')
     registerPdfProtocolHandlers()
 

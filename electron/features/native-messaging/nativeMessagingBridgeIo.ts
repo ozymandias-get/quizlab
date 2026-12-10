@@ -17,7 +17,7 @@ export function sendJson(res: ServerResponse, status: number, body: unknown): vo
 }
 
 /** Whether a signature digest matches the value the extension sent. */
-export function matchesSignature(expected: string, signature: string | undefined): boolean {
+export function doesSignatureMatch(expected: string, signature: string | undefined): boolean {
   if (!signature || !/^[0-9a-f]{64}$/i.test(signature)) return false
   return crypto.timingSafeEqual(
     Buffer.from(expected.toLowerCase()),
@@ -28,7 +28,7 @@ export function matchesSignature(expected: string, signature: string | undefined
 /** Whether a signature matches the payload it is supposed to cover. */
 function isValidSignature(payload: string, signature: string | undefined, secret: string): boolean {
   const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex')
-  return matchesSignature(expected, signature)
+  return doesSignatureMatch(expected, signature)
 }
 
 /**

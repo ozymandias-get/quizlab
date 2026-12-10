@@ -15,7 +15,7 @@ import type { CacheCleanupResult } from '../../../shared/types/electronApi.js'
 import { APP_CONFIG } from '../../app/constants.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import { getCacheInfo, runManualCleanup } from '../cacheCleanup/index.js'
-import { requireTrustedIpcSender } from '../ipcSecurity.js'
+import { hasTrustedIpcSender } from '../ipcSecurity.js'
 import { beginPartitionCleanup, normalizePartitionKey } from '../livePartitionRegistry.js'
 import { Logger } from '../logger.js'
 import {
@@ -148,7 +148,7 @@ export function registerCacheHandlers(): void {
         })
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'untrusted_ipc_sender')
   )
 
@@ -206,7 +206,7 @@ export function registerCacheHandlers(): void {
         return success(false)
       }
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     success(false)
   )
 
@@ -221,7 +221,7 @@ export function registerCacheHandlers(): void {
       setCachedCacheInfo(info, now)
       return success(info)
     },
-    requireTrustedIpcSender,
+    hasTrustedIpcSender,
     failure('unauthorized', 'untrusted_ipc_sender')
   )
 }

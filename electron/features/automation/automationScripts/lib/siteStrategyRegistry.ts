@@ -192,7 +192,7 @@ const COMPOSER_CONTAINER_SELECTORS: ReadonlyArray<string> = [
  * durabildiği için (ölçülen ChatGPT durumu) bu kontrol, yanlış kabuğu reddetmenin
  * genel yoludur.
  */
-function containsClickableControl(root: Element): boolean {
+function hasClickableControl(root: Element): boolean {
   try {
     return (
       root.querySelector('button, [role="button"], input[type="submit"], input[type="button"]') !==
@@ -231,7 +231,7 @@ function findComposerContainer(shouldRequireControls: boolean): Element | null {
         container = null
       }
       if (!container) continue
-      if (shouldRequireControls && !containsClickableControl(container)) continue
+      if (shouldRequireControls && !hasClickableControl(container)) continue
       return container
     }
   }
@@ -244,7 +244,7 @@ function findComposerContainer(shouldRequireControls: boolean): Element | null {
       container = null
     }
     if (!container) continue
-    if (shouldRequireControls && !containsClickableControl(container)) continue
+    if (shouldRequireControls && !hasClickableControl(container)) continue
     return container
   }
 

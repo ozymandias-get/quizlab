@@ -15,8 +15,8 @@ import { type SelectorField } from '../../../shared/constants/selectorTransfer.j
 import {
   buildFingerprintFromDescriptor,
   compareDescriptorToFingerprint,
+  hasSameDescriptorIdentity,
   presentString,
-  sameDescriptorIdentity,
   type VerificationAttempt,
   type VerificationDescriptor,
   type VerificationResult
@@ -68,7 +68,7 @@ export function fingerprintFromVerification(
         ? `element:${attempt.elementKey}`
         : `selector:${matched}`
     const previous = descriptors.get(key)
-    if (previous && !sameDescriptorIdentity(previous, attempt.descriptor)) return null
+    if (previous && !hasSameDescriptorIdentity(previous, attempt.descriptor)) return null
     if (!previous) descriptors.set(key, attempt.descriptor)
   }
   if (descriptors.size !== 1) return null
@@ -78,7 +78,7 @@ export function fingerprintFromVerification(
 }
 
 /** True when the verifier reported the matched attempt as a composer pair. */
-export function matchedPairWithComposer(raw: unknown, matchedSelector: string): boolean {
+export function hasMatchedPairWithComposer(raw: unknown, matchedSelector: string): boolean {
   if (!isRecord(raw)) return false
   return verificationAttempts(raw as VerificationResult).some(
     (attempt) => attempt.matchedSelector === matchedSelector && attempt.pairWithComposer === true

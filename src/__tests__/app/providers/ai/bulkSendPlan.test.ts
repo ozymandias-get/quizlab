@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  planSingleMessageSend,
-  supportsSingleMessageBulk
+  canSupportSingleMessageBulk,
+  planSingleMessageSend
 } from '../../../../app/providers/ai/bulkSendPlan'
 import type { AiDraftItem } from '../../../../app/providers/ai/types'
 
@@ -85,21 +85,21 @@ describe('planSingleMessageSend', () => {
   })
 })
 
-describe('supportsSingleMessageBulk', () => {
+describe('canSupportSingleMessageBulk', () => {
   it('treats a single image as always supported', () => {
-    expect(supportsSingleMessageBulk('anything', 1)).toBe(true)
-    expect(supportsSingleMessageBulk('anything', 0)).toBe(true)
+    expect(canSupportSingleMessageBulk('anything', 1)).toBe(true)
+    expect(canSupportSingleMessageBulk('anything', 0)).toBe(true)
   })
 
   it('supports multi-image for verified web providers', () => {
-    expect(supportsSingleMessageBulk('chatgpt', 3)).toBe(true)
-    expect(supportsSingleMessageBulk('gemini', 3)).toBe(true)
-    expect(supportsSingleMessageBulk('claude', 2)).toBe(true)
+    expect(canSupportSingleMessageBulk('chatgpt', 3)).toBe(true)
+    expect(canSupportSingleMessageBulk('gemini', 3)).toBe(true)
+    expect(canSupportSingleMessageBulk('claude', 2)).toBe(true)
   })
 
   it('does not assume support for unknown or custom providers', () => {
-    expect(supportsSingleMessageBulk('', 2)).toBe(false)
-    expect(supportsSingleMessageBulk('my-custom-site', 2)).toBe(false)
-    expect(supportsSingleMessageBulk('unknown-provider', 4)).toBe(false)
+    expect(canSupportSingleMessageBulk('', 2)).toBe(false)
+    expect(canSupportSingleMessageBulk('my-custom-site', 2)).toBe(false)
+    expect(canSupportSingleMessageBulk('unknown-provider', 4)).toBe(false)
   })
 })
