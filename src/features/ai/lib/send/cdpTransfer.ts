@@ -110,17 +110,26 @@ export function isTerminalCdpReason(reason: string | undefined): boolean {
   return reason !== undefined && TERMINAL_CDP_REASONS.has(reason)
 }
 
+/** Sonuç terminal hedef değişimi mi (fallback açılamaz)? */
+export function isTerminalCdpResult(result: CdpTransferOutcome | null): boolean {
+  return Boolean(
+    result &&
+    (result.status === 'not_started' || result.status === 'unsupported') &&
+    isTerminalCdpReason(result.reason)
+  )
+}
+
 /**
  * Submit öncesi süreklilik kanıtı: aynı composer düğümü hâlâ belgede ve
- * URL başlangıçtakiyle aynı. Düğüm kimliği yoksa kontrol atlanır (CDP
- * kimliği bağlanamamış akışlar eski davranışını korur).
+ * URL başlangıçtakiyle aynı. Düğüm kimliği eksikse kanıt yoktur ve kontrol
+ * başarısız sayılır; CDP uygulanmış gönderimde kimliksiz devam edilmez.
  */
 export async function isComposerContinuityIntact(
   content: AiContentController,
   composerNodeId: string | null,
   expectedUrl?: string
 ): Promise<boolean> {
-  if (!composerNodeId) return true
+  if (!composerNodeId) return false
   if (expectedUrl && content.getURL?.() && content.getURL() !== expectedUrl) return false
   try {
     return (

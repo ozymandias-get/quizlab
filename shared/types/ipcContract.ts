@@ -409,7 +409,7 @@ export type AutomationScriptAction =
 
 export type AutomationScriptArgsByAction = {
   generateFocusScript: [config: AutomationConfig, composerToken?: string]
-  generateClickSendScript: [config: AutomationConfig]
+  generateClickSendScript: [config: AutomationConfig, composerNodeId?: string]
   generateAutoSendScript: [
     config: AutomationConfig,
     text: string,

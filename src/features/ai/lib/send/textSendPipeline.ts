@@ -82,7 +82,8 @@ interface TextSendPipelineParams extends SendContextParams {
     composerToken?: string
   ) => Promise<string | null>
   generateClickSendScript?: (
-    config: ReturnType<typeof toAutomationConfig>
+    config: ReturnType<typeof toAutomationConfig>,
+    composerNodeId?: string
   ) => Promise<string | null>
 }
 
@@ -248,7 +249,6 @@ export async function executeTextSendPipeline(
           // Submit öncesi süreklilik doğrulanamazsa yanlış sohbete gönderim
           // yerine taslak partial bırakılır.
           if (
-            taggedComposerNodeId &&
             !(await isComposerContinuityIntact(content, taggedComposerNodeId, resolved.currentUrl))
           ) {
             diagnostics.classification = await classifyAiSendError('composer_changed')
@@ -268,7 +268,8 @@ export async function executeTextSendPipeline(
             diagnostics,
             requestStartedAt,
             canUseContent,
-            generateScript: () => generateClickSendScript(automationConfig),
+            generateScript: () =>
+              generateClickSendScript(automationConfig, taggedComposerNodeId ?? undefined),
             onTiming: (ms) => (diagnostics.timings.clickScriptGenerationMs = ms),
             onExecuteTiming: (ms) => (diagnostics.timings.clickExecuteJavaScriptMs = ms),
             onResult: (res) => {

@@ -5,20 +5,52 @@ import { serializeAutomationConfig } from '../../scripts/config.js'
 import { buildPerformSubmitScript, type SubmitBudgetOptions } from '../../scripts/submit.js'
 import { createScriptPreamble } from '../preamble.js'
 
+export interface ClickSendScriptOptions extends SubmitBudgetOptions {
+  /**
+   * CDP gönderimlerinde beklenen composer düğüm kimliği. Verilirse betik,
+   * config ile çözdüğü girişin aynı düğüm olduğunu submit öncesi doğrular;
+   * farklı düğüm ya da eksik kimlikte submit denenmez.
+   */
+  composerNodeId?: string
+}
+
+const COMPOSER_NODE_ID_PATTERN = /^[a-zA-Z0-9-]{8,64}$/
+
 /**
- * @param budget Test-only wait-budget overrides. Production call sites pass
- *   nothing, so the emitted script always carries the measured defaults
+ * @param options Test-only wait-budget overrides plus the optional composer
+ *   node identity. Production call sites pass nothing or only the node id,
+ *   so the emitted script always carries the measured defaults
  *   (see `SubmitBudgetOptions`).
  */
 const generateClickSendScript = (
   config: AutomationConfig,
-  budget?: SubmitBudgetOptions
+  options?: ClickSendScriptOptions
 ): string => {
   const serialized = serializeAutomationConfig(config)
   const performSubmitScript = buildPerformSubmitScript({
     includeInputLookupForEnter: true,
-    ...budget
+    ...options
   })
+  const expectedNodeIdLiteral =
+    typeof options?.composerNodeId === 'string' &&
+    COMPOSER_NODE_ID_PATTERN.test(options.composerNodeId)
+      ? JSON.stringify(options.composerNodeId)
+      : 'null'
+  const continuityBlock = `
+            const expectedComposerNodeId = ${expectedNodeIdLiteral};
+            if (expectedComposerNodeId) {
+                const continuityResult = await waitForElement(config.input, 'input', diagnostics.input, config, 10000, false);
+                const continuityElement = continuityResult.element;
+                if (!continuityElement || continuityElement.getAttribute('data-quizlab-cdp-node') !== expectedComposerNodeId) {
+                    return {
+                        success: false,
+                        error: 'composer_changed',
+                        submitOutcome: 'not_attempted',
+                        diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, 'composer_changed')
+                    };
+                }
+            }
+`
 
   return `
     ${createScriptPreamble('click_send', serialized, true)}
@@ -26,7 +58,7 @@ ${buildInjectedComposerPairHelpers()}
 ${performSubmitScript}
 
         try {
-            const submitResult = await performSubmit();
+${continuityBlock}            const submitResult = await performSubmit();
             return {
                 success: submitResult.success,
                 // Gönderim durumu auto-send ile aynı sözleşmeyi paylaşır:

@@ -42,7 +42,12 @@ const actionGuard: {
     isObject(args[0]) &&
     (args[1] === undefined ||
       (typeof args[1] === 'string' && args[1].length <= 64 && /^[a-zA-Z0-9-]+$/.test(args[1]))),
-  generateClickSendScript: (args): args is [config: Record<string, unknown>] => isObject(args[0]),
+  generateClickSendScript: (
+    args
+  ): args is [config: Record<string, unknown>, composerNodeId?: string] =>
+    isObject(args[0]) &&
+    (args[1] === undefined ||
+      (typeof args[1] === 'string' && args[1].length <= 64 && /^[a-zA-Z0-9-]+$/.test(args[1]))),
   generateAutoSendScript: (
     args
   ): args is [config: AutomationConfig, text: string, submit: boolean, append?: boolean] =>
@@ -62,7 +67,10 @@ const actionHandlers: {
     composerToken === undefined
       ? generateFocusScript(config)
       : generateFocusScript(config, composerToken),
-  generateClickSendScript: (config) => generateClickSendScript(config),
+  generateClickSendScript: (config, composerNodeId) =>
+    composerNodeId === undefined
+      ? generateClickSendScript(config)
+      : generateClickSendScript(config, { composerNodeId }),
   generateAutoSendScript: (config, text, isSubmit, shouldAppend) =>
     generateAutoSendScript(config, text, isSubmit, shouldAppend === true),
   generateValidateSelectorsScript: (config) => generateValidateSelectorsScript(config),

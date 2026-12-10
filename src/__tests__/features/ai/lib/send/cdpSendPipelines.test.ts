@@ -73,7 +73,7 @@ function makeContent(
             composerToken: options.omitComposerToken
               ? null
               : script.slice('/*focus:'.length).replace('*/', ''),
-            composerNodeId: focusNodeIds.shift() ?? null,
+            composerNodeId: focusNodeIds.shift() ?? 'qznode-fixed0001',
             diagnostics: {}
           }
         }

@@ -18,9 +18,14 @@ const electronApi: ElectronApi = {
           composerToken
         )
       ),
-    generateClickSendScript: (config) =>
+    generateClickSendScript: (config, composerNodeId) =>
       unwrapIpcResult(
-        typedInvoke(IPC_CHANNELS.GET_AUTOMATION_SCRIPTS, 'generateClickSendScript', config)
+        typedInvoke(
+          IPC_CHANNELS.GET_AUTOMATION_SCRIPTS,
+          'generateClickSendScript',
+          config,
+          composerNodeId
+        )
       ),
     generateAutoSendScript: (config, text, isSubmit, shouldAppend) =>
       unwrapIpcResult(

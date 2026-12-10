@@ -10,8 +10,9 @@ export function useGenerateFocusScript() {
 }
 
 export function useGenerateClickSendScript() {
-  return useElectronMutation<string | null, AutomationConfig>(
-    (api, config) => api.automation.generateClickSendScript(config),
+  return useElectronMutation<string | null, { config: AutomationConfig; composerNodeId?: string }>(
+    (api, { config, composerNodeId }) =>
+      api.automation.generateClickSendScript(config, composerNodeId),
     { showErrorToast: false }
   )
 }

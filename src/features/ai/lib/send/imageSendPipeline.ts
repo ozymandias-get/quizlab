@@ -23,6 +23,7 @@ import {
   createComposerToken,
   isComposerContinuityIntact,
   isTerminalCdpReason,
+  isTerminalCdpResult,
   releaseCdpUpload
 } from './cdpTransfer'
 import {
@@ -67,18 +68,15 @@ interface ImageSendPipelineParams extends SendContextParams {
     config: ReturnType<typeof toAutomationConfig>
     options?: { timeoutMs?: number; settleMs?: number; minimumWaitMs?: number }
   }) => Promise<string | null>
-  generateClickSendScript: (config: ReturnType<typeof toAutomationConfig>) => Promise<string | null>
+  generateClickSendScript: (
+    config: ReturnType<typeof toAutomationConfig>,
+    composerNodeId?: string
+  ) => Promise<string | null>
 }
 
 /**
- * Bir veya daha çok görseli tek AI mesajı olarak gönderir: tüm ekler sırayla
- * yapıştırılır, prompt yalnızca bir kez eklenir, tek submit yapılır.
- *
- * Magic Selector onarım mekanizması korunur (tek rapor, fire-and-forget).
- * Görseller arasında sabit bekleme yoktur: her yapıştırmadan sonra submit-ready
- * betiği ile gerçek hazır olma doğrulaması yapılır, yalnızca alan hazırsa
- * sıradaki ek yapıştırılır. Submit'ten önce de tek bir submit-ready beklemesi
- * koşar (görsel sayısına göre ölçeklenir).
+ * Tüm ekleri sırayla tek mesaj olarak gönderir: prompt bir kez, tek submit.
+ * Ekler arasında submit-ready doğrulaması yapılır; selector onarımı korunur.
  */
 export async function executeImageSendPipeline(
   params: ImageSendPipelineParams
@@ -155,9 +153,7 @@ export async function executeImageSendPipeline(
   const minimumReadyWaitMs =
     imageDataUrls.length > 1 ? Math.min(perImageWait * imageDataUrls.length, 8000) : perImageWait
   const submitReadyTimeoutMs = minimumReadyWaitMs + IMAGE_SUBMIT_READY_TIMEOUT_BUFFER
-  // Not: bu bütçe element keşfi sonrasındaki hazır-olma beklemesidir. Butonun
-  // geç oluşması (yavaş upload) ayrı keşif bütçesiyle desteklenir ve
-  // `submitReadyElementLookupMs` olarak ölçülür.
+  // Bütçe hazır-olma beklemesidir; keşif süresi ayrıca ölçülür.
   let hasPromptApplied = false
 
   /**
@@ -183,9 +179,14 @@ export async function executeImageSendPipeline(
   /** Yok edilmiş webview dönüşü: iki kontrol noktasında da aynı sonuç ve o anki aşama. */
   const webviewDestroyedResult = (): SendImageResult => fail('webview_destroyed')
 
-  const checkComposerContinuity = async (): Promise<boolean> =>
-    !hasUsedCdpImages ||
-    (await isComposerContinuityIntact(content, cdpComposerNodeId, resolved.currentUrl))
+  const failIfContinuityBroken = async (): Promise<SendImageResult | null> => {
+    if (!hasUsedCdpImages) return null
+    if (await isComposerContinuityIntact(content, cdpComposerNodeId, resolved.currentUrl)) {
+      return null
+    }
+    diagnostics.classification = await classifyAiSendError('composer_changed')
+    return fail('composer_changed')
+  }
 
   const reportRepair = () => {
     void reportSelectorRepair({
@@ -329,11 +330,8 @@ export async function executeImageSendPipeline(
 
           let hasPasteSuccess = false
           if (canUseContent(content, scheduledContent) && typeof content.paste === 'function') {
-            // Pano yazımı asenkron: kullanıcı kopyalama sürerken iptal edebilir ya
-            // da yeni bir gönderim başlatabilir. Bu noktada yapıştırmak, iptal
-            // edilmiş isteğin görselini yeni taslağa sokar. `canUseContent`
-            // yalnızca kimlik ve yok edilme durumunu kontrol eder; iptal ayrı bir
-            // durumdur.
+            // Pano yazımı asenkron: iptal/yeni gönderim araya girerse eski görsel
+            // yeni taslağa karışır; iptal ayrıca denetlenir.
             if (isContentCancelled(content)) return cancelledResult()
             try {
               hasPasteSuccess = await content.paste()
@@ -361,9 +359,7 @@ export async function executeImageSendPipeline(
           if (!hasPasteSuccess) {
             return fail('paste_failed')
           }
-          // Bu görsel hedefe girdi. Bundan sonraki **her** hata "kısmi uygulama"
-          // anlamına gelir: aynı görselleri tekrar göndermek kutuda ikinci kopya
-          // bırakır, bu yüzden aşama burada bir kez ve yükseltilerek sabitlenir.
+          // Bu görsel hedefte: sonraki her hata kısmi uygulamadır.
           stage = 'partial'
           // Even a later failure must leave the last paste time to read the clipboard.
           clipboard.markPasteCompleted()
@@ -371,11 +367,7 @@ export async function executeImageSendPipeline(
           releaseClipboardLease()
         }
       }
-      // Site asenkron işliyorsa bir sonraki yapıştırmadan önce gerçek hazır
-      // olma doğrulaması: sabit milisaniye beklemiyoruz. Submit-ready betiği
-      // giriş alanının/butonun etkileşime hazır olduğunu DOM üzerinden doğrular
-      // (MutationObserver ile), böylece her ek gerçekten işlendikten sonra
-      // sıradaki yapıştırma yapılır.
+      // Sıradaki ekten önce submit-ready ile gerçek hazır olma doğrulanır.
       if (i < imageDataUrls.length - 1) {
         const betweenPasteStep = await executePipelineStep<SendImageResult>({
           name: 'Paste_ready',
@@ -412,10 +404,7 @@ export async function executeImageSendPipeline(
       }
     }
     diagnostics.timings.pasteMs = roundMs(nowMs() - pasteStartedAt)
-    // Restore arka planda başlatılır; kritik yolda beklenmez. `finally` aynı
-    // (memoize edilmiş) promise'i await eder: pano en fazla bir kez geri
-    // yüklenir ve ilk hata yolunda bile garanti edilir. CDP-only gönderimde
-    // pano hiç ödünç alınmadı, restore çağrısı da sahiplik kaydı aramaz.
+    // Restore arka planda başlar; `finally` aynı promise'i bekler (tek restore).
     if (hasBorrowedClipboard || !hasCdpTransferAttempted) void clipboard.restore()
 
     // Prompt yalnızca bir kez.
@@ -489,6 +478,9 @@ export async function executeImageSendPipeline(
           if (promptCdpResult.verifyResult) {
             diagnostics.timings.textVerifyResult = promptCdpResult.verifyResult
           }
+        } else if (isTerminalCdpResult(promptCdpResult)) {
+          diagnostics.classification = await classifyAiSendError('target_changed')
+          return fail('target_changed')
         } else if (promptCdpResult?.status === 'partial') {
           diagnostics.classification = await classifyAiSendError('text_input_partial')
           return fail('text_input_partial')
@@ -497,6 +489,12 @@ export async function executeImageSendPipeline(
           diagnostics.classification = await classifyAiSendError('text_input_unverified')
           return fail('text_input_unverified')
         }
+      }
+
+      if (hasUsedCdpImages && !hasPromptAppliedViaCdp) {
+        if (isContentCancelled(content)) return cancelledResult()
+        const continuityFailure = await failIfContinuityBroken()
+        if (continuityFailure) return continuityFailure
       }
 
       const promptStep = hasPromptAppliedViaCdp
@@ -549,10 +547,8 @@ export async function executeImageSendPipeline(
       )
     }
 
-    if (!(await checkComposerContinuity())) {
-      diagnostics.classification = await classifyAiSendError('composer_changed')
-      return fail('composer_changed')
-    }
+    const submitContinuityFailure = await failIfContinuityBroken()
+    if (submitContinuityFailure) return submitContinuityFailure
     const submitReadyStep = await executePipelineStep<SendImageResult>({
       name: 'Submit_ready',
       content,
@@ -623,10 +619,8 @@ export async function executeImageSendPipeline(
       )
     }
 
-    if (!(await checkComposerContinuity())) {
-      diagnostics.classification = await classifyAiSendError('composer_changed')
-      return fail('composer_changed')
-    }
+    const clickContinuityFailure = await failIfContinuityBroken()
+    if (clickContinuityFailure) return clickContinuityFailure
     const clickStep = await executePipelineStep<SendImageResult>({
       name: 'Click',
       content,
@@ -634,7 +628,11 @@ export async function executeImageSendPipeline(
       diagnostics,
       requestStartedAt,
       canUseContent,
-      generateScript: () => generateClickSendScript(toAutomationConfig(resolved.aiConfig)),
+      generateScript: () =>
+        generateClickSendScript(
+          toAutomationConfig(resolved.aiConfig),
+          cdpComposerNodeId ?? undefined
+        ),
       onTiming: (ms) => (diagnostics.timings.clickScriptGenerationMs = ms),
       onExecuteTiming: (ms) => (diagnostics.timings.clickExecuteJavaScriptMs = ms),
       onResult: (res) => {

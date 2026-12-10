@@ -73,7 +73,12 @@ export function useAiSender(
       generateFocusScriptMutation({ config, composerToken }),
     [generateFocusScriptMutation]
   )
-  const { mutateAsync: generateClickSendScript } = useGenerateClickSendScript()
+  const { mutateAsync: generateClickMutation } = useGenerateClickSendScript()
+  const generateClickSendScript = useCallback(
+    (config: Parameters<typeof generateClickMutation>[0]['config'], composerNodeId?: string) =>
+      generateClickMutation({ config, composerNodeId }),
+    [generateClickMutation]
+  )
   const { mutateAsync: generateWaitForSubmitReadyScript } = useGenerateWaitForSubmitReadyScript()
   const { mutateAsync: copyImageToClipboardMutation } = useCopyImageToClipboard()
   /**

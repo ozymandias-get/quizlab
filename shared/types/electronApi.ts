@@ -98,7 +98,10 @@ export interface ElectronApi {
       config: AutomationConfig,
       composerToken?: string
     ) => Promise<string | null>
-    generateClickSendScript: (config: AutomationConfig) => Promise<string | null>
+    generateClickSendScript: (
+      config: AutomationConfig,
+      composerNodeId?: string
+    ) => Promise<string | null>
     generateAutoSendScript: (
       config: AutomationConfig,
       text: string,
