@@ -168,7 +168,7 @@ describe('systemHandlers/clipboardApi', () => {
       expect(result.unsupportedTypes).toBeUndefined()
     })
 
-    it('rejects a clipboard that also carries an unrestorable format', async () => {
+    it('captures a format outside the parsed set verbatim and stays restorable', async () => {
       read.mockResolvedValue([
         fakeItem(['text/plain', 'text/uri-list'], {
           'text/plain': 'C:\\file.txt',
@@ -178,8 +178,36 @@ describe('systemHandlers/clipboardApi', () => {
 
       const result = await readClipboardSnapshotWithStatus()
 
-      expect(result.ok).toBe(false)
+      expect(result.ok).toBe(true)
       expect(result.unsupportedTypes).toEqual(['text/uri-list'])
+      expect(result.data.text).toBe('C:\\file.txt')
+      expect(result.data.extraFlavours).toEqual([
+        { type: 'text/uri-list', bytes: Buffer.from('file:///C:/file.txt') }
+      ])
+    })
+
+    it('rejects when an extra flavour cannot be read', async () => {
+      const item: ClipboardItemLike = {
+        types: ['text/uri-list'],
+        getType: () => Promise.reject(new Error('unreadable flavour'))
+      }
+      read.mockResolvedValue([item])
+
+      const result = await readClipboardSnapshotWithStatus()
+
+      expect(result.ok).toBe(false)
+    })
+
+    it('rejects the same extra format carried by two items', async () => {
+      read.mockResolvedValue([
+        fakeItem(['text/uri-list'], { 'text/uri-list': 'file:///a.txt' }),
+        fakeItem(['text/uri-list'], { 'text/uri-list': 'file:///b.txt' })
+      ])
+
+      const result = await readClipboardSnapshotWithStatus()
+
+      expect(result.ok).toBe(false)
+      expect(result.ambiguousMultipleValues).toBe(true)
     })
 
     it('merges supported flavours across multiple clipboard items', async () => {
@@ -286,6 +314,19 @@ describe('systemHandlers/clipboardApi', () => {
 
       const [payload] = writtenPayloads()
       expect(await blobText(payload['text/plain'])).toBe('a &lt; b &amp; c\nd')
+    })
+
+    it('writes extra flavours back together with the parsed ones', async () => {
+      await writeClipboardSnapshot({
+        text: 'C:\\file.txt',
+        extraFlavours: [{ type: 'text/uri-list', bytes: Buffer.from('file:///C:/file.txt') }]
+      })
+
+      expect(write).toHaveBeenCalledTimes(1)
+      const [payload] = writtenPayloads()
+      expect(Object.keys(payload).sort()).toEqual(['text/plain', 'text/uri-list'])
+      expect(await blobText(payload['text/plain'])).toBe('C:\\file.txt')
+      expect(await blobText(payload['text/uri-list'])).toBe('file:///C:/file.txt')
     })
 
     it('writes text without an html flavour', async () => {

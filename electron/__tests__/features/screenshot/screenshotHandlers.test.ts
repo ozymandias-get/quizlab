@@ -418,7 +418,7 @@ describe('screenshotHandlers', () => {
       expect(await writtenText('text/plain', 3)).toBe('orijinal metin')
     })
 
-    it('does not write an image when the clipboard carries an unsupported format', async () => {
+    it('writes the image and restores extra clipboard formats afterwards', async () => {
       read.mockResolvedValue([
         fakeItem(['text/plain', 'text/uri-list'], {
           'text/plain': 'C:\\file.txt',
@@ -429,12 +429,23 @@ describe('screenshotHandlers', () => {
       await registerHandlers()
 
       const copyHandler = getHandler(APP_CONFIG.IPC_CHANNELS.COPY_IMAGE)
+      const restoreHandler = getHandler(APP_CONFIG.IPC_CHANNELS.RESTORE_CLIPBOARD)
 
       await expect(copyHandler?.({ sender: {} }, IMAGE, SCOPE_A)).resolves.toEqual({
         ok: true,
-        data: false
+        data: true
       })
-      expect(write).not.toHaveBeenCalled()
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(writtenTypes(0)).toEqual(['image/png'])
+
+      // Geri yükleme, dosya kopyasının ham biçimini de aynen geri yazar.
+      await expect(restoreHandler?.({ sender: {} }, SCOPE_A)).resolves.toEqual({
+        ok: true,
+        data: true
+      })
+      expect(write).toHaveBeenCalledTimes(2)
+      expect(writtenTypes(1).sort()).toEqual(['text/plain', 'text/uri-list'])
+      expect(await writtenText('text/uri-list', 1)).toBe('file:///C:/file.txt')
     })
 
     it('refuses a new scope after the user changed the clipboard during borrow', async () => {

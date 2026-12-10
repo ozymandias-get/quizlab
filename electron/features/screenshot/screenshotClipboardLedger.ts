@@ -2,6 +2,7 @@ import { nativeImage } from 'electron'
 
 import { Logger } from '../../core/logger.js'
 import {
+  type ClipboardExtraFlavour,
   type ClipboardSnapshotData,
   enqueueClipboardWrite,
   readClipboardSnapshotWithStatus,
@@ -25,6 +26,8 @@ export interface ClipboardSnapshot {
   text?: string
   html?: string
   image?: { mimeType: string; bytes: Buffer }
+  /** Ham biçimler (dosya kopyası vb.); geri yazmada ve sahiplik karşılaştırmasında aynen katılır. */
+  extraFlavours?: ClipboardExtraFlavour[]
   /**
    * Ownership key of a send transaction. Every COPY_IMAGE of one send passes
    * the same scope: the first copy pushes the entry, later copies reuse it, and
@@ -96,14 +99,20 @@ export interface SnapshotReservation {
 /**
  * Pano hâlâ uygulamanın en son yazdığı görseli mi taşıyor?
  *
- * Ek metin/HTML varlığı "bizim görselimiz + kullanıcının yeni içeriği" demektir;
- * bu durumda pano bizim değildir. Okuma başarısızsa sahiplik kanıtlanamaz.
+ * Ek metin/HTML ya da ham biçim varlığı "bizim görselimiz + kullanıcının
+ * yeni içeriği" demektir; bu durumda pano bizim değildir. Okuma
+ * başarısızsa sahiplik kanıtlanamaz.
  */
 export async function clipboardStillHoldsAppImage(): Promise<boolean> {
   if (!lastAppClipboardImage) return false
   const current = await readClipboardSnapshotWithStatus()
   if (!current.ok) return false
-  if (current.data.text !== undefined || current.data.html !== undefined) return false
+  if (
+    current.data.text !== undefined ||
+    current.data.html !== undefined ||
+    (current.data.extraFlavours?.length ?? 0) > 0
+  )
+    return false
   return Boolean(
     current.data.image && hasSameClipboardImage(lastAppClipboardImage, current.data.image)
   )
@@ -169,7 +178,12 @@ export async function reserveClipboardSnapshot(scope?: string): Promise<Snapshot
 
     let snapshot: ClipboardSnapshotData
     if (source) {
-      snapshot = { text: source.text, html: source.html, image: source.image }
+      snapshot = {
+        text: source.text,
+        html: source.html,
+        image: source.image,
+        extraFlavours: source.extraFlavours
+      }
     } else {
       const read = await readClipboardSnapshotWithStatus()
       // The read is asynchronous, so a concurrent handler may have pushed an
@@ -178,7 +192,12 @@ export async function reserveClipboardSnapshot(scope?: string): Promise<Snapshot
       // landed after that write and captured the temporary image instead.
       const raced = clipboardSnapshots[0]
       if (raced) {
-        snapshot = { text: raced.text, html: raced.html, image: raced.image }
+        snapshot = {
+          text: raced.text,
+          html: raced.html,
+          image: raced.image,
+          extraFlavours: raced.extraFlavours
+        }
       } else if (!read.ok) {
         // Okunamayan/eksik pano "boş pano" değildir. Yedek alınamadan yazmak,
         // kullanıcının içeriğini geri dönüşsüz siler.
@@ -193,6 +212,7 @@ export async function reserveClipboardSnapshot(scope?: string): Promise<Snapshot
       text: snapshot.text,
       html: snapshot.html,
       image: snapshot.image,
+      extraFlavours: snapshot.extraFlavours,
       scope
     }
     clipboardSnapshots.push(entry)
@@ -242,11 +262,34 @@ function hasSameClipboardContent(a: ClipboardSnapshotData, b: ClipboardSnapshotD
   if (a.image && b.image) {
     if (!hasSameClipboardImage(a.image, b.image)) return false
   }
-  return (a.text ?? '') === (b.text ?? '') && (a.html ?? '') === (b.html ?? '')
+  return (
+    (a.text ?? '') === (b.text ?? '') &&
+    (a.html ?? '') === (b.html ?? '') &&
+    hasSameExtraFlavours(a.extraFlavours, b.extraFlavours)
+  )
+}
+
+/** İki ham biçim listesi aynı türleri aynı baytlarla taşıyor mu? */
+function hasSameExtraFlavours(
+  a: ClipboardExtraFlavour[] | undefined,
+  b: ClipboardExtraFlavour[] | undefined
+): boolean {
+  const listA = a ?? []
+  const listB = b ?? []
+  if (listA.length !== listB.length) return false
+  return listA.every((flavourA) => {
+    const flavourB = listB.find((flavour) => flavour.type === flavourA.type)
+    return flavourB !== undefined && flavourA.bytes.equals(flavourB.bytes)
+  })
 }
 
 function hasClipboardContent(data: ClipboardSnapshotData): boolean {
-  return data.text !== undefined || data.html !== undefined || data.image !== undefined
+  return (
+    data.text !== undefined ||
+    data.html !== undefined ||
+    data.image !== undefined ||
+    (data.extraFlavours?.length ?? 0) > 0
+  )
 }
 
 /** İki görsel aynı mı? Önce baytlar, gerekirse çözülmüş pikseller. */
@@ -296,11 +339,13 @@ async function shouldRestoreSnapshot(entry: ClipboardSnapshot): Promise<boolean>
   if (hasSameClipboardContent(entry, current.data)) return true
   if (current.data.image) {
     // Pano bizim yazdığımız görseli taşıyorsa geri yazılabilir; ancak yanına
-    // yeni metin/HTML eklendiyse bu kullanıcının yeni içeriğidir, ezilmez.
+    // yeni metin/HTML ya da ham biçim eklendiyse bu kullanıcının yeni
+    // içeriğidir, ezilmez.
     return (
       hasSameClipboardImage(lastAppClipboardImage, current.data.image) &&
       current.data.text === undefined &&
-      current.data.html === undefined
+      current.data.html === undefined &&
+      (current.data.extraFlavours?.length ?? 0) === 0
     )
   }
   // Pano artık görsel değil ve snapshot'la da aynı değil: kullanıcı içeriği.

@@ -10,9 +10,15 @@
  * Two behaviours are load-bearing and must not be "simplified" away:
  *
  * - A read reports whether the snapshot is **complete and restorable**. Total
- *   read failures, unreadable supported flavours, unsupported formats and
- *   multiple independent values are all rejected; callers must not write a
- *   temporary image over a clipboard they cannot restore.
+ *   read failures, unreadable flavours and multiple independent values are
+ *   all rejected; callers must not write a temporary image over a clipboard
+ *   they cannot restore. Formats outside the parsed set (a copied file's
+ *   `text/uri-list`, raw OS formats such as
+ *   `electron application/osclipboard;format="FileName"`) are captured
+ *   verbatim as bytes and written back on restore — Electron round-trips
+ *   them through `ClipboardItem` unchanged, verified byte-for-byte on
+ *   Windows — so a file copy sitting on the clipboard no longer makes
+ *   every image copy fail.
  * - Writes are serialized through one FIFO queue. Synchronous clipboard writes
  *   got strict ordering from the event loop for free; making them
  *   asynchronous removes it, so the order the app issues writes in is the
@@ -36,10 +42,28 @@ function isSupportedClipboardType(type: string): boolean {
   return type === TEXT_PLAIN || type === TEXT_HTML || type.startsWith(IMAGE_PREFIX)
 }
 
+/**
+ * One flavour outside the parsed restorable set, captured verbatim.
+ *
+ * `type` is the exact name `clipboard.read()` reported (e.g. `text/uri-list`,
+ * or a raw OS format like `electron application/osclipboard;format="FileName"`).
+ * It is never parsed; restore writes it back under the same name.
+ */
+export interface ClipboardExtraFlavour {
+  type: string
+  bytes: Buffer
+}
+
 export interface ClipboardSnapshotData {
   text?: string
   html?: string
   image?: { mimeType: string; bytes: Buffer }
+  /**
+   * Every flavour outside the parsed set, byte-for-byte. Present only when
+   * the clipboard carried such a flavour (a copied file, RTF, …); restoring
+   * writes them back alongside the parsed flavours.
+   */
+  extraFlavours?: ClipboardExtraFlavour[]
 }
 
 /**
@@ -84,10 +108,10 @@ function stripHtmlToText(html: string): string {
   )
 }
 
-function toImageBlob(image: { mimeType: string; bytes: Buffer }): Blob {
+function toFlavourBlob(mimeType: string, bytes: Buffer): Blob {
   // `Blob` requires a non-shared buffer; copying through `Uint8Array` narrows
   // `Buffer`'s `ArrayBufferLike` backing to a plain `ArrayBuffer`.
-  return new Blob([new Uint8Array(image.bytes)], { type: image.mimeType })
+  return new Blob([new Uint8Array(bytes)], { type: mimeType })
 }
 
 /** Reads a text flavour; an empty value counts as absent, as before. */
@@ -103,17 +127,29 @@ async function readTextFlavour(
   }
 }
 
+/** Reads any flavour as raw bytes; zero-length bytes count as absent. */
+async function readBytesFlavour(
+  item: ClipboardItemLike,
+  type: string
+): Promise<{ ok: boolean; bytes: Buffer | undefined }> {
+  try {
+    const bytes = Buffer.from(await (await item.getType(type)).arrayBuffer())
+    return { ok: true, bytes: bytes.length > 0 ? bytes : undefined }
+  } catch {
+    return { ok: false, bytes: undefined }
+  }
+}
+
 /** Reads an image flavour; zero-length bytes count as absent, as before. */
 async function readImageFlavour(
   item: ClipboardItemLike,
   type: string
 ): Promise<{ ok: boolean; value: { mimeType: string; bytes: Buffer } | undefined }> {
-  try {
-    const bytes = Buffer.from(await (await item.getType(type)).arrayBuffer())
-    if (bytes.length === 0) return { ok: true, value: undefined }
-    return { ok: true, value: { mimeType: type, bytes } }
-  } catch {
-    return { ok: false, value: undefined }
+  const result = await readBytesFlavour(item, type)
+  if (!result.ok) return { ok: false, value: undefined }
+  return {
+    ok: true,
+    value: result.bytes ? { mimeType: type, bytes: result.bytes } : undefined
   }
 }
 
@@ -129,14 +165,14 @@ async function readImageFlavour(
  */
 export interface ClipboardReadResult {
   /**
-   * True only when the system clipboard itself could be read, every available
-   * text/html/image flavour was decoded, and no format outside that restorable
-   * set was present. A partial snapshot is not trustworthy: writing it back
-   * could lose the missing format.
+   * True only when the system clipboard itself could be read and every
+   * flavour on it was decoded: the parsed set (text/html/image) by value,
+   * everything else verbatim into `data.extraFlavours`. A partial snapshot
+   * is not trustworthy: writing it back could lose the missing flavour.
    */
   ok: boolean
   data: ClipboardSnapshotData
-  /** Snapshot'a alınamayan MIME türleri (dosya listesi, özel formatlar…). */
+  /** Ayrıştırılmayan ama ham baytlarıyla `extraFlavours`'a alınan türler (dosya listesi, özel formatlar…). */
   unsupportedTypes?: string[]
   /** Aynı desteklenen format birden fazla item'da; tek snapshot'a indirgenemez. */
   ambiguousMultipleValues?: boolean
@@ -151,7 +187,10 @@ export async function readClipboardSnapshotWithStatus(): Promise<ClipboardReadRe
     let hasTextFailed = false
     let hasHtmlFailed = false
     let hasImageFailed = false
+    let hasExtraFailed = false
     const unsupportedTypes = new Set<string>()
+    const extraFlavours: ClipboardExtraFlavour[] = []
+    const extraTypeSources = new Map<string, number>()
     let textSources = 0
     let htmlSources = 0
     let imageSources = 0
@@ -191,17 +230,43 @@ export async function readClipboardSnapshotWithStatus(): Promise<ClipboardReadRe
           hasImageFailed = true
         }
       }
+      // Formats outside the parsed set are captured verbatim instead of
+      // rejecting the snapshot: a file copy's `text/uri-list` (or the raw OS
+      // formats Windows adds next to it) round-trips through `ClipboardItem`
+      // byte-for-byte, so refusing here would block every image copy while
+      // such a clipboard sits idle — the common case for a PDF reader user
+      // who copied the PDF file itself moments earlier.
+      for (const type of item.types) {
+        if (isSupportedClipboardType(type)) continue
+        extraTypeSources.set(type, (extraTypeSources.get(type) ?? 0) + 1)
+        if (extraFlavours.some((flavour) => flavour.type === type)) continue
+        const result = await readBytesFlavour(item, type)
+        if (result.ok) {
+          if (result.bytes) extraFlavours.push({ type, bytes: result.bytes })
+        } else {
+          hasExtraFailed = true
+        }
+      }
     }
 
-    const hasMultipleValues = textSources > 1 || htmlSources > 1 || imageSources > 1
+    const hasMultipleValues =
+      textSources > 1 ||
+      htmlSources > 1 ||
+      imageSources > 1 ||
+      [...extraTypeSources.values()].some((count) => count > 1)
     return {
       ok:
         !hasTextFailed &&
         !hasHtmlFailed &&
         !hasImageFailed &&
-        unsupportedTypes.size === 0 &&
+        !hasExtraFailed &&
         !hasMultipleValues,
-      data: { text, html, image },
+      data: {
+        text,
+        html,
+        image,
+        ...(extraFlavours.length > 0 ? { extraFlavours } : {})
+      },
       ...(unsupportedTypes.size > 0 ? { unsupportedTypes: [...unsupportedTypes] } : {}),
       ...(hasMultipleValues ? { ambiguousMultipleValues: true } : {})
     }
@@ -236,7 +301,9 @@ export async function writeClipboardImageUnlocked(image: {
   mimeType: string
   bytes: Buffer
 }): Promise<void> {
-  await clipboard.write([new ClipboardItem({ [image.mimeType]: toImageBlob(image) })])
+  await clipboard.write([
+    new ClipboardItem({ [image.mimeType]: toFlavourBlob(image.mimeType, image.bytes) })
+  ])
 }
 
 /**
@@ -265,7 +332,13 @@ export async function writeClipboardSnapshotUnlocked(
 ): Promise<boolean> {
   try {
     const flavours: Record<string, string | Blob> = {}
-    if (data.image) flavours[data.image.mimeType] = toImageBlob(data.image)
+    // Ham biçimler önce yazılır; okuma yolu ayrık küme garantilediği için
+    // çakışma beklenmez, çakışırsa aşağıda ayrıştırılmış değer kazanır.
+    for (const flavour of data.extraFlavours ?? []) {
+      flavours[flavour.type] = toFlavourBlob(flavour.type, flavour.bytes)
+    }
+    if (data.image)
+      flavours[data.image.mimeType] = toFlavourBlob(data.image.mimeType, data.image.bytes)
 
     if (data.html) {
       flavours[TEXT_HTML] = data.html
