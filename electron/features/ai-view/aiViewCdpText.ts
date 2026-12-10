@@ -54,6 +54,18 @@ interface PlacementVerdict {
   delta: number
 }
 
+/**
+ * Tam beklenen içerik: append'te önceki taslak + ayraç + yeni metin,
+ * replace'te yalnızca yeni metin. Girdiler normalize edilmiş olduğundan
+ * ayraç tek boşluktur (`\n\n` normalize'da tek boşluğa çöker).
+ */
+function expectedFullContent(before: string, expected: string, appendMode: boolean): string {
+  if (!appendMode) return expected
+  if (!before) return expected
+  if (!expected) return before
+  return `${before} ${expected}`
+}
+
 function classifyPlacement(
   actual: string,
   before: string,
@@ -61,21 +73,21 @@ function classifyPlacement(
   appendMode: boolean
 ): PlacementVerdict {
   const delta = actual.length - before.length
-  const hasChanged = actual !== before
-  const isFullyPresent = actual.includes(expectedNormalized)
-  if (appendMode) {
-    const beforeIndex = before ? actual.indexOf(before) : 0
-    const hasAppended =
-      beforeIndex >= 0 && actual.slice(beforeIndex + before.length).includes(expectedNormalized)
-    if (hasAppended) return { state: 'verified', delta }
-    if (!hasChanged) return { state: isFullyPresent ? 'ambiguous' : 'unchanged', delta }
-    return { state: 'partial', delta }
-  }
-  const hasPreviousGone = !before || !actual.includes(before) || expectedNormalized.includes(before)
-  if (isFullyPresent && hasChanged && hasPreviousGone) return { state: 'verified', delta }
-  if (!hasChanged) {
-    if (actual === expectedNormalized) return { state: 'verified', delta }
-    return { state: 'unchanged', delta }
+  // Boşluklardan ibaret yükün "uygulandığını" kanıtlayacak içerik yoktur;
+  // DOM yolundaki boş-beklenen kapısıyla aynı davranış (`unchanged`).
+  if (!expectedNormalized) return { state: 'unchanged', delta }
+  // Substring kanıtı kabul edilmez: fazladan ya da yinelenen içerik de
+  // "içeriyor" altında verified sayılırdı. Tam içerik birebir eşit olmalı;
+  // replace'te alan zaten beklenen metni taşıyorsa değişmemiş olsa da
+  // hedef durum sağlanmıştır, append'te eşitlik değişim de gerektirir
+  // (beklenen boş değilken tam içerik eskiden uzundur).
+  const expectedFull = expectedFullContent(before, expectedNormalized, appendMode)
+  if (actual === expectedFull) return { state: 'verified', delta }
+  if (actual === before) {
+    // Alan hiç değişmedi ve beklenen metin zaten taslağın içindeydi:
+    // eklemenin etkisi kanıtlanamaz (`ambiguous`). Aksi hâlde `unchanged`.
+    const state = appendMode && before.includes(expectedNormalized) ? 'ambiguous' : 'unchanged'
+    return { state, delta }
   }
   return { state: 'partial', delta }
 }
@@ -92,18 +104,13 @@ function relaxedPlacement(
   const actual = normalizeForEditorFold(actualRaw)
   const before = normalizeForEditorFold(beforeRaw)
   const expected = normalizeForEditorFold(expectedRaw)
-  if (!expected || !actual.includes(expected)) return strict
-  const delta = actual.length - before.length
-  if (appendMode) {
-    const beforeIndex = before ? actual.indexOf(before) : 0
-    if (beforeIndex >= 0 && actual.slice(beforeIndex + before.length).includes(expected)) {
-      return { state: 'verified', delta }
-    }
-    return strict
+  if (!expected) return strict
+  // Katlama da tam içerik eşitliği ister: substring varlığı, fazladan ya da
+  // yinelenmiş içeriği gizleyebilirdi.
+  const expectedFull = expectedFullContent(before, expected, appendMode)
+  if (actual === expectedFull) {
+    return { state: 'verified', delta: actual.length - before.length }
   }
-  const hasPreviousGone = !before || !actual.includes(before) || expected.includes(before)
-  if (actual !== before && hasPreviousGone) return { state: 'verified', delta }
-  if (actual === before && actual === expected) return { state: 'verified', delta }
   return strict
 }
 
@@ -112,7 +119,40 @@ interface FieldSnapshot {
   variants: string[]
   /** Kalıcı düğüm kimliği; okumalar aynı düğüme pinlenir (klon karışmaz). */
   nodeId: string | null
+  /** Alan hazırlığında gözlenen seçim (yalnızca `field` türünde); odak kontrolü bunu yeniden doğrular. */
+  selectionStart: number | null
+  selectionEnd: number | null
+  /** Contenteditable hazırlığında gözlenen seçim durumu; odak kontrolü bunu yeniden doğrular. */
+  editableSelection: 'collapsed-at-end' | 'full' | 'other' | null
 }
+
+/**
+ * Contenteditable seçim durumunu betik içinde sınıflar. 0 = START_TO_START,
+ * 2 = END_TO_END (`Range.compareBoundaryPoints` how sabitleri).
+ */
+const EDITABLE_SELECTION_STATE_FN = `
+    const quizlabEditableSelectionState = (el, appendMode) => {
+      try {
+        const selection = window.getSelection();
+        if (!selection || selection.rangeCount === 0) return null;
+        const range = selection.getRangeAt(0);
+        if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return 'other';
+        const contents = document.createRange();
+        contents.selectNodeContents(el);
+        if (appendMode) {
+          const end = document.createRange();
+          end.selectNodeContents(el);
+          end.collapse(false);
+          return range.collapsed && range.compareBoundaryPoints(0, end) === 0
+            ? 'collapsed-at-end'
+            : 'other';
+        }
+        return range.compareBoundaryPoints(0, contents) === 0
+          && range.compareBoundaryPoints(2, contents) === 0
+          ? 'full'
+          : 'other';
+      } catch (_) { return null; }
+    };`
 
 function resolveFieldExpression(
   composerToken: string | undefined,
@@ -139,12 +179,12 @@ function resolveFieldExpression(
     const isCE = el.isContentEditable === true || el.getAttribute('contenteditable') === 'true';
     if (!isField && !isCE) return { kind: 'other', variants: [], nodeId: null };
     const nodeId = el.getAttribute('data-quizlab-cdp-node');
-    if (isField) return { kind: 'field', variants: [String(el.value || '')], nodeId };
+    if (isField) return { kind: 'field', variants: [String(el.value || '')], nodeId, selectionStart: null, selectionEnd: null, editableSelection: null };
     let inner = '';
     try { inner = typeof el.innerText === 'string' ? el.innerText : (el.textContent || ''); }
     catch (_) { inner = el.textContent || ''; }
     const text = el.textContent || '';
-    return { kind: 'editable', variants: inner && inner !== text ? [inner, text] : [text], nodeId };
+    return { kind: 'editable', variants: inner && inner !== text ? [inner, text] : [text], nodeId, selectionStart: null, selectionEnd: null, editableSelection: null };
 })()`
 }
 
@@ -155,14 +195,15 @@ function prepareFieldExpression(appendMode: boolean, composerToken: string | und
     const el = token
       ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]')
       : document.activeElement;
-    if (!el || !el.isConnected || el === document.body) return { kind: 'other', variants: [], nodeId: null };
+    if (!el || !el.isConnected || el === document.body) return { kind: 'other', variants: [], nodeId: null, selectionStart: null, selectionEnd: null, editableSelection: null };
     const tag = el.tagName || '';
     const isField = tag === 'TEXTAREA'
       || (tag === 'INPUT' && /^(?:text|search|url|email)?$/i.test(el.getAttribute('type') || 'text'));
     const isCE = el.isContentEditable === true || el.getAttribute('contenteditable') === 'true';
-    if (!isField && !isCE) return { kind: 'other', variants: [], nodeId: null };
+    if (!isField && !isCE) return { kind: 'other', variants: [], nodeId: null, selectionStart: null, selectionEnd: null, editableSelection: null };
     try { el.focus(); } catch (_) {}
     const appendMode = ${appendMode ? 'true' : 'false'};
+    ${EDITABLE_SELECTION_STATE_FN}
     const nodeId = el.getAttribute('data-quizlab-cdp-node');
     if (isField) {
       const value = String(el.value || '');
@@ -170,7 +211,14 @@ function prepareFieldExpression(appendMode: boolean, composerToken: string | und
         if (appendMode) el.setSelectionRange(value.length, value.length);
         else el.setSelectionRange(0, value.length);
       } catch (_) {}
-      return { kind: 'field', variants: [value], nodeId };
+      return {
+        kind: 'field',
+        variants: [value],
+        nodeId,
+        selectionStart: typeof el.selectionStart === 'number' ? el.selectionStart : null,
+        selectionEnd: typeof el.selectionEnd === 'number' ? el.selectionEnd : null,
+        editableSelection: null
+      };
     }
     let inner = '';
     try { inner = typeof el.innerText === 'string' ? el.innerText : (el.textContent || ''); }
@@ -183,27 +231,54 @@ function prepareFieldExpression(appendMode: boolean, composerToken: string | und
       if (appendMode) range.collapse(false);
       if (selection) { selection.removeAllRanges(); selection.addRange(range); }
     } catch (_) {}
-    return { kind: 'editable', variants: inner && inner !== text ? [inner, text] : [text], nodeId };
+    return {
+      kind: 'editable',
+      variants: inner && inner !== text ? [inner, text] : [text],
+      nodeId,
+      selectionStart: null,
+      selectionEnd: null,
+      editableSelection: quizlabEditableSelectionState(el, appendMode)
+    };
 })()`
 }
 
 /**
- * Ekleme anında doğru composer'ın gerçekten odakta olduğunu doğrular.
- * `Input.insertText` hedef öğe almaz; odaklı öğeye yazar. Kontrol ile komut
- * arasındaki pencere milisaniyeler mertebesindedir ve sonrasındaki yanlış
- * hedef taraması artığı kapatır.
+ * Alan hazırlığında gözlenen seçim durumu. Odak kontrolü aynı seçim
+ * durumunun hâlâ geçerli olduğunu doğrular: odak aynı öğede kalsa bile
+ * seçim/imleç hazırlıktan sonra taşındıysa ekleme yanlış konuma gider.
+ * Seçim durumu belirlenemiyorsa (`null`) kontrol yalnızca odağa bakar;
+ * yanlış konum sonrasındaki tam-içerik doğrulaması `partial` üretir.
+ */
+interface FocusExpectation {
+  appendMode: boolean
+  selectionStart: number | null
+  selectionEnd: number | null
+  editableSelection: FieldSnapshot['editableSelection']
+}
+
+/**
+ * Ekleme anında doğru composer'ın gerçekten odakta ve hazırlanan
+ * seçimde olduğunu doğrular. `Input.insertText` hedef öğe almaz;
+ * odaklı öğeye yazar. Kontrol ile komut arasındaki pencere boyunca
+ * odak/seçim yine değişebilir (CDP'nin hedefli insertText'i yoktur);
+ * bu kalan yarış, sonrasındaki tam-içerik doğrulaması ve baz-çizgili
+ * yanlış-hedef taramasıyla `uncertain`/`partial`a çevrilir — fallback
+ * ve submit açılmaz. Yanlış alana yazılmış metin geri alınamaz.
  */
 function focusCheckExpression(
   composerToken: string | undefined,
-  composerNodeId?: string | null
+  composerNodeId: string | null | undefined,
+  expectation?: FocusExpectation | null
 ): string {
   const tokenLiteral = composerToken ? JSON.stringify(composerToken) : 'null'
   const nodeLiteral = composerNodeId ? JSON.stringify(composerNodeId) : 'null'
+  const expectationLiteral = expectation ? JSON.stringify(expectation) : 'null'
   return `(() => {
     const __quizlabFocusCheck = true;
     void __quizlabFocusCheck;
     const token = ${tokenLiteral};
     const expectedNodeId = ${nodeLiteral};
+    const expectation = ${expectationLiteral};
     let el = null;
     if (expectedNodeId) {
       el = document.querySelector('[data-quizlab-cdp-node="' + expectedNodeId + '"]');
@@ -213,30 +288,55 @@ function focusCheckExpression(
     } else {
       el = document.activeElement;
     }
-    return { focused: Boolean(el && el.isConnected && el === document.activeElement) };
+    const focused = Boolean(el && el.isConnected && el === document.activeElement);
+    if (!focused) return { focused, selectionOk: true };
+    let selectionOk = true;
+    if (expectation) {
+      try {
+        ${EDITABLE_SELECTION_STATE_FN}
+        const tag = el.tagName || '';
+        const isField = tag === 'TEXTAREA'
+          || (tag === 'INPUT' && /^(?:text|search|url|email)?$/i.test(el.getAttribute('type') || 'text'));
+        if (isField) {
+          if (expectation.selectionStart !== null && expectation.selectionStart !== undefined) {
+            selectionOk = el.selectionStart === expectation.selectionStart
+              && el.selectionEnd === expectation.selectionEnd;
+          }
+        } else if (expectation.editableSelection === 'collapsed-at-end' || expectation.editableSelection === 'full') {
+          selectionOk = quizlabEditableSelectionState(el, expectation.appendMode === true) === expectation.editableSelection;
+        }
+      } catch (_) { selectionOk = true; }
+    }
+    return { focused, selectionOk };
 })()`
 }
 
 async function evaluateFocusMoved(
   session: CdpDebuggerSession,
   composerToken: string | undefined,
-  composerNodeId: string | null
+  composerNodeId: string | null,
+  expectation?: FocusExpectation | null
 ): Promise<boolean> {
   try {
     const focusState = (await session.evaluate(
-      focusCheckExpression(composerToken, composerNodeId)
-    )) as { focused?: unknown } | undefined
-    return focusState?.focused !== true
+      focusCheckExpression(composerToken, composerNodeId, expectation)
+    )) as { focused?: unknown; selectionOk?: unknown } | undefined
+    return focusState?.focused !== true || focusState?.selectionOk === false
   } catch {
     return true
   }
 }
 
 /**
- * Metnin yanlışlıkla başka bir alana yazılıp yazılmadığını tarar. Yalnızca
- * token'lı modda anlamlıdır; tokensuz modda aktif öğe hedef sayılır.
+ * Metnin başka alanlarda bulunup bulunmadığını tarar. Aktarım öncesi ve
+ * sonrası aynı betikle çağrılır; betik yalnızca aday konumları ve yükün
+ * o alandaki geçiş sayısı gibi sayısal kanıt döner (alan içerikleri
+ * sayfadan çıkmaz). Karşılaştırma main tarafında yapılır: önceden aynı
+ * metni taşıyan alan yanlış pozitif üretmez, yükün geçiş sayısı artan
+ * alan yanlış hedef sayılır. Yalnızca token'lı modda anlamlıdır;
+ * tokensuz modda aktif öğe hedef sayılır.
  */
-function payloadElsewhereExpression(
+function payloadScanExpression(
   composerToken: string | undefined,
   composerNodeId: string | null,
   payload: string
@@ -252,7 +352,7 @@ function payloadElsewhereExpression(
       .replace(/[\\s\\u00A0]+/g, ' ')
       .trim();
     const needle = normalize(${JSON.stringify(payload)});
-    if (!needle) return { elsewhere: false };
+    if (!needle) return { hits: [] };
     const token = ${tokenLiteral};
     const expectedNodeId = ${nodeLiteral};
     let tokenEl = null;
@@ -270,8 +370,10 @@ function payloadElsewhereExpression(
       root.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) collect(el.shadowRoot); });
     };
     collect(document);
+    const hits = [];
     let scanned = 0;
-    for (const el of candidates) {
+    for (let index = 0; index < candidates.length; index++) {
+      const el = candidates[index];
       if (el === tokenEl) continue;
       if (!tokenEl && el === activeNow) continue;
       if (++scanned > 200) break;
@@ -279,10 +381,45 @@ function payloadElsewhereExpression(
       try {
         text = 'value' in el ? String(el.value || '') : (el.innerText || el.textContent || '');
       } catch (_) { continue; }
-      if (normalize(text).includes(needle)) return { elsewhere: true };
+      const haystack = normalize(text);
+      if (!haystack.includes(needle)) continue;
+      let count = 0;
+      let from = 0;
+      while (from <= haystack.length - needle.length) {
+        const at = haystack.indexOf(needle, from);
+        if (at < 0) break;
+        count += 1;
+        from = at + Math.max(1, needle.length);
+      }
+      if (count > 0) hits.push({ index, count });
     }
-    return { elsewhere: false };
+    return { hits };
 })()`
+}
+
+/** Tarama kanıtını konum → geçiş sayısı eşlemesine çevirir; bozuk kanıt `null` (tarama yapılamadı) sayılır. */
+function toPayloadHitCounts(value: unknown): Map<number, number> | null {
+  if (typeof value !== 'object' || value === null) return null
+  const hits = (value as { hits?: unknown }).hits
+  if (!Array.isArray(hits)) return null
+  const counts = new Map<number, number>()
+  for (const hit of hits) {
+    if (typeof hit !== 'object' || hit === null) return null
+    const index = (hit as { index?: unknown }).index
+    const count = (hit as { count?: unknown }).count
+    if (
+      typeof index !== 'number' ||
+      !Number.isFinite(index) ||
+      index < 0 ||
+      typeof count !== 'number' ||
+      !Number.isFinite(count) ||
+      count <= 0
+    ) {
+      return null
+    }
+    counts.set(Math.round(index), Math.round(count))
+  }
+  return counts
 }
 
 function toFieldSnapshot(value: unknown): FieldSnapshot {
@@ -294,15 +431,32 @@ function toFieldSnapshot(value: unknown): FieldSnapshot {
       (value as FieldSnapshot).kind === 'other')
   ) {
     const snapshot = value as FieldSnapshot
+    const toSelection = (entry: unknown): number | null =>
+      typeof entry === 'number' && Number.isFinite(entry) ? Math.round(entry) : null
     return {
       kind: snapshot.kind,
       variants: Array.isArray(snapshot.variants)
         ? snapshot.variants.filter((entry): entry is string => typeof entry === 'string')
         : [],
-      nodeId: typeof snapshot.nodeId === 'string' ? snapshot.nodeId : null
+      nodeId: typeof snapshot.nodeId === 'string' ? snapshot.nodeId : null,
+      selectionStart: toSelection(snapshot.selectionStart),
+      selectionEnd: toSelection(snapshot.selectionEnd),
+      editableSelection:
+        snapshot.editableSelection === 'collapsed-at-end' ||
+        snapshot.editableSelection === 'full' ||
+        snapshot.editableSelection === 'other'
+          ? snapshot.editableSelection
+          : null
     }
   }
-  return { kind: 'other', variants: [], nodeId: null }
+  return {
+    kind: 'other',
+    variants: [],
+    nodeId: null,
+    selectionStart: null,
+    selectionEnd: null,
+    editableSelection: null
+  }
 }
 
 const PLACEMENT_STATE_RANK: Record<PlacementState, number> = {
@@ -408,10 +562,17 @@ async function applyTextViaCdpUnlocked(
     }
 
     const composerNodeId = before.nodeId
+    const focusExpectation: FocusExpectation = {
+      appendMode,
+      selectionStart: before.selectionStart,
+      selectionEnd: before.selectionEnd,
+      editableSelection: before.editableSelection
+    }
 
-    // Ekleme anı kontrolü: odak başka öğedeyse insert hiç denenmez. Okuma
-    // timeout'a uğradıysa oturum doğrulanamaz; fallback açılmaz.
-    if (await evaluateFocusMoved(session, composerToken, composerNodeId)) {
+    // Ekleme anı kontrolü: odak başka öğedeyse ya da hazırlanan seçim
+    // taşınmışsa insert hiç denenmez. Okuma timeout'a uğradıysa oturum
+    // doğrulanamaz; fallback açılmaz.
+    if (await evaluateFocusMoved(session, composerToken, composerNodeId, focusExpectation)) {
       if (isSessionUnverified(request.viewId)) {
         return { status: 'uncertain', reason: 'session_unverified' }
       }
@@ -421,6 +582,32 @@ async function applyTextViaCdpUnlocked(
     const beforePrimary = before.variants[0] ?? ''
     const payload =
       appendMode && beforePrimary.trim().length > 0 ? `\n\n${request.text}` : request.text
+
+    // Yanlış-hedef taramasının baz çizgisi: aktarım öncesi hangi alanların
+    // yükü zaten taşıdığı sayısal olarak kaydedilir. Betik alan
+    // içeriklerini main'e taşımaz; yalnızca konum + geçiş sayısı döner.
+    // Tarama yapılamazsa baz çizgisi yoktur ve sonrasındaki her bulgu
+    // muhafazakâr biçimde yanlış hedef sayılır.
+    let baselinePayloadHits: Map<number, number> | null = null
+    try {
+      baselinePayloadHits = toPayloadHitCounts(
+        await session.evaluate(payloadScanExpression(composerToken, composerNodeId, payload))
+      )
+    } catch {
+      baselinePayloadHits = null
+    }
+
+    // Baz çizgi taraması odak/seçim penceresini genişletti; insert öncesi
+    // son kontrol aynı seçim beklentisiyle yeniden yapılır.
+    if (await evaluateFocusMoved(session, composerToken, composerNodeId, focusExpectation)) {
+      if (isSessionUnverified(request.viewId)) {
+        return { status: 'uncertain', reason: 'session_unverified' }
+      }
+      return { status: 'not_started', reason: 'focus_moved_before_insert' }
+    }
+    if (!isDocumentGuardCurrent(guard) || session.wasDetached) {
+      return { status: 'not_started', reason: 'document_changed' }
+    }
 
     let hasInsertAttempted = false
     let hasInsertFailed = false
@@ -467,15 +654,20 @@ async function applyTextViaCdpUnlocked(
       }
     }
 
-    // Yanlış hedef taraması: metin başka bir alanda bulunduysa sonuç asla
-    // güvenli fallback sayılmaz.
+    // Yanlış hedef taraması: yük başka bir alanda baz çizgisine göre
+    // arttıysa sonuç asla güvenli fallback sayılmaz. Önceden aynı metni
+    // taşıyan alan (geçiş sayısı artmadıysa) yanlış pozitif üretmez.
     let hasElsewhere = false
     if (hasInsertAttempted) {
       try {
-        const scan = (await session.evaluate(
-          payloadElsewhereExpression(composerToken, composerNodeId, payload)
-        )) as { elsewhere?: unknown } | undefined
-        hasElsewhere = scan?.elsewhere === true
+        const postHits = toPayloadHitCounts(
+          await session.evaluate(payloadScanExpression(composerToken, composerNodeId, payload))
+        )
+        if (postHits) {
+          hasElsewhere = [...postHits].some(
+            ([index, count]) => count > (baselinePayloadHits?.get(index) ?? 0)
+          )
+        }
       } catch {
         // Tarama yapılamadı; aşağıdaki unchanged dalı zaten güvenli değildir.
       }

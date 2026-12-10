@@ -69,12 +69,16 @@ interface FakeDebuggerControl {
   focusCheckResult?: boolean
   focusCheckResults?: boolean[]
   elsewhereResult?: boolean
+  elsewhereBaselineCount?: number
+  elsewherePostCount?: number
   scanFails?: boolean
   probeNewAttachments?: number
   probeLostAttachments?: number
   probeFileLinkedNewAttachments?: number
   probeBaselineAttachments?: number
   probeNewBlobAttachments?: number
+  probeMatchedChange?: number
+  probeForeignChange?: number
 }
 
 function createFakeDebugger(control: FakeDebuggerControl) {
@@ -187,6 +191,7 @@ function wireTextTransport(
   control: FakeDebuggerControl,
   onInsert?: (text: string) => void | Promise<void>
 ): void {
+  let payloadScanCalls = 0
   fakeDebugger.sendCommand.mockImplementation(
     async (method: string, params?: Record<string, unknown>) => {
       if (method === 'Runtime.evaluate') {
@@ -202,7 +207,16 @@ function wireTextTransport(
         }
         if (expression.includes('__quizlabPayloadScan')) {
           if (control.scanFails) throw new Error('scan_failed')
-          return { result: { value: { elsewhere: control.elsewhereResult ?? false } } }
+          payloadScanCalls += 1
+          const hitCount =
+            payloadScanCalls === 1
+              ? (control.elsewhereBaselineCount ?? 0)
+              : (control.elsewherePostCount ?? (control.elsewhereResult ? 1 : 0))
+          return {
+            result: {
+              value: { hits: hitCount > 0 ? [{ index: 7, count: hitCount }] : [] }
+            }
+          }
         }
         return {
           result: {
@@ -361,6 +375,77 @@ describe('applyTextViaCdp', () => {
     expect(result.reason).toBe('insert_landed_elsewhere')
   })
 
+  it('rejects duplicated append text instead of reporting applied', async () => {
+    const control: FakeDebuggerControl = { fieldText: 'taslak' }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      // Editör yükü iki kez uygularsa içerik yinelenmiş demektir.
+      control.fieldText += text + text
+    })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('partial')
+    expect(result.verifyResult).toBe('partial')
+  })
+
+  it('rejects extra content after a replace instead of reporting applied', async () => {
+    const control: FakeDebuggerControl = { fieldText: 'eski taslak' }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText = `${text} fazladan icerik`
+    })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'yeni metin', append: false })
+
+    expect(result.status).toBe('partial')
+  })
+
+  it('rejects an append that dropped the previous draft', async () => {
+    const control: FakeDebuggerControl = { fieldText: 'korunmasi gereken taslak' }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText = text.trim()
+    })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'yeni metin', append: true })
+
+    expect(result.status).toBe('partial')
+  })
+
+  it('applies cleanly when another field already held the same text before the transfer', async () => {
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      elsewhereBaselineCount: 1,
+      elsewherePostCount: 1
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+    })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('applied')
+  })
+
+  it('reports uncertain when the payload count grows in another field', async () => {
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      elsewhereBaselineCount: 1,
+      elsewherePostCount: 2
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+    })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('insert_landed_elsewhere')
+  })
+
   it('downgrades unchanged to uncertain when the elsewhere scan cannot run', async () => {
     const control: FakeDebuggerControl = { fieldText: '', scanFails: true }
     const { fakeDebugger } = installEntry({ control })
@@ -399,7 +484,9 @@ describe('applyTextViaCdp', () => {
   })
 
   it('does not open fallback when focus moved during an unchanged transfer', async () => {
-    const control: FakeDebuggerControl = { fieldText: '', focusCheckResults: [true, false] }
+    // İki aktarım-öncesi odak kontrolü de geçer; ekleme sonrası alan
+    // değişmediği için sonuç yine fallback açmayan `uncertain` olmalıdır.
+    const control: FakeDebuggerControl = { fieldText: '', focusCheckResults: [true, true] }
     const { fakeDebugger } = installEntry({ control })
     wireTextTransport(fakeDebugger, control)
 
@@ -547,6 +634,8 @@ describe('applyImageViaCdp', () => {
                 value: {
                   ready: true,
                   change: control.probeChange ?? 0,
+                  matchedChange: control.probeMatchedChange ?? control.probeChange ?? 0,
+                  foreignChange: control.probeForeignChange ?? 0,
                   files: control.probeFiles ?? 0,
                   attachments: control.probeAttachments ?? 0,
                   newAttachments: control.probeNewAttachments ?? control.probeAttachments ?? 0,
@@ -700,6 +789,57 @@ describe('applyImageViaCdp', () => {
       probeFileLinkedNewAttachments: 0,
       probeNewBlobAttachments: 1,
       probeLostAttachments: 1,
+      probeFilenamePresent: false
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.verifyResult).toBe('attachment_lost')
+    expect(result.reason).toBe('attachment_count_decreased')
+  }, 15000)
+
+  it('does not apply when a new file-linked preview replaced a previous attachment', async () => {
+    // Toplam ek sayısı aynı (1): eski görsel silinip yerine yenisi geldiyse
+    // sayı artışı yoktur ve parmak izi kaybı kalıcıdır; dosya adı kanıtı
+    // bile bunu applied yapmamalıdır.
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeBaselineAttachments: 1,
+      probeChange: 1,
+      probeMatchedChange: 1,
+      probeFiles: 1,
+      probeAttachments: 1,
+      probeNewAttachments: 1,
+      probeFileLinkedNewAttachments: 1,
+      probeNewBlobAttachments: 1,
+      probeLostAttachments: 1,
+      probeFilenamePresent: false
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.verifyResult).toBe('attachment_lost')
+  }, 15000)
+
+  it('does not count a preview when the input change carried a foreign file', async () => {
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeBaselineAttachments: 0,
+      probeChange: 1,
+      probeMatchedChange: 0,
+      probeForeignChange: 1,
+      probeFiles: 1,
+      probeAttachments: 1,
+      probeNewAttachments: 1,
+      probeFileLinkedNewAttachments: 0,
+      probeNewBlobAttachments: 1,
+      probeLostAttachments: 0,
       probeFilenamePresent: false
     }
     const { fakeDebugger } = installEntry({ control })

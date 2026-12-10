@@ -292,6 +292,171 @@ describe('CDP file input scope resolution', () => {
     expect(state.newBlobAttachments).toBe(1)
   }, 20000)
 
+  it('stops widening at the composer container instead of reaching a sibling profile input', async () => {
+    const token = TOKEN
+    // Geniş bir üst sarmalayıcı: composer kapsayıcısı + kapsayıcı dışı
+    // profil yükleme girişi. Eski ata zinciri kapsayıcı dışına taşıp
+    // profil girişini seçebilirdi; sınır kuralı kapsayıcıda durur.
+    const wrapper = document.createElement('div')
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const profileInput = makeFileInput('image/png')
+    profileInput.id = 'profile-upload'
+    wrapper.appendChild(container)
+    wrapper.appendChild(profileInput)
+    document.body.appendChild(wrapper)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('not_started')
+    expect(result.reason).toBe('file_input_not_found')
+    expect(harness.setFilesCalls).toHaveLength(0)
+    expect(profileInput.hasAttribute(FILE_TAG_ATTR)).toBe(false)
+  })
+
+  it('excludes a scoped input whose accept does not match the transferred mime type', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    // Yalnızca JPEG kabul eden giriş PNG aktarımına uygun değildir.
+    container.appendChild(makeFileInput('image/jpeg'))
+    document.body.appendChild(container)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('not_started')
+    expect(result.reason).toBe('file_input_not_found')
+    expect(harness.setFilesCalls).toHaveLength(0)
+  })
+
+  it('applies when a previous attachment is preserved and a new preview is added', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const input = makeFileInput('image/png')
+    container.appendChild(input)
+    const previous = document.createElement('img')
+    previous.setAttribute('src', 'data:image/png;base64,OLDOLD')
+    container.appendChild(previous)
+    document.body.appendChild(container)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    harness.onSetFiles = () => {
+      const preview = document.createElement('img')
+      preview.setAttribute('src', 'data:image/png;base64,NEWNEW')
+      container.appendChild(preview)
+      input.dispatchEvent(new Event('change'))
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('applied')
+    const state = harness.states[harness.states.length - 1]
+    expect(state.lostAttachments).toBe(0)
+    expect(state.attachments).toBe(2)
+  })
+
+  it('reports uncertain when the previous attachment was replaced by the new preview', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const input = makeFileInput('image/png')
+    container.appendChild(input)
+    const previous = document.createElement('img')
+    previous.setAttribute('src', 'data:image/png;base64,OLDOLD')
+    container.appendChild(previous)
+    document.body.appendChild(container)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    harness.onSetFiles = () => {
+      // Eski görsel silinir, yerine yeni önizleme gelir: toplam sayı aynı.
+      previous.remove()
+      const preview = document.createElement('img')
+      preview.setAttribute('src', 'data:image/png;base64,NEWNEW')
+      container.appendChild(preview)
+      input.dispatchEvent(new Event('change'))
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.verifyResult).toBe('attachment_lost')
+    expect(harness.states.length).toBeGreaterThan(0)
+    expect(harness.states[harness.states.length - 1].lostAttachments).toBe(1)
+  }, 20000)
+
+  it('preserves a previous attachment across a re-render with the same preview source', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const input = makeFileInput('image/png')
+    container.appendChild(input)
+    const previous = document.createElement('img')
+    previous.setAttribute('src', 'data:image/png;base64,OLDOLD')
+    container.appendChild(previous)
+    document.body.appendChild(container)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    harness.onSetFiles = () => {
+      // Tam yeniden oluşturma: önceki ek yeni düğümle ama aynı kaynakla
+      // geri yerleşir; düğüm kimliği değişimi kayıp sayılmamalıdır.
+      container.remove()
+      const rebuilt = document.createElement('div')
+      rebuilt.setAttribute('data-composer-body', '')
+      rebuilt.appendChild(makeComposer(token))
+      rebuilt.appendChild(input)
+      const previousAgain = document.createElement('img')
+      previousAgain.setAttribute('src', 'data:image/png;base64,OLDOLD')
+      rebuilt.appendChild(previousAgain)
+      const preview = document.createElement('img')
+      preview.setAttribute('src', 'data:image/png;base64,NEWNEW')
+      rebuilt.appendChild(preview)
+      document.body.appendChild(rebuilt)
+      input.dispatchEvent(new Event('change'))
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('applied')
+    const state = harness.states[harness.states.length - 1]
+    expect(state.lostAttachments).toBe(0)
+    expect(state.attachments).toBe(2)
+  }, 20000)
+
   it('never counts body-level attachments when the composer scope cannot be resolved', async () => {
     const token = TOKEN
     const container = document.createElement('div')

@@ -908,6 +908,50 @@ describe('automationScripts', () => {
       }
     })
 
+    it('rejects duplicated text in append mode instead of submitting', async () => {
+      document.body.innerHTML = `
+              <textarea id="input">draft</textarea>
+              <button id="send" type="button">Send</button>
+          `
+      const clicks = countSendClicks()
+      const restore = installTextareaWriteTransform((next) => `${next} hello`)
+      try {
+        const script = generateAutoSendScript(config, 'hello', true, true)
+        const result = await window.eval(script)
+
+        expect(result.success).toBe(false)
+        expect(result.error).toBe('text_input_partial')
+        expect(result.diagnostics.textVerifyResult).toBe('partial')
+        expect(clicks).not.toHaveBeenCalled()
+        const textarea = document.getElementById('input') as HTMLTextAreaElement
+        expect(textarea.value).toBe('draft\n\nhello hello')
+      } finally {
+        restore()
+      }
+    })
+
+    it('rejects extra content after a replace instead of submitting', async () => {
+      document.body.innerHTML = `
+              <textarea id="input">old draft</textarea>
+              <button id="send" type="button">Send</button>
+          `
+      const clicks = countSendClicks()
+      const restore = installTextareaWriteTransform((next) => `${next} fazlalik`)
+      try {
+        const script = generateAutoSendScript(config, 'fresh text', true, false)
+        const result = await window.eval(script)
+
+        expect(result.success).toBe(false)
+        expect(result.error).toBe('text_input_partial')
+        expect(result.diagnostics.textVerifyResult).toBe('partial')
+        expect(clicks).not.toHaveBeenCalled()
+        const textarea = document.getElementById('input') as HTMLTextAreaElement
+        expect(textarea.value).toBe('fresh text fazlalik')
+      } finally {
+        restore()
+      }
+    })
+
     it('returns an explicit error instead of submitting when the transfer cannot be verified', async () => {
       document.body.innerHTML = `
               <textarea id="input"></textarea>

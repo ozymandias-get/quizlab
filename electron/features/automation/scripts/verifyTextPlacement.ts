@@ -40,36 +40,36 @@ export function buildTextVerificationScript(): string {
             return variants;
         };
 
+        // Tam beklenen içerik: append'te önceki taslak + tek boşluk ayracı +
+        // yeni metin, replace'te yalnızca yeni metin. Girdiler normalize
+        // edildiğinden ayraç tek boşluktur.
+        const expectedFullContent = (before, expected, appendMode) => {
+            if (!appendMode) return expected;
+            if (!before) return expected;
+            if (!expected) return before;
+            return before + ' ' + expected;
+        };
+
         const classifyPlacement = (actual, before, expectedNormalized, appendMode) => {
             const delta = actual.length - before.length;
-            const hasChanged = actual !== before;
-            const isFullyPresent = actual.includes(expectedNormalized);
-            if (appendMode) {
-                const beforeIndex = before ? actual.indexOf(before) : 0;
-                const hasAppended = beforeIndex >= 0 && actual.slice(beforeIndex + before.length).includes(expectedNormalized);
-                if (hasAppended) {
-                    return { applied: true, state: 'verified', delta: delta };
-                }
-                if (!hasChanged) {
-                    return { applied: false, state: isFullyPresent ? 'ambiguous' : 'unchanged', delta: delta };
-                }
-                return { applied: false, state: 'partial', delta: delta };
+            if (!expectedNormalized) {
+                return { applied: false, state: 'unchanged', delta: delta };
             }
-            const hasPreviousGone = !before
-                || !actual.includes(before)
-                || expectedNormalized.includes(before);
-            if (isFullyPresent && hasChanged && hasPreviousGone) {
+            // Substring varlığı yeterli değildir: fazladan ya da yinelenen
+            // içerik de "içeriyor" altında verified sayılırdı. Tam içerik
+            // birebir eşit olmalıdır. Replace'te aynı metnin yeniden
+            // gönderimi değişmemiş olsa da hedef durum sayılır (eşitlik);
+            // append'te eşitlik, beklenen boş olmadığından değişimi de
+            // gerektirir. Beklenen, taslağın yalnızca bir parçasıysa
+            // hedef durum sağlanmamış sayılır ve kısmi kabul edilmez.
+            if (actual === expectedFullContent(before, expectedNormalized, appendMode)) {
                 return { applied: true, state: 'verified', delta: delta };
             }
-            if (!hasChanged) {
-                // Aynı metnin yeniden gönderimi: replace aynı içeriği yeniden
-                // yazar; alan TAM olarak beklenen metni taşıyorsa hedef durum
-                // sağlanmıştır (gönderilen metin yine birebir istenen metindir).
-                // Beklenen metin alanın yalnızca bir parçasıysa (ör. eski
-                // taslak yeni metni kapsıyor) hedef durum sağlanmamış sayılır;
-                // yazım fallback'i alanı temizleyip tam metni yazar.
-                if (actual === expectedNormalized) {
-                    return { applied: true, state: 'verified', delta: delta };
+            if (actual === before) {
+                // Hiç değişiklik yok; beklenen metin zaten taslağın
+                // içindeyse eklemenin etkisi kanıtlanamaz (ambiguous).
+                if (appendMode && before.includes(expectedNormalized)) {
+                    return { applied: false, state: 'ambiguous', delta: delta };
                 }
                 return { applied: false, state: 'unchanged', delta: delta };
             }
@@ -89,15 +89,11 @@ export function buildTextVerificationScript(): string {
          *      dönüşümü yaptıysa aynı metni "kabul eder".
          *
          * Kısmi metin HİÇBİR geçişte kabul edilmez: beklenen içeriğin TAMAMI
-         * bulunmalıdır. Doğrulama başarısız olduğunda otomatik gönderim yapılmaz
-         * (yalnızca güvenli tamamlayıcı olan yazım fallback'i devreye girebilir).
+         * alanı birebir doldurmalıdır; fazladan ya da yinelenen içerik de
+         * kabul edilmez. Doğrulama başarısız olduğunda otomatik gönderim
+         * yapılmaz (yalnızca güvenli tamamlayıcı olan yazım fallback'i
+         * devreye girebilir).
          */
-        const containsFullContent = (actual, expectedNormalized) => {
-            if (!expectedNormalized) return false;
-            if (actual.includes(expectedNormalized)) return true;
-            // Katlama YALNIZCA burada, sıkı geçiş tutmazsa denenir.
-            return normalizeForEditorFold(actual).includes(normalizeForEditorFold(expectedNormalized));
-        };
 
         const verifyTextPlacement = (element, expected, beforeVariants) => {
             const expectedNormalized = normalizeForCompare(expected);
@@ -128,29 +124,20 @@ export function buildTextVerificationScript(): string {
          */
         const relaxedPlacement = (strict, actual, before, expectedNormalized, appendMode) => {
             if (strict.applied) return strict;
-            if (!containsFullContent(actual, expectedNormalized)) return strict;
             const delta = actual.length - before.length;
-            const hasChanged = actual !== before;
-            if (appendMode) {
-                const foldedActual = normalizeForEditorFold(actual);
-                const foldedBefore = normalizeForEditorFold(before);
-                const foldedExpected = normalizeForEditorFold(expectedNormalized);
-                const beforeIndex = foldedBefore ? foldedActual.indexOf(foldedBefore) : 0;
-                if (beforeIndex >= 0 && foldedExpected && foldedActual.slice(beforeIndex + foldedBefore.length).includes(foldedExpected)) {
-                    return { applied: true, state: 'verified', delta: delta };
-                }
-                return strict;
+            const foldedActual = normalizeForEditorFold(actual);
+            const foldedBefore = normalizeForEditorFold(before);
+            const foldedExpected = normalizeForEditorFold(expectedNormalized);
+            if (!foldedExpected) return strict;
+            // Katlama da tam içerik eşitliği ister: append'te eski taslak
+            // eksiksiz korunmalı ve yeni içerik tam bir kez eklenmeli;
+            // replace'te eski içerik kalıntı bırakmadan gitmelidir (tam
+            // eşitlik bu koşulu kapsar). Replace'te aynı metnin yeniden
+            // gönderimi değişmemiş olsa da hedef durum sayılır.
+            const expectedFull = expectedFullContent(foldedBefore, foldedExpected, appendMode);
+            if (foldedActual === expectedFull) {
+                return { applied: true, state: 'verified', delta: delta };
             }
-            // Replace sözleşmesi: önceki içerik KAYBOLDUR. Sıkı hâldeki
-            // \`!actual.includes(before)\` koşulunun katlanmış karşılığı DEĞİLDİR,
-            // negatifi olmak ZORUNDADIR: artı hâli kullanmak "eski taslak hâlâ
-            // duruyor" durumunu "eski taslak gitti" diye okur ve kirli içerik
-            // doğrulanmış sayılır.
-            const hasPreviousGone = !before
-                || !containsFullContent(actual, before)
-                || containsFullContent(expectedNormalized, before);
-            if (hasChanged && hasPreviousGone) return { applied: true, state: 'verified', delta: delta };
-            if (!hasChanged && actual === expectedNormalized) return { applied: true, state: 'verified', delta: delta };
             return strict;
         };
 

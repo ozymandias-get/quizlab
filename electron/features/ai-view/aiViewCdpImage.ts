@@ -25,18 +25,23 @@ import {
 /**
  * CDP görsel aktarımı (`DOM.setFileInputFiles`).
  *
- * Hedef kimliği: dosya girişi yalnızca doğrulanmış composer'ın kapsamında
- * aranır (`composerToken` etiketi). Kapsam dışında aday seçilmez; kapsam
- * içinde en yüksek puanlı tek aday yoksa (eşitlik) işlem `not_started`
- * döner — rastgele seçim yapılmaz ve eski pano yolu güvenle denenebilir.
+ * Hedef kimliği: dosya girişi yalnızca doğrulanmış composer'ın sınır
+ * kapsamında aranır (`composerToken` etiketi; sınır, composer'ın en yakın
+ * composer kapsayıcısının ve formunun dıştaki ucudur). Geniş üst
+ * kapsayıcılara taşılmaz; aday, aktarılacak dosyanın MIME/uzantısıyla
+ * `accept` uyumu sağlayanlar arasından yapısal ilişki puanıyla seçilir.
+ * Eşitlikte işlem `not_started` döner — rastgele seçim yapılmaz ve eski
+ * pano yolu güvenle denenebilir.
  *
- * Kabul kanıtı: `change` olayı tek başına yeterli değildir. Aynı composer'da
- * önceden sayılan ek göstergeleri (img/attachment öğeleri ve dosya adı
- * çipi) başlangıç sayısına göre artmalı ya da dosya adı görünmelidir.
- * Kimlik tabanlı yeni blob önizleme de kanıt sayılır: öğe kimlikleri
- * başlangıç listesiyle karşılaştırılır, toplam ek sayısı başlangıca göre
- * artar ve bu girişin `change` olayı görülür; mevcut ek sayısı azalmışsa
- * sonuç yine uncertain'dır. Kanıt yoksa submit ve fallback yapılmaz.
+ * Kabul kanıtı: `change` olayı tek başına yeterli değildir. Bu girişin
+ * dosyayı (benzersiz aktarım adı) ya da okunabilir eşleşmeyen dosya
+ * olmaksızın değişimi görmesi, başlangıç ek parmak izlerinde olmayan yeni
+ * bir ek (dosya-adı bağlantılı ya da yeni blob önizleme) ve ek sayısının
+ * artışı birlikte istenir. Önceki eklerin korunması içerik parmak iziyle
+ * doğrulanır (kaynak/başlık/metin); düğüm kimliğinin re-render ile
+ * değişmesi kayıp sayılmaz, ancak parmak izi kaybolduysa toplam sayı
+ * aynı kalsa da sonuç `uncertain`dır. Kanıt yoksa submit ve fallback
+ * yapılmaz.
  */
 
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024
@@ -64,6 +69,84 @@ const COMPOSER_CONTAINER_SELECTORS =
  */
 const ATTACHMENT_SELECTOR =
   'img[src^="blob:"], img[src^="data:"], [data-testid*="attachment" i], [class*="attachment" i], [data-attachment]'
+
+/**
+ * Ek parmak izi (sayfa betiği): DOM düğümü kimliği yerine içerik kanıtı.
+ * Aynı görsel yeniden oluşturmada yeni düğümle gelse de kaynak (blob URL
+ * ya da örneklenmiş data URL özeti), boyut, başlık/etiket ve metin
+ * aynı kaldığı sürece parmak izi aynıdır; yerine yeni görsel geldiğinde
+ * parmak izi değişir ve eski ekin kaybı görünür olur. Parmak izleri
+ * sayfa içinde kalır, main tarafa içerik taşınmaz.
+ */
+const ATTACHMENT_FINGERPRINT_FN = `
+    const quizlabFingerprintText = (value) => {
+      const text = String(value || '');
+      if (text.length <= 300) return text;
+      let hash = 5381;
+      const step = Math.max(1, Math.floor(text.length / 512));
+      for (let i = 0; i < text.length; i += step) {
+        hash = (((hash << 5) + hash) ^ text.charCodeAt(i)) >>> 0;
+      }
+      return text.length + ':' + hash.toString(36) + ':' + text.slice(0, 64) + ':' + text.slice(-64);
+    };
+    const quizlabAttachmentFingerprint = (node) => {
+      try {
+        const parts = [];
+        const img = node.tagName === 'IMG'
+          ? node
+          : (node.querySelector ? node.querySelector('img') : null);
+        if (img) {
+          const src = img.getAttribute('src') || img.src || '';
+          if (src) parts.push('src:' + quizlabFingerprintText(src));
+          const nw = img.naturalWidth || 0;
+          const nh = img.naturalHeight || 0;
+          if (nw || nh) parts.push('dim:' + nw + 'x' + nh);
+        }
+        try {
+          const bg = (window.getComputedStyle ? window.getComputedStyle(node).backgroundImage : '') || '';
+          if (bg && bg.includes('url(')) parts.push('bg:' + quizlabFingerprintText(bg));
+        } catch (_) {}
+        const attrText = [
+          node.getAttribute('alt') || '',
+          node.getAttribute('title') || '',
+          node.getAttribute('aria-label') || '',
+          (() => { try { return Object.values(node.dataset || {}).join(' '); } catch (_) { return ''; } })()
+        ].filter(Boolean).join(' ');
+        if (attrText) parts.push('attr:' + attrText.slice(0, 300));
+        const text = (node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 300);
+        if (text) parts.push('text:' + text);
+        if (!parts.length) {
+          parts.push('tag:' + node.tagName + ':' + String(node.className || '').slice(0, 200));
+        }
+        return parts.join('|');
+      } catch (_) {
+        return node.tagName || '';
+      }
+    };`
+
+/**
+ * `accept` uyumu gerçek aktarılacak dosya üzerinden değerlendirilir:
+ * genel `image/*` ya da uzantı listesi değil, bu dosyanın MIME türü ve
+ * uzantısı eşleşmelidir (`image/jpeg` için `.jpeg`/`.jpg` denktir).
+ */
+const ACCEPT_MATCHES_FILE_FN = `
+    const acceptMatchesFile = (input) => {
+      const accept = (input.getAttribute('accept') || '').toLowerCase();
+      if (!accept) return true;
+      const tokens = accept.split(',').map((t) => t.trim()).filter(Boolean);
+      return tokens.some((t) => {
+        if (t === '*/*' || t === 'image/*' || t === expectedMime) return true;
+        if (t === 'image/jpg' && expectedMime === 'image/jpeg') return true;
+        if (t.startsWith('image/')) return false;
+        if (t.startsWith('.')) {
+          const ext = t.slice(1);
+          return ext === expectedExt
+            || (expectedExt === 'jpg' && ext === 'jpeg')
+            || (expectedExt === 'jpeg' && ext === 'jpg');
+        }
+        return false;
+      });
+    };`
 
 interface DecodedImage {
   mimeType: string
@@ -129,7 +212,9 @@ interface FileInputProbe {
 function probeFileInputExpression(
   probeToken: string,
   composerToken: string | undefined,
-  fileName: string
+  fileName: string,
+  mimeType: string,
+  fileExtension: string
 ): string {
   return `(() => {
     const PROBE_KEY = '__quizlabCdpProbe_${probeToken}';
@@ -138,6 +223,10 @@ function probeFileInputExpression(
     const attachmentSelector = ${JSON.stringify(ATTACHMENT_SELECTOR)};
     const composerToken = ${composerToken ? JSON.stringify(composerToken) : 'null'};
     const fileName = ${JSON.stringify(fileName)};
+    const expectedMime = ${JSON.stringify(mimeType)};
+    const expectedExt = ${JSON.stringify(fileExtension)};
+    ${ATTACHMENT_FINGERPRINT_FN}
+    ${ACCEPT_MATCHES_FILE_FN}
     const resolveComposer = () => {
       if (composerToken) {
         return document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + composerToken + '"]');
@@ -149,38 +238,51 @@ function probeFileInputExpression(
     // BODY/HTML ve ötesi kapsam değildir: belge geneli dosya girişi araması
     // (profil fotoğrafı, sayfa formu vb.) asla yapılmaz.
     const isDocumentRoot = (node) => !node || node === document.body || node === document.documentElement;
-    // Kapsam: composer'in en yakin kabi. Aday yoksa ebeveyn zincirinde icten
-    // disa genisletilir; ilk adayli kapsamda tek en iyi aday sarti aranir,
-    // esitlikte daha disa cikilmadan belirsiz olarak reddedilir.
+    // Kapsam sınırı: composer'ın en yakın composer kapsayıcısı ile en
+    // yakın formundan dışta (daha üstte) olanı. İkisi de aynı ata
+    // zincirindedir; dıştaki, composer bölgesinin işlevsel sınırını verir.
+    // Arama bu sınırın içindeki atalarla sınırlıdır — sınırın ötesine
+    // (profil fotoğrafı, başka form/composer girişleri) taşılmaz. Sınır
+    // yoksa yalnızca ebeveyn kapsamı savunulabilir en dar bölgedir.
+    const nearestNonRoot = (selector) => {
+      try {
+        const node = composerEl ? composerEl.closest(selector) : null;
+        return node && !isDocumentRoot(node) ? node : null;
+      } catch (_) { return null; }
+    };
+    const composerContainer = nearestNonRoot(containers);
+    const composerForm = nearestNonRoot('form');
+    let boundary = null;
+    if (composerContainer && composerForm) {
+      boundary = composerContainer.contains(composerForm) ? composerContainer : composerForm;
+    } else {
+      boundary = composerContainer || composerForm;
+    }
+    // Kapsamlar içten dışa: ilk adaylı kapsamda tek en iyi aday şartı
+    // aranır, eşitlikte daha dışa çıkılmadan belirsiz olarak reddedilir.
     const scopes = [];
     const pushScope = (root) => {
       if (root && !isDocumentRoot(root) && !scopes.includes(root)) scopes.push(root);
     };
     if (composerEl) {
-      try { pushScope(composerEl.closest(containers)); } catch (_) {}
-      // Ata zinciri: bazı siteler composer'ı form'un derinliklerinde grid/
-      // fieldset sarmalayıcılarıyla sarar; form kapsamına ulaşmak için
-      // sınır geniştir ama durma noktası formun kendisidir — belge geneli
-      // (BODY/HTML) kapsamı asla hedeflenmez, composer dışı aday seçilemez.
-      let node = composerEl.parentElement;
-      for (let depth = 0; node && depth < 24; depth++) {
-        if (isDocumentRoot(node)) break;
-        pushScope(node);
-        if (node.tagName === 'FORM') break;
-        node = node.parentElement;
+      if (boundary && boundary !== composerEl) {
+        let node = composerEl.parentElement;
+        while (node && !isDocumentRoot(node)) {
+          pushScope(node);
+          if (node === boundary) break;
+          node = node.parentElement;
+        }
+        pushScope(boundary);
+      } else if (composerEl.parentElement && !isDocumentRoot(composerEl.parentElement)) {
+        // Sınır composer'ın kendisi (metin kutusu kapsayıcı sınıfını
+        // taşıyor) ya da hiç sınır yok: savunulabilir en dar bölge
+        // ebeveyndir.
+        pushScope(composerEl.parentElement);
       }
     }
     // Kapsam çözülemediyse belge geneline düşülmez; hedef kanıtlanmadı sayılır
     // ve çağıran güvenli yola (clipboard fallback) döner.
     if (!scopes.length) return { found: false, reason: 'composer_scope_missing' };
-    const acceptsImage = (input) => {
-      const accept = (input.getAttribute('accept') || '').toLowerCase();
-      if (!accept) return true;
-      const tokens = accept.split(',').map((t) => t.trim()).filter(Boolean);
-      return tokens.some((t) =>
-        t === 'image/*' || t === '*/*' || t.startsWith('image/')
-        || /\\.(png|jpe?g|gif|webp|bmp|avif|svg|ico)$/.test(t));
-    };
     const countAttachments = (root) => {
       try { return root.querySelectorAll(attachmentSelector).length; } catch (_) { return 0; }
     };
@@ -189,7 +291,7 @@ function probeFileInputExpression(
     let totalCandidates = 0;
     for (const scope of scopes) {
       const candidates = Array.from(scope.querySelectorAll('input[type="file"]'))
-        .filter((el) => !el.disabled && acceptsImage(el));
+        .filter((el) => !el.disabled && acceptMatchesFile(el));
       totalCandidates = candidates.length;
       if (!candidates.length) continue;
       let bestScore = -1;
@@ -209,9 +311,15 @@ function probeFileInputExpression(
         if (isImageOnlyAccept) score += 4;
         if (acceptTokens.includes('image/*')) score += 2;
         if (el.multiple) score += 2;
+        // Yapısal ilişki: adayın en yakın kapsayıcısı/formu composer ile
+        // aynıysa işlevsel bağ güçlenir. Görünürlük puanlanmaz: composer
+        // girişleri çoğunlukla gizlidir, görünür yabancı girişin öne
+        // geçmesi yanlış hedef üretirdi.
         try {
-          const rect = el.getBoundingClientRect();
-          if (rect.width > 0 && rect.height > 0) score += 5;
+          const candidateContainer = el.closest(containers);
+          if (candidateContainer && composerContainer && candidateContainer === composerContainer) score += 6;
+          const candidateForm = el.closest('form');
+          if (candidateForm && composerForm && candidateForm === composerForm) score += 4;
         } catch (_) {}
         if (score > bestScore) { bestScore = score; bestCount = 1; scopeChosen = el; }
         else if (score === bestScore) { bestCount += 1; }
@@ -226,12 +334,16 @@ function probeFileInputExpression(
     const baselineAttachments = countAttachments(scopeRoot);
     const probe = {
       change: 0,
+      matchedChange: 0,
+      foreignChange: 0,
       filesAtChange: 0,
       mutations: 0,
       baselineAttachments,
-      // Kimlik tabanlı kanıt: başlangıç ek öğeleriyle aynı kapsam ve aynı
-      // öğe kimlikleri karşılaştırılır; genel sayı artışı tek başına yetmez.
+      // Koruma kanıtı: başlangıç eklerinin içerik parmak izleri. Düğüm
+      // kimliği yerine parmak izi karşılaştırılır; re-render ile düğümü
+      // yenilenen ama içeriği korunan ek kayıp sayılmaz.
       baselineElements: [],
+      baselineFingerprints: [],
       scopeRoot,
       // Çerçeve kapsamı yeniden oluşturursa aynı derinlikten yeniden bulunur.
       scopeDepthFromInput: (() => {
@@ -243,14 +355,32 @@ function probeFileInputExpression(
       handler: null,
       observer: null
     };
-    try { probe.baselineElements = Array.from(scopeRoot.querySelectorAll(attachmentSelector)); } catch (_) {}
+    try {
+      probe.baselineElements = Array.from(scopeRoot.querySelectorAll(attachmentSelector));
+      probe.baselineFingerprints = probe.baselineElements.map(quizlabAttachmentFingerprint);
+    } catch (_) {}
+    // Dosya-kanıtı kaydı: olay anında girişin dosyaları okunabiliyorsa
+    // benzersiz aktarım adıyla eşleşme aranır. Çerçeve dosyaları olaydan
+    // hemen sonra temizlerse eşleşme görülemez; o durumda yabancı dosya
+    // da kaydedilmez ve genel change kanıtı (aşağıda) devreye girer.
+    const recordFiles = () => {
+      try {
+        const files = chosen.files ? Array.from(chosen.files) : [];
+        if (!files.length) return;
+        probe.filesAtChange = Math.max(probe.filesAtChange, files.length);
+        if (files.some((file) => file && file.name === fileName)) probe.matchedChange += 1;
+        else probe.foreignChange += 1;
+      } catch (_) {}
+    };
     const handler = () => {
       probe.change += 1;
-      try { probe.filesAtChange = probe.filesAtChange || chosen.files.length; } catch (_) {}
+      recordFiles();
     };
     probe.handler = handler;
+    probe.inputHandler = recordFiles;
     window[PROBE_KEY] = probe;
     chosen.addEventListener('change', handler);
+    chosen.addEventListener('input', recordFiles);
     try {
       const observer = new MutationObserver(() => { probe.mutations += 1; });
       observer.observe(scopeRoot, { childList: true, subtree: true });
@@ -270,18 +400,41 @@ function probeFileInputExpression(
 function probeStateExpression(
   probeToken: string,
   composerToken: string | undefined,
-  fileName: string
+  fileName: string,
+  mimeType: string,
+  fileExtension: string
 ): string {
   return `(() => {
     const probe = window['__quizlabCdpProbe_${probeToken}'];
     let el = document.querySelector('input[type="file"][data-quizlab-cdp-file="${probeToken}"]');
     const composerToken = ${composerToken ? JSON.stringify(composerToken) : 'null'};
     const fileName = ${JSON.stringify(fileName)};
+    const expectedMime = ${JSON.stringify(mimeType)};
+    const expectedExt = ${JSON.stringify(fileExtension)};
     const attachmentSelector = ${JSON.stringify(ATTACHMENT_SELECTOR)};
     const containers = ${JSON.stringify(COMPOSER_CONTAINER_SELECTORS)};
+    ${ATTACHMENT_FINGERPRINT_FN}
+    ${ACCEPT_MATCHES_FILE_FN}
     // BODY/HTML ve ötesi kapsam değildir: yeniden oluşturma sonrası çözümleme
     // de belge geneline düşmez.
     const isDocumentRoot = (node) => !node || node === document.body || node === document.documentElement;
+    // İlk keşifle aynı sınır kuralı: en yakın composer kapsayıcısı ile
+    // formun dıştaki ucu; hiçbiri yoksa ebeveyn. Yeniden keşif de belge
+    // geneline ya da rastgele bir üst kapsayıcıya taşmaz.
+    const boundaryScopeFor = (rootEl) => {
+      if (!rootEl) return null;
+      try {
+        const container = rootEl.closest(containers);
+        const form = rootEl.closest('form');
+        const c = container && !isDocumentRoot(container) ? container : null;
+        const f = form && !isDocumentRoot(form) ? form : null;
+        if (c && f) return c.contains(f) ? c : f;
+        if (c || f) return c || f;
+        return rootEl.parentElement && !isDocumentRoot(rootEl.parentElement)
+          ? rootEl.parentElement
+          : null;
+      } catch (_) { return null; }
+    };
     // Aynı kapsam: probe kurulumunda kaydedilen kök kullanılır; çerçeve
     // yeniden oluşturduysa aynı derinlikten, belge köküne varmadan yeniden
     // bulunur.
@@ -301,33 +454,20 @@ function probeStateExpression(
         const composerEl = composerToken
           ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + composerToken + '"]')
           : null;
-        if (composerEl) {
-          const container = composerEl.closest(containers);
-          if (container && !isDocumentRoot(container)) scopeRoot = container;
-          else if (composerEl.parentElement && !isDocumentRoot(composerEl.parentElement)) {
-            scopeRoot = composerEl.parentElement;
-          }
-        }
+        scopeRoot = boundaryScopeFor(composerEl);
       }
       if (!scopeRoot && el) {
-        const container = el.closest(containers);
-        if (container && !isDocumentRoot(container)) scopeRoot = container;
-        else if (el.parentElement && !isDocumentRoot(el.parentElement)) {
-          scopeRoot = el.parentElement;
-        }
+        scopeRoot = boundaryScopeFor(el);
       }
     } catch (_) {}
-    // Çerçeve giriş öğesini de yenilediyse kapsam içindeki tek görsel
-    // kabul eden girişi yeniden etiketle (probe sayacı korunur). Kapsam
-    // yoksa belge genelinde arama yapılmaz.
+    // Çerçeve giriş öğesini de yenilediyse kapsam içindeki aktarılacak
+    // dosyayla uyumlu tek girişi yeniden etiketle (probe sayacı korunur).
+    // Kabul kuralı ilk keşifle aynıdır. Kapsam yoksa belge genelinde
+    // arama yapılmaz.
     if (!el && probe && scopeRoot) {
       try {
-        const acceptOk = (input) => {
-          const accept = (input.getAttribute('accept') || '').toLowerCase();
-          return !accept || accept.split(',').some((t) => t.trim() === 'image/*' || t.trim().startsWith('image/'));
-        };
         const candidates = Array.from(scopeRoot.querySelectorAll('input[type="file"]'))
-          .filter((candidate) => !candidate.disabled && acceptOk(candidate));
+          .filter((candidate) => !candidate.disabled && acceptMatchesFile(candidate));
         if (candidates.length === 1) {
           el = candidates[0];
           el.setAttribute('data-quizlab-cdp-file', '${probeToken}');
@@ -343,23 +483,48 @@ function probeStateExpression(
       try {
         const current = Array.from(scopeRoot.querySelectorAll(attachmentSelector));
         attachments = current.length;
-        const baseline = probe && Array.isArray(probe.baselineElements) ? probe.baselineElements : [];
         const isFileLinked = (node) => {
           const alt = node.getAttribute('alt') || '';
           const title = node.getAttribute('title') || '';
+          const label = node.getAttribute('aria-label') || '';
           const text = node.textContent || '';
           let dataText = '';
           try { dataText = Object.values(node.dataset || {}).join(' '); } catch (_) {}
-          return alt.includes(fileName) || title.includes(fileName)
+          return alt.includes(fileName) || title.includes(fileName) || label.includes(fileName)
             || text.includes(fileName) || dataText.includes(fileName);
         };
-        const fresh = current.filter((node) => !baseline.includes(node));
+        // Parmak izi çok kümesi (multiset) farkı: başlangıçta var olup
+        // şimdi olmayan her parmak izi kayıptır. Yeni düğüm + aynı içerik
+        // kayıp sayılmaz; eski görsel silinip yerine yenisi gelse bile
+        // kayıp görünür (toplam sayı aynı kalsa da).
+        const baselineFingerprints = probe && Array.isArray(probe.baselineFingerprints)
+          ? probe.baselineFingerprints
+          : null;
+        let fresh;
+        if (baselineFingerprints) {
+          const remaining = new Map();
+          for (const fingerprint of baselineFingerprints) {
+            remaining.set(fingerprint, (remaining.get(fingerprint) || 0) + 1);
+          }
+          fresh = [];
+          for (const node of current) {
+            const fingerprint = quizlabAttachmentFingerprint(node);
+            const available = remaining.get(fingerprint) || 0;
+            if (available > 0) remaining.set(fingerprint, available - 1);
+            else fresh.push(node);
+          }
+          lostAttachments = [...remaining.values()].reduce((sum, count) => sum + count, 0);
+        } else {
+          // Parmak izi kaydı yoksa (savunma): düğüm kimliğine düşülür.
+          const baseline = probe && Array.isArray(probe.baselineElements) ? probe.baselineElements : [];
+          fresh = current.filter((node) => !baseline.includes(node));
+          lostAttachments = baseline.filter(
+            (node) => !node.isConnected || !scopeRoot.contains(node)
+          ).length;
+        }
         newAttachments = fresh.length;
         fileLinkedNewAttachments = fresh.filter(isFileLinked).length;
         newBlobAttachments = fresh.filter((node) => node.tagName === 'IMG').length;
-        lostAttachments = baseline.filter(
-          (node) => !node.isConnected || !scopeRoot.contains(node)
-        ).length;
       } catch (_) {}
     }
     let files = 0;
@@ -371,6 +536,8 @@ function probeStateExpression(
     return {
       ready: Boolean(probe && el && scopeRoot),
       change: probe ? probe.change : 0,
+      matchedChange: probe ? (probe.matchedChange || 0) : 0,
+      foreignChange: probe ? (probe.foreignChange || 0) : 0,
       files: Math.max(files, probe ? (probe.filesAtChange || 0) : 0),
       attachments,
       newAttachments,
@@ -390,6 +557,9 @@ function cleanupProbeExpression(probeToken: string): string {
     if (probe) {
       if (probe.handler && el) {
         try { el.removeEventListener('change', probe.handler); } catch (_) {}
+      }
+      if (probe.inputHandler && el) {
+        try { el.removeEventListener('input', probe.inputHandler); } catch (_) {}
       }
       if (probe.observer) {
         try { probe.observer.disconnect(); } catch (_) {}
@@ -452,6 +622,7 @@ async function applyImageViaCdpUnlocked(
     // Benzersiz aktarım kimliği dosya adına da işlenir: aynı adlı eski bir
     // ek, yeni aktarımın dosya adı kanıtı olamaz.
     const fileName = `quizlab-${uploadToken.replaceAll('-', '').slice(0, 12)}.${MIME_TO_EXTENSION[decoded.mimeType] ?? 'bin'}`
+    const fileExtension = (fileName.split('.').at(-1) || '').toLowerCase()
     directory = cdpUploadDirectory(randomUUID())
     const filePath = `${directory}/${fileName}`
     try {
@@ -470,7 +641,13 @@ async function applyImageViaCdpUnlocked(
     try {
       // Probe etiket + dinleyici yazar: mutasyon sayılır.
       probe = (await session.evaluateMutating(
-        probeFileInputExpression(probeToken, composerToken, fileName)
+        probeFileInputExpression(
+          probeToken,
+          composerToken,
+          fileName,
+          decoded.mimeType,
+          fileExtension
+        )
       )) as FileInputProbe
     } catch (error) {
       if (isSessionUnverified(request.viewId, error)) {
@@ -563,11 +740,13 @@ async function applyImageViaCdpUnlocked(
       try {
         // Durum okuması yeniden oluşan girişi yeniden etiketleyebilir.
         const state = (await session.evaluateMutating(
-          probeStateExpression(probeToken, composerToken, fileName)
+          probeStateExpression(probeToken, composerToken, fileName, decoded.mimeType, fileExtension)
         )) as
           | {
               ready?: boolean
               change?: number
+              matchedChange?: number
+              foreignChange?: number
               files?: number
               attachments?: number
               newAttachments?: number
@@ -580,28 +759,42 @@ async function applyImageViaCdpUnlocked(
         lastChangeCount = state?.change ?? lastChangeCount
         if (state?.ready && typeof state.attachments === 'number') {
           // Kayıp, kalıcı durum üzerinden değerlendirilir: çerçeve yeniden
-          // oluştururken öğe anlık kopup geri yerleşebilir ya da eşdeğer
-          // yeni düğümle değişebilir. Kimlik kopması tek başına veto
-          // değildir; ek sayısındaki azalma kalıcı kaybın göstergesidir
+          // oluştururken ek anlık kaybolup aynı parmak iziyle geri
+          // yerleşebilir; düğüm kimliğinin değişmesi tek başına veto
+          // değildir. Parmak izi kaybı ya da ek sayısındaki azalma kalıcı
+          // kaybın göstergesidir: yeni görsel eskiyi yerine geçse bile
+          // toplam sayı aynı kaldığından sayı tek başına yetmez
           // (bu gönderimin dosyalarının kalıcılığı ayrıca pipeline'da
           // dosya adıyla submit öncesi denetlenir).
-          hasAttachmentLoss = state.attachments < baselineAttachments
-          // Kimlik tabanlı kanıt: yeni ek bu dosyayla ilişkili olmalı
+          hasAttachmentLoss =
+            (state.lostAttachments ?? 0) > 0 || state.attachments < baselineAttachments
+          // Dosya kanıtı: bu girişin değişimi aktarılan dosyayla eşleşmeli
+          // ya da okunabilir yabancı dosya içermemelidir. Çerçeve dosyayı
+          // olayda hemen temizlediyse yabancı kayıt da olmaz; genel
+          // `change` o durumda kapıyı açar (dosya adı göstermeyen
+          // platformların aktarımı bozulmaz). Okunabilir yabancı dosya
+          // görüldüyse eşleşme olsa bile kanıt sayılmaz: giriş sonrasında
+          // başka dosyayla değiştirilmiş olabilir.
+          const matchedChange =
+            typeof state.matchedChange === 'number' ? state.matchedChange : (state.change ?? 0)
+          const foreignChange = typeof state.foreignChange === 'number' ? state.foreignChange : 0
+          const hasFileChangeEvidence =
+            foreignChange === 0 && (matchedChange > 0 || (state.change ?? 0) > 0)
+          // Parmak izi tabanlı kanıt: yeni ek bu dosyayla ilişkili olmalı
           // (dosya adı referansı) ya da benzersiz dosya adı sonradan görünmeli.
           const hasFileLinkedNew = (state.fileLinkedNewAttachments ?? 0) > 0
           const hasNewFilename = state.filenamePresent === true && !baselineFilenamePresent
-          // Kimlik tabanlı kanıt: başlangıç listesinde olmayan yeni blob
-          // önizleme + toplam ek sayısının başlangıca göre artması +
-          // bu girişin change olayı birlikte istenir. Genel sayı artışı
-          // tek başına değildir (yeni öğe kimliği şartı var); yalnızca
-          // yeniden oluşturma değişimi (sayı artmadan kimlik yenilenmesi)
-          // kanıt sayılmaz. `files` şartı aranmaz: bazı çerçeveler change
-          // işleyicisinde girişi hemen temizler. Kayıp varsa aşağıdaki
-          // attachment_lost vetosu kanıtı her durumda uncertain'a çevirir.
+          // Yeni blob önizleme: başlangıç parmak izlerinde olmayan yeni
+          // görsel + toplam ek sayısının başlangıca göre artması +
+          // yukarıdaki dosya değişim kanıtı birlikte istenir; genel sayı
+          // artışı tek başına değildir. Yalnızca yeniden oluşturma
+          // değişimi (sayı artmadan parmak izi yenilenmesi) kanıt sayılmaz.
+          // Kayıp varsa kanıt bu yoklamada kabul edilmez; sonraki
+          // yoklamalarda kayıp sürerse sonuç `attachment_lost` olur.
           const hasIdentifiedNewBlob =
             (state.newBlobAttachments ?? 0) > 0 && state.attachments > baselineAttachments
           const hasEvidenceKind = hasFileLinkedNew || hasNewFilename || hasIdentifiedNewBlob
-          if ((state.change ?? 0) > 0 && hasEvidenceKind) {
+          if (hasFileChangeEvidence && hasEvidenceKind && !hasAttachmentLoss) {
             hasAttachmentEvidence = true
             break
           }
