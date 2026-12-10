@@ -150,7 +150,7 @@ const PACKET_RETRY = 'retry'
 /** The request never reached the app. */
 const PACKET_UNREACHABLE = 'unreachable'
 
-let connected = false
+let isConnected = false
 let cookieDebounceTimer = null
 const changedDomains = new Set()
 let bridgeSecret = null
@@ -161,9 +161,9 @@ let profileName = DEFAULT_PROFILE_NAME
 /** The permanent number QuizLab assigned to this profile, when it knows it. */
 let profileNumber = null
 /** Whether QuizLab removed this profile; only the pair action can clear it. */
-let profileRevoked = false
+let isProfileRevoked = false
 /** Whether the app rejected the pairing code the worker currently holds. */
-let pairingInvalid = false
+let isPairingInvalid = false
 /** The profile the app last named as the cookie source. */
 let lastSelectedProfileId = null
 /** The app's selection revision this worker last saw. */
@@ -182,7 +182,7 @@ let tooLargeSiteIds = new Set()
 let outdatedState = null
 /** Whether the last answered site list named this profile as the source. */
 let lastSelectionWasSource = null
-let autoSync = true
+let isAutoSyncEnabled = true
 /** What the last push sent, so that the same state is not sent twice. */
 let lastPush = null
 let pendingSend = Promise.resolve(SYNC_OK)
@@ -193,7 +193,7 @@ let alarmSwitch = Promise.resolve()
 /** The timer of a packet the app asked to retry. */
 let retryTimer = null
 /** Whether the pairing probe is running with a code the worker does not own yet. */
-let pairingInFlight = false
+let isPairingInFlight = false
 /** The pairing requests that are running, one at a time. */
 let pairingQueue = Promise.resolve()
 /** The last write of the changed-domain queue. */
@@ -322,7 +322,7 @@ async function applyActionIdentity() {
   if (!chrome.action) return
   try {
     const build = EXTENSION_ENVIRONMENT === 'dev' ? ' (Dev)' : ''
-    const revoked = profileRevoked ? " — QuizLab'dan kaldırıldı" : ''
+    const revoked = isProfileRevoked ? " — QuizLab'dan kaldırıldı" : ''
     const title = profileName
       ? `Quizlab Site Sessions${build} — ${profileName}${revoked}`
       : `Quizlab Site Sessions${build}${revoked}`
@@ -434,7 +434,7 @@ async function readPersistedState() {
       }
     }
     if (stored.pairingInvalid === true) {
-      pairingInvalid = true
+      isPairingInvalid = true
     }
     if (Array.isArray(stored.tooLargeSiteIds)) {
       tooLargeSiteIds = new Set(stored.tooLargeSiteIds.filter((id) => typeof id === 'string'))
@@ -449,7 +449,7 @@ async function readPersistedState() {
       lastSelectionVersion = stored.lastSelectionVersion
     }
     if (stored.profileRevoked === true) {
-      profileRevoked = true
+      isProfileRevoked = true
     }
     if (Array.isArray(stored[SELECTOR_SITES_KEY])) {
       selectorSites = normalizeSelectorSites(stored[SELECTOR_SITES_KEY])
@@ -474,9 +474,9 @@ async function readPersistedState() {
       'bridgeSecret',
       'profileRevoked'
     ])
-    autoSync = preferences.autoSync !== false
+    isAutoSyncEnabled = preferences.autoSync !== false
     if (preferences.profileRevoked === true) {
-      profileRevoked = true
+      isProfileRevoked = true
     }
     // The session copy is the most recent one: the same worker wrote it after
     // the app verified the code, and it survives a worker restart. The local
@@ -560,7 +560,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
       // A result produced while the pairing probe runs — or with a code the
       // worker no longer holds — says nothing about the current pairing. A
       // wrong code or a re-pairing must not disconnect a working extension.
-      if (pairingInFlight || requestCode !== bridgeSecret) return
+      if (isPairingInFlight || requestCode !== bridgeSecret) return
       if (result === SYNC_REVOKED) return
       if (result === SYNC_UNREACHABLE || result === SYNC_UNAUTHORIZED) {
         // Re-enter scan mode when the bridge is gone so the reconnect loop
@@ -640,7 +640,7 @@ function wakeUpHosts() {
 /** The hosts the wake-up listens for at the moment. */
 let wakeUpFilter = []
 /** Whether the wake-up is registered at all. */
-let wakeUpRegistered = false
+let isWakeUpRegistered = false
 
 /**
  * Wakes the worker up when the user visits a site of the app.
@@ -651,11 +651,11 @@ let wakeUpRegistered = false
  */
 function applyWakeUpFilter() {
   const hosts = wakeUpHosts()
-  if (wakeUpRegistered && hosts.length === wakeUpFilter.length) {
+  if (isWakeUpRegistered && hosts.length === wakeUpFilter.length) {
     if (hosts.every((host, index) => host === wakeUpFilter[index])) return
   }
   wakeUpFilter = hosts
-  wakeUpRegistered = true
+  isWakeUpRegistered = true
   try {
     chrome.webNavigation.onCompleted.removeListener(onNavigationCompleted)
     chrome.webNavigation.onCompleted.addListener(onNavigationCompleted, {
@@ -674,14 +674,15 @@ function applyWakeUpFilter() {
 if (chrome.runtime?.onMessage?.addListener) {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type === 'set_auto_sync') {
-      const enabled = message.enabled === true
+      const isEnabled = message.enabled === true
       stateReady
         .then(async () => {
           // The preference is written before the worker behaves differently:
           // a failed write used to leave the worker mirroring (or not
           // mirroring) a state that the next restart would not read.
           try {
-            if (autoSync !== enabled) await chrome.storage.local.set({ autoSync: enabled })
+            if (isAutoSyncEnabled !== isEnabled)
+              await chrome.storage.local.set({ autoSync: isEnabled })
           } catch (error) {
             console.warn(
               '[Quizlab Bridge] The automatic sync preference could not be saved:',
@@ -689,8 +690,8 @@ if (chrome.runtime?.onMessage?.addListener) {
             )
             return { success: false, settingsSaved: false }
           }
-          autoSync = enabled
-          const result = await queueSend(enabled ? { resync: true } : {})
+          isAutoSyncEnabled = isEnabled
+          const result = await queueSend(isEnabled ? { resync: true } : {})
           // `success` is about the transfer; `settingsSaved` says the choice
           // itself is on disk. The popup reports the two separately.
           return { success: result === SYNC_OK, result, settingsSaved: true }
@@ -703,8 +704,12 @@ if (chrome.runtime?.onMessage?.addListener) {
     }
     if (message?.type === 'sync_now') {
       queueSend({ forceAll: true, targetId: message.targetId })
-        .then((result) => sendResponse({ success: result === SYNC_OK, result, autoSync }))
-        .catch((error) => sendResponse({ success: false, error: errorMessage(error), autoSync }))
+        .then((result) =>
+          sendResponse({ success: result === SYNC_OK, result, autoSync: isAutoSyncEnabled })
+        )
+        .catch((error) =>
+          sendResponse({ success: false, error: errorMessage(error), autoSync: isAutoSyncEnabled })
+        )
       return true
     }
     if (message?.type === 'set_profile_name') {
@@ -714,7 +719,7 @@ if (chrome.runtime?.onMessage?.addListener) {
       const name = normalizeProfileName(message.name)
       stateReady
         .then(async () => {
-          if (profileRevoked) return { success: false, error: 'profile_revoked' }
+          if (isProfileRevoked) return { success: false, error: 'profile_revoked' }
           if (!bridgeSecret || !bridgePort) return { success: false, error: 'bridge_unreachable' }
           const result = await requestProfileName(name, bridgePort, bridgeSecret)
           if (result.outcome === 'revoked') {
@@ -753,7 +758,7 @@ if (chrome.runtime?.onMessage?.addListener) {
             // is the proof that it holds this code. Whether the following
             // import succeeds is a separate result: pairing and transfer are
             // not the same success.
-            pairingInFlight = true
+            isPairingInFlight = true
             try {
               let result = await scanForBridge({
                 force: true,
@@ -761,8 +766,8 @@ if (chrome.runtime?.onMessage?.addListener) {
                 resync: true,
                 secret: code
               })
-              let repaired = false
-              let repairedSettingsSaved = true
+              let hasBeenRepaired = false
+              let isRepairedSettingsSaved = true
               if (result === SYNC_REVOKED) {
                 // The app removed this profile. A normal request cannot clear
                 // that; the explicit pair the user started repairs it first.
@@ -773,8 +778,8 @@ if (chrome.runtime?.onMessage?.addListener) {
                 if (repair.outcome !== 'ok') {
                   return { success: false, error: 'repair_failed' }
                 }
-                repaired = true
-                repairedSettingsSaved = repair.settingsSaved !== false
+                hasBeenRepaired = true
+                isRepairedSettingsSaved = repair.settingsSaved !== false
                 result = await scanForBridge({
                   force: true,
                   resync: true,
@@ -787,18 +792,20 @@ if (chrome.runtime?.onMessage?.addListener) {
               if (result === SYNC_UNREACHABLE) {
                 return { success: false, error: 'bridge_unreachable' }
               }
-              const settingsSaved = repaired ? repairedSettingsSaved : await rememberSecret(code)
+              const settingsSaved = hasBeenRepaired
+                ? isRepairedSettingsSaved
+                : await rememberSecret(code)
               return {
                 success: true,
                 result,
                 settingsSaved,
-                repaired,
+                repaired: hasBeenRepaired,
                 // Pairing worked, but the app intends to import from another
                 // Chrome profile. The popup tells the user to select this one.
                 notSelected: lastSelectionWasSource === false
               }
             } finally {
-              pairingInFlight = false
+              isPairingInFlight = false
             }
           })
         )

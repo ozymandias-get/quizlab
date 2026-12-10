@@ -6,7 +6,7 @@
  * Loaded by `background.js` with `importScripts` at the exact point this code
  * used to sit inline (after the cookie-sync pipeline, before the
  * magic-selector import), so declaration order is unchanged. Both files share
- * one global lexical scope in the worker: the mutable state (`connected`,
+ * one global lexical scope in the worker: the mutable state (`isConnected`,
  * `scanInFlight`, `pendingSend`, ...) and helpers such as `persistState` /
  * `sendCookiesToApp` stay declared in `background.js` (or the pipeline file
  * loaded right before this one); this file only adds declarations and must
@@ -38,7 +38,7 @@ function queueSend(options) {
  * validate its own code against an unchanged connection, and a later request
  * must not restore the port or the instance a successful earlier one
  * committed. Serializing the whole task — not only the scan it uses — keeps
- * `pairingInFlight` truthful and each response tied to its own code.
+ * `isPairingInFlight` truthful and each response tied to its own code.
  */
 function runPairing(task) {
   const run = pairingQueue.catch(() => undefined).then(task)
@@ -63,7 +63,7 @@ function switchAlarmMode(mode) {
     .catch(() => undefined)
     .then(async () => {
       if (mode === 'scan') {
-        connected = false
+        isConnected = false
         await chrome.alarms.clear(HEARTBEAT_ALARM).catch(() => false)
         // The scan alarm is periodic as well: a scan that cannot re-arm itself
         // (a worker killed mid-scan) would otherwise stop the reconnect loop.
@@ -72,7 +72,7 @@ function switchAlarmMode(mode) {
           periodInMinutes: SCAN_INTERVAL_MS / 60000
         })
       } else {
-        connected = true
+        isConnected = true
         await chrome.alarms.clear(SCAN_ALARM).catch(() => false)
         await chrome.alarms.create(HEARTBEAT_ALARM, { periodInMinutes: POLL_INTERVAL_MIN })
       }
@@ -84,22 +84,22 @@ function switchAlarmMode(mode) {
 function enterScanMode() {
   // A removed profile does not keep a reconnect loop alive. A scan that was
   // already in flight when the removal was learned must not re-arm it.
-  if (profileRevoked) return enterRevokedMode()
+  if (isProfileRevoked) return enterRevokedMode()
   // RULE: Always keep a scan alarm active when disconnected. This ensures the
   // service worker can be woken by the alarm system.
   return switchAlarmMode('scan')
 }
 
 function setupHeartbeat() {
-  if (profileRevoked) return enterRevokedMode()
+  if (isProfileRevoked) return enterRevokedMode()
   // RULE: Always keep a heartbeat alarm active when connected.
   return switchAlarmMode('heartbeat')
 }
 
 /** Remembers whether the app rejected the pairing code of this worker. */
 async function setPairingInvalid(invalid) {
-  if (pairingInvalid === invalid) return
-  pairingInvalid = invalid
+  if (isPairingInvalid === invalid) return
+  isPairingInvalid = invalid
   await persistState({ pairingInvalid: invalid })
 }
 
@@ -108,7 +108,7 @@ function enterRevokedMode() {
   const next = alarmSwitch
     .catch(() => undefined)
     .then(async () => {
-      connected = false
+      isConnected = false
       await chrome.alarms.clear(HEARTBEAT_ALARM).catch(() => false)
       await chrome.alarms.clear(SCAN_ALARM).catch(() => false)
     })
@@ -124,11 +124,11 @@ function enterRevokedMode() {
  * a worker and browser restart, and only a successful repair clears it.
  */
 async function setProfileRevoked(revoked) {
-  if (profileRevoked === revoked) {
+  if (isProfileRevoked === revoked) {
     if (revoked) await enterRevokedMode()
     return
   }
-  profileRevoked = revoked
+  isProfileRevoked = revoked
   await persistState({ profileRevoked: revoked })
   // The removal must survive a browser restart, not only a worker restart.
   try {
@@ -154,7 +154,7 @@ async function setProfileRevoked(revoked) {
  * Only one scan runs at a time. The worker is started by six different events
  * (the module load, `onInstalled`, `onStartup`, the scan alarm, a navigation
  * wake-up and the pairing action) and several of them can fire together. Two
- * scans would each pick a port, each write `connected` and each switch the
+ * scans would each pick a port, each write `isConnected` and each switch the
  * alarms, so the one that finishes last would decide the connection state.
  * Every caller shares the scan that is running instead.
  *
@@ -186,7 +186,7 @@ async function waitForScan(settings) {
 async function performScan(settings) {
   await stateReady
   // A revoked profile does not scan or retry. The pair action repairs it first.
-  if (profileRevoked) return SYNC_REVOKED
+  if (isProfileRevoked) return SYNC_REVOKED
   // A pairing scan signs with its candidate; every other scan signs with the
   // committed code.
   const secret = requestSecret(settings.secret)
@@ -216,12 +216,12 @@ async function performScan(settings) {
       const candidatePort = port
       const candidateInstanceId =
         typeof health.instanceId === 'string' ? health.instanceId : bridgeInstanceId
-      const justConnected = candidateInstanceId !== bridgeInstanceId
+      const hasJustConnected = candidateInstanceId !== bridgeInstanceId
 
       const result = await queueSend({
         port: candidatePort,
         instanceId: candidateInstanceId,
-        connect: justConnected,
+        connect: hasJustConnected,
         secret,
         // A pairing is the user asking for the sessions: it pushes the sites
         // even when this bridge already had them.
@@ -268,7 +268,7 @@ async function performScan(settings) {
 /** Pushes the site whose cookie changed. */
 async function handleCookieChange(changeInfo) {
   await stateReady
-  if (profileRevoked) return
+  if (isProfileRevoked) return
   if (!changeInfo || !changeInfo.cookie) return
   const domain = changeInfo.cookie.domain
   if (typeof domain !== 'string' || !domain) return

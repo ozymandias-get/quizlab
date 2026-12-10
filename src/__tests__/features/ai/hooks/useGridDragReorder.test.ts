@@ -23,7 +23,7 @@ function makeDragEvent(overrides: Partial<ReactDragEvent> = {}): ReactDragEvent 
 }
 
 describe('useGridDragReorder', () => {
-  describe('handleDragStart', () => {
+  describe('when a drag starts', () => {
     it('stores the dragged item id in the ref', () => {
       const { result } = renderHook(() => useGridDragReorder(['a', 'b', 'c'], vi.fn()))
       act(() => {
@@ -51,7 +51,7 @@ describe('useGridDragReorder', () => {
     })
   })
 
-  describe('handleDragOver', () => {
+  describe('when dragging over an item', () => {
     it('calls preventDefault and sets dropEffect to "move" when dragging a grid item', () => {
       const { result } = renderHook(() => useGridDragReorder(['a', 'b', 'c'], vi.fn()))
       const event = makeDragEvent()
@@ -75,7 +75,7 @@ describe('useGridDragReorder', () => {
     })
   })
 
-  describe('handleDrop', () => {
+  describe('on drop', () => {
     it('reorders items: moves "a" to where "c" is', () => {
       const onReorder = vi.fn()
       const { result } = renderHook(() => useGridDragReorder(['a', 'b', 'c'], onReorder))
@@ -163,7 +163,7 @@ describe('useGridDragReorder', () => {
     })
   })
 
-  describe('handleDragEnd', () => {
+  describe('when a drag ends', () => {
     it('clears refs on drag end', () => {
       const { result } = renderHook(() => useGridDragReorder(['a', 'b'], vi.fn()))
 

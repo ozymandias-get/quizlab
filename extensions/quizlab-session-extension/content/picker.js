@@ -176,16 +176,16 @@
 
   function getTheme() {
     let isLight = false
-    let reducedMotion = false
+    let isReducedMotion = false
     try {
       isLight = window.matchMedia?.('(prefers-color-scheme: light)').matches === true
-      reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+      isReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
     } catch {
       // Default to dark theme and normal motion.
     }
     if (isLight) {
       return {
-        reducedMotion,
+        reducedMotion: isReducedMotion,
         bg: '#ffffff',
         surface: '#f4f4f6',
         text: '#23242a',
@@ -206,7 +206,7 @@
       }
     }
     return {
-      reducedMotion,
+      reducedMotion: isReducedMotion,
       bg: '#18181c',
       surface: '#232328',
       text: '#f4f4f5',

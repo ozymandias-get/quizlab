@@ -39,7 +39,7 @@ describe('usePrompts', () => {
     })
   })
 
-  describe('addPrompt', () => {
+  describe('when a prompt is added', () => {
     it('adds a new custom prompt and selects it', () => {
       const { result } = renderHook(() => usePrompts())
 
@@ -100,7 +100,7 @@ describe('usePrompts', () => {
     })
   })
 
-  describe('deletePrompt', () => {
+  describe('when a prompt is deleted', () => {
     it('removes a custom prompt by id', () => {
       const { result } = renderHook(() => usePrompts())
 
@@ -152,7 +152,7 @@ describe('usePrompts', () => {
     })
   })
 
-  describe('selectPrompt', () => {
+  describe('when a prompt is selected', () => {
     it('selects a prompt by id', async () => {
       const { result } = renderHook(() => usePrompts())
 
@@ -186,7 +186,7 @@ describe('usePrompts', () => {
     })
   })
 
-  describe('clearSelection', () => {
+  describe('when the selection is cleared', () => {
     it('clears the selected prompt', () => {
       const { result } = renderHook(() => usePrompts())
 

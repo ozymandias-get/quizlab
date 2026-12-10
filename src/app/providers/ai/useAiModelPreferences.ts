@@ -66,7 +66,7 @@ export function useAiModelPreferences({
     defaultAiId,
     allAiIds
   )
-  const [autoSend, setAutoSend, toggleAutoSend] = useLocalStorageBoolean(
+  const [isAutoSend, setAutoSend, toggleAutoSend] = useLocalStorageBoolean(
     STORAGE_KEYS.AUTO_SEND_ENABLED,
     false
   )
@@ -142,7 +142,7 @@ export function useAiModelPreferences({
     toggleFavoriteModel,
     defaultAiModel,
     setDefaultAiModel,
-    autoSend,
+    autoSend: isAutoSend,
     setAutoSend,
     toggleAutoSend,
     storedTabs,

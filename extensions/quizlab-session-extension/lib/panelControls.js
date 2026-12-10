@@ -342,8 +342,8 @@ async function initImportControls() {
   syncBtn.dataset.initialized = 'true'
   const area = chrome.storage?.local
   const stored = area ? await area.get(['autoSync']) : {}
-  let savedAutoSync = stored?.autoSync !== false
-  if (auto) auto.checked = savedAutoSync
+  let isSavedAutoSyncEnabled = stored?.autoSync !== false
+  if (auto) auto.checked = isSavedAutoSyncEnabled
   if (siteSelect) {
     const targets = await readTargets()
     for (const target of targets || []) {
@@ -358,19 +358,19 @@ async function initImportControls() {
     feedback.textContent = text
     feedback.dataset.state = isSuccess ? 'success' : 'error'
   }
-  let autoSyncPending = false
+  let isAutoSyncPending = false
   const applyAutoSync = (value) => {
-    savedAutoSync = value
+    isSavedAutoSyncEnabled = value
     if (auto) auto.checked = value
   }
 
   auto?.addEventListener('change', () => {
-    if (!auto || autoSyncPending) return
+    if (!auto || isAutoSyncPending) return
     const next = auto.checked
-    autoSyncPending = true
+    isAutoSyncPending = true
     auto.disabled = true
     const settle = () => {
-      autoSyncPending = false
+      isAutoSyncPending = false
       auto.disabled = false
     }
     try {
@@ -378,7 +378,7 @@ async function initImportControls() {
         const error = chrome.runtime.lastError
         settle()
         if (error || response?.settingsSaved !== true) {
-          auto.checked = savedAutoSync
+          auto.checked = isSavedAutoSyncEnabled
           showFeedback('Eşitleme ayarı kaydedilemedi.', false)
           return
         }
@@ -389,7 +389,7 @@ async function initImportControls() {
       })
     } catch (error) {
       settle()
-      auto.checked = savedAutoSync
+      auto.checked = isSavedAutoSyncEnabled
       console.warn('[Quizlab Panel] The automatic sync setting failed:', errorMessage(error))
       showFeedback('Eşitleme ayarı kaydedilemedi.', false)
     }

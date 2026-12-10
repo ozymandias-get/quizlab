@@ -103,7 +103,7 @@ async function postPacket(packet, port, secret) {
     } catch {
       result = null
     }
-    const retryable = result?.retryable === true
+    const isRetryable = result?.retryable === true
 
     if (!response.ok) {
       console.warn(
@@ -114,7 +114,7 @@ async function postPacket(packet, port, secret) {
       )
       // A server error is transient; a refusal with an explicit retry flag is
       // a round the app has already replaced.
-      if (response.status >= 500 || retryable) return PACKET_RETRY
+      if (response.status >= 500 || isRetryable) return PACKET_RETRY
       return PACKET_REFUSED
     }
 
@@ -140,7 +140,7 @@ async function postPacket(packet, port, secret) {
       }
       // The app took the packet but the session was not written. A retry is
       // worth it only when the app says so; a failed rollback is final.
-      return retryable ? PACKET_RETRY : PACKET_REFUSED
+      return isRetryable ? PACKET_RETRY : PACKET_REFUSED
     }
 
     // An app that predates the `accepted`/`importSucceeded` fields answers
@@ -150,7 +150,7 @@ async function postPacket(packet, port, secret) {
       return packet.status === 'ok' ? PACKET_SENT : PACKET_ACCEPTED
     }
     if (result && result.success === false && packet.status !== 'ok') return PACKET_ACCEPTED
-    return retryable ? PACKET_RETRY : PACKET_REFUSED
+    return isRetryable ? PACKET_RETRY : PACKET_REFUSED
   } catch (error) {
     console.warn(
       '[Quizlab Bridge] The packet of',
@@ -319,7 +319,7 @@ function scheduleRetry() {
 async function reportOutdatedOnce(list, port, secret) {
   const key = `${list.protocolVersion}:${targetsFingerprint(list.targets)}`
   if (outdatedState === key) return
-  let delivered = true
+  let isDelivered = true
   for (const target of list.targets) {
     const outcome = await postPacket(
       { targetId: target.siteId, status: 'permission_missing', cookies: [] },
@@ -328,9 +328,9 @@ async function reportOutdatedOnce(list, port, secret) {
     )
     // The app answers with a refusal: it does not understand the packet. The
     // report still went through, so it is not repeated.
-    if (outcome === PACKET_UNREACHABLE) delivered = false
+    if (outcome === PACKET_UNREACHABLE) isDelivered = false
   }
-  if (!delivered) {
+  if (!isDelivered) {
     console.warn(
       '[Quizlab Bridge] The app was not told about the old protocol; the report is repeated'
     )
@@ -371,7 +371,7 @@ async function sendCookiesToApp(options) {
   await stateReady
   // A removed profile has nothing to deliver. Even its valid signature cannot
   // register it again; only the explicit pair action re-pairs it.
-  if (profileRevoked) return SYNC_REVOKED
+  if (isProfileRevoked) return SYNC_REVOKED
 
   const port = typeof settings.port === 'number' ? settings.port : bridgePort
   if (!port) return SYNC_UNREACHABLE
@@ -428,7 +428,7 @@ async function sendCookiesToApp(options) {
   const selectionVersion = list.selectionVersion
   // The revision catches A -> B -> A between two polls: the profile sees that
   // the source changed even though it is selected again by the time it asks.
-  const selectionChanged =
+  const hasSelectionChanged =
     isSelected && (lastSelectedProfileId !== profileId || lastSelectionVersion !== selectionVersion)
 
   if (!isSelected) {
@@ -459,7 +459,7 @@ async function sendCookiesToApp(options) {
     if (!settings.targetId) pendingSiteIds.clear()
   }
 
-  if (!autoSync && settings.forceAll !== true) {
+  if (!isAutoSyncEnabled && settings.forceAll !== true) {
     // Auto-sync is off, so the selection markers are deliberately left alone:
     // when the user syncs manually or turns auto-sync back on, the profile
     // still sees that it has not pushed since it became the source.
@@ -474,12 +474,12 @@ async function sendCookiesToApp(options) {
   lastSelectionVersion = selectionVersion
 
   const fingerprint = targetsFingerprint(list.targets)
-  const changed =
-    selectionChanged ||
+  const hasChanged =
+    hasSelectionChanged ||
     list.configVersion !== lastConfigVersion ||
     fingerprint !== targetsFingerprint(knownTargets)
 
-  if (changed || settings.forceAll === true || settings.resync === true) {
+  if (hasChanged || settings.forceAll === true || settings.resync === true) {
     // The app asked for something else than it did the last time: a site whose
     // packet did not fit gets another chance, because the user may have
     // changed something in the app.
@@ -491,7 +491,7 @@ async function sendCookiesToApp(options) {
   // became the selected one — all of them.
   const wanted = new Set(pendingSiteIds)
   for (const target of list.targets) {
-    if (changed || selectionChanged || settings.forceAll === true) wanted.add(target.siteId)
+    if (hasChanged || hasSelectionChanged || settings.forceAll === true) wanted.add(target.siteId)
     for (const changedDomain of changedDomainsForSend) {
       if (targetCoversDomain(target, changedDomain)) {
         // A changed cookie can make a previously oversized packet smaller.
@@ -526,7 +526,7 @@ async function sendCookiesToApp(options) {
   )
   if (settings.forceAll === true && targets.length === 0) return SYNC_REFUSED
   if (targets.length === 0) {
-    if (changed) {
+    if (hasChanged) {
       lastConfigVersion = list.configVersion
       knownTargets = list.targets
       applyWakeUpFilter()
@@ -558,15 +558,15 @@ async function sendCookiesToApp(options) {
     // The automatic cookie poll never does: it only uses a tab the user already
     // has open, so a background cookie change cannot open tabs behind them.
     allowTemporaryTab:
-      settings.forceAll === true || Boolean(settings.targetId) || changed || selectionChanged
+      settings.forceAll === true || Boolean(settings.targetId) || hasChanged || hasSelectionChanged
   })
-  if (changed) {
+  if (hasChanged) {
     lastConfigVersion = list.configVersion
     knownTargets = list.targets
     applyWakeUpFilter()
   }
-  const incomplete = summary.refused > 0 || summary.retry > 0 || summary.tooLarge > 0
-  if (!incomplete && targets.length === list.targets.length) {
+  const isIncomplete = summary.refused > 0 || summary.retry > 0 || summary.tooLarge > 0
+  if (!isIncomplete && targets.length === list.targets.length) {
     // The whole state reached the bridge: it does not have to be sent again.
     lastPush = {
       instanceId,
@@ -584,7 +584,7 @@ async function sendCookiesToApp(options) {
     lastSelectionVersion
   })
 
-  if (incomplete) return SYNC_REFUSED
+  if (isIncomplete) return SYNC_REFUSED
   if (summary.imported === 0) {
     // Nothing was written. The row of the site says why; a "success" here would
     // tell the user a session was transferred that never existed.

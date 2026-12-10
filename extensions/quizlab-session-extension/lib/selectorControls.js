@@ -127,16 +127,16 @@ async function initSelectorControls() {
   const techBody = document.getElementById('selector-tech-body')
   const preview = document.getElementById('selector-preview')
 
-  let techOpen = false
+  let isTechOpen = false
   const setTechOpen = (open) => {
-    techOpen = open
+    isTechOpen = open
     if (techDetails) techDetails.dataset.open = open ? 'true' : 'false'
     if (techSummary) techSummary.setAttribute('aria-expanded', open ? 'true' : 'false')
     if (techBody) techBody.setAttribute('aria-hidden', open ? 'false' : 'true')
   }
 
   techSummary?.addEventListener('click', () => {
-    setTechOpen(!techOpen)
+    setTechOpen(!isTechOpen)
   })
 
   const setConnection = (text, tone) => {
@@ -171,10 +171,10 @@ async function initSelectorControls() {
 
   let tabId = null
   let currentHost = null
-  let currentPermission = true
+  let isCurrentPermissionGranted = true
   let currentSite = null
   let currentConnection = 'idle'
-  let pickStartInFlight = false
+  let isPickStartInFlight = false
   let refreshRevision = 0
 
   const showFeedback = (text, tone) => {
@@ -215,9 +215,9 @@ async function initSelectorControls() {
     if (emptyActionHandler) void emptyActionHandler()
   })
 
-  const renderFieldBadge = (element, status, supported) => {
+  const renderFieldBadge = (element, status, isSupported) => {
     if (!element) return
-    if (!supported) {
+    if (!isSupported) {
       element.textContent = 'Desteklenmiyor'
       element.dataset.tone = 'idle'
       element.title = 'Bu site bu alanı desteklemiyor.'
@@ -233,18 +233,18 @@ async function initSelectorControls() {
 
   const updateTargetCards = (site, connectionOk) => {
     const fields = Array.isArray(site?.fields) ? site.fields : []
-    const inputSupported = fields.includes('input')
-    const buttonSupported = fields.includes('button')
+    const isInputSupported = fields.includes('input')
+    const isButtonSupported = fields.includes('button')
     const inputState = site?.status?.input || 'missing'
     const buttonState = site?.status?.button || 'missing'
 
-    renderFieldBadge(inputStatus, inputState, inputSupported)
-    renderFieldBadge(buttonStatus, buttonState, buttonSupported)
+    renderFieldBadge(inputStatus, inputState, isInputSupported)
+    renderFieldBadge(buttonStatus, buttonState, isButtonSupported)
 
     const inputCard = pickInputBtn.closest('.saved-field-row')
     const buttonCard = pickButtonBtn.closest('.saved-field-row')
-    if (inputCard) inputCard.dataset.disabled = inputSupported ? 'false' : 'true'
-    if (buttonCard) buttonCard.dataset.disabled = buttonSupported ? 'false' : 'true'
+    if (inputCard) inputCard.dataset.disabled = isInputSupported ? 'false' : 'true'
+    if (buttonCard) buttonCard.dataset.disabled = isButtonSupported ? 'false' : 'true'
 
     pickInputBtn.textContent = REGISTERED_STATUSES.has(inputState)
       ? 'Alanı Yeniden Seç'
@@ -253,19 +253,19 @@ async function initSelectorControls() {
       ? 'Butonu Yeniden Seç'
       : 'Butonu Seç'
 
-    pickInputBtn.disabled = !connectionOk || !inputSupported || pickStartInFlight
-    pickButtonBtn.disabled = !connectionOk || !buttonSupported || pickStartInFlight
-    if (autoDetectBtn) autoDetectBtn.disabled = !connectionOk || pickStartInFlight
-    if (learnNormalBtn) learnNormalBtn.disabled = !connectionOk || pickStartInFlight
+    pickInputBtn.disabled = !connectionOk || !isInputSupported || isPickStartInFlight
+    pickButtonBtn.disabled = !connectionOk || !isButtonSupported || isPickStartInFlight
+    if (autoDetectBtn) autoDetectBtn.disabled = !connectionOk || isPickStartInFlight
+    if (learnNormalBtn) learnNormalBtn.disabled = !connectionOk || isPickStartInFlight
 
-    const pairSupported = inputSupported && buttonSupported
-    if (guidedCard) guidedCard.hidden = !pairSupported
+    const isPairSupported = isInputSupported && isButtonSupported
+    if (guidedCard) guidedCard.hidden = !isPairSupported
     if (pickPairBtn) {
       pickPairBtn.textContent =
         REGISTERED_STATUSES.has(inputState) && REGISTERED_STATUSES.has(buttonState)
           ? 'Tam Kurulumu Yeniden Yap'
           : 'Tam Kurulumu Başlat'
-      pickPairBtn.disabled = !connectionOk || !pairSupported || pickStartInFlight
+      pickPairBtn.disabled = !connectionOk || !isPairSupported || isPickStartInFlight
     }
 
     if (progressPill) {
@@ -395,7 +395,7 @@ async function initSelectorControls() {
       hideNextStep()
     }
     currentHost = nextHost
-    currentPermission = response.permission !== false
+    isCurrentPermissionGranted = response.permission !== false
     currentSite = response.site || null
     currentConnection = response.connection || 'unreachable'
 
@@ -406,7 +406,7 @@ async function initSelectorControls() {
 
     renderActiveSession(response.activeSession)
 
-    const supported = response.supported !== 'none'
+    const isSupported = response.supported !== 'none'
     const site = response.site
 
     if (site && !response.ambiguous && siteContext && siteLabel && hostLabel) {
@@ -427,7 +427,7 @@ async function initSelectorControls() {
       return
     }
 
-    if (currentConnection === 'unsupported' || !supported) {
+    if (currentConnection === 'unsupported' || !isSupported) {
       if (targetsWrap) targetsWrap.hidden = true
       showEmptyState('Sürüm desteklenmiyor', SELECTOR_TEXTS.emptyUnsupportedVersion, null, null)
       return
@@ -453,7 +453,7 @@ async function initSelectorControls() {
       return
     }
 
-    if (currentPermission === false && currentHost) {
+    if (isCurrentPermissionGranted === false && currentHost) {
       if (targetsWrap) targetsWrap.hidden = true
       const hostSnapshot = currentHost
       showEmptyState('İzin gerekli', SELECTOR_TEXTS.emptyPermission, 'Site İzni Ver', async () => {
@@ -481,7 +481,7 @@ async function initSelectorControls() {
   }
 
   const startPick = async (field, auto = false, learn = false) => {
-    if (pickStartInFlight) return
+    if (isPickStartInFlight) return
     if (field !== 'input' && field !== 'button' && field !== 'pair') return
 
     const triggerButton = auto
@@ -500,7 +500,7 @@ async function initSelectorControls() {
       else triggerButton.removeAttribute('aria-busy')
     }
 
-    pickStartInFlight = true
+    isPickStartInFlight = true
     setBusy(true)
     updateTargetCards(currentSite, currentConnection === 'ok')
 
@@ -520,7 +520,7 @@ async function initSelectorControls() {
         }
       }
 
-      if (currentPermission === false && currentHost) {
+      if (isCurrentPermissionGranted === false && currentHost) {
         try {
           const granted = await chrome.permissions.request({
             origins: [`https://${currentHost}/*`, `https://*.${currentHost}/*`]
@@ -529,7 +529,7 @@ async function initSelectorControls() {
             showFeedback(SELECTOR_TEXTS.permissionDeclined, 'error')
             return
           }
-          currentPermission = true
+          isCurrentPermissionGranted = true
         } catch (error) {
           console.warn(
             '[Quizlab Panel] The picker permission could not be requested:',
@@ -579,7 +579,7 @@ async function initSelectorControls() {
       }
     } finally {
       setBusy(false)
-      pickStartInFlight = false
+      isPickStartInFlight = false
       updateTargetCards(currentSite, currentConnection === 'ok')
     }
   }

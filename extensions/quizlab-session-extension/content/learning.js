@@ -142,19 +142,19 @@
   function buildFallbackPairEvidence(control, current) {
     const region = current.composerRegion
     const inputElement = current.inputElement
-    let sameComposerContainer = false
+    let isSameComposerContainer = false
     try {
-      sameComposerContainer = Boolean(
+      isSameComposerContainer = Boolean(
         region && (region === control || region.contains(control)) && region.contains(inputElement)
       )
     } catch {
-      sameComposerContainer = false
+      isSameComposerContainer = false
     }
-    let sameForm = false
+    let isSameForm = false
     try {
       const inputForm = inputElement && inputElement.closest('form, [role="form"]')
       const controlForm = control.closest('form, [role="form"]')
-      sameForm = Boolean(inputForm && controlForm && inputForm === controlForm)
+      isSameForm = Boolean(inputForm && controlForm && inputForm === controlForm)
       if (inputForm && controlForm && inputForm !== controlForm) {
         return {
           score: 0,
@@ -167,9 +167,9 @@
         }
       }
     } catch {
-      sameForm = false
+      isSameForm = false
     }
-    if (!sameComposerContainer) {
+    if (!isSameComposerContainer) {
       return {
         score: 0,
         rejected: true,
@@ -177,17 +177,17 @@
         commonAncestorDepth: 99,
         visualDistance: 9999,
         sameComposerContainer: false,
-        sameForm
+        sameForm: isSameForm
       }
     }
     return {
-      score: sameForm ? 80 : 70,
+      score: isSameForm ? 80 : 70,
       rejected: false,
-      signals: ['clicked_control', 'same_composer_region', ...(sameForm ? ['same_form'] : [])],
+      signals: ['clicked_control', 'same_composer_region', ...(isSameForm ? ['same_form'] : [])],
       commonAncestorDepth: 1,
       visualDistance: 0,
       sameComposerContainer: true,
-      sameForm
+      sameForm: isSameForm
     }
   }
 
@@ -281,13 +281,13 @@
     } catch {
       return false
     }
-    let contained = false
+    let isContained = false
     try {
-      contained = region === control || region.contains(control)
+      isContained = region === control || region.contains(control)
     } catch {
-      contained = false
+      isContained = false
     }
-    if (!contained) return false
+    if (!isContained) return false
     const signal = controlSignal(control)
     if (BLOCKED_CONTROL_PATTERN.test(signal)) return false
     if (ENGINE && typeof ENGINE.inferSendLikeControl === 'function') {
@@ -718,14 +718,14 @@
             // Streaming text inside an AI turn updates an element that already
             // existed when the send started; only a block outside the baseline
             // is new conversation evidence.
-            let insideExistingTurn = false
+            let isInsideExistingTurn = false
             try {
               const turn = element.closest(TURN_SELECTOR)
-              insideExistingTurn = Boolean(turn && attempt.baseline.turns.has(turn))
+              isInsideExistingTurn = Boolean(turn && attempt.baseline.turns.has(turn))
             } catch {
-              insideExistingTurn = false
+              isInsideExistingTurn = false
             }
-            if (insideExistingTurn) continue
+            if (isInsideExistingTurn) continue
             // A new block is only user-message evidence when it carries an
             // explicit user turn signal and the number of user turns grew by
             // exactly one. A re-rendered wrapper, a new assistant turn, a loading

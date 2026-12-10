@@ -226,11 +226,11 @@ function findSelectorSiteMatch(host, pathname) {
     return right.pathLength - left.pathLength
   })
   const best = ranked[0]
-  const storageConflict = selectorSites.some(
+  const hasStorageConflict = selectorSites.some(
     (other) => other.siteId !== best.site.siteId && other.hostname === best.site.hostname
   )
-  const ambiguous =
-    storageConflict ||
+  const isAmbiguous =
+    hasStorageConflict ||
     ranked.some(
       (entry) =>
         entry.tier === best.tier &&
@@ -238,7 +238,7 @@ function findSelectorSiteMatch(host, pathname) {
         entry.pathLength === best.pathLength &&
         entry.site.siteId !== best.site.siteId
     )
-  return { site: best.site, ambiguous }
+  return { site: best.site, ambiguous: isAmbiguous }
 }
 
 /** What the extension signs when it asks for the selector sites. */
@@ -455,10 +455,10 @@ async function resolveSelectorTarget(tabId, field) {
  */
 function selectorInjectionFailure(target, error) {
   const detail = errorMessage(error)
-  const denied = /cannot access|permission|not allowed|extensions gallery/i.test(detail)
+  const isPermissionDenied = /cannot access|permission|not allowed|extensions gallery/i.test(detail)
   return {
     success: false,
-    error: denied ? 'permission_missing' : 'cannot_inject',
+    error: isPermissionDenied ? 'permission_missing' : 'cannot_inject',
     hostname: target.host,
     origins: selectorOriginPatterns(target.host),
     detail
@@ -518,14 +518,14 @@ async function startSelectorPick(tabId, field, auto = false) {
   // injection is attempted and its error is classified. A pre-check would
   // refuse a pick that Chrome would have allowed.
   const previous = selectorSessions.filter((session) => session.tabId === tabId)
-  let cancelledPrevious = false
+  let hasCancelledPrevious = false
   for (const session of previous) {
     if (session.state !== 'saved' && session.state !== 'cancelled') {
       session.state = 'cancelled'
-      cancelledPrevious = true
+      hasCancelledPrevious = true
     }
   }
-  if (cancelledPrevious) {
+  if (hasCancelledPrevious) {
     await persistSelectorSessions()
   }
 
