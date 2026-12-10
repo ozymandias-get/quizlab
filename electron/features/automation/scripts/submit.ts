@@ -29,6 +29,13 @@ export interface SubmitBudgetOptions extends SubmitButtonBudgetOptions {
 
 interface BuildPerformSubmitScriptOptions extends SubmitBudgetOptions {
   includeInputLookupForEnter: boolean
+  /**
+   * CDP gönderiminde beklenen composer düğüm kimliği. Verilirse performSubmit
+   * çağıranın doğruladığı öğeyi kullanır ve tıklama/Enter öncesi aynı
+   * kimliği yeniden doğrular; bağımsız keşif farklı composer'a geçemez.
+   * Verilmezse üretilen betik eskisiyle bayt bayt aynıdır.
+   */
+  expectedComposerNodeId?: string | null
 }
 
 /**
@@ -127,14 +134,16 @@ ${indent}}`
 
   const inputLookup = options.includeInputLookupForEnter
     ? `
-                const inputResult = await waitForElement(config.input, 'input', diagnostics.input, config, 10000, false);
-                const inputElement = inputResult.element;
+                const inputResult = (typeof inputElement !== 'undefined' && inputElement)
+                    ? { element: inputElement }
+                    : await waitForElement(config.input, 'input', diagnostics.input, config, 10000, false);
+                const resolvedInputElement = inputResult.element;
 
-                if (inputElement) {
-                    inputElement.focus();
-                    const beforeEnter = __submitFingerprint(inputElement, null);
+                if (resolvedInputElement) {
+                    resolvedInputElement.focus();
+                    const beforeEnter = __submitFingerprint(resolvedInputElement, null);
                     diagnostics.submitMethod = 'enter_key';
-${enterDispatch('inputElement')}                    const enterObserved = await __observeSubmitEffect(inputElement, null, beforeEnter);
+${enterDispatch('resolvedInputElement')}                    const enterObserved = await __observeSubmitEffect(resolvedInputElement, null, beforeEnter);
                     diagnostics.submitObserved = enterObserved;
                     hasSucceeded = enterObserved;
                     if (!enterObserved) {
@@ -168,6 +177,33 @@ ${enterDispatch('inputElement')}                const enterObserved = await __ob
                     diagnostics.submitOutcome = 'observed';
                 }
 ${inputRepairCredit('                ')}`
+
+  const expectedComposerNodeId =
+    typeof options.expectedComposerNodeId === 'string' && options.expectedComposerNodeId
+      ? options.expectedComposerNodeId
+      : null
+  const expectedNodeGuardBlock = expectedComposerNodeId
+    ? `
+            const expectedComposerNodeId = ${JSON.stringify(expectedComposerNodeId)};
+            {
+                const verifiedInput = (typeof inputElement !== 'undefined' && inputElement) || null;
+                if (!verifiedInput || !verifiedInput.isConnected || verifiedInput.getAttribute('data-quizlab-cdp-node') !== expectedComposerNodeId) {
+                    diagnostics.submitOutcome = 'not_attempted';
+                    diagnostics.submitMs = roundMs(now() - start);
+                    return { success: false, error: 'composer_changed', notReadyReason: 'composer_changed' };
+                }
+            }`
+    : ''
+  const expectedNodeClickGuardBlock = expectedComposerNodeId
+    ? `
+                    if (!submitInput || !submitInput.isConnected || submitInput.getAttribute('data-quizlab-cdp-node') !== expectedComposerNodeId) {
+                        diagnostics.submitWrongControl = 'composer_changed';
+                        diagnostics.submitOutcome = 'not_attempted';
+                        notReadyReason = 'composer_changed';
+                        error = 'composer_changed';
+                        __finalizeSelectorRepair(diagnostics.button, 'button', false);
+                    } else `
+    : ''
 
   return `
         // ── Gönderim gözlemi ────────────────────────────────────────────────
@@ -296,7 +332,7 @@ ${inputRepairCredit('                ')}`
         // caller; a 'different' answer is proof, 'unknown' keeps form-less valid
         // send controls working.
 
-        const performSubmit = async (${options.includeInputLookupForEnter ? '' : 'inputElement'}) => {
+        const performSubmit = async (inputElement) => {
             const start = now();
             const mode = config.submitMode;
             let hasSucceeded = false;
@@ -310,6 +346,7 @@ ${inputRepairCredit('                ')}`
                 diagnostics.submitOutcome = 'not_attempted';
                 return { success: false, error: 'cancelled', notReadyReason: null };
             }
+${expectedNodeGuardBlock}
 
             // click_send betiği performSubmit'i parametresiz çağırır: bu
             // kapsamda \`inputElement\` bağlı değildir. Gözlem için gerekiyorsa
@@ -356,7 +393,7 @@ ${buildResolveSendButtonScript(buttonBudget)}
                         submitInput && typeof discoveryPairRelation === 'function'
                             ? discoveryPairRelation(submitInput, button)
                             : 'unknown';
-                    if (submitInput && pairRelation === 'different') {
+${expectedNodeClickGuardBlock}                    if (submitInput && pairRelation === 'different') {
                         // The button was found, but it belongs to another form or
                         // another composer than the input that holds this message.
                         // Never click it. Click mode fails safely; mixed mode may

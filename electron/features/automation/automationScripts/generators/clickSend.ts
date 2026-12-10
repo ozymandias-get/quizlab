@@ -27,17 +27,22 @@ const generateClickSendScript = (
   options?: ClickSendScriptOptions
 ): string => {
   const serialized = serializeAutomationConfig(config)
-  const performSubmitScript = buildPerformSubmitScript({
-    includeInputLookupForEnter: true,
-    ...options
-  })
-  const expectedNodeIdLiteral =
+  const expectedComposerNodeId =
     typeof options?.composerNodeId === 'string' &&
     COMPOSER_NODE_ID_PATTERN.test(options.composerNodeId)
-      ? JSON.stringify(options.composerNodeId)
-      : 'null'
+      ? options.composerNodeId
+      : null
+  const performSubmitScript = buildPerformSubmitScript({
+    includeInputLookupForEnter: true,
+    ...options,
+    expectedComposerNodeId
+  })
+  const expectedNodeIdLiteral = expectedComposerNodeId
+    ? JSON.stringify(expectedComposerNodeId)
+    : 'null'
   const continuityBlock = `
             const expectedComposerNodeId = ${expectedNodeIdLiteral};
+            let verifiedComposerElement = null;
             if (expectedComposerNodeId) {
                 const continuityResult = await waitForElement(config.input, 'input', diagnostics.input, config, 10000, false);
                 const continuityElement = continuityResult.element;
@@ -49,6 +54,7 @@ const generateClickSendScript = (
                         diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt, 'composer_changed')
                     };
                 }
+                verifiedComposerElement = continuityElement;
             }
 `
 
@@ -58,7 +64,7 @@ ${buildInjectedComposerPairHelpers()}
 ${performSubmitScript}
 
         try {
-${continuityBlock}            const submitResult = await performSubmit();
+${continuityBlock}            const submitResult = await performSubmit(verifiedComposerElement || undefined);
             return {
                 success: submitResult.success,
                 // Gönderim durumu auto-send ile aynı sözleşmeyi paylaşır:
