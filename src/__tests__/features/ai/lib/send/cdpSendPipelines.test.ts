@@ -46,14 +46,17 @@ vi.mock('@shared/lib/electronApi', () => ({
 
 type ScriptResult = Record<string, unknown>
 
-function makeContent(options: { clickResult?: ScriptResult } = {}) {
+function makeContent(options: { clickResult?: ScriptResult; tagResult?: string | null } = {}) {
   const surface = {
     viewId: 'tab-1',
     focus: vi.fn().mockResolvedValue(undefined),
     paste: vi.fn().mockResolvedValue(true),
     isDestroyed: vi.fn(() => false),
     getURL: vi.fn(() => 'https://chatgpt.com/'),
-    executeJavaScript: vi.fn(async (script: string): Promise<ScriptResult> => {
+    executeJavaScript: vi.fn(async (script: string): Promise<ScriptResult | string | null> => {
+      if (script.includes('data-quizlab-cdp-composer')) {
+        return options.tagResult === undefined ? 'qztoken123456' : options.tagResult
+      }
       if (script === '/*click*/') {
         return options.clickResult ?? { success: true, submitOutcome: 'observed', diagnostics: {} }
       }
@@ -154,7 +157,8 @@ describe('text pipeline CDP path', () => {
     expect(electronApiMocks.aiView.applyTextViaCdp).toHaveBeenCalledWith({
       viewId: 'tab-1',
       text: 'Merhaba',
-      append: true
+      append: true,
+      composerToken: 'qztoken123456'
     })
     expect(params.generateAutoSendScript).not.toHaveBeenCalled()
     expect(result.diagnostics?.transferEngine).toBe('cdp')
@@ -204,6 +208,45 @@ describe('text pipeline CDP path', () => {
     })
     expect(params.generateAutoSendScript).not.toHaveBeenCalled()
     expect(params.generateClickSendScript).not.toHaveBeenCalled()
+  })
+
+  it('treats a lost IPC response as uncertain, never as a safe fallback', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyTextViaCdp.mockRejectedValue(new Error('ipc_lost'))
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({
+      success: false,
+      error: 'text_input_unverified',
+      stage: 'uncertain'
+    })
+    expect(params.generateAutoSendScript).not.toHaveBeenCalled()
+    expect(params.generateClickSendScript).not.toHaveBeenCalled()
+  })
+
+  it('treats a malformed CDP result as uncertain', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ bogus: true })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, stage: 'uncertain' })
+    expect(params.generateAutoSendScript).not.toHaveBeenCalled()
+  })
+
+  it('skips CDP entirely when the composer cannot be tagged', async () => {
+    const content = makeContent({ tagResult: null })
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result.success).toBe(true)
+    expect(electronApiMocks.aiView.applyTextViaCdp).not.toHaveBeenCalled()
+    expect(params.generateAutoSendScript).toHaveBeenCalledTimes(1)
   })
 
   it('keeps a partial CDP insert partial and unsubmitted', async () => {
@@ -303,6 +346,22 @@ describe('image pipeline CDP path', () => {
     expect(result).toMatchObject({ success: false, error: 'paste_not_applied', stage: 'partial' })
     expect(params.copyImageToClipboard).not.toHaveBeenCalled()
     expect(electronApiMocks.aiView.releaseCdpUpload).toHaveBeenCalledTimes(2)
+  })
+
+  it('treats a lost image IPC response as uncertain and never touches the clipboard', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyImageViaCdp.mockRejectedValue(new Error('ipc_lost'))
+    const params = imageParams(content, 1)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result).toMatchObject({
+      success: false,
+      error: 'paste_not_applied',
+      stage: 'uncertain'
+    })
+    expect(params.copyImageToClipboard).not.toHaveBeenCalled()
+    expect(content.paste).not.toHaveBeenCalled()
   })
 
   it('does not retry earlier images when a later CDP set proves not started', async () => {

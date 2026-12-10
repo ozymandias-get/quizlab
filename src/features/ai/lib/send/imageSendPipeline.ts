@@ -19,7 +19,8 @@ import {
   applyTextViaCdp,
   canUseCdpImage,
   canUseCdpText,
-  releaseCdpUpload
+  releaseCdpUpload,
+  tagFocusedComposer
 } from './cdpTransfer'
 import {
   acquireClipboardLease,
@@ -195,6 +196,13 @@ export async function executeImageSendPipeline(
   let isCdpImageUnsupported = false
   /** Pano gerçekten ödünç alındıysa restore gerekir; CDP-only gönderimde gerekmez. */
   let hasBorrowedClipboard = false
+  /**
+   * CDP aktarımı denendiyse pano hiç ödünç alınmamış demektir; restore çağrısı
+   * atlanır. Denenmediyse (örn. odak hatası) eski restore garantisi korunur.
+   */
+  let hasCdpTransferAttempted = false
+  /** Odak betiğiyle çözülmüş composer'ın kimlik etiketi; CDP kapsamı bununla sınırlıdır. */
+  let cdpComposerToken: string | null = null
 
   try {
     try {
@@ -218,6 +226,7 @@ export async function executeImageSendPipeline(
       onResult: (res) => (diagnostics.focusScript = cloneScriptDiagnostics(res?.diagnostics))
     })
     if (!focusStep.success) return finish(focusStep.error)
+    cdpComposerToken = await tagFocusedComposer(content)
 
     // Tüm görseller sırayla yapıştırılır — ara submit yok.
     const pasteStartedAt = nowMs()
@@ -232,8 +241,19 @@ export async function executeImageSendPipeline(
       let hasCdpAppliedThisImage = false
       if (!isCdpImageUnsupported && canUseCdpImage(content)) {
         if (isContentCancelled(content)) return cancelledResult()
+        // Kimliği tazele: öğe yenilendiyse etiket düşer ve CDP yeniden
+        // etiketleyemezse bu görsel için hiç denenmez.
+        cdpComposerToken = await tagFocusedComposer(content)
+        if (!cdpComposerToken) {
+          if (hasUsedCdpImages) return fail('paste_failed')
+          isCdpImageUnsupported = true
+        }
+      }
+      if (!isCdpImageUnsupported && cdpComposerToken && canUseCdpImage(content)) {
+        if (isContentCancelled(content)) return cancelledResult()
+        hasCdpTransferAttempted = true
         const cdpStartedAt = nowMs()
-        const cdpResult = await applyImageViaCdp(content, imageDataUrl)
+        const cdpResult = await applyImageViaCdp(content, imageDataUrl, cdpComposerToken)
         diagnostics.timings.cdpTransferMs = roundMs(
           (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)
         )
@@ -369,7 +389,7 @@ export async function executeImageSendPipeline(
     // (memoize edilmiş) promise'i await eder: pano en fazla bir kez geri
     // yüklenir ve ilk hata yolunda bile garanti edilir. CDP-only gönderimde
     // pano hiç ödünç alınmadı, restore çağrısı da sahiplik kaydı aramaz.
-    if (hasBorrowedClipboard) void clipboard.restore()
+    if (hasBorrowedClipboard || !hasCdpTransferAttempted) void clipboard.restore()
 
     // Prompt yalnızca bir kez.
     if (effectivePromptText) {
@@ -400,12 +420,17 @@ export async function executeImageSendPipeline(
       let hasPromptAppliedViaCdp = false
       if (hasUsedCdpImages && canUseCdpText(content)) {
         if (isContentCancelled(content)) return cancelledResult()
+        const promptComposerToken = await tagFocusedComposer(content)
+        hasCdpTransferAttempted = true
         const promptCdpStartedAt = nowMs()
-        const promptCdpResult = await applyTextViaCdp(
-          content,
-          effectivePromptText,
-          shouldAppendPromptAfterPaste
-        )
+        const promptCdpResult = promptComposerToken
+          ? await applyTextViaCdp(
+              content,
+              effectivePromptText,
+              shouldAppendPromptAfterPaste,
+              promptComposerToken
+            )
+          : null
         diagnostics.timings.cdpTransferMs = roundMs(
           (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - promptCdpStartedAt)
         )
@@ -576,11 +601,13 @@ export async function executeImageSendPipeline(
     // kazancı (toplam restore süresi = clipboardRestoreMs) görünür kılar.
     const restoreWaitStartedAt = nowMs()
     // CDP-only gönderimde pano hiç ödünç alınmadı: restore çağrılmaz, kira
-    // bırakımı ise main process'teki en az yaşam süresini korur.
-    if (hasBorrowedClipboard) await clipboard.restore()
-    else diagnostics.timings.clipboardRestoreWaitMs = 0
-    if (hasBorrowedClipboard) {
+    // bırakımı ise main process'teki yaşam döngüsü kurallarına bağlıdır.
+    // CDP hiç denenmediyse (odak hatası vb.) eski restore garantisi korunur.
+    if (hasBorrowedClipboard || !hasCdpTransferAttempted) {
+      await clipboard.restore()
       diagnostics.timings.clipboardRestoreWaitMs = roundMs(nowMs() - restoreWaitStartedAt)
+    } else {
+      diagnostics.timings.clipboardRestoreWaitMs = 0
     }
     if (cdpUploadTokens.length > 0) {
       await Promise.all(cdpUploadTokens.map((token) => releaseCdpUpload(token)))

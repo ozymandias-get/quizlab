@@ -10,7 +10,9 @@ import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import { discoverSelectorsForHost } from '../ai/selectorAutoDiscovery.js'
 import { resetToastOverlayForRendererReload } from '../toast-overlay/toastOverlayView.js'
-import { applyImageViaCdp, applyTextViaCdp, releaseCdpUpload } from './aiViewCdpTransfer.js'
+import { applyImageViaCdp } from './aiViewCdpImage.js'
+import { applyTextViaCdp } from './aiViewCdpText.js'
+import { releaseCdpUpload } from './aiViewCdpUploads.js'
 import {
   parseCdpImageRequest,
   parseCdpReleaseRequest,

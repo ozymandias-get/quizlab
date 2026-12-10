@@ -1,0 +1,500 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+
+import type {
+  AiViewCdpImageRequest,
+  AiViewCdpTransferResult
+} from '../../../shared/types/aiView.js'
+import { Logger } from '../../core/logger.js'
+import {
+  acquireCdpDebugger,
+  captureDocumentGuard,
+  type CdpDebuggerSession,
+  cdpSleep,
+  enqueueCdpForView,
+  isDocumentGuardCurrent
+} from './aiViewCdpSession.js'
+import { CDP_COMPOSER_TAG_ATTRIBUTE } from './aiViewCdpText.js'
+import {
+  cdpUploadDirectory,
+  type RegisteredUpload,
+  registerUploadLease
+} from './aiViewCdpUploads.js'
+
+/**
+ * CDP görsel aktarımı (`DOM.setFileInputFiles`).
+ *
+ * Hedef kimliği: dosya girişi yalnızca doğrulanmış composer'ın kapsamında
+ * aranır (`composerToken` etiketi). Kapsam dışında aday seçilmez; kapsam
+ * içinde en yüksek puanlı tek aday yoksa (eşitlik) işlem `not_started`
+ * döner — rastgele seçim yapılmaz ve eski pano yolu güvenle denenebilir.
+ *
+ * Kabul kanıtı: `change` olayı tek başına yeterli değildir. Aynı composer'da
+ * önceden sayılan ek göstergeleri (img/attachment öğeleri ve dosya adı
+ * çipi) başlangıç sayısına göre artmalı ya da dosya adı görünmelidir.
+ * Kanıt yoksa sonuç `uncertain` olur; submit ve fallback yapılmaz.
+ */
+
+const MAX_IMAGE_BYTES = 32 * 1024 * 1024
+
+const IMAGE_DATA_URL_PATTERN =
+  /^data:(image\/(?:png|jpeg|gif|webp|bmp|avif|x-icon|vnd\.microsoft\.icon));base64,([A-Za-z0-9+/=\s]+)$/
+
+const MIME_TO_EXTENSION: Readonly<Record<string, string>> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'image/bmp': 'bmp',
+  'image/avif': 'avif',
+  'image/x-icon': 'ico',
+  'image/vnd.microsoft.icon': 'ico'
+}
+
+const COMPOSER_CONTAINER_SELECTORS =
+  '[data-composer-body], [data-composer-input], [data-composer-layout], [data-composer-footer], [data-testid*="composer" i], [data-testid*="prompt" i], [class*="composer" i], form, [role="form"]'
+
+const ATTACHMENT_SELECTOR =
+  'img, [data-testid*="attachment" i], [class*="attachment" i], [data-attachment]'
+
+interface DecodedImage {
+  mimeType: string
+  bytes: Buffer
+}
+
+function matchesImageSignature(mimeType: string, bytes: Buffer): boolean {
+  if (bytes.length < 12) return false
+  switch (mimeType) {
+    case 'image/png':
+      return bytes
+        .subarray(0, 8)
+        .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    case 'image/jpeg':
+      return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+    case 'image/gif':
+      return bytes.subarray(0, 6).toString('ascii').startsWith('GIF8')
+    case 'image/webp':
+      return (
+        bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        bytes.subarray(8, 12).toString('ascii') === 'WEBP'
+      )
+    case 'image/bmp':
+      return bytes.subarray(0, 2).toString('ascii') === 'BM'
+    case 'image/avif':
+      return bytes.subarray(4, 8).toString('ascii') === 'ftyp'
+    case 'image/x-icon':
+    case 'image/vnd.microsoft.icon':
+      return bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 1
+    default:
+      return false
+  }
+}
+
+/** Veri URL'sini mime, boyut ve sihirli baytlarla doğrular. Hata = hiçbir şey uygulanmadı. */
+export function decodeImageDataUrl(imageDataUrl: string): DecodedImage | null {
+  const match = IMAGE_DATA_URL_PATTERN.exec(imageDataUrl)
+  if (!match) return null
+  const mimeType = match[1].toLowerCase()
+  const base64 = match[2].replaceAll(/\s+/g, '')
+  if (base64.length % 4 === 1) return null
+  let bytes: Buffer
+  try {
+    bytes = Buffer.from(base64, 'base64')
+  } catch {
+    return null
+  }
+  if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) return null
+  if (!matchesImageSignature(mimeType, bytes)) return null
+  return { mimeType, bytes }
+}
+
+interface FileInputProbe {
+  found?: boolean
+  ambiguous?: boolean
+  composerTokenMissing?: boolean
+  baselineAttachments?: number
+  candidateCount?: number
+}
+
+function probeFileInputExpression(
+  probeToken: string,
+  composerToken: string | undefined,
+  fileName: string
+): string {
+  return `(() => {
+    const PROBE_KEY = '__quizlabCdpProbe_${probeToken}';
+    const TAG_ATTR = 'data-quizlab-cdp-file';
+    const containers = ${JSON.stringify(COMPOSER_CONTAINER_SELECTORS)};
+    const attachmentSelector = ${JSON.stringify(ATTACHMENT_SELECTOR)};
+    const composerToken = ${composerToken ? JSON.stringify(composerToken) : 'null'};
+    const fileName = ${JSON.stringify(fileName)};
+    const resolveComposer = () => {
+      if (composerToken) {
+        return document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + composerToken + '"]');
+      }
+      return document.activeElement;
+    };
+    const composerEl = resolveComposer();
+    if (composerToken && !composerEl) return { found: false, composerTokenMissing: true };
+    // Kapsam: composer'in en yakin kabi. Aday yoksa ebeveyn zincirinde icten
+    // disa genisletilir; ilk adayli kapsamda tek en iyi aday sarti aranir,
+    // esitlikte daha disa cikilmadan belirsiz olarak reddedilir.
+    const scopes = [];
+    const pushScope = (root) => { if (root && !scopes.includes(root)) scopes.push(root); };
+    if (composerEl) {
+      try { pushScope(composerEl.closest(containers)); } catch (_) {}
+      let node = composerEl.parentElement;
+      for (let depth = 0; node && depth < 8; depth++) {
+        pushScope(node);
+        node = node.parentElement;
+      }
+    }
+    if (!scopes.length) pushScope(document);
+    const acceptsImage = (input) => {
+      const accept = (input.getAttribute('accept') || '').toLowerCase();
+      if (!accept) return true;
+      const tokens = accept.split(',').map((t) => t.trim()).filter(Boolean);
+      return tokens.some((t) =>
+        t === 'image/*' || t === '*/*' || t.startsWith('image/')
+        || /\\.(png|jpe?g|gif|webp|bmp|avif|svg|ico)$/.test(t));
+    };
+    const countAttachments = (root) => {
+      try { return root.querySelectorAll(attachmentSelector).length; } catch (_) { return 0; }
+    };
+    let chosen = null;
+    let scopeRoot = null;
+    let totalCandidates = 0;
+    for (const scope of scopes) {
+      const candidates = Array.from(scope.querySelectorAll('input[type="file"]'))
+        .filter((el) => !el.disabled && acceptsImage(el));
+      totalCandidates = candidates.length;
+      if (!candidates.length) continue;
+      let bestScore = -1;
+      let bestCount = 0;
+      let scopeChosen = null;
+      for (const el of candidates) {
+        let score = 0;
+        const accept = (el.getAttribute('accept') || '').toLowerCase();
+        if (accept.includes('image')) score += 10;
+        if (el.multiple) score += 2;
+        try {
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) score += 5;
+        } catch (_) {}
+        if (score > bestScore) { bestScore = score; bestCount = 1; scopeChosen = el; }
+        else if (score === bestScore) { bestCount += 1; }
+      }
+      if (bestCount > 1) return { found: false, ambiguous: true, candidateCount: candidates.length };
+      chosen = scopeChosen;
+      scopeRoot = scope;
+      break;
+    }
+    if (!chosen) return { found: false, candidateCount: totalCandidates };
+    chosen.setAttribute(TAG_ATTR, '${probeToken}');
+    const baselineAttachments = countAttachments(scopeRoot);
+    const probe = {
+      change: 0,
+      filesAtChange: 0,
+      mutations: 0,
+      baselineAttachments,
+      handler: null,
+      observer: null
+    };
+    const handler = () => {
+      probe.change += 1;
+      try { probe.filesAtChange = probe.filesAtChange || chosen.files.length; } catch (_) {}
+    };
+    probe.handler = handler;
+    window[PROBE_KEY] = probe;
+    chosen.addEventListener('change', handler);
+    try {
+      const observer = new MutationObserver(() => { probe.mutations += 1; });
+      observer.observe(scopeRoot, { childList: true, subtree: true });
+      probe.observer = observer;
+    } catch (_) {}
+    return {
+      found: true,
+      baselineAttachments,
+      candidateCount: totalCandidates,
+      fileNamePresent: (() => {
+        try { return (scopeRoot.textContent || '').includes(fileName); } catch (_) { return false; }
+      })()
+    };
+})()`
+}
+
+function probeStateExpression(
+  probeToken: string,
+  composerToken: string | undefined,
+  fileName: string
+): string {
+  return `(() => {
+    const probe = window['__quizlabCdpProbe_${probeToken}'];
+    const el = document.querySelector('input[type="file"][data-quizlab-cdp-file="${probeToken}"]');
+    const composerToken = ${composerToken ? JSON.stringify(composerToken) : 'null'};
+    const fileName = ${JSON.stringify(fileName)};
+    const attachmentSelector = ${JSON.stringify(ATTACHMENT_SELECTOR)};
+    const containers = ${JSON.stringify(COMPOSER_CONTAINER_SELECTORS)};
+    let scopeRoot = document.body || document;
+    try {
+      const composerEl = composerToken
+        ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + composerToken + '"]')
+        : null;
+      const anchor = el || composerEl || document.activeElement;
+      if (anchor) {
+        if (composerEl && el && composerEl !== el) {
+          // Ortak ata: hem dosya girisini hem composer'i iceren en yakin dugum.
+          let node = el;
+          for (let depth = 0; node && depth < 6; depth++) {
+            if (node.contains(composerEl)) { scopeRoot = node; break; }
+            node = node.parentElement;
+          }
+        } else {
+          scopeRoot = anchor.closest(containers) || anchor.parentElement || scopeRoot;
+        }
+      }
+    } catch (_) {}
+    let attachments = -1;
+    try { attachments = scopeRoot.querySelectorAll(attachmentSelector).length; } catch (_) {}
+    let files = 0;
+    if (el) { try { files = el.files ? el.files.length : 0; } catch (_) {} }
+    let filenamePresent = false;
+    try { filenamePresent = (scopeRoot.textContent || '').includes(fileName); } catch (_) {}
+    return {
+      ready: Boolean(probe && el),
+      change: probe ? probe.change : 0,
+      files: Math.max(files, probe ? (probe.filesAtChange || 0) : 0),
+      attachments,
+      filenamePresent,
+      mutations: probe ? probe.mutations : 0
+    };
+})()`
+}
+
+function cleanupProbeExpression(probeToken: string): string {
+  return `(() => {
+    const probe = window['__quizlabCdpProbe_${probeToken}'];
+    const el = document.querySelector('input[type="file"][data-quizlab-cdp-file="${probeToken}"]');
+    if (probe) {
+      if (probe.handler && el) {
+        try { el.removeEventListener('change', probe.handler); } catch (_) {}
+      }
+      if (probe.observer) {
+        try { probe.observer.disconnect(); } catch (_) {}
+      }
+    }
+    if (el) {
+      try { el.removeAttribute('data-quizlab-cdp-file'); } catch (_) {}
+    }
+    try { delete window['__quizlabCdpProbe_${probeToken}']; } catch (_) {}
+    return true;
+})()`
+}
+
+const IMAGE_VERIFY_POLLS = 40
+const IMAGE_VERIFY_INTERVAL_MS = 100
+
+async function applyImageViaCdpUnlocked(
+  request: AiViewCdpImageRequest
+): Promise<AiViewCdpTransferResult> {
+  const decoded = decodeImageDataUrl(request.imageDataUrl)
+  if (!decoded) return { status: 'unsupported', reason: 'invalid_image' }
+
+  const captured = captureDocumentGuard(request.viewId)
+  if (!captured.ok) return { status: 'not_started', reason: captured.reason }
+  const { guard } = captured
+  const composerToken = request.composerToken
+
+  let session: CdpDebuggerSession
+  try {
+    session = acquireCdpDebugger(guard.entry.webContents)
+  } catch (error) {
+    Logger.warn('[AiViewCdp] debugger attach failed:', error)
+    return { status: 'unsupported', reason: 'debugger_attach_failed' }
+  }
+
+  const probeToken = randomUUID().replaceAll('-', '')
+  const uploadToken = randomUUID()
+  let directory: string | null = null
+  let lease: RegisteredUpload | null = null
+
+  try {
+    if (!isDocumentGuardCurrent(guard) || session.wasDetached) {
+      return { status: 'not_started', reason: 'document_changed' }
+    }
+
+    try {
+      await session.sendCommand('DOM.enable', {})
+    } catch {
+      return { status: 'not_started', reason: 'dom_enable_failed' }
+    }
+
+    const fileName = `quizlab-image.${MIME_TO_EXTENSION[decoded.mimeType] ?? 'bin'}`
+    directory = cdpUploadDirectory(randomUUID())
+    const filePath = `${directory}/${fileName}`
+    try {
+      await mkdir(directory, { mode: 0o700, recursive: true })
+      await writeFile(filePath, decoded.bytes, { mode: 0o600 })
+    } catch (error) {
+      Logger.warn('[AiViewCdp] temp upload write failed:', error)
+      return { status: 'not_started', reason: 'temp_file_failed' }
+    }
+
+    if (!isDocumentGuardCurrent(guard) || session.wasDetached) {
+      return { status: 'not_started', reason: 'document_changed' }
+    }
+
+    let probe: FileInputProbe = {}
+    try {
+      probe = (await session.evaluate(
+        probeFileInputExpression(probeToken, composerToken, fileName)
+      )) as FileInputProbe
+    } catch {
+      return { status: 'not_started', reason: 'file_input_probe_failed' }
+    }
+    if (!probe?.found) {
+      return {
+        status: 'not_started',
+        reason: probe?.composerTokenMissing
+          ? 'composer_token_not_found'
+          : probe?.ambiguous
+            ? 'file_input_ambiguous'
+            : 'file_input_not_found'
+      }
+    }
+
+    let nodeId: number
+    try {
+      const documentResult = (await session.sendCommand('DOM.getDocument', {
+        depth: 1
+      })) as { root?: { nodeId?: number } } | undefined
+      const rootNodeId = documentResult?.root?.nodeId
+      if (typeof rootNodeId !== 'number') throw new Error('cdp_document_missing')
+      const selectorResult = (await session.sendCommand('DOM.querySelector', {
+        nodeId: rootNodeId,
+        selector: `input[type="file"][data-quizlab-cdp-file="${probeToken}"]`
+      })) as { nodeId?: number } | undefined
+      if (typeof selectorResult?.nodeId !== 'number' || selectorResult.nodeId === 0) {
+        return { status: 'not_started', reason: 'file_input_node_missing' }
+      }
+      nodeId = selectorResult.nodeId
+    } catch (error) {
+      Logger.warn('[AiViewCdp] DOM node lookup failed:', error)
+      return { status: 'not_started', reason: 'file_input_setup_failed' }
+    }
+
+    if (!isDocumentGuardCurrent(guard) || session.wasDetached) {
+      return { status: 'not_started', reason: 'document_changed' }
+    }
+
+    try {
+      await session.sendCommand('DOM.setFileInputFiles', { files: [filePath], nodeId })
+    } catch (error) {
+      Logger.warn('[AiViewCdp] DOM.setFileInputFiles failed:', error)
+      lease = registerUploadLease({
+        token: uploadToken,
+        viewId: request.viewId,
+        filePath,
+        directory,
+        documentToken: guard.documentToken
+      })
+      directory = null
+      return {
+        status: 'uncertain',
+        uploadToken: lease.token,
+        reason: 'set_files_command_failed'
+      }
+    }
+
+    // Dosya site tarafından okunuyor olabilir; kira, sonuç ne olursa olsun
+    // yaşam döngüsü kurallarına göre tutulur (sabit TTL ile silinmez).
+    lease = registerUploadLease({
+      token: uploadToken,
+      viewId: request.viewId,
+      filePath,
+      directory,
+      documentToken: guard.documentToken
+    })
+    directory = null
+
+    const baselineAttachments = probe.baselineAttachments ?? 0
+    let hasAttachmentEvidence = false
+    let hasDocumentChanged = false
+    let hasAttachmentLoss = false
+    let lastChangeCount = 0
+    for (let poll = 0; poll < IMAGE_VERIFY_POLLS; poll++) {
+      if (poll > 0) await cdpSleep(IMAGE_VERIFY_INTERVAL_MS)
+      if (!isDocumentGuardCurrent(guard) || session.wasDetached) {
+        hasDocumentChanged = true
+        break
+      }
+      try {
+        const state = (await session.evaluate(
+          probeStateExpression(probeToken, composerToken, fileName)
+        )) as
+          | {
+              ready?: boolean
+              change?: number
+              files?: number
+              attachments?: number
+              filenamePresent?: boolean
+            }
+          | undefined
+        lastChangeCount = state?.change ?? lastChangeCount
+        if (state?.ready && typeof state.attachments === 'number') {
+          if (state.attachments < baselineAttachments) hasAttachmentLoss = true
+          const hasGrown = state.attachments > baselineAttachments
+          if ((state.change ?? 0) > 0 && (hasGrown || state.filenamePresent === true)) {
+            hasAttachmentEvidence = true
+            break
+          }
+        }
+      } catch {
+        // Okuma yarışı: bir sonraki turda yeniden denenir.
+      }
+    }
+
+    if (hasDocumentChanged) {
+      return {
+        status: 'uncertain',
+        uploadToken: lease.token,
+        reason: 'document_changed_during_transfer'
+      }
+    }
+    if (hasAttachmentLoss) {
+      return {
+        status: 'uncertain',
+        verifyResult: 'attachment_lost',
+        uploadToken: lease.token,
+        reason: 'attachment_count_decreased'
+      }
+    }
+    if (hasAttachmentEvidence) {
+      return {
+        status: 'applied',
+        verifyResult: 'attachment_verified',
+        uploadToken: lease.token
+      }
+    }
+    return {
+      status: 'uncertain',
+      verifyResult: lastChangeCount > 0 ? 'change_without_attachment' : 'unverified',
+      uploadToken: lease.token,
+      reason: 'upload_not_observed'
+    }
+  } finally {
+    try {
+      await session.evaluate(cleanupProbeExpression(probeToken))
+    } catch {
+      // Belge değiştiyse prob zaten yok olmuştur; temizlik en iyi çabadır.
+    }
+    if (directory) {
+      await rm(directory, { recursive: true, force: true }).catch(() => undefined)
+    }
+    session.dispose()
+  }
+}
+
+export function applyImageViaCdp(request: AiViewCdpImageRequest): Promise<AiViewCdpTransferResult> {
+  return enqueueCdpForView(request.viewId, () => applyImageViaCdpUnlocked(request))
+}

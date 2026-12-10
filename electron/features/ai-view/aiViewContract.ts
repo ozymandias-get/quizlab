@@ -170,15 +170,35 @@ export function parseDelta(value: unknown): -1 | 1 | null {
   return value === -1 || value === 1 ? value : null
 }
 
+function parseComposerToken(value: unknown): string | null {
+  if (value === undefined) return null
+  if (
+    typeof value !== 'string' ||
+    value.length < 8 ||
+    value.length > MAX_UPLOAD_TOKEN_LENGTH ||
+    !/^[a-zA-Z0-9-]+$/.test(value)
+  ) {
+    return null
+  }
+  return value
+}
+
 export function parseCdpTextRequest(value: unknown): AiViewCdpTextRequest | null {
   const parsed = parseTabRequest(value)
   if (!parsed) return null
   const text = parseText(isPlainRecord(value) ? value.text : null)
   if (text === null || text.length === 0) return null
+  const composerToken = parseComposerToken(isPlainRecord(value) ? value.composerToken : undefined)
+  // Token gönderilmiş ama biçimi bozuksa isteği toptan reddet: kimliksiz
+  // `activeElement` hedefine sessizce düşmek hedef doğrulamasını zayıflatır.
+  if (isPlainRecord(value) && value.composerToken !== undefined && composerToken === null) {
+    return null
+  }
   return {
     viewId: parsed.viewId,
     text,
-    append: isPlainRecord(value) && value.append === true
+    append: isPlainRecord(value) && value.append === true,
+    ...(composerToken ? { composerToken } : {})
   }
 }
 
@@ -193,7 +213,15 @@ export function parseCdpImageRequest(value: unknown): AiViewCdpImageRequest | nu
   ) {
     return null
   }
-  return { viewId: parsed.viewId, imageDataUrl }
+  const composerToken = parseComposerToken(isPlainRecord(value) ? value.composerToken : undefined)
+  if (isPlainRecord(value) && value.composerToken !== undefined && composerToken === null) {
+    return null
+  }
+  return {
+    viewId: parsed.viewId,
+    imageDataUrl,
+    ...(composerToken ? { composerToken } : {})
+  }
 }
 
 export function parseCdpReleaseRequest(value: unknown): AiViewCdpReleaseRequest | null {

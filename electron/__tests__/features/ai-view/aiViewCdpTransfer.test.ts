@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -32,15 +32,19 @@ vi.mock('../../../features/ai/customPlatformStore.js', () => ({
 }))
 
 const { views } = await import('../../../features/ai-view/aiViewState.js')
+const { applyImageViaCdp, decodeImageDataUrl } =
+  await import('../../../features/ai-view/aiViewCdpImage.js')
+const { applyTextViaCdp, normalizeTextForCompare } =
+  await import('../../../features/ai-view/aiViewCdpText.js')
 const {
-  applyImageViaCdp,
-  applyTextViaCdp,
+  cdpUploadDirectory,
   cleanupAllCdpUploads,
   cleanupCdpUploadsForView,
-  decodeImageDataUrl,
-  normalizeTextForCompare,
-  releaseCdpUpload
-} = await import('../../../features/ai-view/aiViewCdpTransfer.js')
+  releaseCdpUpload,
+  sweepCdpUploadLeases,
+  sweepStaleCdpUploadDirectories
+} = await import('../../../features/ai-view/aiViewCdpUploads.js')
+const { parseCdpTextRequest } = await import('../../../features/ai-view/aiViewContract.js')
 type ManagedAiView = import('../../../features/ai-view/aiViewState.js').ManagedAiView
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -51,9 +55,13 @@ interface FakeDebuggerControl {
   onInsertText?: (params: { text: string }) => void
   attachFails?: boolean
   probeFound?: boolean
+  probeAmbiguous?: boolean
+  probeTokenMissing?: boolean
   onSetFiles?: (params: { files: string[]; nodeId: number }) => void
   probeChange?: number
   probeFiles?: number
+  probeAttachments?: number
+  probeFilenamePresent?: boolean
 }
 
 function createFakeDebugger(control: FakeDebuggerControl) {
@@ -282,6 +290,40 @@ describe('applyTextViaCdp', () => {
 
     expect(result.status).toBe('unsupported')
     expect(fakeDebugger.sendCommand).not.toHaveBeenCalled()
+    // Başarısız attach, detach dinleyicisini geride bırakmaz.
+    expect(fakeDebugger.listeners.get('detach')?.size ?? 0).toBe(0)
+  })
+
+  it('never writes when the tagged composer element is gone', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    fakeDebugger.sendCommand.mockImplementation(async (method: string) => {
+      if (method === 'Runtime.evaluate') {
+        return { result: { value: { kind: 'other', variants: [] } } }
+      }
+      return {}
+    })
+
+    const result = await applyTextViaCdp({
+      viewId: 'tab-1',
+      text: 'metin',
+      append: true,
+      composerToken: 'qztoken123456'
+    })
+
+    expect(result.status).toBe('not_started')
+    expect(result.reason).toBe('composer_token_not_found')
+    const methods = fakeDebugger.sendCommand.mock.calls.map(([method]) => method)
+    expect(methods).not.toContain('Input.insertText')
+  })
+
+  it('rejects a malformed composer token at the contract boundary', () => {
+    expect(
+      parseCdpTextRequest({ viewId: 'tab-1', text: 'x', composerToken: 'bad token!' })
+    ).toBeNull()
+    expect(
+      parseCdpTextRequest({ viewId: 'tab-1', text: 'x', composerToken: 'qztoken123456' })
+    ).toMatchObject({ composerToken: 'qztoken123456' })
   })
 
   it('refuses an origin the partition does not trust', async () => {
@@ -330,25 +372,33 @@ describe('applyImageViaCdp', () => {
       async (method: string, params?: Record<string, unknown>) => {
         if (method === 'Runtime.evaluate') {
           const expression = String(params?.expression ?? '')
-          if (expression.includes('ready: true')) {
+          if (expression.includes('filenamePresent')) {
             return {
               result: {
                 value: {
                   ready: true,
                   change: control.probeChange ?? 0,
                   files: control.probeFiles ?? 0,
-                  previews: 0
+                  attachments: control.probeAttachments ?? 0,
+                  filenamePresent: control.probeFilenamePresent ?? false,
+                  mutations: 1
                 }
               }
             }
           }
           if (expression.includes('delete window')) return { result: { value: true } }
+          if (control.probeTokenMissing) {
+            return { result: { value: { found: false, composerTokenMissing: true } } }
+          }
+          if (control.probeAmbiguous) {
+            return { result: { value: { found: false, ambiguous: true, candidateCount: 2 } } }
+          }
           return {
             result: {
               value:
                 control.probeFound === false
                   ? { found: false }
-                  : { found: true, previewBaseline: 0 }
+                  : { found: true, baselineAttachments: 0, candidateCount: 1 }
             }
           }
         }
@@ -364,7 +414,12 @@ describe('applyImageViaCdp', () => {
   }
 
   it('writes a temp file, sets it on the input and keeps it until release age', async () => {
-    const control: FakeDebuggerControl = { fieldText: '', probeChange: 1, probeFiles: 1 }
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeChange: 1,
+      probeFiles: 1,
+      probeAttachments: 1
+    }
     let seenFilePath: string | undefined
     let existedDuringSet = false
     control.onSetFiles = ({ files }) => {
@@ -405,8 +460,15 @@ describe('applyImageViaCdp', () => {
     expect(methods).not.toContain('DOM.setFileInputFiles')
   })
 
-  it('returns uncertain when the set happened but no upload evidence appears', async () => {
-    const control: FakeDebuggerControl = { fieldText: '', probeChange: 0, probeFiles: 0 }
+  it('returns uncertain when only a change event fired but no attachment appeared', async () => {
+    // change + files tek başına kanıt değildir: dosya adı çipi de ek
+    // göstergesi de yoksa sonuç uncertain kalır, applied sayılmaz.
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeChange: 1,
+      probeFiles: 1,
+      probeAttachments: 0
+    }
     const { fakeDebugger } = installEntry({ control })
     wireImageEvaluate(fakeDebugger, control)
 
@@ -415,6 +477,63 @@ describe('applyImageViaCdp', () => {
     expect(result.status).toBe('uncertain')
     expect(result.uploadToken).toBeTruthy()
   }, 15000)
+
+  it('refuses to guess when two in-scope file inputs tie', async () => {
+    const control: FakeDebuggerControl = { fieldText: '', probeAmbiguous: true }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('not_started')
+    expect(result.reason).toBe('file_input_ambiguous')
+    const methods = fakeDebugger.sendCommand.mock.calls.map(([method]) => method)
+    expect(methods).not.toContain('DOM.setFileInputFiles')
+  })
+
+  it('does not fall back to a document-wide search when the composer token is gone', async () => {
+    const control: FakeDebuggerControl = { fieldText: '', probeTokenMissing: true }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-1',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: 'qztoken123456'
+    })
+
+    expect(result.status).toBe('not_started')
+    expect(result.reason).toBe('composer_token_not_found')
+  })
+
+  it('sweeps a lease whose document was replaced, but keeps a live draft file', async () => {
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeChange: 1,
+      probeFiles: 1,
+      probeAttachments: 1
+    }
+    let seenFilePath: string | undefined
+    control.onSetFiles = ({ files }) => {
+      seenFilePath = files[0]
+    }
+    const { entry, fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+    expect(result.status).toBe('applied')
+
+    // Aynı belge + bekleyen taslak: sweep dosyayı silmez.
+    sweepCdpUploadLeases()
+    expect(existsSync(seenFilePath as string)).toBe(true)
+
+    // Belge değişti: site artık dosyayı okuyamaz, sweep siler.
+    entry.documentRevision += 1
+    sweepCdpUploadLeases()
+    await vi.waitFor(() => {
+      expect(existsSync(seenFilePath as string)).toBe(false)
+    })
+  })
 
   it('rejects a mismatched image before touching the page', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
@@ -427,5 +546,23 @@ describe('applyImageViaCdp', () => {
 
     expect(result.status).toBe('unsupported')
     expect(fakeDebugger.attach).not.toHaveBeenCalled()
+  })
+})
+
+describe('stale upload directory sweep', () => {
+  it('removes orphan directories older than the hard cap only', async () => {
+    const staleDirectory = cdpUploadDirectory('orphan-stale-fixture')
+    const freshDirectory = cdpUploadDirectory('orphan-fresh-fixture')
+    mkdirSync(staleDirectory, { recursive: true })
+    mkdirSync(freshDirectory, { recursive: true })
+    writeFileSync(`${staleDirectory}/image.png`, 'stale')
+    writeFileSync(`${freshDirectory}/image.png`, 'fresh')
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60_000)
+    utimesSync(staleDirectory, twoDaysAgo, twoDaysAgo)
+
+    await sweepStaleCdpUploadDirectories()
+
+    expect(existsSync(staleDirectory)).toBe(false)
+    expect(existsSync(freshDirectory)).toBe(true)
   })
 })

@@ -45,14 +45,23 @@ const focusStepResult = () => ({
 })
 
 /** Queues the executeJavaScript results a send consumes, in order. */
-function queueExecuteResults(...results: Array<Record<string, unknown>>) {
-  for (const result of results) mockContent.executeJavaScript.mockResolvedValueOnce(result)
+function queueExecuteResults(...results: Array<Record<string, unknown> | string>) {
+  for (const result of results) mockContent.executeJavaScript.mockResolvedValueOnce(result as never)
 }
 
-/** The five-step result queue of a successful image send. */
+/** Composer kimlik etiketleme çağrısının döndürdüğü token sonucu. */
+const composerTagResult = 'qztoken123456'
+
+/**
+ * The step queue of a successful image send. After the first focus step the
+ * pipeline tags the focused composer for the CDP identity check (one extra
+ * executeJavaScript call); the in-loop re-tag is gated by the CDP bridge,
+ * which these mocks do not provide, so exactly one slot is consumed here.
+ */
 function queueSuccessfulImageResults() {
   queueExecuteResults(
     focusStepResult(),
+    composerTagResult,
     focusStepResult(),
     {
       success: true,

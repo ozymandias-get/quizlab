@@ -202,11 +202,23 @@ export interface AiViewCdpTextRequest extends AiViewTabRequest {
    * sözleşmesi); `false` seçimi alanın tamamına taşıyıp değiştirir.
    */
   append?: boolean
+  /**
+   * Sihirli Seçici ile çözülmüş composer öğesine renderer'ın bıraktığı kimlik
+   * etiketi. Verilirse main process yalnızca bu öğeyi hedefler; odak çalınmış
+   * ya da öğe yenilenmişse işlem `not_started` döner, başka bir alana yazmaz.
+   */
+  composerToken?: string
 }
 
 export interface AiViewCdpImageRequest extends AiViewTabRequest {
   /** `data:image/...;base64,...` biçiminde, main process'te yeniden doğrulanan görsel. */
   imageDataUrl: string
+  /**
+   * Aynı composer kimlik etiketi. Verilirse dosya girişi yalnızca bu
+   * composer'ın kapsamında aranır; kapsam dışı adaylar (profil fotoğrafı vb.)
+   * asla seçilmez.
+   */
+  composerToken?: string
 }
 
 export interface AiViewCdpReleaseRequest {

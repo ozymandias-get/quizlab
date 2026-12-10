@@ -9,7 +9,7 @@ import {
   mergePromptText
 } from '../aiSenderSupport'
 import { reportSelectorRepair } from '../selectorRepair/reportSelectorRepair'
-import { applyTextViaCdp, canUseCdpText } from './cdpTransfer'
+import { applyTextViaCdp, canUseCdpText, tagFocusedComposer } from './cdpTransfer'
 import {
   executePipelineStep,
   type GenerateAutoSendScript,
@@ -164,8 +164,13 @@ export async function executeTextSendPipeline(
           stage: 'not_started'
         }
       }
+      // Odak betiğinin çözdüğü öğeyi etiketle: CDP yalnızca bu kimliği
+      // hedefler. Etiket düşemezse CDP hiç denenmez (DOM yolu güvenlidir).
+      const composerToken = await tagFocusedComposer(content)
       const cdpStartedAt = nowMs()
-      const cdpResult = await applyTextViaCdp(content, finalText, true)
+      const cdpResult = composerToken
+        ? await applyTextViaCdp(content, finalText, true, composerToken)
+        : null
       diagnostics.timings.cdpTransferMs = roundMs(
         (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)
       )
