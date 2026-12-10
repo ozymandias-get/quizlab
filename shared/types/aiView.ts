@@ -183,3 +183,49 @@ export interface AiViewTextRequest extends AiViewTabRequest {
 export interface AiViewInputEventRequest extends AiViewTabRequest {
   inputEvent: AiContentInputEvent
 }
+
+/**
+ * Dar kapsamlı CDP aktarım sözleşmesi.
+ *
+ * Renderer genel amaçlı bir CDP komutu gönderemez; yalnızca metin ekleme ve
+ * görsel dosyası atama isteyebilir. Main process hedef `WebContents`'i kendi
+ * view kayıt defterinden çözer, origin/frame ve belge kimliğini doğrular ve
+ * aktarımın gerçekten yerleşip yerleşmediğini aynı oturumda kanıtlar.
+ */
+export type AiViewCdpTransferStatus =
+  'applied' | 'not_started' | 'partial' | 'uncertain' | 'unsupported'
+
+export interface AiViewCdpTextRequest extends AiViewTabRequest {
+  text: string
+  /**
+   * `true` mevcut taslağın sonuna ekler (eski DOM yolundaki append
+   * sözleşmesi); `false` seçimi alanın tamamına taşıyıp değiştirir.
+   */
+  append?: boolean
+}
+
+export interface AiViewCdpImageRequest extends AiViewTabRequest {
+  /** `data:image/...;base64,...` biçiminde, main process'te yeniden doğrulanan görsel. */
+  imageDataUrl: string
+}
+
+export interface AiViewCdpReleaseRequest {
+  /** Başarılı/belirsiz bir görsel aktarımının main process geçici dosya kirası. */
+  uploadToken: string
+}
+
+export interface AiViewCdpTransferResult {
+  status: AiViewCdpTransferStatus
+  /** Metin doğrulaması: `verified` | `partial` | `ambiguous` | `unchanged`. İçerik taşımaz. */
+  verifyResult?: string | null
+  /** Normalleştirilmiş karakter farkı; içerik taşımaz. */
+  verifyDelta?: number | null
+  /**
+   * Görsel aktarımında main process'te tutulan geçici dosyanın kirası.
+   * Uygulama, site dosyayı okuyup işledikten sonra bunu bırakır; main
+   * process kira süresini ve en geç TTL'i geçmeden dosyayı silmez.
+   */
+  uploadToken?: string
+  /** Metin içermeyen kısa makine kodu (örn. `composer_not_focused`). */
+  reason?: string
+}

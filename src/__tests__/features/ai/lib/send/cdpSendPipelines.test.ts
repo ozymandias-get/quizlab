@@ -1,0 +1,320 @@
+/**
+ * CDP aktarım yolu ile DOM/pano fallback'inin sözleşme testleri.
+ *
+ * Kural: CDP kanıtlı uygulanmadıysa (`not_started`/`unsupported`) eski yol
+ * güvenlidir; `partial`/`uncertain`da ne submit ne fallback yapılır ve aşama
+ * korunur. CDP-only görsel gönderimi sistem panosuna hiç dokunmaz.
+ */
+import type { AiContentController } from '@shared-core/types/aiContent'
+
+import { cancelContentSends } from '@features/ai/lib/aiSenderSupport'
+import { executeImageSendPipeline } from '@features/ai/lib/send/imageSendPipeline'
+import { executeTextSendPipeline } from '@features/ai/lib/send/textSendPipeline'
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  resolveSendContextForPipeline: vi.fn(),
+  safeContentPaste: vi.fn()
+}))
+
+vi.mock('@features/ai/lib/send/resolveSendContext', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@features/ai/lib/send/resolveSendContext')>()
+  return { ...actual, resolveSendContextForPipeline: mocks.resolveSendContextForPipeline }
+})
+
+vi.mock('@shared/lib/aiContentUtils', () => ({
+  safeContentPaste: (...args: unknown[]) => mocks.safeContentPaste(...args)
+}))
+
+vi.mock('@features/ai/lib/selectorRepair/reportSelectorRepair', () => ({
+  reportSelectorRepair: vi.fn().mockResolvedValue(undefined)
+}))
+
+const electronApiMocks = vi.hoisted(() => ({
+  restoreClipboard: vi.fn(async () => true),
+  aiView: {
+    applyTextViaCdp: vi.fn(),
+    applyImageViaCdp: vi.fn(),
+    releaseCdpUpload: vi.fn(async () => true)
+  }
+}))
+
+vi.mock('@shared/lib/electronApi', () => ({
+  getElectronApi: () => electronApiMocks
+}))
+
+type ScriptResult = Record<string, unknown>
+
+function makeContent(options: { clickResult?: ScriptResult } = {}) {
+  const surface = {
+    viewId: 'tab-1',
+    focus: vi.fn().mockResolvedValue(undefined),
+    paste: vi.fn().mockResolvedValue(true),
+    isDestroyed: vi.fn(() => false),
+    getURL: vi.fn(() => 'https://chatgpt.com/'),
+    executeJavaScript: vi.fn(async (script: string): Promise<ScriptResult> => {
+      if (script === '/*click*/') {
+        return options.clickResult ?? { success: true, submitOutcome: 'observed', diagnostics: {} }
+      }
+      return {
+        success: true,
+        action: 'submit_ready',
+        mode: 'mixed',
+        submitOutcome: 'observed',
+        diagnostics: {}
+      }
+    })
+  }
+  return surface as unknown as AiContentController & typeof surface
+}
+
+function textParams(content: AiContentController, autoSend: boolean) {
+  return {
+    contentRef: { current: content },
+    content,
+    scheduledContent: content,
+    aiRegistry: null,
+    currentAI: 'chatgpt',
+    queryClient: {} as never,
+    configCache: { key: null, cache: null },
+    activePromptText: null,
+    promptText: undefined,
+    text: 'Merhaba',
+    effectiveAutoSend: autoSend,
+    requestStartedAt: Date.now(),
+    diagnostics: { timings: {} } as never,
+    canUseContent: () => true,
+    generateAutoSendScript: vi.fn().mockResolvedValue('/*send*/'),
+    generateFocusScript: vi.fn().mockResolvedValue('/*focus*/'),
+    generateClickSendScript: vi.fn().mockResolvedValue('/*click*/')
+  } as unknown as Parameters<typeof executeTextSendPipeline>[0] & {
+    generateAutoSendScript: ReturnType<typeof vi.fn>
+    generateClickSendScript: ReturnType<typeof vi.fn>
+  }
+}
+
+function imageParams(content: AiContentController, imageCount: number) {
+  return {
+    contentRef: { current: content },
+    content,
+    scheduledContent: content,
+    aiRegistry: null,
+    currentAI: 'chatgpt',
+    queryClient: {} as never,
+    configCache: { key: null, cache: null },
+    activePromptText: null,
+    promptText: 'Özetle',
+    imageDataUrls: Array.from(
+      { length: imageCount },
+      (_, index) => `data:image/png;base64,AA${index}`
+    ),
+    effectiveAutoSend: true,
+    requestStartedAt: Date.now(),
+    diagnostics: { timings: {} } as never,
+    canUseContent: () => true,
+    copyImageToClipboard: vi.fn().mockResolvedValue(true),
+    generateAutoSendScript: vi.fn().mockResolvedValue('/*prompt*/'),
+    generateFocusScript: vi.fn().mockResolvedValue('/*focus*/'),
+    generateWaitForSubmitReadyScript: vi.fn().mockResolvedValue('/*ready*/'),
+    generateClickSendScript: vi.fn().mockResolvedValue('/*click*/')
+  } as unknown as Parameters<typeof executeImageSendPipeline>[0] & {
+    copyImageToClipboard: ReturnType<typeof vi.fn>
+    generateAutoSendScript: ReturnType<typeof vi.fn>
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  electronApiMocks.restoreClipboard.mockResolvedValue(true)
+  electronApiMocks.aiView.releaseCdpUpload.mockResolvedValue(true)
+  mocks.safeContentPaste.mockResolvedValue(true)
+  mocks.resolveSendContextForPipeline.mockResolvedValue({
+    ok: true,
+    resolved: {
+      aiConfig: { input: 'i', button: 'b', submitMode: 'mixed' },
+      currentUrl: 'https://chatgpt.com/'
+    }
+  })
+})
+
+describe('text pipeline CDP path', () => {
+  it('delivers via CDP insert + existing click script, without the DOM auto-send script', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({
+      status: 'applied',
+      verifyResult: 'verified',
+      verifyDelta: 7
+    })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({ success: true, stage: 'applied', submitOutcome: 'observed' })
+    expect(electronApiMocks.aiView.applyTextViaCdp).toHaveBeenCalledWith({
+      viewId: 'tab-1',
+      text: 'Merhaba',
+      append: true
+    })
+    expect(params.generateAutoSendScript).not.toHaveBeenCalled()
+    expect(result.diagnostics?.transferEngine).toBe('cdp')
+    expect(result.diagnostics?.timings.textInputStrategy).toBe('cdp_insert_text')
+  })
+
+  it('stages CDP text without clicking when auto-send is off', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = textParams(content, false)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({
+      success: true,
+      stage: 'applied',
+      submitOutcome: 'input_only'
+    })
+    expect(params.generateClickSendScript).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the DOM script only when CDP proves nothing landed', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({
+      status: 'not_started',
+      reason: 'composer_not_focused'
+    })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result.success).toBe(true)
+    expect(params.generateAutoSendScript).toHaveBeenCalledTimes(1)
+  })
+
+  it('never submits or falls back after an uncertain CDP insert', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'uncertain' })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({
+      success: false,
+      error: 'text_input_unverified',
+      stage: 'uncertain'
+    })
+    expect(params.generateAutoSendScript).not.toHaveBeenCalled()
+    expect(params.generateClickSendScript).not.toHaveBeenCalled()
+  })
+
+  it('keeps a partial CDP insert partial and unsubmitted', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'partial' })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'text_input_partial', stage: 'partial' })
+    expect(params.generateAutoSendScript).not.toHaveBeenCalled()
+    expect(params.generateClickSendScript).not.toHaveBeenCalled()
+  })
+
+  it('does not call CDP at all when cancellation lands during the focus script', async () => {
+    const content = makeContent()
+    content.executeJavaScript.mockImplementation(async (script: string) => {
+      if (script === '/*focus*/') cancelContentSends(content)
+      return { success: true, submitOutcome: 'observed', diagnostics: {} }
+    })
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'cancelled', stage: 'not_started' })
+    expect(electronApiMocks.aiView.applyTextViaCdp).not.toHaveBeenCalled()
+    expect(params.generateAutoSendScript).not.toHaveBeenCalled()
+  })
+
+  it('keeps the draft partial when the click after a CDP insert is unverified', async () => {
+    const content = makeContent({
+      clickResult: {
+        success: false,
+        error: 'submit_unverified',
+        submitOutcome: 'delivery_unconfirmed',
+        diagnostics: {}
+      }
+    })
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'submit_unverified', stage: 'partial' })
+  })
+})
+
+describe('image pipeline CDP path', () => {
+  it('sets files via CDP, adds the prompt via CDP and never borrows the clipboard', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({
+      status: 'applied',
+      uploadToken: 'token-1'
+    })
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = imageParams(content, 2)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result).toMatchObject({ success: true, mode: 'auto_click_with_prompt' })
+    expect(electronApiMocks.aiView.applyImageViaCdp).toHaveBeenCalledTimes(2)
+    expect(electronApiMocks.aiView.applyTextViaCdp).toHaveBeenCalledTimes(1)
+    expect(params.generateAutoSendScript).not.toHaveBeenCalled()
+    expect(params.copyImageToClipboard).not.toHaveBeenCalled()
+    expect(content.paste).not.toHaveBeenCalled()
+    expect(electronApiMocks.restoreClipboard).not.toHaveBeenCalled()
+    expect(electronApiMocks.aiView.releaseCdpUpload).toHaveBeenCalledTimes(2)
+    expect(result.diagnostics?.transferEngine).toBe('cdp')
+  })
+
+  it('falls back to clipboard paste when CDP proves the first image never landed', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({
+      status: 'unsupported',
+      reason: 'file_input_not_found'
+    })
+    const params = imageParams(content, 1)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result.success).toBe(true)
+    expect(params.copyImageToClipboard).toHaveBeenCalledTimes(1)
+    expect(content.paste).toHaveBeenCalled()
+    expect(electronApiMocks.restoreClipboard).toHaveBeenCalled()
+  })
+
+  it('stops as partial without clipboard fallback when a later CDP image is uncertain', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyImageViaCdp
+      .mockResolvedValueOnce({ status: 'applied', uploadToken: 'token-1' })
+      .mockResolvedValueOnce({ status: 'uncertain', uploadToken: 'token-2' })
+    const params = imageParams(content, 2)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'paste_not_applied', stage: 'partial' })
+    expect(params.copyImageToClipboard).not.toHaveBeenCalled()
+    expect(electronApiMocks.aiView.releaseCdpUpload).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not retry earlier images when a later CDP set proves not started', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyImageViaCdp
+      .mockResolvedValueOnce({ status: 'applied', uploadToken: 'token-1' })
+      .mockResolvedValueOnce({ status: 'not_started', reason: 'file_input_not_found' })
+    const params = imageParams(content, 2)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'paste_failed', stage: 'partial' })
+    expect(params.copyImageToClipboard).not.toHaveBeenCalled()
+  })
+})

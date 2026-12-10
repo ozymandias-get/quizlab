@@ -12,8 +12,15 @@ import {
   sleep,
   toAutomationConfig
 } from '../aiSenderSupport'
-import { isContentCancelled, mergePromptText } from '../aiSenderSupport'
+import { classifyAiSendError, isContentCancelled, mergePromptText } from '../aiSenderSupport'
 import { reportSelectorRepair } from '../selectorRepair/reportSelectorRepair'
+import {
+  applyImageViaCdp,
+  applyTextViaCdp,
+  canUseCdpImage,
+  canUseCdpText,
+  releaseCdpUpload
+} from './cdpTransfer'
 import {
   acquireClipboardLease,
   copyImageToClipboardWithRetry,
@@ -180,6 +187,14 @@ export async function executeImageSendPipeline(
   }
 
   const clipboard = createClipboardRestore(diagnostics)
+  /** CDP geçici dosya kiraları; gönderim bitince (başarı/iptal fark etmez) bırakılır. */
+  const cdpUploadTokens: string[] = []
+  /** En az bir görsel CDP ile girdiyse bu gönderimde pano fallback'i kapanır. */
+  let hasUsedCdpImages = false
+  /** CDP kanıtlı uygulanmadıysa kalan görseller doğrudan pano yolunu kullanır. */
+  let isCdpImageUnsupported = false
+  /** Pano gerçekten ödünç alındıysa restore gerekir; CDP-only gönderimde gerekmez. */
+  let hasBorrowedClipboard = false
 
   try {
     try {
@@ -209,63 +224,105 @@ export async function executeImageSendPipeline(
     for (let i = 0; i < imageDataUrls.length; i++) {
       const imageDataUrl = imageDataUrls[i]
       if (!canUseContent(content, scheduledContent)) return webviewDestroyedResult()
-      const releaseClipboardLease = await acquireClipboardLease()
-      try {
-        if (isContentCancelled(content)) return cancelledResult()
-        const hasCopied = await copyImageToClipboardWithRetry({
-          copyImageToClipboard,
-          imageDataUrl,
-          // Tek gönderim = tek snapshot: tüm görseller aynı kapsamı taşır,
-          // restore bir kez ve yalnızca bu gönderimin girdisini çözer.
-          scope: clipboard.scopeId,
-          diagnostics
-        })
-        if (!hasCopied) {
-          return fail('clipboard_failed')
-        }
 
-        let hasPasteSuccess = false
-        if (canUseContent(content, scheduledContent) && typeof content.paste === 'function') {
-          // Pano yazımı asenkron: kullanıcı kopyalama sürerken iptal edebilir ya
-          // da yeni bir gönderim başlatabilir. Bu noktada yapıştırmak, iptal
-          // edilmiş isteğin görselini yeni taslağa sokar. `canUseContent`
-          // yalnızca kimlik ve yok edilme durumunu kontrol eder; iptal ayrı bir
-          // durumdur.
-          if (isContentCancelled(content)) return cancelledResult()
-          try {
-            hasPasteSuccess = await content.paste()
-          } catch (err) {
-            reportSuppressedError('imageSend.nativePaste', { cause: err })
-            // A rejected response does not prove that the paste did not occur.
-            clipboard.markPasteCompleted()
-            stage = 'uncertain'
-            return fail('paste_not_applied')
-          }
-        }
-        if (!hasPasteSuccess) {
-          if (!canUseContent(content, scheduledContent)) return webviewDestroyedResult()
-          // Native yapıştırma yanıtı beklenirken de iptal edilebilir; fallback de
-          // hedefe içerik yazar.
-          if (isContentCancelled(content)) return cancelledResult()
-          const hasFallbackSucceeded = await safeContentPaste(content, { skipNative: true })
-          if (hasFallbackSucceeded === null) {
-            clipboard.markPasteCompleted()
-            stage = 'uncertain'
-            return fail('paste_not_applied')
-          }
-          hasPasteSuccess = hasFallbackSucceeded
-        }
-        if (!hasPasteSuccess) {
+      // CDP yolu: görsel `DOM.setFileInputFiles` ile atanır, pano kullanılmaz.
+      // Kanıtlı uygulanmama (not_started/unsupported) yalnızca hiçbir görsel
+      // uygulanmadıysa pano yoluna düşürür; bir görsel bile girdiyse karışık
+      // yol mükerrer riski taşır ve gönderim partial/uncertain ile biter.
+      let hasCdpAppliedThisImage = false
+      if (!isCdpImageUnsupported && canUseCdpImage(content)) {
+        if (isContentCancelled(content)) return cancelledResult()
+        const cdpStartedAt = nowMs()
+        const cdpResult = await applyImageViaCdp(content, imageDataUrl)
+        diagnostics.timings.cdpTransferMs = roundMs(
+          (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)
+        )
+        if (cdpResult?.uploadToken) cdpUploadTokens.push(cdpResult.uploadToken)
+        if (cdpResult?.status === 'applied') {
+          hasUsedCdpImages = true
+          hasCdpAppliedThisImage = true
+          diagnostics.transferEngine = 'cdp'
+          stage = 'partial'
+        } else if (cdpResult?.status === 'partial') {
+          diagnostics.transferEngine = 'cdp'
           return fail('paste_failed')
+        } else if (cdpResult?.status === 'uncertain') {
+          diagnostics.transferEngine = 'cdp'
+          if (!hasUsedCdpImages) stage = 'uncertain'
+          return fail('paste_not_applied')
+        } else if (cdpResult === null && hasUsedCdpImages) {
+          diagnostics.transferEngine = 'cdp'
+          return fail('paste_not_applied')
+        } else if (
+          cdpResult &&
+          (cdpResult.status === 'not_started' || cdpResult.status === 'unsupported')
+        ) {
+          if (hasUsedCdpImages) return fail('paste_failed')
+          isCdpImageUnsupported = true
         }
-        // Bu görsel hedefe girdi. Bundan sonraki **her** hata "kısmi uygulama"
-        // anlamına gelir: aynı görselleri tekrar göndermek kutuda ikinci kopya
-        // bırakır, bu yüzden aşama burada bir kez ve yükseltilerek sabitlenir.
-        stage = 'partial'
-        // Even a later failure must leave the last paste time to read the clipboard.
-        clipboard.markPasteCompleted()
-      } finally {
-        releaseClipboardLease()
+      }
+
+      if (!hasCdpAppliedThisImage) {
+        if (!hasUsedCdpImages) diagnostics.transferEngine = 'dom'
+        const releaseClipboardLease = await acquireClipboardLease()
+        try {
+          if (isContentCancelled(content)) return cancelledResult()
+          hasBorrowedClipboard = true
+          const hasCopied = await copyImageToClipboardWithRetry({
+            copyImageToClipboard,
+            imageDataUrl,
+            // Tek gönderim = tek snapshot: tüm görseller aynı kapsamı taşır,
+            // restore bir kez ve yalnızca bu gönderimin girdisini çözer.
+            scope: clipboard.scopeId,
+            diagnostics
+          })
+          if (!hasCopied) {
+            return fail('clipboard_failed')
+          }
+
+          let hasPasteSuccess = false
+          if (canUseContent(content, scheduledContent) && typeof content.paste === 'function') {
+            // Pano yazımı asenkron: kullanıcı kopyalama sürerken iptal edebilir ya
+            // da yeni bir gönderim başlatabilir. Bu noktada yapıştırmak, iptal
+            // edilmiş isteğin görselini yeni taslağa sokar. `canUseContent`
+            // yalnızca kimlik ve yok edilme durumunu kontrol eder; iptal ayrı bir
+            // durumdur.
+            if (isContentCancelled(content)) return cancelledResult()
+            try {
+              hasPasteSuccess = await content.paste()
+            } catch (err) {
+              reportSuppressedError('imageSend.nativePaste', { cause: err })
+              // A rejected response does not prove that the paste did not occur.
+              clipboard.markPasteCompleted()
+              stage = 'uncertain'
+              return fail('paste_not_applied')
+            }
+          }
+          if (!hasPasteSuccess) {
+            if (!canUseContent(content, scheduledContent)) return webviewDestroyedResult()
+            // Native yapıştırma yanıtı beklenirken de iptal edilebilir; fallback de
+            // hedefe içerik yazar.
+            if (isContentCancelled(content)) return cancelledResult()
+            const hasFallbackSucceeded = await safeContentPaste(content, { skipNative: true })
+            if (hasFallbackSucceeded === null) {
+              clipboard.markPasteCompleted()
+              stage = 'uncertain'
+              return fail('paste_not_applied')
+            }
+            hasPasteSuccess = hasFallbackSucceeded
+          }
+          if (!hasPasteSuccess) {
+            return fail('paste_failed')
+          }
+          // Bu görsel hedefe girdi. Bundan sonraki **her** hata "kısmi uygulama"
+          // anlamına gelir: aynı görselleri tekrar göndermek kutuda ikinci kopya
+          // bırakır, bu yüzden aşama burada bir kez ve yükseltilerek sabitlenir.
+          stage = 'partial'
+          // Even a later failure must leave the last paste time to read the clipboard.
+          clipboard.markPasteCompleted()
+        } finally {
+          releaseClipboardLease()
+        }
       }
       // Site asenkron işliyorsa bir sonraki yapıştırmadan önce gerçek hazır
       // olma doğrulaması: sabit milisaniye beklemiyoruz. Submit-ready betiği
@@ -310,8 +367,9 @@ export async function executeImageSendPipeline(
     diagnostics.timings.pasteMs = roundMs(nowMs() - pasteStartedAt)
     // Restore arka planda başlatılır; kritik yolda beklenmez. `finally` aynı
     // (memoize edilmiş) promise'i await eder: pano en fazla bir kez geri
-    // yüklenir ve ilk hata yolunda bile garanti edilir.
-    void clipboard.restore()
+    // yüklenir ve ilk hata yolunda bile garanti edilir. CDP-only gönderimde
+    // pano hiç ödünç alınmadı, restore çağrısı da sahiplik kaydı aramaz.
+    if (hasBorrowedClipboard) void clipboard.restore()
 
     // Prompt yalnızca bir kez.
     if (effectivePromptText) {
@@ -336,28 +394,61 @@ export async function executeImageSendPipeline(
         resolved.aiConfig.appendPromptAfterPaste !== false &&
         shouldAppendPromptAfterPasteOption !== false
 
-      const promptStep = await executePipelineStep<SendImageResult>({
-        name: 'Script',
-        content,
-        scheduledContent,
-        diagnostics,
-        requestStartedAt,
-        canUseContent,
-        generateScript: () =>
-          generateAutoSendScript({
-            config: toAutomationConfig(resolved.aiConfig),
-            text: effectivePromptText,
-            submit: false,
-            append: shouldAppendPromptAfterPaste
-          }),
-        onTiming: (ms) => (diagnostics.timings.promptScriptGenerationMs = ms),
-        onExecuteTiming: (ms) => (diagnostics.timings.promptExecuteJavaScriptMs = ms),
-        onResult: (res) => {
-          diagnostics.promptScript = cloneScriptDiagnostics(res?.diagnostics)
-          recordScriptStageTimings(diagnostics, diagnostics.promptScript)
+      // Görseller CDP ile girdiyse prompt da aynı kanalla eklenir. Prompt
+      // kanıtlı uygulanmadıysa DOM prompt betiğine düşülür: görseller taslakta
+      // durur, prompt mükerrer yazılmaz. Partial/uncertain'da submit yapılmaz.
+      let hasPromptAppliedViaCdp = false
+      if (hasUsedCdpImages && canUseCdpText(content)) {
+        if (isContentCancelled(content)) return cancelledResult()
+        const promptCdpStartedAt = nowMs()
+        const promptCdpResult = await applyTextViaCdp(
+          content,
+          effectivePromptText,
+          shouldAppendPromptAfterPaste
+        )
+        diagnostics.timings.cdpTransferMs = roundMs(
+          (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - promptCdpStartedAt)
+        )
+        if (promptCdpResult?.status === 'applied') {
+          hasPromptAppliedViaCdp = true
+          diagnostics.timings.textInputStrategy = 'cdp_insert_text'
+          if (promptCdpResult.verifyResult) {
+            diagnostics.timings.textVerifyResult = promptCdpResult.verifyResult
+          }
+        } else if (promptCdpResult?.status === 'partial') {
+          diagnostics.classification = await classifyAiSendError('text_input_partial')
+          return fail('text_input_partial')
+        } else if (promptCdpResult?.status === 'uncertain') {
+          stage = 'uncertain'
+          diagnostics.classification = await classifyAiSendError('text_input_unverified')
+          return fail('text_input_unverified')
         }
-      })
-      if (!promptStep.success) return finish(promptStep.error)
+      }
+
+      const promptStep = hasPromptAppliedViaCdp
+        ? null
+        : await executePipelineStep<SendImageResult>({
+            name: 'Script',
+            content,
+            scheduledContent,
+            diagnostics,
+            requestStartedAt,
+            canUseContent,
+            generateScript: () =>
+              generateAutoSendScript({
+                config: toAutomationConfig(resolved.aiConfig),
+                text: effectivePromptText,
+                submit: false,
+                append: shouldAppendPromptAfterPaste
+              }),
+            onTiming: (ms) => (diagnostics.timings.promptScriptGenerationMs = ms),
+            onExecuteTiming: (ms) => (diagnostics.timings.promptExecuteJavaScriptMs = ms),
+            onResult: (res) => {
+              diagnostics.promptScript = cloneScriptDiagnostics(res?.diagnostics)
+              recordScriptStageTimings(diagnostics, diagnostics.promptScript)
+            }
+          })
+      if (promptStep && !promptStep.success) return finish(promptStep.error)
 
       hasPromptApplied = true
       // Prompt da yazıldı: içerik hedefte tam olarak duruyor.
@@ -484,8 +575,16 @@ export async function executeImageSendPipeline(
     // ve IPC arka planda başlatıldığı için bu sayı genelde ~0'dır ve paralel
     // kazancı (toplam restore süresi = clipboardRestoreMs) görünür kılar.
     const restoreWaitStartedAt = nowMs()
-    await clipboard.restore()
-    diagnostics.timings.clipboardRestoreWaitMs = roundMs(nowMs() - restoreWaitStartedAt)
+    // CDP-only gönderimde pano hiç ödünç alınmadı: restore çağrılmaz, kira
+    // bırakımı ise main process'teki en az yaşam süresini korur.
+    if (hasBorrowedClipboard) await clipboard.restore()
+    else diagnostics.timings.clipboardRestoreWaitMs = 0
+    if (hasBorrowedClipboard) {
+      diagnostics.timings.clipboardRestoreWaitMs = roundMs(nowMs() - restoreWaitStartedAt)
+    }
+    if (cdpUploadTokens.length > 0) {
+      await Promise.all(cdpUploadTokens.map((token) => releaseCdpUpload(token)))
+    }
     // `attachDiagnostics` çıkış anında hesaplanan totalMs'i ez: `finally`
     // (pano geri yükleme) pipeline'ın parçasıdır ve toplam süreye dahil olmalı.
     finalizeTotalMs(diagnostics, requestStartedAt)

@@ -1,6 +1,9 @@
 import type {
   AiContentInputEvent,
   AiViewBounds,
+  AiViewCdpImageRequest,
+  AiViewCdpReleaseRequest,
+  AiViewCdpTextRequest,
   AiViewHostRequest,
   AiViewHostSyncRequest,
   AiViewSource
@@ -22,6 +25,9 @@ const MAX_SCRIPT_LENGTH = 512 * 1024
 const MAX_URL_LENGTH = 4096
 const MAX_KEY_CODE_LENGTH = 64
 const MAX_MODIFIERS = 8
+/** CDP görsel aktarımı: pano yolundaki 50 MB veri-URL tavanıyla aynı sınır. */
+const MAX_IMAGE_DATA_URL_LENGTH = 50 * 1024 * 1024
+const MAX_UPLOAD_TOKEN_LENGTH = 64
 
 export const MAX_VIEW_RECT_EDGE = 32_768
 export const MAX_VIEW_BORDER_RADIUS = 512
@@ -162,6 +168,46 @@ function parseUrl(value: unknown): string | null {
 
 export function parseDelta(value: unknown): -1 | 1 | null {
   return value === -1 || value === 1 ? value : null
+}
+
+export function parseCdpTextRequest(value: unknown): AiViewCdpTextRequest | null {
+  const parsed = parseTabRequest(value)
+  if (!parsed) return null
+  const text = parseText(isPlainRecord(value) ? value.text : null)
+  if (text === null || text.length === 0) return null
+  return {
+    viewId: parsed.viewId,
+    text,
+    append: isPlainRecord(value) && value.append === true
+  }
+}
+
+export function parseCdpImageRequest(value: unknown): AiViewCdpImageRequest | null {
+  const parsed = parseTabRequest(value)
+  if (!parsed) return null
+  const imageDataUrl = isPlainRecord(value) ? value.imageDataUrl : null
+  if (
+    typeof imageDataUrl !== 'string' ||
+    imageDataUrl.length === 0 ||
+    imageDataUrl.length > MAX_IMAGE_DATA_URL_LENGTH
+  ) {
+    return null
+  }
+  return { viewId: parsed.viewId, imageDataUrl }
+}
+
+export function parseCdpReleaseRequest(value: unknown): AiViewCdpReleaseRequest | null {
+  if (!isPlainRecord(value)) return null
+  const uploadToken = value.uploadToken
+  if (
+    typeof uploadToken !== 'string' ||
+    uploadToken.length === 0 ||
+    uploadToken.length > MAX_UPLOAD_TOKEN_LENGTH ||
+    !/^[a-zA-Z0-9-]+$/.test(uploadToken)
+  ) {
+    return null
+  }
+  return { uploadToken }
 }
 
 export function parseInputEvent(value: unknown): AiContentInputEvent | null {

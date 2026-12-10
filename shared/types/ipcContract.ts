@@ -10,6 +10,10 @@ import type {
 import type {
   AiViewAttachRequest,
   AiViewAttachResponse,
+  AiViewCdpImageRequest,
+  AiViewCdpReleaseRequest,
+  AiViewCdpTextRequest,
+  AiViewCdpTransferResult,
   AiViewEvent,
   AiViewHostRequest,
   AiViewHostSyncRequest,
@@ -253,6 +257,21 @@ export interface IpcInvokeRequestMap {
 
   [IPC_CHANNELS.AI_VIEW_FOCUS]: {
     args: [request: AiViewTabRequest]
+    result: IpcResult<boolean>
+  }
+
+  [IPC_CHANNELS.AI_VIEW_CDP_INSERT_TEXT]: {
+    args: [request: AiViewCdpTextRequest]
+    result: IpcResult<AiViewCdpTransferResult>
+  }
+
+  [IPC_CHANNELS.AI_VIEW_CDP_SET_IMAGE]: {
+    args: [request: AiViewCdpImageRequest]
+    result: IpcResult<AiViewCdpTransferResult>
+  }
+
+  [IPC_CHANNELS.AI_VIEW_CDP_RELEASE_UPLOAD]: {
+    args: [request: AiViewCdpReleaseRequest]
     result: IpcResult<boolean>
   }
 

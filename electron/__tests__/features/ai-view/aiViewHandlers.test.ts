@@ -126,6 +126,9 @@ const CHANNELS = {
   inputEvent: 'ai-view-send-input-event',
   paste: 'ai-view-paste',
   focus: 'ai-view-focus',
+  cdpInsertText: 'ai-view-cdp-insert-text',
+  cdpSetImage: 'ai-view-cdp-set-image',
+  cdpReleaseUpload: 'ai-view-cdp-release-upload',
   discover: 'ai-selector-discover',
   syncHost: 'ai-view-sync-host',
   event: 'ai-view-event'
@@ -206,6 +209,9 @@ describe('ai view IPC - registration', () => {
         CHANNELS.inputEvent,
         CHANNELS.paste,
         CHANNELS.focus,
+        CHANNELS.cdpInsertText,
+        CHANNELS.cdpSetImage,
+        CHANNELS.cdpReleaseUpload,
         CHANNELS.discover
       ].sort()
     )
@@ -227,6 +233,9 @@ describe('ai view IPC - trusted sender boundary', () => {
     CHANNELS.inputEvent,
     CHANNELS.paste,
     CHANNELS.focus,
+    CHANNELS.cdpInsertText,
+    CHANNELS.cdpSetImage,
+    CHANNELS.cdpReleaseUpload,
     CHANNELS.discover
   ]
 

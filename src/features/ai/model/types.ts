@@ -20,6 +20,8 @@ interface AiSendStageTimings {
   /** Metnin alana girdiği mekanizma: synthetic_paste / exec_command / ... */
   textInputStrategy?: string | null
   clipboardMs?: number
+  /** CDP aktarımının süresi (oturum + komut + doğrulama); CDP yoluyla kıyas için. */
+  cdpTransferMs?: number
   /** Görsel gönderiminde sistem panosunun geri yüklenmesi süresi. */
   clipboardRestoreMs?: number
   /**
@@ -95,6 +97,11 @@ export interface AiSendDiagnostics {
   currentAI: string
   currentUrl?: string
   autoSend: boolean
+  /**
+   * İçeriğin taşındığı motor. `cdp` yalnızca hedefe dokunulan bir CDP sonucu
+   * için işaretlenir; `not_started` fallback'i DOM motoruna döner.
+   */
+  transferEngine?: 'cdp' | 'dom'
   timings: AiSendStageTimings
   /**
    * Pano geri yükleme tamamlanamadı (kapsam için snapshot yok ya da yazma

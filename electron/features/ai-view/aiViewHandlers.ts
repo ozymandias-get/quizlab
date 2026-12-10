@@ -10,7 +10,11 @@ import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import { discoverSelectorsForHost } from '../ai/selectorAutoDiscovery.js'
 import { resetToastOverlayForRendererReload } from '../toast-overlay/toastOverlayView.js'
+import { applyImageViaCdp, applyTextViaCdp, releaseCdpUpload } from './aiViewCdpTransfer.js'
 import {
+  parseCdpImageRequest,
+  parseCdpReleaseRequest,
+  parseCdpTextRequest,
   parseDelta,
   parseHostRequest,
   parseHostSyncRequest,
@@ -207,6 +211,56 @@ export function registerAiViewHandlers(): void {
       const parsed = parseTabRequest(request)
       if (!parsed) return success(false)
       return success(focusAiView(parsed.viewId))
+    },
+    hasTrustedIpcSender,
+    DENIED
+  )
+
+  // Dar kapsamlı CDP aktarımları: renderer komut adı veya dosya yolu
+  // gönderemez; yalnızca viewId + metin/görsel içeriği taşır. Hedef,
+  // origin ve belge kilidi main process'te yeniden doğrulanır.
+  registerIpcHandler(
+    IPC_CHANNELS.AI_VIEW_CDP_INSERT_TEXT,
+    async (_event, request: unknown) => {
+      const parsed = parseCdpTextRequest(request)
+      if (!parsed) {
+        return success({ status: 'unsupported', reason: 'invalid_request' })
+      }
+      try {
+        return success(await applyTextViaCdp(parsed))
+      } catch (error) {
+        Logger.warn('[AiViewCdp] insert text failed:', error)
+        return success({ status: 'uncertain', reason: 'transfer_failed' })
+      }
+    },
+    hasTrustedIpcSender,
+    failure('unauthorized', 'Not authorized')
+  )
+
+  registerIpcHandler(
+    IPC_CHANNELS.AI_VIEW_CDP_SET_IMAGE,
+    async (_event, request: unknown) => {
+      const parsed = parseCdpImageRequest(request)
+      if (!parsed) {
+        return success({ status: 'unsupported', reason: 'invalid_request' })
+      }
+      try {
+        return success(await applyImageViaCdp(parsed))
+      } catch (error) {
+        Logger.warn('[AiViewCdp] set image failed:', error)
+        return success({ status: 'uncertain', reason: 'transfer_failed' })
+      }
+    },
+    hasTrustedIpcSender,
+    failure('unauthorized', 'Not authorized')
+  )
+
+  registerIpcHandler(
+    IPC_CHANNELS.AI_VIEW_CDP_RELEASE_UPLOAD,
+    (_event, request: unknown) => {
+      const parsed = parseCdpReleaseRequest(request)
+      if (!parsed) return success(false)
+      return success(releaseCdpUpload(parsed.uploadToken))
     },
     hasTrustedIpcSender,
     DENIED

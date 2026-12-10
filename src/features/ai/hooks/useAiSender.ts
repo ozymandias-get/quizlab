@@ -179,7 +179,9 @@ export function useAiSender(
             requestStartedAt,
             diagnostics,
             canUseContent,
-            generateAutoSendScript
+            generateAutoSendScript,
+            generateFocusScript,
+            generateClickSendScript
           })
         }
       )
@@ -193,6 +195,8 @@ export function useAiSender(
       currentAI,
       executeQueued,
       generateAutoSendScript,
+      generateClickSendScript,
+      generateFocusScript,
       queryClient,
       contentRef
     ]

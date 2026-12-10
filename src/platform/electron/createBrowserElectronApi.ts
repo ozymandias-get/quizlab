@@ -238,6 +238,11 @@ export function createBrowserElectronApi(): Window['electronAPI'] {
       sendInputEvent: stubReturn(false),
       paste: stubReturn(false),
       focus: stubReturn(false),
+      // No managed WebContents exists in browser mode, so CDP is unsupported
+      // and the send pipelines take their DOM fallback.
+      applyTextViaCdp: stubReturn({ status: 'unsupported', reason: 'web_dev_mode' }),
+      applyImageViaCdp: stubReturn({ status: 'unsupported', reason: 'web_dev_mode' }),
+      releaseCdpUpload: stubReturn(false),
       discoverSelectors: stubReturn({ status: 'site_not_open' }),
       syncHost: () => {},
       onEvent: () => () => {}

@@ -12,6 +12,10 @@ import type {
 import type {
   AiViewAttachRequest,
   AiViewAttachResponse,
+  AiViewCdpImageRequest,
+  AiViewCdpReleaseRequest,
+  AiViewCdpTextRequest,
+  AiViewCdpTransferResult,
   AiViewEvent,
   AiViewHostRequest,
   AiViewHostSyncRequest,
@@ -226,6 +230,14 @@ export interface ElectronApi {
     sendInputEvent: (request: AiViewInputEventRequest) => Promise<boolean>
     paste: (request: AiViewTabRequest) => Promise<boolean>
     focus: (request: AiViewTabRequest) => Promise<boolean>
+    /**
+     * Dar kapsamlı CDP aktarımları. Renderer komut veya dosya yolu gönderemez;
+     * main process hedefi view kaydından çözer ve sonucu kanıtıyla döndürür.
+     * `not_started`/`unsupported`, hedefe hiçbir şey uygulanmadığının kanıtıdır.
+     */
+    applyTextViaCdp: (request: AiViewCdpTextRequest) => Promise<AiViewCdpTransferResult>
+    applyImageViaCdp: (request: AiViewCdpImageRequest) => Promise<AiViewCdpTransferResult>
+    releaseCdpUpload: (request: AiViewCdpReleaseRequest) => Promise<boolean>
     /**
      * Runs automatic Magic Selector discovery inside the managed view of a
      * host. Never writes a locator that existing verification rejects.

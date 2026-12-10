@@ -2,8 +2,14 @@ import type { AiContentController } from '@shared-core/types/aiContent'
 
 import type { AiSendDiagnostics, SendStage, SendTextResult } from '../../model/types'
 import { toAutomationConfig } from '../aiSenderSupport'
-import { buildPromptText, mergePromptText } from '../aiSenderSupport'
+import {
+  buildPromptText,
+  classifyAiSendError,
+  isContentCancelled,
+  mergePromptText
+} from '../aiSenderSupport'
 import { reportSelectorRepair } from '../selectorRepair/reportSelectorRepair'
+import { applyTextViaCdp, canUseCdpText } from './cdpTransfer'
 import {
   executePipelineStep,
   type GenerateAutoSendScript,
@@ -11,7 +17,7 @@ import {
 } from './pipelineUtils'
 import { resolveSendContextForPipeline, type SendContextParams } from './resolveSendContext'
 import { cloneScriptDiagnostics } from './scriptExecution'
-import { attachDiagnostics, recordScriptStageTimings } from './sendDiagnostics'
+import { attachDiagnostics, nowMs, recordScriptStageTimings, roundMs } from './sendDiagnostics'
 
 /**
  * Betik çalıştıktan sonra başarısız olduğunda hedefe ne kadar dokunulduğunu
@@ -61,6 +67,14 @@ interface TextSendPipelineParams extends SendContextParams {
   diagnostics: AiSendDiagnostics
   canUseContent: (content: AiContentController, expected?: AiContentController | null) => boolean
   generateAutoSendScript: GenerateAutoSendScript
+  /**
+   * CDP yolu için odak ve tıklama betikleri. İkisi de yoksa (eski çağrılar,
+   * testler) pipeline doğrudan DOM yolunu kullanır.
+   */
+  generateFocusScript?: (config: ReturnType<typeof toAutomationConfig>) => Promise<string | null>
+  generateClickSendScript?: (
+    config: ReturnType<typeof toAutomationConfig>
+  ) => Promise<string | null>
 }
 
 export async function executeTextSendPipeline(
@@ -81,7 +95,9 @@ export async function executeTextSendPipeline(
     requestStartedAt,
     diagnostics,
     canUseContent,
-    generateAutoSendScript
+    generateAutoSendScript,
+    generateFocusScript,
+    generateClickSendScript
   } = params
 
   const resolution = await resolveSendContextForPipeline(
@@ -108,6 +124,151 @@ export async function executeTextSendPipeline(
   diagnostics.currentUrl = resolved.currentUrl
 
   const finalText = buildPromptText(text, mergePromptText(activePromptText, promptText))
+
+  // CDP yolu: odak betiği composer'ı bulup odaklar; aktarım main process'te
+  // `Input.insertText` ile yapılır ve yerleşme aynı belgede doğrulanır.
+  // Yalnızca kanıtlı `not_started`/`unsupported` durumunda aşağıdaki DOM
+  // yolu çalışır (hedefe hiçbir şey uygulanmadığı kanıtlıdır). `partial` ve
+  // `uncertain`da submit de fallback de yapılmaz; aşama sözleşmesi korunur.
+  const automationConfig = toAutomationConfig(resolved.aiConfig)
+  if (
+    generateFocusScript &&
+    generateClickSendScript &&
+    canUseContent(content, scheduledContent) &&
+    canUseCdpText(content)
+  ) {
+    const focusStep = await executePipelineStep<SendTextResult>({
+      name: 'Focus',
+      content,
+      scheduledContent,
+      diagnostics,
+      requestStartedAt,
+      canUseContent,
+      generateScript: () => generateFocusScript(automationConfig),
+      onTiming: (ms) => (diagnostics.timings.focusScriptGenerationMs = ms),
+      onExecuteTiming: (ms) => (diagnostics.timings.focusExecuteJavaScriptMs = ms),
+      onResult: (res) => (diagnostics.focusScript = cloneScriptDiagnostics(res?.diagnostics))
+    })
+
+    if (focusStep.success && canUseContent(content, scheduledContent)) {
+      // Odak betiği çalışırken iptal geldiyse CDP hiç çağrılmaz: henüz hedefe
+      // dokunulmadı, sonuç güvenli `not_started` kalır.
+      if (isContentCancelled(content)) {
+        diagnostics.classification = await classifyAiSendError('cancelled')
+        return {
+          ...attachDiagnostics(
+            { success: false, error: 'cancelled' },
+            diagnostics,
+            requestStartedAt
+          ),
+          stage: 'not_started'
+        }
+      }
+      const cdpStartedAt = nowMs()
+      const cdpResult = await applyTextViaCdp(content, finalText, true)
+      diagnostics.timings.cdpTransferMs = roundMs(
+        (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)
+      )
+
+      if (cdpResult) {
+        diagnostics.timings.textInputStrategy =
+          cdpResult.status === 'unsupported' || cdpResult.status === 'not_started'
+            ? diagnostics.timings.textInputStrategy
+            : 'cdp_insert_text'
+        if (cdpResult.verifyResult) {
+          diagnostics.timings.textVerifyResult = cdpResult.verifyResult
+        }
+        if (typeof cdpResult.verifyDelta === 'number') {
+          diagnostics.timings.textVerifyDelta = cdpResult.verifyDelta
+        }
+
+        if (cdpResult.status === 'applied') {
+          diagnostics.transferEngine = 'cdp'
+          diagnostics.timings.textInsertionMs = diagnostics.timings.cdpTransferMs
+          if (!shouldAutoSend) {
+            void reportSelectorRepair({
+              aiConfig: resolved.aiConfig,
+              currentUrl: resolved.currentUrl,
+              diagnostics,
+              queryClient,
+              configCache
+            })
+            return attachDiagnostics(
+              { success: true, mode: 'staged', stage: 'applied', submitOutcome: 'input_only' },
+              diagnostics,
+              requestStartedAt
+            )
+          }
+          const clickStep = await executePipelineStep<SendTextResult>({
+            name: 'Click',
+            content,
+            scheduledContent,
+            diagnostics,
+            requestStartedAt,
+            canUseContent,
+            generateScript: () => generateClickSendScript(automationConfig),
+            onTiming: (ms) => (diagnostics.timings.clickScriptGenerationMs = ms),
+            onExecuteTiming: (ms) => (diagnostics.timings.clickExecuteJavaScriptMs = ms),
+            onResult: (res) => {
+              diagnostics.clickScript = cloneScriptDiagnostics(res?.diagnostics)
+              recordScriptStageTimings(diagnostics, diagnostics.clickScript)
+            }
+          })
+          if (!clickStep.success) {
+            // Metin hedefte kanıtlı duruyor; submit aşaması ne olursa olsun
+            // taslak `partial` sayılır ve otomatik tekrar açılmaz.
+            return { ...clickStep.error, stage: 'partial' }
+          }
+          void reportSelectorRepair({
+            aiConfig: resolved.aiConfig,
+            currentUrl: resolved.currentUrl,
+            diagnostics,
+            queryClient,
+            configCache
+          })
+          const submitOutcome = resolveSubmitOutcome(clickStep.scriptResult)
+          return attachDiagnostics(
+            {
+              success: true,
+              mode: clickStep.scriptResult?.mode || resolved.aiConfig.submitMode,
+              stage: submitOutcome === 'delivery_unconfirmed' ? 'uncertain' : 'applied',
+              submitOutcome
+            },
+            diagnostics,
+            requestStartedAt
+          )
+        }
+
+        if (cdpResult.status === 'partial') {
+          diagnostics.transferEngine = 'cdp'
+          diagnostics.classification = await classifyAiSendError('text_input_partial')
+          return {
+            ...attachDiagnostics(
+              { success: false, error: 'text_input_partial' },
+              diagnostics,
+              requestStartedAt
+            ),
+            stage: 'partial'
+          }
+        }
+
+        if (cdpResult.status === 'uncertain') {
+          diagnostics.transferEngine = 'cdp'
+          diagnostics.classification = await classifyAiSendError('text_input_unverified')
+          return {
+            ...attachDiagnostics(
+              { success: false, error: 'text_input_unverified' },
+              diagnostics,
+              requestStartedAt
+            ),
+            stage: 'uncertain'
+          }
+        }
+        // `not_started` / `unsupported`: hedefe dokunulmadığı kanıtlı; DOM
+        // yolu aşağıda aynen çalışır.
+      }
+    }
+  }
 
   const sendStep = await executePipelineStep<SendTextResult>({
     name: 'Script',

@@ -142,6 +142,12 @@ const electronApi: ElectronApi = {
       unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_VIEW_SEND_INPUT_EVENT, request)),
     paste: (request) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_VIEW_PASTE, request)),
     focus: (request) => unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_VIEW_FOCUS, request)),
+    applyTextViaCdp: (request) =>
+      unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_VIEW_CDP_INSERT_TEXT, request)),
+    applyImageViaCdp: (request) =>
+      unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_VIEW_CDP_SET_IMAGE, request)),
+    releaseCdpUpload: (request) =>
+      unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_VIEW_CDP_RELEASE_UPLOAD, request)),
     discoverSelectors: (hostname, options) =>
       unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_SELECTOR_DISCOVER, hostname, options ?? null)),
     // Geometry and visibility are fire-and-forget: a resize drag emits them at

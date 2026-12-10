@@ -41,6 +41,12 @@ export const IPC_CHANNELS = {
   AI_VIEW_SEND_INPUT_EVENT: 'ai-view-send-input-event',
   AI_VIEW_PASTE: 'ai-view-paste',
   AI_VIEW_FOCUS: 'ai-view-focus',
+  /** Dar kapsamlı CDP metin aktarımı (`Input.insertText`); genel komuta kanalı değildir. */
+  AI_VIEW_CDP_INSERT_TEXT: 'ai-view-cdp-insert-text',
+  /** Dar kapsamlı CDP görsel aktarımı (`DOM.setFileInputFiles`); dosya yolu kabul etmez. */
+  AI_VIEW_CDP_SET_IMAGE: 'ai-view-cdp-set-image',
+  /** CDP görsel aktarımının geçici dosya kirasını bırakır. */
+  AI_VIEW_CDP_RELEASE_UPLOAD: 'ai-view-cdp-release-upload',
   AI_SELECTOR_DISCOVER: 'ai-selector-discover',
   /** Fire-and-forget: host geometry + visibility, emitted by the single active host. */
   AI_VIEW_SYNC_HOST: 'ai-view-sync-host',

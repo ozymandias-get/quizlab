@@ -12,8 +12,13 @@ import type {
 const MAX_IPC_ARG_SIZE = 1024 * 512
 const MAX_IMAGE_IPC_ARG_SIZE = 50 * 1024 * 1024 // 50 MB for image data
 
-// Channels that legitimately carry image data URLs.
-const LARGE_PAYLOAD_CHANNELS: ReadonlySet<string> = new Set([IPC_CHANNELS.COPY_IMAGE])
+// Channels that legitimately carry image data URLs (and, for the CDP text
+// channel, a long prompt). The main process re-checks every limit.
+const LARGE_PAYLOAD_CHANNELS: ReadonlySet<string> = new Set([
+  IPC_CHANNELS.COPY_IMAGE,
+  IPC_CHANNELS.AI_VIEW_CDP_INSERT_TEXT,
+  IPC_CHANNELS.AI_VIEW_CDP_SET_IMAGE
+])
 
 function safeInvoke(channel: string, ...args: unknown[]): Promise<unknown> {
   const maxLimit = LARGE_PAYLOAD_CHANNELS.has(channel) ? MAX_IMAGE_IPC_ARG_SIZE : MAX_IPC_ARG_SIZE

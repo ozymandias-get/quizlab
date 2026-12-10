@@ -1,0 +1,431 @@
+import { existsSync } from 'node:fs'
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../../core/logger.js', () => ({
+  Logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() }
+}))
+
+vi.mock('../../../app/window/permissionPolicy.js', () => ({
+  isAllowedManagedViewPartition: (partition: unknown) =>
+    typeof partition === 'string' && partition.startsWith('persist:'),
+  isHostTrustedForPartition: (_partition: string, hostname: string) =>
+    hostname === 'chatgpt.com' || hostname.endsWith('.chatgpt.com')
+}))
+
+vi.mock('../../../features/ai/aiManager.js', () => ({
+  AI_REGISTRY: {
+    chatgpt: {
+      id: 'chatgpt',
+      name: 'ChatGPT',
+      displayName: 'ChatGPT',
+      url: 'https://chatgpt.com',
+      partition: 'persist:ai_chatgpt'
+    }
+  },
+  INACTIVE_PLATFORMS: {},
+  CHROME_USER_AGENT: 'ua'
+}))
+
+vi.mock('../../../features/ai/customPlatformStore.js', () => ({
+  readCustomPlatforms: async () => ({})
+}))
+
+const { views } = await import('../../../features/ai-view/aiViewState.js')
+const {
+  applyImageViaCdp,
+  applyTextViaCdp,
+  cleanupAllCdpUploads,
+  cleanupCdpUploadsForView,
+  decodeImageDataUrl,
+  normalizeTextForCompare,
+  releaseCdpUpload
+} = await import('../../../features/ai-view/aiViewCdpTransfer.js')
+type ManagedAiView = import('../../../features/ai-view/aiViewState.js').ManagedAiView
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const PNG_DATA_URL = `data:image/png;base64,${Buffer.concat([PNG_SIGNATURE, Buffer.from('quizlab')]).toString('base64')}`
+
+interface FakeDebuggerControl {
+  fieldText: string
+  onInsertText?: (params: { text: string }) => void
+  attachFails?: boolean
+  probeFound?: boolean
+  onSetFiles?: (params: { files: string[]; nodeId: number }) => void
+  probeChange?: number
+  probeFiles?: number
+}
+
+function createFakeDebugger(control: FakeDebuggerControl) {
+  const listeners = new Map<string, Set<(...args: unknown[]) => void>>()
+  const emit = (event: string, ...args: unknown[]) => {
+    for (const listener of listeners.get(event) ?? []) listener(...args)
+  }
+  let attached = false
+  const fake = {
+    listeners,
+    emit,
+    attach: vi.fn(() => {
+      if (control.attachFails) throw new Error('debugger unavailable')
+      attached = true
+    }),
+    detach: vi.fn(() => {
+      attached = false
+    }),
+    isAttached: () => attached,
+    on: (event: string, listener: (...args: unknown[]) => void) => {
+      const set = listeners.get(event) ?? new Set()
+      set.add(listener)
+      listeners.set(event, set)
+    },
+    removeListener: (event: string, listener: (...args: unknown[]) => void) => {
+      listeners.get(event)?.delete(listener)
+    },
+    sendCommand: vi.fn(
+      async (method: string, params?: Record<string, unknown>): Promise<unknown> => {
+        if (method === 'Input.insertText') {
+          control.onInsertText?.({ text: String(params?.text ?? '') })
+          return {}
+        }
+        if (method === 'DOM.enable') return {}
+        if (method === 'DOM.getDocument') return { root: { nodeId: 1 } }
+        if (method === 'DOM.querySelector') return { nodeId: 42 }
+        if (method === 'DOM.setFileInputFiles') {
+          control.onSetFiles?.(params as { files: string[]; nodeId: number })
+          return {}
+        }
+        if (method === 'Runtime.evaluate') {
+          return {}
+        }
+        return {}
+      }
+    )
+  }
+  return fake
+}
+
+function installEntry(options: {
+  control: FakeDebuggerControl
+  url?: string
+  documentRevision?: number
+}) {
+  const fakeDebugger = createFakeDebugger(options.control)
+  const entry = {
+    viewId: 'tab-1',
+    generation: 7,
+    documentRevision: options.documentRevision ?? 3,
+    currentUrl: options.url ?? 'https://chatgpt.com/',
+    partition: 'persist:ai_chatgpt',
+    target: {
+      partition: 'persist:ai_chatgpt',
+      url: 'https://chatgpt.com',
+      label: 'ChatGPT'
+    },
+    webContents: {
+      isDestroyed: () => false,
+      getURL: () => options.url ?? 'https://chatgpt.com/',
+      debugger: fakeDebugger
+    }
+  } as unknown as ManagedAiView
+  views.set('tab-1', entry)
+  return { entry, fakeDebugger }
+}
+
+afterEach(() => {
+  views.clear()
+  cleanupAllCdpUploads()
+  vi.clearAllMocks()
+})
+
+describe('decodeImageDataUrl', () => {
+  it('accepts a png whose signature matches its mime type', () => {
+    const decoded = decodeImageDataUrl(PNG_DATA_URL)
+    expect(decoded?.mimeType).toBe('image/png')
+    expect(decoded?.bytes.length).toBeGreaterThan(0)
+  })
+
+  it('rejects non-image data, mime/signature mismatch and truncation', () => {
+    expect(decodeImageDataUrl('data:text/html;base64,PHNjcmlwdD4=')).toBeNull()
+    expect(decodeImageDataUrl('data:image/jpeg;base64,iVBORw0KGgo=')).toBeNull()
+    expect(decodeImageDataUrl('data:image/png;base64,AAA')).toBeNull()
+    expect(decodeImageDataUrl('https://example.com/a.png')).toBeNull()
+  })
+})
+
+describe('normalizeTextForCompare', () => {
+  it('folds invisible characters, NFC and whitespace like the DOM path', () => {
+    expect(normalizeTextForCompare('é  x​y')).toBe('é xy')
+  })
+})
+
+describe('applyTextViaCdp', () => {
+  it('inserts unicode text at the caret of an existing draft and verifies it', async () => {
+    const control: FakeDebuggerControl = { fieldText: 'taslak' }
+    const { fakeDebugger } = installEntry({ control })
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: { text?: string }) => {
+        if (method === 'Runtime.evaluate') {
+          return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
+        }
+        if (method === 'Input.insertText') {
+          control.fieldText += params?.text ?? ''
+          return {}
+        }
+        return {}
+      }
+    )
+
+    const result = await applyTextViaCdp({
+      viewId: 'tab-1',
+      text: 'İstanbul 🚀 özet',
+      append: true
+    })
+
+    expect(result.status).toBe('applied')
+    expect(control.fieldText).toBe('taslak\n\nİstanbul 🚀 özet')
+    expect(fakeDebugger.attach).toHaveBeenCalledTimes(1)
+    expect(fakeDebugger.detach).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns not_started when the editor ignores the insert, so fallback is safe', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    fakeDebugger.sendCommand.mockImplementation(async (method: string) => {
+      if (method === 'Runtime.evaluate') {
+        return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
+      }
+      return {}
+    })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('not_started')
+    expect(result.verifyResult).toBe('unchanged')
+  })
+
+  it('returns partial when only part of the payload landed', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: { text?: string }) => {
+        if (method === 'Runtime.evaluate') {
+          return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
+        }
+        if (method === 'Input.insertText') {
+          control.fieldText += (params?.text ?? '').slice(0, 3)
+          return {}
+        }
+        return {}
+      }
+    )
+
+    const result = await applyTextViaCdp({
+      viewId: 'tab-1',
+      text: 'tam metin burada',
+      append: true
+    })
+
+    expect(result.status).toBe('partial')
+  })
+
+  it('returns uncertain when navigation replaces the document mid-transfer', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { entry, fakeDebugger } = installEntry({ control })
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: { text?: string }) => {
+        if (method === 'Runtime.evaluate') {
+          return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
+        }
+        if (method === 'Input.insertText') {
+          control.fieldText += params?.text ?? ''
+          entry.documentRevision += 1
+          return {}
+        }
+        return {}
+      }
+    )
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('document_changed_during_transfer')
+  })
+
+  it('returns uncertain when the debugger detaches mid-transfer', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: { text?: string }) => {
+        if (method === 'Runtime.evaluate') {
+          return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
+        }
+        if (method === 'Input.insertText') {
+          control.fieldText += params?.text ?? ''
+          fakeDebugger.detach()
+          fakeDebugger.emit('detach', {}, 'target_closed')
+          return {}
+        }
+        return {}
+      }
+    )
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('uncertain')
+  })
+
+  it('returns unsupported without touching the page when attach fails', async () => {
+    const control: FakeDebuggerControl = { fieldText: '', attachFails: true }
+    const { fakeDebugger } = installEntry({ control })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('unsupported')
+    expect(fakeDebugger.sendCommand).not.toHaveBeenCalled()
+  })
+
+  it('refuses an origin the partition does not trust', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control, url: 'https://evil.example/' })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('not_started')
+    expect(result.reason).toBe('untrusted_origin')
+    expect(fakeDebugger.attach).not.toHaveBeenCalled()
+  })
+
+  it('does not detach a session it did not attach (DevTools already open)', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    fakeDebugger.attach()
+    fakeDebugger.attach.mockClear()
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: { text?: string }) => {
+        if (method === 'Runtime.evaluate') {
+          return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
+        }
+        if (method === 'Input.insertText') {
+          control.fieldText += params?.text ?? ''
+          return {}
+        }
+        return {}
+      }
+    )
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('applied')
+    expect(fakeDebugger.attach).not.toHaveBeenCalled()
+    expect(fakeDebugger.detach).not.toHaveBeenCalled()
+  })
+})
+
+describe('applyImageViaCdp', () => {
+  function wireImageEvaluate(
+    fakeDebugger: ReturnType<typeof createFakeDebugger>,
+    control: FakeDebuggerControl
+  ): void {
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: Record<string, unknown>) => {
+        if (method === 'Runtime.evaluate') {
+          const expression = String(params?.expression ?? '')
+          if (expression.includes('ready: true')) {
+            return {
+              result: {
+                value: {
+                  ready: true,
+                  change: control.probeChange ?? 0,
+                  files: control.probeFiles ?? 0,
+                  previews: 0
+                }
+              }
+            }
+          }
+          if (expression.includes('delete window')) return { result: { value: true } }
+          return {
+            result: {
+              value:
+                control.probeFound === false
+                  ? { found: false }
+                  : { found: true, previewBaseline: 0 }
+            }
+          }
+        }
+        if (method === 'DOM.getDocument') return { root: { nodeId: 1 } }
+        if (method === 'DOM.querySelector') return { nodeId: 42 }
+        if (method === 'DOM.setFileInputFiles') {
+          control.onSetFiles?.(params as { files: string[]; nodeId: number })
+          return {}
+        }
+        return {}
+      }
+    )
+  }
+
+  it('writes a temp file, sets it on the input and keeps it until release age', async () => {
+    const control: FakeDebuggerControl = { fieldText: '', probeChange: 1, probeFiles: 1 }
+    let seenFilePath: string | undefined
+    let existedDuringSet = false
+    control.onSetFiles = ({ files }) => {
+      seenFilePath = files[0]
+      existedDuringSet = existsSync(files[0])
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('applied')
+    expect(result.uploadToken).toBeTruthy()
+    expect(existedDuringSet).toBe(true)
+    expect(seenFilePath).toContain('quizlab-cdp-uploads')
+
+    // Bırakım anında silmez: site dosyayı hâlâ okuyor olabilir.
+    expect(releaseCdpUpload(result.uploadToken as string)).toBe(true)
+    expect(existsSync(seenFilePath as string)).toBe(true)
+
+    // View giderse okuyucu yoktur; dosya beklemeden silinir.
+    cleanupCdpUploadsForView('tab-1')
+    await vi.waitFor(() => {
+      expect(existsSync(seenFilePath as string)).toBe(false)
+    })
+  })
+
+  it('returns not_started when no file input exists, without setting files', async () => {
+    const control: FakeDebuggerControl = { fieldText: '', probeFound: false }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('not_started')
+    expect(result.reason).toBe('file_input_not_found')
+    const methods = fakeDebugger.sendCommand.mock.calls.map(([method]) => method)
+    expect(methods).not.toContain('DOM.setFileInputFiles')
+  })
+
+  it('returns uncertain when the set happened but no upload evidence appears', async () => {
+    const control: FakeDebuggerControl = { fieldText: '', probeChange: 0, probeFiles: 0 }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.uploadToken).toBeTruthy()
+  }, 15000)
+
+  it('rejects a mismatched image before touching the page', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-1',
+      imageDataUrl: `data:image/png;base64,${Buffer.from('<script>alert(1)</script>').toString('base64')}`
+    })
+
+    expect(result.status).toBe('unsupported')
+    expect(fakeDebugger.attach).not.toHaveBeenCalled()
+  })
+})
