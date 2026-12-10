@@ -271,7 +271,7 @@ const TEXT_VERIFY_DELAYS_MS = [0, 50, 120, 250] as const
 async function applyTextViaCdpUnlocked(
   request: AiViewCdpTextRequest
 ): Promise<AiViewCdpTransferResult> {
-  const captured = captureDocumentGuard(request.viewId)
+  const captured = captureDocumentGuard(request.viewId, request.expectedUrl)
   if (!captured.ok) return { status: 'not_started', reason: captured.reason }
   const { guard } = captured
   const appendMode = request.append === true

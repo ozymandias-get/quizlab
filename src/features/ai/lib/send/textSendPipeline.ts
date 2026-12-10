@@ -179,7 +179,13 @@ export async function executeTextSendPipeline(
       const verifiedComposerToken = taggedComposerToken === composerToken ? composerToken : null
       const cdpStartedAt = nowMs()
       const cdpResult = verifiedComposerToken
-        ? await applyTextViaCdp(content, finalText, true, verifiedComposerToken)
+        ? await applyTextViaCdp(
+            content,
+            finalText,
+            true,
+            verifiedComposerToken,
+            resolved.currentUrl
+          )
         : null
       diagnostics.timings.cdpTransferMs = roundMs(
         (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)

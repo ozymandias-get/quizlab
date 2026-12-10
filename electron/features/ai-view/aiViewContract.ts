@@ -194,11 +194,14 @@ export function parseCdpTextRequest(value: unknown): AiViewCdpTextRequest | null
   if (isPlainRecord(value) && value.composerToken !== undefined && composerToken === null) {
     return null
   }
+  const expectedUrl = parseExpectedUrl(value)
+  if (expectedUrl === INVALID_EXPECTED_URL) return null
   return {
     viewId: parsed.viewId,
     text,
     append: isPlainRecord(value) && value.append === true,
-    ...(composerToken ? { composerToken } : {})
+    ...(composerToken ? { composerToken } : {}),
+    ...(expectedUrl ? { expectedUrl } : {})
   }
 }
 
@@ -217,11 +220,22 @@ export function parseCdpImageRequest(value: unknown): AiViewCdpImageRequest | nu
   if (isPlainRecord(value) && value.composerToken !== undefined && composerToken === null) {
     return null
   }
+  const expectedUrl = parseExpectedUrl(value)
+  if (expectedUrl === INVALID_EXPECTED_URL) return null
   return {
     viewId: parsed.viewId,
     imageDataUrl,
-    ...(composerToken ? { composerToken } : {})
+    ...(composerToken ? { composerToken } : {}),
+    ...(expectedUrl ? { expectedUrl } : {})
   }
+}
+
+const INVALID_EXPECTED_URL = Symbol('invalid_expected_url')
+
+function parseExpectedUrl(value: unknown): string | null | typeof INVALID_EXPECTED_URL {
+  if (!isPlainRecord(value) || value.expectedUrl === undefined) return null
+  const parsed = parseRestoredUrl(value.expectedUrl)
+  return parsed ?? INVALID_EXPECTED_URL
 }
 
 export function parseCdpReleaseRequest(value: unknown): AiViewCdpReleaseRequest | null {

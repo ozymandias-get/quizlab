@@ -71,15 +71,17 @@ export function canUseCdpImage(content: AiContentController): boolean {
   )
 }
 
-/** Gönderim sonunda bu gönderime ait composer kimlik etiketini temizler. */
+/** Gönderim sonunda bu gönderime ait composer kimlik etiketlerini temizler. */
 export async function clearComposerTag(
   content: AiContentController,
-  composerToken: string
+  composerToken: string,
+  composerNodeId?: string | null
 ): Promise<void> {
   const script = `(() => {
     const attribute = ${JSON.stringify(COMPOSER_TAG_ATTRIBUTE)};
     document.querySelectorAll('[' + attribute + '="' + ${JSON.stringify(composerToken)} + '"]')
       .forEach((node) => node.removeAttribute(attribute));
+    ${composerNodeId ? `document.querySelectorAll('[data-quizlab-cdp-node="' + ${JSON.stringify(composerNodeId)} + '"]').forEach((node) => node.removeAttribute('data-quizlab-cdp-node'));` : ''}
     return true;
   })()`
   try {
@@ -114,7 +116,8 @@ export async function applyTextViaCdp(
   content: AiContentController,
   text: string,
   append: boolean,
-  composerToken?: string
+  composerToken?: string,
+  expectedUrl?: string
 ): Promise<CdpTransferOutcome | null> {
   const applyText = cdpTextApi()
   const viewId = content.viewId
@@ -124,7 +127,8 @@ export async function applyTextViaCdp(
       viewId,
       text,
       append,
-      ...(composerToken ? { composerToken } : {})
+      ...(composerToken ? { composerToken } : {}),
+      ...(expectedUrl ? { expectedUrl } : {})
     })
     return toOutcome(result)
   } catch (error) {
@@ -136,7 +140,8 @@ export async function applyTextViaCdp(
 export async function applyImageViaCdp(
   content: AiContentController,
   imageDataUrl: string,
-  composerToken?: string
+  composerToken?: string,
+  expectedUrl?: string
 ): Promise<CdpTransferOutcome | null> {
   const applyImage = cdpImageApi()
   const viewId = content.viewId
@@ -145,7 +150,8 @@ export async function applyImageViaCdp(
     const result = await applyImage({
       viewId,
       imageDataUrl,
-      ...(composerToken ? { composerToken } : {})
+      ...(composerToken ? { composerToken } : {}),
+      ...(expectedUrl ? { expectedUrl } : {})
     })
     return toOutcome(result)
   } catch (error) {

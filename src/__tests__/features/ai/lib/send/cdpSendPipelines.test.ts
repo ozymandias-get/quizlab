@@ -46,37 +46,53 @@ vi.mock('@shared/lib/electronApi', () => ({
 
 type ScriptResult = Record<string, unknown>
 
-function makeContent(options: { clickResult?: ScriptResult; omitComposerToken?: boolean } = {}) {
+function makeContent(
+  options: {
+    clickResult?: ScriptResult
+    omitComposerToken?: boolean
+    focusNodeIds?: string[]
+    previousComposerAlive?: boolean
+  } = {}
+) {
+  const focusNodeIds = [...(options.focusNodeIds ?? [])]
   const surface = {
     viewId: 'tab-1',
     focus: vi.fn().mockResolvedValue(undefined),
     paste: vi.fn().mockResolvedValue(true),
     isDestroyed: vi.fn(() => false),
     getURL: vi.fn(() => 'https://chatgpt.com/'),
-    executeJavaScript: vi.fn(async (script: string): Promise<ScriptResult | string | null> => {
-      if (script.startsWith('/*focus:')) {
+    executeJavaScript: vi.fn(
+      async (script: string): Promise<ScriptResult | string | boolean | null> => {
+        if (script.startsWith('/*focus:')) {
+          return {
+            success: true,
+            composerToken: options.omitComposerToken
+              ? null
+              : script.slice('/*focus:'.length).replace('*/', ''),
+            composerNodeId: focusNodeIds.shift() ?? null,
+            diagnostics: {}
+          }
+        }
+        if (script.includes('data-quizlab-cdp-node="qznode-')) {
+          return options.previousComposerAlive ?? false
+        }
+        if (script.includes('data-quizlab-cdp-composer')) {
+          return 'qztoken123456'
+        }
+        if (script === '/*click*/') {
+          return (
+            options.clickResult ?? { success: true, submitOutcome: 'observed', diagnostics: {} }
+          )
+        }
         return {
           success: true,
-          composerToken: options.omitComposerToken
-            ? null
-            : script.slice('/*focus:'.length).replace('*/', ''),
+          action: 'submit_ready',
+          mode: 'mixed',
+          submitOutcome: 'observed',
           diagnostics: {}
         }
       }
-      if (script.includes('data-quizlab-cdp-composer')) {
-        return 'qztoken123456'
-      }
-      if (script === '/*click*/') {
-        return options.clickResult ?? { success: true, submitOutcome: 'observed', diagnostics: {} }
-      }
-      return {
-        success: true,
-        action: 'submit_ready',
-        mode: 'mixed',
-        submitOutcome: 'observed',
-        diagnostics: {}
-      }
-    })
+    )
   }
   return surface as unknown as AiContentController & typeof surface
 }
@@ -167,7 +183,8 @@ describe('text pipeline CDP path', () => {
       viewId: 'tab-1',
       text: 'Merhaba',
       append: true,
-      composerToken: expect.stringMatching(/^qz[a-f0-9]+$/)
+      composerToken: expect.stringMatching(/^qz[a-f0-9]+$/),
+      expectedUrl: 'https://chatgpt.com/'
     })
     expect(params.generateAutoSendScript).not.toHaveBeenCalled()
     expect(result.diagnostics?.transferEngine).toBe('cdp')
@@ -355,6 +372,25 @@ describe('image pipeline CDP path', () => {
     expect(electronApiMocks.aiView.releaseCdpUpload).toHaveBeenCalledWith({
       uploadToken: 'token-1'
     })
+  })
+
+  it('stops before the prompt when refocus resolves a different live composer', async () => {
+    const content = makeContent({
+      focusNodeIds: ['qznode-aaaa1111', 'qznode-bbbb2222'],
+      previousComposerAlive: true
+    })
+    electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({
+      status: 'applied',
+      uploadToken: 'token-1'
+    })
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = imageParams(content, 1)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'composer_changed', stage: 'partial' })
+    expect(electronApiMocks.aiView.applyTextViaCdp).not.toHaveBeenCalled()
+    expect(params.generateAutoSendScript).not.toHaveBeenCalled()
   })
 
   it('falls back to clipboard paste when CDP proves the first image never landed', async () => {

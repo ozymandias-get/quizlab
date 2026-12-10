@@ -70,6 +70,8 @@ interface FakeDebuggerControl {
   scanFails?: boolean
   probeNewAttachments?: number
   probeLostAttachments?: number
+  probeFileLinkedNewAttachments?: number
+  probeBaselineAttachments?: number
 }
 
 function createFakeDebugger(control: FakeDebuggerControl) {
@@ -405,6 +407,23 @@ describe('applyTextViaCdp', () => {
     expect(result.reason).toBe('focus_moved_during_transfer')
   })
 
+  it('refuses to start when the document URL changed since resolution', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control)
+
+    const result = await applyTextViaCdp({
+      viewId: 'tab-1',
+      text: 'metin',
+      append: true,
+      expectedUrl: 'https://chatgpt.com/c/baska-sohbet'
+    })
+
+    expect(result.status).toBe('not_started')
+    expect(result.reason).toBe('url_changed')
+    expect(fakeDebugger.attach).not.toHaveBeenCalled()
+  })
+
   it('rejects a malformed composer token at the contract boundary', () => {
     expect(
       parseCdpTextRequest({ viewId: 'tab-1', text: 'x', composerToken: 'bad token!' })
@@ -460,6 +479,11 @@ describe('applyImageViaCdp', () => {
                   files: control.probeFiles ?? 0,
                   attachments: control.probeAttachments ?? 0,
                   newAttachments: control.probeNewAttachments ?? control.probeAttachments ?? 0,
+                  fileLinkedNewAttachments:
+                    control.probeFileLinkedNewAttachments ??
+                    control.probeNewAttachments ??
+                    control.probeAttachments ??
+                    0,
                   lostAttachments: control.probeLostAttachments ?? 0,
                   filenamePresent: control.probeFilenamePresent ?? false,
                   mutations: 1
@@ -481,7 +505,7 @@ describe('applyImageViaCdp', () => {
                   ? { found: false }
                   : {
                       found: true,
-                      baselineAttachments: 0,
+                      baselineAttachments: control.probeBaselineAttachments ?? 0,
                       candidateCount: 1,
                       fileNamePresent: control.probeBaselineFilenamePresent ?? false
                     }
@@ -687,6 +711,24 @@ describe('applyImageViaCdp', () => {
       expect(existsSync(seenFilePath as string)).toBe(false)
     })
   })
+
+  it('does not count a generic new attachment over an existing baseline as evidence', async () => {
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeChange: 1,
+      probeFiles: 1,
+      probeBaselineAttachments: 1,
+      probeAttachments: 2,
+      probeNewAttachments: 1,
+      probeFileLinkedNewAttachments: 0
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('uncertain')
+  }, 15000)
 
   it('rejects a mismatched image before touching the page', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }

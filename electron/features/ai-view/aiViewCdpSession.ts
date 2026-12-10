@@ -19,11 +19,12 @@ type CdpDebugger = WebContents['debugger']
 const DEFAULT_COMMAND_TIMEOUT_MS = 15_000
 const EVALUATE_TIMEOUT_MS = 10_000
 
-/** Aktif belge kilidi: hedef kimliği, belge sürümü ve origin birlikte tutulur. */
+/** Aktif belge kilidi: hedef kimliği, belge sürümü, origin ve URL birlikte tutulur. */
 export interface DocumentGuard {
   entry: ManagedAiView
   documentToken: string
   origin: string
+  url: string
 }
 
 export function documentTokenOf(entry: ManagedAiView): string {
@@ -35,9 +36,11 @@ export function isDocumentGuardCurrent(guard: DocumentGuard): boolean {
   if (views.get(entry.viewId) !== entry) return false
   if (entry.webContents.isDestroyed()) return false
   if (documentTokenOf(entry) !== guard.documentToken) return false
+  const liveUrl = liveUrlOf(entry)
+  if (liveUrl !== guard.url) return false
   let origin: string
   try {
-    origin = new URL(liveUrlOf(entry)).origin
+    origin = new URL(liveUrl).origin
   } catch {
     return false
   }
@@ -46,10 +49,13 @@ export function isDocumentGuardCurrent(guard: DocumentGuard): boolean {
 
 export type DocumentGuardResult = { ok: true; guard: DocumentGuard } | { ok: false; reason: string }
 
-export function captureDocumentGuard(viewId: string): DocumentGuardResult {
+export function captureDocumentGuard(viewId: string, expectedUrl?: string): DocumentGuardResult {
   const entry = getManagedAiView(viewId)
   if (!entry) return { ok: false, reason: 'view_not_found' }
   const url = liveUrlOf(entry)
+  if (expectedUrl !== undefined && url !== expectedUrl) {
+    return { ok: false, reason: 'url_changed' }
+  }
   let parsed: URL
   try {
     parsed = new URL(url)
@@ -61,7 +67,7 @@ export function captureDocumentGuard(viewId: string): DocumentGuardResult {
   }
   return {
     ok: true,
-    guard: { entry, documentToken: documentTokenOf(entry), origin: parsed.origin }
+    guard: { entry, documentToken: documentTokenOf(entry), origin: parsed.origin, url }
   }
 }
 

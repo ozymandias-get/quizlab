@@ -273,11 +273,23 @@ function probeStateExpression(
     let attachments = -1;
     let newAttachments = 0;
     let lostAttachments = 0;
+    let fileLinkedNewAttachments = 0;
     try {
       const current = Array.from(scopeRoot.querySelectorAll(attachmentSelector));
       attachments = current.length;
       const baseline = probe && Array.isArray(probe.baselineElements) ? probe.baselineElements : [];
-      newAttachments = current.filter((node) => !baseline.includes(node)).length;
+      const isFileLinked = (node) => {
+        const alt = node.getAttribute('alt') || '';
+        const title = node.getAttribute('title') || '';
+        const text = node.textContent || '';
+        let dataText = '';
+        try { dataText = Object.values(node.dataset || {}).join(' '); } catch (_) {}
+        return alt.includes(fileName) || title.includes(fileName)
+          || text.includes(fileName) || dataText.includes(fileName);
+      };
+      const fresh = current.filter((node) => !baseline.includes(node));
+      newAttachments = fresh.length;
+      fileLinkedNewAttachments = fresh.filter(isFileLinked).length;
       lostAttachments = baseline.filter(
         (node) => !node.isConnected || !scopeRoot.contains(node)
       ).length;
@@ -292,6 +304,7 @@ function probeStateExpression(
       files: Math.max(files, probe ? (probe.filesAtChange || 0) : 0),
       attachments,
       newAttachments,
+      fileLinkedNewAttachments,
       lostAttachments,
       filenamePresent,
       mutations: probe ? probe.mutations : 0
@@ -328,7 +341,7 @@ async function applyImageViaCdpUnlocked(
   const decoded = decodeImageDataUrl(request.imageDataUrl)
   if (!decoded) return { status: 'unsupported', reason: 'invalid_image' }
 
-  const captured = captureDocumentGuard(request.viewId)
+  const captured = captureDocumentGuard(request.viewId, request.expectedUrl)
   if (!captured.ok) return { status: 'not_started', reason: captured.reason }
   const { guard } = captured
   const composerToken = request.composerToken
@@ -469,6 +482,7 @@ async function applyImageViaCdpUnlocked(
               files?: number
               attachments?: number
               newAttachments?: number
+              fileLinkedNewAttachments?: number
               lostAttachments?: number
               filenamePresent?: boolean
             }
@@ -481,14 +495,19 @@ async function applyImageViaCdpUnlocked(
           ) {
             hasAttachmentLoss = true
           }
-          // Kimlik tabanlı kanıt: başlangıçta olmayan bir ek öğesi ortaya
-          // çıkmalı ya da benzersiz dosya adı sonradan görünmelidir.
+          // Kimlik tabanlı kanıt: yeni ek öğesi bu dosyayla ilişkili olmalı
+          // (dosya adı referansı) ya da benzersiz dosya adı sonradan
+          // görünmelidir. Başlangıçta hiç ek yokken ortaya çıkan ilk ek de
+          // kanıt sayılır; mevcut ekler varken ilgisiz artış sayılmaz.
+          const hasFileLinkedNew = (state.fileLinkedNewAttachments ?? 0) > 0
           const hasNewAttachment =
             typeof state.newAttachments === 'number'
               ? state.newAttachments > 0
               : state.attachments > baselineAttachments
           const hasNewFilename = state.filenamePresent === true && !baselineFilenamePresent
-          if ((state.change ?? 0) > 0 && (hasNewAttachment || hasNewFilename)) {
+          const hasEvidenceKind =
+            hasFileLinkedNew || hasNewFilename || (hasNewAttachment && baselineAttachments === 0)
+          if ((state.change ?? 0) > 0 && hasEvidenceKind) {
             hasAttachmentEvidence = true
             break
           }

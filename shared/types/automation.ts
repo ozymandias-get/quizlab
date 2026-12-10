@@ -292,4 +292,6 @@ export interface AutomationExecutionResult {
    * hedef kimliği doğrulanmış sayar.
    */
   composerToken?: string | null
+  /** Çözülen composer düğmesinin kalıcı kimliği (aynı düğmede süreklidir). */
+  composerNodeId?: string | null
 }

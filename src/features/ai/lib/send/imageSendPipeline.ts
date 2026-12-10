@@ -207,11 +207,9 @@ export async function executeImageSendPipeline(
   let hasCdpTransferAttempted = false
   /** Odak betiğiyle çözülmüş composer'ın kimlik etiketi; CDP kapsamı bununla sınırlıdır. */
   let cdpComposerToken: string | null = null
-  /**
-   * Teslimat gözlemlendiğinde site dosyaları tüketmiştir; kira bırakımı
-   * `consumed` işaretlenir. Submit-ready tek başına yeterli değildir;
-   * aksi halde muhafazakâr yaşam döngüsü korunur.
-   */
+  /** Aynı düğümün kalıcı kimliği; refocus'un farklı composer'a geçişini kanıtlar. */
+  let cdpComposerNodeId: string | null = null
+  /** Teslimat gözlemlenirse `consumed`; aksi halde muhafazakâr yaşam döngüsü. */
   let cdpUploadDisposition: 'consumed' | undefined
 
   try {
@@ -227,6 +225,7 @@ export async function executeImageSendPipeline(
     // içinde etiketler ve doğrulamasını döndürür.
     const initialComposerToken = createComposerToken()
     let taggedInitialToken: string | null = null
+    let initialComposerNodeId: string | null = null
     const focusStep = await executePipelineStep<SendImageResult>({
       name: 'Focus',
       content,
@@ -241,10 +240,12 @@ export async function executeImageSendPipeline(
       onResult: (res) => {
         diagnostics.focusScript = cloneScriptDiagnostics(res?.diagnostics)
         taggedInitialToken = res?.composerToken ?? null
+        initialComposerNodeId = res?.composerNodeId ?? null
       }
     })
     if (!focusStep.success) return finish(focusStep.error)
     cdpComposerToken = taggedInitialToken === initialComposerToken ? initialComposerToken : null
+    cdpComposerNodeId = cdpComposerToken ? initialComposerNodeId : null
 
     // Tüm görseller sırayla yapıştırılır — ara submit yok.
     const pasteStartedAt = nowMs()
@@ -264,7 +265,12 @@ export async function executeImageSendPipeline(
         if (isContentCancelled(content)) return cancelledResult()
         hasCdpTransferAttempted = true
         const cdpStartedAt = nowMs()
-        const cdpResult = await applyImageViaCdp(content, imageDataUrl, cdpComposerToken)
+        const cdpResult = await applyImageViaCdp(
+          content,
+          imageDataUrl,
+          cdpComposerToken,
+          resolved.currentUrl
+        )
         diagnostics.timings.cdpTransferMs = roundMs(
           (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)
         )
@@ -406,6 +412,7 @@ export async function executeImageSendPipeline(
     if (effectivePromptText) {
       const refocusComposerToken = createComposerToken()
       let taggedRefocusToken: string | null = null
+      let refocusComposerNodeId: string | null = null
       const refocusStep = await executePipelineStep<SendImageResult>({
         name: 'Focus',
         content,
@@ -420,6 +427,7 @@ export async function executeImageSendPipeline(
         onResult: (res) => {
           diagnostics.refocusScript = cloneScriptDiagnostics(res?.diagnostics)
           taggedRefocusToken = res?.composerToken ?? null
+          refocusComposerNodeId = res?.composerNodeId ?? null
         }
       })
       if (!refocusStep.success) return finish(refocusStep.error)
@@ -437,6 +445,27 @@ export async function executeImageSendPipeline(
       let hasPromptAppliedViaCdp = false
       if (hasUsedCdpImages && canUseCdpText(content)) {
         if (isContentCancelled(content)) return cancelledResult()
+        // Refocus farklı düğüm çözdü ve eski composer hâlâ yaşıyorsa durulur.
+        if (
+          initialComposerNodeId &&
+          refocusComposerNodeId &&
+          initialComposerNodeId !== refocusComposerNodeId
+        ) {
+          let isPreviousComposerAlive = true
+          try {
+            isPreviousComposerAlive =
+              (await content.executeJavaScript(
+                `document.querySelector('[data-quizlab-cdp-node="${initialComposerNodeId}"]') !== null`
+              )) === true
+          } catch {
+            isPreviousComposerAlive = true
+          }
+          if (isPreviousComposerAlive) {
+            diagnostics.classification = await classifyAiSendError('composer_changed')
+            return fail('composer_changed')
+          }
+        }
+        if (refocusComposerNodeId) cdpComposerNodeId = refocusComposerNodeId
         // Prompt kimliği refocus betiğinin çözümlemesine bağlıdır; eşleşme
         // yoksa CDP prompt denenmez ve DOM prompt betiği çalışır.
         const promptComposerToken =
@@ -449,7 +478,8 @@ export async function executeImageSendPipeline(
               content,
               effectivePromptText,
               shouldAppendPromptAfterPaste,
-              promptComposerToken
+              promptComposerToken,
+              resolved.currentUrl
             )
           : null
         diagnostics.timings.cdpTransferMs = roundMs(
@@ -521,11 +551,8 @@ export async function executeImageSendPipeline(
       )
     }
 
-    // CDP ile gelen görsellerde staged (auto-send kapalı) dönüş de submit-ready
-    // doğrulamasından geçer: kabul ile yükleme tamamlanması ayrı kanıtlardır
-    // ve doğrulanmamış yükleme tam başarı sayılmaz. Legacy staged yol
-    // yukarıda aynen dönmüştür; buraya yalnızca auto-send ya da CDP staged
-    // ile ulaşılır.
+    // CDP staged dönüş de submit-ready'den geçer (kabul ≠ yükleme tamamlanma);
+    // legacy staged yol yukarıda dönmüştür.
     const submitReadyStep = await executePipelineStep<SendImageResult>({
       name: 'Submit_ready',
       content,
@@ -659,7 +686,7 @@ export async function executeImageSendPipeline(
       )
     }
     if (cdpComposerToken) {
-      await clearComposerTag(content, cdpComposerToken)
+      await clearComposerTag(content, cdpComposerToken, cdpComposerNodeId)
     }
     // `attachDiagnostics` çıkış anında hesaplanan totalMs'i ez: `finally`
     // (pano geri yükleme) pipeline'ın parçasıdır ve toplam süreye dahil olmalı.

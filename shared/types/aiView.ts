@@ -208,6 +208,12 @@ export interface AiViewCdpTextRequest extends AiViewTabRequest {
    * ya da öğe yenilenmişse işlem `not_started` döner, başka bir alana yazmaz.
    */
   composerToken?: string
+  /**
+   * Gönderim başlangıcında çözülen belge URL'si. Verilirse main process
+   * canlı URL'nin hâlâ bu olduğunu doğrular; arada SPA/navigasyon olduysa
+   * işlem `not_started` döner ve yeni belgeye aktarım yapılmaz.
+   */
+  expectedUrl?: string
 }
 
 export interface AiViewCdpImageRequest extends AiViewTabRequest {
@@ -219,6 +225,8 @@ export interface AiViewCdpImageRequest extends AiViewTabRequest {
    * asla seçilmez.
    */
   composerToken?: string
+  /** Metin isteğindeki ile aynı belge URL pini. */
+  expectedUrl?: string
 }
 
 export interface AiViewCdpReleaseRequest {

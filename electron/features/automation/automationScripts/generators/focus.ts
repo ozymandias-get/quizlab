@@ -36,16 +36,26 @@ const generateFocusScript = (config: AutomationConfig, composerToken?: string): 
             triggerLifecycleEvents(element);
 
             const composerToken = ${tokenLiteral};
+            let composerNodeId = null;
             if (composerToken) {
                 document.querySelectorAll('[data-quizlab-cdp-composer]').forEach((node) => {
                     node.removeAttribute('data-quizlab-cdp-composer');
                 });
                 element.setAttribute('data-quizlab-cdp-composer', composerToken);
+                // Kalıcı düğüm kimliği: aynı öğede yeniden odaklamada aynı kalır;
+                // pipeline refocus'un farklı bir composer'a geçip geçmediğini
+                // bununla kanıtlar (token özniteliği her odaklamada değişir).
+                composerNodeId = element.getAttribute('data-quizlab-cdp-node');
+                if (!composerNodeId) {
+                    composerNodeId = 'qznode-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+                    element.setAttribute('data-quizlab-cdp-node', composerNodeId);
+                }
             }
 
             return {
                 success: true,
                 composerToken: composerToken,
+                composerNodeId: composerNodeId,
                 diagnostics: finalizeDiagnostics(diagnostics, scriptStartedAt)
             };
         } catch (error) {
