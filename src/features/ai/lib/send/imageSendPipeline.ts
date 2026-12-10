@@ -21,6 +21,8 @@ import {
   canUseCdpText,
   clearComposerTag,
   createComposerToken,
+  isComposerContinuityIntact,
+  isTerminalCdpReason,
   releaseCdpUpload
 } from './cdpTransfer'
 import {
@@ -181,6 +183,10 @@ export async function executeImageSendPipeline(
   /** Yok edilmiş webview dönüşü: iki kontrol noktasında da aynı sonuç ve o anki aşama. */
   const webviewDestroyedResult = (): SendImageResult => fail('webview_destroyed')
 
+  const checkComposerContinuity = async (): Promise<boolean> =>
+    !hasUsedCdpImages ||
+    (await isComposerContinuityIntact(content, cdpComposerNodeId, resolved.currentUrl))
+
   const reportRepair = () => {
     void reportSelectorRepair({
       aiConfig: resolved.aiConfig,
@@ -207,7 +213,6 @@ export async function executeImageSendPipeline(
   let hasCdpTransferAttempted = false
   /** Odak betiğiyle çözülmüş composer'ın kimlik etiketi; CDP kapsamı bununla sınırlıdır. */
   let cdpComposerToken: string | null = null
-  /** Aynı düğümün kalıcı kimliği; refocus'un farklı composer'a geçişini kanıtlar. */
   let cdpComposerNodeId: string | null = null
   /** Teslimat gözlemlenirse `consumed`; aksi halde muhafazakâr yaşam döngüsü. */
   let cdpUploadDisposition: 'consumed' | undefined
@@ -221,11 +226,8 @@ export async function executeImageSendPipeline(
       reportSuppressedError('imageSend.contentFocus', { cause: err })
     }
 
-    // Kimlik gönderim başına üretilir; odak betiği çözdüğü öğeyi aynı betik
-    // içinde etiketler ve doğrulamasını döndürür.
     const initialComposerToken = createComposerToken()
     let taggedInitialToken: string | null = null
-    let initialComposerNodeId: string | null = null
     const focusStep = await executePipelineStep<SendImageResult>({
       name: 'Focus',
       content,
@@ -240,12 +242,14 @@ export async function executeImageSendPipeline(
       onResult: (res) => {
         diagnostics.focusScript = cloneScriptDiagnostics(res?.diagnostics)
         taggedInitialToken = res?.composerToken ?? null
-        initialComposerNodeId = res?.composerNodeId ?? null
+        if (taggedInitialToken === initialComposerToken) {
+          cdpComposerNodeId = res?.composerNodeId ?? null
+        }
       }
     })
     if (!focusStep.success) return finish(focusStep.error)
     cdpComposerToken = taggedInitialToken === initialComposerToken ? initialComposerToken : null
-    cdpComposerNodeId = cdpComposerToken ? initialComposerNodeId : null
+    if (!cdpComposerToken) cdpComposerNodeId = null
 
     // Tüm görseller sırayla yapıştırılır — ara submit yok.
     const pasteStartedAt = nowMs()
@@ -258,9 +262,7 @@ export async function executeImageSendPipeline(
       // uygulanmadıysa pano yoluna düşürür; bir görsel bile girdiyse karışık
       // yol mükerrer riski taşır ve gönderim partial/uncertain ile biter.
       let hasCdpAppliedThisImage = false
-      // Kimlik yalnızca odak betiğiyle bağlanır; döngü içinde yeniden
-      // etiketleme yapılmaz. Öğe yenilenirse main token'ı bulamaz ve işlem
-      // güvenli tarafta biter, başka composer'a geçilmez.
+      // Kimlik yalnızca odak betiğiyle bağlanır; öğe yenilenirse durulur.
       if (!isCdpImageUnsupported && cdpComposerToken && canUseCdpImage(content)) {
         if (isContentCancelled(content)) return cancelledResult()
         hasCdpTransferAttempted = true
@@ -294,6 +296,14 @@ export async function executeImageSendPipeline(
           cdpResult &&
           (cdpResult.status === 'not_started' || cdpResult.status === 'unsupported')
         ) {
+          // Terminal hedef değişiminde pano fallback'i yeni hedefe yazar; durulur.
+          if (
+            isTerminalCdpReason(cdpResult.reason) ||
+            (content.getURL?.() && content.getURL() !== resolved.currentUrl)
+          ) {
+            diagnostics.classification = await classifyAiSendError('target_changed')
+            return fail('target_changed')
+          }
           if (hasUsedCdpImages) return fail('paste_failed')
           isCdpImageUnsupported = true
         }
@@ -445,29 +455,17 @@ export async function executeImageSendPipeline(
       let hasPromptAppliedViaCdp = false
       if (hasUsedCdpImages && canUseCdpText(content)) {
         if (isContentCancelled(content)) return cancelledResult()
-        // Refocus farklı düğüm çözdü ve eski composer hâlâ yaşıyorsa durulur.
+        // Refocus farklı düğüm çözdüyse süreklilik kanıtlanamaz.
         if (
-          initialComposerNodeId &&
+          cdpComposerNodeId &&
           refocusComposerNodeId &&
-          initialComposerNodeId !== refocusComposerNodeId
+          cdpComposerNodeId !== refocusComposerNodeId
         ) {
-          let isPreviousComposerAlive = true
-          try {
-            isPreviousComposerAlive =
-              (await content.executeJavaScript(
-                `document.querySelector('[data-quizlab-cdp-node="${initialComposerNodeId}"]') !== null`
-              )) === true
-          } catch {
-            isPreviousComposerAlive = true
-          }
-          if (isPreviousComposerAlive) {
-            diagnostics.classification = await classifyAiSendError('composer_changed')
-            return fail('composer_changed')
-          }
+          diagnostics.classification = await classifyAiSendError('composer_changed')
+          return fail('composer_changed')
         }
         if (refocusComposerNodeId) cdpComposerNodeId = refocusComposerNodeId
-        // Prompt kimliği refocus betiğinin çözümlemesine bağlıdır; eşleşme
-        // yoksa CDP prompt denenmez ve DOM prompt betiği çalışır.
+        // Prompt kimliği refocus çözümlemesine bağlıdır.
         const promptComposerToken =
           taggedRefocusToken === refocusComposerToken ? refocusComposerToken : null
         if (promptComposerToken) cdpComposerToken = promptComposerToken
@@ -551,8 +549,10 @@ export async function executeImageSendPipeline(
       )
     }
 
-    // CDP staged dönüş de submit-ready'den geçer (kabul ≠ yükleme tamamlanma);
-    // legacy staged yol yukarıda dönmüştür.
+    if (!(await checkComposerContinuity())) {
+      diagnostics.classification = await classifyAiSendError('composer_changed')
+      return fail('composer_changed')
+    }
     const submitReadyStep = await executePipelineStep<SendImageResult>({
       name: 'Submit_ready',
       content,
@@ -623,6 +623,10 @@ export async function executeImageSendPipeline(
       )
     }
 
+    if (!(await checkComposerContinuity())) {
+      diagnostics.classification = await classifyAiSendError('composer_changed')
+      return fail('composer_changed')
+    }
     const clickStep = await executePipelineStep<SendImageResult>({
       name: 'Click',
       content,

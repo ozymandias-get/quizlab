@@ -91,6 +91,48 @@ export async function clearComposerTag(
   }
 }
 
+/**
+ * Hedefin artık geçerli olmadığı terminal nedenler. Bunlarda DOM/clipboard
+ * fallback'i yeni belgeye/hedefe yazabilir; fallback, prompt ve submit
+ * engellenir. Sıradan uyumsuzluk nedenleri (`insert_not_applied`,
+ * `file_input_not_found` vb.) bu kümede değildir.
+ */
+const TERMINAL_CDP_REASONS: ReadonlySet<string> = new Set([
+  'url_changed',
+  'document_changed',
+  'view_not_found',
+  'invalid_url',
+  'untrusted_origin',
+  'composer_token_not_found'
+])
+
+export function isTerminalCdpReason(reason: string | undefined): boolean {
+  return reason !== undefined && TERMINAL_CDP_REASONS.has(reason)
+}
+
+/**
+ * Submit öncesi süreklilik kanıtı: aynı composer düğümü hâlâ belgede ve
+ * URL başlangıçtakiyle aynı. Düğüm kimliği yoksa kontrol atlanır (CDP
+ * kimliği bağlanamamış akışlar eski davranışını korur).
+ */
+export async function isComposerContinuityIntact(
+  content: AiContentController,
+  composerNodeId: string | null,
+  expectedUrl?: string
+): Promise<boolean> {
+  if (!composerNodeId) return true
+  if (expectedUrl && content.getURL?.() && content.getURL() !== expectedUrl) return false
+  try {
+    return (
+      (await content.executeJavaScript(
+        `(() => { const __quizlabContinuityCheck = true; void __quizlabContinuityCheck; const el = document.querySelector('[data-quizlab-cdp-node="${composerNodeId}"]'); return Boolean(el && el.isConnected); })()`
+      )) === true
+    )
+  } catch {
+    return false
+  }
+}
+
 function uncertainOutcome(reason: string): CdpTransferOutcome {
   return { status: 'uncertain', reason }
 }

@@ -9,7 +9,13 @@ import {
   mergePromptText
 } from '../aiSenderSupport'
 import { reportSelectorRepair } from '../selectorRepair/reportSelectorRepair'
-import { applyTextViaCdp, canUseCdpText, createComposerToken } from './cdpTransfer'
+import {
+  applyTextViaCdp,
+  canUseCdpText,
+  createComposerToken,
+  isComposerContinuityIntact,
+  isTerminalCdpReason
+} from './cdpTransfer'
 import {
   executePipelineStep,
   type GenerateAutoSendScript,
@@ -144,6 +150,7 @@ export async function executeTextSendPipeline(
     // öğeyi aynı betik içinde etiketleyip sonucu doğrular.
     const composerToken = createComposerToken()
     let taggedComposerToken: string | null = null
+    let taggedComposerNodeId: string | null = null
     const focusStep = await executePipelineStep<SendTextResult>({
       name: 'Focus',
       content,
@@ -157,6 +164,7 @@ export async function executeTextSendPipeline(
       onResult: (res) => {
         diagnostics.focusScript = cloneScriptDiagnostics(res?.diagnostics)
         taggedComposerToken = res?.composerToken ?? null
+        taggedComposerNodeId = res?.composerNodeId ?? null
       }
     })
 
@@ -203,6 +211,23 @@ export async function executeTextSendPipeline(
           diagnostics.timings.textVerifyDelta = cdpResult.verifyDelta
         }
 
+        // Terminal hedef nedenleri sıradan uyumsuzluk değildir: hedef artık
+        // geçerli değildir, DOM fallback'i yeni hedefe yazabilir. Durdurulur.
+        if (
+          (cdpResult.status === 'not_started' || cdpResult.status === 'unsupported') &&
+          isTerminalCdpReason(cdpResult.reason)
+        ) {
+          diagnostics.classification = await classifyAiSendError('target_changed')
+          return {
+            ...attachDiagnostics(
+              { success: false, error: 'target_changed' },
+              diagnostics,
+              requestStartedAt
+            ),
+            stage: 'not_started'
+          }
+        }
+
         if (cdpResult.status === 'applied') {
           diagnostics.transferEngine = 'cdp'
           diagnostics.timings.textInsertionMs = diagnostics.timings.cdpTransferMs
@@ -219,6 +244,22 @@ export async function executeTextSendPipeline(
               diagnostics,
               requestStartedAt
             )
+          }
+          // Submit öncesi süreklilik doğrulanamazsa yanlış sohbete gönderim
+          // yerine taslak partial bırakılır.
+          if (
+            taggedComposerNodeId &&
+            !(await isComposerContinuityIntact(content, taggedComposerNodeId, resolved.currentUrl))
+          ) {
+            diagnostics.classification = await classifyAiSendError('composer_changed')
+            return {
+              ...attachDiagnostics(
+                { success: false, error: 'composer_changed' },
+                diagnostics,
+                requestStartedAt
+              ),
+              stage: 'partial'
+            }
           }
           const clickStep = await executePipelineStep<SendTextResult>({
             name: 'Click',
@@ -285,8 +326,32 @@ export async function executeTextSendPipeline(
             stage: 'uncertain'
           }
         }
-        // `not_started` / `unsupported`: hedefe dokunulmadığı kanıtlı; DOM
-        // yolu aşağıda aynen çalışır.
+        // Fallback öncesi son kontroller: iptal geldiyse ya da belge/hedef
+        // başlangıçtan değiştiyse DOM yolu yeni hedefe yazabilir; durdurulur.
+        if (isContentCancelled(content)) {
+          diagnostics.classification = await classifyAiSendError('cancelled')
+          return {
+            ...attachDiagnostics(
+              { success: false, error: 'cancelled' },
+              diagnostics,
+              requestStartedAt
+            ),
+            stage: 'not_started'
+          }
+        }
+        if (content.getURL?.() && content.getURL() !== resolved.currentUrl) {
+          diagnostics.classification = await classifyAiSendError('target_changed')
+          return {
+            ...attachDiagnostics(
+              { success: false, error: 'target_changed' },
+              diagnostics,
+              requestStartedAt
+            ),
+            stage: 'not_started'
+          }
+        }
+        // `not_started` / `unsupported`: hedefe dokunulmadığı kanıtlı ve
+        // hedef hâlâ geçerli; DOM yolu aşağıda aynen çalışır.
       }
     }
   }

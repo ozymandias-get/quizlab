@@ -52,6 +52,7 @@ function makeContent(
     omitComposerToken?: boolean
     focusNodeIds?: string[]
     previousComposerAlive?: boolean
+    continuityOk?: boolean
   } = {}
 ) {
   const focusNodeIds = [...(options.focusNodeIds ?? [])]
@@ -63,6 +64,9 @@ function makeContent(
     getURL: vi.fn(() => 'https://chatgpt.com/'),
     executeJavaScript: vi.fn(
       async (script: string): Promise<ScriptResult | string | boolean | null> => {
+        if (script.includes('__quizlabContinuityCheck')) {
+          return options.continuityOk ?? true
+        }
         if (script.startsWith('/*focus:')) {
           return {
             success: true,
@@ -275,6 +279,56 @@ describe('text pipeline CDP path', () => {
     expect(params.generateAutoSendScript).toHaveBeenCalledTimes(1)
   })
 
+  it('never falls back when CDP reports the target URL changed', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({
+      status: 'not_started',
+      reason: 'url_changed'
+    })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({
+      success: false,
+      error: 'target_changed',
+      stage: 'not_started'
+    })
+    expect(params.generateAutoSendScript).not.toHaveBeenCalled()
+  })
+
+  it('rechecks the URL before falling back after an ordinary CDP miss', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyTextViaCdp.mockImplementation(async () => {
+      content.getURL.mockReturnValue('https://chatgpt.com/other')
+      return { status: 'not_started', reason: 'insert_not_applied' }
+    })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'target_changed' })
+    expect(params.generateAutoSendScript).not.toHaveBeenCalled()
+  })
+
+  it('stops before submit when the tagged composer node is gone', async () => {
+    const content = makeContent({
+      focusNodeIds: ['qznode-aaaa1111'],
+      continuityOk: false
+    })
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = textParams(content, true)
+
+    const result = await executeTextSendPipeline(params)
+
+    expect(result).toMatchObject({
+      success: false,
+      error: 'composer_changed',
+      stage: 'partial'
+    })
+    expect(params.generateClickSendScript).not.toHaveBeenCalled()
+  })
+
   it('keeps a partial CDP insert partial and unsubmitted', async () => {
     const content = makeContent()
     electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'partial' })
@@ -374,10 +428,10 @@ describe('image pipeline CDP path', () => {
     })
   })
 
-  it('stops before the prompt when refocus resolves a different live composer', async () => {
+  it('stops before the prompt when refocus resolves a different composer node', async () => {
     const content = makeContent({
       focusNodeIds: ['qznode-aaaa1111', 'qznode-bbbb2222'],
-      previousComposerAlive: true
+      previousComposerAlive: false
     })
     electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({
       status: 'applied',
@@ -391,6 +445,40 @@ describe('image pipeline CDP path', () => {
     expect(result).toMatchObject({ success: false, error: 'composer_changed', stage: 'partial' })
     expect(electronApiMocks.aiView.applyTextViaCdp).not.toHaveBeenCalled()
     expect(params.generateAutoSendScript).not.toHaveBeenCalled()
+  })
+
+  it('never falls back when the document changed under a terminal CDP reason', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({
+      status: 'not_started',
+      reason: 'document_changed'
+    })
+    const params = imageParams(content, 1)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'target_changed', stage: 'not_started' })
+    expect(params.copyImageToClipboard).not.toHaveBeenCalled()
+    expect(content.paste).not.toHaveBeenCalled()
+  })
+
+  it('stops before submit when composer continuity cannot be proven', async () => {
+    const content = makeContent({
+      focusNodeIds: ['qznode-aaaa1111'],
+      continuityOk: false
+    })
+    electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({
+      status: 'applied',
+      uploadToken: 'token-1'
+    })
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = imageParams(content, 1)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result).toMatchObject({ success: false, error: 'composer_changed' })
+    const executedScripts = content.executeJavaScript.mock.calls.map(([script]) => script)
+    expect(executedScripts).not.toContain('/*click*/')
   })
 
   it('falls back to clipboard paste when CDP proves the first image never landed', async () => {
