@@ -282,6 +282,13 @@ export async function executeImageSendPipeline(
         // hiç başlatmadıysa (`null`) `cdpAttempted` true olmaz.
         if (cdpResult !== null) diagnostics.cdpAttempted = true
         else diagnostics.cdpFallbackReason = 'cdp_call_not_started'
+        if (cdpResult !== null) {
+          // Görsel aktarımının kendi doğrulama sonucu/nedeni: genel
+          // `paste_not_applied` kodunun arkasındaki gerçek makine nedenini
+          // teşhis için taşır. İçerik/prompt metni taşınmaz.
+          diagnostics.cdpImageVerifyResult = cdpResult.verifyResult ?? null
+          diagnostics.cdpImageReason = cdpResult.reason ?? null
+        }
         diagnostics.timings.cdpTransferMs = roundMs(
           (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)
         )

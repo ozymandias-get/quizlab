@@ -54,7 +54,9 @@ interface ScopeHarness {
   evaluated: string[]
   states: Array<Record<string, unknown>>
   setFilesCalls: Array<{ nodeId: number }>
-  onSetFiles?: () => void
+  onSetFiles?: (filePath?: string) => void
+  /** Durum yoklamasından hemen önce çağrılır (1 tabanlı sıra). */
+  onBeforeStatePoll?: (pollIndex: number) => void
 }
 
 function installEvaluatingEntry(harness: ScopeHarness, viewId = 'tab-scope') {
@@ -81,6 +83,9 @@ function installEvaluatingEntry(harness: ScopeHarness, viewId = 'tab-scope') {
         if (method === 'Runtime.evaluate') {
           const expression = String(params?.expression ?? '')
           harness.evaluated.push(expression)
+          if (expression.includes('filenamePresent')) {
+            harness.onBeforeStatePoll?.(harness.states.length + 1)
+          }
           const value = evaluateInPage(expression)
           if (expression.includes('filenamePresent') && value && typeof value === 'object') {
             harness.states.push(value as Record<string, unknown>)
@@ -93,7 +98,9 @@ function installEvaluatingEntry(harness: ScopeHarness, viewId = 'tab-scope') {
         if (method === 'DOM.setFileInputFiles') {
           const nodeId = Number((params as { nodeId?: unknown } | undefined)?.nodeId ?? 0)
           harness.setFilesCalls.push({ nodeId })
-          harness.onSetFiles?.()
+          const files = (params as { files?: unknown } | undefined)?.files
+          const filePath = Array.isArray(files) ? String(files[0] ?? '') : ''
+          harness.onSetFiles?.(filePath)
           return {}
         }
         return {}
@@ -671,5 +678,147 @@ describe('CDP file input scope resolution', () => {
     // Kapsam yoksa belge geneli sayım yapılmaz: gözlenen durum -1'dir.
     expect(harness.states[0].attachments).toBe(-1)
     expect(harness.states[0].ready).toBe(false)
+  }, 20000)
+
+  /**
+   * ChatGPT'nin gerçek yükleme yaşam döngüsü: önce dosya adını yalnızca
+   * kaldırma düğmesinde taşıyan bir yer tutucu, birkaç saniye sonra
+   * yüklenmiş önizleme. Sunucu büyük PNG'leri WebP'ye çevirip uzantıyı
+   * değiştiriyor; bu yüzden son etiket dosya kökü üzerinden eşleşir.
+   */
+  function appendLoadingAttachment(container: HTMLElement, fileName: string): HTMLElement {
+    const root = document.createElement('div')
+    root.className = 'composer-attachment-surface'
+    const inset = document.createElement('span')
+    inset.className = 'composer-attachment-surface'
+    const ring = document.createElement('span')
+    ring.className = 'composer-attachment-surface'
+    const remove = document.createElement('button')
+    remove.className = 'composer-attachment-remove'
+    remove.setAttribute('aria-label', `${fileName} ekini kaldır`)
+    root.append(inset, ring, remove)
+    container.appendChild(root)
+    return root
+  }
+
+  function finalAttachmentLabel(fileName: string): string {
+    return `${fileName.replace(/\.[^.]+$/, '')}.webp`
+  }
+
+  function appendFinalAttachment(
+    container: HTMLElement,
+    fileName: string,
+    marker: string
+  ): HTMLElement {
+    const label = finalAttachmentLabel(fileName)
+    const root = document.createElement('div')
+    root.className = 'composer-attachment-surface'
+    root.setAttribute('role', 'button')
+    root.setAttribute('aria-label', label)
+    root.setAttribute('data-test-marker', marker)
+    const inset = document.createElement('span')
+    inset.className = 'composer-attachment-surface'
+    const image = document.createElement('img')
+    image.className = 'size-full'
+    image.setAttribute('alt', label)
+    image.setAttribute('src', 'data:image/png;base64,FINAL')
+    inset.appendChild(image)
+    const ring = document.createElement('span')
+    ring.className = 'composer-attachment-surface'
+    const remove = document.createElement('button')
+    remove.className = 'composer-attachment-remove'
+    remove.setAttribute('aria-label', `${label} ekini kaldır`)
+    root.append(inset, ring, remove)
+    container.appendChild(root)
+    return root
+  }
+
+  function transferNameFromPath(filePath?: string): string {
+    return (filePath ?? '').split(/[\\/]/).at(-1) ?? ''
+  }
+
+  it('does not accept the ChatGPT upload placeholder as a completed attachment', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const input = makeFileInput('image/png', true)
+    container.appendChild(input)
+    document.body.appendChild(container)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    let transferName = ''
+    let loading: HTMLElement | null = null
+    harness.onSetFiles = (filePath) => {
+      transferName = transferNameFromPath(filePath)
+      loading = appendLoadingAttachment(container, transferName)
+      input.dispatchEvent(new Event('change'))
+    }
+    harness.onBeforeStatePoll = (pollIndex) => {
+      // İlk yoklama yer tutucuyu görür; ikinci yoklamada görsel hazırdır.
+      if (pollIndex !== 2 || !loading) return
+      loading.remove()
+      loading = null
+      appendFinalAttachment(container, transferName, 'current-final')
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('applied')
+    expect(harness.states.length).toBeGreaterThanOrEqual(2)
+    // Yer tutucu yalnızca kaldırma düğmesinde dosya adı taşır: kanıt değildir.
+    expect(harness.states[0].fileLinkedNewAttachments).toBe(0)
+    expect(harness.states[0].newBlobAttachments).toBe(0)
+    // Yüklenmiş önizleme geldikten sonra kanıt oluşur.
+    expect(harness.states[harness.states.length - 1].newBlobAttachments).toBe(1)
+  }, 20000)
+
+  it('keeps a previous attachment that finishes loading during the next transfer', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const input = makeFileInput('image/png', true)
+    container.appendChild(input)
+    // Önceki aktarım henüz yer tutucu durumunda: ikinci aktarımın başlangıç
+    // parmak izi bu geçici durumu yakalar.
+    const previousLoading = appendLoadingAttachment(container, 'quizlab-previous123456.png')
+    document.body.appendChild(container)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    let transferName = ''
+    let currentLoading: HTMLElement | null = null
+    harness.onSetFiles = (filePath) => {
+      transferName = transferNameFromPath(filePath)
+      currentLoading = appendLoadingAttachment(container, transferName)
+      input.dispatchEvent(new Event('change'))
+    }
+    harness.onBeforeStatePoll = (pollIndex) => {
+      if (pollIndex !== 2) return
+      // İlk görsel WebP'ye çevrildi, ikinci görsel de tamamlandı.
+      previousLoading.remove()
+      appendFinalAttachment(container, 'quizlab-previous123456.png', 'previous-final')
+      if (currentLoading) {
+        currentLoading.remove()
+        currentLoading = null
+        appendFinalAttachment(container, transferName, 'current-final')
+      }
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('applied')
+    const state = harness.states[harness.states.length - 1]
+    expect(state.lostAttachments).toBe(0)
   }, 20000)
 })

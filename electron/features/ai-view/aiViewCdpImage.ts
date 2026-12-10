@@ -41,8 +41,10 @@ import {
  * doğrulanır: kararlı kanıt (data: kaynağı/etiket/metin) ve yalnızca
  * etiketsiz eklerde kullanılan zayıf yapısal kanıt (tür + bilinen
  * boyut). Düğüm kimliğinin re-render ile değişmesi, blob URL'sinin
- * yenilenmesi veya boyutun yüklemeyle dolması kayıp sayılmaz; kimlik
+ * yenilenmesi, boyutun yüklemeyle dolması veya sunucunun dosya adını
+ * yeniden yazması (PNG -> WebP, kopya soneki) kayıp sayılmaz; kimlik
  * gerçekten kaybolduysa toplam sayı aynı kalsa da sonuç `uncertain`dır.
+ * Yükleme yer tutucusundaki kaldırma düğmesi ek kanıtı sayılmaz.
  * Kanıt yoksa submit ve fallback yapılmaz.
  */
 
@@ -101,6 +103,16 @@ const ATTACHMENT_IDENTITY_FN = `
       return text.length + ':' + hash.toString(36) + ':' + text.slice(0, 64) + ':' + text.slice(-64);
     };
     const quizlabLabelText = (value) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, 300);
+    // Dosya adı kökü: sunucu büyük görselleri yeniden kodlarken uzantıyı
+    // (PNG -> WebP) ve kopya sonekini değiştirebilir. Kök korunuyorsa aynı
+    // ek yeniden adlandırılmış sayılır; rastgele aktarım kimliği kökte kalır.
+    const quizlabFileStem = (value) => {
+      const match = /([^\\s/\\\\]+?)\\.([a-z0-9]{1,8})(?=[\\s)\\].,;:]|$)/i.exec(String(value || ''));
+      if (!match) return '';
+      const stem = match[1].replace(/\\(\\d+\\)$/, '');
+      if (stem.length < 6 || !/[a-z]/i.test(stem)) return '';
+      return stem.toLowerCase();
+    };
     const quizlabAttachmentIdentity = (node) => {
       try {
         const img = node.tagName === 'IMG'
@@ -119,11 +131,16 @@ const ATTACHMENT_IDENTITY_FN = `
           dataText
         ].join(' '));
         const nodeText = quizlabLabelText(node.textContent || '');
+        const fileStem = quizlabFileStem(labelText) || quizlabFileStem(nodeText);
         const keys = [];
         if (sourceKey && labelText) keys.push('sl:' + sourceKey + '|' + labelText);
         if (labelText) keys.push('l:' + labelText);
         if (sourceKey) keys.push(sourceKey);
         if (nodeText) keys.push('t:' + nodeText);
+        // Uzantı/kopya soneki değişimine dayanıklı dosya kökü. Yalnızca
+        // yeterince uzun ve harf içeren kökler anahtar olur; "1.png" gibi
+        // genel adlar yanlış eşleşme üretmez.
+        if (fileStem) keys.push('f:' + fileStem);
         const nw = img ? (img.naturalWidth || 0) : 0;
         const nh = img ? (img.naturalHeight || 0) : 0;
         const dims = nw > 0 && nh > 0 ? nw + 'x' + nh : '';
@@ -139,7 +156,12 @@ const ATTACHMENT_IDENTITY_FN = `
       if (!a || !b) return false;
       const pa = a.split('|');
       const pb = b.split('|');
-      if (pa[0] !== pb[0] || pa[1] !== pb[1]) return false;
+      if (pa[0] !== pb[0]) return false;
+      // Bir ek yüklenirken medya düğümü henüz yoktur; aynı kapsayıcı sonradan
+      // <img> içerebilir. Bu geçiş kayıp değildir: kimliksiz (etiketsiz) eski
+      // eklerde yapısal eşleşme medya varlığı farkını tolere eder.
+      const hasMedia = (kind) => kind === 'img';
+      if (pa[1] !== pb[1] && !(hasMedia(pa[1]) || hasMedia(pb[1]))) return false;
       // Boyut bir tarafta henüz bilinmiyorsa (görsel yükleniyor) eşleşmeyi
       // engelleme; iki taraf da biliniyorsa farklı boyut gerçek değişimdir.
       if (pa[2] && pb[2] && pa[2] !== pb[2]) return false;
@@ -414,7 +436,11 @@ function probeFileInputExpression(
       baselineAttachments,
       candidateCount: totalCandidates,
       fileNamePresent: (() => {
-        try { return (scopeRoot.textContent || '').includes(fileName); } catch (_) { return false; }
+        try {
+          const expectedStem = quizlabFileStem(fileName);
+          if (!expectedStem) return (scopeRoot.textContent || '').includes(fileName);
+          return quizlabFileStem(scopeRoot.textContent || '') === expectedStem;
+        } catch (_) { return false; }
       })()
     };
 })()`
@@ -506,15 +532,44 @@ function probeStateExpression(
       try {
         const current = Array.from(scopeRoot.querySelectorAll(attachmentSelector));
         attachments = current.length;
-        const isFileLinked = (node) => {
+        const expectedStem = quizlabFileStem(fileName);
+        const labelOf = (node) => {
           const alt = node.getAttribute('alt') || '';
           const title = node.getAttribute('title') || '';
           const label = node.getAttribute('aria-label') || '';
           const text = node.textContent || '';
           let dataText = '';
           try { dataText = Object.values(node.dataset || {}).join(' '); } catch (_) {}
-          return alt.includes(fileName) || title.includes(fileName) || label.includes(fileName)
-            || text.includes(fileName) || dataText.includes(fileName);
+          return [alt, title, label, dataText, text].join(' ');
+        };
+        const hasTransferStem = (value) => {
+          if (!expectedStem) return String(value || '').includes(fileName);
+          return quizlabFileStem(value) === expectedStem;
+        };
+        // Kanıt, ekin kendi gövdesinden okunur. Kaldırma düğmesi gibi iç
+        // kontroller tek başına ek kanıtı sayılmaz: yükleme yer tutucusunda
+        // dosya adı yalnızca "ekini kaldır" düğmesinde görünür.
+        const isFileLinkedRoot = (root) => {
+          if (hasTransferStem(labelOf(root))) return true;
+          const descendants = Array.from(root.querySelectorAll('*'));
+          let scanned = 0;
+          for (const node of descendants) {
+            if (++scanned > 500) break;
+            let isControl = false;
+            try { isControl = node.matches('button, [role="button"], a[href], input, select, textarea'); } catch (_) {}
+            if (isControl) continue;
+            if (hasTransferStem(labelOf(node))) return true;
+          }
+          return false;
+        };
+        const hasLoadedPreview = (root) => {
+          try {
+            const img = root.tagName === 'IMG' ? root : root.querySelector('img');
+            if (img && (img.getAttribute('src') || img.currentSrc)) return true;
+            const bg = (window.getComputedStyle ? window.getComputedStyle(root).backgroundImage : '') || '';
+            if (bg.includes('url(')) return true;
+          } catch (_) {}
+          return false;
         };
         // Kimlik eşleştirme, en güçlü kanıttan zayıfa:
         //   1. tam kimlik (kararlı + geçici kanıt birlikte),
@@ -574,16 +629,40 @@ function probeStateExpression(
             (node) => !node.isConnected || !scopeRoot.contains(node)
           ).length;
         }
+        // Yalnızca en dıştaki yeni ek düğümleri kanıt olarak sayılır; aynı
+        // ekin iç düğümleri (önizleme, kaldırma) ayrı kanıt üretmez. Böylece
+        // yükleme yer tutucusundaki kaldırma düğmesi "tamamlandı" sayılmaz ve
+        // sonraki aktarımın başlangıç parmak izi geçici durumda yakalanmaz.
+        const attachmentRoots = (() => {
+          const freshSet = new Set(fresh);
+          return fresh.filter((node) => {
+            let parent = node.parentElement;
+            while (parent && parent !== scopeRoot) {
+              if (freshSet.has(parent)) {
+                let isAttachment = false;
+                try { isAttachment = parent.matches(attachmentSelector); } catch (_) {}
+                if (isAttachment) return false;
+              }
+              parent = parent.parentElement;
+            }
+            return true;
+          });
+        })();
         newAttachments = fresh.length;
-        fileLinkedNewAttachments = fresh.filter(isFileLinked).length;
-        newBlobAttachments = fresh.filter((node) => node.tagName === 'IMG').length;
+        fileLinkedNewAttachments = attachmentRoots.filter(isFileLinkedRoot).length;
+        newBlobAttachments = attachmentRoots.filter(hasLoadedPreview).length;
       } catch (_) {}
     }
     let files = 0;
     if (el) { try { files = el.files ? el.files.length : 0; } catch (_) {} }
     let filenamePresent = false;
     if (scopeRoot) {
-      try { filenamePresent = (scopeRoot.textContent || '').includes(fileName); } catch (_) {}
+      try {
+        const expectedStem = quizlabFileStem(fileName);
+        filenamePresent = expectedStem
+          ? quizlabFileStem(scopeRoot.textContent || '') === expectedStem
+          : (scopeRoot.textContent || '').includes(fileName);
+      } catch (_) {}
     }
     return {
       ready: Boolean(probe && el && scopeRoot),
@@ -832,12 +911,16 @@ async function applyImageViaCdpUnlocked(
           const foreignChange = typeof state.foreignChange === 'number' ? state.foreignChange : 0
           const hasFileChangeEvidence =
             foreignChange === 0 && (matchedChange > 0 || (state.change ?? 0) > 0)
-          // Parmak izi tabanlı kanıt: yeni ek bu dosyayla ilişkili olmalı
-          // (dosya adı referansı) ya da benzersiz dosya adı sonradan görünmeli.
+          // Ek kökü tabanlı kanıt: yeni ekin kendi gövdesi bu dosyayla
+          // ilişkili olmalı (dosya kökü referansı), benzersiz dosya kökü
+          // sonradan görünmeli ya da yüklenmiş bir önizleme taşımalı. İç
+          // kaldırma düğümleri tek başına kanıt değildir; yükleme yer
+          // tutucusu bu yüzden "tamamlandı" sayılmaz ve sonraki aktarımın
+          // başlangıç parmak izi geçici durumda yakalanmaz.
           const hasFileLinkedNew = (state.fileLinkedNewAttachments ?? 0) > 0
           const hasNewFilename = state.filenamePresent === true && !baselineFilenamePresent
-          // Yeni blob önizleme: başlangıç parmak izlerinde olmayan yeni
-          // görsel + toplam ek sayısının başlangıca göre artması +
+          // Yüklenmiş yeni önizleme: başlangıç parmak izlerinde olmayan yeni
+          // ek kökü + toplam ek sayısının başlangıca göre artması +
           // yukarıdaki dosya değişim kanıtı birlikte istenir; genel sayı
           // artışı tek başına değildir. Yalnızca yeniden oluşturma
           // değişimi (sayı artmadan parmak izi yenilenmesi) kanıt sayılmaz.

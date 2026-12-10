@@ -147,30 +147,47 @@ export async function isComposerContinuityIntact(
  * Her benzersiz dosya adı, etiketli düğümün bir atasının kapsamında
  * (metin ya da öğe özniteliği) bulunmalıdır; eksikse yükleme
  * tamamlanmamış ya da ek düşmüş sayılır.
+ *
+ * Site dosya adını yeniden yazabilir: ChatGPT büyük PNG'leri WebP'ye çevirip
+ * uzantıyı (ve bazen kopya sonekini) değiştiriyor. Bu yüzden eşleşme tam ad
+ * yerine **dosya kökü** üzerinden yapılır. Kök, aktarıma özgü rastgele
+ * kimliği taşır; gerçekten silinmiş bir ek bu kimlikle bulunamaz.
  */
+function attachmentFileStem(name: string): string {
+  const base = name.trim().replaceAll('\\', '/').split('/').at(-1) ?? ''
+  const withoutExtension = base.replace(/\.[a-z0-9]{1,8}$/i, '')
+  return withoutExtension.replace(/\(\d+\)$/, '').toLowerCase()
+}
+
 export async function hasAttachmentsPersisted(
   content: AiContentController,
   composerNodeId: string | null,
   fileNames: string[]
 ): Promise<boolean> {
   if (!composerNodeId || fileNames.length === 0) return true
+  const stems = [...new Set(fileNames.map(attachmentFileStem).filter((stem) => stem.length >= 6))]
+  if (stems.length === 0) return false
   const script = `(() => {
     const __quizlabAttachmentCheck = true;
     void __quizlabAttachmentCheck;
-    const names = ${JSON.stringify(fileNames)};
+    const names = ${JSON.stringify(stems)};
     const node = document.querySelector('[data-quizlab-cdp-node="' + ${JSON.stringify(composerNodeId)} + '"]');
     if (!node) return false;
     const hasNameInScope = (root, name) => {
-      try { if ((root.textContent || '').includes(name)) return true; } catch (_) {}
+      const includesName = (value) => String(value || '').toLowerCase().includes(name);
+      try { if (includesName(root.textContent)) return true; } catch (_) {}
       const elements = root.querySelectorAll('*');
       let scanned = 0;
       for (const el of elements) {
         if (++scanned > 500) break;
         const alt = el.getAttribute('alt') || '';
         const title = el.getAttribute('title') || '';
+        const label = el.getAttribute('aria-label') || '';
         let dataText = '';
         try { dataText = Object.values(el.dataset || {}).join(' '); } catch (_) {}
-        if (alt.includes(name) || title.includes(name) || dataText.includes(name)) return true;
+        if (includesName(alt) || includesName(title) || includesName(label) || includesName(dataText)) {
+          return true;
+        }
       }
       return false;
     };

@@ -81,6 +81,21 @@ function collectDocumentName(items: readonly AiDraftItem[]): string | undefined 
   return names.length === 1 ? names[0] : `${names[0]} +${names.length - 1}`
 }
 
+/**
+ * Başarısız gönderimin makine nedenini tek satırda görünür kılar.
+ * Yalnızca hata/aşama/Cdp nedeni gibi kodlar taşınır; prompt metni, görsel
+ * içeriği veya kullanıcı verisi loglanmaz.
+ */
+function describeSendFailure(result: AiSendResult): string {
+  const parts = [result.error ?? 'unknown_error']
+  if (result.stage) parts.push(`stage=${result.stage}`)
+  const reason = result.diagnostics?.cdpImageReason
+  if (reason) parts.push(`reason=${reason}`)
+  const verify = result.diagnostics?.cdpImageVerifyResult
+  if (verify) parts.push(`verify=${verify}`)
+  return parts.join(' ')
+}
+
 export function useDraftSendOrchestration({
   autoSend: isAutoSend,
   providerId,
@@ -118,7 +133,7 @@ export function useDraftSendOrchestration({
       const finishSingleSend = (sendResult: AiSendResult, failureLog: string): SendRun => {
         if (!sendResult.success) {
           if (sendResult.error !== 'webview_not_ready') {
-            Logger.warn(failureLog, sendResult)
+            Logger.warn(`${failureLog} (${describeSendFailure(sendResult)})`, sendResult)
           }
           return { result: sendResult, sentItemIds: [] }
         }
@@ -206,7 +221,10 @@ export function useDraftSendOrchestration({
         }
 
         if (!result.success && result.error !== 'webview_not_ready') {
-          Logger.error('[DraftOrchestration] Failed to send pending items:', result)
+          Logger.error(
+            `[DraftOrchestration] Failed to send pending items (${describeSendFailure(result)}):`,
+            result
+          )
         }
 
         return result

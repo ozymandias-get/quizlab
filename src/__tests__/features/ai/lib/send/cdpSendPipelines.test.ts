@@ -546,12 +546,20 @@ describe('image pipeline CDP path', () => {
     const content = makeContent()
     electronApiMocks.aiView.applyImageViaCdp
       .mockResolvedValueOnce({ status: 'applied', uploadToken: 'token-1' })
-      .mockResolvedValueOnce({ status: 'uncertain', uploadToken: 'token-2' })
+      .mockResolvedValueOnce({
+        status: 'uncertain',
+        uploadToken: 'token-2',
+        reason: 'attachment_count_decreased',
+        verifyResult: 'attachment_lost'
+      })
     const params = imageParams(content, 2)
 
     const result = await executeImageSendPipeline(params)
 
     expect(result).toMatchObject({ success: false, error: 'paste_not_applied', stage: 'partial' })
+    // Genel `paste_not_applied` kodunun arkasındaki gerçek neden teşhis için korunur.
+    expect(result.diagnostics?.cdpImageReason).toBe('attachment_count_decreased')
+    expect(result.diagnostics?.cdpImageVerifyResult).toBe('attachment_lost')
     expect(params.copyImageToClipboard).not.toHaveBeenCalled()
     expect(electronApiMocks.aiView.releaseCdpUpload).toHaveBeenCalledTimes(2)
   })

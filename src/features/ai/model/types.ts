@@ -126,6 +126,16 @@ export interface AiSendDiagnostics {
    * CDP hedefe dokunduysa `null`.
    */
   cdpFallbackReason?: string | null
+  /**
+   * Görsel CDP aktarımının doğrulama sonucu (`attachment_verified`,
+   * `attachment_lost`, `unverified`). İçerik taşımaz.
+   */
+  cdpImageVerifyResult?: string | null
+  /**
+   * Görsel CDP aktarımı uygulanmadıysa/kanıtlanamadıysa makine nedeni
+   * (`attachment_count_decreased`, `upload_not_observed`, ...).
+   */
+  cdpImageReason?: string | null
   timings: AiSendStageTimings
   /**
    * Pano geri yükleme tamamlanamadı (kapsam için snapshot yok ya da yazma
