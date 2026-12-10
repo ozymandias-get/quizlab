@@ -73,17 +73,38 @@ export function captureDocumentGuard(viewId: string, expectedUrl?: string): Docu
 
 const operationTails = new Map<string, Promise<void>>()
 /**
- * Zaman aşımı sonrası drenajı doğrulanamayan görünümler. Bu görünümlerde yeni
- * mutasyon, aynı kanalda işaretçi komutu tamamlanmadan başlatılmaz.
+ * Zaman aşımı sonrası izolasyonu kanıtlanamayan görünümler (viewId → belge
+ * kimliği). Bu görünümlerde yeni mutasyon, fallback veya submit başlatılmaz.
+ * Belge değişirse eski komutun etkisi de kalmadığı için kayıt düşer.
  */
-const unverifiedViews = new Set<string>()
-const DRAIN_TIMEOUT_MS = 3_000
+const unverifiedViews = new Map<string, string>()
 
 export class CdpSessionUnverifiedError extends Error {
   constructor() {
     super('cdp_session_unverified')
     this.name = 'CdpSessionUnverifiedError'
   }
+}
+
+/** Görünüm, aynı belgede çözümlenmemiş bir komut yüzünden kilitli mi? */
+function isCdpViewUnverified(viewId: string): boolean {
+  const token = unverifiedViews.get(viewId)
+  if (!token) return false
+  const entry = getManagedAiView(viewId)
+  if (!entry || documentTokenOf(entry) !== token) {
+    unverifiedViews.delete(viewId)
+    return false
+  }
+  return true
+}
+
+function markCdpViewUnverified(viewId: string): void {
+  const entry = getManagedAiView(viewId)
+  if (entry) unverifiedViews.set(viewId, documentTokenOf(entry))
+}
+
+function clearCdpViewUnverified(viewId: string): void {
+  unverifiedViews.delete(viewId)
 }
 
 /** Aynı görünüme gelen CDP işlemlerini serileştirir; oturum asla çakışmaz. */
@@ -147,7 +168,6 @@ export function acquireCdpDebugger(webContents: WebContents, viewId?: string): C
   }
 
   let hasTimedOutCommand = false
-  let isDrainVerified = !(viewId && unverifiedViews.has(viewId))
 
   const rawSend = (
     method: string,
@@ -164,11 +184,6 @@ export function acquireCdpDebugger(webContents: WebContents, viewId?: string): C
     })
   }
 
-  // Aynı kanalda işaretçi komutu: yanıtı, önceki gecikmiş komutun işlendiğini
-  // (ya da düştüğünü) kanıtlar; kanal sıralıdır.
-  const drainMarker = (): Promise<unknown> =>
-    rawSend('Runtime.evaluate', { expression: '1+1', returnByValue: true }, DRAIN_TIMEOUT_MS)
-
   const session: CdpDebuggerSession = {
     debugger: webContentsDebugger,
     attachedByUs,
@@ -176,26 +191,25 @@ export function acquireCdpDebugger(webContents: WebContents, viewId?: string): C
       return wasDetached
     },
     sendCommand: async (method, params, timeoutMs = DEFAULT_COMMAND_TIMEOUT_MS) => {
-      if (viewId && !isDrainVerified) {
-        try {
-          await drainMarker()
-        } catch {
-          throw new CdpSessionUnverifiedError()
-        }
-        isDrainVerified = true
-        unverifiedViews.delete(viewId)
+      // Timeout, önceki komutun tamamlandığını kanıtlamaz: izolasyon
+      // sağlanana kadar bu görünümde yeni mutasyon başlatılmaz.
+      if (viewId && isCdpViewUnverified(viewId)) {
+        throw new CdpSessionUnverifiedError()
       }
       try {
         return await rawSend(method, params, timeoutMs)
       } catch (error) {
         if (error instanceof Error && error.message === 'cdp_command_timeout') {
           hasTimedOutCommand = true
+          if (viewId) markCdpViewUnverified(viewId)
         }
         throw error
       }
     },
     evaluate: async (expression) => {
-      const result = (await session.sendCommand(
+      // Doğrulama okumaları mutasyon değildir; timeout sonrası da yapılabilir.
+      // (Yeni mutasyonlar sendCommand'daki doğrulanamaz kapısından geçer.)
+      const result = (await rawSend(
         'Runtime.evaluate',
         { expression, returnByValue: true, awaitPromise: true },
         EVALUATE_TIMEOUT_MS
@@ -204,25 +218,27 @@ export function acquireCdpDebugger(webContents: WebContents, viewId?: string): C
       return result?.result?.value
     },
     dispose: async () => {
-      const wasDetachedDuringSession = wasDetached
-      webContentsDebugger.removeListener('detach', onDetach)
-      // Zaman aşımı olmuşsa kapatmadan önce aynı kanalda drenaj doğrulanır;
-      // doğrulanamazsa görünüm zehirli işaretlenir ve sonraki mutasyonlar
-      // drenaj tamamlanmadan başlamaz.
-      if (hasTimedOutCommand && !wasDetachedDuringSession && webContentsDebugger.isAttached()) {
-        try {
-          await drainMarker()
-        } catch {
-          if (viewId) unverifiedViews.add(viewId)
+      // Dinleyici, sahiplik kararı verilene kadar açık kalır: dispose sırasında
+      // ayrılıp yeniden bağlanan harici oturum eski işlemce kapatılmaz.
+      if (hasTimedOutCommand && viewId) {
+        // Güvenli izolasyon yalnızca kendi oturumumuzu kapatmakla kanıtlanır;
+        // harici oturum kapatılamaz, görünüm doğrulanamaz kalır.
+        const canIsolate = attachedByUs && !wasDetached && webContentsDebugger.isAttached()
+        if (canIsolate) {
+          try {
+            webContentsDebugger.detach()
+            clearCdpViewUnverified(viewId)
+          } catch (error) {
+            Logger.warn('[AiViewCdp] isolation detach failed:', error)
+          }
         }
-      } else if (hasTimedOutCommand && wasDetachedDuringSession && viewId) {
-        unverifiedViews.add(viewId)
       }
-      // Ara dönemde detach olduysa bağlı oturum artık bizimki olmayabilir
-      // (harici yeniden bağlanma); eski işlem onu kapatmaz.
-      if (attachedByUs && !wasDetachedDuringSession) {
+      webContentsDebugger.removeListener('detach', onDetach)
+      // Karar anında sahiplik yeniden okunur; ara dönemde ayrılmış oturum
+      // artık bizimki olmayabilir (harici yeniden bağlanma).
+      if (attachedByUs && !wasDetached && webContentsDebugger.isAttached()) {
         try {
-          if (webContentsDebugger.isAttached()) webContentsDebugger.detach()
+          webContentsDebugger.detach()
         } catch (error) {
           Logger.warn('[AiViewCdp] debugger detach failed:', error)
         }

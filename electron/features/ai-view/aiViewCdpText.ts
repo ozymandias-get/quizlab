@@ -458,19 +458,16 @@ async function applyTextViaCdpUnlocked(
     }
 
     // Yanlış hedef taraması: metin başka bir alanda bulunduysa sonuç asla
-    // güvenli fallback sayılmaz. Tarama yapılamazsa da `unchanged` kanıtı
-    // tek başına fallback açmaz (aşağıda uncertain'a düşürülür).
+    // güvenli fallback sayılmaz.
     let hasElsewhere = false
-    let hasScanFailed = false
     if (hasInsertAttempted) {
       try {
         const scan = (await session.evaluate(
           payloadElsewhereExpression(composerToken, composerNodeId, payload)
         )) as { elsewhere?: unknown } | undefined
-        if (scan?.elsewhere === true) hasElsewhere = true
-        else if (scan?.elsewhere !== false) hasScanFailed = true
+        hasElsewhere = scan?.elsewhere === true
       } catch {
-        hasScanFailed = true
+        // Tarama yapılamadı; aşağıdaki unchanged dalı zaten güvenli değildir.
       }
     }
     if (hasElsewhere) {
@@ -487,103 +484,15 @@ async function applyTextViaCdpUnlocked(
     if (verdict?.state === 'partial') {
       return { status: 'partial', verifyResult: 'partial', verifyDelta: verdict.delta }
     }
-    if (verdict?.state === 'unchanged' && !hasInsertFailed) {
-      if (hasScanFailed) {
-        // Yanlış hedef taranmadan "hiçbir şey olmadı" denemez.
-        return {
-          status: 'uncertain',
-          verifyResult: 'unchanged',
-          verifyDelta: verdict.delta,
-          reason: 'elsewhere_scan_unavailable'
-        }
-      }
-      // Aktarım sırasında odak taşındıysa yanlış hedef kesin dışlanamaz.
-      if (await evaluateFocusMoved(session, composerToken, composerNodeId)) {
-        return {
-          status: 'uncertain',
-          verifyResult: 'unchanged',
-          verifyDelta: verdict.delta,
-          reason: 'focus_moved_during_transfer'
-        }
-      }
-      // Gecikmeli uygulama kanıtı: editörün geç işlemesi için ek bekleme
-      // sonrası aynı düğüm yeniden okunur; o noktada bile değişmediyse
-      // fallback güvenlidir.
-      await cdpSleep(700)
-      if (!isDocumentGuardCurrent(guard) || session.wasDetached) {
-        return {
-          status: 'uncertain',
-          verifyResult: 'unchanged',
-          verifyDelta: verdict.delta,
-          reason: 'document_changed_during_transfer'
-        }
-      }
-      if (await evaluateFocusMoved(session, composerToken, composerNodeId)) {
-        return {
-          status: 'uncertain',
-          verifyResult: 'unchanged',
-          verifyDelta: verdict.delta,
-          reason: 'focus_moved_during_transfer'
-        }
-      }
-      let delayedVerdict: PlacementVerdict | null = null
-      try {
-        const current = toFieldSnapshot(
-          await session.evaluate(resolveFieldExpression(composerToken, composerNodeId))
-        )
-        delayedVerdict = classifyFieldSnapshot(current, before, request.text, appendMode)
-      } catch {
-        delayedVerdict = null
-      }
-      if (delayedVerdict?.state === 'verified') {
-        return { status: 'applied', verifyResult: 'verified', verifyDelta: delayedVerdict.delta }
-      }
-      if (delayedVerdict?.state === 'partial') {
-        return { status: 'partial', verifyResult: 'partial', verifyDelta: delayedVerdict.delta }
-      }
-      if (delayedVerdict?.state !== 'unchanged') {
-        return {
-          status: 'uncertain',
-          verifyResult: delayedVerdict?.state ?? null,
-          verifyDelta: delayedVerdict?.delta ?? null,
-          reason: 'delayed_verify_unavailable'
-        }
-      }
-      // Gecikme sonrası ikinci tarama: geç inen içerik başka alana gittiyse
-      // unchanged tek başına fallback kanıtı değildir.
-      let hasDelayedElsewhere = false
-      let hasDelayedScanFailed = false
-      try {
-        const scan = (await session.evaluate(
-          payloadElsewhereExpression(composerToken, composerNodeId, payload)
-        )) as { elsewhere?: unknown } | undefined
-        hasDelayedElsewhere = scan?.elsewhere === true
-        hasDelayedScanFailed = scan?.elsewhere !== false
-      } catch {
-        hasDelayedScanFailed = true
-      }
-      if (hasDelayedElsewhere) {
-        return {
-          status: 'uncertain',
-          verifyResult: 'unchanged',
-          verifyDelta: verdict.delta,
-          reason: 'insert_landed_elsewhere'
-        }
-      }
-      if (hasDelayedScanFailed) {
-        return {
-          status: 'uncertain',
-          verifyResult: 'unchanged',
-          verifyDelta: verdict.delta,
-          reason: 'elsewhere_scan_unavailable'
-        }
-      }
-      // Alan hiç değişmedi: hedefe hiçbir şey uygulanmadı, fallback güvenlidir.
+    if (verdict?.state === 'unchanged') {
+      // Ekleme denendi ve alan değişmedi. Bu, "hiçbir şey uygulanmadı"nın
+      // kesin kanıtı değildir: gecikmeli uygulama, klon düğüm ya da kayıp
+      // yanıt aynı görüntüyü üretebilir. Fallback ve submit açılmaz.
       return {
-        status: 'not_started',
+        status: 'uncertain',
         verifyResult: 'unchanged',
         verifyDelta: verdict.delta,
-        reason: 'insert_not_applied'
+        reason: hasInsertFailed ? 'insert_command_failed' : 'insert_outcome_unverified'
       }
     }
     if (verdict?.state === 'ambiguous') {

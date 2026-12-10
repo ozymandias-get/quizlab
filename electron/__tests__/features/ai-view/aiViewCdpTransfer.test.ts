@@ -45,8 +45,7 @@ const {
   sweepStaleCdpUploadDirectories
 } = await import('../../../features/ai-view/aiViewCdpUploads.js')
 const { parseCdpTextRequest } = await import('../../../features/ai-view/aiViewContract.js')
-const { acquireCdpDebugger, enqueueCdpForView } =
-  await import('../../../features/ai-view/aiViewCdpSession.js')
+const { acquireCdpDebugger } = await import('../../../features/ai-view/aiViewCdpSession.js')
 import type { WebContents } from 'electron'
 type ManagedAiView = import('../../../features/ai-view/aiViewState.js').ManagedAiView
 
@@ -241,15 +240,16 @@ describe('applyTextViaCdp', () => {
     expect(fakeDebugger.detach).toHaveBeenCalledTimes(1)
   })
 
-  it('returns not_started when the editor ignores the insert, so fallback is safe', async () => {
+  it('treats an unchanged field after insert as uncertain, never safe fallback', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
     const { fakeDebugger } = installEntry({ control })
     wireTextTransport(fakeDebugger, control)
 
     const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
 
-    expect(result.status).toBe('not_started')
+    expect(result.status).toBe('uncertain')
     expect(result.verifyResult).toBe('unchanged')
+    expect(result.reason).toBe('insert_outcome_unverified')
   })
 
   it('returns partial when only part of the payload landed', async () => {
@@ -367,7 +367,7 @@ describe('applyTextViaCdp', () => {
     const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
 
     expect(result.status).toBe('uncertain')
-    expect(result.reason).toBe('elsewhere_scan_unavailable')
+    expect(result.reason).toBe('insert_outcome_unverified')
   })
 
   it('does not fall back when the insert command timed out without landing', async () => {
@@ -408,7 +408,7 @@ describe('applyTextViaCdp', () => {
     })
 
     expect(result.status).toBe('uncertain')
-    expect(result.reason).toBe('focus_moved_during_transfer')
+    expect(result.reason).toBe('insert_outcome_unverified')
   })
 
   it('refuses to start when the document URL changed since resolution', async () => {
@@ -428,7 +428,7 @@ describe('applyTextViaCdp', () => {
     expect(fakeDebugger.attach).not.toHaveBeenCalled()
   })
 
-  it('catches a delayed landing in the extended unchanged proof window', async () => {
+  it('does not guess when a delayed landing is not observed in time', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
     const { fakeDebugger } = installEntry({ control })
     wireTextTransport(fakeDebugger, control, (text) => {
@@ -439,7 +439,7 @@ describe('applyTextViaCdp', () => {
 
     const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'gec metin', append: true })
 
-    expect(result.status).toBe('applied')
+    expect(result.status).toBe('uncertain')
   }, 15000)
 
   it('rejects a malformed composer token at the contract boundary', () => {
@@ -811,23 +811,42 @@ describe('debugger session ownership', () => {
     expect(fakeDebugger.detach).not.toHaveBeenCalled()
   })
 
-  it('quarantines the view briefly after a command timeout', async () => {
-    const { fakeDebugger, webContents } = fakeWebContents({ fieldText: '' })
-    const session = acquireCdpDebugger(webContents, 'tab-quarantine')
+  it('blocks new mutations after a timeout until its own session is isolated', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { entry, fakeDebugger } = installEntry({ control })
+    const session = acquireCdpDebugger(entry.webContents, entry.viewId)
     fakeDebugger.sendCommand.mockImplementation((method: string) =>
       method === 'Test.hang' ? new Promise(() => {}) : Promise.resolve({})
     )
 
     await expect(session.sendCommand('Test.hang', {}, 20)).rejects.toThrow('cdp_command_timeout')
-    const rejectedAt = Date.now()
-    session.dispose()
+    await expect(session.sendCommand('DOM.setFileInputFiles', {}, 20)).rejects.toThrow(
+      'cdp_session_unverified'
+    )
 
-    let startedAt = 0
-    await enqueueCdpForView('tab-quarantine', async () => {
-      startedAt = Date.now()
-    })
+    await session.dispose()
+    const freshSession = acquireCdpDebugger(entry.webContents, entry.viewId)
+    await expect(freshSession.sendCommand('Test.ping', {}, 100)).resolves.toEqual({})
+    await freshSession.dispose()
+  }, 15000)
 
-    expect(startedAt - rejectedAt).toBeGreaterThanOrEqual(900)
+  it('keeps the view unverified when an external session cannot be isolated', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { entry, fakeDebugger } = installEntry({ control })
+    fakeDebugger.attach()
+    const session = acquireCdpDebugger(entry.webContents, entry.viewId)
+    fakeDebugger.sendCommand.mockImplementation((method: string) =>
+      method === 'Test.hang' ? new Promise(() => {}) : Promise.resolve({})
+    )
+
+    await expect(session.sendCommand('Test.hang', {}, 20)).rejects.toThrow('cdp_command_timeout')
+    await session.dispose()
+
+    const nextSession = acquireCdpDebugger(entry.webContents, entry.viewId)
+    await expect(nextSession.sendCommand('Test.ping', {}, 100)).rejects.toThrow(
+      'cdp_session_unverified'
+    )
+    await nextSession.dispose()
   }, 15000)
 })
 
