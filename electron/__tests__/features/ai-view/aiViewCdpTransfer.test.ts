@@ -214,7 +214,12 @@ function wireTextTransport(
               : (control.elsewherePostCount ?? (control.elsewhereResult ? 1 : 0))
           return {
             result: {
-              value: { hits: hitCount > 0 ? [{ index: 7, count: hitCount }] : [] }
+              value: {
+                hits:
+                  hitCount > 0
+                    ? [{ key: 'TEXTAREA\u0001\u0001other\u0001\u0001', count: hitCount }]
+                    : []
+              }
             }
           }
         }

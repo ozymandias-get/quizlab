@@ -457,6 +457,181 @@ describe('CDP file input scope resolution', () => {
     expect(state.attachments).toBe(2)
   }, 20000)
 
+  /** `naturalWidth/Height` jsdom'da 0'dır; görselin yüklenmesini taklit eder. */
+  function installLoadableSize(
+    image: HTMLImageElement,
+    state: { width: number; height: number }
+  ): void {
+    Object.defineProperty(image, 'naturalWidth', {
+      configurable: true,
+      get: () => state.width
+    })
+    Object.defineProperty(image, 'naturalHeight', {
+      configurable: true,
+      get: () => state.height
+    })
+  }
+
+  it('keeps a previously attached preview when its dimensions load during the transfer', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const input = makeFileInput('image/png')
+    container.appendChild(input)
+    const previous = document.createElement('img')
+    previous.setAttribute('src', 'data:image/png;base64,OLDOLD')
+    container.appendChild(previous)
+    document.body.appendChild(container)
+    // Başlangıçta önizleme henüz yüklenmedi: boyut bilinmiyor.
+    const size = { width: 0, height: 0 }
+    installLoadableSize(previous, size)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    harness.onSetFiles = () => {
+      // Görsel yüklendi: naturalWidth/Height 0'dan gerçek değere geçti.
+      size.width = 64
+      size.height = 64
+      const preview = document.createElement('img')
+      preview.setAttribute('src', 'data:image/png;base64,NEWNEW')
+      container.appendChild(preview)
+      input.dispatchEvent(new Event('change'))
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('applied')
+    const state = harness.states[harness.states.length - 1]
+    expect(state.lostAttachments).toBe(0)
+    expect(state.attachments).toBe(2)
+  })
+
+  it('does not count a renewed blob URL for the same unlabelled preview as a loss', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const input = makeFileInput('image/png')
+    container.appendChild(input)
+    const previous = document.createElement('img')
+    previous.setAttribute('src', 'blob:https://chatgpt.com/old-preview')
+    container.appendChild(previous)
+    document.body.appendChild(container)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    harness.onSetFiles = () => {
+      // Aynı görsel yeniden oluşturuldu: yeni blob URL'si + yüklenmiş boyut.
+      previous.remove()
+      const renewed = document.createElement('img')
+      renewed.setAttribute('src', 'blob:https://chatgpt.com/new-preview')
+      installLoadableSize(renewed, { width: 64, height: 64 })
+      container.appendChild(renewed)
+      const preview = document.createElement('img')
+      preview.setAttribute('src', 'data:image/png;base64,NEWNEW')
+      container.appendChild(preview)
+      input.dispatchEvent(new Event('change'))
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('applied')
+    const state = harness.states[harness.states.length - 1]
+    expect(state.lostAttachments).toBe(0)
+    expect(state.attachments).toBe(2)
+  })
+
+  it('still detects a previous preview replaced by a different-sized blob image', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const input = makeFileInput('image/png')
+    container.appendChild(input)
+    const previous = document.createElement('img')
+    previous.setAttribute('src', 'blob:https://chatgpt.com/old-preview')
+    installLoadableSize(previous, { width: 50, height: 50 })
+    container.appendChild(previous)
+    document.body.appendChild(container)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    harness.onSetFiles = () => {
+      // Eski görsel silinir, yerine farklı boyutlu iki yeni görsel gelir:
+      // toplam sayı artar ama eski ek gerçekten kaybolmuştur.
+      previous.remove()
+      const replacement = document.createElement('img')
+      replacement.setAttribute('src', 'blob:https://chatgpt.com/replacement')
+      installLoadableSize(replacement, { width: 300, height: 200 })
+      container.appendChild(replacement)
+      const preview = document.createElement('img')
+      preview.setAttribute('src', 'blob:https://chatgpt.com/preview')
+      installLoadableSize(preview, { width: 100, height: 100 })
+      container.appendChild(preview)
+      input.dispatchEvent(new Event('change'))
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.verifyResult).toBe('attachment_lost')
+    expect(harness.states.length).toBeGreaterThan(0)
+    expect(harness.states[harness.states.length - 1].lostAttachments).toBe(1)
+  }, 20000)
+
+  it('keeps a labelled previous preview when only hover metadata changes', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const input = makeFileInput('image/png')
+    container.appendChild(input)
+    const previous = document.createElement('img')
+    previous.setAttribute('src', 'data:image/png;base64,OLDOLD')
+    previous.setAttribute('alt', 'foto.png')
+    previous.setAttribute('title', 'foto.png')
+    const size = { width: 0, height: 0 }
+    installLoadableSize(previous, size)
+    container.appendChild(previous)
+    document.body.appendChild(container)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    harness.onSetFiles = () => {
+      // Geçici metadata + gecikmeli boyut: kimlik değişmemeli.
+      previous.setAttribute('title', 'diğer başlık')
+      size.width = 40
+      size.height = 40
+      const preview = document.createElement('img')
+      preview.setAttribute('src', 'data:image/png;base64,NEWNEW')
+      container.appendChild(preview)
+      input.dispatchEvent(new Event('change'))
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('applied')
+    const state = harness.states[harness.states.length - 1]
+    expect(state.lostAttachments).toBe(0)
+  })
+
   it('never counts body-level attachments when the composer scope cannot be resolved', async () => {
     const token = TOKEN
     const container = document.createElement('div')

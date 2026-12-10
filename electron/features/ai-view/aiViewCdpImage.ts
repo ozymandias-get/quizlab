@@ -37,11 +37,13 @@ import {
  * dosyayı (benzersiz aktarım adı) ya da okunabilir eşleşmeyen dosya
  * olmaksızın değişimi görmesi, başlangıç ek parmak izlerinde olmayan yeni
  * bir ek (dosya-adı bağlantılı ya da yeni blob önizleme) ve ek sayısının
- * artışı birlikte istenir. Önceki eklerin korunması içerik parmak iziyle
- * doğrulanır (kaynak/başlık/metin); düğüm kimliğinin re-render ile
- * değişmesi kayıp sayılmaz, ancak parmak izi kaybolduysa toplam sayı
- * aynı kalsa da sonuç `uncertain`dır. Kanıt yoksa submit ve fallback
- * yapılmaz.
+ * artışı birlikte istenir. Önceki eklerin korunması katmanlı kimlikle
+ * doğrulanır: kararlı kanıt (data: kaynağı/etiket/metin) ve yalnızca
+ * etiketsiz eklerde kullanılan zayıf yapısal kanıt (tür + bilinen
+ * boyut). Düğüm kimliğinin re-render ile değişmesi, blob URL'sinin
+ * yenilenmesi veya boyutun yüklemeyle dolması kayıp sayılmaz; kimlik
+ * gerçekten kaybolduysa toplam sayı aynı kalsa da sonuç `uncertain`dır.
+ * Kanıt yoksa submit ve fallback yapılmaz.
  */
 
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024
@@ -71,15 +73,24 @@ const ATTACHMENT_SELECTOR =
   'img[src^="blob:"], img[src^="data:"], [data-testid*="attachment" i], [class*="attachment" i], [data-attachment]'
 
 /**
- * Ek parmak izi (sayfa betiği): DOM düğümü kimliği yerine içerik kanıtı.
- * Aynı görsel yeniden oluşturmada yeni düğümle gelse de kaynak (blob URL
- * ya da örneklenmiş data URL özeti), boyut, başlık/etiket ve metin
- * aynı kaldığı sürece parmak izi aynıdır; yerine yeni görsel geldiğinde
- * parmak izi değişir ve eski ekin kaybı görünür olur. Parmak izleri
- * sayfa içinde kalır, main tarafa içerik taşınmaz.
+ * Ek kimliği (sayfa betiği): DOM düğümü kimliği ve sırası yerine içerik
+ * kanıtı. İki katman ayrılır:
+ *
+ * - Kararlı kanıt (`keys`): data: URL özeti (yeniden oluşturmada değişmez),
+ *   alt/aria-label/dataset ve görünen metin (dosya adı çipi). Bunlar aynı
+ *   ekte yeniden oluşturmada korunur; gerçekten kaybolursa eşleşmez.
+ * - Geçici kanıt: blob URL'si, `naturalWidth/Height` ve sınıf adı. Blob
+ *   URL'si yenilenebilir, boyutlar görsel yüklenirken 0'dan gerçek değere
+ *   döner, sınıf yükleme durumunu yansıtır. Bunlar yalnızca *zayıf*
+ *   eşleşmede kullanılır: etiketi olmayan eski bir ek, bu yüzden kayıp
+ *   sayılmaz. Boyutlardan biri bilinmiyorsa eşleşme engellenmez.
+ *
+ * `title` kasten dışlanır: hover/geçici metadata; ayrıca DOM düğümü
+ * değişse bile aynı görselin yeniden oluşturulması kanıtı bozulmamalıdır.
+ * Kimlikler sayfa içinde kalır, main tarafa içerik taşınmaz.
  */
-const ATTACHMENT_FINGERPRINT_FN = `
-    const quizlabFingerprintText = (value) => {
+const ATTACHMENT_IDENTITY_FN = `
+    const quizlabDigestText = (value) => {
       const text = String(value || '');
       if (text.length <= 300) return text;
       let hash = 5381;
@@ -89,39 +100,50 @@ const ATTACHMENT_FINGERPRINT_FN = `
       }
       return text.length + ':' + hash.toString(36) + ':' + text.slice(0, 64) + ':' + text.slice(-64);
     };
-    const quizlabAttachmentFingerprint = (node) => {
+    const quizlabLabelText = (value) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, 300);
+    const quizlabAttachmentIdentity = (node) => {
       try {
-        const parts = [];
         const img = node.tagName === 'IMG'
           ? node
           : (node.querySelector ? node.querySelector('img') : null);
-        if (img) {
-          const src = img.getAttribute('src') || img.src || '';
-          if (src) parts.push('src:' + quizlabFingerprintText(src));
-          const nw = img.naturalWidth || 0;
-          const nh = img.naturalHeight || 0;
-          if (nw || nh) parts.push('dim:' + nw + 'x' + nh);
-        }
-        try {
-          const bg = (window.getComputedStyle ? window.getComputedStyle(node).backgroundImage : '') || '';
-          if (bg && bg.includes('url(')) parts.push('bg:' + quizlabFingerprintText(bg));
-        } catch (_) {}
-        const attrText = [
+        let src = '';
+        if (img) { try { src = img.getAttribute('src') || img.src || ''; } catch (_) { src = ''; } }
+        const isBlob = /^blob:/i.test(src);
+        // data: URL önizlemesi yeniden oluşturmada aynı kalır: kararlı.
+        const sourceKey = src && !isBlob ? 's:' + quizlabDigestText(src) : '';
+        let dataText = '';
+        try { dataText = Object.values(node.dataset || {}).join(' '); } catch (_) { dataText = ''; }
+        const labelText = quizlabLabelText([
           node.getAttribute('alt') || '',
-          node.getAttribute('title') || '',
           node.getAttribute('aria-label') || '',
-          (() => { try { return Object.values(node.dataset || {}).join(' '); } catch (_) { return ''; } })()
-        ].filter(Boolean).join(' ');
-        if (attrText) parts.push('attr:' + attrText.slice(0, 300));
-        const text = (node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 300);
-        if (text) parts.push('text:' + text);
-        if (!parts.length) {
-          parts.push('tag:' + node.tagName + ':' + String(node.className || '').slice(0, 200));
-        }
-        return parts.join('|');
+          dataText
+        ].join(' '));
+        const nodeText = quizlabLabelText(node.textContent || '');
+        const keys = [];
+        if (sourceKey && labelText) keys.push('sl:' + sourceKey + '|' + labelText);
+        if (labelText) keys.push('l:' + labelText);
+        if (sourceKey) keys.push(sourceKey);
+        if (nodeText) keys.push('t:' + nodeText);
+        const nw = img ? (img.naturalWidth || 0) : 0;
+        const nh = img ? (img.naturalHeight || 0) : 0;
+        const dims = nw > 0 && nh > 0 ? nw + 'x' + nh : '';
+        // Zayıf kimlik yalnızca yapısal: sınıf adı yükleme durumuyla değişir.
+        const weak = (node.tagName || '') + '|' + (img ? 'img' : 'node') + '|' + dims;
+        const blobKey = isBlob ? quizlabDigestText(src) : '';
+        return { keys, weak, full: keys.join('~') + '||' + weak + '||' + blobKey };
       } catch (_) {
-        return node.tagName || '';
+        return { keys: [], weak: '', full: '' };
       }
+    };
+    const quizlabWeakCompatible = (a, b) => {
+      if (!a || !b) return false;
+      const pa = a.split('|');
+      const pb = b.split('|');
+      if (pa[0] !== pb[0] || pa[1] !== pb[1]) return false;
+      // Boyut bir tarafta henüz bilinmiyorsa (görsel yükleniyor) eşleşmeyi
+      // engelleme; iki taraf da biliniyorsa farklı boyut gerçek değişimdir.
+      if (pa[2] && pb[2] && pa[2] !== pb[2]) return false;
+      return true;
     };`
 
 /**
@@ -225,7 +247,7 @@ function probeFileInputExpression(
     const fileName = ${JSON.stringify(fileName)};
     const expectedMime = ${JSON.stringify(mimeType)};
     const expectedExt = ${JSON.stringify(fileExtension)};
-    ${ATTACHMENT_FINGERPRINT_FN}
+    ${ATTACHMENT_IDENTITY_FN}
     ${ACCEPT_MATCHES_FILE_FN}
     const resolveComposer = () => {
       if (composerToken) {
@@ -339,11 +361,12 @@ function probeFileInputExpression(
       filesAtChange: 0,
       mutations: 0,
       baselineAttachments,
-      // Koruma kanıtı: başlangıç eklerinin içerik parmak izleri. Düğüm
-      // kimliği yerine parmak izi karşılaştırılır; re-render ile düğümü
-      // yenilenen ama içeriği korunan ek kayıp sayılmaz.
+      // Koruma kanıtı: başlangıç eklerinin kararlı/zayıf kimlikleri. Düğüm
+      // kimliği yerine kimlik karşılaştırılır; re-render ile düğümü
+      // yenilenen, yüklenirken boyutu değişen ya da blob URL'si yenilenen
+      // ama içeriği korunan ek kayıp sayılmaz.
       baselineElements: [],
-      baselineFingerprints: [],
+      baselineIdentities: [],
       scopeRoot,
       // Çerçeve kapsamı yeniden oluşturursa aynı derinlikten yeniden bulunur.
       scopeDepthFromInput: (() => {
@@ -357,7 +380,7 @@ function probeFileInputExpression(
     };
     try {
       probe.baselineElements = Array.from(scopeRoot.querySelectorAll(attachmentSelector));
-      probe.baselineFingerprints = probe.baselineElements.map(quizlabAttachmentFingerprint);
+      probe.baselineIdentities = probe.baselineElements.map(quizlabAttachmentIdentity);
     } catch (_) {}
     // Dosya-kanıtı kaydı: olay anında girişin dosyaları okunabiliyorsa
     // benzersiz aktarım adıyla eşleşme aranır. Çerçeve dosyaları olaydan
@@ -413,7 +436,7 @@ function probeStateExpression(
     const expectedExt = ${JSON.stringify(fileExtension)};
     const attachmentSelector = ${JSON.stringify(ATTACHMENT_SELECTOR)};
     const containers = ${JSON.stringify(COMPOSER_CONTAINER_SELECTORS)};
-    ${ATTACHMENT_FINGERPRINT_FN}
+    ${ATTACHMENT_IDENTITY_FN}
     ${ACCEPT_MATCHES_FILE_FN}
     // BODY/HTML ve ötesi kapsam değildir: yeniden oluşturma sonrası çözümleme
     // de belge geneline düşmez.
@@ -493,27 +516,56 @@ function probeStateExpression(
           return alt.includes(fileName) || title.includes(fileName) || label.includes(fileName)
             || text.includes(fileName) || dataText.includes(fileName);
         };
-        // Parmak izi çok kümesi (multiset) farkı: başlangıçta var olup
-        // şimdi olmayan her parmak izi kayıptır. Yeni düğüm + aynı içerik
-        // kayıp sayılmaz; eski görsel silinip yerine yenisi gelse bile
-        // kayıp görünür (toplam sayı aynı kalsa da).
-        const baselineFingerprints = probe && Array.isArray(probe.baselineFingerprints)
-          ? probe.baselineFingerprints
+        // Kimlik eşleştirme, en güçlü kanıttan zayıfa:
+        //   1. tam kimlik (kararlı + geçici kanıt birlikte),
+        //   2. kararlı anahtarlar (data: kaynağı, etiket, görünen metin),
+        //   3. zayıf yapısal kimlik (etiketsiz eski ek; boyutlardan biri
+        //      henüz bilinmiyorsa engellenmez).
+        // Eşleşmeyen her başlangıç eki kayıptır; yeni düğüm + aynı içerik
+        // kayıp sayılmaz, eski görsel silinip yerine yenisi gelse bile
+        // kayıp görünür (toplam sayı aynı kalsa da). Zayıf eşleşme yalnızca
+        // etiketi/kaynağı olmayan eklerde kullanılır; kararlı kanıtı olan
+        // bir ek zayıf eşleşmeyle "korunmuş" sayılmaz.
+        const baselineIdentities = probe && Array.isArray(probe.baselineIdentities)
+          ? probe.baselineIdentities
           : null;
         let fresh;
-        if (baselineFingerprints) {
-          const remaining = new Map();
-          for (const fingerprint of baselineFingerprints) {
-            remaining.set(fingerprint, (remaining.get(fingerprint) || 0) + 1);
+        if (baselineIdentities) {
+          const identities = current.map(quizlabAttachmentIdentity);
+          const used = new Array(identities.length).fill(false);
+          const hasStable = (identity) => Array.isArray(identity.keys) && identity.keys.length > 0;
+          const matched = new Array(baselineIdentities.length).fill(false);
+          for (let b = 0; b < baselineIdentities.length; b++) {
+            const base = baselineIdentities[b];
+            if (!base || typeof base !== 'object') continue;
+            let index = identities.findIndex(
+              (candidate, i) => !used[i] && base.full && candidate.full === base.full
+            );
+            if (index < 0 && hasStable(base)) {
+              for (const key of base.keys) {
+                index = identities.findIndex(
+                  (candidate, i) => !used[i] && candidate.keys.includes(key)
+                );
+                if (index >= 0) break;
+              }
+            }
+            if (index >= 0) { used[index] = true; matched[b] = true; }
+          }
+          // Zayıf geçiş: yalnızca kararlı kanıtı olmayan başlangıç ekleri.
+          for (let b = 0; b < baselineIdentities.length; b++) {
+            if (matched[b]) continue;
+            const base = baselineIdentities[b];
+            if (!base || typeof base !== 'object' || hasStable(base) || !base.weak) continue;
+            const index = identities.findIndex(
+              (candidate, i) => !used[i] && quizlabWeakCompatible(base.weak, candidate.weak)
+            );
+            if (index >= 0) { used[index] = true; matched[b] = true; }
           }
           fresh = [];
-          for (const node of current) {
-            const fingerprint = quizlabAttachmentFingerprint(node);
-            const available = remaining.get(fingerprint) || 0;
-            if (available > 0) remaining.set(fingerprint, available - 1);
-            else fresh.push(node);
-          }
-          lostAttachments = [...remaining.values()].reduce((sum, count) => sum + count, 0);
+          for (let i = 0; i < current.length; i++) if (!used[i]) fresh.push(current[i]);
+          lostAttachments = baselineIdentities.filter(
+            (base, index) => !matched[index] && base && typeof base === 'object' && base.full
+          ).length;
         } else {
           // Parmak izi kaydı yoksa (savunma): düğüm kimliğine düşülür.
           const baseline = probe && Array.isArray(probe.baselineElements) ? probe.baselineElements : [];

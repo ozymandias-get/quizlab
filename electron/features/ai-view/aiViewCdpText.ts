@@ -329,12 +329,21 @@ async function evaluateFocusMoved(
 
 /**
  * Metnin başka alanlarda bulunup bulunmadığını tarar. Aktarım öncesi ve
- * sonrası aynı betikle çağrılır; betik yalnızca aday konumları ve yükün
- * o alandaki geçiş sayısı gibi sayısal kanıt döner (alan içerikleri
+ * sonrası aynı betikle çağrılır; betik yalnızca alanların kararlı
+ * imzalarını ve yükün o alandaki geçiş sayısını döner (alan içerikleri
  * sayfadan çıkmaz). Karşılaştırma main tarafında yapılır: önceden aynı
  * metni taşıyan alan yanlış pozitif üretmez, yükün geçiş sayısı artan
- * alan yanlış hedef sayılır. Yalnızca token'lı modda anlamlıdır;
- * tokensuz modda aktif öğe hedef sayılır.
+ * alan yanlış hedef sayılır.
+ *
+ * İmza DOM sırasından bağımsızdır: id/name/placeholder/aria-label/test-id
+ * ve etiket türü kullanılır. Araya alan eklenmesi, alan silinmesi ya da
+ * sıralama değişmesi iki taramanın eşleşmesini bozmaz. Aynı özniteliklere
+ * sahip alanlar tek imzada toplanır (geçiş sayıları toplanır); metin
+ * bunların arasında yer değiştirirse toplam değişmediği için bu dar
+ * durumda yanlış negatif kalabilir — güvenli yön.
+ *
+ * Yalnızca token'lı modda anlamlıdır; tokensuz modda aktif öğe hedef
+ * sayılır.
  */
 function payloadScanExpression(
   composerToken: string | undefined,
@@ -363,6 +372,16 @@ function payloadScanExpression(
       tokenEl = document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]');
     }
     const activeNow = document.activeElement;
+    // Kararlı alan imzası: DOM sırası ve geçici sınıf adları dışarıda.
+    const fieldKey = (el) => {
+      const tag = el.tagName || '';
+      const type = tag === 'INPUT' ? (el.getAttribute('type') || 'text').toLowerCase() : '';
+      const read = (name) => (el.getAttribute(name) || '').slice(0, 120);
+      let dataId = '';
+      try { dataId = String(el.dataset && (el.dataset.testid || el.dataset.testId) || '').slice(0, 120); } catch (_) {}
+      return [tag, type, read('id'), read('name'), read('placeholder'),
+        read('aria-label'), read('role'), dataId].join('\\u0001').slice(0, 480);
+    };
     const candidates = [];
     const collect = (root) => {
       root.querySelectorAll('textarea, input, [contenteditable="true"], [role="textbox"]')
@@ -370,10 +389,9 @@ function payloadScanExpression(
       root.querySelectorAll('*').forEach((el) => { if (el.shadowRoot) collect(el.shadowRoot); });
     };
     collect(document);
-    const hits = [];
+    const totals = new Map();
     let scanned = 0;
-    for (let index = 0; index < candidates.length; index++) {
-      const el = candidates[index];
+    for (const el of candidates) {
       if (el === tokenEl) continue;
       if (!tokenEl && el === activeNow) continue;
       if (++scanned > 200) break;
@@ -391,33 +409,42 @@ function payloadScanExpression(
         count += 1;
         from = at + Math.max(1, needle.length);
       }
-      if (count > 0) hits.push({ index, count });
+      if (count > 0) {
+        const key = fieldKey(el);
+        totals.set(key, (totals.get(key) || 0) + count);
+      }
     }
+    const hits = [];
+    totals.forEach((count, key) => hits.push({ key, count }));
     return { hits };
 })()`
 }
 
-/** Tarama kanıtını konum → geçiş sayısı eşlemesine çevirir; bozuk kanıt `null` (tarama yapılamadı) sayılır. */
-function toPayloadHitCounts(value: unknown): Map<number, number> | null {
+/**
+ * Tarama kanıtını alan imzası → geçiş sayısı eşlemesine çevirir; bozuk
+ * kanıt `null` (tarama yapılamadı) sayılır. Sayfa verisi güvenilmez
+ * girdidir: anahtar uzunluğu ve sayı aralığı sınırlandırılır.
+ */
+function toPayloadHitCounts(value: unknown): Map<string, number> | null {
   if (typeof value !== 'object' || value === null) return null
   const hits = (value as { hits?: unknown }).hits
-  if (!Array.isArray(hits)) return null
-  const counts = new Map<number, number>()
+  if (!Array.isArray(hits) || hits.length > 500) return null
+  const counts = new Map<string, number>()
   for (const hit of hits) {
     if (typeof hit !== 'object' || hit === null) return null
-    const index = (hit as { index?: unknown }).index
+    const key = (hit as { key?: unknown }).key
     const count = (hit as { count?: unknown }).count
     if (
-      typeof index !== 'number' ||
-      !Number.isFinite(index) ||
-      index < 0 ||
+      typeof key !== 'string' ||
+      key.length === 0 ||
+      key.length > 480 ||
       typeof count !== 'number' ||
       !Number.isFinite(count) ||
       count <= 0
     ) {
       return null
     }
-    counts.set(Math.round(index), Math.round(count))
+    counts.set(key, (counts.get(key) ?? 0) + Math.round(count))
   }
   return counts
 }
@@ -585,10 +612,10 @@ async function applyTextViaCdpUnlocked(
 
     // Yanlış-hedef taramasının baz çizgisi: aktarım öncesi hangi alanların
     // yükü zaten taşıdığı sayısal olarak kaydedilir. Betik alan
-    // içeriklerini main'e taşımaz; yalnızca konum + geçiş sayısı döner.
+    // içeriklerini main'e taşımaz; yalnızca alan imzası + geçiş sayısı döner.
     // Tarama yapılamazsa baz çizgisi yoktur ve sonrasındaki her bulgu
     // muhafazakâr biçimde yanlış hedef sayılır.
-    let baselinePayloadHits: Map<number, number> | null = null
+    let baselinePayloadHits: Map<string, number> | null = null
     try {
       baselinePayloadHits = toPayloadHitCounts(
         await session.evaluate(payloadScanExpression(composerToken, composerNodeId, payload))
@@ -664,8 +691,10 @@ async function applyTextViaCdpUnlocked(
           await session.evaluate(payloadScanExpression(composerToken, composerNodeId, payload))
         )
         if (postHits) {
+          // İmza bazlı karşılaştırma: aynı alan DOM sırası değişse de aynı
+          // imzayı taşır; önceden var olan metin yanlış pozitif üretmez.
           hasElsewhere = [...postHits].some(
-            ([index, count]) => count > (baselinePayloadHits?.get(index) ?? 0)
+            ([key, count]) => count > (baselinePayloadHits?.get(key) ?? 0)
           )
         }
       } catch {

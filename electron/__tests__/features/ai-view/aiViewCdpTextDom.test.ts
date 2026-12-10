@@ -54,6 +54,7 @@ interface TextHarness {
   insertCalls: string[]
   duplicateInsert?: boolean
   onFocusCheck?: () => void
+  onInsertText?: (text: string) => void
 }
 
 function simulateInsertText(harness: TextHarness, text: string): void {
@@ -105,6 +106,7 @@ function installEvaluatingEntry(harness: TextHarness) {
           const text = String(params?.text ?? '')
           harness.insertCalls.push(text)
           simulateInsertText(harness, text)
+          harness.onInsertText?.(text)
           return {}
         }
         return {}
@@ -234,6 +236,85 @@ describe('CDP text expressions in a real DOM', () => {
     expect(result.status).toBe('partial')
     expect(harness.insertCalls).toHaveLength(1)
     expect(composer.value).toBe('metinmetin')
+  })
+
+  it('ignores a DOM reorder when another field already held the payload', async () => {
+    const { other, composer } = setupTextareas('taslak', 'metin')
+    other.id = 'other-field'
+    const harness: TextHarness = {
+      insertCalls: [],
+      onInsertText: () => {
+        // Araya yeni bir alan girer: eski diğer alanın DOM indeksi kayar.
+        const inserted = document.createElement('textarea')
+        inserted.id = 'inserted-field'
+        document.body.prepend(inserted)
+      }
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyTextViaCdp({
+      viewId: VIEW_ID,
+      text: 'metin',
+      append: true,
+      composerToken: TOKEN
+    })
+
+    expect(result.status).toBe('applied')
+    expect(composer.value).toBe('taslak\n\nmetin')
+    expect(other.value).toBe('metin')
+  })
+
+  it('ignores a re-rendered other field with the same attributes and payload', async () => {
+    const { other, composer } = setupTextareas('taslak', 'metin')
+    other.id = 'other-field'
+    const harness: TextHarness = {
+      insertCalls: [],
+      onInsertText: () => {
+        // Diğer alan yeniden oluşturulur: aynı öznitelikler, yeni düğüm.
+        const rebuilt = document.createElement('textarea')
+        rebuilt.id = 'other-field'
+        rebuilt.value = 'metin'
+        other.replaceWith(rebuilt)
+      }
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyTextViaCdp({
+      viewId: VIEW_ID,
+      text: 'metin',
+      append: true,
+      composerToken: TOKEN
+    })
+
+    expect(result.status).toBe('applied')
+    expect(composer.value).toBe('taslak\n\nmetin')
+  })
+
+  it('still detects the payload growing in another field when the DOM order shifted', async () => {
+    const { other, composer } = setupTextareas('taslak', 'metin')
+    other.id = 'other-field'
+    const harness: TextHarness = {
+      insertCalls: [],
+      onInsertText: () => {
+        const inserted = document.createElement('textarea')
+        inserted.id = 'inserted-field'
+        document.body.prepend(inserted)
+        // Metin ayrıca başka alana da yazıldı: geçiş sayısı 1 → 2.
+        other.value = 'metin metin'
+      }
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyTextViaCdp({
+      viewId: VIEW_ID,
+      text: 'metin',
+      append: true,
+      composerToken: TOKEN
+    })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('insert_landed_elsewhere')
+    expect(composer.value).toBe('taslak\n\nmetin')
   })
 
   it('appends into a contenteditable composer with the prepared end caret', async () => {
