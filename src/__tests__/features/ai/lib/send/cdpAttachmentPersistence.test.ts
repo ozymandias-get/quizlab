@@ -91,4 +91,98 @@ describe('hasAttachmentsPersisted', () => {
       ])
     ).resolves.toBe(false)
   })
+
+  it('does not accept a loading placeholder whose only name is on the remove button', async () => {
+    installScope(`
+      <div class="composer-attachment-surface">
+        <span class="composer-attachment-surface"></span>
+        <button aria-label="quizlab-abc123def456.png ekini kaldır"></button>
+      </div>
+    `)
+
+    await expect(
+      hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, ['quizlab-abc123def456.png'])
+    ).resolves.toBe(false)
+  })
+
+  it('does not accept an action control that is itself the only attachment-shaped node', async () => {
+    installScope(`
+      <button class="composer-attachment-remove"
+        aria-label="quizlab-abc123def456.png ekini kaldır"></button>
+    `)
+
+    await expect(
+      hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, ['quizlab-abc123def456.png'])
+    ).resolves.toBe(false)
+  })
+
+  it('ignores unrelated composer text outside real attachment roots', async () => {
+    installScope(`
+      <div class="unrelated-helper">quizlab-abc123def456.png</div>
+    `)
+
+    await expect(
+      hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, ['quizlab-abc123def456.png'])
+    ).resolves.toBe(false)
+  })
+
+  it('does not accept a partial or extended stem as the transferred identity', async () => {
+    installScope(`
+      <div class="composer-attachment-surface"
+        aria-label="quizlab-abc123def456-extra.webp"></div>
+    `)
+
+    await expect(
+      hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, ['quizlab-abc123def456.png'])
+    ).resolves.toBe(false)
+  })
+
+  it('finds every transfer identity when one attribute lists several file names', async () => {
+    installScope(`
+      <div class="composer-attachment-surface"
+        aria-label="eski-ek.png quizlab-abc123def456.webp quizlab-999999999999.webp"></div>
+    `)
+
+    await expect(
+      hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, [
+        'quizlab-abc123def456.png',
+        'quizlab-999999999999.png'
+      ])
+    ).resolves.toBe(true)
+  })
+
+  it('keeps label-only attachment chips working when the root itself is a control', async () => {
+    installScope(`
+      <button class="composer-attachment-surface"
+        aria-label="quizlab-abc123def456.webp"></button>
+    `)
+
+    await expect(
+      hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, ['quizlab-abc123def456.png'])
+    ).resolves.toBe(true)
+  })
+
+  it('keeps label-only chips with visible metadata working', async () => {
+    installScope(`
+      <button class="composer-attachment-surface"
+        aria-label="quizlab-abc123def456.webp">quizlab-abc123def456.webp 1.2 MB</button>
+    `)
+
+    await expect(
+      hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, ['quizlab-abc123def456.png'])
+    ).resolves.toBe(true)
+  })
+
+  it('accepts a real root even when its nested remove control repeats the name', async () => {
+    installScope(`
+      <div class="composer-attachment-surface" aria-label="quizlab-abc123def456.webp">
+        <img alt="quizlab-abc123def456.webp" src="data:image/png;base64,AAAA">
+        <button aria-label="quizlab-abc123def456.webp ekini kaldır"></button>
+      </div>
+    `)
+
+    await expect(
+      hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, ['quizlab-abc123def456.png'])
+    ).resolves.toBe(true)
+  })
 })

@@ -778,6 +778,35 @@ describe('CDP file input scope resolution', () => {
     expect(harness.states[harness.states.length - 1].newBlobAttachments).toBe(1)
   }, 20000)
 
+  it('recognizes its transfer identity when a label lists several file names', async () => {
+    const token = TOKEN
+    const container = document.createElement('div')
+    container.setAttribute('data-composer-body', '')
+    container.appendChild(makeComposer(token))
+    const input = makeFileInput('image/png', true)
+    container.appendChild(input)
+    document.body.appendChild(container)
+
+    const harness: ScopeHarness = { evaluated: [], states: [], setFilesCalls: [] }
+    harness.onSetFiles = (filePath) => {
+      const transferName = transferNameFromPath(filePath)
+      const root = appendFinalAttachment(container, transferName, 'multi-name')
+      // Bazı platformlar tek etikette birden fazla dosya adı gösterebilir;
+      // aktarım kimliği ikinci adda olsa da kanıt sayılmalı.
+      root.setAttribute('aria-label', `onceki-ek.png ${finalAttachmentLabel(transferName)}`)
+      input.dispatchEvent(new Event('change'))
+    }
+    installEvaluatingEntry(harness)
+
+    const result = await applyImageViaCdp({
+      viewId: 'tab-scope',
+      imageDataUrl: PNG_DATA_URL,
+      composerToken: token
+    })
+
+    expect(result.status).toBe('applied')
+  }, 20000)
+
   it('keeps a previous attachment that finishes loading during the next transfer', async () => {
     const token = TOKEN
     const container = document.createElement('div')

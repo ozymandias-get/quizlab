@@ -144,19 +144,30 @@ export async function isComposerContinuityIntact(
 
 /**
  * Kabul edilmiş eklerin composer kapsamında hâlâ durduğunu doğrular.
- * Her benzersiz dosya adı, etiketli düğümün bir atasının kapsamında
- * (metin ya da öğe özniteliği) bulunmalıdır; eksikse yükleme
- * tamamlanmamış ya da ek düşmüş sayılır.
  *
- * Site dosya adını yeniden yazabilir: ChatGPT büyük PNG'leri WebP'ye çevirip
- * uzantıyı (ve bazen kopya sonekini) değiştiriyor. Bu yüzden eşleşme tam ad
- * yerine **dosya kökü** üzerinden yapılır. Kök, aktarıma özgü rastgele
- * kimliği taşır; gerçekten silinmiş bir ek bu kimlikle bulunamaz.
+ * Kanıt, composer'ın işlevsel sınırı içindeki **gerçek ek köklerinden** okunur;
+ * kaldırma düğmesi, yükleme yer tutucusu veya composer'daki ilgisiz metin tek
+ * başına kalıcılık sayılmaz. Site dosya adını yeniden yazabilir: ChatGPT büyük
+ * PNG'leri WebP'ye çevirip uzantıyı (ve bazen kopya sonekini) değiştiriyor. Bu
+ * yüzden eşleşme tam ad yerine **dosya kökü** üzerinden ve birebir yapılır;
+ * kısmi kimlik eşleşmesi yanlış başarı üretmez. Kök, aktarıma özgü rastgele
+ * kimliği taşır.
+ *
+ * Bu kontrol yüklemenin tamamlanmasını değil, ekin hâlâ orada olduğunu ölçer;
+ * yükleme hazırlığı CDP aktarım sonucu ve submit-ready aşamasının işidir.
  */
+const CDP_COMPOSER_SCOPE_SELECTORS =
+  '[data-composer-body], [data-composer-input], [data-composer-layout], [data-composer-footer], [data-testid*="composer" i], [data-testid*="prompt" i], [class*="composer" i], form, [role="form"]'
+
+const CDP_ATTACHMENT_SELECTOR =
+  'img[src^="blob:"], img[src^="data:"], [data-testid*="attachment" i], [class*="attachment" i], [data-attachment]'
+
 function attachmentFileStem(name: string): string {
   const base = name.trim().replaceAll('\\', '/').split('/').at(-1) ?? ''
-  const withoutExtension = base.replace(/\.[a-z0-9]{1,8}$/i, '')
-  return withoutExtension.replace(/\(\d+\)$/, '').toLowerCase()
+  const match = /([^\s/\\]+?)\.([a-z0-9]{1,8})(?=[\s)\].,;:]|$)/i.exec(base)
+  if (!match) return ''
+  const stem = match[1].replace(/\(\d+\)$/, '').toLowerCase()
+  return stem.length >= 6 && /[a-z]/i.test(stem) ? stem : ''
 }
 
 export async function hasAttachmentsPersisted(
@@ -165,7 +176,7 @@ export async function hasAttachmentsPersisted(
   fileNames: string[]
 ): Promise<boolean> {
   if (!composerNodeId || fileNames.length === 0) return true
-  const stems = [...new Set(fileNames.map(attachmentFileStem).filter((stem) => stem.length >= 6))]
+  const stems = [...new Set(fileNames.map(attachmentFileStem).filter(Boolean))]
   if (stems.length === 0) return false
   const script = `(() => {
     const __quizlabAttachmentCheck = true;
@@ -173,30 +184,102 @@ export async function hasAttachmentsPersisted(
     const names = ${JSON.stringify(stems)};
     const node = document.querySelector('[data-quizlab-cdp-node="' + ${JSON.stringify(composerNodeId)} + '"]');
     if (!node) return false;
-    const hasNameInScope = (root, name) => {
-      const includesName = (value) => String(value || '').toLowerCase().includes(name);
-      try { if (includesName(root.textContent)) return true; } catch (_) {}
-      const elements = root.querySelectorAll('*');
-      let scanned = 0;
-      for (const el of elements) {
-        if (++scanned > 500) break;
-        const alt = el.getAttribute('alt') || '';
-        const title = el.getAttribute('title') || '';
-        const label = el.getAttribute('aria-label') || '';
-        let dataText = '';
-        try { dataText = Object.values(el.dataset || {}).join(' '); } catch (_) {}
-        if (includesName(alt) || includesName(title) || includesName(label) || includesName(dataText)) {
-          return true;
-        }
-      }
-      return false;
+    const attachmentSelector = ${JSON.stringify(CDP_ATTACHMENT_SELECTOR)};
+    const containers = ${JSON.stringify(CDP_COMPOSER_SCOPE_SELECTORS)};
+    const isDocumentRoot = (candidate) =>
+      !candidate || candidate === document.body || candidate === document.documentElement;
+    // CDP görsel motoruyla aynı sınır: en yakın composer kapsayıcısı ile
+    // formun dıştaki ucu. Belge köküne asla taşınmaz.
+    const boundaryScopeFor = (rootEl) => {
+      if (!rootEl) return null;
+      try {
+        const container = rootEl.closest(containers);
+        const form = rootEl.closest('form');
+        const c = container && !isDocumentRoot(container) ? container : null;
+        const f = form && !isDocumentRoot(form) ? form : null;
+        if (c && f) return c.contains(f) ? c : f;
+        if (c || f) return c || f;
+        return rootEl.parentElement && !isDocumentRoot(rootEl.parentElement)
+          ? rootEl.parentElement
+          : null;
+      } catch (_) { return null; }
     };
-    let scope = node;
-    for (let depth = 0; scope && depth < 8; depth++) {
-      if (names.every((name) => hasNameInScope(scope, name))) return true;
-      scope = scope.parentElement;
+    const scope = boundaryScopeFor(node);
+    if (!scope) return false;
+    const nodes = Array.from(scope.querySelectorAll(attachmentSelector));
+    if (!nodes.length) return false;
+    const nodeSet = new Set(nodes);
+    // Yalnızca en dıştaki ek kökleri; iç önizleme/kaldırma düğümleri ayrı
+    // kanıt üretmez.
+    const roots = nodes.filter((candidate) => {
+      let parent = candidate.parentElement;
+      while (parent && parent !== scope) {
+        if (nodeSet.has(parent)) return false;
+        parent = parent.parentElement;
+      }
+      return true;
+    });
+    const isControl = (el) => {
+      try {
+        return el.matches('button, [role="button"], a[href], input, select, textarea');
+      } catch (_) { return false; }
+    };
+    const fileStems = (value) => {
+      const stems = [];
+      const pattern = /([^\\s/\\\\]+?)\\.([a-z0-9]{1,8})(?=[\\s)\\].,;:]|$)/gi;
+      const text = String(value || '');
+      let match;
+      while ((match = pattern.exec(text))) {
+        const stem = match[1].replace(/\\(\\d+\\)$/, '');
+        if (stem.length >= 6 && /[a-z]/i.test(stem)) stems.push(stem.toLowerCase());
+      }
+      return stems;
+    };
+    const labelOf = (el) => {
+      let dataText = '';
+      try { dataText = Object.values(el.dataset || {}).join(' '); } catch (_) {}
+      return [
+        el.getAttribute('alt') || '',
+        el.getAttribute('title') || '',
+        el.getAttribute('aria-label') || '',
+        dataText,
+        el.textContent || ''
+      ].join(' ');
+    };
+    // Bir kontrol (örn. "ekini kaldır" düğmesi) yalnızca kendi etiketi tam
+    // olarak dosya adından oluşuyorsa gerçek ek çipi sayılabilir; eylem
+    // metni taşıyan ikon-only kontrol kanıt değildir. Görünür metni olan
+    // kontrol gerçek etiket çipidir (dosya adı + boyut/tür olabilir).
+    const isActionControl = (el, text, foundStems) => {
+      if (!isControl(el)) return false;
+      if (!foundStems.length) return true;
+      if (String(el.textContent || '').trim().length > 0) return false;
+      const remainder = String(text || '').replace(
+        /([^\\s/\\\\]+?)\\.([a-z0-9]{1,8})(?=[\\s)\\].,;:]|$)/gi,
+        ' '
+      );
+      return /[a-z]/i.test(remainder);
+    };
+    const collectRootStems = (root) => {
+      const found = new Set();
+      const ownText = labelOf(root);
+      const ownStems = fileStems(ownText);
+      if (ownStems.length && !isActionControl(root, ownText, ownStems)) {
+        for (const stem of ownStems) found.add(stem);
+      }
+      let scanned = 0;
+      for (const el of root.querySelectorAll('*')) {
+        if (++scanned > 500) break;
+        if (isControl(el)) continue;
+        for (const stem of fileStems(labelOf(el))) found.add(stem);
+      }
+      return found;
+    };
+    const available = new Set();
+    for (const root of roots) {
+      for (const stem of collectRootStems(root)) available.add(stem);
     }
-    return false;
+    return names.every((name) => available.has(name));
   })()`
   try {
     return (await content.executeJavaScript(script)) === true

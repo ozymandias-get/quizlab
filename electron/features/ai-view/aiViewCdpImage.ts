@@ -103,15 +103,21 @@ const ATTACHMENT_IDENTITY_FN = `
       return text.length + ':' + hash.toString(36) + ':' + text.slice(0, 64) + ':' + text.slice(-64);
     };
     const quizlabLabelText = (value) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, 300);
-    // Dosya adı kökü: sunucu büyük görselleri yeniden kodlarken uzantıyı
+    // Dosya adı kökleri: sunucu büyük görselleri yeniden kodlarken uzantıyı
     // (PNG -> WebP) ve kopya sonekini değiştirebilir. Kök korunuyorsa aynı
     // ek yeniden adlandırılmış sayılır; rastgele aktarım kimliği kökte kalır.
-    const quizlabFileStem = (value) => {
-      const match = /([^\\s/\\\\]+?)\\.([a-z0-9]{1,8})(?=[\\s)\\].,;:]|$)/i.exec(String(value || ''));
-      if (!match) return '';
-      const stem = match[1].replace(/\\(\\d+\\)$/, '');
-      if (stem.length < 6 || !/[a-z]/i.test(stem)) return '';
-      return stem.toLowerCase();
+    // Bir etiket birden fazla dosya adı taşıyabilir; hepsi çıkarılır ki
+    // aktarım kimliği ikinci/sonraki adda olsa da eşleşsin.
+    const quizlabFileStems = (value) => {
+      const stems = [];
+      const pattern = /([^\\s/\\\\]+?)\\.([a-z0-9]{1,8})(?=[\\s)\\].,;:]|$)/gi;
+      const text = String(value || '');
+      let match;
+      while ((match = pattern.exec(text))) {
+        const stem = match[1].replace(/\\(\\d+\\)$/, '');
+        if (stem.length >= 6 && /[a-z]/i.test(stem)) stems.push(stem.toLowerCase());
+      }
+      return stems;
     };
     const quizlabAttachmentIdentity = (node) => {
       try {
@@ -131,16 +137,18 @@ const ATTACHMENT_IDENTITY_FN = `
           dataText
         ].join(' '));
         const nodeText = quizlabLabelText(node.textContent || '');
-        const fileStem = quizlabFileStem(labelText) || quizlabFileStem(nodeText);
+        const fileStems = [
+          ...new Set([...quizlabFileStems(labelText), ...quizlabFileStems(nodeText)])
+        ];
         const keys = [];
         if (sourceKey && labelText) keys.push('sl:' + sourceKey + '|' + labelText);
         if (labelText) keys.push('l:' + labelText);
         if (sourceKey) keys.push(sourceKey);
         if (nodeText) keys.push('t:' + nodeText);
-        // Uzantı/kopya soneki değişimine dayanıklı dosya kökü. Yalnızca
+        // Uzantı/kopya soneki değişimine dayanıklı dosya kökleri. Yalnızca
         // yeterince uzun ve harf içeren kökler anahtar olur; "1.png" gibi
         // genel adlar yanlış eşleşme üretmez.
-        if (fileStem) keys.push('f:' + fileStem);
+        for (const fileStem of fileStems) keys.push('f:' + fileStem);
         const nw = img ? (img.naturalWidth || 0) : 0;
         const nh = img ? (img.naturalHeight || 0) : 0;
         const dims = nw > 0 && nh > 0 ? nw + 'x' + nh : '';
@@ -437,9 +445,10 @@ function probeFileInputExpression(
       candidateCount: totalCandidates,
       fileNamePresent: (() => {
         try {
-          const expectedStem = quizlabFileStem(fileName);
-          if (!expectedStem) return (scopeRoot.textContent || '').includes(fileName);
-          return quizlabFileStem(scopeRoot.textContent || '') === expectedStem;
+          const expectedStems = quizlabFileStems(fileName);
+          if (!expectedStems.length) return (scopeRoot.textContent || '').includes(fileName);
+          const presentStems = quizlabFileStems(scopeRoot.textContent || '');
+          return expectedStems.some((stem) => presentStems.includes(stem));
         } catch (_) { return false; }
       })()
     };
@@ -532,7 +541,7 @@ function probeStateExpression(
       try {
         const current = Array.from(scopeRoot.querySelectorAll(attachmentSelector));
         attachments = current.length;
-        const expectedStem = quizlabFileStem(fileName);
+        const expectedStems = quizlabFileStems(fileName);
         const labelOf = (node) => {
           const alt = node.getAttribute('alt') || '';
           const title = node.getAttribute('title') || '';
@@ -543,8 +552,9 @@ function probeStateExpression(
           return [alt, title, label, dataText, text].join(' ');
         };
         const hasTransferStem = (value) => {
-          if (!expectedStem) return String(value || '').includes(fileName);
-          return quizlabFileStem(value) === expectedStem;
+          if (!expectedStems.length) return String(value || '').includes(fileName);
+          const stems = quizlabFileStems(value);
+          return expectedStems.some((stem) => stems.includes(stem));
         };
         // Kanıt, ekin kendi gövdesinden okunur. Kaldırma düğmesi gibi iç
         // kontroller tek başına ek kanıtı sayılmaz: yükleme yer tutucusunda
@@ -658,10 +668,13 @@ function probeStateExpression(
     let filenamePresent = false;
     if (scopeRoot) {
       try {
-        const expectedStem = quizlabFileStem(fileName);
-        filenamePresent = expectedStem
-          ? quizlabFileStem(scopeRoot.textContent || '') === expectedStem
-          : (scopeRoot.textContent || '').includes(fileName);
+        const expectedStems = quizlabFileStems(fileName);
+        if (expectedStems.length) {
+          const presentStems = quizlabFileStems(scopeRoot.textContent || '');
+          filenamePresent = expectedStems.some((stem) => presentStems.includes(stem));
+        } else {
+          filenamePresent = (scopeRoot.textContent || '').includes(fileName);
+        }
       } catch (_) {}
     }
     return {
