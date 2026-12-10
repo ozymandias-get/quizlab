@@ -199,7 +199,6 @@ export async function executeTextSendPipeline(
         diagnostics.cdpFallbackReason = 'composer_token_unverified'
       }
       const cdpStartedAt = nowMs()
-      if (verifiedComposerToken) diagnostics.cdpAttempted = true
       const cdpResult = verifiedComposerToken
         ? await applyTextViaCdp(
             content,
@@ -209,6 +208,10 @@ export async function executeTextSendPipeline(
             resolved.currentUrl
           )
         : null
+      // Yalnızca gerçek CDP çağrısı başlatıldıysa işaretlenir: köprü çağrıyı
+      // hiç başlatmadıysa (`null`) `cdpAttempted` true olmaz.
+      if (cdpResult !== null) diagnostics.cdpAttempted = true
+      else if (verifiedComposerToken) diagnostics.cdpFallbackReason = 'cdp_call_not_started'
       diagnostics.timings.cdpTransferMs = roundMs(
         (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)
       )
@@ -244,6 +247,7 @@ export async function executeTextSendPipeline(
 
         if (cdpResult.status === 'applied') {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.textTransferEngine = 'cdp'
           diagnostics.cdpFallbackReason = null
           diagnostics.timings.textInsertionMs = diagnostics.timings.cdpTransferMs
           if (!shouldAutoSend) {
@@ -318,6 +322,7 @@ export async function executeTextSendPipeline(
 
         if (cdpResult.status === 'partial') {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.textTransferEngine = 'cdp'
           diagnostics.cdpFallbackReason = null
           diagnostics.classification = await classifyAiSendError('text_input_partial')
           return {
@@ -332,6 +337,7 @@ export async function executeTextSendPipeline(
 
         if (cdpResult.status === 'uncertain') {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.textTransferEngine = 'cdp'
           diagnostics.cdpFallbackReason = null
           diagnostics.classification = await classifyAiSendError('text_input_unverified')
           return {
@@ -378,6 +384,9 @@ export async function executeTextSendPipeline(
   // (hiç denenmediyse ya da kanıtlı uygulanmazsa) kullanılan motor `dom`'dur.
   if (!diagnostics.transferEngine) {
     diagnostics.transferEngine = 'dom'
+  }
+  if (!diagnostics.textTransferEngine) {
+    diagnostics.textTransferEngine = 'dom'
   }
 
   const sendStep = await executePipelineStep<SendTextResult>({

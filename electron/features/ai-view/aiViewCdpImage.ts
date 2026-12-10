@@ -146,25 +146,33 @@ function probeFileInputExpression(
     };
     const composerEl = resolveComposer();
     if (composerToken && !composerEl) return { found: false, composerTokenMissing: true };
+    // BODY/HTML ve ötesi kapsam değildir: belge geneli dosya girişi araması
+    // (profil fotoğrafı, sayfa formu vb.) asla yapılmaz.
+    const isDocumentRoot = (node) => !node || node === document.body || node === document.documentElement;
     // Kapsam: composer'in en yakin kabi. Aday yoksa ebeveyn zincirinde icten
     // disa genisletilir; ilk adayli kapsamda tek en iyi aday sarti aranir,
     // esitlikte daha disa cikilmadan belirsiz olarak reddedilir.
     const scopes = [];
-    const pushScope = (root) => { if (root && !scopes.includes(root)) scopes.push(root); };
+    const pushScope = (root) => {
+      if (root && !isDocumentRoot(root) && !scopes.includes(root)) scopes.push(root);
+    };
     if (composerEl) {
       try { pushScope(composerEl.closest(containers)); } catch (_) {}
       // Ata zinciri: bazı siteler composer'ı form'un derinliklerinde grid/
       // fieldset sarmalayıcılarıyla sarar; form kapsamına ulaşmak için
       // sınır geniştir ama durma noktası formun kendisidir — belge geneli
-      // (body) kapsamı asla hedeflenmez, composer dışı aday seçilemez.
+      // (BODY/HTML) kapsamı asla hedeflenmez, composer dışı aday seçilemez.
       let node = composerEl.parentElement;
       for (let depth = 0; node && depth < 24; depth++) {
+        if (isDocumentRoot(node)) break;
         pushScope(node);
         if (node.tagName === 'FORM') break;
         node = node.parentElement;
       }
     }
-    if (!scopes.length) pushScope(document);
+    // Kapsam çözülemediyse belge geneline düşülmez; hedef kanıtlanmadı sayılır
+    // ve çağıran güvenli yola (clipboard fallback) döner.
+    if (!scopes.length) return { found: false, reason: 'composer_scope_missing' };
     const acceptsImage = (input) => {
       const accept = (input.getAttribute('accept') || '').toLowerCase();
       if (!accept) return true;
@@ -271,37 +279,48 @@ function probeStateExpression(
     const fileName = ${JSON.stringify(fileName)};
     const attachmentSelector = ${JSON.stringify(ATTACHMENT_SELECTOR)};
     const containers = ${JSON.stringify(COMPOSER_CONTAINER_SELECTORS)};
+    // BODY/HTML ve ötesi kapsam değildir: yeniden oluşturma sonrası çözümleme
+    // de belge geneline düşmez.
+    const isDocumentRoot = (node) => !node || node === document.body || node === document.documentElement;
     // Aynı kapsam: probe kurulumunda kaydedilen kök kullanılır; çerçeve
-    // yeniden oluşturduysa aynı derinlikten yeniden bulunur.
-    let scopeRoot = probe && probe.scopeRoot && probe.scopeRoot.isConnected
+    // yeniden oluşturduysa aynı derinlikten, belge köküne varmadan yeniden
+    // bulunur.
+    let scopeRoot = probe && probe.scopeRoot && probe.scopeRoot.isConnected && !isDocumentRoot(probe.scopeRoot)
       ? probe.scopeRoot
-      : document.body || document;
+      : null;
     try {
-      if (el && probe && typeof probe.scopeDepthFromInput === 'number' && !(probe.scopeRoot && probe.scopeRoot.isConnected)) {
+      if (!scopeRoot && el && probe && typeof probe.scopeDepthFromInput === 'number') {
         let node = el;
-        for (let d = 0; d < probe.scopeDepthFromInput && node && node.parentElement; d++) node = node.parentElement;
-        if (node) scopeRoot = node;
-      } else if (!probe || !probe.scopeRoot || !probe.scopeRoot.isConnected) {
+        for (let d = 0; d < probe.scopeDepthFromInput && node && node.parentElement; d++) {
+          if (isDocumentRoot(node.parentElement)) break;
+          node = node.parentElement;
+        }
+        if (!isDocumentRoot(node)) scopeRoot = node;
+      }
+      if (!scopeRoot) {
         const composerEl = composerToken
           ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + composerToken + '"]')
           : null;
-        const anchor = el || composerEl || document.activeElement;
-        if (anchor) {
-          if (composerEl && el && composerEl !== el) {
-            let node = el;
-            for (let depth = 0; node && depth < 24; depth++) {
-              if (node.contains(composerEl)) { scopeRoot = node; break; }
-              node = node.parentElement;
-            }
-          } else {
-            scopeRoot = anchor.closest(containers) || anchor.parentElement || scopeRoot;
+        if (composerEl) {
+          const container = composerEl.closest(containers);
+          if (container && !isDocumentRoot(container)) scopeRoot = container;
+          else if (composerEl.parentElement && !isDocumentRoot(composerEl.parentElement)) {
+            scopeRoot = composerEl.parentElement;
           }
+        }
+      }
+      if (!scopeRoot && el) {
+        const container = el.closest(containers);
+        if (container && !isDocumentRoot(container)) scopeRoot = container;
+        else if (el.parentElement && !isDocumentRoot(el.parentElement)) {
+          scopeRoot = el.parentElement;
         }
       }
     } catch (_) {}
     // Çerçeve giriş öğesini de yenilediyse kapsam içindeki tek görsel
-    // kabul eden girişi yeniden etiketle (probe sayacı korunur).
-    if (!el && probe) {
+    // kabul eden girişi yeniden etiketle (probe sayacı korunur). Kapsam
+    // yoksa belge genelinde arama yapılmaz.
+    if (!el && probe && scopeRoot) {
       try {
         const acceptOk = (input) => {
           const accept = (input.getAttribute('accept') || '').toLowerCase();
@@ -320,33 +339,37 @@ function probeStateExpression(
     let lostAttachments = 0;
     let fileLinkedNewAttachments = 0;
     let newBlobAttachments = 0;
-    try {
-      const current = Array.from(scopeRoot.querySelectorAll(attachmentSelector));
-      attachments = current.length;
-      const baseline = probe && Array.isArray(probe.baselineElements) ? probe.baselineElements : [];
-      const isFileLinked = (node) => {
-        const alt = node.getAttribute('alt') || '';
-        const title = node.getAttribute('title') || '';
-        const text = node.textContent || '';
-        let dataText = '';
-        try { dataText = Object.values(node.dataset || {}).join(' '); } catch (_) {}
-        return alt.includes(fileName) || title.includes(fileName)
-          || text.includes(fileName) || dataText.includes(fileName);
-      };
-      const fresh = current.filter((node) => !baseline.includes(node));
-      newAttachments = fresh.length;
-      fileLinkedNewAttachments = fresh.filter(isFileLinked).length;
-      newBlobAttachments = fresh.filter((node) => node.tagName === 'IMG').length;
-      lostAttachments = baseline.filter(
-        (node) => !node.isConnected || !scopeRoot.contains(node)
-      ).length;
-    } catch (_) {}
+    if (scopeRoot) {
+      try {
+        const current = Array.from(scopeRoot.querySelectorAll(attachmentSelector));
+        attachments = current.length;
+        const baseline = probe && Array.isArray(probe.baselineElements) ? probe.baselineElements : [];
+        const isFileLinked = (node) => {
+          const alt = node.getAttribute('alt') || '';
+          const title = node.getAttribute('title') || '';
+          const text = node.textContent || '';
+          let dataText = '';
+          try { dataText = Object.values(node.dataset || {}).join(' '); } catch (_) {}
+          return alt.includes(fileName) || title.includes(fileName)
+            || text.includes(fileName) || dataText.includes(fileName);
+        };
+        const fresh = current.filter((node) => !baseline.includes(node));
+        newAttachments = fresh.length;
+        fileLinkedNewAttachments = fresh.filter(isFileLinked).length;
+        newBlobAttachments = fresh.filter((node) => node.tagName === 'IMG').length;
+        lostAttachments = baseline.filter(
+          (node) => !node.isConnected || !scopeRoot.contains(node)
+        ).length;
+      } catch (_) {}
+    }
     let files = 0;
     if (el) { try { files = el.files ? el.files.length : 0; } catch (_) {} }
     let filenamePresent = false;
-    try { filenamePresent = (scopeRoot.textContent || '').includes(fileName); } catch (_) {}
+    if (scopeRoot) {
+      try { filenamePresent = (scopeRoot.textContent || '').includes(fileName); } catch (_) {}
+    }
     return {
-      ready: Boolean(probe && el),
+      ready: Boolean(probe && el && scopeRoot),
       change: probe ? probe.change : 0,
       files: Math.max(files, probe ? (probe.filesAtChange || 0) : 0),
       attachments,

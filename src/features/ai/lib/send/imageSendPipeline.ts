@@ -271,7 +271,6 @@ export async function executeImageSendPipeline(
       if (!isCdpImageUnsupported && cdpComposerToken && canUseCdpImage(content)) {
         if (isContentCancelled(content)) return cancelledResult()
         hasCdpTransferAttempted = true
-        diagnostics.cdpAttempted = true
         const cdpStartedAt = nowMs()
         const cdpResult = await applyImageViaCdp(
           content,
@@ -279,6 +278,10 @@ export async function executeImageSendPipeline(
           cdpComposerToken,
           resolved.currentUrl
         )
+        // Yalnızca gerçek CDP çağrısı başlatıldıysa işaretlenir: köprü çağrıyı
+        // hiç başlatmadıysa (`null`) `cdpAttempted` true olmaz.
+        if (cdpResult !== null) diagnostics.cdpAttempted = true
+        else diagnostics.cdpFallbackReason = 'cdp_call_not_started'
         diagnostics.timings.cdpTransferMs = roundMs(
           (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)
         )
@@ -290,20 +293,24 @@ export async function executeImageSendPipeline(
           hasUsedCdpImages = true
           hasCdpAppliedThisImage = true
           diagnostics.transferEngine = 'cdp'
+          diagnostics.imageTransferEngine = 'cdp'
           diagnostics.cdpFallbackReason = null
           stage = 'partial'
         } else if (cdpResult?.status === 'partial') {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.imageTransferEngine = 'cdp'
           diagnostics.cdpFallbackReason = null
           stage = 'partial'
           return fail('paste_failed')
         } else if (cdpResult?.status === 'uncertain') {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.imageTransferEngine = 'cdp'
           diagnostics.cdpFallbackReason = null
           if (!hasUsedCdpImages) stage = 'uncertain'
           return fail('paste_not_applied')
         } else if (cdpResult === null && hasUsedCdpImages) {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.imageTransferEngine = 'cdp'
           return fail('paste_not_applied')
         } else if (
           cdpResult &&
@@ -326,6 +333,7 @@ export async function executeImageSendPipeline(
       if (!hasCdpAppliedThisImage) {
         if (!hasUsedCdpImages) {
           diagnostics.transferEngine = 'dom'
+          diagnostics.imageTransferEngine = 'dom'
           if (!hasCdpTransferAttempted && diagnostics.cdpFallbackReason === undefined) {
             // CDP bu görselde hiç çağrılmadı: odak etiketi doğrulanamadıysa
             // ya da köprü yoksa nedeni teşhise yaz (sessiz düşüş yok).
@@ -479,7 +487,6 @@ export async function executeImageSendPipeline(
           taggedRefocusToken === refocusComposerToken ? refocusComposerToken : null
         if (promptComposerToken) cdpComposerToken = promptComposerToken
         hasCdpTransferAttempted = true
-        diagnostics.cdpAttempted = true
         const promptCdpStartedAt = nowMs()
         const promptCdpResult = promptComposerToken
           ? await applyTextViaCdp(
@@ -490,11 +497,14 @@ export async function executeImageSendPipeline(
               resolved.currentUrl
             )
           : null
+        // Yalnızca gerçek CDP çağrısı başlatıldıysa işaretlenir.
+        if (promptCdpResult !== null) diagnostics.cdpAttempted = true
         diagnostics.timings.cdpTransferMs = roundMs(
           (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - promptCdpStartedAt)
         )
         if (promptCdpResult?.status === 'applied') {
           hasPromptAppliedViaCdp = true
+          diagnostics.textTransferEngine = 'cdp'
           diagnostics.cdpFallbackReason = null
           diagnostics.timings.textInputStrategy = 'cdp_insert_text'
           if (promptCdpResult.verifyResult) {
@@ -518,6 +528,8 @@ export async function executeImageSendPipeline(
           diagnostics.cdpFallbackReason = promptCdpResult.reason ?? promptCdpResult.status
         } else if (!promptComposerToken) {
           diagnostics.cdpFallbackReason = 'composer_token_unverified'
+        } else if (promptCdpResult === null) {
+          diagnostics.cdpFallbackReason = 'cdp_call_not_started'
         }
       }
 
@@ -552,6 +564,10 @@ export async function executeImageSendPipeline(
           })
       if (promptStep && !promptStep.success) return finish(promptStep.error)
 
+      if (!hasPromptAppliedViaCdp) {
+        // Prompt CDP ile uygulanmadı; aşağıdaki DOM betiği yazdı.
+        diagnostics.textTransferEngine = 'dom'
+      }
       hasPromptApplied = true
       // Prompt da yazıldı: içerik hedefte tam olarak duruyor.
       stage = 'applied'

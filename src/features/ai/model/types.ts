@@ -103,9 +103,21 @@ export interface AiSendDiagnostics {
    */
   transferEngine?: 'cdp' | 'dom'
   /**
+   * Görsel eklerinin gerçekte hangi motorla taşındığı (görsel içeren
+   * gönderimlerde dolar). Karma içerikte `transferEngine` birincil içeriği
+   * gösterirken bu alan görsellerin motorunu ayrı tutar.
+   */
+  imageTransferEngine?: 'cdp' | 'dom'
+  /**
+   * Metin/prompt içeriğinin gerçekte hangi motorla taşındığı (metin içeren
+   * gönderimlerde dolar). Karma içerikte görseller CDP ile, metin DOM
+   * yoluyla taşınmışsa bu alan `dom` olur.
+   */
+  textTransferEngine?: 'cdp' | 'dom'
+  /**
    * CDP aktarımı (`applyTextViaCdp`/`applyImageViaCdp`) bu gönderimde en az
-   * bir kez gerçekten çağrıldı mı? Odak etiketi doğrulanamadığında çağrı
-   * hiç yapılmaz ve alan `false`/tanımsız kalır.
+   * bir kez gerçekten çağrıldı mı? Odak etiketi doğrulanamadığında ya da
+   * köprü çağrıyı hiç başlatmadığında (`null`) alan `false`/tanımsız kalır.
    */
   cdpAttempted?: boolean
   /**

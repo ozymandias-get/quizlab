@@ -584,4 +584,29 @@ describe('image pipeline CDP path', () => {
     expect(result).toMatchObject({ success: false, error: 'paste_failed', stage: 'partial' })
     expect(params.copyImageToClipboard).not.toHaveBeenCalled()
   })
+
+  it('shows image CDP and text DOM fallback separately in a mixed send', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({
+      status: 'applied',
+      uploadToken: 'token-1',
+      fileName: 'quizlab-mixed.png'
+    })
+    // Prompt CDP kanalı hedefe dokunmadı: metin DOM yoluyla yazılır.
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({
+      status: 'not_started',
+      reason: 'composer_not_focused'
+    })
+    const params = imageParams(content, 1)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result.success).toBe(true)
+    expect(result.diagnostics?.transferEngine).toBe('cdp')
+    expect(result.diagnostics?.imageTransferEngine).toBe('cdp')
+    expect(result.diagnostics?.textTransferEngine).toBe('dom')
+    expect(result.diagnostics?.cdpAttempted).toBe(true)
+    expect(result.diagnostics?.cdpFallbackReason).toBe('composer_not_focused')
+    expect(params.generateAutoSendScript).toHaveBeenCalledTimes(1)
+  })
 })
