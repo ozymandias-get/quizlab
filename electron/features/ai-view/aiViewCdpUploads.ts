@@ -24,7 +24,11 @@ import { getManagedAiView } from './aiViewState.js'
  */
 
 export const CDP_UPLOAD_HARD_CAP_MS = 24 * 60 * 60_000
+/** `consumed` kirada silme öncesi ek süre: sitenin arka planda okuması sürebilir. */
+export const CDP_UPLOAD_CONSUMED_GRACE_MS = 60_000
 const SWEEP_INTERVAL_MS = 60_000
+
+export type CdpUploadDisposition = 'held' | 'released' | 'consumed'
 
 interface UploadLease {
   token: string
@@ -33,7 +37,8 @@ interface UploadLease {
   directory: string
   createdAt: number
   documentToken: string
-  isReleased: boolean
+  disposition: CdpUploadDisposition
+  releasedAt: number | null
 }
 
 const uploads = new Map<string, UploadLease>()
@@ -71,7 +76,13 @@ export function sweepCdpUploadLeases(nowMs: number = Date.now()): void {
     const isOwnerGone = !entry
     const isDocumentReplaced = entry !== null && documentTokenOf(entry) !== lease.documentToken
     const isPastHardCap = nowMs - lease.createdAt > CDP_UPLOAD_HARD_CAP_MS
-    if (isOwnerGone || isDocumentReplaced || isPastHardCap) {
+    // Yalnızca tüketimi kanıtlanmış kira erken silinebilir; bekleyen taslak
+    // ve belirsiz sonuçların dosyası belge/view/sert sınır kurallarına tabidir.
+    const isConsumedAndSettled =
+      lease.disposition === 'consumed' &&
+      lease.releasedAt !== null &&
+      nowMs - lease.releasedAt > CDP_UPLOAD_CONSUMED_GRACE_MS
+    if (isOwnerGone || isDocumentReplaced || isPastHardCap || isConsumedAndSettled) {
       void deleteLease(lease)
     }
   }
@@ -136,7 +147,8 @@ export function registerUploadLease(params: {
     directory: params.directory,
     createdAt: Date.now(),
     documentToken: params.documentToken,
-    isReleased: false
+    disposition: 'held',
+    releasedAt: null
   }
   uploads.set(lease.token, lease)
   ensureSweepTimer()
@@ -144,14 +156,19 @@ export function registerUploadLease(params: {
 }
 
 /**
- * Pipeline'ın işi bitti sinyali. Dosya silinmez: site taslakta bekleyebilir
- * ya da yükleme sürebilir. Silme; view/belge değişimi, sert sınır ve açılış
- * taramasıyla gerçekleşir.
+ * Pipeline'ın işi bitti sinyali. Varsayılan (`released`) dosyayı silmez: site
+ * taslakta bekleyebilir ya da yükleme sürebilir; silme view/belge değişimi,
+ * sert sınır ve açılış taramasıyla gerçekleşir. `consumed` yalnızca tüketim
+ * kanıtıyla verilir ve ek süre sonunda sweep'in silmesine izin verir.
  */
-export function releaseCdpUpload(uploadToken: string): boolean {
+export function releaseCdpUpload(
+  uploadToken: string,
+  disposition?: 'consumed' | 'released'
+): boolean {
   const lease = uploads.get(uploadToken)
   if (!lease) return false
-  lease.isReleased = true
+  lease.disposition = disposition === 'consumed' ? 'consumed' : 'released'
+  lease.releasedAt = Date.now()
   return true
 }
 

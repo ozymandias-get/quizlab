@@ -54,8 +54,12 @@ const MIME_TO_EXTENSION: Readonly<Record<string, string>> = {
 const COMPOSER_CONTAINER_SELECTORS =
   '[data-composer-body], [data-composer-input], [data-composer-layout], [data-composer-footer], [data-testid*="composer" i], [data-testid*="prompt" i], [class*="composer" i], form, [role="form"]'
 
+/**
+ * Ek göstergesi sayacı: yalnızca blob/data kaynaklı görseller ve attachment
+ * işaretli öğeler sayılır. Genel `img` sayısı (avatar, ikon, logo) kanıt değildir.
+ */
 const ATTACHMENT_SELECTOR =
-  'img, [data-testid*="attachment" i], [class*="attachment" i], [data-attachment]'
+  'img[src^="blob:"], img[src^="data:"], [data-testid*="attachment" i], [class*="attachment" i], [data-attachment]'
 
 interface DecodedImage {
   mimeType: string
@@ -113,6 +117,8 @@ interface FileInputProbe {
   ambiguous?: boolean
   composerTokenMissing?: boolean
   baselineAttachments?: number
+  /** Probe anındaki değer; kanıt yalnızca sonradan ortaya çıkmasıdır. */
+  fileNamePresent?: boolean
   candidateCount?: number
 }
 
@@ -329,7 +335,9 @@ async function applyImageViaCdpUnlocked(
       return { status: 'not_started', reason: 'dom_enable_failed' }
     }
 
-    const fileName = `quizlab-image.${MIME_TO_EXTENSION[decoded.mimeType] ?? 'bin'}`
+    // Benzersiz aktarım kimliği dosya adına da işlenir: aynı adlı eski bir
+    // ek, yeni aktarımın dosya adı kanıtı olamaz.
+    const fileName = `quizlab-${uploadToken.replaceAll('-', '').slice(0, 12)}.${MIME_TO_EXTENSION[decoded.mimeType] ?? 'bin'}`
     directory = cdpUploadDirectory(randomUUID())
     const filePath = `${directory}/${fileName}`
     try {
@@ -418,6 +426,7 @@ async function applyImageViaCdpUnlocked(
     directory = null
 
     const baselineAttachments = probe.baselineAttachments ?? 0
+    const baselineFilenamePresent = probe.fileNamePresent === true
     let hasAttachmentEvidence = false
     let hasDocumentChanged = false
     let hasAttachmentLoss = false
@@ -444,7 +453,10 @@ async function applyImageViaCdpUnlocked(
         if (state?.ready && typeof state.attachments === 'number') {
           if (state.attachments < baselineAttachments) hasAttachmentLoss = true
           const hasGrown = state.attachments > baselineAttachments
-          if ((state.change ?? 0) > 0 && (hasGrown || state.filenamePresent === true)) {
+          // Dosya adı kanıtı yalnızca başlangıçta yokken sonradan ortaya
+          // çıkarsa geçerlidir; aynı adlı eski ek sayılmaz.
+          const hasNewFilename = state.filenamePresent === true && !baselineFilenamePresent
+          if ((state.change ?? 0) > 0 && (hasGrown || hasNewFilename)) {
             hasAttachmentEvidence = true
             break
           }

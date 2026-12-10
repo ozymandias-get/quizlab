@@ -224,6 +224,12 @@ export interface AiViewCdpImageRequest extends AiViewTabRequest {
 export interface AiViewCdpReleaseRequest {
   /** Başarılı/belirsiz bir görsel aktarımının main process geçici dosya kirası. */
   uploadToken: string
+  /**
+   * `consumed`: site dosyayı tüketip yükleme hazır olduğu kanıtlandı;
+   * main process kısa bir ek süre sonra silebilir. Belirsizse kira
+   * muhafazakâr yaşam döngüsünü (belge/view/sert sınır) sürdürür.
+   */
+  disposition?: 'consumed' | 'released'
 }
 
 export interface AiViewCdpTransferResult {

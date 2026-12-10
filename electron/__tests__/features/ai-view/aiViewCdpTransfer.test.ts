@@ -62,6 +62,11 @@ interface FakeDebuggerControl {
   probeFiles?: number
   probeAttachments?: number
   probeFilenamePresent?: boolean
+  probeBaselineFilenamePresent?: boolean
+  snapshotKind?: 'field' | 'other'
+  focusCheckResult?: boolean
+  elsewhereResult?: boolean
+  scanFails?: boolean
 }
 
 function createFakeDebugger(control: FakeDebuggerControl) {
@@ -166,22 +171,48 @@ describe('normalizeTextForCompare', () => {
   })
 })
 
+/** Metin taşıma mock'u: odak kontrolü ve yanlış hedef taramasını da yanıtlar. */
+function wireTextTransport(
+  fakeDebugger: ReturnType<typeof createFakeDebugger>,
+  control: FakeDebuggerControl,
+  onInsert?: (text: string) => void | Promise<void>
+): void {
+  fakeDebugger.sendCommand.mockImplementation(
+    async (method: string, params?: Record<string, unknown>) => {
+      if (method === 'Runtime.evaluate') {
+        const expression = String(params?.expression ?? '')
+        if (expression.includes('__quizlabFocusCheck')) {
+          return { result: { value: { focused: control.focusCheckResult ?? true } } }
+        }
+        if (expression.includes('__quizlabPayloadScan')) {
+          if (control.scanFails) throw new Error('scan_failed')
+          return { result: { value: { elsewhere: control.elsewhereResult ?? false } } }
+        }
+        return {
+          result: {
+            value:
+              control.snapshotKind === 'other'
+                ? { kind: 'other', variants: [] }
+                : { kind: 'field', variants: [control.fieldText] }
+          }
+        }
+      }
+      if (method === 'Input.insertText') {
+        await onInsert?.(String(params?.text ?? ''))
+        return {}
+      }
+      return {}
+    }
+  )
+}
+
 describe('applyTextViaCdp', () => {
   it('inserts unicode text at the caret of an existing draft and verifies it', async () => {
     const control: FakeDebuggerControl = { fieldText: 'taslak' }
     const { fakeDebugger } = installEntry({ control })
-    fakeDebugger.sendCommand.mockImplementation(
-      async (method: string, params?: { text?: string }) => {
-        if (method === 'Runtime.evaluate') {
-          return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
-        }
-        if (method === 'Input.insertText') {
-          control.fieldText += params?.text ?? ''
-          return {}
-        }
-        return {}
-      }
-    )
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+    })
 
     const result = await applyTextViaCdp({
       viewId: 'tab-1',
@@ -198,12 +229,7 @@ describe('applyTextViaCdp', () => {
   it('returns not_started when the editor ignores the insert, so fallback is safe', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
     const { fakeDebugger } = installEntry({ control })
-    fakeDebugger.sendCommand.mockImplementation(async (method: string) => {
-      if (method === 'Runtime.evaluate') {
-        return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
-      }
-      return {}
-    })
+    wireTextTransport(fakeDebugger, control)
 
     const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
 
@@ -214,18 +240,9 @@ describe('applyTextViaCdp', () => {
   it('returns partial when only part of the payload landed', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
     const { fakeDebugger } = installEntry({ control })
-    fakeDebugger.sendCommand.mockImplementation(
-      async (method: string, params?: { text?: string }) => {
-        if (method === 'Runtime.evaluate') {
-          return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
-        }
-        if (method === 'Input.insertText') {
-          control.fieldText += (params?.text ?? '').slice(0, 3)
-          return {}
-        }
-        return {}
-      }
-    )
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text.slice(0, 3)
+    })
 
     const result = await applyTextViaCdp({
       viewId: 'tab-1',
@@ -239,19 +256,10 @@ describe('applyTextViaCdp', () => {
   it('returns uncertain when navigation replaces the document mid-transfer', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
     const { entry, fakeDebugger } = installEntry({ control })
-    fakeDebugger.sendCommand.mockImplementation(
-      async (method: string, params?: { text?: string }) => {
-        if (method === 'Runtime.evaluate') {
-          return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
-        }
-        if (method === 'Input.insertText') {
-          control.fieldText += params?.text ?? ''
-          entry.documentRevision += 1
-          return {}
-        }
-        return {}
-      }
-    )
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+      entry.documentRevision += 1
+    })
 
     const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
 
@@ -262,20 +270,11 @@ describe('applyTextViaCdp', () => {
   it('returns uncertain when the debugger detaches mid-transfer', async () => {
     const control: FakeDebuggerControl = { fieldText: '' }
     const { fakeDebugger } = installEntry({ control })
-    fakeDebugger.sendCommand.mockImplementation(
-      async (method: string, params?: { text?: string }) => {
-        if (method === 'Runtime.evaluate') {
-          return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
-        }
-        if (method === 'Input.insertText') {
-          control.fieldText += params?.text ?? ''
-          fakeDebugger.detach()
-          fakeDebugger.emit('detach', {}, 'target_closed')
-          return {}
-        }
-        return {}
-      }
-    )
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+      fakeDebugger.detach()
+      fakeDebugger.emit('detach', {}, 'target_closed')
+    })
 
     const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
 
@@ -295,14 +294,9 @@ describe('applyTextViaCdp', () => {
   })
 
   it('never writes when the tagged composer element is gone', async () => {
-    const control: FakeDebuggerControl = { fieldText: '' }
+    const control: FakeDebuggerControl = { fieldText: '', snapshotKind: 'other' }
     const { fakeDebugger } = installEntry({ control })
-    fakeDebugger.sendCommand.mockImplementation(async (method: string) => {
-      if (method === 'Runtime.evaluate') {
-        return { result: { value: { kind: 'other', variants: [] } } }
-      }
-      return {}
-    })
+    wireTextTransport(fakeDebugger, control)
 
     const result = await applyTextViaCdp({
       viewId: 'tab-1',
@@ -315,6 +309,75 @@ describe('applyTextViaCdp', () => {
     expect(result.reason).toBe('composer_token_not_found')
     const methods = fakeDebugger.sendCommand.mock.calls.map(([method]) => method)
     expect(methods).not.toContain('Input.insertText')
+  })
+
+  it('aborts before inserting when focus moved away from the tagged composer', async () => {
+    const control: FakeDebuggerControl = { fieldText: '', focusCheckResult: false }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+    })
+
+    const result = await applyTextViaCdp({
+      viewId: 'tab-1',
+      text: 'metin',
+      append: true,
+      composerToken: 'qztoken123456'
+    })
+
+    expect(result.status).toBe('not_started')
+    expect(result.reason).toBe('focus_moved_before_insert')
+    const methods = fakeDebugger.sendCommand.mock.calls.map(([method]) => method)
+    expect(methods).not.toContain('Input.insertText')
+  })
+
+  it('never treats a landed-elsewhere payload as safe fallback', async () => {
+    const control: FakeDebuggerControl = { fieldText: '', elsewhereResult: true }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+    })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('insert_landed_elsewhere')
+  })
+
+  it('downgrades unchanged to uncertain when the elsewhere scan cannot run', async () => {
+    const control: FakeDebuggerControl = { fieldText: '', scanFails: true }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control)
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('elsewhere_scan_unavailable')
+  })
+
+  it('does not fall back when the insert command timed out without landing', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, () => {
+      throw new Error('cdp_command_timeout')
+    })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('uncertain')
+  })
+
+  it('still verifies a late landing after the insert command timed out', async () => {
+    const control: FakeDebuggerControl = { fieldText: '' }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+      throw new Error('cdp_command_timeout')
+    })
+
+    const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
+
+    expect(result.status).toBe('applied')
   })
 
   it('rejects a malformed composer token at the contract boundary', () => {
@@ -342,18 +405,9 @@ describe('applyTextViaCdp', () => {
     const { fakeDebugger } = installEntry({ control })
     fakeDebugger.attach()
     fakeDebugger.attach.mockClear()
-    fakeDebugger.sendCommand.mockImplementation(
-      async (method: string, params?: { text?: string }) => {
-        if (method === 'Runtime.evaluate') {
-          return { result: { value: { kind: 'field', variants: [control.fieldText] } } }
-        }
-        if (method === 'Input.insertText') {
-          control.fieldText += params?.text ?? ''
-          return {}
-        }
-        return {}
-      }
-    )
+    wireTextTransport(fakeDebugger, control, (text) => {
+      control.fieldText += text
+    })
 
     const result = await applyTextViaCdp({ viewId: 'tab-1', text: 'metin', append: true })
 
@@ -398,7 +452,12 @@ describe('applyImageViaCdp', () => {
               value:
                 control.probeFound === false
                   ? { found: false }
-                  : { found: true, baselineAttachments: 0, candidateCount: 1 }
+                  : {
+                      found: true,
+                      baselineAttachments: 0,
+                      candidateCount: 1,
+                      fileNamePresent: control.probeBaselineFilenamePresent ?? false
+                    }
             }
           }
         }
@@ -530,6 +589,73 @@ describe('applyImageViaCdp', () => {
     // Belge değişti: site artık dosyayı okuyamaz, sweep siler.
     entry.documentRevision += 1
     sweepCdpUploadLeases()
+    await vi.waitFor(() => {
+      expect(existsSync(seenFilePath as string)).toBe(false)
+    })
+  })
+
+  it('does not count a pre-existing same-name attachment as evidence', async () => {
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeChange: 1,
+      probeFiles: 1,
+      probeAttachments: 0,
+      probeBaselineFilenamePresent: true,
+      probeFilenamePresent: true
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('uncertain')
+  }, 15000)
+
+  it('gives every image a unique transfer file name', async () => {
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeChange: 1,
+      probeFiles: 1,
+      probeAttachments: 1
+    }
+    const seenNames: string[] = []
+    control.onSetFiles = ({ files }) => {
+      seenNames.push(files[0].split(/[\\/]/).at(-1) ?? '')
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+    await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(seenNames).toHaveLength(2)
+    expect(seenNames[0]).toMatch(/^quizlab-[a-f0-9]{12}\.png$/)
+    expect(seenNames[1]).toMatch(/^quizlab-[a-f0-9]{12}\.png$/)
+    expect(seenNames[0]).not.toBe(seenNames[1])
+  })
+
+  it('sweeps a consumed lease after the grace window, not before', async () => {
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeChange: 1,
+      probeFiles: 1,
+      probeAttachments: 1
+    }
+    let seenFilePath: string | undefined
+    control.onSetFiles = ({ files }) => {
+      seenFilePath = files[0]
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+    expect(result.status).toBe('applied')
+    expect(releaseCdpUpload(result.uploadToken as string, 'consumed')).toBe(true)
+
+    sweepCdpUploadLeases(Date.now())
+    expect(existsSync(seenFilePath as string)).toBe(true)
+
+    sweepCdpUploadLeases(Date.now() + 61_000)
     await vi.waitFor(() => {
       expect(existsSync(seenFilePath as string)).toBe(false)
     })

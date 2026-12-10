@@ -67,29 +67,31 @@ export function canUseCdpImage(content: AiContentController): boolean {
 }
 
 /**
- * Odaklanmış (betikle çözülmüş) composer öğesini etiketler ve kimliğini
- * döndürür. Etiketleme başarısızsa `null`: CDP yolu hiç denenmez ve eski yol
- * güvenli kalır (etiketleme en fazla bir öznitelik yazar, içerik değiştirmez).
- * Öğede zaten etiket varsa aynı kimlik korunur; bu, çoklu görsel döngüsünde
- * öğe yenilenmeden aynı kimliğin sürmesini sağlar.
+ * Odak betiğinin **az önce** çözdüğü composer öğesini etiketler.
+ *
+ * Kimlik her çağrıda yenilenir ve gönderime bağlanır: önce sayfadaki tüm eski
+ * etiketler temizlenir, sonra yalnızca o an odaklı (betikle çözülmüş) öğe
+ * düzenlenebilir bir alan ise yeni etiketle işaretlenir. Eski etiketlenmiş
+ * bir öğe asla yeniden kullanılmaz; SPA değişimi ya da DOM yenilenmesi varsa
+ * odaklı öğe zaten yeni çözülmüş öğedir. Etiketleme başarısızsa `null`: CDP
+ * yolu hiç denenmez ve eski yol güvenli kalır.
  */
 export async function tagFocusedComposer(content: AiContentController): Promise<string | null> {
   const token = nextComposerToken()
   const script = `(() => {
     const attribute = ${JSON.stringify(COMPOSER_TAG_ATTRIBUTE)};
-    let el = document.querySelector('[' + attribute + ']');
-    if (!el) {
-      el = document.activeElement;
-      if (!el || el === document.body) return null;
-      const tag = el.tagName || '';
-      const isField = tag === 'TEXTAREA'
-        || (tag === 'INPUT' && /^(?:text|search|url|email)?$/i.test(el.getAttribute('type') || 'text'));
-      const isCE = el.isContentEditable === true || el.getAttribute('contenteditable') === 'true';
-      if (!isField && !isCE) return null;
-      el.setAttribute(attribute, ${JSON.stringify(token)});
-      return ${JSON.stringify(token)};
-    }
-    return el.getAttribute(attribute);
+    document.querySelectorAll('[' + attribute + ']').forEach((node) => {
+      node.removeAttribute(attribute);
+    });
+    const el = document.activeElement;
+    if (!el || el === document.body || !el.isConnected) return null;
+    const tag = el.tagName || '';
+    const isField = tag === 'TEXTAREA'
+      || (tag === 'INPUT' && /^(?:text|search|url|email)?$/i.test(el.getAttribute('type') || 'text'));
+    const isCE = el.isContentEditable === true || el.getAttribute('contenteditable') === 'true';
+    if (!isField && !isCE) return null;
+    el.setAttribute(attribute, ${JSON.stringify(token)});
+    return ${JSON.stringify(token)};
   })()`
   try {
     const result = await content.executeJavaScript(script)
@@ -97,6 +99,24 @@ export async function tagFocusedComposer(content: AiContentController): Promise<
   } catch (error) {
     reportSuppressedError('cdpTransfer.tagComposer', { cause: error })
     return null
+  }
+}
+
+/** Gönderim sonunda bu gönderime ait composer kimlik etiketini temizler. */
+export async function clearComposerTag(
+  content: AiContentController,
+  composerToken: string
+): Promise<void> {
+  const script = `(() => {
+    const attribute = ${JSON.stringify(COMPOSER_TAG_ATTRIBUTE)};
+    document.querySelectorAll('[' + attribute + '="' + ${JSON.stringify(composerToken)} + '"]')
+      .forEach((node) => node.removeAttribute(attribute));
+    return true;
+  })()`
+  try {
+    await content.executeJavaScript(script)
+  } catch (error) {
+    reportSuppressedError('cdpTransfer.clearComposerTag', { cause: error })
   }
 }
 
@@ -165,12 +185,19 @@ export async function applyImageViaCdp(
   }
 }
 
-/** Geçici dosya kirasını bırakır; dosyanın yaşam döngüsü main process'tedir. */
-export async function releaseCdpUpload(uploadToken: string): Promise<void> {
+/**
+ * Geçici dosya kirasını bırakır; dosyanın yaşam döngüsü main process'tedir.
+ * `consumed` yalnızca site dosyayı tüketip yükleme hazır olduğu kanıtlandıysa
+ * gönderilir; diğer durumlarda kira muhafazakâr yaşam döngüsünü sürdürür.
+ */
+export async function releaseCdpUpload(
+  uploadToken: string,
+  disposition?: 'consumed'
+): Promise<void> {
   const release = getElectronApi()?.aiView?.releaseCdpUpload
   if (typeof release !== 'function') return
   try {
-    await release({ uploadToken })
+    await release({ uploadToken, ...(disposition === 'consumed' ? { disposition } : {}) })
   } catch (error) {
     reportSuppressedError('cdpTransfer.releaseUpload', { cause: error })
   }

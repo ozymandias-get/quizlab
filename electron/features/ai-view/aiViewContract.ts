@@ -235,7 +235,14 @@ export function parseCdpReleaseRequest(value: unknown): AiViewCdpReleaseRequest 
   ) {
     return null
   }
-  return { uploadToken }
+  const disposition = value.disposition
+  if (disposition !== undefined && disposition !== 'consumed' && disposition !== 'released') {
+    return null
+  }
+  return {
+    uploadToken,
+    ...(disposition === 'consumed' || disposition === 'released' ? { disposition } : {})
+  }
 }
 
 export function parseInputEvent(value: unknown): AiContentInputEvent | null {

@@ -19,6 +19,7 @@ import {
   applyTextViaCdp,
   canUseCdpImage,
   canUseCdpText,
+  clearComposerTag,
   releaseCdpUpload,
   tagFocusedComposer
 } from './cdpTransfer'
@@ -203,6 +204,11 @@ export async function executeImageSendPipeline(
   let hasCdpTransferAttempted = false
   /** Odak betiğiyle çözülmüş composer'ın kimlik etiketi; CDP kapsamı bununla sınırlıdır. */
   let cdpComposerToken: string | null = null
+  /**
+   * Submit-ready doğrulandıysa site dosyaları tüketmiştir; kira bırakımı
+   * `consumed` işaretlenir. Aksi halde muhafazakâr yaşam döngüsü korunur.
+   */
+  let cdpUploadDisposition: 'consumed' | undefined
 
   try {
     try {
@@ -239,15 +245,13 @@ export async function executeImageSendPipeline(
       // uygulanmadıysa pano yoluna düşürür; bir görsel bile girdiyse karışık
       // yol mükerrer riski taşır ve gönderim partial/uncertain ile biter.
       let hasCdpAppliedThisImage = false
-      if (!isCdpImageUnsupported && canUseCdpImage(content)) {
+      // Kimlik gönderim başına bir kez (odak sonrası) bağlanır; döngü içinde
+      // yeniden etiketleme yapılmaz. Öğe yenilenirse main token'ı bulamaz ve
+      // işlem güvenli tarafta biter, başka composer'a geçilmez.
+      if (!isCdpImageUnsupported && !cdpComposerToken && canUseCdpImage(content)) {
         if (isContentCancelled(content)) return cancelledResult()
-        // Kimliği tazele: öğe yenilendiyse etiket düşer ve CDP yeniden
-        // etiketleyemezse bu görsel için hiç denenmez.
         cdpComposerToken = await tagFocusedComposer(content)
-        if (!cdpComposerToken) {
-          if (hasUsedCdpImages) return fail('paste_failed')
-          isCdpImageUnsupported = true
-        }
+        if (!cdpComposerToken) isCdpImageUnsupported = true
       }
       if (!isCdpImageUnsupported && cdpComposerToken && canUseCdpImage(content)) {
         if (isContentCancelled(content)) return cancelledResult()
@@ -554,6 +558,8 @@ export async function executeImageSendPipeline(
       }
       return finish(submitReadyStep.error)
     }
+    // Yükleme hazır olduğu doğrulandı: site dosyaları tüketmiştir.
+    cdpUploadDisposition = 'consumed'
 
     const clickStep = await executePipelineStep<SendImageResult>({
       name: 'Click',
@@ -610,7 +616,12 @@ export async function executeImageSendPipeline(
       diagnostics.timings.clipboardRestoreWaitMs = 0
     }
     if (cdpUploadTokens.length > 0) {
-      await Promise.all(cdpUploadTokens.map((token) => releaseCdpUpload(token)))
+      await Promise.all(
+        cdpUploadTokens.map((token) => releaseCdpUpload(token, cdpUploadDisposition))
+      )
+    }
+    if (cdpComposerToken) {
+      await clearComposerTag(content, cdpComposerToken)
     }
     // `attachDiagnostics` çıkış anında hesaplanan totalMs'i ez: `finally`
     // (pano geri yükleme) pipeline'ın parçasıdır ve toplam süreye dahil olmalı.

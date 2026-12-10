@@ -171,6 +171,64 @@ function prepareFieldExpression(appendMode: boolean, composerToken: string | und
 })()`
 }
 
+/**
+ * Ekleme anında doğru composer'ın gerçekten odakta olduğunu doğrular.
+ * `Input.insertText` hedef öğe almaz; odaklı öğeye yazar. Kontrol ile komut
+ * arasındaki pencere milisaniyeler mertebesindedir ve sonrasındaki yanlış
+ * hedef taraması artığı kapatır.
+ */
+function focusCheckExpression(composerToken: string | undefined): string {
+  const tokenLiteral = composerToken ? JSON.stringify(composerToken) : 'null'
+  return `(() => {
+    const __quizlabFocusCheck = true;
+    void __quizlabFocusCheck;
+    const token = ${tokenLiteral};
+    const el = token
+      ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]')
+      : document.activeElement;
+    return { focused: Boolean(el && el.isConnected && el === document.activeElement) };
+})()`
+}
+
+/**
+ * Metnin yanlışlıkla başka bir alana yazılıp yazılmadığını tarar. Yalnızca
+ * token'lı modda anlamlıdır; tokensuz modda aktif öğe hedef sayılır.
+ */
+function payloadElsewhereExpression(composerToken: string | undefined, payload: string): string {
+  const tokenLiteral = composerToken ? JSON.stringify(composerToken) : 'null'
+  return `(() => {
+    const __quizlabPayloadScan = true;
+    void __quizlabPayloadScan;
+    const normalize = (value) => String(value || '')
+      .normalize('NFC')
+      .replace(/[\\u200B-\\u200D\\uFEFF\\u2060]/g, '')
+      .replace(/[\\s\\u00A0]+/g, ' ')
+      .trim();
+    const needle = normalize(${JSON.stringify(payload)});
+    if (!needle) return { elsewhere: false };
+    const token = ${tokenLiteral};
+    const tokenEl = token
+      ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]')
+      : null;
+    const activeNow = document.activeElement;
+    const candidates = document.querySelectorAll(
+      'textarea, input, [contenteditable="true"], [role="textbox"]'
+    );
+    let scanned = 0;
+    for (const el of candidates) {
+      if (el === tokenEl) continue;
+      if (!tokenEl && el === activeNow) continue;
+      if (++scanned > 200) break;
+      let text = '';
+      try {
+        text = 'value' in el ? String(el.value || '') : (el.innerText || el.textContent || '');
+      } catch (_) { continue; }
+      if (normalize(text).includes(needle)) return { elsewhere: true };
+    }
+    return { elsewhere: false };
+})()`
+}
+
 function toFieldSnapshot(value: unknown): FieldSnapshot {
   if (
     typeof value === 'object' &&
@@ -250,6 +308,17 @@ async function applyTextViaCdpUnlocked(
       return { status: 'not_started', reason: 'document_changed' }
     }
 
+    // Ekleme anı kontrolü: odak başka öğedeyse insert hiç denenmez.
+    try {
+      const focusState = (await session.evaluate(focusCheckExpression(composerToken))) as
+        { focused?: unknown } | undefined
+      if (focusState?.focused !== true) {
+        return { status: 'not_started', reason: 'focus_moved_before_insert' }
+      }
+    } catch {
+      return { status: 'not_started', reason: 'focus_check_failed' }
+    }
+
     const beforePrimary = before.variants[0] ?? ''
     const payload =
       appendMode && beforePrimary.trim().length > 0 ? `\n\n${request.text}` : request.text
@@ -319,6 +388,31 @@ async function applyTextViaCdpUnlocked(
         reason: 'document_changed_during_transfer'
       }
     }
+
+    // Yanlış hedef taraması: metin başka bir alanda bulunduysa sonuç asla
+    // güvenli fallback sayılmaz. Tarama yapılamazsa da `unchanged` kanıtı
+    // tek başına fallback açmaz (aşağıda uncertain'a düşürülür).
+    let hasElsewhere = false
+    let hasScanFailed = false
+    if (hasInsertAttempted) {
+      try {
+        const scan = (await session.evaluate(
+          payloadElsewhereExpression(composerToken, payload)
+        )) as { elsewhere?: unknown } | undefined
+        if (scan?.elsewhere === true) hasElsewhere = true
+        else if (scan?.elsewhere !== false) hasScanFailed = true
+      } catch {
+        hasScanFailed = true
+      }
+    }
+    if (hasElsewhere) {
+      return {
+        status: 'uncertain',
+        verifyResult: verdict?.state ?? null,
+        verifyDelta: verdict?.delta ?? null,
+        reason: 'insert_landed_elsewhere'
+      }
+    }
     if (verdict?.state === 'verified') {
       return { status: 'applied', verifyResult: 'verified', verifyDelta: verdict.delta }
     }
@@ -326,6 +420,15 @@ async function applyTextViaCdpUnlocked(
       return { status: 'partial', verifyResult: 'partial', verifyDelta: verdict.delta }
     }
     if (verdict?.state === 'unchanged' && !hasInsertFailed) {
+      if (hasScanFailed) {
+        // Yanlış hedef taranmadan "hiçbir şey olmadı" denemez.
+        return {
+          status: 'uncertain',
+          verifyResult: 'unchanged',
+          verifyDelta: verdict.delta,
+          reason: 'elsewhere_scan_unavailable'
+        }
+      }
       // Alan hiç değişmedi: hedefe hiçbir şey uygulanmadı, fallback güvenlidir.
       return {
         status: 'not_started',

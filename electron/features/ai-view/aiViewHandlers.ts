@@ -262,7 +262,7 @@ export function registerAiViewHandlers(): void {
     (_event, request: unknown) => {
       const parsed = parseCdpReleaseRequest(request)
       if (!parsed) return success(false)
-      return success(releaseCdpUpload(parsed.uploadToken))
+      return success(releaseCdpUpload(parsed.uploadToken, parsed.disposition))
     },
     hasTrustedIpcSender,
     DENIED

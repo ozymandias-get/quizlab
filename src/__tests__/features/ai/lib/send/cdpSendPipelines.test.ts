@@ -315,6 +315,10 @@ describe('image pipeline CDP path', () => {
     expect(content.paste).not.toHaveBeenCalled()
     expect(electronApiMocks.restoreClipboard).not.toHaveBeenCalled()
     expect(electronApiMocks.aiView.releaseCdpUpload).toHaveBeenCalledTimes(2)
+    expect(electronApiMocks.aiView.releaseCdpUpload).toHaveBeenCalledWith({
+      uploadToken: 'token-1',
+      disposition: 'consumed'
+    })
     expect(result.diagnostics?.transferEngine).toBe('cdp')
   })
 
