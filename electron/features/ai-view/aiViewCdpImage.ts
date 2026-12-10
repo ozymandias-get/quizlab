@@ -33,7 +33,10 @@ import {
  * Kabul kanıtı: `change` olayı tek başına yeterli değildir. Aynı composer'da
  * önceden sayılan ek göstergeleri (img/attachment öğeleri ve dosya adı
  * çipi) başlangıç sayısına göre artmalı ya da dosya adı görünmelidir.
- * Kanıt yoksa sonuç `uncertain` olur; submit ve fallback yapılmaz.
+ * Kimlik tabanlı yeni blob önizleme de kanıt sayılır: öğe kimlikleri
+ * başlangıç listesiyle karşılaştırılır, toplam ek sayısı başlangıca göre
+ * artar ve bu girişin `change` olayı görülür; mevcut ek sayısı azalmışsa
+ * sonuç yine uncertain'dır. Kanıt yoksa submit ve fallback yapılmaz.
  */
 
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024
@@ -150,9 +153,14 @@ function probeFileInputExpression(
     const pushScope = (root) => { if (root && !scopes.includes(root)) scopes.push(root); };
     if (composerEl) {
       try { pushScope(composerEl.closest(containers)); } catch (_) {}
+      // Ata zinciri: bazı siteler composer'ı form'un derinliklerinde grid/
+      // fieldset sarmalayıcılarıyla sarar; form kapsamına ulaşmak için
+      // sınır geniştir ama durma noktası formun kendisidir — belge geneli
+      // (body) kapsamı asla hedeflenmez, composer dışı aday seçilemez.
       let node = composerEl.parentElement;
-      for (let depth = 0; node && depth < 8; depth++) {
+      for (let depth = 0; node && depth < 24; depth++) {
         pushScope(node);
+        if (node.tagName === 'FORM') break;
         node = node.parentElement;
       }
     }
@@ -183,6 +191,15 @@ function probeFileInputExpression(
         let score = 0;
         const accept = (el.getAttribute('accept') || '').toLowerCase();
         if (accept.includes('image')) score += 10;
+        // Kabul özgüllüğü: yalnızca görsel kabul eden giriş, genel ek
+        // girişinden (image+video vb.) önce gelir; eşitlikte hâlâ
+        // belirsiz olarak reddedilir, rastgele seçim yapılmaz.
+        const acceptTokens = accept.split(',').map((t) => t.trim()).filter(Boolean);
+        const isImageOnlyAccept = acceptTokens.length > 0 && acceptTokens.every((t) =>
+          t === 'image/*' || t.startsWith('image/')
+          || /\\.(png|jpe?g|gif|webp|bmp|avif|svg|ico)$/.test(t));
+        if (isImageOnlyAccept) score += 4;
+        if (acceptTokens.includes('image/*')) score += 2;
         if (el.multiple) score += 2;
         try {
           const rect = el.getBoundingClientRect();
@@ -272,7 +289,7 @@ function probeStateExpression(
         if (anchor) {
           if (composerEl && el && composerEl !== el) {
             let node = el;
-            for (let depth = 0; node && depth < 6; depth++) {
+            for (let depth = 0; node && depth < 24; depth++) {
               if (node.contains(composerEl)) { scopeRoot = node; break; }
               node = node.parentElement;
             }
@@ -539,21 +556,28 @@ async function applyImageViaCdpUnlocked(
           | undefined
         lastChangeCount = state?.change ?? lastChangeCount
         if (state?.ready && typeof state.attachments === 'number') {
-          if (
-            state.attachments < baselineAttachments ||
-            (typeof state.lostAttachments === 'number' && state.lostAttachments > 0)
-          ) {
-            hasAttachmentLoss = true
-          }
+          // Kayıp, kalıcı durum üzerinden değerlendirilir: çerçeve yeniden
+          // oluştururken öğe anlık kopup geri yerleşebilir ya da eşdeğer
+          // yeni düğümle değişebilir. Kimlik kopması tek başına veto
+          // değildir; ek sayısındaki azalma kalıcı kaybın göstergesidir
+          // (bu gönderimin dosyalarının kalıcılığı ayrıca pipeline'da
+          // dosya adıyla submit öncesi denetlenir).
+          hasAttachmentLoss = state.attachments < baselineAttachments
           // Kimlik tabanlı kanıt: yeni ek bu dosyayla ilişkili olmalı
           // (dosya adı referansı) ya da benzersiz dosya adı sonradan görünmeli.
           const hasFileLinkedNew = (state.fileLinkedNewAttachments ?? 0) > 0
           const hasNewFilename = state.filenamePresent === true && !baselineFilenamePresent
-          // İlk ekte dosya adı referansı taşımayan blob önizleme de kabul
-          // kanıtıdır; mevcut ekler varken genel artış sayılmaz.
-          const hasFirstBlobPreview =
-            baselineAttachments === 0 && (state.newBlobAttachments ?? 0) > 0
-          const hasEvidenceKind = hasFileLinkedNew || hasNewFilename || hasFirstBlobPreview
+          // Kimlik tabanlı kanıt: başlangıç listesinde olmayan yeni blob
+          // önizleme + toplam ek sayısının başlangıca göre artması +
+          // bu girişin change olayı birlikte istenir. Genel sayı artışı
+          // tek başına değildir (yeni öğe kimliği şartı var); yalnızca
+          // yeniden oluşturma değişimi (sayı artmadan kimlik yenilenmesi)
+          // kanıt sayılmaz. `files` şartı aranmaz: bazı çerçeveler change
+          // işleyicisinde girişi hemen temizler. Kayıp varsa aşağıdaki
+          // attachment_lost vetosu kanıtı her durumda uncertain'a çevirir.
+          const hasIdentifiedNewBlob =
+            (state.newBlobAttachments ?? 0) > 0 && state.attachments > baselineAttachments
+          const hasEvidenceKind = hasFileLinkedNew || hasNewFilename || hasIdentifiedNewBlob
           if ((state.change ?? 0) > 0 && hasEvidenceKind) {
             hasAttachmentEvidence = true
             break

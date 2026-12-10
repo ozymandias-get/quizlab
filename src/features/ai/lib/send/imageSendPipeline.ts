@@ -271,6 +271,7 @@ export async function executeImageSendPipeline(
       if (!isCdpImageUnsupported && cdpComposerToken && canUseCdpImage(content)) {
         if (isContentCancelled(content)) return cancelledResult()
         hasCdpTransferAttempted = true
+        diagnostics.cdpAttempted = true
         const cdpStartedAt = nowMs()
         const cdpResult = await applyImageViaCdp(
           content,
@@ -289,13 +290,16 @@ export async function executeImageSendPipeline(
           hasUsedCdpImages = true
           hasCdpAppliedThisImage = true
           diagnostics.transferEngine = 'cdp'
+          diagnostics.cdpFallbackReason = null
           stage = 'partial'
         } else if (cdpResult?.status === 'partial') {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.cdpFallbackReason = null
           stage = 'partial'
           return fail('paste_failed')
         } else if (cdpResult?.status === 'uncertain') {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.cdpFallbackReason = null
           if (!hasUsedCdpImages) stage = 'uncertain'
           return fail('paste_not_applied')
         } else if (cdpResult === null && hasUsedCdpImages) {
@@ -315,11 +319,22 @@ export async function executeImageSendPipeline(
           }
           if (hasUsedCdpImages) return fail('paste_failed')
           isCdpImageUnsupported = true
+          diagnostics.cdpFallbackReason = cdpResult.reason ?? cdpResult.status
         }
       }
 
       if (!hasCdpAppliedThisImage) {
-        if (!hasUsedCdpImages) diagnostics.transferEngine = 'dom'
+        if (!hasUsedCdpImages) {
+          diagnostics.transferEngine = 'dom'
+          if (!hasCdpTransferAttempted && diagnostics.cdpFallbackReason === undefined) {
+            // CDP bu görselde hiç çağrılmadı: odak etiketi doğrulanamadıysa
+            // ya da köprü yoksa nedeni teşhise yaz (sessiz düşüş yok).
+            diagnostics.cdpAttempted = false
+            diagnostics.cdpFallbackReason = cdpComposerToken
+              ? 'cdp_bridge_unavailable'
+              : 'composer_token_unverified'
+          }
+        }
         const releaseClipboardLease = await acquireClipboardLease()
         try {
           if (isContentCancelled(content)) return cancelledResult()
@@ -464,6 +479,7 @@ export async function executeImageSendPipeline(
           taggedRefocusToken === refocusComposerToken ? refocusComposerToken : null
         if (promptComposerToken) cdpComposerToken = promptComposerToken
         hasCdpTransferAttempted = true
+        diagnostics.cdpAttempted = true
         const promptCdpStartedAt = nowMs()
         const promptCdpResult = promptComposerToken
           ? await applyTextViaCdp(
@@ -479,6 +495,7 @@ export async function executeImageSendPipeline(
         )
         if (promptCdpResult?.status === 'applied') {
           hasPromptAppliedViaCdp = true
+          diagnostics.cdpFallbackReason = null
           diagnostics.timings.textInputStrategy = 'cdp_insert_text'
           if (promptCdpResult.verifyResult) {
             diagnostics.timings.textVerifyResult = promptCdpResult.verifyResult
@@ -493,6 +510,14 @@ export async function executeImageSendPipeline(
           stage = 'uncertain'
           diagnostics.classification = await classifyAiSendError('text_input_unverified')
           return fail('text_input_unverified')
+        } else if (
+          promptCdpResult &&
+          (promptCdpResult.status === 'not_started' || promptCdpResult.status === 'unsupported')
+        ) {
+          // Kanıtlı uygulanmama: prompt DOM yoluyla yazılır, neden teşhise işlenir.
+          diagnostics.cdpFallbackReason = promptCdpResult.reason ?? promptCdpResult.status
+        } else if (!promptComposerToken) {
+          diagnostics.cdpFallbackReason = 'composer_token_unverified'
         }
       }
 

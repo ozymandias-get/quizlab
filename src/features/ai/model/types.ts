@@ -102,6 +102,18 @@ export interface AiSendDiagnostics {
    * için işaretlenir; `not_started` fallback'i DOM motoruna döner.
    */
   transferEngine?: 'cdp' | 'dom'
+  /**
+   * CDP aktarımı (`applyTextViaCdp`/`applyImageViaCdp`) bu gönderimde en az
+   * bir kez gerçekten çağrıldı mı? Odak etiketi doğrulanamadığında çağrı
+   * hiç yapılmaz ve alan `false`/tanımsız kalır.
+   */
+  cdpAttempted?: boolean
+  /**
+   * İçerik DOM/clipboard motoruyla taşındıysa düşüşün makine nedeni
+   * (CDP sonucu kodu ya da `focus_failed`/`composer_token_unverified`).
+   * CDP hedefe dokunduysa `null`.
+   */
+  cdpFallbackReason?: string | null
   timings: AiSendStageTimings
   /**
    * Pano geri yükleme tamamlanamadı (kapsam için snapshot yok ya da yazma

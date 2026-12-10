@@ -169,6 +169,12 @@ export async function executeTextSendPipeline(
       }
     })
 
+    if (!focusStep.success) {
+      // Odak çözülemezse CDP hiç denenmez; DOM yolu aynı composer'ı kendi
+      // betiğiyle bulmaya çalışır. Düşüş nedeni teşhise yazılır.
+      diagnostics.cdpFallbackReason = `focus_failed:${focusStep.error.error ?? 'focus_failed'}`
+    }
+
     if (focusStep.success && canUseContent(content, scheduledContent)) {
       // Odak betiği çalışırken iptal geldiyse CDP hiç çağrılmaz: henüz hedefe
       // dokunulmadı, sonuç güvenli `not_started` kalır.
@@ -186,7 +192,14 @@ export async function executeTextSendPipeline(
       // Betik çözümlediği öğeyi bizim kimliğimizle etiketleyip doğrulamadıysa
       // CDP hiç denenmez (DOM yolu güvenlidir).
       const verifiedComposerToken = taggedComposerToken === composerToken ? composerToken : null
+      if (!verifiedComposerToken) {
+        // Odak betiği öğeyi kimliğimizle etiketleyip doğrulamadı: CDP çağrısı
+        // hiç yapılmaz, DOM yolu devreye girer ve nedeni teşhise yazılır.
+        diagnostics.cdpAttempted = false
+        diagnostics.cdpFallbackReason = 'composer_token_unverified'
+      }
       const cdpStartedAt = nowMs()
+      if (verifiedComposerToken) diagnostics.cdpAttempted = true
       const cdpResult = verifiedComposerToken
         ? await applyTextViaCdp(
             content,
@@ -231,6 +244,7 @@ export async function executeTextSendPipeline(
 
         if (cdpResult.status === 'applied') {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.cdpFallbackReason = null
           diagnostics.timings.textInsertionMs = diagnostics.timings.cdpTransferMs
           if (!shouldAutoSend) {
             void reportSelectorRepair({
@@ -304,6 +318,7 @@ export async function executeTextSendPipeline(
 
         if (cdpResult.status === 'partial') {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.cdpFallbackReason = null
           diagnostics.classification = await classifyAiSendError('text_input_partial')
           return {
             ...attachDiagnostics(
@@ -317,6 +332,7 @@ export async function executeTextSendPipeline(
 
         if (cdpResult.status === 'uncertain') {
           diagnostics.transferEngine = 'cdp'
+          diagnostics.cdpFallbackReason = null
           diagnostics.classification = await classifyAiSendError('text_input_unverified')
           return {
             ...attachDiagnostics(
@@ -353,8 +369,15 @@ export async function executeTextSendPipeline(
         }
         // `not_started` / `unsupported`: hedefe dokunulmadığı kanıtlı ve
         // hedef hâlâ geçerli; DOM yolu aşağıda aynen çalışır.
+        diagnostics.cdpFallbackReason = cdpResult.reason ?? cdpResult.status
       }
     }
+  }
+
+  // DOM motoru tanımlanmamış bir `transferEngine` bırakmaz: CDP uygulanmadıysa
+  // (hiç denenmediyse ya da kanıtlı uygulanmazsa) kullanılan motor `dom`'dur.
+  if (!diagnostics.transferEngine) {
+    diagnostics.transferEngine = 'dom'
   }
 
   const sendStep = await executePipelineStep<SendTextResult>({

@@ -660,6 +660,135 @@ describe('applyImageViaCdp', () => {
     expect(result.uploadToken).toBeTruthy()
   }, 15000)
 
+  it('accepts an identity-new blob preview on a later image when the input saw the file', async () => {
+    // Çoklu ek: taslakta zaten bir ek var (baseline=1). Yeni önizleme dosya
+    // adı taşımıyor (bazı siteler alt/metin vermez) ama kimliği başlangıç
+    // listesinde olmayan yeni blob + bu girişin change/files kanıtı +
+    // kayıp yokluğu birlikte varsa sonuç applied olur.
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeBaselineAttachments: 1,
+      probeChange: 1,
+      probeFiles: 1,
+      probeAttachments: 2,
+      probeNewAttachments: 1,
+      probeFileLinkedNewAttachments: 0,
+      probeNewBlobAttachments: 1,
+      probeLostAttachments: 0,
+      probeFilenamePresent: false
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('applied')
+    expect(result.verifyResult).toBe('attachment_verified')
+  })
+
+  it('keeps re-render-only churn uncertain when the attachment count does not grow', async () => {
+    // Yeniden oluşturma değişimi tek başına kanıt değildir: öğe kimliği
+    // yenilendi ama toplam ek sayısı başlangıçtakiyle aynıysa sonuç
+    // uncertain kalır, uygulanmış sayılmaz.
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeBaselineAttachments: 1,
+      probeChange: 1,
+      probeFiles: 1,
+      probeAttachments: 1,
+      probeNewAttachments: 1,
+      probeFileLinkedNewAttachments: 0,
+      probeNewBlobAttachments: 1,
+      probeLostAttachments: 1,
+      probeFilenamePresent: false
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.reason).toBe('upload_not_observed')
+  }, 15000)
+
+  it('does not veto on a transient attachment loss that recovers by the evidence poll', async () => {
+    // Çerçeve yeniden oluştururken mevcut ek anlık kopup geri yerleşebilir;
+    // kalıcı olmayan kayıp, kanıt yoklamasındaki iyileşmiş durumla applied olur.
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeBaselineAttachments: 1,
+      probeChange: 1,
+      probeFiles: 1,
+      probeAttachments: 2,
+      probeNewAttachments: 1,
+      probeFileLinkedNewAttachments: 0,
+      probeNewBlobAttachments: 1,
+      probeLostAttachments: 0,
+      probeFilenamePresent: false
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+    const baseImpl = fakeDebugger.sendCommand.getMockImplementation()
+    let statePolls = 0
+    fakeDebugger.sendCommand.mockImplementation(
+      async (method: string, params?: Record<string, unknown>) => {
+        const expression = String(
+          (params as { expression?: unknown } | undefined)?.expression ?? ''
+        )
+        if (method === 'Runtime.evaluate' && expression.includes('filenamePresent')) {
+          statePolls += 1
+          if (statePolls === 1) {
+            return {
+              result: {
+                value: {
+                  ready: true,
+                  change: 1,
+                  files: 1,
+                  attachments: 0,
+                  newAttachments: 0,
+                  fileLinkedNewAttachments: 0,
+                  newBlobAttachments: 0,
+                  lostAttachments: 1,
+                  filenamePresent: false,
+                  mutations: 1
+                }
+              }
+            }
+          }
+        }
+        return baseImpl?.(method, params)
+      }
+    )
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('applied')
+    expect(statePolls).toBeGreaterThan(1)
+  })
+
+  it('keeps the attachment_lost veto when the attachment count drops', async () => {
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      probeBaselineAttachments: 1,
+      probeChange: 1,
+      probeFiles: 1,
+      probeAttachments: 0,
+      probeNewAttachments: 0,
+      probeFileLinkedNewAttachments: 0,
+      probeNewBlobAttachments: 0,
+      probeLostAttachments: 1,
+      probeFilenamePresent: false
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireImageEvaluate(fakeDebugger, control)
+
+    const result = await applyImageViaCdp({ viewId: 'tab-1', imageDataUrl: PNG_DATA_URL })
+
+    expect(result.status).toBe('uncertain')
+    expect(result.verifyResult).toBe('attachment_lost')
+    expect(result.reason).toBe('attachment_count_decreased')
+  }, 15000)
+
   it('refuses to guess when two in-scope file inputs tie', async () => {
     const control: FakeDebuggerControl = { fieldText: '', probeAmbiguous: true }
     const { fakeDebugger } = installEntry({ control })

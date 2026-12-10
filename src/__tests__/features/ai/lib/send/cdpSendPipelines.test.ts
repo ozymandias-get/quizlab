@@ -196,6 +196,8 @@ describe('text pipeline CDP path', () => {
     })
     expect(params.generateAutoSendScript).not.toHaveBeenCalled()
     expect(result.diagnostics?.transferEngine).toBe('cdp')
+    expect(result.diagnostics?.cdpAttempted).toBe(true)
+    expect(result.diagnostics?.cdpFallbackReason).toBeNull()
     expect(result.diagnostics?.timings.textInputStrategy).toBe('cdp_insert_text')
   })
 
@@ -226,6 +228,9 @@ describe('text pipeline CDP path', () => {
 
     expect(result.success).toBe(true)
     expect(params.generateAutoSendScript).toHaveBeenCalledTimes(1)
+    expect(result.diagnostics?.transferEngine).toBe('dom')
+    expect(result.diagnostics?.cdpAttempted).toBe(true)
+    expect(result.diagnostics?.cdpFallbackReason).toBe('composer_not_focused')
   })
 
   it('never submits or falls back after an uncertain CDP insert', async () => {
@@ -281,6 +286,9 @@ describe('text pipeline CDP path', () => {
     expect(result.success).toBe(true)
     expect(electronApiMocks.aiView.applyTextViaCdp).not.toHaveBeenCalled()
     expect(params.generateAutoSendScript).toHaveBeenCalledTimes(1)
+    expect(result.diagnostics?.transferEngine).toBe('dom')
+    expect(result.diagnostics?.cdpAttempted).toBe(false)
+    expect(result.diagnostics?.cdpFallbackReason).toBe('composer_token_unverified')
   })
 
   it('never falls back when CDP reports the target URL changed', async () => {
@@ -404,6 +412,8 @@ describe('image pipeline CDP path', () => {
       disposition: 'consumed'
     })
     expect(result.diagnostics?.transferEngine).toBe('cdp')
+    expect(result.diagnostics?.cdpAttempted).toBe(true)
+    expect(result.diagnostics?.cdpFallbackReason).toBeNull()
   })
 
   it('verifies upload readiness before reporting a staged CDP send', async () => {
@@ -527,6 +537,9 @@ describe('image pipeline CDP path', () => {
     expect(params.copyImageToClipboard).toHaveBeenCalledTimes(1)
     expect(content.paste).toHaveBeenCalled()
     expect(electronApiMocks.restoreClipboard).toHaveBeenCalled()
+    expect(result.diagnostics?.transferEngine).toBe('dom')
+    expect(result.diagnostics?.cdpAttempted).toBe(true)
+    expect(result.diagnostics?.cdpFallbackReason).toBe('file_input_not_found')
   })
 
   it('stops as partial without clipboard fallback when a later CDP image is uncertain', async () => {
