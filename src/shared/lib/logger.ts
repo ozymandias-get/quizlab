@@ -98,7 +98,9 @@ function normalizeArgs(args: unknown[]): string {
     .map((arg) => {
       if (arg instanceof Error) {
         const stack = arg.stack ? `\n${arg.stack}` : ''
-        return `${arg.name}: ${arg.message}${stack}`
+        // An Error message and stack carry exactly what the patterns target:
+        // absolute home paths and `api_key=…` fragments from HTTP failures.
+        return redactSensitive(`${arg.name}: ${arg.message}${stack}`)
       }
       if (typeof arg === 'string') return redactSensitive(arg)
       if (arg === null) return 'null'

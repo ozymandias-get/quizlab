@@ -227,6 +227,19 @@ describe('electron/core/logger', () => {
       const msg = logs[logs.length - 1].message
       expect(msg).toContain('api_key=[REDACTED]')
     })
+
+    it('redacts an Error argument, message and stack alike', async () => {
+      process.env.NODE_ENV = 'production'
+      const { Logger, getRecentElectronLogs } = await loadLogger()
+      // A failed read is the usual carrier of an absolute path, and the stack
+      // of the same error is equally plain text in the log file.
+      Logger.error('read failed', new Error('cannot open C:\\Users\\alice\\secret.pdf'))
+      const logs = getRecentElectronLogs()
+      const msg = logs[logs.length - 1].message
+      expect(msg).toContain('read failed')
+      expect(msg).toContain('[REDACTED_HOME]')
+      expect(msg).not.toContain('alice')
+    })
   })
 
   describe('pushToLoggerBuffer', () => {
