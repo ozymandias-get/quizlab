@@ -172,6 +172,10 @@ describe('selectorEngine template behavior', () => {
       `
       const h = getHarness()
       const result = h.trySemanticFallback('button', undefined)
+      // Assert the element first: `result?.element?.closest(...)` would be
+      // `undefined` when the fallback returned nothing, and `not.toBeNull()`
+      // passes for `undefined` — the exact regression this test names.
+      expect(result?.element).toBeDefined()
       expect(result?.element?.closest('form')).not.toBeNull()
     })
 

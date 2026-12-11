@@ -23,6 +23,7 @@ const MICROSOFT_COOKIE_DOMAINS = ['.microsoft.com', '.microsoftonline.com', '.li
 export const SITE_SESSION_COOKIE_DOMAINS = {
   chatgpt: ['.chatgpt.com', '.openai.com'],
   claude: ['.claude.ai', '.anthropic.com'],
+  // NotebookLM uses the existing Google target and its shared partition.
   google: ['.google.com', '.gemini.google.com', '.aistudio.google.com'],
   deepseek: ['.deepseek.com'],
   qwen: ['.qwenlm.ai', '.qwen.ai'],
@@ -51,7 +52,6 @@ export const SITE_SESSION_COOKIE_DOMAINS = {
   andi: ['.andisearch.com'],
   blackbox: ['.blackbox.ai'],
   githubcopilot: ['.github.com'],
-  // NotebookLM uses the existing Google target and its shared partition.
   zai: ['.z.ai'],
   minimax: ['.minimax.io', '.minimax.cn'],
   doubao: ['.doubao.com'],

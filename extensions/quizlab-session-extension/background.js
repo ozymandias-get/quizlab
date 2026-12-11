@@ -876,6 +876,9 @@ if (chrome.runtime?.onMessage?.addListener) {
           await stateReady
           const session = selectorSessions.find((entry) => entry.sessionId === sessionId)
           if (!session || session.state === 'saved') return
+          // Same tab binding as `selector_pick_cancelled`: a learner running in
+          // another tab must not be able to fail this tab's session.
+          if (Number.isInteger(sender?.tab?.id) && sender.tab.id !== session.tabId) return
           await updateSelectorSession(sessionId, { state: 'failed', outcome: reason })
           broadcastSelectorOutcome({
             state: message.type === 'selector_learning_incomplete' ? 'retryable' : 'failed',

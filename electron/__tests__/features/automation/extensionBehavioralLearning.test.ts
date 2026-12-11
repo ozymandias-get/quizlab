@@ -239,7 +239,12 @@ describe('behavioral learning content script', () => {
     await new Promise((resolve) => window.setTimeout(resolve, 1200))
 
     const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
-    expect(recorded?.payload?.button).toBeTruthy()
+    // Identity, not truthiness: the fixture's second control is the mic button,
+    // so a non-empty string alone would also pass if the learner recorded it.
+    const buttonBundle = recorded?.payload?.button as
+      { selector?: string; fingerprint?: { ariaLabel?: string | null } } | undefined
+    expect(buttonBundle?.selector).toBeTruthy()
+    expect(buttonBundle?.fingerprint?.ariaLabel ?? null).toBeNull()
   })
 
   it('rejects a wrapper whose only role is an assistant turn', async () => {
