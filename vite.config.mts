@@ -143,12 +143,13 @@ function contentTypeFor(filePath: string): string {
 }
 
 /**
- * Vendor chunks, shared by the Rollup and Rolldown build outputs.
+ * Vendor chunks for the Rolldown build output.
  *
- * The two `build` shapes below configure the same split in different
- * vocabularies (`manualChunks` takes a function, Rolldown takes named groups).
- * One ordered table means a package cannot land in a different chunk
- * depending on which bundler runs; two hand-kept lists could only drift.
+ * Rolldown takes named groups, and Vite hands it the whole build: `rollupOptions`
+ * is only a compatibility alias of `rolldownOptions` (Vite 8 does
+ * `rolldownOptions ??= rollupOptions` and then defines `rollupOptions` as a
+ * getter/setter over it), so a second `manualChunks` table would be dead code
+ * rather than a fallback.
  */
 const VENDOR_CHUNKS = [
   { test: /i18next|react-i18next/, name: 'vendor-i18n' },
@@ -159,15 +160,6 @@ const VENDOR_CHUNKS = [
   { test: /zustand/, name: 'vendor-state' },
   { test: /(?:clsx|tailwind-merge)/, name: 'vendor-ui-utils' }
 ] as const
-
-function createManualChunks(id: string) {
-  for (const chunk of VENDOR_CHUNKS) {
-    if (chunk.test.test(id)) return chunk.name
-  }
-  // Keep React core in main chunk for faster initial paint — splitting it
-  // would add an extra request without caching benefit (changes with app code).
-  return undefined
-}
 
 export default defineConfig({
   plugins: [tailwindcss(), react(), pdfjsAssets()],
@@ -184,21 +176,17 @@ export default defineConfig({
     minify: 'esbuild',
     assetsInlineLimit: 4096,
     reportCompressedSize: false,
-    rollupOptions: {
-      output: {
-        manualChunks: createManualChunks,
-        chunkFileNames: 'assets/[name]-[hash].js',
-        entryFileNames: 'assets/[name]-[hash].js',
-        assetFileNames: 'assets/[name]-[hash].[ext]'
-      }
-    },
-    // Rolldown (Vite 7+ experimental) — the same split as rollupOptions above,
-    // generated from the one VENDOR_CHUNKS table.
+    // Rolldown takes the whole build: Vite 8 defines `rollupOptions` as a
+    // getter/setter over `rolldownOptions`, so a second table there would be
+    // silently ignored. This is the one place the split is configured.
     rolldownOptions: {
       output: {
         codeSplitting: {
           groups: VENDOR_CHUNKS.map(({ test, name }) => ({ test, name }))
-        }
+        },
+        chunkFileNames: 'assets/[name]-[hash].js',
+        entryFileNames: 'assets/[name]-[hash].js',
+        assetFileNames: 'assets/[name]-[hash].[ext]'
       }
     }
   },

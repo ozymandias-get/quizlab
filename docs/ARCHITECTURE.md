@@ -827,8 +827,11 @@ Rules that are easy to break and are therefore covered by tests
 
 `vite.config.mts`: `root: './src'`, `base: './'` (so `file://` works),
 `outDir: '../dist'`, `emptyOutDir: true`. Aliases come from
-`config/vite.aliases.mts`. `manualChunks` (`:92`) and the matching `rolldownOptions`
-groups (`:138`) split vendor chunks — `vendor-pdf` for `pdfjs-dist` among them.
+`config/vite.aliases.mts`. The vendor split is one table (`VENDOR_CHUNKS`) fed
+into `build.rolldownOptions.output.codeSplitting.groups` — `vendor-pdf` for
+`pdfjs-dist` among them. There is no second `rollupOptions` table: Vite 8 defines
+`rollupOptions` as a getter/setter over `rolldownOptions`, so a copy there would
+be silently ignored rather than act as a fallback.
 The `pdfjsAssets()` plugin serves/stages the PDF.js assets (§E.11).
 `npm run dev:web` runs Vite alone against the browser API stub.
 

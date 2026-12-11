@@ -56,7 +56,9 @@
  * deliberately not "the visible one wins", which would need a visibility signal
  * this registry has no business reading. Deregistration is token-scoped: an
  * unmounting viewer only clears the slot when the entry is still its own, so a
- * viewer going away cannot evict a live sibling's document.
+ * viewer going away cannot evict a live sibling's document. What it does do is
+ * leave the slot empty, so a capture that arrives afterwards takes the
+ * self-loading path below instead of borrowing the surviving sibling.
  */
 
 /** The part of a page's viewport the pixel budget needs. */

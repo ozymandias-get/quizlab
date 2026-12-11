@@ -386,6 +386,8 @@ describe('direct transfer in the real automation lookup', () => {
     const result = (await window.eval(generateValidateSelectorsScript(configFromPatch(patch)))) as {
       diagnostics: { button?: { matchedSelector?: string | null; strategy?: string } }
     }
+    // The lookup has to have run for the negative assertion to mean anything.
+    expect(result.diagnostics.button).toBeDefined()
     expect(result.diagnostics.button?.matchedSelector ?? null).not.toBe('#send')
   })
 
