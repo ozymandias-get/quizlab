@@ -13,7 +13,7 @@ import {
 } from '../aiSenderSupport'
 import { nowMs, roundMs } from './sendDiagnostics'
 
-interface ResolvedSendContext {
+export interface ResolvedSendContext {
   aiConfig: AiConfig
   currentUrl: string
 }

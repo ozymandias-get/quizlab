@@ -16,6 +16,8 @@
  *     seçim mantığı en yüksek "öncelik" sırasına göre ilerler.
  */
 
+import { COMPOSER_CONTAINER_SELECTORS } from '../../../../../shared/constants/composerSelectors.js'
+
 type SiteStrategyKind = 'input' | 'button'
 
 interface SiteStrategyMatch {
@@ -172,19 +174,8 @@ const COMPOSER_INPUT_SELECTORS: ReadonlyArray<string> = [
  * Gerçek ve dile bağlı olmayan kabuklar `data-composer-*` ile işaretlenmiş:
  *   `[data-composer-body]` → 768×52, girişi VE dört düğmeyi birden içeriyor.
  * Sınıf/aday listesi en sonda: artık yalnızca gerçek bir kabuk bulunamazsa
- * devreye giriyor.
+ * devreye giriyor. (`COMPOSER_CONTAINER_SELECTORS` shared/constants/composerSelectors.ts'ten gelir.)
  */
-const COMPOSER_CONTAINER_SELECTORS: ReadonlyArray<string> = [
-  '[data-composer-body]',
-  '[data-composer-input]',
-  '[data-composer-layout]',
-  '[data-composer-footer]',
-  '[data-testid*="composer" i]',
-  '[data-testid*="prompt" i]',
-  '[class*="composer" i]',
-  'form',
-  '[role="form"]'
-]
 
 /**
  * Bir kabuğun gönder düğmesi aramaya değer olduğunu doğrular: içinde tıklanabilir

@@ -1,17 +1,18 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createBrowserElectronApi } from '../../../../src/platform/electron/createBrowserElectronApi'
 
 describe('createBrowserElectronApi', () => {
-  let originalClipboard: unknown
+  let originalClipboardDescriptor: PropertyDescriptor | undefined
+
+  beforeEach(() => {
+    originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  })
 
   afterEach(() => {
     // Restore navigator.clipboard to prevent state leaking across test files
-    if (originalClipboard !== undefined) {
-      Object.defineProperty(navigator, 'clipboard', {
-        configurable: true,
-        value: originalClipboard
-      })
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor)
     } else {
       delete (navigator as unknown as Record<string, unknown>).clipboard
     }
@@ -51,9 +52,6 @@ describe('createBrowserElectronApi', () => {
   })
 
   it('uses clipboard writeText in browser fallback copy', async () => {
-    // Save original clipboard before mocking
-    originalClipboard = (navigator as unknown as Record<string, unknown>).clipboard
-
     const writeText = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,

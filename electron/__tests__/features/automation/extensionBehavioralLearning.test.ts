@@ -115,7 +115,9 @@ describe('behavioral learning content script', () => {
     const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
     expect(recorded?.payload?.input).toBeTruthy()
     expect(recorded?.payload?.button).toBeTruthy()
-    expect(recorded?.payload?.behavioral).toMatchObject({
+    const discovery = recorded?.payload?.discovery as
+      { behavioral?: Record<string, unknown> } | undefined
+    expect(discovery?.behavioral).toMatchObject({
       sendControlClicked: true,
       composerCleared: true,
       conversationChanged: true
@@ -390,11 +392,10 @@ describe('behavioral learning content script', () => {
 
       const recorded = sent.find((entry) => entry.type === 'selector_learned_pair')
       expect(recorded?.payload?.button).toBeTruthy()
-      const discovery = recorded?.payload?.discovery as { stage?: string } | undefined
-      const behavioral = recorded?.payload?.behavioral as
-        { sendControlClicked?: boolean } | undefined
+      const discovery = recorded?.payload?.discovery as
+        { stage?: string; behavioral?: { sendControlClicked?: boolean } } | undefined
       expect(discovery?.stage).toBe('behavioral')
-      expect(behavioral?.sendControlClicked).toBe(true)
+      expect(discovery?.behavioral?.sendControlClicked).toBe(true)
     } finally {
       engine.discoverComposerPair = original
     }

@@ -9,6 +9,7 @@
  * Taşınan içerik bayt bayt aynıdır: interpolasyonlar aynı kaynak
  * sabitlerine bağlandığı için üretilen script metni değişmez.
  */
+import { COMPOSER_CONTAINER_SELECTORS } from '../../../../../shared/constants/composerSelectors.js'
 import {
   SELECTOR_BUTTON_RULES,
   SELECTOR_INPUT_RULES,
@@ -28,17 +29,7 @@ import {
  */
 export const siteStrategyRuntime = `    const __DICTATION_ATTRIBUTES = ['data-start-dictation', 'data-cancel-dictation', 'data-submit-dictation'];
     const __COMPOSER_INPUT_SELECTOR = 'textarea, div[contenteditable="true"], .ProseMirror, [role="textbox"]';
-    const __COMPOSER_CONTAINER_SELECTORS = [
-        '[data-composer-body]',
-        '[data-composer-input]',
-        '[data-composer-layout]',
-        '[data-composer-footer]',
-        '[data-testid*="composer" i]',
-        '[data-testid*="prompt" i]',
-        '[class*="composer" i]',
-        'form',
-        '[role="form"]'
-    ];
+    const __COMPOSER_CONTAINER_SELECTORS = ${JSON.stringify(COMPOSER_CONTAINER_SELECTORS)};
     const __VOICE_CONTROL_LABEL_PATTERN = ${VOICE_CONTROL_LABEL_PATTERN.toString()};
 
     /**

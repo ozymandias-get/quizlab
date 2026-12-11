@@ -28,6 +28,8 @@ vi.mock('electron', () => ({
 
 type ExposedApi = {
   clearAiModelData: (input: { id: string; partition?: string }) => Promise<boolean>
+  copyImageToClipboard: (dataUrl: string, scope?: string) => Promise<boolean>
+  notifyShellPdfReady: () => void
   automation: {
     generateAutoSendScript: (
       config: Record<string, unknown>,
@@ -164,5 +166,40 @@ describe('preload electronAPI', () => {
     const result = await (automation.generateAutoSendScript as Function)(config, 'small text', true)
     expect(result).toBe('script-result')
     expect(invoke).toHaveBeenCalled()
+  })
+
+  it('allows large image payloads on COPY_IMAGE and preserves failure codes in unwrapIpcResult', async () => {
+    invoke.mockResolvedValueOnce({ ok: true, data: true })
+    await import('../../preload/index.js')
+    const api = exposeInMainWorld.mock.calls[0]?.[1] as ExposedApi
+
+    const largeDataUrl = `data:image/png;base64,${'A'.repeat(600_000)}`
+    await expect(api.copyImageToClipboard(largeDataUrl, 'send-1')).resolves.toBe(true)
+    expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.COPY_IMAGE, largeDataUrl, 'send-1')
+
+    invoke.mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'invalid_config', message: 'broken selector' }
+    })
+    await expect(
+      api.automation.generateAutoSendScript({ input: '#a', button: '#b' }, 'hi', true)
+    ).rejects.toMatchObject({
+      message: 'broken selector',
+      code: 'invalid_config'
+    })
+  })
+
+  it('forwards one-way send channels via ipcRenderer.send and falls back to empty string on getPathForFile error', async () => {
+    await import('../../preload/index.js')
+    const api = exposeInMainWorld.mock.calls[0]?.[1] as ExposedApi
+
+    api.notifyShellPdfReady()
+    expect(send).toHaveBeenCalledWith(IPC_CHANNELS.SHELL_PDF_READY)
+
+    getPathForFile.mockImplementationOnce(() => {
+      throw new Error('unsupported file')
+    })
+    const file = new File(['pdf'], 'doc.pdf', { type: 'application/pdf' })
+    expect(api.getPathForFile(file)).toBe('')
   })
 })

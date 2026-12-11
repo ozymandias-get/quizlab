@@ -57,7 +57,7 @@ for (const file of files) {
   const content = readFileSync(file, 'utf-8')
   const lines = content.split('\n').length
   const filename = relative(ROOT, file).replaceAll('\\', '/')
-  const isHook = filename.endsWith('.ts') && filename.includes('/use')
+  const isHook = /(?:^|\/)use[A-Z][^/]*\.ts$/.test(filename)
   const isComponent = filename.endsWith('.tsx')
   const limit = isHook || isComponent ? COMPONENT_HOOK_LIMIT : GENERAL_LIMIT
 

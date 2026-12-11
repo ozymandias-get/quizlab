@@ -114,4 +114,28 @@ describe('registerIpcHandler', () => {
     })
     expect(handler).not.toHaveBeenCalled()
   })
+
+  it('defaults omitted untrustedFallback to an unauthorized failure and survives circular thrown objects', async () => {
+    const { registerIpcHandler } = await import('../../core/typedIpcMain.js')
+    const circular: Record<string, unknown> = {}
+    circular.self = circular
+    const handler = vi.fn().mockImplementation(() => {
+      throw circular
+    })
+
+    registerIpcHandler('test-untrusted-default' as any, handler, () => false)
+    const untrustedWrapped = mockHandle.mock.calls[0][1]
+    await expect(untrustedWrapped({} as any)).resolves.toEqual({
+      ok: false,
+      error: { code: 'unauthorized', message: 'Not authorized' }
+    })
+    expect(handler).not.toHaveBeenCalled()
+
+    registerIpcHandler('test-circular-throw' as any, handler)
+    const throwWrapped = mockHandle.mock.calls[1][1]
+    await expect(throwWrapped({} as any)).resolves.toEqual({
+      ok: false,
+      error: { code: 'internal_error', message: 'Unknown error' }
+    })
+  })
 })

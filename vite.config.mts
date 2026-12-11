@@ -66,23 +66,35 @@ const PDFJS_PACKAGE = 'node_modules/pdfjs-dist'
  * its own directory.
  */
 function pdfjsAssets(): Plugin {
-  const assetRoot = `${PDFJS_PACKAGE}`
+  const assetRoot = path.resolve(rootDir, PDFJS_PACKAGE)
   const urlPrefix = '/pdfjs/'
+  let resolvedOutDir = path.resolve(rootDir, 'dist')
 
   return {
     name: 'quizlab:pdfjs-assets',
 
+    configResolved(config) {
+      resolvedOutDir = path.resolve(config.root, config.build.outDir)
+    },
+
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const requestUrl = req.url ?? ''
-        if (!requestUrl.startsWith(urlPrefix)) {
+        const requestPathname = (req.url ?? '').split('?')[0]
+        if (!requestPathname.startsWith(urlPrefix)) {
           next()
           return
         }
-        const relative = decodeURIComponent(requestUrl.slice(urlPrefix.length))
+        let relative: string
+        try {
+          relative = decodeURIComponent(requestPathname.slice(urlPrefix.length))
+        } catch {
+          res.statusCode = 400
+          res.end('Bad Request')
+          return
+        }
         // Resolve inside the package and refuse anything that escapes it.
         const resolved = path.resolve(assetRoot, relative)
-        if (!resolved.startsWith(path.resolve(assetRoot))) {
+        if (resolved !== assetRoot && !resolved.startsWith(assetRoot + path.sep)) {
           res.statusCode = 403
           res.end('Forbidden')
           return
@@ -97,7 +109,7 @@ function pdfjsAssets(): Plugin {
     },
 
     closeBundle() {
-      const outDir = path.resolve(rootDir, 'dist')
+      const outDir = resolvedOutDir
       for (const subdir of PDFJS_ASSET_SUBDIRS) {
         const from = path.resolve(assetRoot, subdir)
         const to = path.join(outDir, 'pdfjs', subdir)

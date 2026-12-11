@@ -245,7 +245,7 @@ export function isSymlinkSafe(targetPath: string): boolean {
   try {
     const normalized = path.resolve(targetPath)
     const userDataPath = path.resolve(app.getPath('userData'))
-    if (!normalized.startsWith(userDataPath)) return false
+    if (normalized !== userDataPath && !normalized.startsWith(userDataPath + path.sep)) return false
     return true
   } catch {
     return false

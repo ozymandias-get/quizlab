@@ -313,35 +313,4 @@ export const interactionHelpers = `    const queryElement = (lookup, kind, diagn
 
         return findCommonAncestor(inputElement, buttonElement) || document.body;
     };
-
-    const createActivityObserver = (root) => {
-        const fallbackRoot = root instanceof Element || root instanceof DocumentFragment ? root : document.body;
-        let lastMutationAt = now();
-        let mutationCount = 0;
-        const observer = new MutationObserver(() => {
-            lastMutationAt = now();
-            mutationCount += 1;
-        });
-
-        try {
-            observer.observe(fallbackRoot, {
-                subtree: true,
-                childList: true,
-                attributes: true,
-                characterData: true
-            });
-        } catch {
-            observer.observe(document.body, {
-                subtree: true,
-                childList: true,
-                attributes: true,
-                characterData: true
-            });
-        }
-
-        return {
-            disconnect: () => observer.disconnect(),
-            getLastMutationAt: () => lastMutationAt
-        };
-    };
 \n`

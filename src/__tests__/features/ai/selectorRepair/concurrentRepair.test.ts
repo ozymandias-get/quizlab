@@ -126,26 +126,42 @@ describe('selector repair concurrency', () => {
         'chatgpt.com': STAGED_AT_ONE,
         'gemini.google.com': STAGED_AT_ONE
       },
-      // A latency long enough that a global queue would visibly serialize the
-      // two hosts if the implementation were wrong.
-      latencyMs: 20
+      latencyMs: 0
     })
-    mockGetElectronApi.mockReturnValue(store)
+    let releaseChatGptGet!: () => void
+    const chatGptBlocked = new Promise<void>((resolve) => {
+      releaseChatGptGet = resolve
+    })
+    let isGeminiDone = false
 
-    const started = Date.now()
-    const [chatgpt, gemini] = await Promise.all([send('chatgpt.com'), send('gemini.google.com')])
-    const elapsed = Date.now() - started
+    mockGetElectronApi.mockReturnValue({
+      ...store,
+      getAiConfig: async (hostname?: string) => {
+        if (hostname === 'chatgpt.com') {
+          await chatGptBlocked
+        }
+        return store.getAiConfig(hostname)
+      }
+    })
+
+    const chatGptPromise = send('chatgpt.com')
+    const geminiPromise = send('gemini.google.com').then((ok) => {
+      isGeminiDone = true
+      return ok
+    })
+
+    // Gemini finishes even while ChatGPT's store read is still blocked.
+    expect(await geminiPromise).toBe(true)
+    expect(isGeminiDone).toBe(true)
+
+    releaseChatGptGet()
+    expect(await chatGptPromise).toBe(true)
 
     // Each host advances its own streak independently (1 → 2).
-    expect(chatgpt).toBe(true)
-    expect(gemini).toBe(true)
     expect(store.read('chatgpt.com')?.repair?.input?.consecutiveSuccessCount).toBe(2)
     expect(store.read('gemini.google.com')?.repair?.input?.consecutiveSuccessCount).toBe(2)
     expect(store.read('chatgpt.com')?.input).toBe('#gone')
     expect(store.read('gemini.google.com')?.input).toBe('#gone')
-    // Serialized globally this would need 2 x 3 sequential store round trips
-    // (get + save per host) at 20ms each.
-    expect(elapsed).toBeLessThan(20 * 6)
   })
 
   it('F: a failing persistence does not poison the queue', async () => {

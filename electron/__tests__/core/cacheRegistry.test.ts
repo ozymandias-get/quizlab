@@ -152,6 +152,7 @@ describe('cacheRegistry', () => {
     it('returns false for paths outside userData', () => {
       mockGetPath.mockReturnValue('/mock/user-data')
       expect(isSymlinkSafe('/etc/passwd')).toBe(false)
+      expect(isSymlinkSafe('/mock/user-data-evil/Cache/file')).toBe(false)
     })
   })
 })

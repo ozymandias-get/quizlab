@@ -68,6 +68,21 @@ const loadExceptions = () => {
   return parsed.exceptions
 }
 
+const compareSemver = (left, right) => {
+  const [leftCore, leftPre = ''] = String(left).split('-', 2)
+  const [rightCore, rightPre = ''] = String(right).split('-', 2)
+  const leftParts = leftCore.split('.').map((part) => Number.parseInt(part, 10) || 0)
+  const rightParts = rightCore.split('.').map((part) => Number.parseInt(part, 10) || 0)
+  const maxLen = Math.max(leftParts.length, rightParts.length)
+  for (let index = 0; index < maxLen; index += 1) {
+    const diff = (leftParts[index] ?? 0) - (rightParts[index] ?? 0)
+    if (diff !== 0) return diff
+  }
+  if (!leftPre && rightPre) return 1
+  if (leftPre && !rightPre) return -1
+  return leftPre.localeCompare(rightPre)
+}
+
 /**
  * The packages that actually reach the shipped application, mapped to version.
  *
@@ -84,7 +99,7 @@ const shippedPackages = () => {
       // A package can appear at several versions; the lowest is the one a
       // floor-based exception has to be satisfied by.
       const existing = versions.get(name)
-      if (existing === undefined || (node.version && node.version < existing)) {
+      if (existing === undefined || (node.version && compareSemver(node.version, existing) < 0)) {
         versions.set(name, node.version)
       }
       walk(node.dependencies)
