@@ -192,8 +192,7 @@ export interface AiViewInputEventRequest extends AiViewTabRequest {
  * view kayıt defterinden çözer, origin/frame ve belge kimliğini doğrular ve
  * aktarımın gerçekten yerleşip yerleşmediğini aynı oturumda kanıtlar.
  */
-export type AiViewCdpTransferStatus =
-  'applied' | 'not_started' | 'partial' | 'uncertain' | 'unsupported'
+type AiViewCdpTransferStatus = 'applied' | 'not_started' | 'partial' | 'uncertain' | 'unsupported'
 
 export interface AiViewCdpTextRequest extends AiViewTabRequest {
   text: string

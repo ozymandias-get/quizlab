@@ -54,5 +54,7 @@
   "error_text_input_partial": "Only part of the text landed in the composer. It was not sent automatically to avoid duplicate content; review it and send.",
   "error_text_input_unverified": "Could not verify that the text landed in the composer. Nothing was sent automatically; check the box and send it yourself.",
   "error_submit_unverified": "The send was triggered but the AI page showed no response, so delivery could not be confirmed. The text is still in the box — check the conversation before sending again.",
-  "error_submit_delivery_unconfirmed": "The send button was clicked but delivery could not be confirmed. Check the conversation before sending again; resending may create a duplicate message."
+  "error_submit_delivery_unconfirmed": "The send button was clicked but delivery could not be confirmed. Check the conversation before sending again; resending may create a duplicate message.",
+  "error_composer_changed": "The AI message box changed before sending. Review the conversation and try again.",
+  "error_target_changed": "The AI page or conversation changed during sending. Sending was stopped so content is not placed in the wrong chat."
 }

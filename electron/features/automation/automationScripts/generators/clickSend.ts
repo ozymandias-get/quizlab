@@ -5,7 +5,7 @@ import { serializeAutomationConfig } from '../../scripts/config.js'
 import { buildPerformSubmitScript, type SubmitBudgetOptions } from '../../scripts/submit.js'
 import { createScriptPreamble } from '../preamble.js'
 
-export interface ClickSendScriptOptions extends SubmitBudgetOptions {
+interface ClickSendScriptOptions extends SubmitBudgetOptions {
   /**
    * CDP gönderimlerinde beklenen composer düğüm kimliği. Verilirse betik,
    * config ile çözdüğü girişin aynı düğüm olduğunu submit öncesi doğrular;

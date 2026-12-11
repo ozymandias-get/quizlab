@@ -23,12 +23,12 @@ import { getManagedAiView } from './aiViewState.js'
  * sinyalidir; dosyayı tek başına silmez. DEV ve PROD ayrı dizinler kullanır.
  */
 
-export const CDP_UPLOAD_HARD_CAP_MS = 24 * 60 * 60_000
+const CDP_UPLOAD_HARD_CAP_MS = 24 * 60 * 60_000
 /** `consumed` kirada silme öncesi ek süre: sitenin arka planda okuması sürebilir. */
-export const CDP_UPLOAD_CONSUMED_GRACE_MS = 60_000
+const CDP_UPLOAD_CONSUMED_GRACE_MS = 60_000
 const SWEEP_INTERVAL_MS = 60_000
 
-export type CdpUploadDisposition = 'held' | 'released' | 'consumed'
+type CdpUploadDisposition = 'held' | 'released' | 'consumed'
 
 interface UploadLease {
   token: string

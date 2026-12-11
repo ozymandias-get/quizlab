@@ -494,7 +494,7 @@ describe('the extension worker', () => {
 
     // The top-level scan connected and installed the heartbeat.
     expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(true)
-    expect(worker.read<boolean>('connected')).toBe(true)
+    expect(worker.read<boolean>('isConnected')).toBe(true)
 
     // The app is gone, and the heartbeat alarm is missing as well (a killed
     // worker, a browser that dropped it). A scan that fails must not leave the
@@ -504,7 +504,7 @@ describe('the extension worker', () => {
     await worker.read<Promise<string>>('scanForBridge()').catch(() => 'failed')
     await worker.settle()
 
-    expect(worker.read<boolean>('connected')).toBe(false)
+    expect(worker.read<boolean>('isConnected')).toBe(false)
     expect(worker.alarms.has(SCAN_ALARM)).toBe(true)
     expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(false)
   })
@@ -529,7 +529,7 @@ describe('the extension worker', () => {
     await worker.settle()
     expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(true)
     expect(worker.alarms.has(SCAN_ALARM)).toBe(false)
-    expect(worker.read<boolean>('connected')).toBe(true)
+    expect(worker.read<boolean>('isConnected')).toBe(true)
   })
 
   it('runs one scan when two callers ask for a scan at the same time', async () => {
@@ -596,7 +596,7 @@ describe('the extension worker', () => {
     })
     await worker.settle()
 
-    expect(worker.read<boolean>('pairingInvalid')).toBe(true)
+    expect(worker.read<boolean>('isPairingInvalid')).toBe(true)
     expect(worker.storage.session.pairingInvalid).toBe(true)
     expect(worker.alarms.has(SCAN_ALARM)).toBe(true)
     expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(false)
@@ -825,7 +825,7 @@ describe('the extension worker', () => {
     const response = await worker.send({ type: 'set_auto_sync', enabled: false })
 
     expect(response).toMatchObject({ success: false, settingsSaved: false })
-    expect(worker.read<boolean>('autoSync')).toBe(true)
+    expect(worker.read<boolean>('isAutoSyncEnabled')).toBe(true)
     expect(worker.storage.local.autoSync).toBeUndefined()
   })
 
@@ -835,10 +835,10 @@ describe('the extension worker', () => {
     worker: ReturnType<typeof createHarness>,
     expected: Record<string, unknown>
   ) {
-    const before = worker.read<boolean>('autoSync')
+    const before = worker.read<boolean>('isAutoSyncEnabled')
     const response = await worker.send({ type: 'sync_now' })
     expect(response).toMatchObject(expected)
-    expect(worker.read<boolean>('autoSync')).toBe(before)
+    expect(worker.read<boolean>('isAutoSyncEnabled')).toBe(before)
     expect(worker.storage.local.autoSync).toBe(before)
   }
 
@@ -955,8 +955,8 @@ describe('the extension worker', () => {
     await expect(pairing).resolves.toMatchObject({ success: false, error: 'invalid_code' })
     await worker.settle()
 
-    expect(worker.read<boolean>('pairingInvalid')).toBe(false)
-    expect(worker.read<boolean>('connected')).toBe(true)
+    expect(worker.read<boolean>('isPairingInvalid')).toBe(false)
+    expect(worker.read<boolean>('isConnected')).toBe(true)
     expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(true)
     expect(worker.alarms.has(SCAN_ALARM)).toBe(false)
     // The probe used the candidate; the heartbeat used the stored code.
@@ -985,7 +985,7 @@ describe('the extension worker', () => {
       bridge: { beforeSiteList: gatedBeforeSiteList(probeGate, gateState) }
     })
     await worker.settle()
-    expect(worker.read<boolean>('pairingInvalid')).toBe(true)
+    expect(worker.read<boolean>('isPairingInvalid')).toBe(true)
 
     gateState.armed = true
     const pairing = worker.send({ type: 'pair', secret: SECRET })
@@ -997,8 +997,8 @@ describe('the extension worker', () => {
     await expect(pairing).resolves.toMatchObject({ success: true })
     await worker.settle()
 
-    expect(worker.read<boolean>('pairingInvalid')).toBe(false)
-    expect(worker.read<boolean>('connected')).toBe(true)
+    expect(worker.read<boolean>('isPairingInvalid')).toBe(false)
+    expect(worker.read<boolean>('isConnected')).toBe(true)
     expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(true)
     expect(worker.alarms.has(SCAN_ALARM)).toBe(false)
   })
@@ -1039,7 +1039,7 @@ describe('the extension worker', () => {
 
     expect(worker.read<string>('bridgeInstanceId')).toBe('instance-1')
     expect(worker.read<number>('bridgePort')).toBe(PORT)
-    expect(worker.read<boolean>('connected')).toBe(true)
+    expect(worker.read<boolean>('isConnected')).toBe(true)
     expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(true)
     expect(worker.alarms.has(SCAN_ALARM)).toBe(false)
   })
@@ -1094,7 +1094,7 @@ describe('the extension worker', () => {
     await worker.settle()
 
     // The first request is done; the second is the only pairing in flight.
-    expect(worker.read<boolean>('pairingInFlight')).toBe(true)
+    expect(worker.read<boolean>('isPairingInFlight')).toBe(true)
 
     releaseProbe()
     await expect(correct).resolves.toMatchObject({ success: true })
@@ -1104,8 +1104,8 @@ describe('the extension worker', () => {
     // The wrong request may not undo the successful one.
     expect(worker.storage.local.bridgeSecret).toBe(SECRET)
     expect(worker.read<string>('bridgeInstanceId')).toBe('instance-2')
-    expect(worker.read<boolean>('pairingInvalid')).toBe(false)
-    expect(worker.read<boolean>('connected')).toBe(true)
+    expect(worker.read<boolean>('isPairingInvalid')).toBe(false)
+    expect(worker.read<boolean>('isConnected')).toBe(true)
     expect(worker.alarms.has(HEARTBEAT_ALARM)).toBe(true)
     expect(worker.alarms.has(SCAN_ALARM)).toBe(false)
   })
@@ -1136,8 +1136,8 @@ describe('the extension worker', () => {
     const restarted = createHarness({ storage: worker.storage })
     await restarted.settle()
 
-    expect(restarted.read<boolean>('pairingInvalid')).toBe(false)
-    expect(restarted.read<boolean>('connected')).toBe(true)
+    expect(restarted.read<boolean>('isPairingInvalid')).toBe(false)
+    expect(restarted.read<boolean>('isConnected')).toBe(true)
     expect(restarted.alarms.has(HEARTBEAT_ALARM)).toBe(true)
     expect(restarted.bridge.siteListSignatures.at(-1)).toBe(siteListSignature(SECRET))
   })

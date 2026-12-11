@@ -54,5 +54,7 @@
   "error_text_input_partial": "Metnin yalnızca bir kısmı sohbet kutusuna yerleşti. Mükerrer içerik oluşturmamak için otomatik gönderilmedi; içeriği kontrol edip gönderin.",
   "error_text_input_unverified": "Metnin sohbet kutusuna yerleştiği doğrulanamadı. Otomatik gönderim yapılmadı; kutudaki içeriği kontrol edip elle gönderin.",
   "error_submit_unverified": "Gönderim tetiklendi ancak AI sayfasında herhangi bir tepki görülmedi; teslimat doğrulanamadı. Metin hâlâ kutuda — tekrar göndermeden önce konuşmayı kontrol edin.",
-  "error_submit_delivery_unconfirmed": "Gönder butonuna tıklandı ancak teslimat doğrulanamadı. Tekrar göndermek mükerrer mesaj oluşturabileceğinden önce konuşmayı kontrol edin."
+  "error_submit_delivery_unconfirmed": "Gönder butonuna tıklandı ancak teslimat doğrulanamadı. Tekrar göndermek mükerrer mesaj oluşturabileceğinden önce konuşmayı kontrol edin.",
+  "error_composer_changed": "Gönderim öncesinde AI mesaj kutusu değişti. Sohbeti kontrol edip tekrar deneyin.",
+  "error_target_changed": "Gönderim sırasında AI sayfası veya sohbet değişti. İçeriğin yanlış sohbete yazılmaması için gönderim durduruldu."
 }

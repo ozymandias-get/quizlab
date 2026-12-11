@@ -79,7 +79,7 @@ const operationTails = new Map<string, Promise<void>>()
  */
 const unverifiedViews = new Map<string, string>()
 
-export class CdpSessionUnverifiedError extends Error {
+class CdpSessionUnverifiedError extends Error {
   constructor() {
     super('cdp_session_unverified')
     this.name = 'CdpSessionUnverifiedError'
@@ -87,7 +87,7 @@ export class CdpSessionUnverifiedError extends Error {
 }
 
 /** Görünüm, aynı belgede çözümlenmemiş bir komut yüzünden kilitli mi? */
-export function isCdpViewUnverified(viewId: string): boolean {
+function isCdpViewUnverified(viewId: string): boolean {
   const token = unverifiedViews.get(viewId)
   if (!token) return false
   const entry = getManagedAiView(viewId)
