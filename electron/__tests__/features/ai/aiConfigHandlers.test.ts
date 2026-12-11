@@ -880,6 +880,7 @@ describe('aiConfigHandlers', () => {
 
   it('rejects a stale repair with a newer timestamp when baseSelector moved, while keeping valid other-field repair', async () => {
     const now = Date.now()
+    const staleFingerprint = { tag: 'textarea', dataTestId: 'stale' }
     managerState.data = {
       'chatgpt.com': {
         version: 2,
@@ -896,6 +897,9 @@ describe('aiConfigHandlers', () => {
       version: 2,
       input: '#stale-repaired-input',
       inputCandidates: ['#stale-repaired-input'],
+      // The repair verified *its* element; that identity must not be paired
+      // with the selector the user picked in the meantime.
+      inputFingerprint: staleFingerprint,
       health: 'repaired',
       repair: {
         input: {
@@ -932,6 +936,7 @@ describe('aiConfigHandlers', () => {
     expect(saved).toBe(true)
     const updated = managerState.data['chatgpt.com'] as Record<string, unknown>
     expect(updated.input).toBe('#manual-new-input')
+    expect(updated.inputFingerprint).toBeNull()
     expect(updated.health).toBe('ready')
     expect(updated.repair).toMatchObject({
       button: { selector: '#valid-button-candidate', baseSelector: '#old-button' }

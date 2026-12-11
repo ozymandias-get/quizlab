@@ -183,6 +183,10 @@ function filterStaleRepairPatch(
   if (staleFields.has('input')) {
     delete cleaned.input
     delete cleaned.inputCandidates
+    // The fingerprint belongs to the element the repair verified, not to the
+    // selector the user re-picked meanwhile: keeping it would pair a locator
+    // with a foreign identity and the runtime would then reject it.
+    delete cleaned.inputFingerprint
     if (cleaned.lastRepair) {
       const {
         inputSelector: _i,
@@ -196,6 +200,9 @@ function filterStaleRepairPatch(
   if (staleFields.has('button')) {
     delete cleaned.button
     delete cleaned.buttonCandidates
+    // Same rule as the input locator: the fingerprint described the element
+    // this stale repair verified, not the selector now on disk.
+    delete cleaned.buttonFingerprint
     if (cleaned.lastRepair) {
       const {
         buttonSelector: _b,
