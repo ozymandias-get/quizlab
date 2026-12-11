@@ -125,6 +125,22 @@ function normalizeSameSite(
 }
 
 /**
+ * One spelling for both SameSite vocabularies.
+ *
+ * An import writes with the browser's word (`None`) while the session reports
+ * Electron's (`no_restriction`). Comparing the raw values makes every
+ * `SameSite=None` cookie look unrestored, so a rollback verification has to
+ * fold both sides into this vocabulary first.
+ */
+export function canonicalSameSite(value: unknown): 'none' | 'lax' | 'strict' | 'unspecified' {
+  const raw = String(value ?? 'unspecified').toLowerCase()
+  if (raw === 'none' || raw === 'no_restriction') return 'none'
+  if (raw === 'lax') return 'lax'
+  if (raw === 'strict') return 'strict'
+  return 'unspecified'
+}
+
+/**
  * The Electron payload of a browser cookie, or null when the cookie cannot be
  * written.
  *

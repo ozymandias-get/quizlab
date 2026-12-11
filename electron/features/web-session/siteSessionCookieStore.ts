@@ -14,6 +14,7 @@ import type { Session } from 'electron'
 
 import { Logger } from '../../core/logger.js'
 import {
+  canonicalSameSite,
   cookieKey,
   electronCookieKey,
   type ExternalBrowserCookie,
@@ -251,7 +252,6 @@ export async function rollbackMatchesSnapshot(
     finalByKey.set(key, cookie)
   }
 
-  const sameSite = (value: unknown): string => String(value ?? 'unspecified').toLowerCase()
   const doesExpirationMatch = (
     expected: ExternalBrowserCookie,
     actual: Electron.Cookie
@@ -271,7 +271,7 @@ export async function rollbackMatchesSnapshot(
       actual.value !== expected.value ||
       !!actual.secure !== !!expected.secure ||
       !!actual.httpOnly !== !!expected.httpOnly ||
-      sameSite(actual.sameSite) !== sameSite(expected.sameSite) ||
+      canonicalSameSite(actual.sameSite) !== canonicalSameSite(expected.sameSite) ||
       !doesExpirationMatch(expected, actual)
     ) {
       return false

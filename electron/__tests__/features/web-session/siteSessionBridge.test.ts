@@ -650,10 +650,54 @@ describe('site session bridge', () => {
     expect(recordResult).toHaveBeenCalledWith('chatgpt', 'permission_missing', undefined)
   })
 
+  it('does not quarantine a site whose rollback snapshot could not be read', async () => {
+    read.mockResolvedValue(stateWith(true))
+    // Nothing is written before the snapshot exists, so the session is still
+    // the one the user left: a quarantine would lock the site out for a
+    // temporary read failure, and the retry is safe because there is nothing
+    // to undo.
+    get.mockRejectedValueOnce(new Error('unavailable'))
+
+    const outcome = await acceptSiteSessionPacket({
+      targetId: 'chatgpt',
+      status: 'ok',
+      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com', secure: true }]
+    })
+
+    expect(outcome).toMatchObject({
+      accepted: true,
+      importSucceeded: false,
+      rollbackFailed: false,
+      retryable: true
+    })
+    expect(set).not.toHaveBeenCalled()
+    expect(quarantine).not.toHaveBeenCalled()
+    expect(recordResult).toHaveBeenCalledWith('chatgpt', 'failed', 'import_failed')
+
+    // The next packet is still accepted: the site is not quarantined.
+    const next = await acceptSiteSessionPacket({
+      targetId: 'chatgpt',
+      status: 'ok',
+      cookies: [{ name: 'session', value: 'v', domain: '.chatgpt.com', secure: true }]
+    })
+    expect(next).toMatchObject({ accepted: true })
+  })
+
   it('quarantines a site whose rollback fails and refuses the next packet', async () => {
     read.mockResolvedValue(stateWith(true))
-    // The snapshot cannot be read, so the rollback fails before any write.
-    get.mockRejectedValueOnce(new Error('unavailable'))
+    // The session held one cookie, the import write is refused, and the restore
+    // cannot put that cookie back — the state a quarantine exists for.
+    const previous = {
+      name: 'old-session',
+      value: 'old',
+      domain: '.chatgpt.com',
+      path: '/',
+      secure: true,
+      hostOnly: false
+    }
+    get.mockResolvedValueOnce([previous])
+    get.mockResolvedValue([])
+    set.mockRejectedValueOnce(new Error('rejected'))
 
     const outcome = await acceptSiteSessionPacket({
       targetId: 'chatgpt',
@@ -674,6 +718,9 @@ describe('site session bridge', () => {
     }
     quarantined.targets.chatgpt.quarantined = true
     read.mockResolvedValue(quarantined)
+    // The writes above belong to the refused packet; the next one must not
+    // touch the session at all.
+    set.mockClear()
 
     const next = await acceptSiteSessionPacket({
       targetId: 'chatgpt',
@@ -710,7 +757,17 @@ describe('site session bridge', () => {
 
   it('blocks a site for the rest of the run when the quarantine cannot be persisted', async () => {
     read.mockResolvedValue(stateWith(true))
-    get.mockRejectedValueOnce(new Error('unavailable'))
+    const previous = {
+      name: 'old-session',
+      value: 'old',
+      domain: '.chatgpt.com',
+      path: '/',
+      secure: true,
+      hostOnly: false
+    }
+    get.mockResolvedValueOnce([previous])
+    get.mockResolvedValue([])
+    set.mockRejectedValueOnce(new Error('rejected'))
     quarantine.mockRejectedValue(new Error('disk full'))
     writeQuarantineMarker.mockResolvedValueOnce(false)
     setEnabled.mockRejectedValue(new Error('disk full'))
@@ -731,6 +788,7 @@ describe('site session bridge', () => {
 
     // The config still says "not quarantined" because both writes failed, but
     // the current process must not accept another packet for the site.
+    set.mockClear()
     const next = await acceptSiteSessionPacket({
       targetId: 'chatgpt',
       status: 'ok',

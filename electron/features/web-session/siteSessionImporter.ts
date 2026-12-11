@@ -67,6 +67,15 @@ export interface ImportExternalCookiesResult {
   failed: number
   rolledBack?: boolean
   rollbackFailed?: boolean
+  /**
+   * The rollback snapshot could not be read, so the import was refused before
+   * anything was written.
+   *
+   * Deliberately not `rollbackFailed`: no cookie was touched, so the session is
+   * in its original state and a quarantine would lock the site out for a
+   * temporary read failure.
+   */
+  snapshotUnavailable?: boolean
   /** Cookies reached the store but the explicit disk flush failed. */
   flushFailed?: boolean
   /**
@@ -259,8 +268,10 @@ export async function importExternalCookies(
       return {
         imported: 0,
         failed: writes.length + refusedCount,
-        rolledBack: true,
-        rollbackFailed: true
+        // Nothing has been written, so this is not a failed rollback: the
+        // caller must not quarantine a session that was never touched.
+        rolledBack: false,
+        snapshotUnavailable: true
       }
     }
   }

@@ -190,8 +190,34 @@ describe('importExternalCookies', () => {
       { rollbackOnPartialFailure: true }
     )
 
-    expect(result).toMatchObject({ imported: 0, rolledBack: true, rollbackFailed: true })
+    expect(result).toMatchObject({ imported: 0, rolledBack: false, snapshotUnavailable: true })
     expect(set).not.toHaveBeenCalled()
+  })
+
+  it('verifies a rollback of a SameSite=None cookie reported in Electron spelling', async () => {
+    // The snapshot is expressed in the browser's vocabulary (`None`) while the
+    // session answers with Electron's (`no_restriction`). Comparing the raw
+    // values made every such rollback look unrestored and quarantined the site.
+    const previous = {
+      name: 'session',
+      value: 'old',
+      domain: '.chatgpt.com',
+      path: '/',
+      secure: true,
+      hostOnly: false,
+      sameSite: 'no_restriction'
+    }
+    get.mockResolvedValue([previous])
+    set.mockRejectedValueOnce(new Error('rejected'))
+
+    const result = await importExternalCookies(
+      fakeSession(),
+      [{ name: 'new', value: 'v', domain: '.chatgpt.com' }],
+      ALLOWED,
+      { rollbackOnPartialFailure: true }
+    )
+
+    expect(result).toMatchObject({ rolledBack: true, rollbackFailed: false })
   })
 
   it('restores the snapshot when stale-cookie cleanup fails', async () => {
