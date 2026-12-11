@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const exposeInMainWorld = vi.fn()
 const invoke = vi.fn()
+const send = vi.fn()
 const on = vi.fn()
 const removeListener = vi.fn()
 const { getPathForFile } = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ vi.mock('electron', () => ({
   },
   ipcRenderer: {
     invoke,
+    send,
     on,
     removeListener
   },
@@ -48,6 +50,7 @@ describe('preload electronAPI', () => {
     vi.resetModules()
     exposeInMainWorld.mockReset()
     invoke.mockReset()
+    send.mockReset()
     on.mockReset()
     removeListener.mockReset()
     invoke.mockResolvedValue({ ok: true, data: 'ok-script' })

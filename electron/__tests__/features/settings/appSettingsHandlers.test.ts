@@ -123,6 +123,10 @@ describe('appSettingsHandlers', () => {
     const saveSettingsHandler = getHandler(APP_CONFIG.IPC_CHANNELS.SAVE_APP_SETTINGS)
 
     expect(await saveSettingsHandler?.(trustedEvent, '', 'x')).toEqual({ ok: true, data: false })
+    expect(await saveSettingsHandler?.(trustedEvent, 'arbitrary_unlisted_key', 'x')).toEqual({
+      ok: true,
+      data: false
+    })
     expect(await saveSettingsHandler?.(trustedEvent, 'k', 42)).toEqual({
       ok: true,
       data: false

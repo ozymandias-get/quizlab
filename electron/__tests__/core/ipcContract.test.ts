@@ -82,7 +82,7 @@ type ChannelData<C extends IpcInvokeChannel> = Extract<
  *     assertion could never fail.
  */
 type RendererCovers<C extends IpcInvokeChannel, M extends (...args: never[]) => unknown> =
-  ChannelData<C> extends Exclude<Awaited<ReturnType<M>>, null> ? true : false
+  ChannelData<C> extends Awaited<ReturnType<M>> ? true : false
 
 type RendererParityChecks = [
   RendererCovers<typeof IPC_CHANNELS.GET_AI_REGISTRY, ElectronApi['getAiRegistry']>,
@@ -139,7 +139,7 @@ type ExactKeys<A, B> =
 type RendererKeysMatch<
   C extends IpcInvokeChannel,
   M extends (...args: never[]) => unknown
-> = ExactKeys<ChannelData<C>, Exclude<Awaited<ReturnType<M>>, null>>
+> = ExactKeys<Exclude<ChannelData<C>, null>, Exclude<Awaited<ReturnType<M>>, null>>
 
 type RendererKeyParityChecks = [
   RendererKeysMatch<typeof IPC_CHANNELS.GET_AI_REGISTRY, ElectronApi['getAiRegistry']>,
@@ -174,7 +174,7 @@ export type RendererKeysMatchContract = AssertAllTrue<RendererKeyParityChecks>
 // The one field whose absence went unnoticed: asserted explicitly on both sides.
 type PairingChannelData = ChannelData<typeof IPC_CHANNELS.NATIVE_MESSAGING_PAIRING_CODE>
 type PairingRendererPayload = Exclude<
-  Awaited<ElectronApi['nativeMessaging']['getPairingCode']>,
+  Awaited<ReturnType<ElectronApi['nativeMessaging']['getPairingCode']>>,
   null
 >
 export type PairingCodeDeclaredEverywhere = 'code' extends keyof PairingChannelData
@@ -186,6 +186,7 @@ export type PairingCodeDeclaredEverywhere = 'code' extends keyof PairingChannelD
 // Runtime witness so the exported types above are not elided as unused.
 const rendererIsNotNarrower: RendererCoversContract extends true[] ? true : false = true
 const rendererKeysMatch: RendererKeysMatchContract extends true[] ? true : false = true
+const pairingCodeDeclared: PairingCodeDeclaredEverywhere = true
 
 // Everything below this line is a COMPILE-TIME assertion, not a runtime one:
 // each helper body is an empty function whose only job is to make `tsc -b`
@@ -293,6 +294,7 @@ void _noChannelIsBoth
 // referenced so the checks stay in the program.
 void rendererIsNotNarrower
 void rendererKeysMatch
+void pairingCodeDeclared
 
 describe('IPC contract', () => {
   // The four site-session channels are the seam between the main process and

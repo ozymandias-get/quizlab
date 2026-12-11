@@ -140,7 +140,7 @@ describe('aiConfigHandlers', () => {
       }
     })
     // And a sibling subdomain resolves to nothing rather than to those selectors.
-    expect(siblingConfig).toMatchObject({ ok: false })
+    expect(siblingConfig).toEqual({ ok: true, data: null })
     expect(siblingConfig).not.toMatchObject({ data: { input: '#prompt' } })
   })
 

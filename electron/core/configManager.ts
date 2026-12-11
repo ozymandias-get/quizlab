@@ -10,7 +10,7 @@ const PROHIBITED_CONFIG_KEYS = new Set(['__proto__', 'constructor', 'prototype']
  * Strips __proto__, constructor, and prototype keys during parsing
  * to prevent pollution attacks via malicious config files.
  */
-function safeParse<T>(raw: string, fallback: T): T {
+function tryParseConfig<T>(raw: string): { ok: true; value: T } | { ok: false } {
   try {
     const parsed = JSON.parse(raw, (key: string, val: unknown) => {
       if (PROHIBITED_CONFIG_KEYS.has(key)) {
@@ -18,10 +18,13 @@ function safeParse<T>(raw: string, fallback: T): T {
       }
       return val
     })
-    return (parsed !== null && typeof parsed === 'object' ? parsed : fallback) as T
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return { ok: true, value: parsed as T }
+    }
+    return { ok: false }
   } catch {
     Logger.warn('[ConfigManager] Corrupted JSON, resetting to defaults')
-    return fallback
+    return { ok: false }
   }
 }
 
@@ -86,6 +89,15 @@ export class ConfigManager<T extends object> {
     return result
   }
 
+  private async preserveCorruptFile(): Promise<void> {
+    try {
+      const backupPath = `${this.filePath}.corrupt-${Date.now()}`
+      await fs.copyFile(this.filePath, backupPath)
+    } catch {
+      // Best-effort backup before resetting corrupted state.
+    }
+  }
+
   public async read(shouldForce: boolean = false): Promise<T> {
     return this.enqueue(async () => {
       if (this.cache && !shouldForce) return this.cache
@@ -95,7 +107,17 @@ export class ConfigManager<T extends object> {
       try {
         await this.ensureFile()
         const data = await fs.readFile(this.filePath, 'utf8')
-        this.cache = safeParse<T>(data || '{}', (this.cache || {}) as T)
+        if (!data.trim()) {
+          this.cache = (this.cache || {}) as T
+          return this.cache
+        }
+        const parsed = tryParseConfig<T>(data)
+        if (!parsed.ok) {
+          await this.preserveCorruptFile()
+          this.cache = (this.cache || {}) as T
+          return this.cache
+        }
+        this.cache = parsed.value
         return this.cache
       } catch (error) {
         this.fileEnsured = false
@@ -106,14 +128,20 @@ export class ConfigManager<T extends object> {
   }
 
   /**
-   * Writes the file through a sibling temp file and renames it into place.
+   * Writes the file through a unique sibling temp file and renames it into place.
    * Both write paths use it so a partial write can never replace a good file.
    */
   private async persist(config: T): Promise<void> {
     const content = JSON.stringify(config, null, 2)
-    const tempPath = `${this.filePath}.tmp`
-    await fs.writeFile(tempPath, content, 'utf8')
-    await fs.rename(tempPath, this.filePath)
+    const suffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`
+    const tempPath = `${this.filePath}.${suffix}.tmp`
+    try {
+      await fs.writeFile(tempPath, content, 'utf8')
+      await fs.rename(tempPath, this.filePath)
+    } catch (error) {
+      await fs.unlink(tempPath).catch(() => undefined)
+      throw error
+    }
     this.cache = config
     this.fileEnsured = true
   }
@@ -141,7 +169,17 @@ export class ConfigManager<T extends object> {
           current = this.cache
         } else {
           const content = await fs.readFile(this.filePath, 'utf8')
-          current = safeParse<T>(content || '{}', {} as T)
+          if (!content.trim()) {
+            current = {} as T
+          } else {
+            const parsed = tryParseConfig<T>(content)
+            if (!parsed.ok) {
+              await this.preserveCorruptFile()
+              current = {} as T
+            } else {
+              current = parsed.value
+            }
+          }
           this.cache = current
         }
         await this.persist(await updater(current))
@@ -155,6 +193,7 @@ export class ConfigManager<T extends object> {
   }
 
   public async setItem<K extends keyof T>(key: K, val: T[K]): Promise<boolean> {
+    if (PROHIBITED_CONFIG_KEYS.has(String(key))) return false
     return this.update((current) => ({
       ...current,
       [key]: val
@@ -162,6 +201,7 @@ export class ConfigManager<T extends object> {
   }
 
   public async deleteItem(key: keyof T): Promise<boolean> {
+    if (PROHIBITED_CONFIG_KEYS.has(String(key))) return false
     return this.update((current) => {
       const next = { ...current }
       delete next[key]

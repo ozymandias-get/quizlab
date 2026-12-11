@@ -64,10 +64,12 @@ export function resolveExternalLink(rawUrl: unknown): ExternalLinkDecision {
   if (!hasRawProtocolMatch) return REJECTED
 
   if (parsedUrl.protocol === 'https:') {
-    const host = parsedUrl.hostname.toLowerCase()
+    const host = parsedUrl.hostname.toLowerCase().replace(/\.+$/, '')
+    if (!host) return REJECTED
+    // URL.hostname keeps brackets for IPv6 literals ("[::1]", "[::ffff:127.0.0.1]").
+    if (host.startsWith('[')) return REJECTED
     if (IPV4_LITERAL.test(host)) return REJECTED
-    // URL.hostname keeps brackets for IPv6 literals ("[::1]").
-    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') {
+    if (host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1') {
       return REJECTED
     }
     if (!host.includes('.')) return REJECTED

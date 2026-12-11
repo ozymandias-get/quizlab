@@ -170,18 +170,16 @@ export function registerCacheHandlers(): void {
         const partition = resolveAiModelPartition(payload)
         if (!partition) return success(false)
 
-        if (isProtectedPartition(partition)) {
-          Logger.warn(
-            `[systemHandlers] Skipping CLEAR_AI_MODEL_DATA for protected partition "${partition}" — active sessions are using it`
-          )
-          return success(false)
-        }
-
         // Hold the same per-partition lease as the cache sweep so a guest cannot
         // attach while this reset clears its cache and storage. A live guest
         // wins and the reset is refused, as before.
         const release = await beginPartitionCleanup(partition)
-        if (!release) return success(false)
+        if (!release) {
+          Logger.warn(
+            `[systemHandlers] Skipping CLEAR_AI_MODEL_DATA for live partition "${partition}" — active sessions are using it`
+          )
+          return success(false)
+        }
 
         try {
           const userDataPath = app.getPath('userData')

@@ -523,7 +523,19 @@ export const PACKET_TOO_LARGE = 'packet_too_large'
  * the row of the site changed.
  */
 export async function recordOversizedSiteSessionPacket(siteId: string): Promise<void> {
-  await recordResult(getSiteSessionConfig(), siteId, 'failed', PACKET_TOO_LARGE)
+  const knownTarget = (await buildSiteSessionTargets()).some((target) => target.siteId === siteId)
+  if (!knownTarget) return
+
+  let didRecord = false
+  await withSiteSessionLock(siteId, async () => {
+    const config = getSiteSessionConfig()
+    const state = await config.read()
+    if (state.targets[siteId]?.enabled !== true) return
+    await recordResult(config, siteId, 'failed', PACKET_TOO_LARGE)
+    didRecord = true
+  })
+  if (!didRecord) return
+
   invalidateSiteSessionListCache()
   await broadcastSiteSessionsChanged()
 }

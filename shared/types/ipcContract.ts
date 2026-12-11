@@ -175,7 +175,7 @@ export interface IpcInvokeRequestMap {
 
   [IPC_CHANNELS.GET_AI_CONFIG]: {
     args: [hostname?: string]
-    result: IpcResult<AiSelectorConfig | Record<string, AiSelectorConfig>>
+    result: IpcResult<AiSelectorConfig | Record<string, AiSelectorConfig> | null>
   }
 
   [IPC_CHANNELS.DELETE_AI_CONFIG]: {

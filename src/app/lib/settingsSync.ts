@@ -1,6 +1,7 @@
+import { APP_SETTINGS_SYNC_KEYS } from '@shared-core/constants/appSettingsKeys'
+
 import { queryClient } from '@app/providers/queryClient'
 import { TOAST_DURATION } from '@shared/constants/appConstants'
-import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { getElectronApi, hasElectronApi } from '@shared/lib/electronApi'
 import { Logger } from '@shared/lib/logger'
 import { invalidateQueriesForStorageKey } from '@shared/lib/storageQueryInvalidation'
@@ -18,27 +19,7 @@ import i18next from 'i18next'
  * See `electron/features/settings/appSettingsHandlers.ts` for the IPC side.
  */
 
-export const SETTINGS_SYNC_KEYS: readonly string[] = [
-  // Appearance (zustand persist under `appearance-storage`)
-  'appearance-storage',
-  // Prompt templates
-  STORAGE_KEYS.CUSTOM_PROMPTS,
-  STORAGE_KEYS.SELECTED_PROMPT_ID,
-  // Selector / AI lifecycle preferences
-  STORAGE_KEYS.LAST_SELECTED_AI,
-  STORAGE_KEYS.ENABLED_MODELS,
-  STORAGE_KEYS.DEFAULT_AI_MODEL,
-  STORAGE_KEYS.AUTO_SEND_ENABLED,
-  STORAGE_KEYS.AI_TABS,
-  STORAGE_KEYS.AI_MAX_ALIVE_TABS,
-  STORAGE_KEYS.AI_SLEEP_TIMEOUT_MS,
-  STORAGE_KEYS.AI_NEVER_SLEEP_SITES,
-  // UI layout + misc
-  STORAGE_KEYS.LEFT_PANEL_WIDTH,
-  STORAGE_KEYS.APP_LANGUAGE,
-  STORAGE_KEYS.APP_LANGUAGE_ONBOARDING_DONE,
-  STORAGE_KEYS.LAST_PDF_READING
-]
+export const SETTINGS_SYNC_KEYS: readonly string[] = APP_SETTINGS_SYNC_KEYS
 
 const SYNC_KEY_SET = new Set<string>(SETTINGS_SYNC_KEYS)
 

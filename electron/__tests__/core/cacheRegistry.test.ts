@@ -119,6 +119,15 @@ describe('cacheRegistry', () => {
           userDataPath
         )
       ).toBe(true)
+      expect(isProtectedPath('/mock/user-data/Partitions/gemini/Local Storage', userDataPath)).toBe(
+        true
+      )
+      expect(
+        isProtectedPath(
+          '/mock/user-data/Partitions/gemini/Local Storage/leveldb/000003.log',
+          userDataPath
+        )
+      ).toBe(true)
     })
 
     it('returns false for regular cache files outside protected paths', () => {

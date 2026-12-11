@@ -244,6 +244,7 @@ describe('ConfigManager - Race Conditions', () => {
 describe('ConfigManager - JSON Edge Cases', () => {
   it.each([
     ['an empty JSON object', '{}'],
+    ['a JSON array', '[1, 2, 3]'],
     ['malformed JSON', '{invalid json'],
     ['empty file content', '']
   ])('reads %s as an empty config', async (_label, contents) => {
@@ -296,4 +297,16 @@ describe('ConfigManager - Security (Prototype Pollution)', () => {
     expect(result).toEqual({ config: { theme: 'dark' }, nested: {} })
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
   })
+
+  it.each(['__proto__', 'constructor', 'prototype'])(
+    'refuses %s in setItem and deleteItem',
+    async (key) => {
+      const { manager } = createTempManager<Record<string, unknown>>()
+      await manager.write({ safe: true })
+
+      await expect(manager.setItem(key, { polluted: true })).resolves.toBe(false)
+      await expect(manager.deleteItem(key)).resolves.toBe(false)
+      expect(await manager.read(true)).toEqual({ safe: true })
+    }
+  )
 })

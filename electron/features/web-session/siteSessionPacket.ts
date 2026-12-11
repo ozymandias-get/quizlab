@@ -107,6 +107,21 @@ function isBrowserCookie(value: unknown): value is ChromeExtensionCookie {
   if (typeof value !== 'object' || value === null) return false
   const cookie = value as Partial<ChromeExtensionCookie>
   if (typeof cookie.name !== 'string' || typeof cookie.value !== 'string') return false
+  if (typeof cookie.domain !== 'string' || cookie.domain.trim().length === 0) return false
+  if (
+    cookie.path !== undefined &&
+    (typeof cookie.path !== 'string' || !cookie.path.startsWith('/'))
+  ) {
+    return false
+  }
+  if (cookie.secure !== undefined && typeof cookie.secure !== 'boolean') return false
+  if (cookie.httpOnly !== undefined && typeof cookie.httpOnly !== 'boolean') return false
+  if (
+    cookie.expires !== undefined &&
+    (typeof cookie.expires !== 'number' || !Number.isFinite(cookie.expires))
+  ) {
+    return false
+  }
   if (cookie.sameSite !== undefined && !SAME_SITE_VALUES.has(cookie.sameSite)) return false
   return true
 }

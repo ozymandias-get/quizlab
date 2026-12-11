@@ -29,7 +29,7 @@ export function registerIpcHandler<C extends IpcInvokeChannel>(
   ipcMain.handle(channel, async (event, ...rawArgs: unknown[]) => {
     try {
       if (trustedCheck && !trustedCheck(event)) {
-        return untrustedFallback
+        return untrustedFallback ?? failure('unauthorized', 'Not authorized')
       }
       return await handler(event, ...(rawArgs as IpcInvokeRequestMap[C]['args']))
     } catch (err: unknown) {

@@ -140,6 +140,7 @@ import {
   recordOversizedSiteSessionPacket
 } from '../../../features/web-session/siteSessionBridge.js'
 import { setSiteSessionListReader } from '../../../features/web-session/siteSessionBroadcast.js'
+import { buildElectronCookiePayload } from '../../../features/web-session/siteSessionCookieIdentity.js'
 
 function stateWith(enabled: boolean, targetId = 'chatgpt', configVersion = 3) {
   return {
@@ -1052,5 +1053,39 @@ describe('a round of packets', () => {
       'first',
       'second'
     ])
+  })
+
+  it('rejects cookies with URL-authority injection in domain or path', () => {
+    expect(
+      parseSiteSessionPacket(
+        JSON.stringify({
+          targetId: 'chatgpt',
+          status: 'ok',
+          cookies: [{ name: 'a', value: 'v', domain: 'chatgpt.com', path: '@evil.com/' }]
+        })
+      )
+    ).toBeNull()
+
+    expect(
+      buildElectronCookiePayload(
+        { name: 'a', value: 'v', domain: 'chatgpt.com@evil.com', path: '/' },
+        ['.chatgpt.com']
+      )
+    ).toBeNull()
+
+    expect(
+      buildElectronCookiePayload(
+        { name: 'a', value: 'v', domain: 'chatgpt.com', path: '@evil.com/' },
+        ['.chatgpt.com']
+      )
+    ).toBeNull()
+  })
+
+  it('ignores oversized packet recording for unknown or disabled sites', async () => {
+    read.mockResolvedValue(stateWith(false))
+    await recordOversizedSiteSessionPacket('chatgpt')
+    await recordOversizedSiteSessionPacket('unknown-site')
+
+    expect(recordResult).not.toHaveBeenCalled()
   })
 })

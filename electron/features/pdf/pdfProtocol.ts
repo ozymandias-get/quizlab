@@ -223,7 +223,9 @@ function isAllowedPdfOrigin(origin: string, referer: string | null = null): bool
     return pdfRegistry.has(parsed.hostname)
   }
   if (parsed.protocol === 'file:') {
-    return true
+    // Electron packaged builds load over `file://`; if a referer is present,
+    // verify it belongs to the app bundle just like opaque-origin requests.
+    return !referer || isTrustedLocalReferer(referer)
   }
   if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
     // Dev server (any port) and nothing else. `::1` is how Windows can report
@@ -371,14 +373,20 @@ export function registerPdfProtocol() {
   })
 }
 
+function normalizeAllowlistKey(filePath: string): string {
+  const normalized = path.normalize(filePath)
+  return process.platform === 'win32' ? normalized.toLowerCase() : normalized
+}
+
 export function registerPdfProtocolHandlers() {
   const { IPC_CHANNELS } = APP_CONFIG
 
   const addToAllowlist = async (filePath: string) => {
     const normalized = path.normalize(filePath)
+    const allowlistKey = normalizeAllowlistKey(filePath)
     const stats = await fs.promises.stat(normalized)
     const manager = getAllowListManager()
-    await manager.setItem(normalized, {
+    await manager.setItem(allowlistKey, {
       allowed: true,
       size: stats.size,
       mtimeMs: stats.mtimeMs
@@ -387,12 +395,15 @@ export function registerPdfProtocolHandlers() {
 
   const isAllowed = async (filePath: string) => {
     const normalized = path.normalize(filePath)
+    const allowlistKey = normalizeAllowlistKey(filePath)
 
-    if (sessionAllowedPdfPaths.has(normalized)) return true
+    if (sessionAllowedPdfPaths.has(allowlistKey) || sessionAllowedPdfPaths.has(normalized)) {
+      return true
+    }
 
     const manager = getAllowListManager()
     const allowed = await manager.read()
-    const entry = allowed[normalized]
+    const entry = allowed[allowlistKey] ?? allowed[normalized]
     if (entry && typeof entry === 'object' && entry.allowed === true) {
       try {
         const stats = await fs.promises.stat(normalized)
@@ -443,7 +454,7 @@ export function registerPdfProtocolHandlers() {
         // SECURITY: Persist allowlist only for explicit file-picker selection
         await addToAllowlist(filePath)
         const normalized = path.normalize(filePath)
-        sessionAllowedPdfPaths.add(normalized)
+        sessionAllowedPdfPaths.add(normalizeAllowlistKey(filePath))
 
         // Register the NORMALIZED path so the protocol handler and the
         // allowlist resolve to the same key (avoids duplicate registry
@@ -516,7 +527,7 @@ export function registerPdfProtocolHandlers() {
         // resume), not from the user's file picker. It is enough for the
         // current session, but it must not become a permanent permission: the
         // restore flow registers the path again after a restart.
-        sessionAllowedPdfPaths.add(normalized)
+        sessionAllowedPdfPaths.add(normalizeAllowlistKey(filePath))
 
         return success({
           path: normalized,

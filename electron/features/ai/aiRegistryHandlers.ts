@@ -13,6 +13,7 @@ import {
 } from '../../app/window/permissionPolicy.js'
 import { setupAiSession } from '../../app/window/sessions.js'
 import { hasTrustedIpcSender } from '../../core/ipcSecurity.js'
+import { beginPartitionCleanup } from '../../core/livePartitionRegistry.js'
 import { Logger } from '../../core/logger.js'
 import { registerIpcHandler } from '../../core/typedIpcMain.js'
 import {
@@ -158,7 +159,10 @@ export function registerAiRegistryHandlers() {
         const name = normalizeCustomAiName(platformData?.name)
         const normalizedUrl = normalizeCustomAiUrl(platformData?.url)
         if (!name || !normalizedUrl) {
-          return failure('invalid_input', 'Invalid custom AI input')
+          return success({
+            ok: false,
+            error: { code: 'invalid_input', message: 'Invalid custom AI input' }
+          } satisfies CustomAiResult)
         }
 
         const id = `custom_${crypto.randomUUID()}`
@@ -214,11 +218,17 @@ export function registerAiRegistryHandlers() {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         Logger.error('[IPC] Failed to add custom AI:', message)
-        return failure('internal_error', message)
+        return success({
+          ok: false,
+          error: { code: 'internal_error', message }
+        } satisfies CustomAiResult)
       }
     },
     hasTrustedIpcSender,
-    failure('invalid_input', 'Untrusted sender')
+    success({
+      ok: false,
+      error: { code: 'unauthorized', message: 'Untrusted sender' }
+    } satisfies CustomAiResult)
   )
 
   registerIpcHandler(
@@ -242,41 +252,55 @@ export function registerAiRegistryHandlers() {
         // from naming a platform the catalogue no longer contains.
         await forgetDeletedPlatformSession(`custom:${id}`)
 
-        // Only this custom platform's dedicated partition is touched. The
-        // shared Google partition and every other AI partition stay untouched.
-        if (!(await wipeCustomPlatformSession(partition))) {
+        // Hold the cleanup lease before wiping and removing the directory so
+        // no concurrent cache sweep can touch the partition mid-deletion.
+        const releasePartitionCleanup = await beginPartitionCleanup(partition)
+        if (!releasePartitionCleanup) {
           return failure(
             'internal_error',
-            'The session of the AI platform could not be completely cleared.'
+            'The AI platform partition is still active and could not be cleared.'
           )
         }
 
-        const isDeleted = await manager.deleteItem(id)
-        if (!isDeleted) {
-          return failure('internal_error', 'The AI platform could not be removed.')
-        }
-
-        // An attach that resolved before the record was deleted can still land
-        // after the first destroy. Close it too, so it cannot keep writing into
-        // the partition after the wipe.
-        await destroyAiViewsForPlatform(id)
-
-        // The credentials are already gone and flushed. The directory removal is
-        // therefore only a best-effort disk cleanup: Windows may keep the files
-        // mapped while Chromium holds the session object, and that must not turn
-        // a completed deletion into a failed one.
         try {
-          const partitionDir = path.join(app.getPath('userData'), 'Partitions', `ai_custom_${id}`)
-          await fs.promises.rm(partitionDir, { recursive: true, force: true }).catch((error) => {
-            Logger.warn('[AI] The partition directory of the deleted platform remains:', error)
-          })
-        } catch (error) {
-          Logger.warn('[AI] The partition directory path could not be resolved:', error)
+          // Only this custom platform's dedicated partition is touched. The
+          // shared Google partition and every other AI partition stay untouched.
+          if (!(await wipeCustomPlatformSession(partition))) {
+            return failure(
+              'internal_error',
+              'The session of the AI platform could not be completely cleared.'
+            )
+          }
+
+          const isDeleted = await manager.deleteItem(id)
+          if (!isDeleted) {
+            return failure('internal_error', 'The AI platform could not be removed.')
+          }
+
+          // An attach that resolved before the record was deleted can still land
+          // after the first destroy. Close it too, so it cannot keep writing into
+          // the partition after the wipe.
+          await destroyAiViewsForPlatform(id)
+
+          // The credentials are already gone and flushed. The directory removal is
+          // therefore only a best-effort disk cleanup: Windows may keep the files
+          // mapped while Chromium holds the session object, and that must not turn
+          // a completed deletion into a failed one.
+          try {
+            const partitionDir = path.join(app.getPath('userData'), 'Partitions', `ai_custom_${id}`)
+            await fs.promises.rm(partitionDir, { recursive: true, force: true }).catch((error) => {
+              Logger.warn('[AI] The partition directory of the deleted platform remains:', error)
+            })
+          } catch (error) {
+            Logger.warn('[AI] The partition directory path could not be resolved:', error)
+          }
+
+          unregisterCustomPlatformOrigin(partition)
+
+          return success(true)
+        } finally {
+          releasePartitionCleanup()
         }
-
-        unregisterCustomPlatformOrigin(partition)
-
-        return success(true)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         Logger.error('[IPC] Failed to delete custom AI:', message)

@@ -142,6 +142,12 @@ export function buildElectronCookiePayload(
 
   const host = domainHost(domain)
   if (!host) return null
+  if (
+    cookie.path !== undefined &&
+    (typeof cookie.path !== 'string' || !cookie.path.startsWith('/'))
+  ) {
+    return null
+  }
   const cookiePath = cookie.path || '/'
   const payload: Electron.CookiesSetDetails = {
     url: `${cookie.secure ? 'https' : 'http'}://${host}${cookiePath}`,

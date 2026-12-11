@@ -10,6 +10,9 @@
  * The rules are pure: they read no clock, no disk and no session.
  */
 
+/** Control characters, whitespace, and URL-authority delimiters forbidden in cookie domains. */
+const INVALID_COOKIE_DOMAIN_PATTERN = /[\x00-\x20@/?#:\\]/
+
 /**
  * The host of a domain: the leading dots of a domain-wide cookie are dropped.
  */
@@ -22,11 +25,13 @@ export function domainHost(domain: string): string {
  *
  * The leading dot survives, because it is what tells a domain-wide cookie
  * apart from a host-only one — the payload builder needs that difference.
+ * Returns null if the domain contains URL authority or control characters.
  */
 export function normalizeCookieDomain(domain: string | null | undefined): string | null {
   if (typeof domain !== 'string') return null
   const normalized = domain.trim().toLowerCase()
-  return normalized || null
+  if (!normalized || INVALID_COOKIE_DOMAIN_PATTERN.test(normalized)) return null
+  return normalized
 }
 
 /**
@@ -68,6 +73,9 @@ export function cookieRemovalUrls(
   const host = domainHost(normalized)
   if (!host) return []
 
+  if (path !== undefined && (typeof path !== 'string' || !path.startsWith('/'))) {
+    return []
+  }
   const cookiePath = path || '/'
   const schemes = isSecure ? ['https'] : ['https', 'http']
   return schemes.map((scheme) => `${scheme}://${host}${cookiePath}`)

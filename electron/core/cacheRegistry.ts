@@ -234,9 +234,8 @@ export function isProtectedPath(targetPath: string, userDataPath: string): boole
     if (segments.includes(protectedDir)) return true
   }
 
-  if (segments[0] === 'Partitions' && segments.length >= 4) {
-    const storageSubdir = segments[segments.length - 2]
-    if (PROTECTED_PARTITION_STORAGE.has(storageSubdir)) return true
+  if (segments[0] === 'Partitions' && segments.length >= 3) {
+    if (PROTECTED_PARTITION_STORAGE.has(segments[2])) return true
   }
 
   return false

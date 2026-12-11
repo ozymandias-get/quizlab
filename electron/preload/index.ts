@@ -1,9 +1,9 @@
 import type { ElectronApi } from '@shared-core/types/ipcContract'
 
-import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { contextBridge, webUtils } from 'electron'
 
 import { IPC_CHANNELS } from '../../shared/constants/ipcChannels.js'
-import { onEvent, typedInvoke, unwrapIpcResult } from './typedIpcPreload.js'
+import { onEvent, typedInvoke, typedSend, unwrapIpcResult } from './typedIpcPreload.js'
 
 const electronApi: ElectronApi = {
   getAiRegistry: (shouldForceRefresh?) =>
@@ -67,7 +67,7 @@ const electronApi: ElectronApi = {
   },
   onShellOpenPdf: (filePathCallback) =>
     onEvent(IPC_CHANNELS.OPEN_PDF_FROM_SHELL, (filePath) => filePathCallback(filePath)),
-  notifyShellPdfReady: () => ipcRenderer.send(IPC_CHANNELS.SHELL_PDF_READY),
+  notifyShellPdfReady: () => typedSend(IPC_CHANNELS.SHELL_PDF_READY),
   shellIntegration: {
     getStatus: () => unwrapIpcResult(typedInvoke(IPC_CHANNELS.SHELL_INTEGRATION_STATUS)),
     install: (locale?) =>
@@ -162,19 +162,19 @@ const electronApi: ElectronApi = {
       unwrapIpcResult(typedInvoke(IPC_CHANNELS.AI_SELECTOR_DISCOVER, hostname, options ?? null)),
     // Geometry and visibility are fire-and-forget: a resize drag emits them at
     // animation-frame rate and must never queue behind an invoke round trip.
-    syncHost: (request) => ipcRenderer.send(IPC_CHANNELS.AI_VIEW_SYNC_HOST, request),
+    syncHost: (request) => typedSend(IPC_CHANNELS.AI_VIEW_SYNC_HOST, request),
     onEvent: (eventCallback) => onEvent(IPC_CHANNELS.AI_VIEW_EVENT, eventCallback)
   },
 
   toastOverlay: {
     available: true,
     // The store stays in the main renderer; the overlay is a presentation mirror.
-    sync: (state) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_SYNC, state),
-    resize: (height) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_RESIZE, height),
-    interaction: (isPaused) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, isPaused),
-    intent: (intent) => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_INTENT, intent),
-    requestState: () => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_REQUEST_STATE),
-    notifyReady: () => ipcRenderer.send(IPC_CHANNELS.TOAST_OVERLAY_READY, true),
+    sync: (state) => typedSend(IPC_CHANNELS.TOAST_OVERLAY_SYNC, state),
+    resize: (height) => typedSend(IPC_CHANNELS.TOAST_OVERLAY_RESIZE, height),
+    interaction: (isPaused) => typedSend(IPC_CHANNELS.TOAST_OVERLAY_INTERACTION, isPaused),
+    intent: (intent) => typedSend(IPC_CHANNELS.TOAST_OVERLAY_INTENT, intent),
+    requestState: () => typedSend(IPC_CHANNELS.TOAST_OVERLAY_REQUEST_STATE),
+    notifyReady: () => typedSend(IPC_CHANNELS.TOAST_OVERLAY_READY, true),
     onState: (stateCallback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_STATE, stateCallback),
     onReady: (readyCallback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_READY, readyCallback),
     onIntent: (intentCallback) => onEvent(IPC_CHANNELS.TOAST_OVERLAY_INTENT, intentCallback),
@@ -185,7 +185,7 @@ const electronApi: ElectronApi = {
   },
 
   log: (level, message, timestamp) => {
-    ipcRenderer.send(IPC_CHANNELS.LOGGER_LOG, { level, message, timestamp })
+    typedSend(IPC_CHANNELS.LOGGER_LOG, { level, message, timestamp })
   }
 }
 

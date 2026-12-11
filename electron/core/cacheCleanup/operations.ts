@@ -15,6 +15,7 @@ import {
   tryBeginPartitionCleanup
 } from '../livePartitionRegistry.js'
 import { Logger } from '../logger.js'
+import { getPartitionDirectoryName } from '../partitionPaths.js'
 import { deleteBatch } from './cacheCleanupHelpers.js'
 
 const {
@@ -122,9 +123,8 @@ async function trimPartitionCache(
   }
 
   try {
-    const dirs = SAFE_CACHE_DIRS.map((dir) =>
-      path.join(userDataPath, 'Partitions', partitionKey, dir)
-    )
+    const dirName = getPartitionDirectoryName(partitionKey)
+    const dirs = SAFE_CACHE_DIRS.map((dir) => path.join(userDataPath, 'Partitions', dirName, dir))
     const sizes = await Promise.all(dirs.map((dir) => getDirectorySize(dir)))
     let currentSize = sizes.reduce((total, size) => total + size.totalBytes, 0)
     const files = (await Promise.all(dirs.map((dir) => collectExpiredFiles(dir, userDataPath, 0))))
@@ -190,6 +190,8 @@ async function enforceSizeLimits(
     .map(([key, size]) => ({ key, size, category: getActivityCategory(key) }))
     .sort(compareEvictionPriority)
 
+  const remainingSizes = new Map(partitionEntries.map(({ key, size }) => [key, size]))
+
   // 1. Önce limiti aşan partition'ları hedefle (soğuk öncelikli)
   for (const { key, size } of partitionEntries) {
     if (bytesToFree <= 0) break
@@ -210,6 +212,7 @@ async function enforceSizeLimits(
     totalFreed += result.freed
     totalErrors += result.errors
     bytesToFree -= result.freed
+    remainingSizes.set(key, Math.max(0, (remainingSizes.get(key) ?? size) - result.freed))
   }
 
   // 2. Hala fazla varsa, tüm partition'lardan soğuk öncelikli tam temizlik
@@ -219,8 +222,8 @@ async function enforceSizeLimits(
       // Aktif partition'lar için sadece %50'sini hedefle, soğuk/pasif için tamamı
       const cat = getActivityCategory(key)
       const isAggressiveCleanup = cat === 'cold' || cat === 'passive'
-      const target = isAggressiveCleanup ? 0 : Math.floor(breakdown.partitionCaches[key] * 0.5)
-      const current = breakdown.partitionCaches[key]
+      const current = remainingSizes.get(key) ?? breakdown.partitionCaches[key]
+      const target = isAggressiveCleanup ? 0 : Math.floor(current * 0.5)
       // Aktif ve zaten küçükse atla
       if (!isAggressiveCleanup && current < 20 * 1024 * 1024) continue
       Logger.info(

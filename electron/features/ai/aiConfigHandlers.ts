@@ -422,7 +422,7 @@ export function registerAiConfigHandlers() {
       const configMap = await readAiConfigMap()
       if (!hostname) return success(configMap)
       const resolved = resolveConfigForHostname(configMap, hostname)
-      if (!resolved) return failure('not_found', 'Config not found')
+      if (!resolved) return success(null)
       return success(resolved)
     },
     hasTrustedIpcSender,

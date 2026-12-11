@@ -48,8 +48,12 @@ describe('resolveExternalLink', () => {
 
   it('refuses hosts that address the local machine rather than the internet', () => {
     expect(resolveExternalLink('https://127.0.0.1').allowed).toBe(false)
+    expect(resolveExternalLink('https://127.0.0.1./').allowed).toBe(false)
     expect(resolveExternalLink('https://localhost').allowed).toBe(false)
+    expect(resolveExternalLink('https://localhost./').allowed).toBe(false)
+    expect(resolveExternalLink('https://sub.localhost/').allowed).toBe(false)
     expect(resolveExternalLink('https://[::1]/').allowed).toBe(false)
+    expect(resolveExternalLink('https://[::ffff:127.0.0.1]/').allowed).toBe(false)
     expect(resolveExternalLink('https://intranet').allowed).toBe(false)
   })
 

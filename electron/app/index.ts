@@ -5,6 +5,7 @@ import path from 'path'
 import { registerCleanup, runCleanup } from '../core/appCleanup.js'
 import { runStartupCleanup } from '../core/cacheCleanup/index.js'
 import { startCacheScheduler, stopCacheScheduler } from '../core/cacheScheduler.js'
+import { hasTrustedIpcSender } from '../core/ipcSecurity.js'
 import { createIssueLogReport, flushToDisk, initLogger, Logger } from '../core/logger.js'
 import { initUpdater } from '../core/updater.js'
 import { disposeAiViewHandlers } from '../features/ai-view/aiViewHandlers.js'
@@ -158,8 +159,7 @@ function armShellPdfDelivery(window: BrowserWindow | null): void {
 // the current main window is ignored so a managed view cannot mark the shell
 // listener ready on the window's behalf.
 ipcMain.on(APP_CONFIG.IPC_CHANNELS.SHELL_PDF_READY, (event) => {
-  const mainWindow = getMainWindow()
-  if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
+  if (!hasTrustedIpcSender(event)) {
     return
   }
   if (shellReadyFlush) {
