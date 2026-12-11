@@ -1234,4 +1234,26 @@ describe('the extension worker', () => {
     // "ok" would let the popup claim that the whole transfer succeeded.
     expect(response).toMatchObject({ success: false, result: 'partial' })
   })
+
+  it('preserves queued cookie changes for other sites during a single-site sync_now', async () => {
+    const worker = createHarness({
+      cookies: [createCookie(), createCookie({ name: 'sessionKey', domain: '.claude.ai' })],
+      bridge: {
+        targets: [
+          { siteId: 'chatgpt', label: 'ChatGPT', cookieDomains: ['.chatgpt.com'] },
+          { siteId: 'claude', label: 'Claude', cookieDomains: ['.claude.ai'] }
+        ]
+      }
+    })
+    await worker.settle()
+
+    await worker.send({ type: 'set_auto_sync', enabled: false })
+    worker.fireCookieChange({ domain: '.claude.ai', name: 'sessionKey', value: 'v2' })
+    await worker.settle()
+    expect(worker.read<string[]>('[...changedDomains]')).toEqual(['.claude.ai'])
+
+    const response = await worker.send({ type: 'sync_now', targetId: 'chatgpt' })
+    expect(response).toMatchObject({ success: true })
+    expect(worker.read<string[]>('[...changedDomains]')).toEqual(['.claude.ai'])
+  })
 })

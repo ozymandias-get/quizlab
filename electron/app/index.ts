@@ -9,6 +9,7 @@ import { hasTrustedIpcSender } from '../core/ipcSecurity.js'
 import { createIssueLogReport, flushToDisk, initLogger, Logger } from '../core/logger.js'
 import { initUpdater } from '../core/updater.js'
 import { disposeAiViewHandlers } from '../features/ai-view/aiViewHandlers.js'
+import { destroyAllAiViews } from '../features/ai-view/aiWebContentsViewManager.js'
 import {
   clearAllPdfPaths,
   registerPdfProtocol,
@@ -130,6 +131,11 @@ function armShellPdfDelivery(window: BrowserWindow | null): void {
   window.webContents.on('did-finish-load', () => {
     if (!isShellRendererReady) armFallback()
   })
+  window.webContents.on('did-stop-loading', () => {
+    // If SHELL_PDF_READY arrived before loading finished, deliverShellPdfPaths
+    // re-queued the paths; flush them as soon as the main frame stops loading.
+    if (isShellRendererReady) flushPendingShellPdfPaths()
+  })
 
   // The renderer sends the ready signal from the effect that installs the
   // listener, so this is the real guarantee. The timer is only a fallback for
@@ -152,6 +158,9 @@ function armShellPdfDelivery(window: BrowserWindow | null): void {
     // A crashed/reloaded renderer cannot run its clipboard `finally`; release
     // any images it left behind before the next window inherits the ledger.
     void resetClipboardSnapshots()
+    // On macOS closing the main window does not trigger `before-quit`; destroy
+    // managed guest views so they do not stay alive until the next activate.
+    void destroyAllAiViews()
   })
 }
 
@@ -212,6 +221,7 @@ app.commandLine.appendSwitch('log-level', '3')
 app.commandLine.appendSwitch('high-dpi-support', '1')
 
 let shouldQuitAfterCleanup = false
+let isQuitRequested = false
 
 async function initializeApp() {
   initLogger({ userDataPath: app.getPath('userData'), logToDisk: true })
@@ -286,12 +296,13 @@ app.on('activate', async () => {
 })
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
+  if (process.platform !== 'darwin' || (isQuitRequested && shouldQuitAfterCleanup)) {
     app.quit()
   }
 })
 
 app.on('before-quit', (event) => {
+  isQuitRequested = true
   if (shouldQuitAfterCleanup) return
   event.preventDefault()
   void (async () => {

@@ -179,11 +179,12 @@ export function cleanupCdpUploadsForView(viewId: string): void {
   }
 }
 
-export function cleanupAllCdpUploads(): void {
+export async function cleanupAllCdpUploads(): Promise<void> {
   if (sweepTimer) {
     clearInterval(sweepTimer)
     sweepTimer = null
   }
   hasSweptOrphans = false
-  for (const lease of uploads.values()) void deleteLease(lease)
+  const pending = [...uploads.values()]
+  await Promise.allSettled(pending.map((lease) => deleteLease(lease)))
 }

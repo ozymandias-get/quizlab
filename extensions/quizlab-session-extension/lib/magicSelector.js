@@ -606,6 +606,18 @@ async function startSelectorLearning(tabId) {
   const target = await resolveSelectorTarget(tabId, 'pair')
   if (target.error) return { success: false, error: target.error }
 
+  const previous = selectorSessions.filter((session) => session.tabId === tabId)
+  let hasCancelledPrevious = false
+  for (const session of previous) {
+    if (session.state !== 'saved' && session.state !== 'cancelled') {
+      session.state = 'cancelled'
+      hasCancelledPrevious = true
+    }
+  }
+  if (hasCancelledPrevious) {
+    await persistSelectorSessions()
+  }
+
   let injection = null
   try {
     injection = await chrome.scripting.executeScript({
@@ -639,8 +651,18 @@ async function startSelectorLearning(tabId) {
   try {
     await sendSelectorInit(tabId, initMessage, session.documentId)
   } catch (error) {
-    await updateSelectorSession(sessionId, { state: 'failed', outcome: 'cannot_inject' })
-    return { success: false, error: 'cannot_inject', detail: errorMessage(error) }
+    const detail = errorMessage(error)
+    if (session.documentId) {
+      try {
+        await chrome.tabs.sendMessage(tabId, initMessage)
+      } catch (fallbackError) {
+        await updateSelectorSession(sessionId, { state: 'failed', outcome: 'cannot_inject' })
+        return { success: false, error: 'cannot_inject', detail: errorMessage(fallbackError) }
+      }
+    } else {
+      await updateSelectorSession(sessionId, { state: 'failed', outcome: 'cannot_inject' })
+      return { success: false, error: 'cannot_inject', detail }
+    }
   }
 
   return { success: true, sessionId, hostname: target.host }

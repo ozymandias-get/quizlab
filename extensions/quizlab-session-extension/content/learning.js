@@ -34,6 +34,27 @@
     '[data-message-author-role="user"], [data-testid*="user-message" i], [data-testid*="human-message" i], [class*="user-message" i], [class*="human-message" i]'
 
   let active = null
+  let messageListener = null
+
+  function removeMessageListener() {
+    if (!messageListener) return
+    try {
+      chrome.runtime.onMessage.removeListener(messageListener)
+    } catch {
+      // Listener already dropped.
+    }
+    messageListener = null
+  }
+
+  for (const cleanupName of ['__quizlabLearningCleanup', '__quizlabPickerCleanup']) {
+    if (typeof globalThis[cleanupName] === 'function') {
+      try {
+        globalThis[cleanupName]()
+      } catch {
+        // Ignore cleanup failure from previous instance.
+      }
+    }
+  }
 
   const { elementOf, isUserEvent } = globalThis.QuizlabPickerDom
 
@@ -542,14 +563,14 @@
         input: { ...inputBundle, sourceUrl },
         button: { ...buttonBundle, sourceUrl },
         sourceUrl,
-        behavioral: evidence,
         discovery: {
           stage: 'behavioral',
           confidence: (attempt.inputEvidence && attempt.inputEvidence.score) || 0,
           buttonConfidence: (attempt.buttonEvidence && attempt.buttonEvidence.score) || 0,
           pairScore: (attempt.pairEvidence && attempt.pairEvidence.score) || 0,
           inputGap: (attempt.inputEvidence && attempt.inputEvidence.scoreGap) || 0,
-          buttonGap: (attempt.buttonEvidence && attempt.buttonEvidence.scoreGap) || 0
+          buttonGap: (attempt.buttonEvidence && attempt.buttonEvidence.scoreGap) || 0,
+          behavioral: evidence
         }
       }
     })
@@ -770,16 +791,25 @@
     current.listeners.push([window, 'beforeunload', onUnload, undefined])
   }
 
-  globalThis.__quizlabLearningCleanup = () => stopActive('cleanup')
+  function teardown() {
+    stopActive('cleanup')
+    removeMessageListener()
+    if (globalThis.__quizlabLearningCleanup === teardown) {
+      delete globalThis.__quizlabLearningCleanup
+    }
+  }
+
+  globalThis.__quizlabLearningCleanup = teardown
 
   if (chrome.runtime?.onMessage?.addListener) {
-    chrome.runtime.onMessage.addListener((message) => {
+    messageListener = (message) => {
       if (!message || typeof message !== 'object') return
       if (message.type !== 'quizlab_selector_learn') return
       const sessionId = typeof message.sessionId === 'string' ? message.sessionId : ''
       if (!sessionId) return
       if (message.startHref && message.startHref !== location.href) return
       start({ sessionId })
-    })
+    }
+    chrome.runtime.onMessage.addListener(messageListener)
   }
 })()

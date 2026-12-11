@@ -406,10 +406,25 @@ async function sendCookiesToApp(options) {
   if (typeof settings.changedDomain === 'string' && settings.changedDomain) {
     changedDomainsForSend.add(settings.changedDomain)
   }
-  changedDomains.clear()
-  // A change that arrived while the list was being fetched stays queued and
-  // is written back with the rest of the queue.
-  await persistChangedDomains()
+  if (!settings.targetId) {
+    changedDomains.clear()
+    // A change that arrived while the list was being fetched stays queued and
+    // is written back with the rest of the queue.
+    await persistChangedDomains()
+  } else {
+    const scopedTarget = list.targets.find((target) => target.siteId === settings.targetId)
+    if (scopedTarget) {
+      let hasRemovedScopedDomain = false
+      for (const domain of changedDomainsForSend) {
+        if (targetCoversDomain(scopedTarget, domain) && changedDomains.delete(domain)) {
+          hasRemovedScopedDomain = true
+        }
+      }
+      if (hasRemovedScopedDomain) {
+        await persistChangedDomains()
+      }
+    }
+  }
 
   if (list.outdated) {
     await reportOutdatedOnce(list, port, secret)
@@ -479,11 +494,17 @@ async function sendCookiesToApp(options) {
     list.configVersion !== lastConfigVersion ||
     fingerprint !== targetsFingerprint(knownTargets)
 
-  if (hasChanged || settings.forceAll === true || settings.resync === true) {
+  if (
+    hasChanged ||
+    (!settings.targetId && settings.forceAll === true) ||
+    settings.resync === true
+  ) {
     // The app asked for something else than it did the last time: a site whose
     // packet did not fit gets another chance, because the user may have
     // changed something in the app.
     tooLargeSiteIds.clear()
+  } else if (settings.targetId && settings.forceAll === true) {
+    tooLargeSiteIds.delete(settings.targetId)
   }
 
   // The sites that have to be pushed: the ones the app refused, the ones the

@@ -12,7 +12,7 @@ import { discoverSelectorsForHost } from '../ai/selectorAutoDiscovery.js'
 import { resetToastOverlayForRendererReload } from '../toast-overlay/toastOverlayView.js'
 import { applyImageViaCdp } from './aiViewCdpImage.js'
 import { applyTextViaCdp } from './aiViewCdpText.js'
-import { releaseCdpUpload } from './aiViewCdpUploads.js'
+import { cleanupAllCdpUploads, releaseCdpUpload } from './aiViewCdpUploads.js'
 import {
   parseCdpImageRequest,
   parseCdpReleaseRequest,
@@ -391,4 +391,5 @@ function watchForRendererReloads(): void {
 export async function disposeAiViewHandlers(): Promise<void> {
   setAiViewEventSink(null)
   await destroyAllAiViews()
+  await cleanupAllCdpUploads()
 }

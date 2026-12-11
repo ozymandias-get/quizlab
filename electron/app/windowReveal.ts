@@ -56,12 +56,18 @@ export function configureWindowReveal(options: ConfigureWindowRevealOptions): ()
   } = options
 
   let revealTimer: NodeJS.Timeout | null = null
+  const scheduledTimers = new Set<NodeJS.Timeout>()
   let hasRevealedMainWindow = false
 
   const clearRevealTimer = () => {
-    if (!revealTimer) return
-    clearTimeout(revealTimer)
-    revealTimer = null
+    if (revealTimer) {
+      clearTimeout(revealTimer)
+      revealTimer = null
+    }
+    for (const timer of scheduledTimers) {
+      clearTimeout(timer)
+    }
+    scheduledTimers.clear()
   }
 
   const revealMainWindow = (reason: RevealReason) => {
@@ -86,7 +92,12 @@ export function configureWindowReveal(options: ConfigureWindowRevealOptions): ()
   }
 
   const scheduleReveal = (reason: 'dom-ready' | 'did-finish-load', delayMs: number) => {
-    setTimeout(() => revealMainWindow(reason), delayMs)
+    if (hasRevealedMainWindow) return
+    const timer = setTimeout(() => {
+      scheduledTimers.delete(timer)
+      revealMainWindow(reason)
+    }, delayMs)
+    scheduledTimers.add(timer)
   }
 
   revealTimer = setTimeout(() => {

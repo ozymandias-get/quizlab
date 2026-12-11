@@ -168,7 +168,7 @@ export async function showDisplayMediaPicker(
       }
       detachListeners()
       const idx = typeof index === 'number' ? index : Number(index)
-      if (!Number.isFinite(idx) || idx < 0 || idx >= sources.length) {
+      if (!Number.isInteger(idx) || idx < 0 || idx >= sources.length) {
         finish(null)
       } else {
         finish(idx)
@@ -216,6 +216,7 @@ export async function showDisplayMediaPicker(
         const BATCH_SIZE = 4
         const serialized: Array<{ id: string; name: string; thumbnailDataUrl: string }> = []
         for (let i = 0; i < sources.length; i += BATCH_SIZE) {
+          if (win.isDestroyed() || isSettled) return
           const batch = sources.slice(i, i + BATCH_SIZE)
           for (const s of batch) {
             // PERFORMANCE: Resize thumbnails to a maximum of 150px wide before

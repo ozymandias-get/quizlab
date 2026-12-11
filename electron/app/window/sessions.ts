@@ -72,9 +72,11 @@ async function handleDisplayMediaRequest(
 }
 
 let haveSessionsBeenConfigured = false
+let registeredMainWindowResolver: MainWindowResolver | null = null
 const configuredAiPartitions = new Set<string>()
 
-const defaultMainWindowResolver: MainWindowResolver = () => BrowserWindow.getFocusedWindow()
+const defaultMainWindowResolver: MainWindowResolver = () =>
+  BrowserWindow.getFocusedWindow() ?? registeredMainWindowResolver?.() ?? null
 
 /** Chromium reports the requesting frame; anything unusable falls back to a deny. */
 function toPolicyRequest(
@@ -158,6 +160,7 @@ export function setupAiSession(
 }
 
 export function setupSessions(getMainWindow: MainWindowResolver) {
+  registeredMainWindowResolver = getMainWindow
   if (haveSessionsBeenConfigured) return
 
   try {

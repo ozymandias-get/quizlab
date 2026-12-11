@@ -555,19 +555,21 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   } else if (alarm.name === HEARTBEAT_ALARM) {
     // The heartbeat polls the site list of the bridge it knows. It only
     // pushes when the app asked for something else than it did the last time.
-    const requestCode = bridgeSecret
-    void queueSend({}).then((result) => {
-      // A result produced while the pairing probe runs — or with a code the
-      // worker no longer holds — says nothing about the current pairing. A
-      // wrong code or a re-pairing must not disconnect a working extension.
-      if (isPairingInFlight || requestCode !== bridgeSecret) return
-      if (result === SYNC_REVOKED) return
-      if (result === SYNC_UNREACHABLE || result === SYNC_UNAUTHORIZED) {
-        // Re-enter scan mode when the bridge is gone so the reconnect loop
-        // keeps running instead of silently stopping the session sync.
-        if (result === SYNC_UNAUTHORIZED) void setPairingInvalid(true)
-        void enterScanMode()
-      }
+    void stateReady.then(() => {
+      const requestCode = bridgeSecret
+      return queueSend({}).then((result) => {
+        // A result produced while the pairing probe runs — or with a code the
+        // worker no longer holds — says nothing about the current pairing. A
+        // wrong code or a re-pairing must not disconnect a working extension.
+        if (isPairingInFlight || requestCode !== bridgeSecret) return
+        if (result === SYNC_REVOKED) return
+        if (result === SYNC_UNREACHABLE || result === SYNC_UNAUTHORIZED) {
+          // Re-enter scan mode when the bridge is gone so the reconnect loop
+          // keeps running instead of silently stopping the session sync.
+          if (result === SYNC_UNAUTHORIZED) void setPairingInvalid(true)
+          void enterScanMode()
+        }
+      })
     })
   }
 })
@@ -658,6 +660,7 @@ function applyWakeUpFilter() {
   isWakeUpRegistered = true
   try {
     chrome.webNavigation.onCompleted.removeListener(onNavigationCompleted)
+    if (hosts.length === 0) return
     chrome.webNavigation.onCompleted.addListener(onNavigationCompleted, {
       url: hosts.map((host) => ({ hostSuffix: host }))
     })
@@ -703,7 +706,22 @@ if (chrome.runtime?.onMessage?.addListener) {
       return true
     }
     if (message?.type === 'sync_now') {
-      queueSend({ forceAll: true, targetId: message.targetId })
+      void (async () => {
+        let result = await queueSend({ forceAll: true, targetId: message.targetId })
+        if (result === SYNC_UNREACHABLE) {
+          const scanResult = await scanForBridge({ force: true })
+          if (
+            scanResult === SYNC_UNREACHABLE ||
+            scanResult === SYNC_REVOKED ||
+            scanResult === SYNC_UNAUTHORIZED
+          ) {
+            result = scanResult
+          } else {
+            result = await queueSend({ forceAll: true, targetId: message.targetId })
+          }
+        }
+        return result
+      })()
         .then((result) =>
           sendResponse({ success: result === SYNC_OK, result, autoSync: isAutoSyncEnabled })
         )
@@ -842,8 +860,8 @@ if (chrome.runtime?.onMessage?.addListener) {
     if (message?.type === 'selector_learned_pair') {
       handleSelectorPickResult({ ...message, type: 'selector_pick_result', field: 'pair' }, sender)
         .then((response) => sendResponse(response))
-        .catch(() =>
-          sendResponse({ ok: false, state: SELECTOR_UNREACHABLE, message: errorMessage(null) })
+        .catch((error) =>
+          sendResponse({ ok: false, state: SELECTOR_UNREACHABLE, message: errorMessage(error) })
         )
       return true
     }

@@ -129,6 +129,12 @@ async function getLatestRelease(): Promise<LatestReleaseResult> {
         response.on('data', (chunk) => {
           data += chunk
         })
+        response.on('error', (error) => {
+          settle({ error: error.message })
+        })
+        response.on('aborted', () => {
+          settle({ error: 'Fallback response aborted' })
+        })
         response.on('end', () => {
           try {
             if (response.statusCode !== 200) {

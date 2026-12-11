@@ -90,11 +90,13 @@
     messageListener = null
   }
 
-  if (globalThis.__quizlabPickerCleanup) {
-    try {
-      globalThis.__quizlabPickerCleanup()
-    } catch {
-      // Ignore cleanup failure from previous instance.
+  for (const cleanupName of ['__quizlabPickerCleanup', '__quizlabLearningCleanup']) {
+    if (typeof globalThis[cleanupName] === 'function') {
+      try {
+        globalThis[cleanupName]()
+      } catch {
+        // Ignore cleanup failure from previous instance.
+      }
     }
   }
 
