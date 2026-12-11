@@ -68,7 +68,11 @@ const { getElectronApi } = await import('@shared/lib/electronApi')
 const { usePdfWorkspaceState } = await import('@app/hooks/usePdfWorkspaceState')
 
 describe('usePdfWorkspaceState', () => {
-  const defaultParams = { isInteractionBlocked: false, isPanelResizing: false }
+  const defaultParams = {
+    isInteractionBlocked: false,
+    isPanelResizing: false,
+    confirmFileMismatch: vi.fn(async () => true)
+  }
 
   beforeEach(() => {
     vi.clearAllMocks()

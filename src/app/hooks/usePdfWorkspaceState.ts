@@ -9,11 +9,20 @@ import { useTranslation } from 'react-i18next'
 interface UsePdfWorkspaceStateParams {
   isInteractionBlocked: boolean
   isPanelResizing: boolean
+  /**
+   * Asks the user whether a relink target with a different name should open.
+   *
+   * Injected rather than called directly: the app owns one themed confirm
+   * dialog, and a native `window.confirm` would block the renderer thread and
+   * ignore the theme.
+   */
+  confirmFileMismatch: (message: string) => Promise<boolean>
 }
 
 export function usePdfWorkspaceState({
   isInteractionBlocked,
-  isPanelResizing
+  isPanelResizing,
+  confirmFileMismatch
 }: UsePdfWorkspaceStateParams) {
   const { t } = useTranslation()
   const {
@@ -64,7 +73,7 @@ export function usePdfWorkspaceState({
           target.name.toLowerCase().includes(result.name.toLowerCase().replace('.pdf', ''))
 
         if (!hasNameMatch) {
-          const isConfirmed = window.confirm(
+          const isConfirmed = await confirmFileMismatch(
             t('relink_file_mismatch')
               .replace('{original}', target.name)
               .replace('{new}', result.name)
@@ -93,7 +102,7 @@ export function usePdfWorkspaceState({
         return false
       }
     },
-    [upsertLastReadingInfo, clearLastReading, openPdfInTab, t]
+    [upsertLastReadingInfo, clearLastReading, openPdfInTab, t, confirmFileMismatch]
   )
 
   const leftPanelProps = useMemo(

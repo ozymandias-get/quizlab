@@ -34,12 +34,29 @@ import type { SelectorEntry, ValidationState } from '../types'
 
 interface UseSelectorsTabControllerOptions {
   onCloseSettings?: () => void
+  /**
+   * The confirmation port of the settings surface.
+   *
+   * Required on purpose: the themed confirm dialog belongs to the tab that
+   * renders it, and a native `window.confirm` would block the renderer thread
+   * and ignore the theme.
+   */
+  confirm: (options: {
+    title: string
+    description?: string
+    confirmLabel?: string
+    cancelLabel?: string
+    variant?: 'default' | 'destructive'
+  }) => Promise<boolean>
 }
 
 /** How long an auto-opened platform tab may take to become testable. */
 const OPEN_TAB_TEST_TIMEOUT_MS = 15_000
 
-export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabControllerOptions) {
+export function useSelectorsTabController({
+  onCloseSettings,
+  confirm
+}: UseSelectorsTabControllerOptions) {
   const { tabs } = useAiTabsList()
   const { activeTabId, currentAI } = useAiTabFocus()
   const { getContentController } = useAiContent()
@@ -58,7 +75,11 @@ export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabCo
 
   const handleDeleteSelectors = useCallback(
     async (hostname: string) => {
-      if (!confirm(t('confirm_delete_selectors'))) {
+      const isConfirmed = await confirm({
+        title: t('confirm_delete_selectors'),
+        variant: 'destructive'
+      })
+      if (!isConfirmed) {
         return
       }
 
@@ -69,7 +90,7 @@ export function useSelectorsTabController({ onCloseSettings }: UseSelectorsTabCo
         showError('toast_ai_config_delete_failed')
       }
     },
-    [deleteConfig, t, showError]
+    [confirm, deleteConfig, t, showError]
   )
 
   const handleSubmitModeChange = useCallback(

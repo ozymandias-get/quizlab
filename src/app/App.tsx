@@ -1,4 +1,5 @@
 import ToastContainer from '@app/components/Toast/ToastContainer'
+import { ConfirmDialog } from '@app/components/ui/confirm-dialog'
 import MainWorkspace from '@app/ui/MainWorkspace'
 import SettingsModalHost from '@app/ui/SettingsModalHost'
 import { useLanguage } from '@shared/stores/languageStore'
@@ -30,6 +31,7 @@ import { useAppToolActions, useAppToolQueueState, useAppToolScreenshotState } fr
 import { useAiTabsSliceState, useAiViewRequestNonce } from '@app/providers/ai-context'
 import { resolveSendOutcome } from '@app/ui/aiSendComposer/sendOutcome'
 import { useManagedViewRetirement } from '@shared/hooks/aiContent/managedViewLifecycle'
+import { useConfirmDialog } from '@shared/hooks/useConfirmDialog'
 
 function App() {
   // Önbellek boyutunu izler ve %80 eşiği aşıldığında kullanıcıya uyarı toast'ı gösterir.
@@ -60,10 +62,17 @@ function App() {
     focus
   } = useAppShellState()
 
+  const { confirm, props: confirmProps } = useConfirmDialog()
+  const confirmFileMismatch = useCallback(
+    (message: string) => confirm({ title: message }),
+    [confirm]
+  )
+
   const { leftPanelProps, readingProps, rootDragHandlers, isInteractionBlocked, isPanelResizing } =
     usePdfWorkspaceState({
       isInteractionBlocked: panelResize.isResizing,
-      isPanelResizing: panelResize.isResizing
+      isPanelResizing: panelResize.isResizing,
+      confirmFileMismatch
     })
 
   // Windows Explorer sağ-tık "QuizLab ile Aç" ile gelen PDF'leri karşıla.
@@ -193,6 +202,8 @@ function App() {
       </Suspense>
 
       <ScreenshotToolLayer />
+
+      <ConfirmDialog {...confirmProps} />
 
       {!isOnboardingDone && (
         <Suspense fallback={null}>

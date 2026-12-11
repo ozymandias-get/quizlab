@@ -67,15 +67,14 @@ const entry = {
   config: { input: '#i', button: '#b', submitMode: 'mixed' }
 } as never
 
-const stubConfirm = (value: boolean) =>
-  vi.stubGlobal(
-    'confirm',
-    vi.fn(() => value)
-  )
+const confirmPort = vi.fn(async (_options: unknown) => true)
+const setConfirmAnswer = (value: boolean) => confirmPort.mockResolvedValue(value)
 
 describe('useSelectorsTabController', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    confirmPort.mockReset()
+    confirmPort.mockResolvedValue(true)
     mocked.currentAI = 'gemini'
     mocked.activeTabId = 'tab-gemini'
     mocked.contentController = {
@@ -87,8 +86,8 @@ describe('useSelectorsTabController', () => {
   })
 
   it('aborts delete when user does not confirm', async () => {
-    stubConfirm(false)
-    const { result } = renderHook(() => useSelectorsTabController({}))
+    setConfirmAnswer(false)
+    const { result } = renderHook(() => useSelectorsTabController({ confirm: confirmPort }))
 
     await act(async () => {
       await result.current.handleDeleteSelectors('site.com')
@@ -98,9 +97,9 @@ describe('useSelectorsTabController', () => {
   })
 
   it('logs delete errors without throwing', async () => {
-    stubConfirm(true)
+    setConfirmAnswer(true)
     mocked.deleteConfig.mockRejectedValueOnce(new Error('delete-failed'))
-    const { result } = renderHook(() => useSelectorsTabController({}))
+    const { result } = renderHook(() => useSelectorsTabController({ confirm: confirmPort }))
 
     await act(async () => {
       await result.current.handleDeleteSelectors('site.com')
@@ -110,7 +109,7 @@ describe('useSelectorsTabController', () => {
   })
 
   it('normalizes invalid submit mode to mixed', async () => {
-    const { result } = renderHook(() => useSelectorsTabController({}))
+    const { result } = renderHook(() => useSelectorsTabController({ confirm: confirmPort }))
 
     await act(async () => {
       await result.current.handleSubmitModeChange('site.com', 'invalid' as never)
@@ -126,7 +125,7 @@ describe('useSelectorsTabController', () => {
   })
 
   it('opens the platform workspace and resets its validation state', async () => {
-    const { result } = renderHook(() => useSelectorsTabController({}))
+    const { result } = renderHook(() => useSelectorsTabController({ confirm: confirmPort }))
     await act(async () => {
       result.current.handleOpenSite('gemini')
     })
@@ -136,7 +135,7 @@ describe('useSelectorsTabController', () => {
   })
 
   it('shows warning when selector entry is missing', async () => {
-    const { result } = renderHook(() => useSelectorsTabController({}))
+    const { result } = renderHook(() => useSelectorsTabController({ confirm: confirmPort }))
     await act(async () => {
       await result.current.handleTestSelectors('gemini', null, 'card-a')
     })
@@ -149,7 +148,7 @@ describe('useSelectorsTabController', () => {
 
   it('opens the platform tab and parks the test instead of failing immediately', async () => {
     mocked.currentAI = 'chatgpt'
-    const { result } = renderHook(() => useSelectorsTabController({}))
+    const { result } = renderHook(() => useSelectorsTabController({ confirm: confirmPort }))
 
     await act(async () => {
       await result.current.handleTestSelectors('gemini', entry, 'card-b')
@@ -165,7 +164,9 @@ describe('useSelectorsTabController', () => {
 
   it('runs the parked test once the opened tab becomes active', async () => {
     mocked.currentAI = 'chatgpt'
-    const { result, rerender } = renderHook(() => useSelectorsTabController({}))
+    const { result, rerender } = renderHook(() =>
+      useSelectorsTabController({ confirm: confirmPort })
+    )
 
     await act(async () => {
       await result.current.handleTestSelectors('gemini', entry, 'card-open')
@@ -200,7 +201,7 @@ describe('useSelectorsTabController', () => {
       error: 'selector_not_found',
       diagnostics: { matched: 0 }
     })
-    const { result } = renderHook(() => useSelectorsTabController({}))
+    const { result } = renderHook(() => useSelectorsTabController({ confirm: confirmPort }))
 
     await act(async () => {
       await result.current.handleTestSelectors('gemini', entry, 'card-c')
@@ -221,7 +222,7 @@ describe('useSelectorsTabController', () => {
 
   it('handles missing script and execute errors with toast + logger', async () => {
     mocked.generateValidateSelectorsScript.mockResolvedValueOnce('')
-    const { result } = renderHook(() => useSelectorsTabController({}))
+    const { result } = renderHook(() => useSelectorsTabController({ confirm: confirmPort }))
 
     await act(async () => {
       await result.current.handleTestSelectors('gemini', entry, 'card-d')

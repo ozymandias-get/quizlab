@@ -66,7 +66,10 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
 
   const { confirm, props: confirmProps } = useConfirmDialog()
   const sessions = useSiteSessionsState()
-  const selectorsController = useSelectorsTabController({ onCloseSettings: onClose })
+  const selectorsController = useSelectorsTabController({
+    onCloseSettings: onClose,
+    confirm
+  })
   const googleSectionRef = useRef<HTMLDivElement>(null)
 
   const modelsList = useMemo(() => Object.values(aiSites).map((site) => site.id), [aiSites])
