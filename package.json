@@ -60,6 +60,7 @@
     },
     "files": [
       "dist/**/*",
+      "LICENSE",
       "!**/node_modules/**/*"
     ],
     "extraResources": [
@@ -145,8 +146,7 @@
     "electronLanguages": [
       "en-US",
       "tr"
-    ],
-    "afterPack": "scripts/after-pack.cjs"
+    ]
   },
   "keywords": [
     "electron",
