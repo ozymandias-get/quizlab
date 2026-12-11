@@ -136,6 +136,48 @@ describe('pdfProtocol handlers', () => {
     expect(result?.data.streamUrl).toContain('local-pdf://')
   })
 
+  it('keeps the permission of a live PDF when an idle entry expires', async () => {
+    // The registry stores the case-preserved path while the allowlist is keyed
+    // by its lower-cased form on Windows. Comparing the two representations
+    // directly made every live entry look dead, so the cleanup dropped the
+    // permission of a document that was still open.
+    const HOUR = 60 * 60 * 1000
+    const CLEANUP_TICK = 10 * 60 * 1000
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(0))
+      const { registerPdfProtocolHandlers, startPdfCleanupInterval } =
+        await import('../../../features/pdf/pdfProtocol.js')
+      registerPdfProtocolHandlers()
+      const select = getHandler(APP_CONFIG.IPC_CHANNELS.SELECT_PDF)
+      const stream = getHandler(APP_CONFIG.IPC_CHANNELS.GET_PDF_STREAM_URL)
+
+      showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/Outside/Stale.pdf'] })
+      await select?.({ sender: {} }, {})
+
+      // A day later: the first document is idle past the 24 h ceiling, the
+      // second one was just opened.
+      vi.setSystemTime(new Date(23 * HOUR))
+      showOpenDialog.mockResolvedValue({ canceled: false, filePaths: ['/Outside/Live.PDF'] })
+      await select?.({ sender: {} }, {})
+
+      vi.setSystemTime(new Date(25 * HOUR))
+      startPdfCleanupInterval()
+      await vi.advanceTimersByTimeAsync(CLEANUP_TICK)
+
+      const live = await stream?.({ sender: {} }, '/Outside/Live.PDF')
+      expect(live?.ok).toBe(true)
+
+      const stale = await stream?.({ sender: {} }, '/Outside/Stale.pdf')
+      expect(stale).toEqual({
+        ok: false,
+        error: { code: 'unauthorized', message: 'Pdf not in allowlist' }
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('accepts a valid PDF with a UTF-8 BOM before the header', async () => {
     showOpenDialog.mockResolvedValue({
       canceled: false,

@@ -145,7 +145,11 @@ function runCleanup() {
   }
 
   if (expiredCount > 0) {
-    const activePaths = new Set([...pdfRegistry.values()].map((d) => d.path))
+    // The allowlist is keyed by `normalizeAllowlistKey` (lower-cased on win32);
+    // the registry keeps the case-preserved path it was registered with. Both
+    // sides go through the same key here, or every Windows path with a capital
+    // letter looks dead and loses its permission.
+    const activePaths = new Set([...pdfRegistry.values()].map((d) => normalizeAllowlistKey(d.path)))
     for (const allowedPath of sessionAllowedPdfPaths) {
       if (!activePaths.has(allowedPath)) {
         sessionAllowedPdfPaths.delete(allowedPath)
