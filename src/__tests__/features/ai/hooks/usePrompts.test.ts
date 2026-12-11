@@ -218,10 +218,54 @@ describe('usePrompts', () => {
     })
 
     it('hydrates selected prompt id from localStorage on mount', () => {
-      localStorage.setItem(STORAGE_KEYS.SELECTED_PROMPT_ID, 'some-prompt-id')
+      const currentLang = useLanguage.getState().language
+      const promptId = `edu_summary_study_${currentLang}`
+      localStorage.setItem(STORAGE_KEYS.SELECTED_PROMPT_ID, promptId)
 
       const { result } = renderHook(() => usePrompts())
-      expect(result.current.selectedPromptId).toBe('some-prompt-id')
+      expect(result.current.selectedPromptId).toBe(promptId)
+      expect(result.current.activePromptText).toBeTruthy()
+    })
+
+    it('drops a persisted selection that no longer resolves to a prompt', () => {
+      // A stale id must not survive as an "attached" prompt the send never uses.
+      localStorage.setItem(STORAGE_KEYS.SELECTED_PROMPT_ID, 'some-removed-prompt-id')
+
+      const { result } = renderHook(() => usePrompts())
+      expect(result.current.selectedPromptId).toBeNull()
+      expect(result.current.activePromptText).toBeNull()
+    })
+  })
+
+  describe('when the UI language changes', () => {
+    it('follows a built-in selection to the same prompt in the new language', () => {
+      act(() => {
+        useLanguage.setState({ language: 'tr' })
+      })
+      localStorage.setItem(STORAGE_KEYS.SELECTED_PROMPT_ID, 'edu_summary_study_tr')
+      const { result } = renderHook(() => usePrompts())
+      expect(result.current.selectedPromptId).toBe('edu_summary_study_tr')
+
+      act(() => {
+        useLanguage.setState({ language: 'en' })
+      })
+
+      expect(result.current.selectedPromptId).toBe('edu_summary_study_en')
+      expect(result.current.activePromptText).toBe(
+        DEFAULT_PROMPTS.find((p) => p.id === 'edu_summary_study_en')?.text
+      )
+    })
+
+    it('clears a selection that has no variant in the new language', () => {
+      localStorage.setItem(STORAGE_KEYS.SELECTED_PROMPT_ID, 'custom_missing_tr')
+      const { result } = renderHook(() => usePrompts())
+
+      act(() => {
+        useLanguage.setState({ language: 'en' })
+      })
+
+      expect(result.current.selectedPromptId).toBeNull()
+      expect(result.current.activePromptText).toBeNull()
     })
   })
 })

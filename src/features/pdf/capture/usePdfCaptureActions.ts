@@ -384,7 +384,14 @@ export function usePdfCaptureActions({
             URL.revokeObjectURL(result.blobUrl)
             return
           }
-          onFullPageCapture(result.blobUrl, buildFullPageMeta(pageAtCaptureTime), actionPoint)
+          // Ownership of the blob URL passes with the hand-off; if the queue
+          // rejects the item the URL is still ours to revoke.
+          try {
+            onFullPageCapture(result.blobUrl, buildFullPageMeta(pageAtCaptureTime), actionPoint)
+          } catch (handoffError) {
+            URL.revokeObjectURL(result.blobUrl)
+            throw handoffError
+          }
         }
       } catch {
         if (isCurrentCapture()) showError('toast_capture_failed')

@@ -231,7 +231,13 @@ function AiSendComposer({
       if (target.closest(PORTAL_SURFACE_SELECTOR)) return
       // Açık bir modal (ör. temizleme onayı) kendi katmanını yönetir. Dock'un
       // kapanış animasyonu bu katmanı yarıda kaldırmamalı.
-      if (document.querySelector('[aria-modal="true"]')) return
+      //
+      // Odak modundaki kabuk da `aria-modal` taşır ve composer'ı kendi içine
+      // portallar; dock'u *içeren* bir katman dışarı tıklama sayılmaz, yoksa
+      // odak modunda panel hiç kapanmaz.
+      const modalSurface = document.querySelector('[aria-modal="true"]')
+      const isDockInsideModal = modalSurface?.contains(dockRef.current) ?? false
+      if (modalSurface && !isDockInsideModal) return
       // Dışarı tıklama kullanıcının odağını çalmasın: hap yalnızca görünür,
       // odak zorla taşınmaz.
       handleClose(false)

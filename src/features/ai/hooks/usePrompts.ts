@@ -3,7 +3,7 @@ import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { useLocalStorage, useLocalStorageString } from '@shared/hooks/useLocalStorage'
 import { useLanguage } from '@shared/stores/languageStore'
 
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 
 interface Prompt extends BasePrompt {
   isDefault?: boolean
@@ -51,6 +51,26 @@ export function usePrompts(): UsePromptsReturn {
     const prompt = allPrompts.find((p) => p.id === selectedPromptId)
     return prompt?.text || null
   }, [selectedPromptId, allPrompts])
+
+  /**
+   * Built-in prompt ids are language-scoped (`…_tr` / `…_en`), but the selection
+   * is persisted on its own. A language switch would otherwise leave a selection
+   * that no longer resolves: the composer keeps showing an attached instruction
+   * while the send goes out without it, with no message and no error.
+   *
+   * The selection follows the new language when that variant exists; otherwise it
+   * is cleared, so the UI and the payload agree again.
+   */
+  useEffect(() => {
+    if (!selectedPromptId) return
+    if (allPrompts.some((prompt) => prompt.id === selectedPromptId)) return
+    const baseId = /^(.*)_(?:tr|en)$/.exec(selectedPromptId)?.[1]
+    const languageVariant = baseId ? `${baseId}_${language}` : null
+    const replacement = languageVariant
+      ? allPrompts.find((prompt) => prompt.isDefault === true && prompt.id === languageVariant)
+      : undefined
+    setSelectedPromptId(replacement?.id ?? '')
+  }, [allPrompts, language, selectedPromptId, setSelectedPromptId])
 
   const addPrompt = useCallback(
     (text: string) => {
