@@ -99,7 +99,7 @@ function PdfRecentControls({
               onChange={onSearchQueryChange}
               aria-label={t('search_recent')}
             >
-              <SearchField.Group className="border-border/80 bg-default/40 focus-within:border-focus/60 focus-within:bg-default/60 h-8 w-full rounded-lg transition-colors">
+              <SearchField.Group className="border-border/80 bg-surface hover:border-border-secondary focus-within:border-border-tertiary h-8 w-full rounded-lg transition-colors">
                 <SearchField.SearchIcon className="text-muted ms-2.5 size-3.5" />
                 <SearchField.Input
                   placeholder={t('search_recent_placeholder')}
@@ -114,7 +114,7 @@ function PdfRecentControls({
             onSelectionChange={(key) => handleSortChange(String(key))}
             aria-label={t('sort_recent_list')}
           >
-            <Select.Trigger className="border-border/80 bg-default/40 hover:bg-default/70 text-foreground text-ql-12 h-8 min-h-8 shrink-0 items-center gap-1.5 rounded-lg border py-0 ps-2.5 pe-7 transition-colors [&_svg]:size-3.5">
+            <Select.Trigger className="border-border/80 bg-surface hover:border-border-secondary hover:bg-surface-secondary text-foreground text-ql-12 h-8 min-h-8 shrink-0 items-center gap-1.5 rounded-lg border py-0 ps-2.5 pe-7 transition-colors [&_svg]:size-3.5">
               <ArrowUpDown className="text-muted pointer-events-none shrink-0" />
               <Select.Value />
               <Select.Indicator />

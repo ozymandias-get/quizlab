@@ -1,20 +1,20 @@
 import { MagicCard } from '@app/components/ui/magic-card'
-import { Button } from '@shared/ui/components/primitives'
+import { cn } from '@shared/lib/uiUtils'
+import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@shared/ui/components/primitives'
 import { getAiIcon } from '@ui/components/Icons'
 
 import { ArrowUpRight, Star } from 'lucide-react'
-import {
-  type CSSProperties,
-  type DragEvent,
-  type KeyboardEvent,
-  memo,
-  Suspense,
-  useRef
-} from 'react'
+import { type CSSProperties, type DragEvent, type KeyboardEvent, memo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { AiSiteMap } from '../../../model/home'
 import { safeAiAccentColor } from '../../../model/home'
+import {
+  HOME_CARD_BODY_BUTTON_CLASS,
+  HomeCardAccentGlow,
+  HomeCardIconTile,
+  syncTruncatedTitle
+} from '../homeCardPrimitives'
 
 /**
  * Reserving the same minimum height for every card keeps the grid rows on one
@@ -63,6 +63,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
   const buttonRef = useRef<HTMLButtonElement>(null)
   const accent = safeAiAccentColor(site.color)
   const displayName = site.displayName || site.name || itemId
+  const favoriteActionLabel = `${t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')}: ${displayName}`
   const icon = getAiIcon(site.icon || itemId)
 
   // A missing logo becomes a deliberate monogram, not a bare letter: same
@@ -103,9 +104,14 @@ const GridCard = memo<GridCardProps>(function GridCard({
     >
       <div className="relative h-full">
         <MagicCard
-          className={`h-full rounded-xl ${
-            isDropTarget ? 'ring-accent/70 ring-2' : isActive ? 'ring-accent/40 ring-1' : ''
-          }`}
+          className={cn(
+            'h-full rounded-xl',
+            isDropTarget
+              ? 'border-accent/60 bg-surface-secondary ring-accent/70 ring-2'
+              : isActive
+                ? 'border-border-secondary bg-surface-secondary/60 hover:border-border-tertiary ring-accent/35 ring-1'
+                : ''
+          )}
         >
           <Button
             ref={buttonRef}
@@ -113,6 +119,9 @@ const GridCard = memo<GridCardProps>(function GridCard({
             variant="ghost"
             onClick={() => onClick(itemId)}
             onKeyDown={handleKeyDown}
+            // Keep the button's accessible name focused on the platform title
+            // while displaying the domain line cleanly below it.
+            aria-label={displayName}
             // The card that belongs to an open tab is visually marked; name that
             // state so it is not colour/ring-only.
             aria-current={isActive ? 'true' : undefined}
@@ -120,31 +129,15 @@ const GridCard = memo<GridCardProps>(function GridCard({
               onMove ? 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown' : undefined
             }
             style={AI_HOME_GRID_CARD_MIN_HEIGHT}
-            className={`group relative flex h-auto w-full items-center justify-start overflow-hidden rounded-xl border bg-transparent p-3 pe-12 text-left ${
-              isDropTarget
-                ? 'border-accent/40 bg-default hover:bg-default'
-                : isActive
-                  ? 'border-focus/50 bg-default-hover hover:bg-default-hover'
-                  : 'hover:bg-default-hover border-transparent'
-            } md:h-auto`}
+            className={cn('group', HOME_CARD_BODY_BUTTON_CLASS)}
           >
+            <HomeCardAccentGlow accent={accent} isActive={isActive} />
             <div className="relative flex w-full items-center gap-3">
-              <div
-                className="motion-normal flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset"
-                style={
-                  {
-                    color: accent,
-                    backgroundColor: `color-mix(in srgb, ${accent} 13%, transparent)`,
-                    '--tw-ring-color': `color-mix(in srgb, ${accent} 24%, transparent)`
-                  } as CSSProperties
-                }
-              >
-                {icon ? <Suspense fallback={letterFallback}>{icon}</Suspense> : letterFallback}
-              </div>
+              <HomeCardIconTile accent={accent} icon={icon} fallback={letterFallback} />
               <div className="min-w-0 flex-1">
                 <h3
                   className="text-ql-13 text-foreground truncate font-semibold"
-                  title={displayName}
+                  onMouseEnter={(event) => syncTruncatedTitle(event.currentTarget, displayName)}
                 >
                   {displayName}
                 </h3>
@@ -156,38 +149,44 @@ const GridCard = memo<GridCardProps>(function GridCard({
                   <span className="size-2 rounded-full" style={{ background: accent }} />
                 )}
               </span>
-              <div className="text-muted/60 group-hover:text-foreground shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100">
+              <div className="text-muted/60 group-hover/magic:text-foreground motion-normal shrink-0 opacity-0 transition-[opacity,color] group-hover/magic:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100">
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </div>
             </div>
           </Button>
 
           {onToggleFavorite && (
-            <button
-              type="button"
-              data-favorite-toggle={itemId}
-              aria-pressed={isFavorite}
-              aria-label={`${t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')}: ${displayName}`}
-              title={`${t(isFavorite ? 'remove_favorite_model' : 'add_favorite_model')}: ${displayName}`}
-              onClick={(event) => {
-                event.stopPropagation()
-                // Adding or removing a favorite can move the card to another
-                // grid. Only a keyboard-focused control needs its focus handed
-                // to the platform's new star; a pointer click must not pull
-                // focus back later.
-                const previousControl =
-                  document.activeElement === event.currentTarget ? event.currentTarget : undefined
-                onToggleFavorite(itemId, previousControl)
-              }}
-              className="text-muted hover:text-foreground hover:bg-default focus-visible:ring-focus motion-normal absolute end-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <Star
-                aria-hidden
-                className="size-3.5"
-                fill={isFavorite ? 'currentColor' : 'none'}
-                style={isFavorite ? { color: accent } : undefined}
-              />
-            </button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  data-favorite-toggle={itemId}
+                  aria-pressed={isFavorite}
+                  aria-label={favoriteActionLabel}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    // Adding or removing a favorite can move the card to another
+                    // grid. Only a keyboard-focused control needs its focus handed
+                    // to the platform's new star; a pointer click must not pull
+                    // focus back later.
+                    const previousControl =
+                      document.activeElement === event.currentTarget
+                        ? event.currentTarget
+                        : undefined
+                    onToggleFavorite(itemId, previousControl)
+                  }}
+                  className="text-muted/70 group-hover/magic:text-muted hover:text-foreground hover:bg-default focus-visible:ring-focus motion-normal absolute end-2 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <Star
+                    aria-hidden
+                    className="size-3.5"
+                    fill={isFavorite ? 'currentColor' : 'none'}
+                    style={isFavorite ? { color: accent } : undefined}
+                  />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top">{favoriteActionLabel}</TooltipContent>
+            </Tooltip>
           )}
         </MagicCard>
       </div>

@@ -1,5 +1,6 @@
 import { useAiTabActions, useAiTabsSliceState } from '@app/providers/ai-context'
 import { useIsAnyAiViewOccluded } from '@shared/hooks'
+import { WORKSPACE_PANEL_STYLE } from '@shared/ui/panelChrome'
 
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -9,13 +10,6 @@ import AiSession from './AiSession'
 import AiTabStrip from './AiTabStrip'
 
 const AiHomePage = lazy(() => import('./AiHomePage'))
-
-const PANEL_STYLE = {
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-2xl)',
-  backgroundColor: 'var(--background-secondary)',
-  boxShadow: 'var(--surface-shadow)'
-} as const
 
 interface AiViewSurfaceProps {
   isResizing: boolean
@@ -174,7 +168,7 @@ function AiViewSurface({
 
   const panelStyle = useMemo(
     () => ({
-      ...PANEL_STYLE,
+      ...WORKSPACE_PANEL_STYLE,
       pointerEvents: isResizing ? ('none' as const) : ('auto' as const)
     }),
     [isResizing]

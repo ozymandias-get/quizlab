@@ -21,8 +21,8 @@ export function MagicCard({ children, className }: MagicCardProps) {
     <div
       className={cn(
         'group/magic border-border bg-surface relative rounded-xl border',
-        'motion-normal ease-standard transition-[background-color]',
-        'hover:bg-surface-secondary',
+        'motion-normal ease-standard transition-[background-color,border-color]',
+        'hover:border-border-secondary hover:bg-surface-secondary',
         className
       )}
     >

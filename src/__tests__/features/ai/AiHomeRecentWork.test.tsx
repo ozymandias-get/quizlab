@@ -30,6 +30,7 @@ function recentSection() {
 describe('AI Home recent work', () => {
   beforeEach(() => {
     window.localStorage.removeItem(STORAGE_KEYS.RECENT_AI_WORK)
+    window.localStorage.removeItem(STORAGE_KEYS.AI_HOME_EXPANDED_SECTIONS)
   })
 
   afterEach(() => {

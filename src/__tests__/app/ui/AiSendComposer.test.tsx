@@ -3,8 +3,10 @@ import { featuresAiPromptPresetOverrides } from './featuresAiMock'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import type { AiDraftItem } from '@app/providers/ai/types'
 import type { ComposerPayload } from '@app/ui/aiSendComposer/types'
 import AiSendComposer from '@app/ui/AiSendComposer'
+import { registerPdfPageJump } from '@features/pdf'
 import { TooltipProvider } from '@shared/ui/components/primitives'
 
 /** 150 ms animasyon + pay: zamanlayıcının kesin olarak tamamlanması için. */
@@ -1570,6 +1572,71 @@ describe('AiSendComposer (compact draft)', () => {
       // adda korunur.
       expect(hint).toHaveClass('@max-[22rem]:hidden')
       expect(screen.getByTestId('ai-draft-badge')).toHaveAttribute('aria-describedby', hint.id)
+    })
+
+    it('jumps the active PDF viewer to the first draft item page from both dock and panel', () => {
+      const jumpToPage = vi.fn()
+      const unregister = registerPdfPageJump(jumpToPage)
+
+      try {
+        const items: AiDraftItem[] = [
+          {
+            id: 't1',
+            type: 'text',
+            text: 'page 3 note',
+            source: {
+              docId: 'doc-1',
+              page: 3,
+              captureKind: 'text-selection',
+              createdAt: 1
+            }
+          },
+          {
+            id: 't2',
+            type: 'text',
+            text: 'page 4 note',
+            source: {
+              docId: 'doc-1',
+              page: 4,
+              captureKind: 'text-selection',
+              createdAt: 2
+            }
+          },
+          { id: 'i1', type: 'image', page: 5, dataUrl: 'data:image/png;base64,AA==' }
+        ]
+
+        const { rerender } = renderComposer(
+          <AiSendComposer items={items} onClearAll={vi.fn()} onSend={vi.fn()} />
+        )
+
+        fireEvent.click(screen.getByTestId('ai-draft-jump-first-page'))
+        expect(jumpToPage).toHaveBeenCalledTimes(1)
+        expect(jumpToPage).toHaveBeenCalledWith(3)
+
+        // Taslak gönderildikten/hazırlandıktan sonra öğeler temizlense bile
+        // ilk eklenen sayfaya dönüş düğmesi erişilebilir kalır; basıldığında kaybolur.
+        rerender(
+          <TooltipProvider>
+            <AiSendComposer items={[]} onClearAll={vi.fn()} onSend={vi.fn()} />
+          </TooltipProvider>
+        )
+        fireEvent.click(screen.getByTestId('ai-draft-jump-first-page'))
+        expect(jumpToPage).toHaveBeenCalledTimes(2)
+        expect(jumpToPage).toHaveBeenLastCalledWith(3)
+        expect(screen.queryByTestId('ai-draft-jump-first-page')).not.toBeInTheDocument()
+
+        rerender(
+          <TooltipProvider>
+            <AiSendComposer items={items} onClearAll={vi.fn()} onSend={vi.fn()} />
+          </TooltipProvider>
+        )
+        fireEvent.click(screen.getByTestId('ai-draft-badge'))
+        fireEvent.click(screen.getByTestId('ai-draft-panel-jump-first-page'))
+        expect(jumpToPage).toHaveBeenCalledTimes(3)
+        expect(jumpToPage).toHaveBeenLastCalledWith(3)
+      } finally {
+        unregister()
+      }
     })
   })
 })

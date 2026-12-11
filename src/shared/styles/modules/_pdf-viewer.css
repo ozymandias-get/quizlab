@@ -18,6 +18,19 @@
   height: 100%;
 }
 
+/* Hide the default 300×150 empty canvas border/shadow until the first page render commits its real dimensions, then reveal smoothly. */
+
+[data-native-pdf-page] {
+  transition:
+    opacity var(--duration-slow) var(--ease-standard),
+    transform var(--duration-slow) var(--ease-standard);
+}
+
+[data-native-pdf-page]:has(> [data-native-pdf-canvas]:not([width])) {
+  opacity: 0;
+  transform: translateY(6px) scale(0.992);
+}
+
 .pdf-viewer-container [data-native-pdf-scroll] {
   scrollbar-width: thin;
   scrollbar-color: var(--app-scrollbar-thumb) transparent;

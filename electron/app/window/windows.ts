@@ -23,11 +23,11 @@ const getAppPath = (...parts: string[]) => {
  * 2.4:1 on `--background`, below the 3:1 non-text minimum).
  */
 const WINDOW_CHROME = {
-  dark: { background: '#060608', symbolColor: '#a1a1aa' },
-  light: { background: '#f7f7f8', symbolColor: '#3f3f46' }
+  dark: { background: '#060608', symbolColor: '#d4d4d8' },
+  light: { background: '#f7f7f8', symbolColor: '#27272a' }
 } as const
 
-const TITLEBAR_OVERLAY_HEIGHT = 44
+const TITLEBAR_OVERLAY_HEIGHT = 36
 
 export function applyWindowChromeTheme(win: BrowserWindow, theme: 'dark' | 'light'): void {
   if (win.isDestroyed()) return

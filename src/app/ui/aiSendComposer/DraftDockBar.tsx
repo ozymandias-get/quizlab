@@ -4,6 +4,7 @@ import { Button, InlineSpinner, WithTooltip } from '@shared/ui/components/primit
 import {
   AlertCircle,
   ChevronUp,
+  CornerUpLeft,
   FileText,
   Loader2,
   RotateCcw,
@@ -41,6 +42,9 @@ interface DraftDockBarProps {
    * göstergeye sığar; uzun etiketler satırı doldurmaz, tamamı tooltip'te okunur.
    */
   instructionLabels?: string[]
+  /** First source page in the draft queue, used for quick return navigation. */
+  firstPage?: number | null
+  onJumpToFirstPage?: () => void
 }
 
 /**
@@ -69,7 +73,9 @@ function DraftDockBar({
   onSend,
   statusLabel,
   statusTone = 'neutral',
-  instructionLabels = []
+  instructionLabels = [],
+  firstPage = null,
+  onJumpToFirstPage
 }: DraftDockBarProps) {
   const { t } = useTranslation()
 
@@ -96,7 +102,7 @@ function DraftDockBar({
   return (
     <div
       data-testid="ai-draft-dock-bar"
-      className="motion-normal border-border bg-surface shadow-overlay mx-auto flex h-10 max-w-full items-center gap-1 rounded-full border p-1 transition-colors"
+      className="motion-normal border-border bg-surface shadow-overlay flex h-10 max-w-full items-center gap-1 rounded-full border p-1 transition-colors"
     >
       <Button
         type="button"
@@ -207,6 +213,23 @@ function DraftDockBar({
 
       {/* İki düğme kardeş, iç içe değil: `<button>` içine `<button>` geçersiz HTML'dir
           ve ekran okuyucular tıklama hedefini kaybeder. */}
+      {firstPage !== null && onJumpToFirstPage && (
+        <WithTooltip label={t('ai_draft_jump_first_page', { page: firstPage })}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={onJumpToFirstPage}
+            aria-label={t('ai_draft_jump_first_page', { page: firstPage })}
+            data-testid="ai-draft-jump-first-page"
+            className="text-ql-11 border-border/80 bg-surface-secondary text-muted hover:border-border-secondary hover:bg-surface-tertiary hover:text-foreground h-8 shrink-0 gap-1 rounded-full border px-2.5 font-medium tabular-nums transition-colors"
+          >
+            <CornerUpLeft className="size-3" aria-hidden />
+            <span>{t('ai_draft_first_page_short', { page: firstPage })}</span>
+          </Button>
+        </WithTooltip>
+      )}
+
       {itemCount > 0 && (
         <WithTooltip label={sendLabel}>
           <Button

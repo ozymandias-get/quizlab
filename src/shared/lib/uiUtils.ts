@@ -46,6 +46,18 @@ export function isValidHexColor(color: string) {
 }
 
 /**
+ * Expose a native `title` attribute only when an element is actually truncated
+ * so non-truncated labels do not trigger jarring OS tooltips on hover.
+ */
+export function syncTruncatedTitle(element: HTMLElement, fullText: string) {
+  if (element.scrollWidth > element.clientWidth) {
+    element.title = fullText
+  } else {
+    element.removeAttribute('title')
+  }
+}
+
+/**
  * Hex renk kodunu RGBA formatına çevirir
  * @param {string} hex - Hex renk kodu (ör: #ffffff veya ffffff)
  * @param {number} alpha - Opaklık (0-1 arası)

@@ -1,4 +1,3 @@
-import { Switch } from '@app/components/ui/switch'
 import { cn } from '@shared/lib/uiUtils'
 import { Button, InlineSpinner, WithTooltip } from '@shared/ui/components/primitives'
 
@@ -14,8 +13,6 @@ import {
 import type { SendFeedback } from './types'
 
 interface DraftSendControlsProps {
-  autoSend: boolean
-  onToggleAutoSend: () => void
   /** "Tekrar dene" — yalnızca güvenle tekrarlanabilen hatalarda etkindir. */
   onRetry: () => void
   /** Kısmi uygulanmış gönderimde durumu dinleme (güvenli manuel devam). */
@@ -28,25 +25,12 @@ interface DraftSendControlsProps {
 }
 
 /**
- * Alt durum satırı — otomatik gönderim anahtarı + sonuç.
+ * Alt durum satırı — gönderim sonucu ve tekrar/kapat eylemleri.
  *
- * Ana eylem burada değildir; gönderim butonu composer'ın araç satırının sağ
- * ucundadır. Bu satır yalnızca "hangi modda olduğumuz" ve "ne oldu" sorusunu
- * yanıtlar, bu yüzden tek satırda kalır.
- *
- * Durum modeli bilinçli olarak ayrıdır:
- *  - `incomplete` → içerik hedefe ulaştı, sonraki adım başarısız oldu. Otomatik
- *                   tekrar **yapılmaz**; kullanıcı bilgilendirilir ve durumu
- *                   kapatabilir. Mükerrer mesajın önü buradadır.
- *  - teslim edilen / hazırlanan içerik → **görünmez**. Kuyruk boşaldığı için
- *    sonuç zaten kendini gösterir; "Gönderildi" yazısı yalnızca tekrar olurdu.
- *
- * `role="status"` + `aria-live="polite"` sonuç metnini ekran okuyucuya da
- * duyurur; yalnızca renk/tooltip ile anlatmak yeterli değildir.
+ * Otomatik gönderim anahtarı taslak panelinin dışına taşındığı için bu satır
+ * yalnızca aktif bir durum (gönderiliyor, kısmi uygulama, hata) varken görünür.
  */
 function DraftSendControls({
-  autoSend: isAutoSend,
-  onToggleAutoSend,
   onRetry,
   onDismiss,
   feedback,
@@ -76,6 +60,8 @@ function DraftSendControls({
           ? t('ai_send_error')
           : null
 
+  if (!statusLabel && !hasSecondaryAction) return null
+
   const StatusIcon = feedback === 'sending' ? Loader2 : isIncomplete ? TriangleAlert : AlertCircle
 
   const statusTone = isIncomplete
@@ -88,43 +74,6 @@ function DraftSendControls({
 
   return (
     <div className="border-border bg-surface flex min-h-8 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-b-2xl border-t px-3.5 py-1.5">
-      <label
-        className={cn(
-          'flex shrink-0 items-center gap-2 select-none',
-          isSubmitting ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-        )}
-      >
-        <Switch
-          size="sm"
-          checked={!!isAutoSend}
-          onCheckedChange={onToggleAutoSend}
-          disabled={isSubmitting}
-          // Erişilebilir ad açık/kapalı olmayı da söyler; görünen kısa etiket
-          // ekran okuyucu için tek başına yetersiz.
-          aria-label={isAutoSend ? t('auto_send_on') : t('auto_send_off')}
-        />
-        <span className="text-ql-11 text-muted font-medium">{t('ai_send_mode_auto')}</span>
-        {/* Anahtar tek başına durumu söylemez; kısa metin hem "Açık/Kapalı"
-            hem de auto-send'in ne anlama geldiğini görünür kılar. */}
-        <span
-          style={
-            isAutoSend
-              ? {
-                  color: 'var(--selection-color-source, var(--accent))',
-                  backgroundColor:
-                    'color-mix(in oklch, var(--selection-color-source, var(--accent)) 14%, transparent)'
-                }
-              : undefined
-          }
-          className={cn(
-            'text-ql-10 shrink-0 rounded-full px-1.5 py-0.5 font-semibold transition-colors @max-[24rem]:hidden',
-            isAutoSend ? 'bg-default text-accent' : 'text-muted bg-surface'
-          )}
-        >
-          {isAutoSend ? t('ai_send_auto_on') : t('ai_send_auto_off')}
-        </span>
-      </label>
-
       {canRetry && (
         <Button
           type="button"

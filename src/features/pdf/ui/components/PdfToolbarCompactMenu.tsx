@@ -25,7 +25,7 @@ import { useDismissLayer } from '../hooks/useDismissLayer'
 import type { CurrentScaleComponent, ZoomComponent } from './PdfZoomControls'
 
 export const PDF_TOOLBAR_IDLE_CLASS =
-  'border border-transparent text-muted hover:bg-default-hover hover:text-foreground'
+  'border border-transparent text-muted hover:bg-surface-secondary hover:text-foreground'
 
 type MenuVertical = 'top' | 'bottom'
 type MenuHorizontal = 'left' | 'right'

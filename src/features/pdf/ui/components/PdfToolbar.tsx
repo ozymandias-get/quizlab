@@ -24,9 +24,13 @@ import { getResizeObserverInlineSize } from './usePdfViewerLayout'
  */
 let mountedToolbarCount = 0
 
-/** Icon-only toggle shared by the thumbnail, page-mode and pan buttons. */
+/** Icon-only toggle shared by the thumbnail and pan buttons. */
 const PDF_TOOLBAR_TOGGLE_CLASS =
-  'text-muted hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 md:size-7 [&>svg]:m-0'
+  'text-muted hover:bg-surface-secondary hover:text-foreground data-[selected=true]:bg-surface-tertiary data-[selected=true]:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 transition-colors md:size-7 [&>svg]:m-0'
+
+/** Quiet mode-switch toggle (page vs. flow) that avoids a permanent active box in its default state. */
+const PDF_TOOLBAR_MODE_CLASS =
+  'text-muted hover:bg-surface-secondary hover:text-foreground inline-flex size-7 items-center justify-center rounded-md p-0 transition-colors md:size-7 [&>svg]:m-0'
 
 interface PdfToolbarProps extends PdfPageNavigationProps {
   pdfFile: PdfFile | null
@@ -209,7 +213,7 @@ function PdfToolbar({
       // açık tonunu (`bg-surface`) korur: iki yüzey bitişik olduğunda bile tek
       // kart gibi okunmamalı, aralarında kalan hava ikisini ayırır. Araç çubuğunun
       // içindeki kontrollerin görünümü değişmemiştir.
-      className="border-border bg-surface @container relative flex w-full shrink-0 items-center justify-between gap-2 border-b px-2 py-2 select-none sm:gap-3 sm:px-4"
+      className="border-border/80 bg-surface @container relative flex h-11 w-full shrink-0 items-center justify-between gap-2 border-b px-2.5 select-none sm:gap-3 sm:px-3"
     >
       {/* Secondary controls yield first on narrow toolbars; page navigation,
           zoom and search stay reachable. Container queries follow the viewer
@@ -217,7 +221,7 @@ function PdfToolbar({
           the reader sits in a narrow split pane. */}
       <div
         className={cn(
-          'relative flex min-w-0 shrink-0 items-center gap-2',
+          'relative flex min-w-0 shrink-0 items-center gap-1',
           // While searching in a narrow panel, give the query the row instead
           // of competing with the secondary tool buttons.
           isSearchOpen && isNarrowToolbar && 'hidden'
@@ -225,7 +229,7 @@ function PdfToolbar({
       >
         <Toolbar
           aria-label={t('pdf_toolbar_label')}
-          className="border-border bg-surface-secondary flex min-w-0 items-center gap-0.5 rounded-lg border p-0.5 @max-[560px]:hidden"
+          className="flex min-w-0 items-center gap-0.5 @max-[560px]:hidden"
         >
           {onToggleThumbnailRail && (
             <WithTooltip label={t('pdf_thumbnails')}>
@@ -252,7 +256,7 @@ function PdfToolbar({
                 isSelected={isWheelPageTurnEnabled}
                 onChange={() => onToggleWheelPageTurn()}
                 aria-label={isWheelPageTurnEnabled ? t('pdf_page_mode') : t('pdf_flow_mode')}
-                className={PDF_TOOLBAR_TOGGLE_CLASS}
+                className={PDF_TOOLBAR_MODE_CLASS}
                 data-testid="pdf-wheel-mode-toggle"
               >
                 {isWheelPageTurnEnabled ? (
@@ -311,9 +315,7 @@ function PdfToolbar({
         />
       </div>
 
-      <div aria-hidden className="bg-default mx-0.5 hidden h-5 w-px shrink-0 sm:block" />
-
-      <div className="mx-1 flex min-w-0 flex-1 items-center justify-center sm:mx-2">
+      <div className="flex min-w-0 flex-1 items-center justify-center">
         <PdfSearchBar
           isOpen={isSearchOpen}
           onToggle={handleOpenSearch}
@@ -322,7 +324,6 @@ function PdfToolbar({
           onSearch={handleSearch}
           onClear={handleClearSearch}
           matchCount={matchCount}
-          fileName={pdfFile?.name}
           caseSensitive={isCaseSensitive}
           wholeWord={isWholeWord}
           onToggleCaseSensitive={toggleCaseSensitive}
@@ -330,9 +331,7 @@ function PdfToolbar({
         />
       </div>
 
-      <div aria-hidden className="bg-default mx-0.5 hidden h-5 w-px shrink-0 sm:block" />
-
-      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         {!(isSearchOpen && isNarrowToolbar) && (
           <PdfPageNav
             currentPage={currentPage}
@@ -353,7 +352,7 @@ function PdfToolbar({
               const label = t('zoom_level', { value: pct })
               return (
                 <span
-                  className="text-ql-10 text-foreground border-border bg-surface min-w-[36px] rounded-full border px-1.5 py-0.5 text-center font-medium tabular-nums select-none"
+                  className="text-ql-11 text-foreground border-border/80 bg-surface-secondary/70 inline-flex h-7 min-w-[40px] items-center justify-center rounded-md border px-1.5 text-center font-medium tabular-nums select-none"
                   aria-label={label}
                 >
                   {pct}%

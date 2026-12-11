@@ -60,5 +60,7 @@
   "ai_draft_note_placeholder": "Write an extra instruction...",
   "ai_draft_quick_action_label": "Quick action",
   "ai_draft_quick_action_placeholder": "Choose action",
-  "ai_draft_quick_action_none": "No action"
+  "ai_draft_quick_action_none": "No action",
+  "ai_draft_first_page_short": "p.{page}",
+  "ai_draft_jump_first_page": "Jump to first draft page (Page {page})"
 }

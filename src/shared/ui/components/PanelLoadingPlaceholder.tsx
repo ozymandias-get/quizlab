@@ -1,17 +1,6 @@
-import { memo } from 'react'
+import { WORKSPACE_PANEL_STYLE } from '@shared/ui/panelChrome'
 
-/**
- * Matches `AiViewSurface`'s panel frame. Keeping the same border, radius and
- * surface here means the right pane is on screen at the same time as the PDF
- * pane — the surface itself mounts a beat later (idle callback + lazy chunk),
- * and a chrome-less filler made that gap read as a missing panel.
- */
-const PANEL_STYLE = {
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-2xl)',
-  backgroundColor: 'var(--background-secondary)',
-  boxShadow: 'var(--surface-shadow)'
-} as const
+import { memo } from 'react'
 
 interface PanelLoadingPlaceholderProps {
   /** Draw the AI panel's frame while its surface is still loading. */
@@ -33,7 +22,7 @@ const PanelLoadingPlaceholder = memo(function PanelLoadingPlaceholder({
       aria-hidden
       data-testid="panel-loading-placeholder"
       className={hasPanelChrome ? 'h-full w-full' : 'bg-background h-full w-full'}
-      style={hasPanelChrome ? PANEL_STYLE : undefined}
+      style={hasPanelChrome ? WORKSPACE_PANEL_STYLE : undefined}
     />
   )
 })

@@ -1,7 +1,7 @@
 import { BlurFade } from '@app/components/ui/blur-fade'
 import { MagicCard } from '@app/components/ui/magic-card'
 import { Logger } from '@shared/lib/logger'
-import { cn } from '@shared/lib/uiUtils'
+import { cn, syncTruncatedTitle } from '@shared/lib/uiUtils'
 import {
   Button,
   IconBadge,
@@ -152,10 +152,10 @@ function PdfRecentListItem({
           {!isInvalid && (
             <span
               aria-hidden
-              className="motion-normal pointer-events-none absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:hidden"
+              className="motion-normal ease-standard pointer-events-none absolute inset-0 opacity-0 transition-opacity group-focus-within/magic:opacity-100 group-hover/magic:opacity-100 motion-reduce:hidden"
               style={{
                 background:
-                  'radial-gradient(160px circle at 14% 50%, color-mix(in srgb, var(--selection-color-source, var(--color-accent, #6366f1)) 10%, transparent), transparent 72%)'
+                  'radial-gradient(150px circle at 1.75rem 50%, color-mix(in srgb, var(--selection-color-source, var(--color-accent, #6366f1)) 11%, transparent), transparent 72%)'
               }}
             />
           )}
@@ -184,23 +184,23 @@ function PdfRecentListItem({
                 variant={isInvalid ? 'danger' : isActive ? 'primary' : 'ghost'}
                 size="md"
                 className={cn(
-                  'motion-normal ease-standard shrink-0 transition-[color,background-color,border-color,transform] group-hover:scale-105 motion-reduce:scale-100',
+                  'motion-normal ease-standard shrink-0 transition-[color,background-color,border-color]',
                   // Neutral/active cards get a slightly stronger file glyph on
                   // hover or keyboard focus. Invalid and active variants already
                   // carry status colour and must not be repainted.
                   !isInvalid &&
                     !isActive &&
-                    'group-hover:text-foreground group-focus-within:text-foreground'
+                    'group-hover/magic:text-foreground group-focus-within/magic:text-foreground'
                 )}
               />
 
               <div className="min-w-0 flex-1">
-                <div
+                <h3
                   className="text-ql-13 text-foreground truncate font-semibold"
-                  title={item.name}
+                  onMouseEnter={(event) => syncTruncatedTitle(event.currentTarget, item.name)}
                 >
                   {item.name}
-                </div>
+                </h3>
                 <div
                   className={`text-ql-12 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-normal ${isInvalid ? 'text-danger' : 'text-muted'}`}
                 >
@@ -254,19 +254,20 @@ function PdfRecentListItem({
                   </Button>
                 ) : null
               ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={handleResumeButtonClick}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  className="text-muted motion-normal group-hover:text-foreground group-focus-within:text-foreground hover:bg-default hover:text-foreground ease-standard size-8 shrink-0 rounded-lg p-0 transition-[color,background-color]"
-                  aria-label={t('continue_reading')}
-                  title={t('continue_reading')}
-                >
-                  <Play className="h-3.5 w-3.5" />
-                </Button>
+                <WithTooltip label={t('continue_reading')}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleResumeButtonClick}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    className="text-muted motion-normal group-hover/magic:text-foreground group-focus-within/magic:text-foreground hover:bg-default hover:text-foreground ease-standard size-8 shrink-0 rounded-lg p-0 transition-[color,background-color]"
+                    aria-label={t('continue_reading')}
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                  </Button>
+                </WithTooltip>
               )}
 
               {canClear && (

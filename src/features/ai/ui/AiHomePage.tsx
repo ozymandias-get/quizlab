@@ -1,8 +1,9 @@
+import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { Button } from '@shared/ui/components/primitives'
 
 import { Accordion } from '@heroui/react'
-import { History, Pin, Search, Sparkles, Star } from 'lucide-react'
-import { type ComponentProps, memo, useCallback, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronUp, History, Pin, Search, Sparkles, Star } from 'lucide-react'
+import { type ComponentProps, type Key, memo, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { useAiHomeState } from '../hooks/useAiHomeState'
@@ -23,19 +24,41 @@ const OTHER_SECTION_ICON = <Sparkles className="h-4 w-4" />
 const RECENT_SECTION_ICON = <History className="h-4 w-4" />
 const PINNED_SECTION_ICON = <Pin className="h-4 w-4" />
 
-/** Projects and history stay collapsed; platform access is always visible. */
-const DEFAULT_EXPANDED_SECTIONS: string[] = []
+/** Projects and history stay collapsed by default until the user expands them. */
+const VALID_ACCORDION_SECTIONS = new Set(['pinned', 'recent'])
 
-/** Card and header recipe shared by every home section. */
-const HOME_SECTION_CLASS = 'border-border/80 bg-surface rounded-2xl border p-4'
-const HOME_SECTION_HEADER_CLASS = 'mb-3 flex items-center gap-2'
+function readExpandedSections(): string[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.AI_HOME_EXPANDED_SECTIONS)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (item): item is string => typeof item === 'string' && VALID_ACCORDION_SECTIONS.has(item)
+    )
+  } catch {
+    return []
+  }
+}
+
+function writeExpandedSections(keys: string[]) {
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.AI_HOME_EXPANDED_SECTIONS, JSON.stringify(keys))
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+/** Section spacing and header recipe shared by every home grid section. */
+const HOME_SECTION_CLASS = 'flex flex-col gap-3'
+const HOME_SECTION_HEADER_CLASS = 'flex items-center gap-2 px-0.5'
 const HOME_SECTION_TITLE_CLASS = 'text-ql-13 text-foreground font-semibold'
 const HOME_SECTION_ICON_CLASS =
-  'border-border bg-default text-muted flex size-7 items-center justify-center rounded-lg border'
+  'border-border bg-surface text-muted flex size-6 items-center justify-center rounded-md border'
 const HOME_SECTION_COUNT_CLASS =
-  'text-ql-11 border-border/80 bg-default text-muted rounded-full border px-2 py-0.25 font-medium tabular-nums'
-/** Search results reuse the card but keep the quieter list heading. */
-const SEARCH_SECTION_TITLE_CLASS = 'text-ql-12 text-muted mb-3 font-semibold'
+  'text-ql-11 border-border/80 bg-surface text-muted rounded-full border px-2 py-0.25 font-medium tabular-nums'
+/** Search results reuse the layout but keep the quieter list heading. */
+const SEARCH_SECTION_TITLE_CLASS = 'text-ql-12 text-muted px-0.5 font-semibold'
 
 interface AiHomePageProps {
   onOpenModel: (modelId: string) => void
@@ -78,6 +101,12 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
   const { t } = useTranslation()
   const [searchQuery, setSearchQuery] = useState('')
   const [shouldShowAllPlatforms, setShouldShowAllPlatforms] = useState(false)
+  const [expandedSections, setExpandedSections] = useState<string[]>(readExpandedSections)
+  const handleExpandedSectionsChange = useCallback((keys: Set<Key>) => {
+    const next = [...keys].map(String).filter((key) => VALID_ACCORDION_SECTIONS.has(key))
+    setExpandedSections(next)
+    writeExpandedSections(next)
+  }, [])
   const {
     activeModelIds,
     aiSites,
@@ -276,7 +305,7 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
             <div className="flex flex-col gap-5">
               <section className={HOME_SECTION_CLASS}>
                 <div className={HOME_SECTION_HEADER_CLASS}>
-                  <span className="flex size-7 items-center justify-center rounded-lg border border-amber-500/25 bg-amber-500/10 text-amber-500">
+                  <span className="flex size-6 items-center justify-center rounded-md border border-amber-500/25 bg-amber-500/10 text-amber-500">
                     {FAVORITES_SECTION_ICON}
                   </span>
                   <h2 className={HOME_SECTION_TITLE_CLASS}>{t('ai_home.favorites_title')}</h2>
@@ -291,15 +320,18 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                     ids={favoriteOrder}
                   />
                 ) : (
-                  <p className="text-ql-12 text-muted py-2">{t('ai_home.favorites_empty')}</p>
+                  <p className="border-border/70 bg-surface/50 text-ql-12 text-muted rounded-xl border border-dashed px-4 py-3.5">
+                    {t('ai_home.favorites_empty')}
+                  </p>
                 )}
               </section>
 
               <Accordion
                 allowsMultipleExpanded
                 hideSeparator
-                className="flex flex-col gap-3.5"
-                defaultExpandedKeys={DEFAULT_EXPANDED_SECTIONS}
+                className="flex flex-col gap-3"
+                expandedKeys={expandedSections}
+                onExpandedChange={handleExpandedSectionsChange}
               >
                 <AiHomeSection
                   id="pinned"
@@ -350,19 +382,27 @@ function AiHomePage({ onOpenModel, onOpenRecent, onOpenPinned, onOpenSettings }:
                 />
               )}
 
-              <div className="flex justify-center">
+              <div className="flex justify-center pt-1">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   aria-expanded={shouldShowAllPlatforms}
                   onClick={() =>
                     setShouldShowAllPlatforms((isShowingAllPlatforms) => !isShowingAllPlatforms)
                   }
+                  className="border-border/80 bg-surface text-muted hover:border-border-secondary hover:bg-surface-secondary hover:text-foreground rounded-full px-4"
                 >
-                  {shouldShowAllPlatforms
-                    ? t('ai_home.hide_all_platforms')
-                    : t('ai_home.show_all_platforms')}
+                  {shouldShowAllPlatforms ? (
+                    <ChevronUp aria-hidden className="size-3.5" />
+                  ) : (
+                    <ChevronDown aria-hidden className="size-3.5" />
+                  )}
+                  <span>
+                    {shouldShowAllPlatforms
+                      ? t('ai_home.hide_all_platforms')
+                      : t('ai_home.show_all_platforms')}
+                  </span>
                 </Button>
               </div>
 

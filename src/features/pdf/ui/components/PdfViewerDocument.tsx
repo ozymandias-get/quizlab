@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 
 import type { PdfViewerDocumentProps } from '../../hooks/pdfViewerStateTypes'
 import { usePdfViewerState } from '../../hooks/usePdfViewerState'
+import { registerPdfPageJump } from '../../lib/pdfPageJumpRegistry'
 import { useDismissLayer } from '../hooks/useDismissLayer'
 import ContextMenu from './ContextMenu'
 import NativePdfViewer from './NativePdfViewer'
@@ -141,6 +142,8 @@ function PdfViewerDocument(props: PdfViewerDocumentProps) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: only contextMenu transitions close the selection menu
   }, [contextMenu])
+
+  useEffect(() => registerPdfPageJump(nativeViewer.jumpToPage), [nativeViewer.jumpToPage])
 
   return (
     <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">

@@ -9,7 +9,6 @@ import { cn } from '@shared/lib/uiUtils'
 import {
   Button,
   IconButton,
-  ToolbarSeparator,
   Tooltip,
   TooltipContent,
   TooltipTrigger
@@ -69,8 +68,8 @@ function ZoomLimitButton({
           onClick={isAtLimit ? undefined : onClick}
           aria-disabled={isAtLimit || undefined}
           className={cn(
-            'text-muted',
-            isAtLimit && 'cursor-not-allowed opacity-30 hover:bg-transparent'
+            'text-muted hover:bg-surface-tertiary/70 hover:text-foreground',
+            isAtLimit && 'hover:text-muted cursor-not-allowed opacity-30 hover:bg-transparent'
           )}
           aria-label={text}
         >
@@ -88,7 +87,7 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
   return (
     <Toolbar
       aria-label={t('zoom_presets')}
-      className="border-border bg-surface-secondary flex items-center gap-0.5 rounded-lg border p-0.5"
+      className="border-border/80 bg-surface-secondary/70 flex items-center gap-0.5 rounded-lg border p-0.5"
     >
       <ZoomOut>
         {(props: RenderChildProps) => (
@@ -102,19 +101,15 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
         )}
       </ZoomOut>
 
-      <ToolbarSeparator className="@max-[430px]:hidden" />
-
       <div>
         <CurrentScale>
           {(props) => {
             const pct = pdfZoomPercent(props.scale)
-            const label = t('zoom_level', { value: pct })
             return (
               <Popover>
                 <Popover.Trigger
-                  className="text-ql-12 text-foreground @max-[430px]:text-ql-10 focus-visible:ring-focus border-border bg-surface hover:bg-default inline-flex h-7 min-w-[42px] cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-0.5 text-center font-medium tabular-nums transition-colors outline-none select-none focus-visible:ring-2"
+                  className="text-ql-12 text-foreground @max-[430px]:text-ql-10 focus-visible:ring-focus hover:bg-surface-tertiary/70 inline-flex h-7 min-w-[44px] cursor-pointer items-center justify-center rounded-md px-1.5 text-center font-medium tabular-nums transition-colors outline-none select-none focus-visible:ring-2"
                   aria-label={t('zoom_presets')}
-                  title={label}
                 >
                   {pct}%
                 </Popover.Trigger>
@@ -162,8 +157,6 @@ function PdfZoomControls({ ZoomIn, ZoomOut, CurrentScale }: PdfZoomControlsProps
           }}
         </CurrentScale>
       </div>
-
-      <ToolbarSeparator className="@max-[430px]:hidden" />
 
       <ZoomIn>
         {(props: RenderChildProps) => (

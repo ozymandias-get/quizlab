@@ -229,9 +229,15 @@ function FocusOverlay({
             covered nor unclickable. `window-controls-safe` also keeps this
             header's own close button clear of the native Windows caption
             buttons, which sit above the renderer in that corner. */}
-        <header className="window-controls-safe border-border bg-surface flex h-12 shrink-0 items-center justify-between border-b px-4">
-          <span className="text-ql-12 text-muted min-w-0 truncate font-medium">{focusTitle}</span>
-          <FocusCloseButton ref={closeButtonRef} onClick={handleCloseRequest} label={closeLabel} />
+        <header className="window-controls-safe border-border bg-surface flex h-12 shrink-0 items-center border-b">
+          <div className="flex min-w-0 flex-1 items-center justify-between px-4">
+            <span className="text-ql-12 text-muted min-w-0 truncate font-medium">{focusTitle}</span>
+            <FocusCloseButton
+              ref={closeButtonRef}
+              onClick={handleCloseRequest}
+              label={closeLabel}
+            />
+          </div>
         </header>
 
         <div className="relative flex min-h-0 flex-1 flex-col">

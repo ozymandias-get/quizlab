@@ -60,5 +60,7 @@
   "ai_draft_note_placeholder": "Ek talimat yaz...",
   "ai_draft_quick_action_label": "Hızlı işlem",
   "ai_draft_quick_action_placeholder": "İşlem seç",
-  "ai_draft_quick_action_none": "İşlem yok"
+  "ai_draft_quick_action_none": "İşlem yok",
+  "ai_draft_first_page_short": "s.{page}",
+  "ai_draft_jump_first_page": "İlk eklenen sayfaya git (Sayfa {page})"
 }

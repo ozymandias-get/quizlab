@@ -1,15 +1,8 @@
-import { BlurFade } from '@app/components/ui/blur-fade'
-import {
-  Button,
-  IconButton,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger
-} from '@shared/ui/components/primitives'
+import { cn } from '@shared/lib/uiUtils'
 
 import { SearchField, ToggleButton } from '@heroui/react'
-import { FileText, Search, X } from 'lucide-react'
-import { type KeyboardEvent, memo, useEffect, useRef } from 'react'
+import { Search } from 'lucide-react'
+import { type KeyboardEvent, memo, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface PdfSearchBarProps {
@@ -21,7 +14,6 @@ interface PdfSearchBarProps {
   onClear: () => void
   /** Matches painted by the renderer for the current query. */
   matchCount?: number
-  fileName?: string
   /** `Aa`: match without folding case. */
   caseSensitive?: boolean
   /** Match only whole words. */
@@ -38,7 +30,6 @@ function PdfSearchBar({
   onSearch,
   onClear,
   matchCount = 0,
-  fileName,
   caseSensitive: isCaseSensitive = false,
   wholeWord: isWholeWord = false,
   onToggleCaseSensitive,
@@ -55,10 +46,11 @@ function PdfSearchBar({
   const displayedMatchCount = hasQuery ? matchCount : 0
   const isComposingRef = useRef(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [isFocused, setIsFocused] = useState(false)
+  const showInlineControls = isFocused || hasQuery
 
-  // `autoFocus` focuses the field on mount, but it does not select an existing
-  // query. Selecting it here means reopening the bar (or opening the focus-mode
-  // copy with the shared query) lets the user type a replacement immediately.
+  // Select any existing query whenever Ctrl+F / store.open() activates the bar.
   useEffect(() => {
     if (!isOpen) return
     const input = searchInputRef.current
@@ -67,14 +59,12 @@ function PdfSearchBar({
     input.select()
   }, [isOpen])
 
-  // SearchField owns Enter and the clear button. Escape still belongs to the
-  // viewer (it closes the whole search band), so it is intercepted before the
-  // field's own "clear only" shortcut runs.
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
       onClear()
+      searchInputRef.current?.blur()
       return
     }
     if (event.key === 'Enter' && (isComposingRef.current || event.nativeEvent.isComposing)) {
@@ -84,166 +74,112 @@ function PdfSearchBar({
   }
 
   return (
-    <div className="flex h-full w-full items-center justify-center">
-      <div className="flex w-full max-w-[380px] min-w-0 items-center gap-1.5">
-        <Button
-          type="button"
-          variant="outline"
-          // The pill is the search entry point, not a filename label: without
-          // the action prefix a screen reader announced only the document.
-          aria-label={`${t('search')}: ${fileName || t('pdf_document')}`}
-          aria-expanded={isOpen}
-          onClick={isOpen ? onClear : onToggle}
-          className="group motion-normal border-border bg-surface hover:bg-default @container h-auto min-w-0 flex-1 cursor-pointer justify-start gap-2.5 overflow-hidden rounded-full border px-2.5 py-1 text-left transition-colors"
+    <div ref={containerRef} className="flex w-full max-w-[360px] min-w-0 items-center">
+      <SearchField
+        fullWidth
+        value={keyword}
+        onChange={onKeywordChange}
+        onBlur={(event) => {
+          if (!containerRef.current?.contains(event.relatedTarget as Node | null)) {
+            setIsFocused(false)
+          }
+        }}
+        onSubmit={(value) => {
+          if (isComposingRef.current) return
+          if (value.trim()) onSearch()
+        }}
+        // A valid query with no matches is not an invalid field: keep the
+        // count's danger tone instead of painting the input as a mistake.
+        aria-label={t('search')}
+        className="text-ql-12 min-w-0 flex-1"
+      >
+        <SearchField.Group
+          className={cn(
+            'motion-normal ease-standard h-8 w-full rounded-lg border pe-1.5 transition-[background-color,border-color]',
+            showInlineControls
+              ? 'border-border-secondary bg-surface-secondary'
+              : 'border-border/80 bg-background/60 hover:border-border-secondary hover:bg-surface-secondary'
+          )}
         >
-          <div className="text-muted border-border bg-default flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors">
-            <FileText className="h-3.5 w-3.5" />
-          </div>
+          <SearchField.SearchIcon className="text-muted ms-2.5 size-3.5 shrink-0" />
+          <SearchField.Input
+            ref={searchInputRef}
+            onFocus={() => {
+              setIsFocused(true)
+              if (!isOpen) onToggle()
+            }}
+            onKeyDown={handleKeyDown}
+            onCompositionStart={() => {
+              isComposingRef.current = true
+            }}
+            onCompositionEnd={() => {
+              isComposingRef.current = false
+            }}
+            placeholder={t('search_placeholder')}
+            aria-describedby="pdf-search-match-count"
+            className="text-ql-12 placeholder:text-muted/80 min-w-0 px-2"
+          />
 
-          <div className="flex min-w-0 flex-1 flex-col justify-center @max-[80px]:hidden">
-            <span className="text-ql-10 text-muted tracking-ql-label hidden truncate leading-none font-semibold uppercase sm:block">
-              {t('reading_now')}
-            </span>
-            <span className="text-ql-12 text-foreground block w-full truncate leading-tight font-medium">
-              {fileName || t('pdf_document')}
-            </span>
-          </div>
-
-          <div className="bg-default h-4 w-px shrink-0 @max-[190px]:hidden" />
-
-          <div className="flex items-center gap-1.5 @max-[190px]:hidden">
-            <div className="text-muted group-hover:text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors">
-              <Search className="h-3.5 w-3.5" />
-            </div>
-          </div>
-        </Button>
-      </div>
-
-      {isOpen && (
-        // A floating popover below the toolbar row: opening search keeps the
-        // document pill intact and avoids squeezing page navigation and zoom.
-        <div
-          key="search"
-          className="z-dropdown border-border bg-overlay text-foreground shadow-overlay absolute top-[calc(100%+0.5rem)] left-1/2 flex w-[min(26rem,calc(100cqw-1rem))] -translate-x-1/2 items-center gap-1.5 rounded-xl border p-2"
-        >
-          <BlurFade className="flex w-full items-center gap-1.5">
-            <SearchField
-              fullWidth
-              // eslint-disable-next-line jsx-a11y/no-autofocus -- intentional: search bar auto-focuses on open
-              autoFocus
-              value={keyword}
-              onChange={onKeywordChange}
-              onSubmit={(value) => {
-                if (isComposingRef.current) return
-                if (value.trim()) onSearch()
-              }}
-              // A valid query with no matches is not an invalid field: keep the
-              // count's danger tone instead of painting the input as a mistake.
-              aria-label={t('search')}
-              className="text-ql-12 min-w-0 flex-1"
-            >
-              <SearchField.Group className="border-field-border bg-field focus-within:border-focus/60 h-8.5 w-full rounded-lg pe-1.5 transition-colors">
-                <SearchField.SearchIcon className="text-muted ms-2.5 size-3.5" />
-                <SearchField.Input
-                  ref={searchInputRef}
-                  onKeyDown={handleKeyDown}
-                  onCompositionStart={() => {
-                    isComposingRef.current = true
-                  }}
-                  onCompositionEnd={() => {
-                    isComposingRef.current = false
-                  }}
-                  placeholder={t('search_placeholder')}
-                  aria-describedby="pdf-search-match-count"
-                  className="text-ql-12 min-w-0 px-2"
-                />
-
-                {onToggleCaseSensitive && (
-                  <ToggleButton
-                    isSelected={isCaseSensitive}
-                    onChange={() => onToggleCaseSensitive()}
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t('search_match_case')}
-                    className="text-ql-10 me-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded px-1 font-semibold md:h-5"
-                  >
-                    Aa
-                  </ToggleButton>
-                )}
-                {onToggleWholeWord && (
-                  <ToggleButton
-                    isSelected={isWholeWord}
-                    onChange={() => onToggleWholeWord()}
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t('search_whole_word')}
-                    className="text-ql-10 me-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded px-1 font-semibold md:h-5"
-                  >
-                    W
-                  </ToggleButton>
-                )}
-
-                {/* Every match is painted at once and there is no next/previous
-                    navigation, so there is no "current" match: `1/N` claimed a
-                    position that does not exist. The total is the whole truth. */}
-                <span
-                  id="pdf-search-match-count"
-                  data-testid="pdf-search-match-count"
-                  aria-live="polite"
-                  className={`text-ql-10 shrink-0 px-1.5 font-mono tabular-nums ${
-                    hasNoMatches ? 'text-danger font-semibold' : 'text-muted'
-                  }`}
+          {showInlineControls && (
+            <div className="flex shrink-0 items-center gap-0.5">
+              {onToggleCaseSensitive && (
+                <ToggleButton
+                  isSelected={isCaseSensitive}
+                  onChange={() => onToggleCaseSensitive()}
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('search_match_case')}
+                  className="text-ql-10 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded px-1 font-semibold md:h-5"
                 >
-                  {displayedMatchCount}
-                  {hasNoMatches && <span className="sr-only"> — {t('search_no_results')}</span>}
-                </span>
+                  Aa
+                </ToggleButton>
+              )}
+              {onToggleWholeWord && (
+                <ToggleButton
+                  isSelected={isWholeWord}
+                  onChange={() => onToggleWholeWord()}
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('search_whole_word')}
+                  className="text-ql-10 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded px-1 font-semibold md:h-5"
+                >
+                  W
+                </ToggleButton>
+              )}
 
-                {keyword ? (
-                  <SearchField.ClearButton
-                    aria-label={t('clear')}
-                    className="text-muted hover:text-foreground me-0.5"
-                  />
-                ) : null}
-              </SearchField.Group>
-            </SearchField>
+              <span
+                id="pdf-search-match-count"
+                data-testid="pdf-search-match-count"
+                aria-live="polite"
+                className={`text-ql-10 shrink-0 px-1 font-mono tabular-nums ${
+                  hasNoMatches ? 'text-danger font-semibold' : 'text-muted'
+                }`}
+              >
+                {displayedMatchCount}
+                {hasNoMatches && <span className="sr-only"> — {t('search_no_results')}</span>}
+              </span>
 
-            <div>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <IconButton
-                    type="button"
-                    variant="outline"
-                    size="compact"
-                    onClick={() => keyword.trim() && onSearch()}
-                    aria-label={t('search')}
-                  >
-                    <Search className="size-3.5" />
-                  </IconButton>
-                </TooltipTrigger>
-                <TooltipContent>{t('search')}</TooltipContent>
-              </Tooltip>
+              {keyword ? (
+                <SearchField.ClearButton
+                  aria-label={t('clear')}
+                  className="text-muted hover:text-foreground"
+                />
+              ) : null}
+
+              {hasQuery && (
+                <button
+                  type="button"
+                  onClick={() => keyword.trim() && onSearch()}
+                  aria-label={t('search')}
+                  className="text-muted hover:bg-surface-tertiary hover:text-foreground focus-visible:ring-focus inline-flex size-5 shrink-0 items-center justify-center rounded transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <Search className="size-3" aria-hidden />
+                </button>
+              )}
             </div>
-
-            <div>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <IconButton
-                    type="button"
-                    variant="outline"
-                    size="compact"
-                    onClick={onClear}
-                    className="text-muted hover:bg-danger/10 hover:text-danger"
-                    aria-label={t('close')}
-                  >
-                    <X className="size-3.5" />
-                  </IconButton>
-                </TooltipTrigger>
-                <TooltipContent>{t('close')}</TooltipContent>
-              </Tooltip>
-            </div>
-          </BlurFade>
-        </div>
-      )}
+          )}
+        </SearchField.Group>
+      </SearchField>
     </div>
   )
 }

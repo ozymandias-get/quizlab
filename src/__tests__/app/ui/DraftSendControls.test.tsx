@@ -1,5 +1,6 @@
 import { reactI18nextMockFactory } from '../../reactI18nextMock'
 
+import AutoSendTogglePill from '@app/ui/aiSendComposer/AutoSendTogglePill'
 import DraftSendControls from '@app/ui/aiSendComposer/DraftSendControls'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
@@ -7,8 +8,6 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('react-i18next', () => reactI18nextMockFactory())
 
 const baseProps = {
-  autoSend: false,
-  onToggleAutoSend: vi.fn(),
   onRetry: vi.fn(),
   onDismiss: vi.fn(),
   isSubmitting: false,
@@ -44,12 +43,16 @@ describe('DraftSendControls', () => {
     expect(screen.queryByRole('button', { name: 'ai_send_retry' })).not.toBeInTheDocument()
   })
 
-  it('keeps the auto-send switch labelled by its state and disabled while sending', () => {
-    const { rerender } = render(<DraftSendControls {...baseProps} feedback="idle" autoSend />)
+  it('hides itself while idle and moves auto-send outside into AutoSendTogglePill', () => {
+    const { container } = render(<DraftSendControls {...baseProps} feedback="idle" />)
+    expect(container.firstChild).toBeNull()
 
+    const { rerender } = render(
+      <AutoSendTogglePill autoSend onToggleAutoSend={vi.fn()} disabled={false} />
+    )
     expect(screen.getByRole('switch', { name: 'auto_send_on' })).toBeEnabled()
 
-    rerender(<DraftSendControls {...baseProps} feedback="idle" isSubmitting />)
+    rerender(<AutoSendTogglePill autoSend={false} onToggleAutoSend={vi.fn()} disabled />)
     expect(screen.getByRole('switch', { name: 'auto_send_off' })).toBeDisabled()
   })
 

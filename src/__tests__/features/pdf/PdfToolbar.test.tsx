@@ -304,16 +304,17 @@ describe('PdfToolbar', () => {
   })
 
   describe('viewer with no legacy renderer branch', () => {
-    it('reveals the search bar when the shared store opens it', async () => {
+    it('focuses the inline search box when the shared store opens it', async () => {
       renderToolbar()
 
       act(() => usePdfSearchStore.setState({ isOpen: false }))
-      await waitFor(() =>
-        expect(screen.queryByPlaceholderText('search_placeholder')).not.toBeInTheDocument()
-      )
+      const input = screen.getByPlaceholderText('search_placeholder')
+      input.blur()
+      expect(input).not.toHaveFocus()
+
       act(() => usePdfSearchStore.getState().open())
 
-      expect(await screen.findByPlaceholderText('search_placeholder')).toBeInTheDocument()
+      await waitFor(() => expect(input).toHaveFocus())
     })
 
     it('clears the highlights when the search input is emptied', async () => {
@@ -425,11 +426,10 @@ describe('PdfToolbar', () => {
 
       // Document B no longer mirrors document A's query.
       expect(usePdfSearchStore.getState().ownerId).toContain('/docs/a.pdf')
-      // AnimatePresence keeps B's exiting bar mounted briefly.
-      await waitFor(() =>
-        expect(screen.getAllByPlaceholderText('search_placeholder')).toHaveLength(1)
-      )
-      expect(screen.getByPlaceholderText('search_placeholder')).toHaveValue('lupus')
+      await waitFor(() => {
+        expect(inputs[0]).toHaveValue('lupus')
+        expect(inputs[1]).toHaveValue('')
+      })
 
       rerender(drawTwo('/docs/a.pdf', '/docs/b.pdf'))
     })

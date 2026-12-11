@@ -1,7 +1,7 @@
 import { cn } from '@shared/lib/uiUtils'
-import { IconButton } from '@shared/ui/components/primitives'
+import { Button, IconButton, WithTooltip } from '@shared/ui/components/primitives'
 
-import { ChevronDown, Loader2, Sparkles } from 'lucide-react'
+import { ChevronDown, CornerUpLeft, Loader2, Sparkles } from 'lucide-react'
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -17,6 +17,8 @@ interface DraftPanelHeaderProps {
   onClearAll: () => void
   /** Paneli kapatır; odak geri yükleme kararı çağırandadır (fareyle dışarı tıklama odağı çalmaz). */
   onClose: () => void
+  firstPage?: number | null
+  onJumpToFirstPage?: () => void
 }
 
 /**
@@ -32,7 +34,9 @@ function DraftPanelHeader({
   totalItems,
   itemIds,
   onClearAll,
-  onClose
+  onClose,
+  firstPage = null,
+  onJumpToFirstPage
 }: DraftPanelHeaderProps) {
   const { t } = useTranslation()
 
@@ -85,6 +89,22 @@ function DraftPanelHeader({
         {t('ai_draft_content_count', { count: totalItems })}
       </span>
       <span className="flex-1" />
+      {firstPage !== null && onJumpToFirstPage && (
+        <WithTooltip label={t('ai_draft_jump_first_page', { page: firstPage })}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={onJumpToFirstPage}
+            aria-label={t('ai_draft_jump_first_page', { page: firstPage })}
+            data-testid="ai-draft-panel-jump-first-page"
+            className="text-ql-11 border-border/80 bg-surface-secondary text-muted hover:border-border-secondary hover:bg-surface-tertiary hover:text-foreground h-7 shrink-0 gap-1 rounded-full border px-2.5 font-medium tabular-nums transition-colors"
+          >
+            <CornerUpLeft className="size-3" aria-hidden />
+            <span>{t('ai_draft_first_page_short', { page: firstPage })}</span>
+          </Button>
+        </WithTooltip>
+      )}
       <DraftOverflowMenu
         onClearAll={onClearAll}
         totalItems={totalItems}

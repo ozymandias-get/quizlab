@@ -2,8 +2,8 @@
  *
  * The element itself is the 10px pointer hit area and must stay exactly 10px:
  * the resize math, saved widths and native WebContentsView bounds all assume
- * that column. Only the decoration lives inside it — `::before` is the small
- * centred grip, `::after` is a neutral 1px guide shown only while dragging.
+ * that column. Only the decoration lives inside it — `::before` is the sleek
+ * centred pill handle, `::after` is a 1px vertical guide shown on hover/drag.
  * Neither pseudo-element changes layout, takes pointer events or reads the PDF
  * selection colour. */
 
@@ -20,8 +20,8 @@
   transform: translateZ(0);
 }
 
-/* Central grip: 6px wide and 24px tall, so it never spills out of the hit
-   column. The three dots are painted with a gradient instead of extra DOM. */
+/* Central pill handle: crisp 2px × 28px capsule at rest, expanding smoothly on
+   hover/drag without shifting layout or using pixelated gradient dots. */
 
 .panel-resizer::before {
   content: '';
@@ -29,36 +29,28 @@
   top: 50%;
   left: 50%;
   z-index: 1;
-  width: 6px;
-  height: 24px;
+  width: 2px;
+  height: 28px;
   border-radius: var(--radius-full);
-  background-color: var(--surface-tertiary);
-  background-image:
-    radial-gradient(circle, var(--muted) 1px, transparent 1.2px),
-    radial-gradient(circle, var(--muted) 1px, transparent 1.2px),
-    radial-gradient(circle, var(--muted) 1px, transparent 1.2px);
-  background-size: 3px 3px;
-  background-position:
-    center calc(50% - 4px),
-    center center,
-    center calc(50% + 4px);
-  background-repeat: no-repeat;
-  opacity: 0.6;
+  background-color: var(--border-secondary);
+  opacity: 0.65;
   pointer-events: none;
   transform: translate(-50%, -50%);
   transition:
+    width var(--duration-fast) var(--ease-standard),
+    height var(--duration-normal) var(--ease-standard),
     background-color var(--duration-fast) var(--ease-standard),
     opacity var(--duration-fast) var(--ease-standard);
 }
 
-/* Neutral guide: invisible at rest and on hover, a 1px hairline only while
-   dragging. It sits below the grip so the dots stay crisp. */
+/* Vertical guide line: invisible at rest, softly appears on hover and sharpens
+   while dragging so the split axis reads clearly. */
 
 .panel-resizer::after {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 8px;
+  bottom: 8px;
   left: 50%;
   z-index: 0;
   width: 1px;
@@ -70,8 +62,14 @@
 }
 
 .panel-resizer:hover::before {
-  background-color: var(--default-hover);
+  width: 3px;
+  height: 40px;
+  background-color: var(--muted);
   opacity: 1;
+}
+
+.panel-resizer:hover::after {
+  background-color: var(--border);
 }
 
 /* Keyboard focus is limited to the grip: the global 2px outline would frame
@@ -83,30 +81,29 @@
 }
 
 .panel-resizer:focus-visible::before {
-  background-color: var(--default-hover);
+  width: 3px;
+  height: 40px;
+  background-color: var(--muted);
   opacity: 1;
   outline: 2px solid var(--focus);
-  outline-offset: 0;
+  outline-offset: 2px;
 }
 
-/* Active drag: the grip steps up to a neutral muted fill with surface-coloured
-   dots and a slightly stronger hairline, with motion disabled so the handle
-   stays locked to the pointer. */
+/* Active drag: accented capsule and crisp guide line locked to the pointer
+   with transitions disabled. */
 
 .panel-resizer.dragging::before,
 body.panel-resizing .panel-resizer::before {
-  background-color: var(--muted);
-  background-image:
-    radial-gradient(circle, var(--surface) 1px, transparent 1.2px),
-    radial-gradient(circle, var(--surface) 1px, transparent 1.2px),
-    radial-gradient(circle, var(--surface) 1px, transparent 1.2px);
+  width: 3px;
+  height: 48px;
+  background-color: var(--accent);
   opacity: 1;
   transition: none;
 }
 
 .panel-resizer.dragging::after,
 body.panel-resizing .panel-resizer::after {
-  background-color: var(--border-secondary);
+  background-color: color-mix(in oklch, var(--accent) 45%, transparent);
   transition: none;
 }
 

@@ -3,7 +3,6 @@ import {
   Button,
   IconButton,
   ToolbarGroup,
-  ToolbarSeparator,
   Tooltip,
   TooltipContent,
   TooltipTrigger
@@ -184,7 +183,7 @@ function PdfPageNav({
   }, [announceRevert, cancelPageInput, clearRevertNotice, onJumpToPage, readPageInput])
 
   return (
-    <ToolbarGroup>
+    <ToolbarGroup className="border-border/80 bg-surface-secondary/70">
       <Tooltip>
         <TooltipTrigger asChild>
           <IconButton
@@ -192,7 +191,7 @@ function PdfPageNav({
             size="compact"
             onClick={onPreviousPage}
             disabled={currentPage <= 1}
-            className="text-muted"
+            className="text-muted hover:bg-surface-tertiary/70 hover:text-foreground"
             aria-label={t('prev_page')}
           >
             <ChevronLeft className="size-3.5" />
@@ -200,8 +199,6 @@ function PdfPageNav({
         </TooltipTrigger>
         <TooltipContent>{t('prev_page')}</TooltipContent>
       </Tooltip>
-
-      <ToolbarSeparator />
 
       {isEditingPage ? (
         <span className="relative inline-flex">
@@ -236,10 +233,10 @@ function PdfPageNav({
             onBlur={handleBlur}
             aria-invalid={isPageInvalid || undefined}
             aria-describedby={isPageInvalid ? pageErrorId : undefined}
-            className="text-ql-12 @max-[430px]:text-ql-10 border-border bg-surface h-7 rounded-full py-0.5 pr-6 pl-1.5 text-center font-medium tabular-nums"
+            className="text-ql-12 @max-[430px]:text-ql-10 border-border bg-surface h-7 rounded-md py-0.5 pr-6 pl-1.5 text-center font-medium tabular-nums"
             style={{
               width: `${totalPages.toString().length + 2}ch`,
-              minWidth: '58px'
+              minWidth: '54px'
             }}
           />
           <span className="absolute top-1/2 right-0.5 flex -translate-y-1/2 flex-col">
@@ -281,9 +278,9 @@ function PdfPageNav({
             size="xs"
             onClick={startPageInput}
             aria-describedby={shouldShowRevertNotice ? revertNoticeId : undefined}
-            className="text-ql-12 text-foreground hover:text-accent @max-[430px]:text-ql-10 border-border bg-surface h-7 min-w-[54px] cursor-text rounded-full border px-2.5 text-center font-medium tabular-nums"
+            className="text-ql-12 text-foreground @max-[430px]:text-ql-10 hover:bg-surface-tertiary/70 data-[hovered=true]:bg-surface-tertiary/70 h-7 min-w-[46px] cursor-text rounded-md border-0 bg-transparent px-2 text-center font-medium tabular-nums [--button-bg-hover:transparent] [--button-bg-pressed:transparent] active:scale-100 data-[pressed=true]:scale-100"
           >
-            {currentPage} <span className="text-muted mx-0.5">/</span>{' '}
+            {currentPage} <span className="text-muted/70 mx-0.5">/</span>{' '}
             <span className="text-muted">{totalPages}</span>
           </Button>
           {shouldShowRevertNotice && (
@@ -301,8 +298,6 @@ function PdfPageNav({
         </span>
       )}
 
-      <ToolbarSeparator />
-
       <Tooltip>
         <TooltipTrigger asChild>
           <IconButton
@@ -310,7 +305,7 @@ function PdfPageNav({
             size="compact"
             onClick={onNextPage}
             disabled={currentPage >= totalPages}
-            className="text-muted"
+            className="text-muted hover:bg-surface-tertiary/70 hover:text-foreground"
             aria-label={t('next_page')}
           >
             <ChevronRight className="size-3.5" />

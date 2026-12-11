@@ -30,12 +30,12 @@ const AiHomeSection = memo(function AiHomeSection({
   title
 }: AiHomeSectionProps) {
   return (
-    <section className="border-border/80 bg-surface overflow-hidden rounded-2xl border border-solid transition-colors">
+    <section className="border-border/80 bg-surface hover:border-border-secondary overflow-hidden rounded-2xl border border-solid transition-colors">
       <Accordion.Item id={id}>
         <Accordion.Heading className="m-0">
-          <Accordion.Trigger className="group/trigger focus-visible:inset-ring-focus motion-normal ease-standard hover:bg-surface-secondary/70 flex w-full cursor-pointer items-center gap-3 rounded-[inherit] px-4 py-3 text-left transition-colors select-none focus-visible:inset-ring-2 focus-visible:outline-none">
+          <Accordion.Trigger className="group/trigger focus-visible:inset-ring-focus motion-normal ease-standard hover:bg-surface-secondary flex w-full cursor-pointer items-center gap-3 rounded-[inherit] px-4 py-3 text-left transition-colors select-none focus-visible:inset-ring-2 focus-visible:outline-none">
             <div
-              className={`border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${accentClassName ?? 'text-muted'}`}
+              className={`border-border bg-default group-hover/trigger:border-border-secondary flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors ${accentClassName ?? 'text-muted'}`}
             >
               {icon}
             </div>

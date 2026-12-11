@@ -131,19 +131,22 @@ function App() {
 
   return (
     <div
-      className="animate-app-enter bg-background relative h-screen w-screen overflow-hidden"
+      className="animate-app-enter bg-background relative flex h-screen w-screen flex-col overflow-hidden"
       {...rootDragHandlers}
     >
       <ToastContainer />
 
-      {/* The workspace pads its top edge, but that gutter was not part of any
-          drag region: only the tab strips were draggable. This invisible strip
-          covers exactly that empty padding (h-2…h-4 matches pt-2…pt-4) so the
-          window can be grabbed from the top edge without overlaying tabs. */}
-      <div
-        aria-hidden
-        className="app-drag-gutter absolute inset-x-0 top-0 z-10 h-2 sm:h-3 md:h-4"
-      />
+      {/* Dedicated 36px titlebar above the two floating panels so Windows
+          caption buttons (- □ ×) and macOS traffic lights never collide with
+          the rounded panel borders or tab strips. */}
+      <header
+        data-window-edge="left"
+        className="app-drag-region window-controls-safe flex h-9 shrink-0 items-center select-none"
+      >
+        <div className="flex min-w-0 flex-1 items-center px-3 sm:px-4">
+          <span className="text-ql-12 tracking-ql-tight text-muted/80 font-medium">QuizLab</span>
+        </div>
+      </header>
 
       {/* Only one workspace surface exists at a time. Focus mode replaces the
           split view instead of stacking a second full set of native view hosts

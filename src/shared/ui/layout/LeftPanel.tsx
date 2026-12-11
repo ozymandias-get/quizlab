@@ -5,6 +5,7 @@ import type { PdfReadingProgressProps, PdfTab } from '@features/pdf/types'
 
 import { useSharedDragDrop } from '@shared/hooks/useSharedDragDrop'
 import { InlineSpinner } from '@shared/ui/components/primitives'
+import { WORKSPACE_PANEL_STYLE } from '@shared/ui/panelChrome'
 import ErrorBoundary from '@ui/components/ErrorBoundary'
 import { ImportIcon } from '@ui/components/Icons'
 
@@ -15,13 +16,6 @@ const PdfViewer = lazy(() => import('@features/pdf/viewer').then((m) => ({ defau
 const PdfTabStrip = lazy(() =>
   import('@features/pdf/viewer').then((m) => ({ default: m.PdfTabStrip }))
 )
-
-const PANEL_STYLE = {
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius-2xl)',
-  backgroundColor: 'var(--background-secondary)',
-  boxShadow: 'var(--surface-shadow)'
-}
 
 interface LeftPanelProps extends PdfReadingProgressProps {
   onPdfDrop: (file: File) => void
@@ -91,7 +85,7 @@ function LeftPanel({
         ref={containerRef}
         {...dragHandlers}
         className="motion-slow relative flex h-full w-full flex-col overflow-hidden transition-[opacity,background-color,border-color] ease-out"
-        style={PANEL_STYLE}
+        style={WORKSPACE_PANEL_STYLE}
       >
         <DropOverlay isVisible={isDragOver} t={t} />
 

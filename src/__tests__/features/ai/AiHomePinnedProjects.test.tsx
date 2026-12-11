@@ -29,6 +29,7 @@ function pinnedSection() {
 describe('AI Home pinned projects', () => {
   beforeEach(() => {
     window.localStorage.removeItem(STORAGE_KEYS.PINNED_AI_PROJECTS)
+    window.localStorage.removeItem(STORAGE_KEYS.AI_HOME_EXPANDED_SECTIONS)
   })
 
   it('shows the custom name with the AI icon and opens the saved URL', () => {

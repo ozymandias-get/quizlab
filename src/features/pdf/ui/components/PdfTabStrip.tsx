@@ -1,6 +1,5 @@
 import { useAppearance } from '@app/providers'
 import { useTabStripReorder, useTabStripRoving } from '@shared/hooks'
-import { cn } from '@shared/lib/uiUtils'
 import { TabStripHomeButton, ToolbarButton } from '@shared/ui/components/primitives'
 import { TAB_STRIP_BAR_CLASS, TAB_STRIP_ROW_CLASS } from '@shared/ui/tabStripChrome'
 
@@ -55,7 +54,6 @@ function PdfTabStrip({
     tabs,
     activeTabId
   )
-  const isLayoutSwapped = useAppearance((s) => s.isLayoutSwapped)
   const toggleFocusMode = useAppearance((s) => s.toggleFocusMode)
   const rowRef = useRef<HTMLDivElement>(null)
   const contextMenuTriggerRef = useRef<HTMLElement | null>(null)
@@ -224,10 +222,7 @@ function PdfTabStrip({
   }
 
   return (
-    <div
-      className={cn(TAB_STRIP_BAR_CLASS, isLayoutSwapped && 'window-controls-safe')}
-      data-window-edge={isLayoutSwapped ? undefined : 'left'}
-    >
+    <div className={TAB_STRIP_BAR_CLASS}>
       <div
         ref={rowRef}
         role="tablist"

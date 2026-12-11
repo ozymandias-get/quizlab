@@ -11,7 +11,7 @@ vi.mock('react-i18next', () => reactI18nextMockFactory())
 const renderWithTooltip = (ui: React.ReactNode) => render(<TooltipProvider>{ui}</TooltipProvider>)
 
 describe('PdfSearchBar', () => {
-  it('renders closed state with file name and triggers onToggle on click', () => {
+  it('renders inline search box and calls onToggle when focused', () => {
     const onToggle = vi.fn()
     renderWithTooltip(
       <PdfSearchBar
@@ -21,19 +21,14 @@ describe('PdfSearchBar', () => {
         onKeywordChange={vi.fn()}
         onSearch={vi.fn()}
         onClear={vi.fn()}
-        fileName="SampleDocument.pdf"
       />
     )
 
-    expect(screen.getByText('SampleDocument.pdf')).toBeInTheDocument()
-    // The entry point is named for the search, not only the document.
-    expect(screen.getByRole('button', { name: 'search: SampleDocument.pdf' })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    )
+    const input = screen.getByPlaceholderText('search_placeholder')
+    expect(input).toBeInTheDocument()
 
-    fireEvent.click(screen.getByText('SampleDocument.pdf'))
-    expect(onToggle).toHaveBeenCalled()
+    fireEvent.focus(input)
+    expect(onToggle).toHaveBeenCalledTimes(1)
   })
 
   it('renders open search bar, handles input change and Enter search trigger', () => {

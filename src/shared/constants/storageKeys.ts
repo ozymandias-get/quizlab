@@ -18,5 +18,6 @@ export const STORAGE_KEYS = {
   AI_NEVER_SLEEP_SITES: 'aiNeverSleepSites',
   RECENT_AI_WORK: 'recentAiWork',
   PINNED_AI_PROJECTS: 'pinnedAiProjects',
-  QUICK_AI_PRESETS: 'quickAiPresets'
+  QUICK_AI_PRESETS: 'quickAiPresets',
+  AI_HOME_EXPANDED_SECTIONS: 'aiHomeExpandedSections'
 } as const

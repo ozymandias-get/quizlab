@@ -7,7 +7,6 @@ import {
   useAiTabsSliceState
 } from '@app/providers/ai-context'
 import { useTabStripReorder, useTabStripRoving } from '@shared/hooks'
-import { cn } from '@shared/lib/uiUtils'
 import { TabStripHomeButton, ToolbarButton } from '@shared/ui/components/primitives'
 import {
   TAB_STRIP_BAR_CLASS,
@@ -48,7 +47,6 @@ function AiTabStrip({
   onOpenSettings
 }: AiTabStripProps) {
   const { tabs, activeTabId } = useAiTabsSliceState()
-  const isLayoutSwapped = useAppearance((s) => s.isLayoutSwapped)
   const focusMode = useAppearance((s) => s.focusMode)
   const toggleFocusMode = useAppearance((s) => s.toggleFocusMode)
   const aiSites = useAiSites()
@@ -138,10 +136,7 @@ function AiTabStrip({
   }, [toggleFocusMode])
 
   return (
-    <div
-      className={cn(TAB_STRIP_BAR_CLASS, !isLayoutSwapped && 'window-controls-safe')}
-      data-window-edge={isLayoutSwapped ? 'left' : undefined}
-    >
+    <div className={TAB_STRIP_BAR_CLASS}>
       <div
         ref={refs.rowRef}
         role="tablist"

@@ -89,8 +89,10 @@ const PdfThumbnail = memo(function PdfThumbnail({
       data-testid={`pdf-thumbnail-${pageNumber}`}
       data-active={isActive ? 'true' : undefined}
       className={cn(
-        'group focus-visible:ring-focus motion-normal flex w-full shrink-0 flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none',
-        isActive ? 'border-accent/50 bg-default' : 'hover:bg-default border-transparent'
+        'group focus-visible:ring-focus motion-normal flex w-full shrink-0 flex-col items-center gap-1 rounded-lg border p-1.5 transition-[background-color,border-color] focus-visible:ring-2 focus-visible:outline-none',
+        isActive
+          ? 'border-accent/50 bg-surface-secondary ring-accent/25 ring-1'
+          : 'hover:border-border hover:bg-surface-secondary border-transparent'
       )}
     >
       <span
