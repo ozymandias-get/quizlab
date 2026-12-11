@@ -52,7 +52,7 @@ describe('window/rendererLoader', () => {
     expect(window.loadURL).toHaveBeenCalledWith('http://localhost:5173')
   })
 
-  it('shows an error box when production index is missing', async () => {
+  it('propagates a production load failure instead of leaving an empty window', async () => {
     const module = await loadProdModule()
     const window = {
       loadURL: vi.fn(),
@@ -68,11 +68,13 @@ describe('window/rendererLoader', () => {
       }
     } as any
 
-    await module.loadRenderer(window)
-
-    // Not a bare toHaveBeenCalled(): the box must name the missing index file,
-    // otherwise a crash on any unrelated path would satisfy this test.
-    expect(showErrorBox).toHaveBeenCalledWith('Load Error', expect.stringContaining('index.html'))
+    // The failure must reach `createWindow`, which destroys the window and lets
+    // startup quit. Swallowing it produced a window that never painted, with the
+    // app still running updater/cache work behind it.
+    await expect(module.loadRenderer(window)).rejects.toThrow('missing')
+    // The dialog belongs to `windowReveal`'s `did-fail-load`; showing a second
+    // one here produced two modal boxes for a single failure.
+    expect(showErrorBox).not.toHaveBeenCalled()
   })
 
   it('installs the CSP header rewrite only once per session', async () => {

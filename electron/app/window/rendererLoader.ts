@@ -1,7 +1,8 @@
-import { app, type BrowserWindow, dialog } from 'electron'
+import { app, type BrowserWindow } from 'electron'
 import path from 'path'
 
 import { generateCspNonce, getDevCsp, getStrictCsp } from '../../core/csp.js'
+import { Logger } from '../../core/logger.js'
 import {
   DEV_SERVER_POLL_MS,
   DEV_SERVER_TIMEOUT_MS,
@@ -79,8 +80,15 @@ export async function loadRenderer(window: BrowserWindow) {
   if (!isDev) {
     window.setMenu(null)
     const indexPath = path.join(app.getAppPath(), 'dist', 'index.html')
-    await window.loadFile(indexPath).catch(() => {
-      dialog.showErrorBox('Load Error', `Index not found: ${indexPath}`)
+    // Do not swallow a failed load. Converting it into a dialog and returning
+    // let `createWindow` succeed with an empty frame, so startup continued into
+    // updater/cache scheduling and the user was left with a window that never
+    // paints. `windowReveal` already reports the `did-fail-load` (and owns the
+    // dev-server message); rethrowing lands on the existing Startup Failure →
+    // destroy window → quit path.
+    await window.loadFile(indexPath).catch((error: unknown) => {
+      Logger.error(`[Renderer] Could not load ${indexPath}:`, error)
+      throw error
     })
     return
   }
