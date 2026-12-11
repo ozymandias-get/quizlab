@@ -92,7 +92,8 @@ export function useCaptureChoiceActions({
     const source = area?.dataUrl ?? fullPage?.dataUrl ?? textCapture?.text ?? null
     const sourceMeta = area?.meta?.source ?? fullPage?.meta?.source ?? null
     const textSourceMeta = textCapture?.meta?.source ?? null
-    if (!source || captureId === null || feedback === 'working') return
+    if (!source || captureId === null || feedback === 'working' || sendingRef.current !== null)
+      return
     if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current)
     setFeedback('working')
     // Kaynak bu andan itibaren gönderimin sorumluluğunda: yeni bir yakalama
@@ -102,6 +103,12 @@ export function useCaptureChoiceActions({
     setSendingCaptureId(captureId)
     /** Bu koşunun artık geçerli olup olmadığı — tek ve deterministik yanıt. */
     const isCurrentRun = () => sendingRef.current === captureId
+    let isSourceReleased = false
+    const ensureSourceReleased = () => {
+      if (isSourceReleased) return
+      isSourceReleased = true
+      releaseCaptureSource(captureId)
+    }
     /**
      * Koşu bittiğinde **hangi** yakalamanın hâlâ beklediği.
      *
@@ -140,7 +147,7 @@ export function useCaptureChoiceActions({
       if (!isCurrentRun()) return
       // Kaynağın gönderim üzerindeki müsahadeti biter: ertelenmiş bir iptal
       // varsa burada ve şimdi yapılır (yoksa kaynak sızar).
-      releaseCaptureSource(captureId)
+      ensureSourceReleased()
       const isOurs = isStillPending()
       if (result?.success) {
         if (isOurs) {
@@ -163,12 +170,13 @@ export function useCaptureChoiceActions({
       }
     } catch {
       if (!isCurrentRun()) return
-      releaseCaptureSource(captureId)
+      ensureSourceReleased()
       if (!isStillPending()) return
       setHiddenCaptureId((hidden) => (hidden === captureId ? null : hidden))
       showFeedbackFor('error', 2400)
     } finally {
       if (isCurrentRun()) {
+        ensureSourceReleased()
         sendingRef.current = null
         // Ref değişikliği tek başına render üretmez; efektin "gönderim bitti
         // mi?" sorusunu sorabilmesi için aynı bilgi state'e de yazılır.

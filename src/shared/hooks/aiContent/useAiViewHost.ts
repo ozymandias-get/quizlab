@@ -134,6 +134,10 @@ export function useAiViewHost({
 }: UseAiViewHostOptions): UseAiViewHostResult {
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   const lastSentRef = useRef<HostSnapshot | null>(null)
+
+  useEffect(() => {
+    lastSentRef.current = null
+  }, [viewId, hostToken])
   const frameRef = useRef<number | null>(null)
   const reassertFramesRef = useRef(0)
   const isHostOwnerRef = useRef(isHostOwner)

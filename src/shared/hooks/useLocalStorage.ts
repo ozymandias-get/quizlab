@@ -69,12 +69,10 @@ function useBaseStorage<T>({
   const validateRef = useRef(validate)
   const serializeRef = useRef(serialize)
 
-  useEffect(() => {
-    initialValueRef.current = initialValue
-    deserializeRef.current = deserialize
-    validateRef.current = validate
-    serializeRef.current = serialize
-  })
+  initialValueRef.current = initialValue
+  deserializeRef.current = deserialize
+  validateRef.current = validate
+  serializeRef.current = serialize
 
   // QueryClient for single-source-of-truth invalidation, taken from React Query's
   // own context. `QueryProvider` mounts the app's singleton there, so every

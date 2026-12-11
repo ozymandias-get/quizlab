@@ -71,7 +71,7 @@ export function useSiteSessionsState() {
   const onToggle = useCallback(
     (siteId: string) => {
       if (pendingToggleSitesRef.current.has(siteId)) return
-      const view = views.find((item) => item.siteId === siteId)
+      const view = viewsRef.current.find((item) => item.siteId === siteId)
       if (!view) return
 
       pendingToggleSitesRef.current.add(siteId)
@@ -87,7 +87,7 @@ export function useSiteSessionsState() {
           pendingToggleSitesRef.current.delete(siteId)
         })
     },
-    [reportError, setEnabledMutation, views]
+    [reportError, setEnabledMutation]
   )
 
   /**
@@ -136,7 +136,7 @@ export function useSiteSessionsState() {
         return
       }
 
-      const failedNames = views
+      const failedNames = viewsRef.current
         .filter((view) => failedIds.includes(view.siteId))
         .map((view) => t(view.labelKey))
         .join(', ')
@@ -151,7 +151,7 @@ export function useSiteSessionsState() {
         }
       )
     },
-    [clearMutation, showSuccess, showWarning, t, views]
+    [clearMutation, showSuccess, showWarning, t]
   )
 
   /**
@@ -161,7 +161,7 @@ export function useSiteSessionsState() {
    * user signed into inside the app is not ours to throw away.
    */
   const onClearAll = useCallback(async () => {
-    const importedViews = views.filter((view) => view.enabled)
+    const importedViews = viewsRef.current.filter((view) => view.enabled)
     if (importedViews.length === 0) return
 
     const count = importedViews.length
@@ -183,7 +183,7 @@ export function useSiteSessionsState() {
       .map((view) => view.siteId)
       .filter((siteId) => latestViews.find((view) => view.siteId === siteId)?.enabled)
     await clearSites(stillEnabledIds)
-  }, [clearSites, confirm, t, views])
+  }, [clearSites, confirm, t])
 
   /**
    * Re-runs only the sites whose previous clear failed. A site whose import
@@ -192,11 +192,11 @@ export function useSiteSessionsState() {
    */
   const onRetryFailedClear = useCallback(async () => {
     const retryIds = failedClearSiteIds.filter(
-      (siteId) => views.find((view) => view.siteId === siteId)?.enabled
+      (siteId) => viewsRef.current.find((view) => view.siteId === siteId)?.enabled
     )
     setFailedClearSiteIds(retryIds)
     await clearSites(retryIds)
-  }, [clearSites, failedClearSiteIds, views])
+  }, [clearSites, failedClearSiteIds])
 
   const openPairing = useCallback(() => setIsPairingOpen(true), [])
   const closePairing = useCallback(() => setIsPairingOpen(false), [])

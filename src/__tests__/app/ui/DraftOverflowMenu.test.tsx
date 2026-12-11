@@ -112,4 +112,14 @@ describe('DraftOverflowMenu', () => {
     await waitFor(() => expect(onClearAll).toHaveBeenCalledTimes(1))
     expect(mockConfirm).toHaveBeenCalledTimes(1)
   })
+
+  it('marks its popover with data-draft-portal so draft outside-pointer suppression does not dismiss it', () => {
+    render(<DraftOverflowMenu onClearAll={vi.fn()} totalItems={2} itemIds={['a', 'b']} />)
+
+    fireEvent.click(screen.getByTestId('ai-draft-overflow'))
+
+    expect(
+      screen.getByTestId('ai-draft-overflow-menu').closest('[data-draft-portal="overflow"]')
+    ).not.toBeNull()
+  })
 })

@@ -59,17 +59,26 @@ const state = {
 }
 
 const actions = {
-  confirmPendingAreaAsDraft: vi.fn(() => true),
+  confirmPendingAreaAsDraft: vi.fn(() => {
+    state.pendingAreaCapture = null
+    return true
+  }),
   // Gerçek davranışı taklit eder: vazgeçmek bekleyen yakalamayı **kaldırır**,
   // yoksa menü görünür kalır ve "dismiss gerçekleşti" yanıltıcı olur.
   dismissPendingArea: vi.fn(() => {
     state.pendingAreaCapture = null
   }),
-  confirmPendingFullPageAsDraft: vi.fn(() => true),
+  confirmPendingFullPageAsDraft: vi.fn(() => {
+    state.pendingFullPageCapture = null
+    return true
+  }),
   dismissPendingFullPage: vi.fn(() => {
     state.pendingFullPageCapture = null
   }),
-  confirmPendingFullPageTextAsDraft: vi.fn(() => true),
+  confirmPendingFullPageTextAsDraft: vi.fn(() => {
+    state.pendingFullPageTextCapture = null
+    return true
+  }),
   dismissPendingFullPageText: vi.fn(() => {
     state.pendingFullPageTextCapture = null
   }),
@@ -127,9 +136,18 @@ describe('CaptureChoiceMenu', () => {
     state.pendingAreaCapture = null
     state.pendingFullPageCapture = null
     state.pendingFullPageTextCapture = null
-    actions.confirmPendingAreaAsDraft.mockReturnValue(true)
-    actions.confirmPendingFullPageAsDraft.mockReturnValue(true)
-    actions.confirmPendingFullPageTextAsDraft.mockReturnValue(true)
+    actions.confirmPendingAreaAsDraft.mockImplementation(() => {
+      state.pendingAreaCapture = null
+      return true
+    })
+    actions.confirmPendingFullPageAsDraft.mockImplementation(() => {
+      state.pendingFullPageCapture = null
+      return true
+    })
+    actions.confirmPendingFullPageTextAsDraft.mockImplementation(() => {
+      state.pendingFullPageTextCapture = null
+      return true
+    })
     actions.sendTextDirectToAi.mockResolvedValue({ success: true })
     actions.sendImageDirectToAi.mockResolvedValue({ success: true })
     mockBlobUrlToDataUrl.mockImplementation(async (url: string) => `${PNG}#from-${url}`)
@@ -390,6 +408,32 @@ describe('CaptureChoiceMenu', () => {
       })
       expect(actions.dismissPendingFullPage).toHaveBeenCalledTimes(1)
     })
+
+    it('guards against double sends while an async send is already in flight', async () => {
+      setFullPage('blob:http://localhost/capture-double')
+      let release: ((value: { success: boolean }) => void) | undefined
+      actions.sendImageDirectToAi.mockImplementationOnce(
+        () =>
+          new Promise<{ success: boolean }>((resolve) => {
+            release = resolve
+          })
+      )
+
+      render(<CaptureChoiceMenu />)
+      const sendButton = screen.getByTestId('pdf-selection-send')
+      await act(async () => {
+        sendButton.click()
+        sendButton.click()
+      })
+
+      expect(actions.sendImageDirectToAi).toHaveBeenCalledTimes(1)
+      expect(actions.retainCaptureSource).toHaveBeenCalledTimes(1)
+
+      await act(async () => {
+        release?.({ success: true })
+      })
+      expect(actions.releaseCaptureSource).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('add to draft', () => {
@@ -409,13 +453,16 @@ describe('CaptureChoiceMenu', () => {
     it('closes the menu after the queue accepts, without triggering a send', async () => {
       setFullPage(PNG)
 
-      render(<CaptureChoiceMenu />)
+      const { unmount } = render(<CaptureChoiceMenu />)
       await act(async () => {
         screen.getByTestId('pdf-selection-draft').click()
       })
+      unmount()
+      render(<CaptureChoiceMenu />)
 
       expect(actions.confirmPendingFullPageAsDraft).toHaveBeenCalledTimes(1)
-      expect(actions.dismissPendingFullPage).toHaveBeenCalledTimes(1)
+      expect(actions.dismissPendingFullPage).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('pdf-selection-menu')).toBeNull()
       // "Taslağa Ekle" hiçbir gönderim tetiklemez.
       expect(actions.sendImageDirectToAi).not.toHaveBeenCalled()
     })

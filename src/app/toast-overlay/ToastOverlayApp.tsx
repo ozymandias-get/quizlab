@@ -233,7 +233,7 @@ function ToastOverlayApp() {
       document.removeEventListener('animationend', schedule, true)
       window.removeEventListener('resize', schedule)
     }
-  }, [state.toasts, visibleCount])
+  }, [])
 
   return (
     <Toast.Provider

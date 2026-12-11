@@ -13,6 +13,7 @@ export { useConfirmDialog } from './useConfirmDialog'
 export { useContextMenuPosition } from './useContextMenuPosition'
 export { useDebouncedValue } from './useDebouncedValue'
 export {
+  trapTabFocusInContainer,
   useDialogBehavior,
   useIsAnyAiViewOccluded,
   useIsAnyDialogOpen,

@@ -25,9 +25,13 @@ export function useTabStripRoving<T extends { id: string }>({
   requireDirectTabTarget: shouldRequireDirectTabTarget = false,
   getTabElement
 }: UseTabStripRovingOptions<T>) {
-  const tabButtonRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
+  const tabButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const setTabButtonRef = useCallback((element: HTMLButtonElement | null, tabId: string) => {
-    tabButtonRefs.current.set(tabId, element)
+    if (element) {
+      tabButtonRefs.current.set(tabId, element)
+      return
+    }
+    tabButtonRefs.current.delete(tabId)
   }, [])
 
   const handleRowKeyDown = useCallback(

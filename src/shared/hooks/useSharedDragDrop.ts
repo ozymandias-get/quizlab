@@ -59,7 +59,7 @@ export function useSharedDragDrop(onFileReceived: (file: File) => void): DragDro
   }, [])
 
   const handleDrop = useCallback(
-    async (e: DragEvent) => {
+    (e: DragEvent) => {
       e.preventDefault()
       e.stopPropagation()
 

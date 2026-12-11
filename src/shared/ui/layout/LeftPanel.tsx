@@ -83,12 +83,10 @@ function LeftPanel({
   const { t } = useTranslation()
   const { recentReadingInfo } = useReadingProgressPersistence()
 
-  const { isDragOver, containerRef, dragHandlers } = useSharedDragDrop((file) => {
-    onPdfDrop(file)
-  })
+  const { isDragOver, containerRef, dragHandlers } = useSharedDragDrop(onPdfDrop)
 
   return (
-    <div className="panel-3d-wrapper flex h-full w-full flex-col">
+    <div className="flex h-full w-full flex-col">
       <div
         ref={containerRef}
         {...dragHandlers}

@@ -59,6 +59,7 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
    * image would show the placeholder instead of the page the user selected.
    */
   const [isCapturing, setIsCapturing] = useState(false)
+  const captureEpochRef = useRef(0)
   const overlayRef = useRef<HTMLDivElement>(null)
   // Drag state mirrored into refs: the window-level listeners below run outside
   // React's render closure and must see the pointer position of the current
@@ -77,13 +78,25 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
   useNativeViewOcclusion(isActive && !isCapturing)
 
   const resetSelection = useCallback(() => {
+    captureEpochRef.current += 1
     isSelectingRef.current = false
     startPosRef.current = SELECTION_ORIGIN
     endPosRef.current = SELECTION_ORIGIN
+    setIsCapturing(false)
     setIsSelecting(false)
     setStartPos(SELECTION_ORIGIN)
     setEndPos(SELECTION_ORIGIN)
+    if (overlayRef.current) {
+      overlayRef.current.style.display = ''
+    }
   }, [])
+
+  useEffect(
+    () => () => {
+      captureEpochRef.current += 1
+    },
+    []
+  )
 
   const handleMouseDown = (e: ReactMouseEvent) => {
     if (e.button !== 0) return
@@ -105,6 +118,7 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
 
   const performCapture = useCallback(
     async (rect: SelectionRect) => {
+      const captureEpoch = ++captureEpochRef.current
       setIsCapturing(true)
       if (overlayRef.current) {
         overlayRef.current.style.display = 'none'
@@ -118,6 +132,7 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
           requestAnimationFrame(resolve)
         })
       )
+      if (captureEpochRef.current !== captureEpoch) return
 
       try {
         const croppedImage = await captureScreenMutation({
@@ -126,22 +141,33 @@ function ScreenshotTool({ isActive, onCapture, onClose }: ScreenshotToolProps) {
           width: Math.round(rect.width),
           height: Math.round(rect.height)
         })
+        if (captureEpochRef.current !== captureEpoch) return
 
         if (croppedImage) {
           try {
             await onCapture(croppedImage, rect)
           } catch (innerError) {
             Logger.error('[ScreenshotTool] onCapture error:', innerError)
-            showError('toast_capture_failed')
+            if (captureEpochRef.current === captureEpoch) {
+              showError('toast_capture_failed')
+            }
           }
         } else {
           Logger.warn('[ScreenshotTool] Empty capture result')
         }
-        onClose()
+        if (captureEpochRef.current === captureEpoch) {
+          onClose()
+        }
       } catch (error) {
         Logger.error('[ScreenshotTool] Capture error:', error)
-        showError('toast_capture_failed')
-        onClose()
+        if (captureEpochRef.current === captureEpoch) {
+          showError('toast_capture_failed')
+          onClose()
+        }
+      } finally {
+        if (captureEpochRef.current === captureEpoch) {
+          setIsCapturing(false)
+        }
       }
     },
     [captureScreenMutation, onCapture, onClose, showError]

@@ -317,4 +317,36 @@ describe('FocusOverlay', () => {
     })
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  it('traps Tab focus inside the overlay dialog instead of leaking behind it', () => {
+    render(
+      <div>
+        <button type="button" data-testid="outside-btn">
+          Outside
+        </button>
+        <FocusOverlay
+          mode="ai"
+          onClose={vi.fn()}
+          isAiSurfaceMounted
+          isResizing={false}
+          isAiSurfaceActive
+          aiViewSurfaceState={surfaceState}
+        />
+      </div>
+    )
+
+    const outside = screen.getByTestId('outside-btn')
+    const exitButton = closeButton()
+
+    act(() => {
+      outside.focus()
+      fireEvent.keyDown(outside, { key: 'Tab' })
+    })
+    expect(document.activeElement).toBe(exitButton)
+
+    act(() => {
+      fireEvent.keyDown(exitButton, { key: 'Tab', shiftKey: true })
+    })
+    expect(document.activeElement).toBe(exitButton)
+  })
 })

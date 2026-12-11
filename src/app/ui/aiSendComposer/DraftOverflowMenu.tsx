@@ -99,7 +99,13 @@ function DraftOverflowMenu({
           <MoreHorizontal className="size-4" aria-hidden />
         </IconButton>
 
-        <Dropdown.Popover placement="bottom end" offset={6} className="w-52" data-escape-owned="">
+        <Dropdown.Popover
+          placement="bottom end"
+          offset={6}
+          className="w-52"
+          data-draft-portal="overflow"
+          data-escape-owned=""
+        >
           <Dropdown.Menu
             aria-label={t('ai_send_more_actions')}
             data-testid="ai-draft-overflow-menu"

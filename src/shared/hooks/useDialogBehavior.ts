@@ -82,6 +82,33 @@ function getFocusableElements(root: HTMLElement): HTMLElement[] {
 }
 
 /**
+ * Keeps Tab / Shift+Tab cycling within `container` when a modal or overlay is
+ * open, while yielding to portalled popups tracked by `getFocusedEscapeLayer`.
+ */
+export function trapTabFocusInContainer(event: KeyboardEvent, container: HTMLElement | null): void {
+  if (event.key !== 'Tab' || !container) return
+  // A portalled popup (HeroUI Select, listbox, menu) renders outside the
+  // dialog panel. While it holds focus, its own focus scope owns Tab;
+  // pulling focus back to the container's first control would make the
+  // popup's keyboard navigation unusable.
+  if (getFocusedEscapeLayer()) return
+  const focusable = getFocusableElements(container)
+  if (focusable.length === 0) return
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  if (!container.contains(document.activeElement)) {
+    event.preventDefault()
+    ;(event.shiftKey ? last : first).focus()
+  } else if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+/**
  * Every dialog in the app funnels through this hook, which makes it the one
  * place that knows whether *any* modal is up.
  *
@@ -229,28 +256,7 @@ export function useDialogBehavior({
         return
       }
       // Focus trap: keep Tab/Shift+Tab cycling inside the dialog panel.
-      if (e.key !== 'Tab') return
-      // A portalled popup (HeroUI Select, listbox, menu) renders outside the
-      // dialog panel. While it holds focus, its own focus scope owns Tab;
-      // pulling focus back to the dialog's first control would make the
-      // popup's keyboard navigation unusable.
-      if (getFocusedEscapeLayer()) return
-      const dialogEl = dialogRef.current
-      if (!dialogEl) return
-      const focusable = getFocusableElements(dialogEl)
-      if (focusable.length === 0) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (!dialogEl.contains(document.activeElement)) {
-        e.preventDefault()
-        ;(e.shiftKey ? last : first).focus()
-      } else if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault()
-        first.focus()
-      }
+      trapTabFocusInContainer(e, dialogRef.current)
     }
 
     window.addEventListener('keydown', handleKeyDown, true)

@@ -18,7 +18,15 @@ export function useToastQueue<Payload extends object>() {
   }
   const queue = queueRef.current
 
-  useEffect(() => () => queue.destroy(), [queue])
+  useEffect(
+    () => () => {
+      queue.destroy()
+      if (queueRef.current === queue) {
+        queueRef.current = null
+      }
+    },
+    [queue]
+  )
 
   return queue
 }

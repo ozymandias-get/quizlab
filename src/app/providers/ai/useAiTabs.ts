@@ -30,13 +30,10 @@ export function useAiTabs({
   const [activeTabId, setActiveTabId] = useState('')
   const [isTabsInitialized, setIsTabsInitialized] = useState(false)
   const hasInitializedTabsRef = useRef(false)
-  const tabsRef = useRef<Tab[]>([])
-  const activeTabIdRef = useRef('')
-
-  useEffect(() => {
-    tabsRef.current = tabs
-    activeTabIdRef.current = activeTabId
-  }, [tabs, activeTabId])
+  const tabsRef = useRef<Tab[]>(tabs)
+  const activeTabIdRef = useRef(activeTabId)
+  tabsRef.current = tabs
+  activeTabIdRef.current = activeTabId
 
   useEffect(() => {
     if (!isRegistryLoaded || hasInitializedTabsRef.current) return
@@ -59,8 +56,11 @@ export function useAiTabs({
     }
 
     const nextTabs: Tab[] = sanitizedStored.map(({ id, modelId }) => ({ id, modelId }))
+    const nextActiveTabId = nextTabs.length > 0 ? nextTabs[0].id : ''
+    tabsRef.current = nextTabs
+    activeTabIdRef.current = nextActiveTabId
     setTabs(nextTabs)
-    setActiveTabId(nextTabs.length > 0 ? nextTabs[0].id : '')
+    setActiveTabId(nextActiveTabId)
     setIsTabsInitialized(true)
     hasInitializedTabsRef.current = true
   }, [
@@ -91,6 +91,7 @@ export function useAiTabs({
       const targetTab = tabsRef.current.find((tab) => tab.id === tabId)
       if (!targetTab) return
 
+      activeTabIdRef.current = tabId
       setActiveTabId((currentTabId) => (currentTabId === tabId ? currentTabId : tabId))
       setLastSelectedAI(targetTab.modelId)
     },
@@ -108,7 +109,10 @@ export function useAiTabs({
           ? defaultAiModel
           : lastSelectedAIRef.current
       const newTabId = crypto.randomUUID()
-      setTabs((prev) => [...prev, { id: newTabId, modelId: selectedModel }])
+      const nextTab = { id: newTabId, modelId: selectedModel }
+      tabsRef.current = [...tabsRef.current, nextTab]
+      activeTabIdRef.current = newTabId
+      setTabs((prev) => [...prev, nextTab])
       setActiveTabId(newTabId)
       setLastSelectedAI(selectedModel)
       return newTabId
@@ -123,14 +127,17 @@ export function useAiTabs({
       if (!tabToClose) return
 
       const nextTabs = currentTabs.filter((tab) => tab.id !== tabId)
+      tabsRef.current = nextTabs
       setTabs(nextTabs)
 
       if (activeTabIdRef.current === tabId) {
         const nextActiveTab = nextTabs[nextTabs.length - 1]
         if (nextActiveTab) {
+          activeTabIdRef.current = nextActiveTab.id
           setActiveTabId(nextActiveTab.id)
           setLastSelectedAI(nextActiveTab.modelId)
         } else {
+          activeTabIdRef.current = ''
           setActiveTabId('')
         }
       }

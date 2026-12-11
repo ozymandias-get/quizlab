@@ -226,16 +226,10 @@ function CaptureChoiceMenu() {
     feedbackTimerRef.current = null
     setFeedback('idle')
     setHiddenCaptureId(null)
-    if (pendingAreaRef.current) dismissPendingArea()
-    else if (pendingFullPageRef.current) dismissPendingFullPage()
-    else if (pendingTextRef.current) dismissPendingFullPageText()
   }, [
     confirmPendingAreaAsDraft,
     confirmPendingFullPageAsDraft,
     confirmPendingFullPageTextAsDraft,
-    dismissPendingArea,
-    dismissPendingFullPage,
-    dismissPendingFullPageText,
     feedback,
     showFeedbackFor
   ])

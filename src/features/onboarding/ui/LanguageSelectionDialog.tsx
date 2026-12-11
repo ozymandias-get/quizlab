@@ -57,7 +57,7 @@ export function LanguageSelectionDialog() {
             </p>
 
             <RadioGroup
-              value={selectedLang ?? undefined}
+              value={selectedLang ?? ''}
               onChange={(value) => setSelectedLang(value)}
               aria-label={t('onboarding_language_title', { lng: 'en' })}
               className="mt-6 flex flex-col gap-2.5"

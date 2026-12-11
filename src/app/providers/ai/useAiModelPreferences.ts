@@ -41,17 +41,25 @@ export function useAiModelPreferences({
     STORAGE_KEYS.FAVORITE_AI_MODELS,
     []
   )
+  const favoriteModelsRef = useRef(favoriteModels)
+  favoriteModelsRef.current = favoriteModels
+
   const toggleFavoriteModel = useCallback(
     (id: string) => {
       if (!Object.hasOwn(aiRegistry, id)) return
-      const isAddingFavorite = !favoriteModels.includes(id)
+      const currentFavorites = favoriteModelsRef.current
+      const isAddingFavorite = !currentFavorites.includes(id)
+      const nextFavorites = isAddingFavorite
+        ? [...new Set([...currentFavorites, id])]
+        : currentFavorites.filter((key) => key !== id)
+      favoriteModelsRef.current = nextFavorites
       setFavoriteModels((current) =>
         isAddingFavorite ? [...new Set([...current, id])] : current.filter((key) => key !== id)
       )
       if (isAddingFavorite)
         setEnabledModels((current) => (current.includes(id) ? current : [...current, id]))
     },
-    [aiRegistry, favoriteModels, setFavoriteModels, setEnabledModels]
+    [aiRegistry, setFavoriteModels, setEnabledModels]
   )
 
   useEffect(() => {

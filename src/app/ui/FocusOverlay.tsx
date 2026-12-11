@@ -2,7 +2,7 @@ import type { AiViewSurfaceState } from '@features/ai/viewState'
 
 import { Kbd } from '@app/components/ui/kbd'
 import { OVERLAY_FOCUS_TRANSFER_MS } from '@shared/constants/timingConstants'
-import { useIsAnyDialogOpen } from '@shared/hooks'
+import { trapTabFocusInContainer, useIsAnyDialogOpen } from '@shared/hooks'
 import { InlineSpinner } from '@shared/ui/components/primitives'
 import ErrorBoundary from '@ui/components/ErrorBoundary'
 import PanelLoadingPlaceholder from '@ui/components/PanelLoadingPlaceholder'
@@ -135,9 +135,13 @@ function FocusOverlay({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      // A dialog, menu or popover owns Escape while it is open.
-      if (isDialogOpen) return
+      // A dialog, menu or popover owns keyboard handling while it is open.
+      if (event.defaultPrevented || isDialogOpen) return
+      if (event.key === 'Tab') {
+        trapTabFocusInContainer(event, overlayRef.current)
+        return
+      }
+      if (event.key !== 'Escape') return
       const target = event.target instanceof Element ? event.target : null
       if (target && typeof target.closest === 'function') {
         const nestedLayer = target.closest(
