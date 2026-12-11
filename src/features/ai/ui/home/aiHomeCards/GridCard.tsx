@@ -70,7 +70,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
   const letterFallback = (
     <span
       aria-hidden
-      className="border-accent/20 from-accent/20 to-accent/5 text-accent text-ql-13 flex size-full items-center justify-center rounded-[inherit] border bg-gradient-to-br font-bold uppercase"
+      className="border-accent/25 bg-accent/10 text-accent text-ql-13 flex size-full items-center justify-center rounded-[inherit] border font-bold uppercase"
     >
       {displayName.charAt(0)}
     </span>
@@ -125,16 +125,9 @@ const GridCard = memo<GridCardProps>(function GridCard({
                 ? 'border-accent/40 bg-default hover:bg-default'
                 : isActive
                   ? 'border-focus/50 bg-default-hover hover:bg-default-hover'
-                  : 'border-transparent hover:bg-transparent'
+                  : 'hover:bg-default-hover border-transparent'
             } md:h-auto`}
           >
-            <span
-              aria-hidden
-              className="motion-normal pointer-events-none absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:hidden"
-              style={{
-                background: `radial-gradient(140px circle at 18% 50%, color-mix(in srgb, ${accent} 10%, transparent), transparent 72%)`
-              }}
-            />
             <div className="relative flex w-full items-center gap-3">
               <div
                 className="motion-normal flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset"
@@ -160,13 +153,7 @@ const GridCard = memo<GridCardProps>(function GridCard({
                   changes the text width or shifts the arrow. */}
               <span className="flex size-2 shrink-0 items-center justify-center">
                 {isActive && (
-                  <span
-                    className="size-2 rounded-full"
-                    style={{
-                      background: accent,
-                      boxShadow: `0 0 8px color-mix(in srgb, ${accent} 65%, transparent)`
-                    }}
-                  />
+                  <span className="size-2 rounded-full" style={{ background: accent }} />
                 )}
               </span>
               <div className="text-muted/60 group-hover:text-foreground shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100">

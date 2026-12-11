@@ -122,7 +122,7 @@ const AiHomeRecentWork = memo(function AiHomeRecentWork({
         const letterFallback = (
           <span
             aria-hidden
-            className="border-accent/20 from-accent/20 to-accent/5 text-accent text-ql-13 flex size-full items-center justify-center rounded-[inherit] border bg-gradient-to-br font-bold uppercase"
+            className="border-accent/25 bg-accent/10 text-accent text-ql-13 flex size-full items-center justify-center rounded-[inherit] border font-bold uppercase"
           >
             {displayName.charAt(0)}
           </span>
