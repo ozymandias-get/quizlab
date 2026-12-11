@@ -751,7 +751,9 @@ async function applyTextViaCdpUnlocked(
       reason: hasInsertFailed ? 'insert_command_failed' : 'verify_unavailable'
     }
   } finally {
-    await cleanupComposerTag(session, composerToken)
+    if (!session.wasDetached && !isSessionUnverified(request.viewId)) {
+      await cleanupComposerTag(session, composerToken)
+    }
     await session.dispose()
   }
 }

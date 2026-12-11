@@ -243,6 +243,8 @@ export interface AiViewCdpTransferResult {
   status: AiViewCdpTransferStatus
   /** Metin doğrulaması: `verified` | `partial` | `ambiguous` | `unchanged`. İçerik taşımaz. */
   verifyResult?: string | null
+  /** True when image attachment evidence relied on a blob preview without a filename stem. */
+  isBlobPreviewOnly?: boolean
   /** Normalleştirilmiş karakter farkı; içerik taşımaz. */
   verifyDelta?: number | null
   /**

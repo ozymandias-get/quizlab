@@ -132,6 +132,7 @@ export const cachingHelpers = `    const CACHE_TTL_MS = 86400000;
         const evidence = entry.repairEvidence;
         if (!evidence) return;
         diagnostics.recovered = true;
+        diagnostics.repairStrategy = evidence.strategy || null;
         diagnostics.confidenceScore = evidence.confidenceScore;
         diagnostics.confidenceLevel = evidence.confidenceLevel;
         diagnostics.stableSelector = evidence.stableSelector;

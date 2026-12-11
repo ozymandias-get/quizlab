@@ -105,6 +105,7 @@ interface UseNativePdfTextLayerOptions {
   /** 1-based. */
   currentPage: number
   scale: number
+  hasRenderError?: boolean
 }
 
 interface NativePdfTextLayerHandle {
@@ -142,7 +143,8 @@ export function useNativePdfTextLayer({
   textLayerRef,
   documentKey,
   currentPage,
-  scale
+  scale,
+  hasRenderError = false
 }: UseNativePdfTextLayerOptions): NativePdfTextLayerHandle {
   const [textLayerError, setTextLayerError] = useState<string | null>(null)
   const [isTextLayerReady, setIsTextLayerReady] = useState(false)
@@ -169,7 +171,7 @@ export function useNativePdfTextLayer({
 
   useEffect(() => {
     const container = textLayerRef.current
-    if (!isEnabled || status !== 'ready' || !container) return
+    if (!isEnabled || status !== 'ready' || hasRenderError || !container) return
 
     const engineInstance = engine()
     if (!engineInstance) return
@@ -252,7 +254,7 @@ export function useNativePdfTextLayer({
       container.replaceChildren()
       setIsTextLayerReady(false)
     }
-  }, [isEnabled, engine, status, textLayerRef, documentKey, currentPage])
+  }, [isEnabled, engine, status, hasRenderError, textLayerRef, documentKey, currentPage])
 
   /**
    * Zoom: update the live layer instead of rebuilding it.

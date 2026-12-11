@@ -12,7 +12,7 @@
  */
 import { NATIVE_SCROLL_SELECTOR } from '@features/pdf/native/nativePdfDom'
 
-import { type RefObject, useEffect } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 
 /** Minimum time between two edge-triggered page turns (ms). */
 const FLOW_PAGE_TURN_THROTTLE_MS = 350
@@ -44,11 +44,12 @@ export function useNativePdfFlowWheel({
   goToNextPage,
   goToPreviousPage
 }: UseNativePdfFlowWheelOptions): void {
+  const lastTurnRef = useRef(0)
+
   useEffect(() => {
     if (!isEnabled || !isReady || isPanMode || isWheelPageTurnEnabled) return
     const root = containerRef.current
     if (!root) return
-    let lastTurn = 0
     const onWheel = (event: WheelEvent) => {
       if (event.deltaY === 0) return
       const scroller = root.querySelector<HTMLElement>(NATIVE_SCROLL_SELECTOR) ?? root
@@ -59,8 +60,8 @@ export function useNativePdfFlowWheel({
       if (isGoingDown ? currentPage >= totalPages : currentPage <= 1) return
       event.preventDefault()
       const now = performance.now()
-      if (now - lastTurn < FLOW_PAGE_TURN_THROTTLE_MS) return
-      lastTurn = now
+      if (now - lastTurnRef.current < FLOW_PAGE_TURN_THROTTLE_MS) return
+      lastTurnRef.current = now
       if (isGoingDown) goToNextPage()
       else goToPreviousPage()
       // The new page starts at the edge the reader is entering from.

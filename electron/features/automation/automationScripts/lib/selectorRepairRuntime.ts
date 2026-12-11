@@ -183,7 +183,15 @@ export const selectorRepairRuntime =
             if (!bundle || bundle.length === 0) return null;
             for (let i = 0; i < bundle.length; i++) {
                 const candidate = bundle[i];
-                if (!__isInternalMarkerSelector(candidate)) return candidate;
+                if (
+                    typeof candidate === 'string' &&
+                    candidate.length > 0 &&
+                    candidate.length <= 2000 &&
+                    !__isInternalMarkerSelector(candidate) &&
+                    !/[{};<>\\\\\\x60\\n\\r]/.test(candidate)
+                ) {
+                    return candidate;
+                }
             }
             return null;
         } catch (e) {
@@ -294,7 +302,13 @@ export const selectorRepairRuntime =
             : (buttonLookup && buttonLookup.fingerprint);
 
         let reason = 'eligible';
-        if (!stableSelector) {
+        if (kind === 'button' && !__isLikelySendButton(
+            result.element,
+            buttonLookup,
+            buttonLookupFingerprint
+        )) {
+            reason = 'blocked_send_control';
+        } else if (!stableSelector) {
             reason = 'no_stable_selector';
         } else if (typeof result.scoreGap === 'number' && result.scoreGap < REPAIR_MIN_AUTO_REPAIR_SCORE_GAP) {
             diagnostics.ambiguous = true;
@@ -303,12 +317,6 @@ export const selectorRepairRuntime =
             reason = 'unstable_selector';
         } else if (priority < requiredPriority) {
             reason = 'no_stable_selector';
-        } else if (kind === 'button' && !__isLikelySendButton(
-            result.element,
-            buttonLookup,
-            buttonLookupFingerprint
-        )) {
-            reason = 'blocked_send_control';
         } else if (confidence.level === 'low') {
             reason = 'low_confidence';
         } else if (confidence.level === 'medium') {

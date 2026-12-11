@@ -168,6 +168,8 @@ export interface AutomationSelectorDiagnostics {
    * saved primary selector (see `RECOVERY_LOOKUP_STRATEGIES`).
    */
   recovered?: boolean
+  /** Recovery strategy replayed when a warm cache hit serves a recovered element. */
+  repairStrategy?: AutomationLookupStrategy | null
   /**
    * Best stable CSS selector derived from the recovered element. Runtime-only
    * marker selectors (`fingerprint:…`, `semantic:auto`, `gemini:…`) never

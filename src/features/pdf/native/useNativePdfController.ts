@@ -341,7 +341,8 @@ export function useNativePdfController({
     textLayerRef,
     documentKey,
     currentPage,
-    scale
+    scale,
+    hasRenderError: renderError !== null
   })
 
   // Declared after the text layer so the DOM is torn down and rebuilt in the order it

@@ -54,6 +54,7 @@
  */
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
+import { releaseCanvasGpuMemory } from '../capture/useCanvasGpuCleanup'
 import { isRenderCancelled } from '../engine'
 import { NATIVE_CANVAS_PAGE_ATTRIBUTE } from './nativePdfDom'
 import { toNativePdfErrorMessage } from './nativePdfErrors'
@@ -111,9 +112,22 @@ export function useNativePdfRender({
   const bufferRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => {
+    return () => {
+      if (bufferRef.current) {
+        releaseCanvasGpuMemory(bufferRef.current)
+        bufferRef.current = null
+      }
+    }
+  }, [])
+
+  useEffect(() => {
     // The error shell removes the canvas. Clear the old failure during a new
     // loading lifecycle so the ready frame can mount a canvas and render again.
     if (status !== 'ready') {
+      if (bufferRef.current) {
+        releaseCanvasGpuMemory(bufferRef.current)
+        bufferRef.current = null
+      }
       setRenderError(null)
       return
     }

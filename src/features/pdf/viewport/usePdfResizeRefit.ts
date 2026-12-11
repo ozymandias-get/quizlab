@@ -38,6 +38,7 @@ export function usePdfResizeRefit(
   const enabledRef = useRef(isEnabled)
   const isPanelResizingRef = useRef(isPanelResizing)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const rafIdRef = useRef<number | null>(null)
   const previousPanelResizingRef = useRef(isPanelResizing)
   const previousEnabledRef = useRef(isEnabled)
   const resizeObserverCooldownRef = useRef(false)
@@ -66,6 +67,10 @@ export function usePdfResizeRefit(
     if (debounceTimerRef.current !== null) {
       clearTimeout(debounceTimerRef.current)
       debounceTimerRef.current = null
+    }
+    if (rafIdRef.current !== null && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(rafIdRef.current)
+      rafIdRef.current = null
     }
     if (cooldownTimerRef.current !== null) {
       clearTimeout(cooldownTimerRef.current)
@@ -104,7 +109,8 @@ export function usePdfResizeRefit(
       // settle after the timer fires — zooming to the pre-frame size
       // would lock the PDF at a stale (often smaller) scale.
       if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-        window.requestAnimationFrame(() => {
+        rafIdRef.current = window.requestAnimationFrame(() => {
+          rafIdRef.current = null
           if (!enabledRef.current || isPanelResizingRef.current || !containerRef.current) {
             return
           }

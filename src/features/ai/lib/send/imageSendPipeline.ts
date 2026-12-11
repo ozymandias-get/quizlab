@@ -186,7 +186,14 @@ export async function executeImageSendPipeline(
       diagnostics.classification = await classifyAiSendError('composer_changed')
       return fail('composer_changed')
     }
-    if (!(await hasAttachmentsPersisted(content, cdpComposerNodeId, appliedFileNames))) {
+    if (
+      !(await hasAttachmentsPersisted(
+        content,
+        cdpComposerNodeId,
+        appliedFileNames,
+        blobOnlyAttachments
+      ))
+    ) {
       diagnostics.classification = await classifyAiSendError('upload_incomplete')
       return fail('upload_incomplete')
     }
@@ -207,6 +214,7 @@ export async function executeImageSendPipeline(
   /** CDP geçici dosya kiraları; gönderim bitince (başarı/iptal fark etmez) bırakılır. */
   const cdpUploadTokens: string[] = []
   const appliedFileNames: string[] = []
+  let blobOnlyAttachments = 0
   /** En az bir görsel CDP ile girdiyse bu gönderimde pano fallback'i kapanır. */
   let hasUsedCdpImages = false
   /** CDP kanıtlı uygulanmadıysa kalan görseller doğrudan pano yolunu kullanır. */
@@ -293,8 +301,12 @@ export async function executeImageSendPipeline(
           (diagnostics.timings.cdpTransferMs ?? 0) + (nowMs() - cdpStartedAt)
         )
         if (cdpResult?.uploadToken) cdpUploadTokens.push(cdpResult.uploadToken)
-        if (cdpResult?.status === 'applied' && cdpResult.fileName) {
-          appliedFileNames.push(cdpResult.fileName)
+        if (cdpResult?.status === 'applied') {
+          if (cdpResult.isBlobPreviewOnly) {
+            blobOnlyAttachments += 1
+          } else if (cdpResult.fileName) {
+            appliedFileNames.push(cdpResult.fileName)
+          }
         }
         if (cdpResult?.status === 'applied') {
           hasUsedCdpImages = true

@@ -1,6 +1,7 @@
 import { Logger } from '@shared/lib/logger'
 
 import { findPageCanvas } from '../capture/findPageCanvas'
+import { releaseCanvasGpuMemory } from '../capture/useCanvasGpuCleanup'
 import {
   loadTemporaryCaptureDocument,
   type TemporaryCaptureDocument
@@ -159,13 +160,17 @@ async function cloneCanvasAtScale(
   const painted = createWhiteCanvas(targetW, targetH)
   if (!painted) return null
 
-  painted.ctx.drawImage(source, 0, 0, targetW, targetH)
+  try {
+    painted.ctx.drawImage(source, 0, 0, targetW, targetH)
 
-  const blob = await canvasToBlob(painted.canvas)
-  if (!blob) return null
+    const blob = await canvasToBlob(painted.canvas)
+    if (!blob) return null
 
-  const blobUrl = URL.createObjectURL(blob)
-  return { blob, blobUrl, width: targetW, height: targetH }
+    const blobUrl = URL.createObjectURL(blob)
+    return { blob, blobUrl, width: targetW, height: targetH }
+  } finally {
+    releaseCanvasGpuMemory(painted.canvas)
+  }
 }
 
 /**
@@ -232,21 +237,25 @@ async function renderWithPdfJs(
     const painted = createWhiteCanvas(Math.max(1, w), Math.max(1, h))
     if (!painted) return null
     const { canvas, ctx } = painted
-    Logger.info(
-      `[RenderPage] Rendering PDF page ${pageNumber} via PDF.js: ${w}x${h} at scale ${scale}`
-    )
-    await awaitRenderTask(
-      page.render({ canvasContext: ctx, viewport: renderViewport }),
-      options.signal
-    )
-    if (options.signal?.aborted) return null
-    const blob = await canvasToBlob(canvas)
-    if (!blob) return null
-    Logger.info(
-      `[RenderPage] Rendered page ${pageNumber} PNG: ${w}x${h}, size: ${(blob.size / 1024).toFixed(1)} KB`
-    )
-    const blobUrl = URL.createObjectURL(blob)
-    return { blob, blobUrl, width: canvas.width, height: canvas.height }
+    try {
+      Logger.info(
+        `[RenderPage] Rendering PDF page ${pageNumber} via PDF.js: ${w}x${h} at scale ${scale}`
+      )
+      await awaitRenderTask(
+        page.render({ canvasContext: ctx, viewport: renderViewport }),
+        options.signal
+      )
+      if (options.signal?.aborted) return null
+      const blob = await canvasToBlob(canvas)
+      if (!blob) return null
+      Logger.info(
+        `[RenderPage] Rendered page ${pageNumber} PNG: ${w}x${h}, size: ${(blob.size / 1024).toFixed(1)} KB`
+      )
+      const blobUrl = URL.createObjectURL(blob)
+      return { blob, blobUrl, width: canvas.width, height: canvas.height }
+    } finally {
+      releaseCanvasGpuMemory(canvas)
+    }
   } finally {
     // Only tear down a document this call loaded itself, and only through its
     // loading task. A borrowed handle exposes no teardown at all, so this cannot

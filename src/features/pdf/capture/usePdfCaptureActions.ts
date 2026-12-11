@@ -200,6 +200,38 @@ export function usePdfCaptureActions({
       Logger.info(
         `[PdfCapture] handleFullPageScreenshot triggered for page ${pageAtCaptureTime}, hasPdfUrl=${!!pdfUrlAtCaptureTime}`
       )
+      const handoffRenderedPageImage = async (rendered: {
+        blob: Blob
+        blobUrl: string
+        width: number
+        height: number
+      }) => {
+        // The shared reader, not a local FileReader: it resolves `null` on a
+        // blocked or failed read instead of rejecting, so the ladder below
+        // still runs and the pending capture keeps its object URL.
+        const dataUrl = await readBlobAsDataUrl(rendered.blob)
+        if (!isCurrentCapture()) {
+          URL.revokeObjectURL(rendered.blobUrl)
+          notifyCancelled()
+          return
+        }
+        if (dataUrl?.startsWith('data:image/')) {
+          onFullPageCapture(dataUrl, buildFullPageMeta(pageAtCaptureTime), actionPoint)
+          URL.revokeObjectURL(rendered.blobUrl)
+          return
+        }
+        if (!dataUrl) Logger.warn('[PdfCapture] The rendered blob could not be read')
+        // Ownership of the blob URL passes to `onFullPageCapture`; the
+        // draft queue revokes it when the item is removed or replaced.
+        // If the hand-off itself throws, the URL stays ours to revoke.
+        try {
+          onFullPageCapture(rendered.blobUrl, buildFullPageMeta(pageAtCaptureTime), actionPoint)
+        } catch (handoffError) {
+          URL.revokeObjectURL(rendered.blobUrl)
+          throw handoffError
+        }
+      }
+
       try {
         // Kalite öncelikli: pdfUrl varsa doğrudan PDF.js ile ultra yüksek çözünürlüklü
         // (scale 4.0, ~288 DPI - 4K Ultra HD) render al. Bu, ekrandaki zoom seviyesinden
@@ -225,34 +257,7 @@ export function usePdfCaptureActions({
               Logger.info(
                 `[PdfCapture] High-DPI page render ready: ${rendered.width}x${rendered.height}, size: ${(rendered.blob.size / 1024).toFixed(1)} KB`
               )
-              // The shared reader, not a local FileReader: it resolves `null` on a
-              // blocked or failed read instead of rejecting, so the ladder below
-              // still runs and the pending capture keeps its object URL.
-              const dataUrl = await readBlobAsDataUrl(rendered.blob)
-              if (!isCurrentCapture()) {
-                URL.revokeObjectURL(rendered.blobUrl)
-                notifyCancelled()
-                return
-              }
-              if (dataUrl?.startsWith('data:image/')) {
-                onFullPageCapture(dataUrl, buildFullPageMeta(pageAtCaptureTime), actionPoint)
-                URL.revokeObjectURL(rendered.blobUrl)
-                return
-              }
-              if (!dataUrl) Logger.warn('[PdfCapture] The rendered blob could not be read')
-              // Ownership of the blob URL passes to `onFullPageCapture`; the
-              // draft queue revokes it when the item is removed or replaced.
-              // If the hand-off itself throws, the URL stays ours to revoke.
-              try {
-                onFullPageCapture(
-                  rendered.blobUrl,
-                  buildFullPageMeta(pageAtCaptureTime),
-                  actionPoint
-                )
-              } catch (handoffError) {
-                URL.revokeObjectURL(rendered.blobUrl)
-                throw handoffError
-              }
+              await handoffRenderedPageImage(rendered)
               return
             } else {
               Logger.warn('[PdfCapture] renderPageToImageFallback returned null')
@@ -307,11 +312,16 @@ export function usePdfCaptureActions({
                 return
               }
               if (rendered?.blobUrl) {
-                onFullPageCapture(
-                  rendered.blobUrl,
-                  buildFullPageMeta(pageAtCaptureTime),
-                  actionPoint
-                )
+                try {
+                  onFullPageCapture(
+                    rendered.blobUrl,
+                    buildFullPageMeta(pageAtCaptureTime),
+                    actionPoint
+                  )
+                } catch (handoffError) {
+                  URL.revokeObjectURL(rendered.blobUrl)
+                  throw handoffError
+                }
                 return
               }
             } catch {}

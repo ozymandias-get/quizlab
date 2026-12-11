@@ -162,7 +162,8 @@ function evaluateLocator(params: {
   }
 
   const strategy: AutomationLookupStrategy =
-    normalizeLookupStrategy(locatorDiagnostics.strategy) ?? 'none'
+    normalizeLookupStrategy(locatorDiagnostics.repairStrategy ?? locatorDiagnostics.strategy) ??
+    'none'
   const confidenceLevel: ConfidenceLevel =
     normalizeConfidenceLevel(locatorDiagnostics.confidenceLevel) ?? 'low'
   const confidenceScore =

@@ -91,7 +91,7 @@ export function usePdfViewerState(props: PdfViewerDocumentProps): UsePdfViewerSt
   )
   const extractCurrentPageTextRef = useRef<(point?: PdfActionPoint) => string | null>(() => null)
 
-  const lastNavigationTimeRef = useLastNavigationTime(0)
+  const lastNavigationTimeRef = useRef(0)
   const containerSize = useContainerSize(containerRef, lastNavigationTimeRef, isPanelResizing)
   // Exposed to the controller because it measures fit scale from the native page
   // size through the *same* `useFitScale`; re-deriving the inset here would be a
@@ -134,6 +134,8 @@ export function usePdfViewerState(props: PdfViewerDocumentProps): UsePdfViewerSt
   // render so an extraction triggered in the same tick as a page change names
   // the new page.
   const currentPage = nativeViewer.currentPage
+  const controllerNavigationTimeRef = useLastNavigationTime(currentPage)
+  lastNavigationTimeRef.current = controllerNavigationTimeRef.current
   const currentPageRef = useRef(currentPage)
   currentPageRef.current = currentPage
 

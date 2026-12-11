@@ -872,6 +872,7 @@ async function applyImageViaCdpUnlocked(
     const baselineAttachments = probe.baselineAttachments ?? 0
     const baselineFilenamePresent = probe.fileNamePresent === true
     let hasAttachmentEvidence = false
+    let isBlobPreviewOnly = false
     let hasDocumentChanged = false
     let hasAttachmentLoss = false
     let lastChangeCount = 0
@@ -944,6 +945,7 @@ async function applyImageViaCdpUnlocked(
           const hasEvidenceKind = hasFileLinkedNew || hasNewFilename || hasIdentifiedNewBlob
           if (hasFileChangeEvidence && hasEvidenceKind && !hasAttachmentLoss) {
             hasAttachmentEvidence = true
+            isBlobPreviewOnly = hasIdentifiedNewBlob && !hasFileLinkedNew && !hasNewFilename
             break
           }
         }
@@ -986,6 +988,7 @@ async function applyImageViaCdpUnlocked(
       return {
         status: 'applied',
         verifyResult: 'attachment_verified',
+        ...(isBlobPreviewOnly ? { isBlobPreviewOnly: true } : {}),
         uploadToken: lease.token,
         fileName
       }
@@ -998,10 +1001,12 @@ async function applyImageViaCdpUnlocked(
       reason: 'upload_not_observed'
     }
   } finally {
-    try {
-      await session.evaluate(cleanupProbeExpression(probeToken))
-    } catch {
-      // Belge değiştiyse prob zaten yok olmuştur; temizlik en iyi çabadır.
+    if (!session.wasDetached && !isSessionUnverified(request.viewId)) {
+      try {
+        await session.evaluate(cleanupProbeExpression(probeToken))
+      } catch {
+        // Belge değiştiyse prob zaten yok olmuştur; temizlik en iyi çabadır.
+      }
     }
     if (directory) {
       await rm(directory, { recursive: true, force: true }).catch(() => undefined)

@@ -173,15 +173,17 @@ function attachmentFileStem(name: string): string {
 export async function hasAttachmentsPersisted(
   content: AiContentController,
   composerNodeId: string | null,
-  fileNames: string[]
+  fileNames: string[],
+  blobOnlyCount = 0
 ): Promise<boolean> {
-  if (!composerNodeId || fileNames.length === 0) return true
+  if (!composerNodeId || (fileNames.length === 0 && blobOnlyCount <= 0)) return true
   const stems = [...new Set(fileNames.map(attachmentFileStem).filter(Boolean))]
-  if (stems.length === 0) return false
+  if (stems.length === 0 && blobOnlyCount <= 0) return false
   const script = `(() => {
     const __quizlabAttachmentCheck = true;
     void __quizlabAttachmentCheck;
     const names = ${JSON.stringify(stems)};
+    const expectedBlobCount = ${JSON.stringify(Math.max(0, blobOnlyCount))};
     const node = document.querySelector('[data-quizlab-cdp-node="' + ${JSON.stringify(composerNodeId)} + '"]');
     if (!node) return false;
     const attachmentSelector = ${JSON.stringify(CDP_ATTACHMENT_SELECTOR)};
@@ -275,11 +277,25 @@ export async function hasAttachmentsPersisted(
       }
       return found;
     };
+    const hasBlobImage = (root) => {
+      try {
+        return (
+          root.matches('img[src^="blob:"], img[src^="data:"]') ||
+          Boolean(root.querySelector('img[src^="blob:"], img[src^="data:"]'))
+        );
+      } catch (_) {
+        return false;
+      }
+    };
     const available = new Set();
+    let blobPreviewCount = 0;
     for (const root of roots) {
-      for (const stem of collectRootStems(root)) available.add(stem);
+      const rootStems = collectRootStems(root);
+      for (const stem of rootStems) available.add(stem);
+      if (rootStems.size === 0 && hasBlobImage(root)) blobPreviewCount += 1;
     }
-    return names.every((name) => available.has(name));
+    const allNamedPresent = names.every((name) => available.has(name));
+    return allNamedPresent && blobPreviewCount >= expectedBlobCount;
   })()`
   try {
     return (await content.executeJavaScript(script)) === true

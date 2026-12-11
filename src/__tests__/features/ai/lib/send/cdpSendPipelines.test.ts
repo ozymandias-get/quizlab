@@ -617,4 +617,25 @@ describe('image pipeline CDP path', () => {
     expect(result.diagnostics?.cdpFallbackReason).toBe('composer_not_focused')
     expect(params.generateAutoSendScript).toHaveBeenCalledTimes(1)
   })
+
+  it('allows submit when CDP verified a blob-only preview without filename stem', async () => {
+    const content = makeContent()
+    electronApiMocks.aiView.applyImageViaCdp.mockResolvedValue({
+      status: 'applied',
+      verifyResult: 'attachment_verified',
+      isBlobPreviewOnly: true,
+      uploadToken: 'token-blob',
+      fileName: 'quizlab-blob.png'
+    })
+    electronApiMocks.aiView.applyTextViaCdp.mockResolvedValue({ status: 'applied' })
+    const params = imageParams(content, 1)
+
+    const result = await executeImageSendPipeline(params)
+
+    expect(result.success).toBe(true)
+    const checkScript = content.executeJavaScript.mock.calls
+      .map(([script]) => script)
+      .find((script) => script.includes('__quizlabAttachmentCheck'))
+    expect(checkScript).toContain('const expectedBlobCount = 1')
+  })
 })

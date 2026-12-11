@@ -185,4 +185,20 @@ describe('hasAttachmentsPersisted', () => {
       hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, ['quizlab-abc123def456.png'])
     ).resolves.toBe(true)
   })
+
+  it('accepts blob-only previews without filename stems when blobOnlyCount is verified', async () => {
+    installScope(`
+      <div class="composer-attachment-surface">
+        <img src="blob:https://chatgpt.com/11111111-2222-3333-4444-555555555555" alt="uploaded image">
+      </div>
+    `)
+
+    await expect(
+      hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, [], 1)
+    ).resolves.toBe(true)
+
+    await expect(
+      hasAttachmentsPersisted(contentExecutingInPage(), COMPOSER_NODE, [], 2)
+    ).resolves.toBe(false)
+  })
 })

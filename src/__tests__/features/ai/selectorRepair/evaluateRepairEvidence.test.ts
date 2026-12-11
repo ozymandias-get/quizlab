@@ -549,4 +549,39 @@ describe('evaluateSelectorRepairEvidence', () => {
 
     expect(result?.patch.repair).toBeNull()
   })
+
+  it('advances a staged repair streak on warm cache hits carrying repairStrategy', () => {
+    const staged: AiSelectorConfig = {
+      ...BASE_CONFIG,
+      repair: {
+        input: {
+          selector: 'textarea[data-testid="ask"]',
+          strategy: 'fingerprint',
+          confidenceScore: 95,
+          confidenceLevel: 'high',
+          firstSeenAt: NOW,
+          lastSeenAt: NOW,
+          successCount: 1,
+          consecutiveSuccessCount: 1,
+          sourceFingerprint: { tag: 'textarea', dataTestId: 'ask' }
+        }
+      }
+    }
+
+    const result = evaluateSelectorRepairEvidence({
+      config: staged,
+      diagnostics: executionDiagnostics({
+        strategy: 'cache',
+        repairStrategy: 'fingerprint',
+        matchedSelector: 'textarea[data-testid="ask"]',
+        stableSelector: 'textarea[data-testid="ask"]'
+      }),
+      now: NOW + 1000
+    })
+
+    expect(result?.patch.repair?.input).toMatchObject({
+      successCount: 2,
+      consecutiveSuccessCount: 2
+    })
+  })
 })

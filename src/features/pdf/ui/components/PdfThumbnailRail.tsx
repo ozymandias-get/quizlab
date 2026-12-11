@@ -1,3 +1,4 @@
+import { releaseCanvasGpuMemory } from '@features/pdf/capture/useCanvasGpuCleanup'
 import type { NativePdfController } from '@features/pdf/native/useNativePdfController'
 
 import { cn } from '@shared/lib/uiUtils'
@@ -74,6 +75,7 @@ const PdfThumbnail = memo(function PdfThumbnail({
     return () => {
       isCancelled = true
       controller.abort()
+      releaseCanvasGpuMemory(canvas)
     }
   }, [isVisible, pageNumber, renderPageThumbnail])
 
