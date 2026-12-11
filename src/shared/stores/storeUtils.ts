@@ -3,6 +3,8 @@
  *
  * Reduces boilerplate for persisted stores.
  */
+import { reportSuppressedError } from '@shared/lib/logger'
+
 import { createJSONStorage } from 'zustand/middleware'
 
 /**
@@ -20,8 +22,13 @@ export const createDebouncedStorageAdapter = <T>(delayMs = 250) => {
     if (pendingValue !== undefined) {
       try {
         localStorage.setItem(key, pendingValue)
-      } catch {}
-      pending.delete(key)
+        pending.delete(key)
+      } catch (error) {
+        // The write failed (quota, blocked storage). Keeping the value pending
+        // is what makes the next set/flush retry it; dropping it would make the
+        // in-memory copy the only one and lose it on exit.
+        reportSuppressedError('storage.debouncedFlush', { cause: error })
+      }
     }
     const t = timers.get(key)
     if (t) {
