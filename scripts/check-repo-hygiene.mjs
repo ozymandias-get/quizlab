@@ -6,7 +6,16 @@ import { fileURLToPath } from 'node:url'
 // always lists this repository's tracked files.
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-const output = execSync('git ls-files', { cwd: ROOT, encoding: 'utf8' })
+let output
+try {
+  output = execSync('git ls-files', { cwd: ROOT, encoding: 'utf8' })
+} catch (error) {
+  // A gate that cannot list the tree has not passed: report it the same way as
+  // a violation instead of dying with a raw child_process stack.
+  const message = error instanceof Error ? error.message : String(error)
+  console.error(`[hygiene] git ls-files failed: ${message.split('\n')[0]}`)
+  process.exit(1)
+}
 const tracked = output
   .split('\n')
   .map((line) => line.trim())

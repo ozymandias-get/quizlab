@@ -80,7 +80,33 @@ const compareSemver = (left, right) => {
   }
   if (!leftPre && rightPre) return 1
   if (leftPre && !rightPre) return -1
-  return leftPre.localeCompare(rightPre)
+  // Semver compares dot-separated prerelease identifiers one by one: numeric
+  // identifiers numerically (`beta.2` < `beta.10`), the rest as ASCII strings.
+  // A single `localeCompare` on the whole string gets `beta.10` wrong and its
+  // result varies with the ICU locale.
+  const leftIdentifiers = leftPre.split('.')
+  const rightIdentifiers = rightPre.split('.')
+  const identifierCount = Math.max(leftIdentifiers.length, rightIdentifiers.length)
+  for (let index = 0; index < identifierCount; index += 1) {
+    const leftIdentifier = leftIdentifiers[index]
+    const rightIdentifier = rightIdentifiers[index]
+    if (leftIdentifier === undefined) return -1
+    if (rightIdentifier === undefined) return 1
+    const isLeftNumeric = /^\d+$/.test(leftIdentifier)
+    const isRightNumeric = /^\d+$/.test(rightIdentifier)
+    if (isLeftNumeric && isRightNumeric) {
+      const diff = Number(leftIdentifier) - Number(rightIdentifier)
+      if (diff !== 0) return diff
+      continue
+    }
+    // Numeric identifiers always have lower precedence than alphanumeric ones.
+    if (isLeftNumeric) return -1
+    if (isRightNumeric) return 1
+    const comparison =
+      leftIdentifier < rightIdentifier ? -1 : leftIdentifier > rightIdentifier ? 1 : 0
+    if (comparison !== 0) return comparison
+  }
+  return 0
 }
 
 /**
