@@ -9,10 +9,28 @@ import { resolveWebPermission } from './permissionConsent.js'
 import {
   APP_SESSION_PARTITION,
   evaluateWebPermission,
+  isHostTrustedForPartition,
   type WebPermissionRequest
 } from './permissionPolicy.js'
 
 export type MainWindowResolver = () => BrowserWindow | null
+
+/**
+ * Hostname of the frame that asked to capture the screen.
+ *
+ * An opaque or unparsable origin is not a host: it cannot be matched against
+ * the partition allowlist, so it is treated as untrusted.
+ */
+function requestingHostnameOf(securityOrigin: string | undefined): string | null {
+  if (!securityOrigin) return null
+  try {
+    const parsed = new URL(securityOrigin)
+    const host = parsed.hostname.toLowerCase()
+    return host.length > 0 ? host : null
+  } catch {
+    return null
+  }
+}
 
 /**
  * Embedded remote views (AI Studio, etc.) need the main process to resolve getDisplayMedia via
@@ -21,7 +39,8 @@ export type MainWindowResolver = () => BrowserWindow | null
 async function handleDisplayMediaRequest(
   request: DisplayMediaRequestHandlerHandlerRequest,
   callback: (streams: Streams) => void,
-  getMainWindow: MainWindowResolver
+  getMainWindow: MainWindowResolver,
+  partition: string
 ): Promise<void> {
   // Electron invokes the permission callback exactly once. Wrapping it in a
   // try/catch would let the catch block call it a second time when the first
@@ -35,6 +54,20 @@ async function handleDisplayMediaRequest(
   }
 
   if (!request.videoRequested) {
+    answerOnce({})
+    return
+  }
+
+  // SECURITY: the same origin gate the permission policy applies to camera and
+  // microphone. A provider partition can be navigated (sign-in redirects,
+  // links) to an unrelated origin; without this check that page could open the
+  // app's own "choose what to share" picker and receive the stream.
+  const requestingHost = requestingHostnameOf(request.securityOrigin)
+  if (!requestingHost || !isHostTrustedForPartition(partition, requestingHost)) {
+    Logger.warn(
+      `[Sessions] Denied screen capture in ${partition} ` +
+        `(origin: ${request.securityOrigin ?? 'unknown'})`
+    )
     answerOnce({})
     return
   }
@@ -153,7 +186,7 @@ export function setupAiSession(
   applyPermissionPolicy(aiSession, partition, getMainWindow)
 
   aiSession.setDisplayMediaRequestHandler((request, callback) => {
-    void handleDisplayMediaRequest(request, callback, getMainWindow)
+    void handleDisplayMediaRequest(request, callback, getMainWindow, partition)
   })
 
   configuredAiPartitions.add(partition)

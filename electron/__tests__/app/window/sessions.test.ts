@@ -101,12 +101,45 @@ describe('window/sessions', () => {
 
     const displayHandler = lastHandler(setDisplayMediaRequestHandler)
     const callback = vi.fn()
-    displayHandler({ videoRequested: true }, callback)
+    displayHandler({ videoRequested: true, securityOrigin: 'https://chatgpt.com' }, callback)
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(callback).toHaveBeenCalledWith({
       video: { id: 'window:1', name: 'Window 1' }
     })
+  })
+
+  it('denies a display media request from an origin the partition does not own', async () => {
+    // The session-level handler is not origin-scoped by Chromium: a provider
+    // page navigated to another site must not be able to open the picker.
+    getSources.mockResolvedValue([{ id: 'screen:1', name: 'Display 1' }])
+    showDisplayMediaPicker.mockResolvedValue(0)
+    const module = await import('../../../app/window/sessions.js')
+
+    module.setupAiSession('persist:ai_chatgpt')
+
+    const displayHandler = lastHandler(setDisplayMediaRequestHandler)
+    const callback = vi.fn()
+    displayHandler({ videoRequested: true, securityOrigin: 'https://evil.example' }, callback)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(callback).toHaveBeenCalledWith({})
+    expect(getSources).not.toHaveBeenCalled()
+    expect(showDisplayMediaPicker).not.toHaveBeenCalled()
+  })
+
+  it('denies a display media request with an opaque origin', async () => {
+    const module = await import('../../../app/window/sessions.js')
+
+    module.setupAiSession('persist:ai_chatgpt')
+
+    const displayHandler = lastHandler(setDisplayMediaRequestHandler)
+    const callback = vi.fn()
+    displayHandler({ videoRequested: true, securityOrigin: 'null' }, callback)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(callback).toHaveBeenCalledWith({})
+    expect(getSources).not.toHaveBeenCalled()
   })
 
   it('answers the display media callback exactly once when the grant path throws', async () => {
@@ -117,13 +150,13 @@ describe('window/sessions', () => {
     showDisplayMediaPicker.mockResolvedValue(0)
     const module = await import('../../../app/window/sessions.js')
 
-    module.setupAiSession('persist:ai_display_media_throw')
+    module.setupAiSession('persist:ai_chatgpt')
 
     const displayHandler = lastHandler(setDisplayMediaRequestHandler)
     const callback = vi.fn(() => {
       throw new Error('renderer went away')
     })
-    displayHandler({ videoRequested: true }, callback)
+    displayHandler({ videoRequested: true, securityOrigin: 'https://chatgpt.com' }, callback)
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(callback).toHaveBeenCalledTimes(1)

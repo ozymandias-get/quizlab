@@ -16,24 +16,40 @@ import { resolveExternalLink } from '../../core/systemHandlers/externalLinkPolic
  * `webviewTag` is disabled.
  */
 
-// SECURITY: Script injected into every remote guest page to block clipboard
-// access that bypasses the Permission API.  The Permission API (navigator.
-// clipboard.read/write) is already gated by setPermissionRequestHandler in
-// sessions.ts, but document.execCommand('copy'|'cut'|'paste') bypasses that
-// entirely and allows cross-partition clipboard leakage — a malicious remote
-// page can read system clipboard content written by another partition.
-// Exported for tests: the paste/copy policy is a security boundary and must be
-// pinned by unit tests rather than only by end-to-end behaviour.
+// SECURITY: Script injected into every remote guest page to raise the cost of
+// clipboard access outside the Permission API. `navigator.clipboard` is gated by
+// setPermissionRequestHandler in sessions.ts; this script blocks the older
+// `document.execCommand('copy'|'cut'|'paste')` entry point and untrusted
+// clipboard events. It is a speed bump, not the boundary: page script that
+// captured the native method before injection can still call it, and it covers
+// the top document only. The permission handler and the partition split are what
+// actually keep one provider's clipboard content away from another.
+// Exported for tests: the paste/copy policy must be pinned by unit tests rather
+// than only by end-to-end behaviour.
 export const REMOTE_CONTENT_CLIPBOARD_PROTECTION_SCRIPT = `
 (() => {
-  // Block programmatic clipboard access via execCommand
-  const origExecCommand = document.execCommand.bind(document);
-  document.execCommand = (command, ...args) => {
-    const cmd = command.toLowerCase();
-    if (cmd === 'copy' || cmd === 'cut' || cmd === 'paste') {
-      return false;
-    }
-    return origExecCommand(command, ...args);
+  // Block programmatic clipboard access via execCommand.
+  //
+  // The instance is patched first (a page that later reads
+  // \`document.execCommand\` sees the guard) and the prototype second (a page
+  // that re-assigned the instance property from a saved reference does not get
+  // the native path back). Everything else keeps delegating.
+  const blockExecCommand = (target) => {
+    if (!target || typeof target.execCommand !== 'function') return;
+    const origExecCommand = target.execCommand.bind(target);
+    target.execCommand = function (command, ...args) {
+      if (typeof command === 'string') {
+        const cmd = command.toLowerCase();
+        if (cmd === 'copy' || cmd === 'cut' || cmd === 'paste') return false;
+      }
+      return origExecCommand(command, ...args);
+    };
+  };
+  blockExecCommand(document);
+  try {
+    blockExecCommand(Document.prototype);
+  } catch (_) {
+    // A locked-down prototype: the instance patch above is still in place.
   };
 
   // Block clipboard events at the document level (catches addEventListener
