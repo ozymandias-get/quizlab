@@ -160,7 +160,7 @@ shared/                        # Cross-process constants and types
 - Use `@shared/*` for renderer shared code and `@shared-core/*` for cross-process contracts
 - Do not use `@src/*` (deprecated)
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full boundary policy.
+See [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) for the full boundary policy.
 
 ---
 
@@ -199,16 +199,19 @@ npm run check:audit
 
 # Electronegativity on the Electron surface (high/critical)
 npm run check:electron-security
+
+# The committed extension selector engine matches its source
+npm run ci:check-extension-engine
 ```
 
-The last five are blocking in CI. Do not leave them out of a local run.
+The last six are blocking in CI. Do not leave them out of a local run.
 
 Pre-commit hooks are set up via **Husky** and **lint-staged** — they run Prettier and ESLint automatically on staged files.
 
 `npm run analyze:architecture` (dependency-cruiser) is the other gate worth
 running before opening a PR: it enforces the import boundaries below. The full
 set of CI gates is listed in
-[.github/workflows/build.yml](.github/workflows/build.yml).
+[.github/workflows/build.yml](workflows/build.yml).
 
 ---
 
@@ -217,7 +220,7 @@ set of CI gates is listed in
 ### Declared range floors are pinned to what is installed
 
 Every direct dependency's range in `package.json` has its floor set to the
-version actually on disk — `electron` is declared `^45.3.1` because 45.3.1 is
+version actually on disk — `electron` is declared `^45.5.0` because 45.5.0 is
 installed, not because it is the newest release. Two reasons:
 
 - `npm ci` installs from the manifest and the lockfile together. A floor above
@@ -248,7 +251,7 @@ dependency, jsdom 31, and will move again when that package is bumped), change
 
 ### Dependabot
 
-[.github/dependabot.yml](.github/dependabot.yml) opens dependency PRs weekly,
+[.github/dependabot.yml](dependabot.yml) opens dependency PRs weekly,
 on Mondays at 06:00 Europe/Istanbul.
 
 - **patch and minor arrive grouped**, as a single `chore(deps)` PR labelled
@@ -261,7 +264,7 @@ on Mondays at 06:00 Europe/Istanbul.
   widens. Grouped with the rest, that one stuck PR would hold back every other
   major; ungrouped it blocks only itself.
 - **`github-actions` is tracked too**, because `.github/workflows/build.yml`
-  pins third-party actions by mutable tag (`actions/checkout@v5`, …). Untracked,
+  pins third-party actions by mutable tag (`actions/checkout@v7`, …). Untracked,
   those drift silently.
 - `open-pull-requests-limit` is 15 rather than the default 10, since ungrouped
   majors accumulate as separate PRs and the limit is per-ecosystem.

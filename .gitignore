@@ -73,6 +73,8 @@ AGENTS.md
 
 # Screenshots, recordings, diagnostics
 screenshots/
+!docs/screenshots/
+!docs/screenshots/**
 recordings/
 *.heapsnapshot
 *.trace.json

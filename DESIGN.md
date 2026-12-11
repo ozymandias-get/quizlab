@@ -188,7 +188,9 @@ Inter Variable. The app scale is intentionally compact:
 | `text-ql-12` | 12px | Secondary UI text            |
 | `text-ql-13` | 13px | Default control/body         |
 | `text-ql-14` | 14px | Reading body                 |
+| `text-ql-15` | 15px | Emphasised body              |
 | `text-ql-16` | 16px | Section/panel title          |
+| `text-ql-18` | 18px | Large panel title            |
 | `text-ql-20` | 20px | Dialog title                 |
 | `text-ql-28` | 28px | Rare hero only               |
 

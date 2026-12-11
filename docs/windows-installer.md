@@ -1,7 +1,7 @@
 # Windows Installer (QuizLab Reader)
 
 This document describes the Windows install story: identity, install mode,
-artifact naming, Native Messaging registration, and code-signing readiness.
+artifact naming, Chrome bridge packaging, and code-signing readiness.
 
 ## Identity lock (do not rename)
 
@@ -69,8 +69,8 @@ QuizLab-Setup-<version>-x64.exe   (NSIS, x64, per-user)
 ## Chrome session bridge
 
 The bridge is a loopback HTTP server (`127.0.0.1:51999–52009`) plus a Chrome
-extension that ships inside the app and is installed from Settings → Session
-Import. It does **not** use Chrome Native Messaging:
+extension that ships inside the app and is installed from Settings → AI Platforms
+→ Chrome Integration. It does **not** use Chrome Native Messaging:
 
 - No `NativeMessagingHosts` registry key is written by the installer or by
   the app. Older installs that still carry the legacy
@@ -78,12 +78,14 @@ Import. It does **not** use Chrome Native Messaging:
   have it removed on uninstall.
 - The app bundles the extension as an extra resource and copies it to a stable
   folder under its user-data directory when **Install** is pressed in Settings
-  → Session Import. The user loads that folder unpacked in `chrome://extensions`.
-  CI also publishes the extension as a standalone zip artifact.
-- The user pairs the extension by copying the code from Settings → Session
-  Import and pasting it into the extension popup. The code is the HMAC
-  secret; it is stored in the extension's `chrome.storage.local` and is never
-  returned by the HTTP health endpoint or written into the extension package.
+  → AI Platforms → Chrome Integration. The user loads that folder unpacked in
+  `chrome://extensions`. CI also publishes the extension as a standalone zip
+  artifact.
+- The user pairs the extension by copying the code from Settings → AI Platforms
+  → Chrome Integration and pasting it into the extension panel. The code is the
+  HMAC secret; it is stored in the extension's `chrome.storage.local` and is
+  never returned by the HTTP health endpoint or written into the extension
+  package.
 - The app keeps its own copy of the secret in
   `%AppData%\Quizlab Reader\bridge-secret.json`.
 
@@ -212,7 +214,8 @@ DLL that is no longer shipped.
 
 ## Package contents
 
-- `files: ["dist/**/*"]` — only the built app goes into `app.asar`.
+- `files: ["dist/**/*", "LICENSE"]` — the built app and its licence go into
+  `app.asar`; electron-builder also generates the package manifest inside it.
 - `extraResources`: `resources/icon.{ico,png}` (window/taskbar icon resolved
   from `<resources>/resources/` at runtime) and
   `extensions/quizlab-session-extension` → `extension`. The extension is also
@@ -234,11 +237,11 @@ To ship signed production builds, no config change is needed — provide secrets
 | `CSC_LINK` alt `WIN_CSC_LINK` | Windows-only cert override            |
 
 electron-builder picks these up automatically (`win.signtoolOptions` only
-if a custom timestamp/digest is ever required). Recommended CI step: export
-the secrets in the Windows `Build and Package` job of
-`.github/workflows/build.yml`; unsigned PR/local builds keep working.
-EV-cert USB tokens need a different CI approach (token-local signing host)
-and are out of scope until a certificate is procured.
+if a custom timestamp/digest is ever required). The release workflow does **not**
+export signing secrets today; add them to the Windows `Build and Package` job of
+`.github/workflows/build.yml` before expecting a signed release. Unsigned local
+builds keep working. EV-cert USB tokens need a different CI approach
+(token-local signing host) and are out of scope until a certificate is procured.
 
 ## Verification checklist (per release)
 

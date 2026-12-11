@@ -20,13 +20,13 @@ authoritative sources for the strings themselves are
 | Focus mode      | Odak modu          | Expands one panel to full width                              |
 | Prompt          | Prompt             | Instruction text sent to an AI (untranslated)                |
 | Prompt Library  | Prompt Kütüphanesi | Saved prompts, Settings → Prompts                            |
-| Quick preset    | Hızlı istem        | One-tap prompt chips in the send composer                    |
-| Send composer   | Gönderme bileşeni  | The floating draft queue dock                                |
-| Send to AI      | AI'ya Gönder       | Primary send action                                          |
+| Quick preset    | Hızlı istem        | One-tap prompt chips in the text selection toolbar           |
+| AI Draft        | AI Taslağı         | The draft queue dock (formerly "send composer")              |
+| Send to AI      | AI'ye Gönder       | Primary send action                                          |
 | Auto Send       | Otomatik Gönder    | Deliver instead of only staging content                      |
-| Draft           | Taslak             | An item waiting in the send composer                         |
+| Draft           | Taslak             | An item waiting in the AI Draft queue                        |
 | Selector        | Selektör           | CSS selector used for automation                             |
-| Magic Picker    | Sihirli Seçici     | The in-page element picker (the only name for this tool)     |
+| Magic Picker    | Sihirli Seçici     | The element picker in the Chrome extension                   |
 | Session         | Oturum             | A signed-in AI web session                                   |
 | Site session    | Site oturumu       | One site's login, taken from Chrome or made in the app       |
 | Model           | Model              | A site or API model shortcut (untranslated)                  |
@@ -51,13 +51,15 @@ their spelling does not describe the active embedding API.
 
 ## Naming rules
 
-- **Magic Picker**, not "Element Picker", "Picker" or "Magic Selector". The
-  underlying CSS artifacts are "selectors"; the tool that captures them is the
-  Magic Picker.
+- **Magic Picker**, not "Element Picker" or "Picker". The underlying CSS
+  artifacts are "selectors"; the tool that captures them is the Magic Picker.
+  The Chrome extension side panel currently labels the same tool **Magic
+  Selector**; use Magic Picker in documentation and in the app.
 - **Site session**, not "Google session" or "Gemini Web Session". Every site has
   its own switch; the Google apps are one row of that list because they share
   one account.
-- **Send composer** / **Auto Send**, not "handoff pipeline" or "send dock".
+- **AI Draft** / **AI Taslağı**, not "send composer" or "send dock". **Auto
+  Send** stays as the action name.
 - **Selector repair** (or "auto-repaired") for the self-healing behaviour, not
   "selector healing" or "self-healing selectors" in user-facing text.
 
@@ -92,9 +94,9 @@ their spelling does not describe the active embedding API.
 | Offline  | Çevrimdışı |
 | Online   | Çevrimiçi  |
 
-Selector health states, as rendered in Settings → Selectors: `Ready`,
-`Auto-repaired`, `Re-pick needed`, `Not configured` (TR: `Hazır`,
-`Otomatik onarıldı`, `Yeniden seçim gerekli`, `Ayarlanmadı`).
+Selector health states, as rendered in Settings → AI Platforms → (platform) →
+Selectors: `Ready`, `Auto-repaired`, `Re-pick needed`, `Not configured` (TR:
+`Hazır`, `Otomatik onarıldı`, `Yeniden seçim gerekli`, `Ayarlanmadı`).
 
 ## Product Names (Do Not Translate)
 
@@ -140,9 +142,8 @@ Rules:
 - The prefix identifies the owning domain (`ws_*`, `pdf_*`,
   `toast_*`, `error_*`, `selectors_*`, …) so `src/__tests__/i18n.test.ts`
   and simple `rg` searches reliably find missing translations.
-- Keep the flat JSON structure — one file per domain (`ai-chat.json`,
-  `errors.json`, `ws.json`, …) already groups keys; nesting inside the JSON is
-  unnecessary.
-- The 17 per-domain files are merged into a single flat `translation` namespace
+- Keep the flat JSON structure — one file per domain (`ai.json`, `errors.json`,
+  `ws.json`, …) already groups keys; nesting inside the JSON is unnecessary.
+- The 15 per-domain files are merged into a single flat `translation` namespace
   in `src/shared/i18n/i18next.ts`, so key names must be globally unique across
   all files.

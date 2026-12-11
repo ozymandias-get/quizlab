@@ -2,8 +2,8 @@
 
 This folder contains the modular implementation behind `../automationScripts.ts`.
 
-- `generators/`: Action-specific script generators (`focus`, `autoSend`, `clickSend`, `submitReady`, `validate`).
-- `lib/`: Injected-runtime building blocks shared by the generators — the selector engine (`selectorEngine`), the site-strategy registry (`siteStrategyRegistry`), the recovery pipeline (`fallbackPipeline`), fingerprint and shadow-DOM search helpers, event-driven waiting, the runtime error classifier, and the selector-repair runtime. Like everything else here, these modules are string templates, not main-process code.
+- `generators/`: Action-specific script generators (`focus`, `autoSend`, `clickSend`, `submitReady`, `validate`, `discoverComposer`, `verifyLocator`).
+- `lib/`: Injected-runtime building blocks shared by the generators — the selector engine (`selectorEngine`), the site-strategy registry (`siteStrategyRegistry`), the recovery pipeline (`fallbackPipeline`), fingerprint and shadow-DOM search helpers, composer probing, confidence scoring, fallback heuristics, interaction and caching helpers, event-driven waiting, the runtime error classifier, and the selector-repair runtime. Like everything else here, these modules are string templates, not main-process code.
 - `preamble.ts`: Shared script preamble and numeric option normalization.
 - `runtimeHelpers.ts`: Shared runtime helper block injected into generated scripts.
 

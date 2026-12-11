@@ -3,6 +3,8 @@
 This document describes how the codebase is actually put together: components,
 process boundaries, the PDF.js runtime, the AI session surface, the build, and
 the rules that changes must respect. Every claim cites the file it comes from.
+Line numbers are indicative and drift with refactors; the file and symbol names
+are authoritative.
 
 It is the structural half of a pair — [CODING_STANDARD.md](CODING_STANDARD.md)
 is the stylistic half (naming, import order, error handling, test conventions).
@@ -164,7 +166,7 @@ Both are asserted for wiring, not presence, in
 - ESLint warns on `electron`, `electron/*`, `@electron/*` and on the `window`
   / `document` globals in `shared/**` (`eslint.config.mjs:327-358`). ESLint
   warnings still fail the build because lint runs with `--max-warnings=0`
-  (`package.json:21`).
+  (`package.json:27`).
 
 **5. `electron/` must not import renderer aliases.**
 `electron-no-renderer` (`config/dependency-cruiser.cjs:118`) and the ESLint block at
@@ -198,31 +200,32 @@ import { useConfirmDialog } from '@app/hooks/useConfirmDialog' // from src/share
 
 ### C.1 Main process — `electron/`
 
-Entry point is `package.json:6` → `dist/electron/electron/app/index.js`, built
+Entry point is `package.json:main` → `dist/electron/electron/app/index.js`, built
 from `electron/app/index.ts`.
 
 Startup order (`electron/app/index.ts`):
 
-1. `resolveUserDataProfile()` (`:31`) relocates the user-data directory before
-   anything else reads it, so `stable` / `dev` / custom profiles never mix.
-2. Command-line switches, single-instance lock (`:84`), `open-file` handler for
-   macOS, `registerPdfScheme()` (`:107`).
-3. `app.whenReady()` (`:180`) → `initializeApp()` (`:124`):
-   `initLogger` → `registerGeneralHandlers()` (`:126`) → cleanup chain →
+1. `resolveUserDataProfile()` relocates the user-data directory before anything
+   else reads it, so `stable` / `dev` / custom profiles never mix.
+2. Command-line switches, the `stable`-only single-instance lock, the `open-file`
+   handler for macOS, and `registerPdfScheme()`.
+3. `app.whenReady()` → `initializeApp()`: `initLogger` →
+   `registerGeneralHandlers()` → cleanup chain →
    `registerPdfProtocol()` / `registerPdfProtocolHandlers()` →
-   `initializeNativeMessaging()` → `createWindow()` (`electron/app/windowManager.ts:24`).
+   `initializeNativeMessaging()` → `createWindow()`
+   (`electron/app/windowManager.ts`).
 4. `createWindow()` hardens the window's `WebContents`
-   (`electron/app/window/security.ts:73`), loads the renderer
-   (`electron/app/window/rendererLoader.ts:73`) and installs session/permission
-   policy (`electron/app/window/sessions.ts:173`).
+   (`electron/app/window/security.ts`), loads the renderer
+   (`electron/app/window/rendererLoader.ts`) and installs session/permission
+   policy (`electron/app/window/sessions.ts`).
 
 Directory responsibilities:
 
-- `electron/app/` — entry point, window creation (`window/windows.ts:32`),
+- `electron/app/` — entry point, window creation (`window/windows.ts`),
   session partitions and permission handlers (`window/sessions.ts`),
-  CSP header rewrite (`window/rendererLoader.ts:60`), remote-content policy
+  CSP header rewrite (`window/rendererLoader.ts`), remote-content policy
   (`window/remoteContentSecurity.ts`), permission policy
-  (`window/permissionPolicy.ts`), the IPC aggregator (`ipcHandlers.ts:17`), and
+  (`window/permissionPolicy.ts`), the IPC aggregator (`ipcHandlers.ts`), and
   the display-media picker window (`displayMediaPicker.ts`).
 - `electron/core/` — `configManager.ts` (serialized JSON store with
   prototype-pollution protection), `logger.ts`, CSP builder,
@@ -232,37 +235,33 @@ Directory responsibilities:
   `automation`, `native-messaging`, `pdf`, `screenshot`, `settings`, `shell-open`,
   `toast-overlay`, `web-session`, `window`. Each exports `register<Domain>Handlers()`; all of
   them are called from the single aggregator
-  `electron/app/ipcHandlers.ts:17` (guarded against double registration).
+  `electron/app/ipcHandlers.ts` (guarded against double registration).
 
 `electron/app/ipcHandlers.ts` is the only place that wires handlers. Direct
 `ipcMain.handle(...)` calls exist in exactly one file —
-`electron/core/typedIpcMain.ts:29`. The eleven `ipcMain.on(...)` sites
-(`core/systemHandlers/systemHandlers.ts:56`, `app/index.ts:160`,
-`features/ai-view/aiViewHandlers.ts:215`,
-`features/toast-overlay/toastOverlayHandlers.ts:52-77` (six), and the two
-per-picker-instance listeners in `app/displayMediaPicker.ts:190-191`)
-each verify the sender first. Three call `hasTrustedIpcSender(event)`;
-the remaining eight compare the sender against the expected window's own
-`webContents` directly — the main window (`app/index.ts:160`), the toast
-overlay (`requireTrustedToastOverlaySender`), or the picker window
-(`app/displayMediaPicker.ts:166`, `:182`) — which is the equivalent check
-for a window that is not the main window.
+`electron/core/typedIpcMain.ts`. The eleven `ipcMain.on(...)` sites each verify
+the sender first: four call `hasTrustedIpcSender(event)`, five toast-overlay
+channels use `requireTrustedToastOverlaySender`, and the two per-picker-instance
+listeners compare against the picker window's own `webContents`.
 
 ### C.2 Preload — `electron/preload/`
 
-| File                           | Loaded by                                                             | Exposes                                     |
-| ------------------------------ | --------------------------------------------------------------------- | ------------------------------------------- |
-| `index.ts`                     | `window/windows.ts:95` → `…/preload/index.js`                         | `window.electronAPI` (`:190`)               |
-| `displayMediaPickerPreload.ts` | `displayMediaPicker.ts:76` → `…/preload/displayMediaPickerPreload.js` | `window.displayMediaPicker` (`:26`)         |
-| `typedIpcPreload.ts`           | imported by `index.ts` — not a preload itself                         | `typedInvoke`, `onEvent`, `unwrapIpcResult` |
+| File                           | Loaded by                                                          | Exposes                                     |
+| ------------------------------ | ------------------------------------------------------------------ | ------------------------------------------- |
+| `index.ts`                     | `window/windows.ts` and the toast overlay → `…/preload/index.js`   | `window.electronAPI`                        |
+| `displayMediaPickerPreload.ts` | `displayMediaPicker.ts` → `…/preload/displayMediaPickerPreload.js` | `window.displayMediaPicker`                 |
+| `typedIpcPreload.ts`           | imported by `index.ts` — not a preload itself                      | `typedInvoke`, `onEvent`, `unwrapIpcResult` |
 
-`index.ts` builds one `ElectronApi` object with exactly one method per allowed
-channel and calls `contextBridge.exposeInMainWorld('electronAPI', electronApi)`.
-There is no generic `invoke(channel)` in the surface; the renderer cannot name
-a channel the preload did not bind. `displayMediaPickerPreload.ts` is a
-separate, per-window preload: its channel names arrive through
-`--picker-ch-…` additional arguments so concurrent picker windows cannot
-collide.
+`index.ts` builds one `ElectronApi` object with 76 named methods over 68
+channels and calls `contextBridge.exposeInMainWorld('electronAPI', electronApi)`.
+There is no generic `invoke(channel)` in the surface; the renderer cannot name a
+channel the preload did not bind. One channel (`get-automation-scripts`) fans out
+to five script methods, and the toast-overlay channels are wrapped with
+`on()`/`send()`. The toast overlay loads the same preload under
+`RESTRICTED_WEB_PREFERENCES`, so it receives the full API surface but is
+validated by its own sender check. `displayMediaPickerPreload.ts` is a separate,
+per-window preload: its channel names arrive through `--picker-ch-…` additional
+arguments so concurrent picker windows cannot collide.
 
 ### C.3 Renderer — `src/`
 
@@ -323,14 +322,14 @@ navigation allowlist.
 Adding a channel means touching three files together
 (`docs/CODING_STANDARD.md` §9):
 
-| File                                | Holds                                                                                             |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `shared/constants/ipcChannels.ts:1` | `IPC_CHANNELS` — every channel name (`as const`)                                                  |
-| `shared/types/ipcContract.ts:54`    | `IpcInvokeRequestMap` — args tuple → result type; `IpcEventMap` (`:323`) for `on`/`send` channels |
-| `shared/types/electronApi.ts:79`    | `ElectronApi` — the surface `window.electronAPI` exposes                                          |
+| File                              | Holds                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| `shared/constants/ipcChannels.ts` | `IPC_CHANNELS` — every channel name (`as const`); 68 channels today                      |
+| `shared/types/ipcContract.ts`     | `IpcInvokeRequestMap` — args tuple → result type; `IpcEventMap` for `on`/`send` channels |
+| `shared/types/electronApi.ts`     | `ElectronApi` — the surface `window.electronAPI` exposes                                 |
 
-Derived types: `IpcInvokeChannel` / `IpcEventChannel`
-(`ipcContract.ts:382-383`), `IpcResult<T>` (`shared/lib/typedIpc.ts:15`) — a
+Derived types: `IpcInvokeChannel` / `IpcEventChannel` (`ipcContract.ts`),
+`IpcResult<T>` (`shared/lib/typedIpc.ts`) — a
 `{ ok: true, data } | { ok: false, error }` discriminated union that every
 handler resolves with (never a rejected promise, because Electron's
 serialization of a rejected `ipcMain.handle` is lossy).
@@ -342,46 +341,46 @@ The contract is type-checked at runtime from the test side too:
 
 `electron/preload/typedIpcPreload.ts`:
 
-- `typedInvoke<C extends IpcInvokeChannel>` (`:51`) only accepts a channel
-  that exists in `IpcInvokeRequestMap`; a typo does not compile.
-- `safeInvoke` (`:23`) enforces payload caps **before** the message leaves the
-  renderer: `MAX_IPC_ARG_SIZE = 512 KB` (`:6`) and
-  `MAX_IMAGE_IPC_ARG_SIZE = 50 MB` (`:7`) for the two image-carrying channels
-  in `LARGE_PAYLOAD_CHANNELS` (`:9`). Oversized payloads are rejected with a
-  structured `failure('internal_error', 'Payload too large')` instead of being
-  sent.
-- `unwrapIpcResult` (`:58`) turns a failed `IpcResult` into a thrown `Error`
-  carrying the `code`, so callers never receive a raw error object.
-- `onEvent` (`:68`) subscribes and returns its own unsubscribe function.
+- `typedInvoke<C extends IpcInvokeChannel>` only accepts a channel that exists
+  in `IpcInvokeRequestMap`; a typo does not compile.
+- `safeInvoke` enforces payload caps **before** the message leaves the renderer:
+  `MAX_IPC_ARG_SIZE = 512 KB` and `MAX_IMAGE_IPC_ARG_SIZE = 100 MB` for the
+  three channels in `LARGE_PAYLOAD_CHANNELS` (`COPY_IMAGE`,
+  `AI_VIEW_CDP_INSERT_TEXT`, `AI_VIEW_CDP_SET_IMAGE`). Oversized payloads are
+  rejected with a structured `failure('internal_error', 'Payload too large')`
+  instead of being sent.
+- `unwrapIpcResult` turns a failed `IpcResult` into a thrown `Error` carrying the
+  `code`, so callers never receive a raw error object.
+- `onEvent` subscribes and returns its own unsubscribe function.
 
 `electron/__tests__/preload/preload.test.ts` pins the surface: the exposed API
 matches `ElectronApi`, and no extra channel is reachable.
 
 ### D.3 Main: sender validation and payload validation
 
-1. **Trusted sender.** `hasTrustedIpcSender` (`electron/core/ipcSecurity.ts:38`)
+1. **Trusted sender.** `hasTrustedIpcSender` (`electron/core/ipcSecurity.ts`)
    is passed to `registerIpcHandler` as the `trustedCheck` argument. It requires
-   all of: the sender is the main window's `WebContents` (`:7`), the current
-   URL passes `isAllowedMainFrameUrl` (`electron/app/window/security.ts:39`) so
-   an XSS-redirected main window loses its privileges, and `event.senderFrame`
-   is the window's main frame — so an iframe or a managed remote view cannot
-   invoke privileged handlers at all.
-2. **Single choke point.** `registerIpcHandler` (`electron/core/typedIpcMain.ts:23`)
+   all of: the sender is the main window's `WebContents`, the current URL passes
+   `isAllowedMainFrameUrl` (`electron/app/window/security.ts`) so an
+   XSS-redirected main window loses its privileges, and `event.senderFrame` is
+   the window's main frame — so an iframe or a managed remote view cannot invoke
+   privileged handlers at all.
+2. **Single choke point.** `registerIpcHandler` (`electron/core/typedIpcMain.ts`)
    is the only `ipcMain.handle` call site. It runs the trusted check, casts
    args to the contract's tuple, and converts any thrown value into
    `failure('internal_error', …)` after logging the full error in main.
 3. **Payload guards.** Renderer input is `unknown` at the boundary:
    per-feature `sanitize*` functions and strict `unknown` checks
-   (`electron/features/ai/aiConfigSanitize.ts:30`), and —
-   for the whole remote-view surface — `electron/features/ai-view/aiViewContract.ts`,
-   which range-checks ids, host tokens, rectangles (`MAX_VIEW_RECT_EDGE`,
+   (`electron/features/ai/aiConfigSanitize.ts`), and — for the whole remote-view
+   surface — `electron/features/ai-view/aiViewContract.ts`, which range-checks
+   ids, host tokens, rectangles (`MAX_VIEW_RECT_EDGE`,
    `MAX_VIEW_BORDER_RADIUS`), scripts and input events before anything reaches
    `WebContents`.
 4. **Event channels.** All eleven `ipcMain.on` sites verify the sender themselves
-   (see C.1) - three through `hasTrustedIpcSender`, the rest by comparing
-   against the expected window's `webContents` (main window, toast overlay, or
-   picker window). A fire-and-forget message gets no automatic protection from
-   `registerIpcHandler`.
+   (see C.1): four through `hasTrustedIpcSender`, five through
+   `requireTrustedToastOverlaySender`, and two by comparing against the picker
+   window's own `webContents`. A fire-and-forget message gets no automatic
+   protection from `registerIpcHandler`.
 
 ### D.4 What the renderer can never ask for
 
@@ -399,7 +398,7 @@ renderer never hands main a filesystem path to read.
 ## E. PDF.js architecture
 
 **One runtime, one version, one worker, one viewer.** `pdfjs-dist` is pinned
-exactly at **6.5.438** (`package.json:246`), there is no `overrides` entry for
+exactly at **6.5.438** (`package.json`), there is no `overrides` entry for
 it, no `@react-pdf-viewer` package in the tree, and no second copy on disk.
 All of that — plus the absence of a feature flag and of any legacy viewer
 markup — is asserted by `src/__tests__/architecture/pdfjs-single-runtime.test.ts`
@@ -619,9 +618,9 @@ geometry and visibility are decided there, not by React:
   deletion waits for the real `destroyed` event (bounded by
   `PLATFORM_VIEW_CLOSE_TIMEOUT_MS`) before the partition is wiped, so a
   still-live page cannot write its session back.
-- `aiViewHandlers.ts:51` (`registerAiViewHandlers`) binds the typed channels
+- `aiViewHandlers.ts` (`registerAiViewHandlers`) binds the typed channels
   (`AI_VIEW_ATTACH` … `AI_VIEW_FOCUS`), plus the fire-and-forget
-  `ipcMain.on(AI_VIEW_SYNC_HOST)` (`:211`) for host geometry.
+  `ipcMain.on(AI_VIEW_SYNC_HOST)` for host geometry.
 - Remote-content policy (HTTPS-only main-frame navigation, popup denial,
   clipboard protection, `will-navigate` rules) is applied by
   `electron/app/window/remoteContentSecurity.ts`; per-partition web permissions
@@ -634,18 +633,19 @@ geometry and visibility are decided there, not by React:
   placeholder per alive tab** — only the DOM shell, never the remote page.
   Exactly one mounted surface (`isSurfaceActive`) may position views, which is
   what turns a focus-mode switch into a reposition instead of a rebuild.
-- `src/shared/hooks/aiContent/createAiContentController.ts:51` is the
+- `src/shared/hooks/aiContent/createAiContentController.ts` is the
   renderer-side handle: it mirrors URL/loading/readiness locally so the send
   pipeline's synchronous `getURL()` / `isDestroyed()` need no round trip, and
   every mutation is typed IPC keyed by `viewId`.
-- `src/shared/hooks/aiContent/managedViewLifecycle.ts:10` states the two-owner
+- `src/shared/hooks/aiContent/managedViewLifecycle.ts` states the two-owner
   rule: a **lifecycle owner** (the content identity — an open tab, the Drive
   panel) creates/destroys views; a **host owner** (whatever placeholder is
   mounted) only attaches/detaches geometry. React unmount is a host event and
   must never destroy a view; `retireManagedView()` is what closes one, driven
-  from the identity owner. `useManagedContentView.ts` reconciles the live-id
-  set against the manager so the view count stays bounded.
-- `src/shared/hooks/aiContent/useAiContentLifecycle.ts:5` owns loading / error /
+  from the identity owner. `useManagedViewRetirement()` reconciles the live-id
+  set against the manager so the view count stays bounded; it is mounted at the
+  app root, above every AI surface.
+- `src/shared/hooks/aiContent/useAiContentLifecycle.ts` owns loading / error /
   crash-recovery state per view, including `MAX_CRASH_RETRIES = 3` and the
   stale-content detection probe shipped in
   `src/features/ai/constants/aiContentLifecycle.ts`.
@@ -708,12 +708,14 @@ The feature lives in `electron/features/web-session/`:
 The Chrome extension talks to the app over the loopback HTTP bridge
 (`electron/features/native-messaging/`). It polls the enabled target list and
 pushes one cookie packet per site; the main process re-validates every packet
-before it writes a cookie. The renderer reaches the feature through
-`src/platform/electron/api/useSiteSessionApi.ts` and renders it in
+before it writes a cookie. The target list is derived only from built-in
+platforms: custom platforms keep their session inside the app and are not
+import targets. The renderer reaches the feature through
+`src/platform/electron/api/useSiteSessionApi.ts` and renders it under
 `src/features/settings/ui/siteSessions/`.
 
 The extension is installed separately and paired by pasting the code from
-Settings into its popup. The code is the HMAC secret; it is stored in
+Settings into its side panel. The code is the HMAC secret; it is stored in
 `chrome.storage.local` and never served over HTTP. The extension pushes a
 packet only when something changed, so the app learns that it is alive from
 the requests themselves: a request from the pinned extension origin marks the
@@ -728,8 +730,9 @@ profiles, so two profiles cannot overwrite each other's sessions.
 
 The site list request opens a **round**: the packets that follow it belong to
 that round and share its target list, so a round with N sites reads the list
-once instead of N times. The stdio path of the native messaging host handles
-one packet at a time and opens no round.
+once instead of N times. The bridge is plain HTTP on `127.0.0.1`; Chrome's
+`nativeMessaging` API is not used, and the `native-messaging` folder name is
+historical.
 
 A packet that is bigger than the bridge reads (512 KB) is answered with
 **413** and not with a broken connection: the extension has to be able to tell
@@ -761,18 +764,20 @@ Two consequences of that shared row matter:
   every declared scheme to be granted, so a partial read is reported as a
   missing permission instead of an import.
 - Writing cookies into the partition does not change a page that is already
-  loaded in it. When an import adds or removes a cookie identity (a sign-in,
-  a sign-out or an account switch) the bridge asks the view manager to reload
-  the live views of that partition once. A rotated value keeps the identity
-  set, so token rotation never causes a reload loop.
+  loaded in it. For the Google group, when an import adds or removes a cookie
+  identity (a sign-in, a sign-out or an account switch), the bridge asks the
+  view manager to reload the live Google views once. Other sites rely on the
+  next navigation. A rotated value keeps the identity set, so token rotation
+  never causes a reload loop.
 
 ### F.6 Automation and selector self-healing
 
 The flow: `pendingAiItems` (the composer queue,
 `src/app/providers/app-tool/useAiDraftQueue.ts`) → `planSingleMessageSend()`
-(`src/app/providers/ai/bulkSendPlan.ts:27`, which preserves text/image order
+(`src/app/providers/ai/bulkSendPlan.ts`, which preserves text/image order
 and merges consecutive text excerpts) → `useDraftSendOrchestration` → the
-feature's send pipeline → DOM automation inside the managed view.
+feature's send pipeline → CDP first, then DOM automation inside the managed
+view.
 
 Selector repair turns a runtime recovery into persistent configuration,
 deterministically and without an LLM:
@@ -849,28 +854,30 @@ The `pdfjsAssets()` plugin serves/stages the PDF.js assets (§E.11).
 
 ### G.3 Packaging — electron-builder
 
-The `build` block in `package.json:53`: `appId com.quizlab.reader`,
-`files: ["dist/**/*"]`, icons as `extraResources` (the Chrome extension is a
-separate release asset), output to
-`release/`, publish to GitHub Releases. Targets: NSIS x64 (per-user,
-`requestedExecutionLevel: asInvoker`), dmg/zip for macOS, AppImage/deb for
-Linux; `npmRebuild: false`. Install-time customisation is in
+The `build` block in `package.json`: `appId com.quizlab.reader`,
+`files: ["dist/**/*", "LICENSE"]`, icons **and** the Chrome extension as
+`extraResources`, output to `release/`, publish to GitHub Releases. Targets:
+NSIS x64 (per-user, `requestedExecutionLevel: asInvoker`), dmg/zip for macOS,
+AppImage/deb for Linux; `npmRebuild: false`. Install-time customisation is in
 `installer/installer.nsh` — the full installer story, including the Explorer
 context-menu entry and signing, is [windows-installer.md](windows-installer.md).
 
 ### G.4 `scripts/*.mjs`
 
-| Script                          | Gates                                                                                                     |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `dev.mjs`                       | dev orchestrator: starts/reuses Vite on 5173, launches Electron                                           |
-| `build-electron.mjs`            | `vite build` with `ELECTRON=1` (used by `build:renderer:electron`)                                        |
-| `check-repo-hygiene.mjs`        | no tracked `dist/`, `release/`, `coverage/`, `.cache/`, `*.tsbuildinfo` (`ci:check-hygiene`)              |
-| `check-version-consistency.mjs` | version badge format in both READMEs + `v*` tag ↔ `package.json` (`ci:check-version`)                     |
-| `check-audit.mjs`               | production-only (`npm ls --omit=dev`) high/critical advisories; exception list cannot rot (`check:audit`) |
-| `check-electron-security.mjs`   | Electronegativity CSV parsed for HIGH/CRITICAL (`check:electron-security`)                                |
-| `check-semgrep.mjs`             | Semgrep on production sources, `--error` (`analyze:semgrep`)                                              |
-| `check-type-coverage.mjs`       | type-coverage ≥ 98% for `tsconfig.app` and `tsconfig.node` (`analyze:types:ci`)                           |
-| `check-file-sizes.mjs`          | 700 lines general / 650 for hooks and components (advisory in CI)                                         |
+| Script                                   | Gates                                                                                                                |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `dev.mjs`                                | dev orchestrator: starts/reuses Vite on 5173, launches Electron                                                      |
+| `build-electron.mjs`                     | `vite build` with `ELECTRON=1` (used by `build:renderer:electron`)                                                   |
+| `check-repo-hygiene.mjs`                 | no tracked `dist/`, `release/`, `coverage/`, `.cache/`, `*.tsbuildinfo` (`ci:check-hygiene`)                         |
+| `check-version-consistency.mjs`          | version badge format in both READMEs + `v*` tag ↔ `package.json` (`ci:check-version`)                                |
+| `check-declaration-consistency.mjs`      | Node floor and dependency floors ↔ installed tree (`ci:check-declarations`)                                          |
+| `generate-extension-selector-engine.mjs` | regenerates or checks `extensions/.../selector-engine.js` (`generate:extension-engine`, `ci:check-extension-engine`) |
+| `ensure-electron-runtime.mjs`            | repairs a half-installed Electron binary before launch                                                               |
+| `check-audit.mjs`                        | production-only (`npm ls --omit=dev`) high/critical advisories; exception list cannot rot (`check:audit`)            |
+| `check-electron-security.mjs`            | Electronegativity CSV parsed for HIGH/CRITICAL (`check:electron-security`)                                           |
+| `check-semgrep.mjs`                      | Semgrep on production sources, `--error` (`analyze:semgrep`)                                                         |
+| `check-type-coverage.mjs`                | type-coverage ≥ 98% for `tsconfig.app` and `tsconfig.node` (`analyze:types:ci`)                                      |
+| `check-file-sizes.mjs`                   | 700 lines general / 650 for hooks and components (advisory in CI)                                                    |
 
 ### G.5 CI — `.github/workflows/build.yml`
 
@@ -881,11 +888,12 @@ Four jobs:
 
 1. **`quality`** (job `quality`) — `ubuntu-latest`, on `v*` tag pushes and manual
    dispatch, Node 24, blocking except where noted: `ci:check-hygiene`,
-   `ci:check-version`, `lint`, `format:check`, `typecheck`,
-   `analyze:architecture`, `analyze:css`, `analyze:knip`, `test:coverage`,
-   `analyze:types:ci`, `analyze:duplicates`, `build`, `analyze:semgrep`,
-   `check:audit`, `check:electron-security`. **Advisory**
-   (`continue-on-error: true`): `analyze:file-sizes` (step `File Size Check`).
+   `ci:check-version`, `ci:check-declarations`, `ci:check-extension-engine`,
+   `lint`, `format:check`, `typecheck`, `analyze:architecture`, `analyze:css`,
+   `analyze:knip`, `test:coverage`, `analyze:types:ci`, `analyze:duplicates`,
+   `build`, `analyze:semgrep`, `check:audit`, `check:electron-security`.
+   **Advisory** (`continue-on-error: true`): `analyze:file-sizes` (step
+   `File Size Check`).
 
    Two of these are blocking by design rather than by accident, and the
    workflow tests pin both:

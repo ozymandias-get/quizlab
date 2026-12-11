@@ -11,28 +11,30 @@
 
 ## 1. Komut ve Kalite Kapıları (CI Gates)
 
-Aşağıdaki komutlar her PR'da temiz geçmelidir. Hepsi `package.json` script'leridir.
+Aşağıdaki komutlar bir pull request açmadan ve her sürüm etiketinden önce temiz geçmelidir. Hepsi `package.json` script'leridir.
 
-| Amaç                | Komut                             | Kabul Kriteri                                                 |
-| ------------------- | --------------------------------- | ------------------------------------------------------------- |
-| Format kontrolü     | `npm run format:check`            | Tüm kaynak dosyalar Prettier uyumlu.                          |
-| Lint                | `npm run lint`                    | `--max-warnings=0` ile hatasız.                               |
-| Tür denetimi        | `npm run typecheck`               | `tsc -b` hatasız (3 referans: app/node/node.test).            |
-| Test                | `npm test`                        | Yapılandırılmış tüm test dosyaları hatasız tamamlanır.        |
-| Repo hijyeni        | `npm run ci:check-hygiene`        | `.cache`, `out.txt`, build artifact yok.                      |
-| Sürüm tutarlılığı   | `npm run ci:check-version`        | Sürüm rozeti biçimi geçerli + tag `package.json` ile eşleşir. |
-| Bağımlılık denetimi | `npm run check:audit`             | Kargo ağacında yüksek/critical CVE yok.                       |
-| Semgrep             | `npm run analyze:semgrep`         | Production kaynaklarda ERROR severity yok.                    |
-| Electron hardening  | `npm run check:electron-security` | Electronegativity HIGH/CRITICAL yok.                          |
-| Dosya boyutu        | `npm run analyze:file-sizes`      | Hook/component ≤ 650 satır, diğer ≤ 700 satır.                |
-| CSS denetimi        | `npm run analyze:css`             | Stylelint kurallarına uygun.                                  |
+| Amaç                 | Komut                               | Kabul Kriteri                                                                                    |
+| -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Format kontrolü      | `npm run format:check`              | Tüm kaynak dosyalar Prettier uyumlu.                                                             |
+| Lint                 | `npm run lint`                      | `--max-warnings=0` ile hatasız.                                                                  |
+| Tür denetimi         | `npm run typecheck`                 | `tsc -b` hatasız (3 referans: app/node/node.test).                                               |
+| Test                 | `npm test`                          | Yapılandırılmış tüm test dosyaları hatasız tamamlanır.                                           |
+| Repo hijyeni         | `npm run ci:check-hygiene`          | `dist/`, `release/`, `coverage/`, `.cache/` gibi build çıktısı ve ters bölü içeren git yolu yok. |
+| Sürüm tutarlılığı    | `npm run ci:check-version`          | Sürüm rozeti biçimi geçerli + tag `package.json` ile eşleşir.                                    |
+| Bildirim tutarlılığı | `npm run ci:check-declarations`     | Node tabanı ve bağımlılık tabanları kurulu ağaçla eşleşir.                                       |
+| Eklenti motoru       | `npm run ci:check-extension-engine` | İşlenmiş seçici motoru kaynağıyla birebir aynı.                                                  |
+| Bağımlılık denetimi  | `npm run check:audit`               | Bağımlılık ağacında yüksek/critical CVE yok.                                                     |
+| Semgrep              | `npm run analyze:semgrep`           | Production kaynaklarda ERROR severity yok.                                                       |
+| Electron hardening   | `npm run check:electron-security`   | Electronegativity HIGH/CRITICAL yok.                                                             |
+| Dosya boyutu         | `npm run analyze:file-sizes`        | Hook/component ≤ 650 satır, diğer ≤ 700 satır.                                                   |
+| CSS denetimi         | `npm run analyze:css`               | Stylelint kurallarına uygun.                                                                     |
 
 > `ci:check-version` bir `app/version.ts` dosyasıyla karşılaştırma yapmaz. Script
 > iki şeyi denetler: `README.md` / `README_TR.md` içindeki sürüm rozetinin
 > `shields.io/badge/dynamic/json` biçiminde olması ve CI'da push edilen
 > `v*` tag'ının `package.json` sürümüyle eşleşmesi.
 
-Yerel geliştirmede pre-commit hook (`.husky/pre-commit`) `format:check` + `lint` + `lint-staged` çalıştırır; büyük commit öncesi mutlaka `npm test` ve `npm run typecheck` da çalıştırılmalıdır.
+Yerel geliştirmede pre-commit hook (`.husky/pre-commit`) önce `ci:check-hygiene` (bloklayıcı), sonra `ci:check-version`, dosya boyutu ve CSS denetimlerini (bloklayıcı olmayan) çalıştırır; en son lint-staged devreye girer. Büyük commit öncesi mutlaka `npm test` ve `npm run typecheck` da çalıştırılmalıdır.
 
 ## 2. TypeScript Kuralları
 
@@ -57,7 +59,7 @@ ESLint `no-restricted-imports` ile şunları zorunlu kılar:
 
 **Import sırası (`eslint-plugin-simple-import-sort` ile otomatik):**
 
-`npm run lint --fix` çalıştırıldığında import'lar aşağıdaki sıraya göre otomatik düzenlenir:
+`npm run lint -- --fix` çalıştırıldığında import'lar aşağıdaki sıraya göre otomatik düzenlenir:
 
 1. `"^\0"` — yan etki import'ları (side-effect imports)
 2. `"^node:"` — Node.js standart kütüphanesi
@@ -200,7 +202,7 @@ Bu kural `STORAGE_KEYS`, `IPC_CHANNELS`, `SCREENSHOT_TYPES`, `APP_CONFIG` gibi t
   - Test dosyalarında (geçici spy amaçlı) serbesttir.
   - Üretim kodunda **yasak** (electron handler'ları, renderer component'leri, i18n, vs.).
   - Tek istisna logger uygulamasının kendisidir (`src/shared/lib/logger.ts`); bkz. "Bilinen ve Kalıcı İstisnalar".
-- Electron ana sürecinde `Logger` (`electron/core/logger.ts`) zorunludur. Bu, `src/shared/lib/logger.ts` API'sini birebir yansıtan saf bir yeniden-export shim'idir (dosya 19 satır; `Logger`, `reportSuppressedError`, `getRecentElectronLogs`, `redactSensitive` ve `initLogger`/`flushToDisk`). Sebep: TypeScript project reference sınırı — renderer `app` projesinde, electron `node`/`node.test` projelerinde değil.
+- Electron ana sürecinde `Logger` (`electron/core/logger.ts`) zorunludur. Bu, `src/shared/lib/logger.ts` API'sini birebir yansıtan saf bir yeniden-export shim'idir (dosya 21 satır; `Logger`, `reportSuppressedError`, `getRecentElectronLogs`, `redactSensitive` ve `initLogger`/`flushToDisk`). Sebep: TypeScript project reference sınırı — renderer `app` projesinde, electron `node`/`node.test` projelerinde değil.
   - Yeni hata yolları `Logger.warn` / `Logger.error` / `Logger.info` ile yazılır.
   - `reportSuppressedError` de aynı shim'den import edilir.
   - **Göç hedefi**: `src/shared/lib/logger.ts` ile `electron/core/logger.ts` birleştirilip `shared/lib/logger.ts` (cross-process) konumuna taşınacak. Bu yapıldığında import path'leri tek seferde güncellenir; API değişmez.
@@ -340,10 +342,10 @@ Alan özelinde mock'lar testin kendi yanında tutulur; örnekler için
 - Host unmount yalnızca detach eder; sekme kapanması, LRU çıkarma ve uyku destroy eder. Yeni generation ilk yükleme durumunu sıfırlar.
 - Her IPC handler `hasTrustedIpcSender(event)` ile başlar.
 - Kullanıcıdan gelen HTML/metin render edilmeden önce `sanitize*` veya `DOMPurify` benzeri geçitten geçirilir.
-- Dependency audit: `npm run check:audit` her PR'da temizdir. Kargo ağacı `npm ls --omit=dev` ile belirlenir; dev araçları (eslint, electron-builder, vite) gate'e girmez.
+- Dependency audit: `npm run check:audit` bir pull request açmadan önce temizdir. Bağımlılık ağacı `npm ls --omit=dev` ile belirlenir; dev araçları (eslint, electron-builder, vite) gate'e girmez.
 - Kabul edilmiş **production advisory istisnası yoktur**; `security/audit-exceptions.json` boştur. Geçmişte tek istisna `pdfjs-dist` içindeki CVE-2024-4367 / GHSA-wgrm-67xf-hhpq idi ve PDF.js göçünde, kurulu sürüm etkilenen aralığın (`<=4.1.392`) dışına çıktığı için **silindi** (yeniden tarihlenmedi — istisnanın advisory'si artık raporlanmadığı için kendisi de gate'i kırar). Checker; advisory id, kurulu sürüm, son kullanma tarihi ve "artık raporlanmıyor" durumlarında ayrı ayrı başarısız olur, böylece istisna gerekçesiz yaşayamaz.
 - Semgrep: `npm run analyze:semgrep` yalnız production kaynakları tarar ve `--error` kullanır; test dosyalarındaki `eval` kullanımları gate dışıdır.
-- Electronegativity: `npm run check:electron-security` HIGH/CRITICAL bulguda durur. Reviewed baseline 14 MEDIUM'dur.
+- Electronegativity: `npm run check:electron-security` HIGH/CRITICAL bulguda durur. Reviewed baseline 14 MEDIUM + 1 LOW'dur.
 
 ## 17. Performans Kuralları
 
@@ -391,14 +393,14 @@ Proje kökünde `.vscode/settings.json` ve `.vscode/extensions.json` dosyaları 
 
 ## Bilinen ve Kalıcı İstisnalar
 
-| Konum                                                  | İstisna                                                                | Gerekçe                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/features/pdf/ui/components/PdfSearchBar.tsx:132`  | `jsx-a11y/no-autofocus` bastırması ve gerekçesini taşıyan kalıcı yorum | Arama çubuğu açılışta odaklanır; `Ctrl/Cmd+F` yalnızca çubuğu açar (`PdfSearchBar.tsx:66` ayrıca gecikmeli `focus()` çağırır). `autoFocus` kaldırılırsa odak kaybolur. Aynı dosyada `ContextMenu.tsx:84` ve `:92`'deki `react/no-array-index-key` bastırmaları da gerekçeli ve kalıcıdır (statik menü öğeleri). |
-| `electron/features/automation/automationScripts/lib/*` | `try { … } catch (_) { }` veya boş catch                               | Tarayıcı otomasyonu sırasında `disconnect`, `removeEventListener`, selector sorgusu başarısızlıkları "expected" kabul edilir.                                                                                                                                                                                   |
-| `src/shared/lib/logger.ts`                             | `console.*` ve `any` kullanımı                                         | Logger uygulamasının kendisi — `console` ve `any` zorunlu. `electron/core/logger.ts` yalnızca bunu yeniden export eden 19 satırlık bir shim'dir ve istisna taşımaz.                                                                                                                                             |
-| `scripts/**`                                           | `console.*` kullanımı                                                  | Build/development script'leri — üretim kodu değil.                                                                                                                                                                                                                                                              |
-| `src/shared/lib/electronApi.ts` (`getElectronApi`)     | `console.warn` yoklama uyarısı                                         | Bu modül alt seviye bir yoklamadır; `logger.ts` bilerek sessiz inline bir Electron API kontrolü kullanır (`logger.ts` içindeki "avoids the console.warn side-effect in getElectronApi()" yorumu). Yoklamayı Logger'a bağlamak log-forwarding döngüsü/gürültüsü riski yaratır; tek uyarı bilinçlidir.            |
-| `electron/preload/typedIpcPreload.ts:37`               | `console.warn` (payload boyutu aşımı)                                  | Preload, `electron/core/logger`'ı import edemez (diskLogger preload'da olmayan `app` modülünü import eder); `src/shared/lib/logger` importu ise log-forwarding davranışını değiştirir. Service worker/preload bağlamında bırakılabilecek tek iz konsoldur.                                                      |
+| Konum                                                  | İstisna                                                                | Gerekçe                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/features/pdf/ui/components/PdfSearchBar.tsx:132`  | `jsx-a11y/no-autofocus` bastırması ve gerekçesini taşıyan kalıcı yorum | Arama çubuğu açılışta odaklanır; `autoFocus` kaldırılırsa odak kaybolur. Aynı dosyada `ContextMenu.tsx:84` ve `:92`'deki `react/no-array-index-key` bastırmaları da gerekçeli ve kalıcıdır (statik menü öğeleri).                                                                                    |
+| `electron/features/automation/automationScripts/lib/*` | `try { … } catch (_) { }` veya boş catch                               | Tarayıcı otomasyonu sırasında `disconnect`, `removeEventListener`, selector sorgusu başarısızlıkları "expected" kabul edilir.                                                                                                                                                                        |
+| `src/shared/lib/logger.ts`                             | `console.*` ve `any` kullanımı                                         | Logger uygulamasının kendisi — `console` ve `any` zorunlu. `electron/core/logger.ts` yalnızca bunu yeniden export eden 21 satırlık bir shim'dir ve istisna taşımaz.                                                                                                                                  |
+| `scripts/**`                                           | `console.*` kullanımı                                                  | Build/development script'leri — üretim kodu değil.                                                                                                                                                                                                                                                   |
+| `src/shared/lib/electronApi.ts` (`getElectronApi`)     | `console.warn` yoklama uyarısı                                         | Bu modül alt seviye bir yoklamadır; `logger.ts` bilerek sessiz inline bir Electron API kontrolü kullanır (`logger.ts` içindeki "avoids the console.warn side-effect in getElectronApi()" yorumu). Yoklamayı Logger'a bağlamak log-forwarding döngüsü/gürültüsü riski yaratır; tek uyarı bilinçlidir. |
+| `electron/preload/typedIpcPreload.ts:37`               | `console.warn` (payload boyutu aşımı)                                  | Preload, `electron/core/logger`'ı import edemez (diskLogger preload'da olmayan `app` modülünü import eder); `src/shared/lib/logger` importu ise log-forwarding davranışını değiştirir. Service worker/preload bağlamında bırakılabilecek tek iz konsoldur.                                           |
 
 > Bu tablo güncel tutulur. Bir istisna kaldırıldığında (dosya silinir, `any`
 > kalıbı düzeltilir, yorum taşınır) satır buradan da silinmelidir; aksi halde

@@ -33,9 +33,9 @@ secret belongs in the repository.
 
 The extension ships inside Quizlab Reader; there is no separate download.
 
-1. In Quizlab, open **Settings → Session Import** and press **Install**
-   (**Eklentiyi kur**). The app copies the bundled extension to a stable
-   folder under its user-data directory and puts that folder's path on the
+1. In Quizlab, open **Settings → AI Platforms → Chrome Integration** and press
+   **Install** (**Eklentiyi kur**). The app copies the bundled extension to a
+   stable folder under its user-data directory and puts that folder's path on the
    clipboard.
 2. Open `chrome://extensions`, enable Developer mode and choose **Load
    unpacked**. Paste the copied path into the folder picker.
@@ -43,7 +43,7 @@ The extension ships inside Quizlab Reader; there is no separate download.
 4. Open the extension side panel, paste the code and press **Eşleştir**.
 5. Sign in to the desired service in Chrome.
 6. In Quizlab, enable that service's switch. This is separate from enabling
-   its launcher in **Models**.
+   its platform in **AI Platforms**.
 7. In the extension side panel, press **İzin ver** for a new service and grant the
    requested site domains. Then import its session.
 
@@ -53,10 +53,12 @@ installer compares the content fingerprint, so a changed file is copied even
 when the version number stayed the same; Chrome still needs its Reload button
 to run the new files.
 
-## Magic Selector
+## Magic Picker
 
-The side panel can also pick the elements Quizlab's automation targets. The feature
-is part of this extension; there is no second extension and no extra build.
+The side panel can also pick the elements Quizlab's automation targets. The
+feature is part of this extension; there is no second extension and no extra
+build. The panel labels the tool **Magic Selector**; the app's documentation
+calls it the **Magic Picker**.
 
 1. Open the AI site in Chrome and press the extension icon.
 2. Under **Sihirli Seçici**, choose the target field (**Mesaj giriş alanı** or
@@ -101,7 +103,7 @@ evidence block. Quizlab validates that evidence, keeps a working primary and
 stages the new locators as candidates without opening the site. A send control
 that only appears after text insertion is therefore still transferable: the
 first real send resolves it in the app's own DOM. When the automatic pass cannot
-produce enough evidence, the unchanged manual Magic Selector is offered for the
+produce enough evidence, the unchanged manual Magic Picker is offered for the
 missing element only.
 
 **Normal Kullanımda Öğren** installs `content/learning.js` for at most ten
@@ -116,8 +118,8 @@ same staged transfer path as a manual pick.
 1. Run `npm run dev`. The development app prepares its own folder under the
    development user-data directory (`…/Quizlab Reader Dev/extension/
 quizlab-session-extension-dev`) on every start.
-2. Open **Settings → Session Import → Install extension** in the development app
-   and copy the reported path.
+2. Open **Settings → AI Platforms → Chrome Integration → Install extension**
+   in the development app and copy the reported path.
 3. Load that folder once in `chrome://extensions` (Developer mode → Load
    unpacked). Chrome shows it as **Quizlab Site Session Bridge (Dev)**.
 4. Pair this build once with the development app's code. The release pairing is
