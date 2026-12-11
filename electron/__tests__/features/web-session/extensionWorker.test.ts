@@ -708,6 +708,44 @@ describe('the extension worker', () => {
     expect(worker.read<string[]>('[...pendingSiteIds]')).toEqual([])
   })
 
+  it('gives up on a site the app keeps answering "retry" for', async () => {
+    const worker = createHarness()
+    await worker.settle()
+    worker.bridge.packets.length = 0
+
+    // A packet the session cannot write answers "retryable" on every attempt.
+    // Without a cap that answer becomes a one-second loop that never ends, so
+    // the retry budget of the site has to run out.
+    worker.bridge.answerPacket = (packet) => ({
+      status: 200,
+      body: {
+        success: true,
+        accepted: true,
+        importSucceeded: false,
+        imported: 0,
+        failed: packet.cookies,
+        retryable: true
+      }
+    })
+
+    worker.bridge.configVersion = 2
+    worker.fireAlarm(HEARTBEAT_ALARM)
+    await worker.settle()
+    // The attempts are spaced 1 s, 2 s and 4 s apart.
+    for (const delay of [1100, 2100, 4100]) {
+      await vi.advanceTimersByTimeAsync(delay)
+      await worker.settle()
+    }
+    const attempts = worker.bridge.packets.length
+    expect(attempts).toBe(4)
+
+    await vi.advanceTimersByTimeAsync(20000)
+    await worker.settle()
+
+    expect(worker.bridge.packets).toHaveLength(attempts)
+    expect(worker.read<string[]>('[...pendingSiteIds]')).toEqual([])
+  })
+
   it('does not retry a refusal that can never succeed', async () => {
     const worker = createHarness()
     await worker.settle()

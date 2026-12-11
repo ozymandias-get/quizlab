@@ -13,6 +13,16 @@
  * statements. The `vm` contract tests evaluate the files in the same order.
  */
 /**
+ * How many times one site's packet is sent again after the app asked for it.
+ *
+ * The app answers "retryable" for a packet it could not write, and a cookie the
+ * session refuses for good answers the same way on every attempt. Without a cap
+ * that answer becomes a one-second loop that never ends, so the last attempt is
+ * reported as a refusal and left to the user.
+ */
+const MAX_PACKET_RETRIES = 3
+
+/**
  * The packet of one site.
  *
  * A packet carries the cookies of a single site, because the app refuses a
@@ -211,6 +221,29 @@ function statePushedTo(list, fingerprint, instanceId) {
 }
 
 /**
+ * Queues one more attempt for a site whose packet has to be sent again.
+ *
+ * Gives up after `MAX_PACKET_RETRIES`: a cookie the session refuses for good is
+ * refused on every attempt, so the last answer is counted as a refusal and left
+ * to the row in the app instead of looping. The delay grows per attempt so a
+ * bridge that keeps answering the same way is polled less and less.
+ */
+function queueRetry(siteId, summary) {
+  const attempts = (siteRetryAttempts.get(siteId) ?? 0) + 1
+  if (attempts > MAX_PACKET_RETRIES) {
+    siteRetryAttempts.delete(siteId)
+    pendingSiteIds.delete(siteId)
+    summary.refused += 1
+    console.warn('[Quizlab Bridge]', siteId, 'gave up after', MAX_PACKET_RETRIES, 'retries')
+    return
+  }
+  siteRetryAttempts.set(siteId, attempts)
+  pendingSiteIds.add(siteId)
+  summary.retry += 1
+  scheduleRetry(attempts)
+}
+
+/**
  * Sends one packet per site.
  *
  * The outcome of every packet is counted, because the caller has to tell the
@@ -238,17 +271,16 @@ async function pushTargets(targets, port, secret, options = {}) {
     try {
       packet = await collectTargetPacket(target, options)
     } catch {
-      // Retain the site for the next poll, but keep syncing the other sites.
-      pendingSiteIds.add(target.siteId)
-      summary.retry += 1
-      scheduleRetry()
+      queueRetry(target.siteId, summary)
       continue
     }
     const outcome = await postPacket(packet, port, secret)
     if (outcome === PACKET_SENT) {
+      siteRetryAttempts.delete(target.siteId)
       pendingSiteIds.delete(target.siteId)
       summary.imported += 1
     } else if (outcome === PACKET_ACCEPTED) {
+      siteRetryAttempts.delete(target.siteId)
       pendingSiteIds.delete(target.siteId)
       // The app recorded the browser state. It is not a failed transfer, but
       // it is also not an imported session, and the user may have to act.
@@ -259,9 +291,11 @@ async function pushTargets(targets, port, secret, options = {}) {
       // The cookies reached the app, but its site-specific storage part did
       // not. Sending the same packet again would not make an unknown or
       // failed write succeed; the row already carries the detailed reason.
+      siteRetryAttempts.delete(target.siteId)
       pendingSiteIds.delete(target.siteId)
       summary.storageIncomplete += 1
     } else if (outcome === PACKET_TOO_LARGE) {
+      siteRetryAttempts.delete(target.siteId)
       pendingSiteIds.delete(target.siteId)
       tooLargeSiteIds.add(target.siteId)
       summary.tooLarge += 1
@@ -273,15 +307,14 @@ async function pushTargets(targets, port, secret, options = {}) {
         'is too large for the app; it is not pushed again'
       )
     } else if (outcome === PACKET_RETRY) {
-      pendingSiteIds.add(target.siteId)
-      summary.retry += 1
-      scheduleRetry()
+      queueRetry(target.siteId, summary)
     } else if (outcome === PACKET_UNREACHABLE) {
       // The connection is gone; the scan and the heartbeat own the retry.
       pendingSiteIds.add(target.siteId)
       summary.retry += 1
     } else {
       // Refused for good: retrying the same packet would only repeat it.
+      siteRetryAttempts.delete(target.siteId)
       pendingSiteIds.delete(target.siteId)
       summary.refused += 1
     }
@@ -297,12 +330,13 @@ async function pushTargets(targets, port, secret, options = {}) {
 }
 
 /** Sends the queue again soon, because the app asked for a fresh round. */
-function scheduleRetry() {
+function scheduleRetry(attempts = 1) {
   if (retryTimer) return
+  const delay = Math.min(RETRY_DELAY_MS * 2 ** (attempts - 1), RETRY_DELAY_MS * 8)
   retryTimer = setTimeout(() => {
     retryTimer = null
     void queueSend({})
-  }, RETRY_DELAY_MS)
+  }, delay)
 }
 
 /**
@@ -517,6 +551,9 @@ async function sendCookiesToApp(options) {
       if (targetCoversDomain(target, changedDomain)) {
         // A changed cookie can make a previously oversized packet smaller.
         tooLargeSiteIds.delete(target.siteId)
+        // The state on screen is new, so the retry budget of this site starts
+        // over: the refusal that used it up described the previous state.
+        siteRetryAttempts.delete(target.siteId)
         wanted.add(target.siteId)
       }
     }

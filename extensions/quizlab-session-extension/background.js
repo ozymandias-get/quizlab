@@ -192,6 +192,14 @@ let scanInFlight = null
 let alarmSwitch = Promise.resolve()
 /** The timer of a packet the app asked to retry. */
 let retryTimer = null
+/**
+ * How many retries one site's packet has used up.
+ *
+ * In memory on purpose: the cap is reached within seconds of the first answer,
+ * so a worker restart cannot resurrect an endless loop, and a persisted counter
+ * would keep blocking a site the user has since fixed.
+ */
+let siteRetryAttempts = new Map()
 /** Whether the pairing probe is running with a code the worker does not own yet. */
 let isPairingInFlight = false
 /** The pairing requests that are running, one at a time. */
