@@ -136,13 +136,13 @@
   "preset_done": "Bitti",
   "prompts_new_label": "Yeni prompt",
   "prompts_selected_badge": "Seçili",
-  "prompts_default_title": "Hazır Promptlar — Quizlab çalışma odaklı",
-  "prompts_empty": "Henüz prompt yok. Yukarıdan ekleyin.",
+  "prompts_empty": "Henüz prompt yok",
+  "prompts_empty_desc": "Yukarıdaki alana yazıp Ekle’ye basarak ilk promptunuzu oluşturun.",
   "prompts_clear_selection": "Seçimi temizle",
   "prompts_quick_title": "Hızlı Komutlar",
   "prompts_quick_desc": "Seçim çubuğundaki “Özetle / Açıkla” butonlarının metinleri",
   "prompts_library_desc": "PDF’den seçtiğiniz metne otomatik eklenecek prompt’u seçin.",
-  "prompts_auto_append_desc": "Seçili prompt her “AI’a gönder” işleminde metnin başına eklenir. Quizlab çalışma odaklı hazır prompt’lar dahildir.",
+  "prompts_auto_append_desc": "Seçili prompt her “AI’a gönder” işleminde metnin başına eklenir.",
   "move_up": "Yukarı taşı",
   "move_down": "Aşağı taşı"
 }

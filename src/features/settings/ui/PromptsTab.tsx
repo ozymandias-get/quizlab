@@ -4,15 +4,10 @@ import { Label } from '@app/components/ui/label'
 import { Textarea } from '@app/components/ui/textarea'
 import { useToastActions } from '@app/providers'
 import { useGridDragReorder } from '@shared/hooks/useGridDragReorder'
-import {
-  Button,
-  EmptyState,
-  SettingsTabIcon,
-  SettingsTabIntro
-} from '@shared/ui/components/primitives'
+import { Button, SettingsTabIcon, SettingsTabIntro } from '@shared/ui/components/primitives'
 
 import { Accordion } from '@heroui/react'
-import { Check, Library, Plus, WandSparkles, X, Zap } from 'lucide-react'
+import { Check, Library, Plus, Sparkles, WandSparkles, X, Zap } from 'lucide-react'
 import { type FormEvent, memo, type ReactNode, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -85,8 +80,7 @@ const PromptsTab = memo(() => {
     [newPromptText, addPrompt, showError, t]
   )
 
-  const customPrompts = allPrompts.filter((p) => !p.isDefault)
-  const defaultPrompts = allPrompts.filter((p) => p.isDefault)
+  const customPrompts = allPrompts
   const selectedPrompt = allPrompts.find((prompt) => prompt.id === selectedPromptId)
 
   // Master reordered custom prompts by pointer drag. The arrow buttons remain
@@ -115,11 +109,6 @@ const PromptsTab = memo(() => {
     },
     [customPrompts, reorderPrompts]
   )
-
-  const promptGroups = [
-    { title: t('custom_prompts'), items: customPrompts },
-    { title: t('prompts_default_title'), items: defaultPrompts }
-  ].filter((group) => group.items.length > 0)
 
   return (
     <div className="space-y-4 pb-4">
@@ -201,23 +190,26 @@ const PromptsTab = memo(() => {
               {/* Ekle — tek satır, projeye uygun minimal */}
               <form
                 onSubmit={handleAddPrompt}
-                className="border-border bg-surface-secondary/60 focus-within:border-border-secondary rounded-xl border p-2.5 transition-colors"
+                className="border-border/80 bg-surface-secondary/40 focus-within:border-border-secondary focus-within:bg-surface-secondary/60 rounded-xl border p-3 transition-colors"
               >
-                <Label
-                  htmlFor="prompt-textarea"
-                  className="text-ql-10 text-muted tracking-ql-label mb-1 px-1 font-semibold uppercase"
-                >
-                  {t('prompts_new_label')}
-                </Label>
+                <div className="mb-1.5 flex items-center gap-1.5 px-1">
+                  <Sparkles aria-hidden className="text-accent h-3 w-3" />
+                  <Label
+                    htmlFor="prompt-textarea"
+                    className="text-ql-10 text-muted tracking-ql-label font-semibold uppercase"
+                  >
+                    {t('prompts_new_label')}
+                  </Label>
+                </div>
                 <Textarea
                   id="prompt-textarea"
                   value={newPromptText}
                   onChange={(e) => setNewPromptText(e.target.value)}
                   placeholder={t('prompt_placeholder')}
                   rows={2}
-                  className="custom-scrollbar text-ql-13 min-h-[52px] resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+                  className="custom-scrollbar text-ql-13 min-h-[56px] resize-none border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
                 />
-                <div className="border-border mt-1 flex justify-end border-t pt-2">
+                <div className="border-border/70 mt-1.5 flex justify-end border-t pt-2">
                   <Button
                     type="submit"
                     variant="secondary"
@@ -233,67 +225,55 @@ const PromptsTab = memo(() => {
 
               {/* Liste — sade, yoğunluk azaltılmış */}
               <div className="space-y-4">
-                {promptGroups.map((group) => (
-                  <div key={group.title} className="space-y-2">
+                {customPrompts.length > 0 && (
+                  <div className="space-y-2">
                     <div className="text-muted flex items-center gap-2">
                       <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
-                        {group.title}
+                        {t('custom_prompts')}
                       </span>
                       <span className="text-ql-10 border-border bg-default shrink-0 rounded-full border px-1.5 py-px font-medium tabular-nums">
-                        {group.items.length}
+                        {customPrompts.length}
                       </span>
                       <span aria-hidden className="bg-border h-px flex-1" />
                     </div>
-                    {group.items === customPrompts ? (
-                      <div className="space-y-1.5" role="group" aria-label={group.title}>
-                        {customPrompts.map((prompt, index) => (
-                          <PromptItem
-                            key={prompt.id}
-                            prompt={prompt}
-                            isSelected={selectedPromptId === prompt.id}
-                            onSelect={selectPrompt}
-                            onDelete={deletePrompt}
-                            onPin={pinPrompt}
-                            onMoveUp={() => moveCustomPrompt(index, -1)}
-                            onMoveDown={() => moveCustomPrompt(index, 1)}
-                            canMoveUp={index > 0}
-                            canMoveDown={index < customPrompts.length - 1}
-                            draggable
-                            isDragging={draggingPromptId === prompt.id}
-                            isDragOver={dragOverPromptId === prompt.id}
-                            onDragStart={() => handlePromptDragStart(prompt.id)}
-                            onDragOver={(event) => handlePromptDragOver(event, prompt.id)}
-                            onDragLeave={(event) => handlePromptDragLeave(event, prompt.id)}
-                            onDrop={handlePromptDrop}
-                            onDragEnd={handlePromptDragEnd}
-                            t={t}
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5" role="group" aria-label={group.title}>
-                        {group.items.map((prompt) => (
-                          <PromptItem
-                            key={prompt.id}
-                            prompt={prompt}
-                            isSelected={selectedPromptId === prompt.id}
-                            onSelect={selectPrompt}
-                            onDelete={deletePrompt}
-                            t={t}
-                          />
-                        ))}
-                      </div>
-                    )}
+                    <div className="space-y-1.5" role="group" aria-label={t('custom_prompts')}>
+                      {customPrompts.map((prompt, index) => (
+                        <PromptItem
+                          key={prompt.id}
+                          prompt={prompt}
+                          isSelected={selectedPromptId === prompt.id}
+                          onSelect={selectPrompt}
+                          onDelete={deletePrompt}
+                          onPin={pinPrompt}
+                          onMoveUp={() => moveCustomPrompt(index, -1)}
+                          onMoveDown={() => moveCustomPrompt(index, 1)}
+                          canMoveUp={index > 0}
+                          canMoveDown={index < customPrompts.length - 1}
+                          draggable
+                          isDragging={draggingPromptId === prompt.id}
+                          isDragOver={dragOverPromptId === prompt.id}
+                          onDragStart={() => handlePromptDragStart(prompt.id)}
+                          onDragOver={(event) => handlePromptDragOver(event, prompt.id)}
+                          onDragLeave={(event) => handlePromptDragLeave(event, prompt.id)}
+                          onDrop={handlePromptDrop}
+                          onDragEnd={handlePromptDragEnd}
+                          t={t}
+                        />
+                      ))}
+                    </div>
                   </div>
-                ))}
+                )}
 
                 {allPrompts.length === 0 && (
-                  <EmptyState
-                    title={t('prompts_empty')}
-                    size="sm"
-                    bare
-                    className="border-border bg-surface rounded-xl border border-dashed py-6"
-                  />
+                  <div className="border-border/70 bg-surface-secondary/25 flex flex-col items-center rounded-2xl border border-dashed px-6 py-8 text-center">
+                    <div className="border-accent/20 bg-accent/10 text-accent mb-3 flex size-10 items-center justify-center rounded-xl border">
+                      <Sparkles aria-hidden className="h-4 w-4" />
+                    </div>
+                    <p className="text-ql-13 text-foreground font-medium">{t('prompts_empty')}</p>
+                    <p className="text-ql-11 text-muted mt-1 max-w-xs leading-relaxed">
+                      {t('prompts_empty_desc')}
+                    </p>
+                  </div>
                 )}
               </div>
             </Accordion.Body>

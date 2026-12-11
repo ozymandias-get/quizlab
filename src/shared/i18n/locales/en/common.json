@@ -136,13 +136,13 @@
   "preset_done": "Done",
   "prompts_new_label": "New prompt",
   "prompts_selected_badge": "Selected",
-  "prompts_default_title": "Ready Prompts — QuizLab focused",
-  "prompts_empty": "No prompts yet. Add one above.",
+  "prompts_empty": "No prompts yet",
+  "prompts_empty_desc": "Write in the field above and press Add to create your first prompt.",
   "prompts_clear_selection": "Clear selection",
   "prompts_quick_title": "Quick Commands",
   "prompts_quick_desc": "Text for the \"Summarize / Explain\" buttons on the selection toolbar",
   "prompts_library_desc": "Select the prompt to automatically prepend to your selected text from the PDF.",
-  "prompts_auto_append_desc": "The selected prompt is prepended to every \"Send to AI\" action. QuizLab study prompts are included.",
+  "prompts_auto_append_desc": "The selected prompt is prepended to every \"Send to AI\" action.",
   "move_up": "Move up",
   "move_down": "Move down"
 }

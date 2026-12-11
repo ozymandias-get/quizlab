@@ -1,7 +1,6 @@
 /**
- * Tests for usePrompts hook — manages default + custom prompts with
- * language filtering and localStorage persistence. Critical for the
- * AI chat feature (users pick a prompt before sending).
+ * Tests for usePrompts hook — manages the user's custom prompts with
+ * localStorage persistence. The library starts empty; users add their own.
  */
 import { useLanguage } from '@shared/stores/languageStore'
 
@@ -9,7 +8,6 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { usePrompts } from '../../../../features/ai/hooks/usePrompts'
-import { DEFAULT_PROMPTS } from '../../../../shared/constants/prompts'
 import { STORAGE_KEYS } from '../../../../shared/constants/storageKeys'
 
 describe('usePrompts', () => {
@@ -18,24 +16,11 @@ describe('usePrompts', () => {
   })
 
   describe('initial state', () => {
-    it('starts with no custom prompts and no selected prompt', () => {
+    it('starts with an empty prompt library and no selected prompt', () => {
       const { result } = renderHook(() => usePrompts())
-      const customPrompts = result.current.allPrompts.filter((p) => !p.isDefault)
-      expect(customPrompts).toEqual([])
+      expect(result.current.allPrompts).toEqual([])
       expect(result.current.selectedPromptId).toBeNull()
       expect(result.current.activePromptText).toBeNull()
-    })
-
-    it('exposes default prompts filtered by the active language', () => {
-      const { result } = renderHook(() => usePrompts())
-      const currentLang = useLanguage.getState().language
-      const expected = DEFAULT_PROMPTS.filter((p) => p.id.endsWith(`_${currentLang}`))
-      // Every default prompt in the result should match the current language
-      for (const p of result.current.allPrompts.filter((p) => p.isDefault)) {
-        expect(p.id).toMatch(new RegExp(`_${currentLang}$`))
-      }
-      // Should be the same number of prompts (when ignoring custom ones)
-      expect(result.current.allPrompts.filter((p) => p.isDefault).length).toBe(expected.length)
     })
   })
 
@@ -50,7 +35,6 @@ describe('usePrompts', () => {
 
       expect(added).toBeDefined()
       expect(added.text).toBe('My new prompt')
-      expect(added.isDefault).toBe(false)
       expect(result.current.selectedPromptId).toBe(added.id)
       expect(result.current.activePromptText).toBe('My new prompt')
     })
@@ -81,7 +65,7 @@ describe('usePrompts', () => {
         result.current.addPrompt('Second')
       })
 
-      const customs = result.current.allPrompts.filter((p) => !p.isDefault)
+      const customs = result.current.allPrompts
       expect(customs[0].id).not.toBe(firstId)
       expect(customs[0].text).toBe('Second')
     })
@@ -218,13 +202,13 @@ describe('usePrompts', () => {
     })
 
     it('hydrates selected prompt id from localStorage on mount', () => {
-      const currentLang = useLanguage.getState().language
-      const promptId = `edu_summary_study_${currentLang}`
-      localStorage.setItem(STORAGE_KEYS.SELECTED_PROMPT_ID, promptId)
+      const customPrompt = { id: 'custom_selected', text: 'Persisted selection' }
+      localStorage.setItem(STORAGE_KEYS.CUSTOM_PROMPTS, JSON.stringify([customPrompt]))
+      localStorage.setItem(STORAGE_KEYS.SELECTED_PROMPT_ID, customPrompt.id)
 
       const { result } = renderHook(() => usePrompts())
-      expect(result.current.selectedPromptId).toBe(promptId)
-      expect(result.current.activePromptText).toBeTruthy()
+      expect(result.current.selectedPromptId).toBe(customPrompt.id)
+      expect(result.current.activePromptText).toBe('Persisted selection')
     })
 
     it('drops a persisted selection that no longer resolves to a prompt', () => {
@@ -238,34 +222,22 @@ describe('usePrompts', () => {
   })
 
   describe('when the UI language changes', () => {
-    it('follows a built-in selection to the same prompt in the new language', () => {
+    it('keeps a custom prompt selection across a language change', () => {
       act(() => {
         useLanguage.setState({ language: 'tr' })
       })
-      localStorage.setItem(STORAGE_KEYS.SELECTED_PROMPT_ID, 'edu_summary_study_tr')
+      const customPrompt = { id: 'custom_language', text: 'Language independent' }
+      localStorage.setItem(STORAGE_KEYS.CUSTOM_PROMPTS, JSON.stringify([customPrompt]))
+      localStorage.setItem(STORAGE_KEYS.SELECTED_PROMPT_ID, customPrompt.id)
       const { result } = renderHook(() => usePrompts())
-      expect(result.current.selectedPromptId).toBe('edu_summary_study_tr')
+      expect(result.current.selectedPromptId).toBe('custom_language')
 
       act(() => {
         useLanguage.setState({ language: 'en' })
       })
 
-      expect(result.current.selectedPromptId).toBe('edu_summary_study_en')
-      expect(result.current.activePromptText).toBe(
-        DEFAULT_PROMPTS.find((p) => p.id === 'edu_summary_study_en')?.text
-      )
-    })
-
-    it('clears a selection that has no variant in the new language', () => {
-      localStorage.setItem(STORAGE_KEYS.SELECTED_PROMPT_ID, 'custom_missing_tr')
-      const { result } = renderHook(() => usePrompts())
-
-      act(() => {
-        useLanguage.setState({ language: 'en' })
-      })
-
-      expect(result.current.selectedPromptId).toBeNull()
-      expect(result.current.activePromptText).toBeNull()
+      expect(result.current.selectedPromptId).toBe('custom_language')
+      expect(result.current.activePromptText).toBe('Language independent')
     })
   })
 })

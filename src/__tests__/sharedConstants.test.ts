@@ -1,75 +1,15 @@
 /**
  * Tests for the shared constants modules.
- * - DEFAULT_PROMPTS: id uniqueness, language pairing, text content sanity
  * - STORAGE_KEYS: stability (no renames), uniqueness, used-by audit
  *
  * Deliberately not asserted here, because `npm run typecheck` already proves
- * it: that `Prompt.id`/`Prompt.text` are non-empty strings (both are typed
- * `string` in `shared/constants/prompts.ts`), and that every `STORAGE_KEYS`
- * value is a non-empty string (the object is `as const`). Those assertions
- * could only fail if the compiler failed, and then nothing would run.
+ * it: that every `STORAGE_KEYS` value is a non-empty string (the object is
+ * `as const`). Those assertions could only fail if the compiler failed, and
+ * then nothing would run.
  */
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_PROMPTS } from '../shared/constants/prompts'
 import { STORAGE_KEYS } from '../shared/constants/storageKeys'
-
-describe('DEFAULT_PROMPTS - structure', () => {
-  it('ids are unique (no duplicates)', () => {
-    const ids = DEFAULT_PROMPTS.map((p) => p.id)
-    expect(new Set(ids).size).toBe(ids.length)
-  })
-})
-
-describe('DEFAULT_PROMPTS - language pairing', () => {
-  function idsEndingWith(suffix: string): string[] {
-    return DEFAULT_PROMPTS.filter((p) => p.id.endsWith(suffix)).map((p) => p.id)
-  }
-
-  it('language prompts pair up in both directions', () => {
-    for (const [from, to] of [
-      ['_tr', '_en'],
-      ['_en', '_tr']
-    ] as const) {
-      const ids = idsEndingWith(from)
-      expect(ids.length).toBeGreaterThan(0)
-      for (const id of ids) {
-        const counterpart = id.replace(new RegExp(`${from}$`), to)
-        expect(
-          DEFAULT_PROMPTS.some((p) => p.id === counterpart),
-          `Missing ${to} counterpart for ${id} (expected ${counterpart})`
-        ).toBe(true)
-      }
-    }
-  })
-
-  it('every non-language-suffixed id is the same in both languages', () => {
-    // A prompt without _tr or _en suffix would be a bug — should be paired.
-    const unpaired = DEFAULT_PROMPTS.filter((p) => !p.id.endsWith('_tr') && !p.id.endsWith('_en'))
-    expect(unpaired).toEqual([])
-  })
-})
-
-describe('DEFAULT_PROMPTS - content sanity', () => {
-  it('leads with the default explain prompt', () => {
-    // The composer's one-tap prompt is the first entry; reordering the list
-    // would silently change what a single click asks the model.
-    expect(DEFAULT_PROMPTS[0].id).toBe('edu_explain_simple_tr')
-  })
-
-  it('texts carry no placeholder junk or stray whitespace', () => {
-    // The app uses {variable} syntax for substitution; if a prompt has
-    // unmatched braces it would render literally. Allow { } in natural
-    // contexts (e.g. "1. {x}") but flag the suspicious double-brace.
-    for (const p of DEFAULT_PROMPTS) {
-      expect(p.text).not.toMatch(/{{/)
-      expect(p.text).not.toMatch(/}}/)
-      expect(p.text).not.toContain('{undefined}')
-      expect(p.text).not.toContain('{null}')
-      expect(p.text).toBe(p.text.trim())
-    }
-  })
-})
 
 describe('STORAGE_KEYS - structural invariants', () => {
   it('all values are unique (no two keys share a storage name)', () => {

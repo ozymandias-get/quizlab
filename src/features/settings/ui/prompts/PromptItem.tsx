@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Check, GripVertical, Pin, Trash2 } from 'lucide-rea
 import { type DragEvent, memo } from 'react'
 
 interface PromptItemProps {
-  prompt: { id: string; text: string; isDefault?: boolean }
+  prompt: { id: string; text: string }
   isSelected: boolean
   onSelect: (id: string) => void
   onDelete: (id: string) => void
@@ -142,7 +142,7 @@ function PromptItem({
           </>
         )}
 
-        {!prompt.isDefault && onPin && (
+        {onPin && (
           <WithTooltip label={t('pin_to_top')}>
             <IconButton
               type="button"
@@ -157,20 +157,18 @@ function PromptItem({
           </WithTooltip>
         )}
 
-        {!prompt.isDefault && (
-          <WithTooltip label={t('delete')}>
-            <IconButton
-              type="button"
-              size="compact"
-              variant="ghost"
-              onClick={() => onDelete(prompt.id)}
-              className="text-muted hover:bg-danger/10 hover:text-danger -mt-0.5 -mr-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
-              aria-label={t('delete')}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </IconButton>
-          </WithTooltip>
-        )}
+        <WithTooltip label={t('delete')}>
+          <IconButton
+            type="button"
+            size="compact"
+            variant="ghost"
+            onClick={() => onDelete(prompt.id)}
+            className="text-muted hover:bg-danger/10 hover:text-danger -mt-0.5 -mr-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
+            aria-label={t('delete')}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </IconButton>
+        </WithTooltip>
       </div>
     </div>
   )

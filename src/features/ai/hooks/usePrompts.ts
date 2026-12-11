@@ -1,13 +1,8 @@
-import { DEFAULT_PROMPTS, type Prompt as BasePrompt } from '@shared/constants/prompts'
+import { type Prompt } from '@shared/constants/prompts'
 import { STORAGE_KEYS } from '@shared/constants/storageKeys'
 import { useLocalStorage, useLocalStorageString } from '@shared/hooks/useLocalStorage'
-import { useLanguage } from '@shared/stores/languageStore'
 
 import { useCallback, useEffect, useMemo } from 'react'
-
-interface Prompt extends BasePrompt {
-  isDefault?: boolean
-}
 
 interface UsePromptsReturn {
   allPrompts: Prompt[]
@@ -28,8 +23,7 @@ interface UsePromptsReturn {
  * Centralizes logic for fetching, adding, deleting and selecting prompts.
  */
 export function usePrompts(): UsePromptsReturn {
-  const language = useLanguage((s) => s.language)
-  const [customPrompts, setCustomPrompts] = useLocalStorage<BasePrompt[]>(
+  const [customPrompts, setCustomPrompts] = useLocalStorage<Prompt[]>(
     STORAGE_KEYS.CUSTOM_PROMPTS,
     []
   )
@@ -38,13 +32,7 @@ export function usePrompts(): UsePromptsReturn {
     ''
   )
 
-  const allPrompts = useMemo<Prompt[]>(() => {
-    const filteredDefaults = DEFAULT_PROMPTS.filter((p) => p.id.endsWith(`_${language}`))
-    return [
-      ...customPrompts.map((p) => ({ ...p, isDefault: false })),
-      ...filteredDefaults.map((p) => ({ ...p, isDefault: true }))
-    ]
-  }, [customPrompts, language])
+  const allPrompts = useMemo<Prompt[]>(() => customPrompts, [customPrompts])
 
   const activePromptText = useMemo<string | null>(() => {
     if (!selectedPromptId) return null
@@ -53,34 +41,25 @@ export function usePrompts(): UsePromptsReturn {
   }, [selectedPromptId, allPrompts])
 
   /**
-   * Built-in prompt ids are language-scoped (`…_tr` / `…_en`), but the selection
-   * is persisted on its own. A language switch would otherwise leave a selection
-   * that no longer resolves: the composer keeps showing an attached instruction
-   * while the send goes out without it, with no message and no error.
-   *
-   * The selection follows the new language when that variant exists; otherwise it
-   * is cleared, so the UI and the payload agree again.
+   * A persisted id that no longer resolves to a prompt must not stay attached:
+   * the composer would keep showing an instruction the send never uses. Custom
+   * prompts are never language-scoped, so a broken selection is simply cleared.
    */
   useEffect(() => {
     if (!selectedPromptId) return
     if (allPrompts.some((prompt) => prompt.id === selectedPromptId)) return
-    const baseId = /^(.*)_(?:tr|en)$/.exec(selectedPromptId)?.[1]
-    const languageVariant = baseId ? `${baseId}_${language}` : null
-    const replacement = languageVariant
-      ? allPrompts.find((prompt) => prompt.isDefault === true && prompt.id === languageVariant)
-      : undefined
-    setSelectedPromptId(replacement?.id ?? '')
-  }, [allPrompts, language, selectedPromptId, setSelectedPromptId])
+    setSelectedPromptId('')
+  }, [allPrompts, selectedPromptId, setSelectedPromptId])
 
   const addPrompt = useCallback(
     (text: string) => {
-      const newPrompt: BasePrompt = {
+      const newPrompt: Prompt = {
         id: `custom_${Date.now()}`,
         text: text.trim()
       }
       setCustomPrompts((prev) => [newPrompt, ...prev])
       setSelectedPromptId(newPrompt.id)
-      return { ...newPrompt, isDefault: false }
+      return newPrompt
     },
     [setCustomPrompts, setSelectedPromptId]
   )
@@ -116,7 +95,7 @@ export function usePrompts(): UsePromptsReturn {
         const byId = new Map(previous.map((prompt) => [prompt.id, prompt]))
         const ordered = orderedIds
           .map((id) => byId.get(id))
-          .filter((prompt): prompt is BasePrompt => Boolean(prompt))
+          .filter((prompt): prompt is Prompt => Boolean(prompt))
         const missing = previous.filter((prompt) => !orderedIds.includes(prompt.id))
         return [...ordered, ...missing]
       })
