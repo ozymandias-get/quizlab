@@ -20,7 +20,12 @@ interface ExecuteImageSubmitPhaseParams {
   minimumReadyWaitMs: number
   submitReadyTimeoutMs: number
   cdpComposerNodeId: string | null
-  hasClipboardPending: boolean
+  /**
+   * Live read, not a snapshot: the submit-ready wait can take seconds, and the
+   * clipboard may be restored while it runs. Reporting the value captured at
+   * the start would mislabel a restore that completed during the wait.
+   */
+  hasClipboardPending: () => boolean
   canUseContent: (content: AiContentController, expected?: AiContentController | null) => boolean
   generateWaitForSubmitReadyScript: (params: {
     config: ReturnType<typeof toAutomationConfig>
@@ -119,7 +124,7 @@ export async function executeImageSubmitPhase(
       currentUrl: resolved.currentUrl,
       minimumReadyWaitMs,
       submitReadyTimeoutMs,
-      clipboardRestored: !hasClipboardPending,
+      clipboardRestored: !hasClipboardPending(),
       pasteIgnoredPage: isPasteIgnoredPage,
       diagnostics
     })

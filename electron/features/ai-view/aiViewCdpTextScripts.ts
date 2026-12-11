@@ -1,15 +1,26 @@
+import { CDP_COMPOSER_TAG_ATTRIBUTE } from '../../../shared/constants/composerSelectors.js'
+
 /**
  * Sayfa içinde çalıştırılan CDP metin/composer DOM ifade üreticileri.
  * Ana süreç CDP koordinasyonundan (`aiViewCdpText.ts`) ayrı tutulur; her
  * fonksiyon yan etkisiz bir tarayıcı JS IIFE metni döner.
+ *
+ * Etiket adı `shared/constants/composerSelectors`te tek yerde tanımlıdır:
+ * odak betiği yazar, bu betikler okur, renderer temizler.
  */
-export const CDP_COMPOSER_TAG_ATTRIBUTE = 'data-quizlab-cdp-composer'
+export { CDP_COMPOSER_TAG_ATTRIBUTE }
 
 export interface FieldSnapshot {
   kind: 'field' | 'editable' | 'other'
   variants: string[]
   /** Kalıcı düğüm kimliği; okumalar aynı düğüme pinlenir (klon karışmaz). */
   nodeId: string | null
+  /**
+   * Yalnızca `kind: 'other'` için anlamlıdır: etiketli/aktif öğe hiç yoksa
+   * `true`, bulundu ama düzenlenebilir değilse `false`. Hedef değişimi ile
+   * "öğe bulundu ama yanlış tür" ayrımını taşır.
+   */
+  missing?: boolean
   /** Alan hazırlığında gözlenen seçim (yalnızca `field` türünde); odak kontrolü bunu yeniden doğrular. */
   selectionStart: number | null
   selectionEnd: number | null
@@ -103,12 +114,12 @@ export function prepareFieldExpression(
     const el = token
       ? document.querySelector('[${CDP_COMPOSER_TAG_ATTRIBUTE}="' + token + '"]')
       : document.activeElement;
-    if (!el || !el.isConnected || el === document.body) return { kind: 'other', variants: [], nodeId: null, selectionStart: null, selectionEnd: null, editableSelection: null };
+    if (!el || !el.isConnected || el === document.body) return { kind: 'other', missing: true, variants: [], nodeId: null, selectionStart: null, selectionEnd: null, editableSelection: null };
     const tag = el.tagName || '';
     const isField = tag === 'TEXTAREA'
       || (tag === 'INPUT' && /^(?:text|search|url|email)?$/i.test(el.getAttribute('type') || 'text'));
     const isCE = el.isContentEditable === true || el.getAttribute('contenteditable') === 'true';
-    if (!isField && !isCE) return { kind: 'other', variants: [], nodeId: null, selectionStart: null, selectionEnd: null, editableSelection: null };
+    if (!isField && !isCE) return { kind: 'other', missing: false, variants: [], nodeId: null, selectionStart: null, selectionEnd: null, editableSelection: null };
     try { el.focus(); } catch (_) {}
     const appendMode = ${appendMode ? 'true' : 'false'};
     ${EDITABLE_SELECTION_STATE_FN}

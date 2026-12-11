@@ -66,6 +66,8 @@ interface FakeDebuggerControl {
   probeFilenamePresent?: boolean
   probeBaselineFilenamePresent?: boolean
   snapshotKind?: 'field' | 'other'
+  /** Only meaningful with `snapshotKind: 'other'`; omitted keeps the legacy shape. */
+  snapshotMissing?: boolean
   focusCheckResult?: boolean
   focusCheckResults?: boolean[]
   elsewhereResult?: boolean
@@ -227,7 +229,13 @@ function wireTextTransport(
           result: {
             value:
               control.snapshotKind === 'other'
-                ? { kind: 'other', variants: [] }
+                ? {
+                    kind: 'other',
+                    ...(typeof control.snapshotMissing === 'boolean'
+                      ? { missing: control.snapshotMissing }
+                      : {}),
+                    variants: []
+                  }
                 : { kind: 'field', variants: [control.fieldText] }
           }
         }
@@ -343,6 +351,30 @@ describe('applyTextViaCdp', () => {
 
     expect(result.status).toBe('not_started')
     expect(result.reason).toBe('composer_token_not_found')
+    const methods = fakeDebugger.sendCommand.mock.calls.map(([method]) => method)
+    expect(methods).not.toContain('Input.insertText')
+  })
+
+  it('reports a tagged non-editable element as a non-terminal mismatch', async () => {
+    // The tag was found, but on a wrapper rather than a text field: the target
+    // did not change, so the caller must be able to fall back to the DOM path.
+    const control: FakeDebuggerControl = {
+      fieldText: '',
+      snapshotKind: 'other',
+      snapshotMissing: false
+    }
+    const { fakeDebugger } = installEntry({ control })
+    wireTextTransport(fakeDebugger, control)
+
+    const result = await applyTextViaCdp({
+      viewId: 'tab-1',
+      text: 'metin',
+      append: true,
+      composerToken: 'qztoken123456'
+    })
+
+    expect(result.status).toBe('not_started')
+    expect(result.reason).toBe('composer_not_editable')
     const methods = fakeDebugger.sendCommand.mock.calls.map(([method]) => method)
     expect(methods).not.toContain('Input.insertText')
   })

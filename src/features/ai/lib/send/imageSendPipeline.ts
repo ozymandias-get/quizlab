@@ -619,7 +619,7 @@ export async function executeImageSendPipeline(
       minimumReadyWaitMs,
       submitReadyTimeoutMs,
       cdpComposerNodeId,
-      hasClipboardPending: clipboard.pending,
+      hasClipboardPending: () => clipboard.pending,
       canUseContent,
       generateWaitForSubmitReadyScript,
       generateClickSendScript,

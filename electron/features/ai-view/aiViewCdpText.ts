@@ -179,6 +179,7 @@ function toFieldSnapshot(value: unknown): FieldSnapshot {
       typeof entry === 'number' && Number.isFinite(entry) ? Math.round(entry) : null
     return {
       kind: snapshot.kind,
+      ...(typeof snapshot.missing === 'boolean' ? { missing: snapshot.missing } : {}),
       variants: Array.isArray(snapshot.variants)
         ? snapshot.variants.filter((entry): entry is string => typeof entry === 'string')
         : [],
@@ -296,6 +297,12 @@ async function applyTextViaCdpUnlocked(
       return { status: 'not_started', reason: 'composer_probe_failed' }
     }
     if (before.kind === 'other') {
+      // Etiket bulundu ama düzenlenebilir bir alan değil: hedef değişmedi,
+      // yalnızca kayıtlı seçici kaydı. Bu terminal sayılmaz; DOM yolu
+      // (staged repair seçicisi dahil) hâlâ doğru alana yazabilir.
+      if (before.missing === false) {
+        return { status: 'not_started', reason: 'composer_not_editable' }
+      }
       return {
         status: 'not_started',
         reason: composerToken ? 'composer_token_not_found' : 'composer_not_focused'

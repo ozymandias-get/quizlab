@@ -60,8 +60,18 @@ function asSingleSelectorConfig(
   value: AiSelectorConfig | Record<string, AiSelectorConfig> | null
 ): AiSelectorConfig | null {
   if (!value || typeof value !== 'object') return null
-  // A map has hostnames as keys; a single config carries selector fields.
-  return 'input' in value || 'button' in value ? (value as AiSelectorConfig) : null
+  // A map has hostnames as keys; a single config carries config fields. Checking
+  // only `input`/`button` discarded the shape automatic discovery writes — a
+  // staged `repair` candidate and no primary locator yet — so the repair loop
+  // fell back to the stale send-time snapshot and rewrote the counter from 1.
+  const isSingleConfig =
+    'input' in value ||
+    'button' in value ||
+    'version' in value ||
+    'health' in value ||
+    'repair' in value ||
+    'submitMode' in value
+  return isSingleConfig ? (value as AiSelectorConfig) : null
 }
 
 /**
@@ -79,7 +89,11 @@ function hasFieldLocatorMoved(
   kind: 'input' | 'button'
 ): boolean {
   if (!sendTime) return false
-  if (sendTime[kind] !== latest[kind]) return true
+  // An inherited locator is `null` on the send-time snapshot (the registry
+  // materialises `selectors.input: null`) and absent on the persisted config
+  // (`preserveAbsentLocators`). Those describe the same state; comparing them
+  // raw made every auto-discovered config look like it had been re-picked.
+  if ((sendTime[kind] ?? null) !== (latest[kind] ?? null)) return true
   const candidatesKey = kind === 'input' ? 'inputCandidates' : 'buttonCandidates'
   if (
     JSON.stringify(sendTime[candidatesKey] ?? null) !==
