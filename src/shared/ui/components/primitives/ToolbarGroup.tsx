@@ -17,9 +17,3 @@ export function ToolbarGroup({ className, ...props }: React.HTMLAttributes<HTMLD
     />
   )
 }
-
-export function ToolbarSeparator({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div role="separator" className={cn('bg-border h-4 w-px shrink-0', className)} {...props} />
-  )
-}
