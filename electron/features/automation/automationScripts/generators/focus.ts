@@ -1,5 +1,6 @@
 import type { AutomationConfig } from '@shared-core/types'
 
+import { CDP_COMPOSER_TAG_ATTRIBUTE } from '../../../../../shared/constants/composerSelectors.js'
 import { serializeAutomationConfig } from '../../scripts/config.js'
 import { createScriptPreamble } from '../preamble.js'
 
@@ -38,10 +39,10 @@ const generateFocusScript = (config: AutomationConfig, composerToken?: string): 
             const composerToken = ${tokenLiteral};
             let composerNodeId = null;
             if (composerToken) {
-                document.querySelectorAll('[data-quizlab-cdp-composer]').forEach((node) => {
-                    node.removeAttribute('data-quizlab-cdp-composer');
+                document.querySelectorAll('[${CDP_COMPOSER_TAG_ATTRIBUTE}]').forEach((node) => {
+                    node.removeAttribute('${CDP_COMPOSER_TAG_ATTRIBUTE}');
                 });
-                element.setAttribute('data-quizlab-cdp-composer', composerToken);
+                element.setAttribute('${CDP_COMPOSER_TAG_ATTRIBUTE}', composerToken);
                 // Kalıcı düğüm kimliği: aynı öğede yeniden odaklamada aynı kalır;
                 // pipeline refocus'un farklı bir composer'a geçip geçmediğini
                 // bununla kanıtlar (token özniteliği her odaklamada değişir).

@@ -13,6 +13,7 @@
  * yalnızca etiketli öğeyi hedefler; öğe yenilenirse main process
  * `not_started` döner ve başka bir alana yazılmaz.
  */
+import { CDP_COMPOSER_TAG_ATTRIBUTE } from '@shared-core/constants/composerSelectors'
 import type { AiContentController } from '@shared-core/types/aiContent'
 import type { AiViewCdpTransferResult } from '@shared-core/types/aiView'
 
@@ -28,8 +29,6 @@ const KNOWN_STATUSES: ReadonlySet<string> = new Set([
   'uncertain',
   'unsupported'
 ])
-
-const COMPOSER_TAG_ATTRIBUTE = 'data-quizlab-cdp-composer'
 
 let composerTokenCounter = 0
 
@@ -78,7 +77,7 @@ export async function clearComposerTag(
   composerNodeId?: string | null
 ): Promise<void> {
   const script = `(() => {
-    const attribute = ${JSON.stringify(COMPOSER_TAG_ATTRIBUTE)};
+    const attribute = ${JSON.stringify(CDP_COMPOSER_TAG_ATTRIBUTE)};
     document.querySelectorAll('[' + attribute + '="' + ${JSON.stringify(composerToken)} + '"]')
       .forEach((node) => node.removeAttribute(attribute));
     ${composerNodeId ? `document.querySelectorAll('[data-quizlab-cdp-node="' + ${JSON.stringify(composerNodeId)} + '"]').forEach((node) => node.removeAttribute('data-quizlab-cdp-node'));` : ''}
