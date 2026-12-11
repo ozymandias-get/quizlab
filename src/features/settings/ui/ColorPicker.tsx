@@ -51,7 +51,7 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
   )
 
   return (
-    <div className="border-border bg-surface flex flex-col gap-3 rounded-xl border p-4">
+    <div className="border-border/80 bg-surface-secondary/50 flex flex-col gap-3 rounded-xl border p-3.5">
       {label && (
         <div className="text-muted flex items-center gap-2">
           <span className="text-ql-10 tracking-ql-label shrink-0 font-semibold uppercase">
@@ -86,7 +86,7 @@ const ColorPicker = memo(({ color, onChange, label }: ColorPickerProps) => {
         <HeroColorPicker.Trigger
           className={cn(
             'focus-visible:ring-focus flex w-full cursor-pointer items-center gap-3 rounded-lg border p-1.5 transition-colors outline-none focus-visible:ring-2',
-            'border-border bg-default hover:bg-default-hover'
+            'border-border/80 bg-surface hover:bg-surface-secondary hover:border-border-secondary'
           )}
         >
           <ColorSwatch size="lg" className="border-border size-8 shrink-0 rounded-lg border" />

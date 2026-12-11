@@ -17,7 +17,7 @@ export function SettingsRowIcon({
     <div
       aria-hidden
       className={cn(
-        'text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center rounded-lg border',
+        'text-muted border-border/80 bg-surface-secondary flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors',
         className
       )}
     >

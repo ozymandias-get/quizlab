@@ -29,7 +29,7 @@ const SelectionColorSettings = memo(
           color={selectionColor}
           onChange={setSelectionColor}
         />
-        <div className="border-border bg-surface flex items-center gap-3 rounded-xl border p-4">
+        <div className="border-border/80 bg-surface-secondary/50 flex items-center gap-3 rounded-xl border px-3.5 py-2.5">
           <div
             aria-hidden
             className="border-border h-6 w-10 shrink-0 rounded-lg border shadow-[var(--surface-shadow)]"

@@ -76,7 +76,7 @@ function SiteSessionCard({
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span
             aria-hidden="true"
-            className="text-muted border-border bg-default flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border"
+            className="text-muted border-border/80 bg-surface-secondary flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border"
           >
             {icon ?? (
               <span className="text-ql-13 text-foreground font-bold uppercase">

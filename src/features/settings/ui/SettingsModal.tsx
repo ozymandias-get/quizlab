@@ -83,10 +83,10 @@ const SettingsModal = memo(function SettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-dialog-title"
-        className="animate-surface-in border-border shadow-overlay flex h-[85vh] max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border bg-[var(--background-secondary)]"
+        className="animate-surface-in border-border-secondary bg-background flex h-[85vh] max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border shadow-[var(--panel-shadow)]"
       >
         <div className="flex h-full min-h-0 flex-col">
-          <header className="flex shrink-0 items-center justify-between px-4 py-3">
+          <header className="flex shrink-0 items-center justify-between bg-[var(--background-secondary)] px-5 py-3.5">
             <div className="flex items-center gap-3">
               <SettingsRowIcon>
                 <SettingsIcon className="h-4 w-4" />
@@ -109,7 +109,7 @@ const SettingsModal = memo(function SettingsModal({
               size="icon"
               onClick={handleRequestClose}
               aria-label={t('tab_close')}
-              className="text-muted hover:bg-default hover:text-foreground rounded-lg"
+              className="text-muted hover:bg-surface-secondary hover:text-foreground rounded-lg"
             >
               <CloseIcon className="h-3.5 w-3.5" />
             </Button>

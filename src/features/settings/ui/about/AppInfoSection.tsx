@@ -43,7 +43,7 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
               disabled={!appVersion}
               title={isCopied ? t('copied') : t('copy_version')}
               aria-label={t('copy_version')}
-              className="text-ql-12 text-foreground hover:bg-default-hover min-w-0 gap-1 px-2 font-mono font-semibold"
+              className="text-ql-12 text-foreground hover:bg-surface-secondary min-w-0 gap-1 px-2 font-mono font-semibold"
             >
               <span className="truncate">{appVersion ?? t('loading')}</span>
               {isCopied && <Check className="text-success size-3 shrink-0" aria-hidden />}
@@ -58,7 +58,7 @@ const AppInfoSection = memo(({ t, appVersion }: AppInfoSectionProps) => {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={t('github_repository')}
-          className="text-muted hover:text-foreground hover:bg-default focus-visible:ring-focus flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          className="text-muted hover:text-foreground hover:bg-surface-secondary focus-visible:ring-focus flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
           <GithubIcon className="size-4" aria-hidden />
           <span className="text-ql-12 hidden font-medium sm:inline">{t('github_repository')}</span>

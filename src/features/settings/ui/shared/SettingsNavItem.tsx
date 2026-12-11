@@ -29,11 +29,11 @@ const SettingsNavItem = memo(function SettingsNavItem({
       aria-current={isActive ? 'page' : undefined}
       onClick={() => onSelect(tabId)}
       className={cn(
-        'group motion-normal ease-standard relative h-auto min-h-9 w-full justify-start rounded-lg border border-transparent py-2 text-left',
+        'group motion-normal ease-standard relative h-auto min-h-9 w-full justify-start rounded-lg border py-2 text-left transition-colors',
         isCompact ? 'justify-center px-0' : 'gap-2.5 px-3',
         isActive
-          ? 'bg-default text-foreground'
-          : 'text-muted hover:bg-surface-secondary hover:text-foreground'
+          ? 'bg-surface-secondary text-foreground border-border/80 shadow-xs'
+          : 'text-muted hover:bg-surface-secondary/70 hover:text-foreground border-transparent'
       )}
     >
       {isActive && (

@@ -56,7 +56,7 @@ const SelectorCardDetails = memo(function SelectorCardDetails({
             {savedHost || t('selectors_host_unavailable')}
           </span>
           {hasExistingTab && (
-            <span className="text-ql-10 text-muted border-border bg-default shrink-0 rounded-full border px-2 py-0.5 font-medium">
+            <span className="text-ql-10 text-muted border-border/80 bg-surface shrink-0 rounded-full border px-2 py-0.5 font-medium">
               {t('selectors_tab_ready')}
             </span>
           )}

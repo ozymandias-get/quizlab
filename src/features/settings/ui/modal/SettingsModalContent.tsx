@@ -112,7 +112,7 @@ export default memo(function SettingsModalContent({
   return (
     <main
       id={SETTINGS_MODAL_MAIN_PANEL_ID}
-      className="flex min-w-0 flex-1 flex-col overflow-hidden"
+      className="bg-background flex min-w-0 flex-1 flex-col overflow-hidden"
     >
       <ScrollShadow
         ref={scrollRef}

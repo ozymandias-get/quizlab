@@ -15,7 +15,7 @@ import PlatformSessionSection from './PlatformSessionSection'
 type PlatformSection = 'general' | 'selectors' | 'session'
 
 const SECTION_TOGGLE_CLASS =
-  'text-ql-11 text-muted data-[selected]:border-border-secondary data-[selected]:bg-surface-tertiary data-[selected]:text-foreground hover:bg-surface-tertiary hover:text-foreground h-auto rounded-md border border-transparent px-3 py-1.5 font-medium data-[selected]:font-semibold'
+  'text-ql-11 text-muted data-[selected]:border-border/80 data-[selected]:bg-surface data-[selected]:text-foreground hover:text-foreground h-auto rounded-lg border border-transparent px-3 py-1.5 font-medium data-[selected]:font-semibold data-[selected]:shadow-xs'
 
 interface PlatformDetailsProps extends PlatformSelectorActions {
   aiKey: string
@@ -91,7 +91,7 @@ const PlatformDetails = memo(function PlatformDetails({
             setSection(next as PlatformSection)
           }
         }}
-        className="border-border bg-surface flex w-fit max-w-full flex-wrap gap-1 rounded-lg border p-1"
+        className="border-border/80 bg-surface-secondary/70 flex w-fit max-w-full flex-wrap gap-1 rounded-xl border p-1"
         aria-label={t('ai_platform_sections_label')}
       >
         <ToggleButton id="general" className={SECTION_TOGGLE_CLASS}>

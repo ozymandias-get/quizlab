@@ -290,6 +290,15 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
         }
         list={
           <div className="flex flex-col gap-4">
+            <GoogleSharedSessionSection
+              ref={googleSectionRef}
+              view={googleView}
+              queryState={sessions.queryState}
+              isBusy={sessions.isBusy}
+              onToggle={sessions.onToggle}
+              t={sessions.t}
+            />
+
             <ChromeIntegrationSection
               t={sessions.t}
               isBusy={sessions.isBusy}
@@ -304,15 +313,6 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
               pairingOpen={sessions.pairingOpen}
               openPairing={sessions.openPairing}
               closePairing={sessions.closePairing}
-            />
-
-            <GoogleSharedSessionSection
-              ref={googleSectionRef}
-              view={googleView}
-              queryState={sessions.queryState}
-              isBusy={sessions.isBusy}
-              onToggle={sessions.onToggle}
-              t={sessions.t}
             />
 
             <AiModelList
@@ -331,10 +331,10 @@ const ModelsTab = memo(function ModelsTab({ onClose }: ModelsTabProps = {}) {
               renderDetails={renderDetails}
             />
 
-            <div className="border-border space-y-1 border-t px-1 pt-4">
+            <div className="border-border/60 flex flex-wrap items-center justify-between gap-2 border-t px-1 pt-3">
               <p className="text-ql-12 text-muted">
                 {t('active_platforms')}:{' '}
-                <span className="text-foreground tabular-nums">
+                <span className="text-foreground font-medium tabular-nums">
                   {enabledModelsCount} / {modelsList.length}
                 </span>{' '}
                 {t('ai_platforms_count')}

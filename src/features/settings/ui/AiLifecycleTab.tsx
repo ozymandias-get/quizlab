@@ -43,7 +43,7 @@ const NeverSleepSiteItem = memo(function NeverSleepSiteItem({
         'motion-normal ease-standard flex items-center gap-3 rounded-xl border p-3 transition-colors',
         isNeverSleep
           ? 'border-border-secondary bg-surface-secondary'
-          : 'border-border hover:bg-surface-secondary bg-transparent'
+          : 'border-border/80 bg-surface hover:bg-surface-secondary hover:border-border-secondary'
       )}
     >
       <SettingsRowIcon>
@@ -92,7 +92,7 @@ const AiLifecycleTab = memo(() => {
         title={t('max_alive_tabs')}
         detail={t('max_alive_tabs_description')}
       >
-        <div className="border-border bg-surface rounded-xl border p-4">
+        <div className="border-border/80 bg-surface-secondary/50 rounded-xl border p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
             <span className="text-ql-12 text-foreground font-medium">
               {t('max_alive_tabs_value', { count: maxAliveTabs })}
@@ -131,7 +131,7 @@ const AiLifecycleTab = memo(() => {
         title={t('sleep_timeout')}
         detail={t('sleep_timeout_description')}
         action={
-          <span className="text-muted text-ql-11 border-border bg-default rounded-full border px-2.5 py-1 font-medium">
+          <span className="text-muted text-ql-11 border-border/80 bg-surface-secondary rounded-full border px-2.5 py-1 font-medium">
             {sleepLabel}
           </span>
         }

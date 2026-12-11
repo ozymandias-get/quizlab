@@ -64,8 +64,8 @@ function PromptItem({
       className={cn(
         'group motion-normal ease-standard relative flex w-full items-start rounded-lg border transition-colors',
         isSelected
-          ? 'border-accent/35 bg-default-soft'
-          : 'border-border hover:bg-surface-secondary bg-transparent',
+          ? 'border-accent/35 bg-accent/[0.06]'
+          : 'border-border/80 bg-surface hover:bg-surface-secondary hover:border-border-secondary',
         isDraggable && 'cursor-grab active:cursor-grabbing',
         isDragging && 'opacity-45',
         isDragOver && 'ring-accent/60 ring-2'
@@ -95,7 +95,7 @@ function PromptItem({
           className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
             isSelected
               ? 'border-accent bg-accent text-accent-foreground'
-              : 'border-border bg-default'
+              : 'border-border/80 bg-surface-secondary'
           }`}
         >
           {isSelected && <Check className="m-0 h-2.5 w-2.5" />}

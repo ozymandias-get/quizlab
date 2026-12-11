@@ -125,7 +125,7 @@ const IssueReportCard = memo(({ t, appVersion, language }: IssueReportCardProps)
                 </div>
               </div>
 
-              <pre className="custom-scrollbar text-ql-11 text-muted border-border bg-surface max-h-56 overflow-auto rounded-lg border p-3 font-mono break-words whitespace-pre-wrap">
+              <pre className="custom-scrollbar text-ql-11 text-muted border-border/80 bg-surface-secondary/60 max-h-56 overflow-auto rounded-lg border p-3 font-mono break-words whitespace-pre-wrap">
                 {report}
               </pre>
             </Accordion.Body>
